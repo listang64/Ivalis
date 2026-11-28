@@ -226,9 +226,16 @@ await section(async () => {
   await p.evaluate(() => window.CAMP_SCENE.ouvrir()); await p.waitForTimeout(1000);
   await p.evaluate(() => document.querySelector('[data-camp="gestion"]').click());
   await p.waitForTimeout(3500);
+  // (v512) « Gestion du camp n'ouvre plus le livre : deux feuilles de parchemin » (camp_feuilles.js) : le camp reste ouvert,
+  // les pages de la gestion sont sur les feuilles. Le reste du banc se joue ensuite dans le livre.
+  const f = await p.evaluate(() => ({ campOuvert: window.CAMP_SCENE.ouvert(), feuilles: window.CAMP_FEUILLES.ouvertes(),
+    titres: [...document.querySelectorAll("#feuilles-camp .titre-page-fiche")].map(x => x.textContent) }));
+  verifier("« Gestion du camp » : (v512) le camp reste, ses deux pages sortent sur des feuilles de parchemin", f.campOuvert && f.feuilles && f.titres.join("|") === "Gestion du camp|Les membres du camp", JSON.stringify(f));
+  await p.evaluate(async () => { await window.CAMP_FEUILLES.fermer(); await window.CAMP_SCENE.fermer(); window.GESTION_CAMP.ouvrir(); });
+  await p.waitForTimeout(2500);
   const r = await p.evaluate(() => ({ campOuvert: window.CAMP_SCENE.ouvert(), ouverte: window.GESTION_CAMP.ouverte(), dansLeLivre: window.GRIMOIRE.pagesGestion().length === 2,
     titres: [...document.querySelectorAll(".page-gestion .titre-page-fiche")].map(x => x.textContent) }));
-  verifier("« Gestion du camp » : le camp se referme, le livre s'ouvre sur sa double page", !r.campOuvert && r.ouverte && r.dansLeLivre && r.titres.join("|") === "Gestion du camp|Les membres du camp", JSON.stringify(r));
+  verifier("dans le livre, la même double page", !r.campOuvert && r.ouverte && r.dansLeLivre && r.titres.join("|") === "Gestion du camp|Les membres du camp", JSON.stringify(r));
 });
 
 const lireG = () => p.evaluate(() => { const v = (k) => (document.querySelector(`[data-gestion="${k}"]`) || {}).textContent;

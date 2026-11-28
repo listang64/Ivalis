@@ -24,7 +24,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=24";
+import * as CP from "./camp_pur.js?v=25";
 
 // Les 9 couches, du premier plan au plus éloigné (le document, « Le graphique du camp »).
 export const COUCHES = [
@@ -175,6 +175,7 @@ export async function ouvrir() {
 }
 export async function fermer(puis) {
     if (!ouvert || enTransition) return false;
+    if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvertes()) await window.CAMP_FEUILLES.fermer();   // (v512)
     enTransition = true;
     const e = $("ecran-camp"), g = $("ecran-grimoire");
     quitterEdition();
@@ -342,9 +343,11 @@ async function surClic(ev) {
     const quoi = b.dataset.camp;
     if (quoi === "livre") { son(); return fermer(); }
     if (quoi === "dev") { son(); return edition ? quitterEdition() : entrerEdition(); }
-    if (quoi === "gestion") { son(); if (!window.GESTION_CAMP) return noter("La gestion du camp se prépare."); return fermer(() => window.GESTION_CAMP.ouvrir()); }
+    // (v512) Gestion et Expédition sortent sur deux feuilles de parchemin, devant le camp (camp_feuilles.js) ; Flâner ouvre le livre.
+    if (quoi === "gestion") { son(); if (!window.GESTION_CAMP) return noter("La gestion du camp se prépare.");
+        if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvrir("gestion")) return; return fermer(() => window.GESTION_CAMP.ouvrir()); }
     if (quoi === "flaner") { son(); return fermer(() => { if (window.GRIMOIRE_RECIT) (window.GRIMOIRE_RECIT.allerAuRecit || window.GRIMOIRE_RECIT.marqueDuRecit)(); }); }
-    if (quoi === "expedition") { son(); return fermer(() => { if (window.EXPEDITION && window.EXPEDITION.ouvrir) window.EXPEDITION.ouvrir(); else if (window.GRIMOIRE_GROUPE) window.GRIMOIRE_GROUPE.ouvrir(); }); }
+    if (quoi === "expedition") { son(); if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvrir("expedition")) return; return fermer(() => { if (window.EXPEDITION && window.EXPEDITION.ouvrir) window.EXPEDITION.ouvrir(); else if (window.GRIMOIRE_GROUPE) window.GRIMOIRE_GROUPE.ouvrir(); }); }
     if (quoi === "conseil") {
         son();
         if (window.CONSEIL && window.CONSEIL.ouvrir) { const r = window.CONSEIL.peutOuvrir ? window.CONSEIL.peutOuvrir() : ""; if (r) return noter(r); return window.CONSEIL.ouvrir(); }

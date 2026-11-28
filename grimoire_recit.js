@@ -1438,7 +1438,8 @@ function majNoteCombat() {
     }
     if (el.dataset.etat === voulu) return;
     el.dataset.etat = voulu;
-    const adv = c.Adversaires ? `Face à ${echapper(c.Adversaires)}` : "Le combat éclate";
+    // (v512) Nico : « le post-it Aux armes, il y a beaucoup trop de texte : ne mets pas la description, et mets le bouton
+    // Rejoindre pour tout le monde » : le titre et le bouton, rien d'autre.
     // v313 : Nico, « revois le post-it qui apparaît quand un combat commence : pas
     // d'animation qui bouge sur Combattre, plus joli, dans le style du livre ».
     // Deux glaives croisés à l'encre, le titre à la main, l'adversaire, et le
@@ -1451,10 +1452,9 @@ function majNoteCombat() {
         ? `<div class="papier-note"><div class="note-heros">⚔️</div><div class="note-jet"><i>Le destin hésite…</i></div></div>`
         : `<div class="papier-note">${GLAIVES}
              <div class="titre-note-combat">${voulu === "en_cours" ? "La mêlée gronde" : "Aux armes !"}</div>
-             <div class="adversaires-note-combat">${adv}</div>
              <button type="button" class="note-combattre"><svg class="trait-combattre" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
                <path d="M 3 6 Q 50 2 97 5 L 96 25 Q 50 28 4 26 Z"/><path class="leger" d="M 5 4 Q 52 4 95 7 L 98 24 Q 48 30 2 24 Z"/></svg>
-               <span>${voulu === "en_cours" ? "Rejoindre le combat" : "Combattre"}</span><i class="cire-combattre" aria-hidden="true"></i></button></div>`;
+               <span>Rejoindre</span><i class="cire-combattre" aria-hidden="true"></i></button></div>`;
     const b = el.querySelector(".note-combattre");
     if (b) toucherVite(b, () => { son("gong-blessure", 0.6); if (typeof window.rejoindreCombatRP === "function") window.rejoindreCombatRP(); });
 }
@@ -1509,7 +1509,7 @@ async function lancerLeDe(d, el) {
 // premier joueur a cliqué dessus, le marque-page du Narrateur tremble un peu de temps en temps pour
 // rappeler aux autres de cliquer. » Chaque appel se range sur la partie (Appel_Narrateur : le joueur,
 // l'heure) ; seuls comptent ceux d'après la dernière page du Narrateur. Le dernier qui appelle lance.
-// En mode DEV, un second toucher l'envoie sans attendre les autres.
+// En mode DEV, trois touchers de plus (v512 : quatre en tout) l'envoient sans attendre les autres.
 // (v505) Nico : « pour envoyer le narrateur, sa demande est que tous les joueurs de cette partie connectés soient d'accord ;
 // si je suis tout seul, ça lance le narrateur » : les joueurs absents (sans signe de vie depuis 2 min 30, camp.js,
 // joueursConnectes) ne sont plus attendus.
@@ -1543,7 +1543,13 @@ async function lancerNarrateur() {
     if (!elts || elts.postit.disabled || etat.verrou) return;
     const qui = moi(), avant = appelsNarrateur();
     if (qui && avant.qui.includes(qui)) {
-        if (modeDevRecit()) { son("page-prise", 0.6); envoyerNarrateur(); }
+        // (v512) Nico : « le narrateur déclenché en forcé avec quatre clics au lieu de deux, et seulement en mode DEV » :
+        // l'appel, puis trois touchers rapprochés (moins de 3 s entre deux).
+        if (modeDevRecit()) {
+            const t = Date.now();
+            etat.forceNarrateur = (etat.forceNarrateur && t - etat.forceNarrateur.le < 3000) ? { n: etat.forceNarrateur.n + 1, le: t } : { n: 1, le: t };
+            if (etat.forceNarrateur.n >= 3) { etat.forceNarrateur = null; son("page-prise", 0.6); envoyerNarrateur(); }
+        }
         return;
     }
     son("page-prise", 0.6);

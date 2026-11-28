@@ -440,7 +440,7 @@ await section(async () => {
   await p.evaluate(() => window.livreRecitPartie({ IA_En_Cours: false, Combat_RP: { Etat: "preparation", Adversaires: "trois brigands" } }));
   await p.waitForTimeout(300);
   const c = await p.evaluate(() => ({ texte: document.querySelector(".note-combat").innerText.replace(/\s+/g, " ").trim(), ecriture: document.getElementById("recit-ecriture").classList.contains("sortie") }));
-  verifier("puis : « Face à trois brigands — Combattre » ; pendant le combat, on n'écrit pas", /Face à trois brigands Combattre/.test(c.texte) && !c.ecriture, JSON.stringify(c));
+  verifier("puis : « Aux armes ! — Rejoindre » (v512) ; pendant le combat, on n'écrit pas", /Aux armes ! Rejoindre/.test(c.texte) && !c.ecriture, JSON.stringify(c));
   await p.evaluate(() => document.querySelector(".note-combattre").click());
   await p.waitForTimeout(150);
   verifier("le bouton rejoint le combat (rejoindreCombatRP)", (await p.evaluate(() => window.__combat)) === 1);

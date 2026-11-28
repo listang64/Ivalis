@@ -759,7 +759,6 @@ function banniere(id, titre, initiative, options) {
           ${aquarelleBanniere(id, o.types)}${dessinBanniere(id)}
           <span class="init-banniere">${echapper(initiative)}</span>
           <span class="titre-banniere">${echapper(titre)}</span>
-          ${o.memorisee ? `<span class="sceau-memoire" aria-label="Mémorisée"></span>` : ""}
         </button>
         ${o.effacer ? `<button type="button" class="effacer-banniere" data-action="fiches" data-fa="effacer" data-id="${echapper(id)}" title="Effacer définitivement (DEV)">✕</button>` : ""}
       </div>`;

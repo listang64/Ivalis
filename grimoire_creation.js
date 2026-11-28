@@ -89,6 +89,7 @@ let pages = [];                 // les pages éphémères, dans l'ordre
 const pg = {};                  // clé → page
 let sections = { races: [], classes: [] };   // [{ cle, nom, page }]
 let avecCompagnon = false;
+let avecTotem = false;          // (v512) le Chaman choisit son premier totem
 let onglets = null;             // le conteneur des marque-pages du bord droit
 const ranges = new Map();       // élément rangé dans le livre → { parent, suivant }
 const crochets = {};            // les fonctions d'origine, le temps de la création
@@ -239,6 +240,30 @@ function htmlCompagnonGauche() {
         <button type="button" class="bouton-encre grand" data-action="creation" data-ca="compagnon">${cadre("compagnon", 1.2)}<span>Il me suit</span></button>
       </div>`;
 }
+// (v512) Nico : « je suis censé, à la création, choisir mon premier totem et l'effet qu'il a ». Les douze effets du
+// Chaman (totems.js, EFFETS_TOTEM_ECRAN), par caractéristique ; le choix part avec le héros (Totems_Connus).
+const NOMS_CARACS_TOTEM = { cha: "Charisme", sag: "Sagesse", int: "Intelligence" };
+function htmlTotemGauche() {
+    const effets = window.EFFETS_TOTEM_ECRAN || [];
+    const choisi = window.TOTEM_TEMP || "";
+    const colonne = (k) => `<div class="colonne-totem-creation"><div class="carac-totem-creation">Totem ${k === "int" ? "d'intelligence" : "de " + NOMS_CARACS_TOTEM[k].toLowerCase()}</div>
+        ${effets.filter(e => e[0] === k).map(([, id, nom, detail]) => `<button type="button" class="effet-totem-creation${id === choisi ? " choisi" : ""}" data-action="creation" data-ca="totem" data-effet="${echapper(id)}">
+            <b>${echapper(nom)}</b><small>${echapper(detail)}</small></button>`).join("")}</div>`;
+    return `<div class="contenu-page page-texte-creation page-totem-creation defile-fiche">
+        <div class="sur-titre-creation">Le Chaman parle aux esprits</div>
+        <h2 class="titre-creation">Votre premier totem</h2>
+        ${FLEURON}
+        <p class="lore-creation">Choisissez l'esprit de votre premier totem : son effet touchera tout le monde à une case autour de lui.</p>
+        <div class="colonnes-totem-creation">${["cha", "sag", "int"].map(colonne).join("")}</div>
+      </div>`;
+}
+function htmlTotemDroite() {
+    const choisi = window.TOTEM_TEMP || "";
+    const e = (window.EFFETS_TOTEM_ECRAN || []).find(x => x[1] === choisi);
+    const image = typeof window.imageTotem === "function" ? window.imageTotem(e ? e[0] : "sag") : "";
+    return `<div class="contenu-page page-embleme">${image ? `<img class="embleme-totem-creation" src="${image}" alt="">` : ""}
+        <p class="devise-compagnon">${e ? "Totem : " + echapper(e[2]) : "Les esprits attendent"}</p></div>`;
+}
 const htmlCompagnonDroite = () => `<div class="contenu-page page-embleme">${LOUP}<p class="devise-compagnon">Fidèle jusqu'au dernier souffle</p></div>`;
 
 // ---------------------------------------------------------------------
@@ -353,6 +378,8 @@ function construire() {
     });
     const cg = page("compagnon-g", "gauche", "page-compagnon"), cd = page("compagnon-d", "droite", "page-compagnon");
     cg.innerHTML = htmlCompagnonGauche(); cd.innerHTML = htmlCompagnonDroite();
+    const tg = page("totem-g", "gauche", "page-compagnon"), td = page("totem-d", "droite", "page-compagnon");
+    tg.innerHTML = htmlTotemGauche(); td.innerHTML = htmlTotemDroite();
     BLOCS.forEach(([cle, , titre], k) => { page(cle, k % 2 ? "droite" : "gauche", "page-formulaire"); pageFormulaire(cle, titre); });
     page("naissance-g", "gauche", "page-naissance"); page("naissance-d", "droite", "page-naissance");
     pagesNaissance();
@@ -365,6 +392,7 @@ function poser() {
     (window.DONNEES_RACES || []).forEach((r, i) => pages.push(pg["race-" + i], pg["race-" + i + "-d"]));
     listeClasses().forEach((c, i) => pages.push(pg["classe-" + i], pg["classe-" + i + "-d"]));
     if (avecCompagnon) pages.push(pg["compagnon-g"], pg["compagnon-d"]);
+    if (avecTotem) pages.push(pg["totem-g"], pg["totem-d"]);
     pages.push(pg["form1-g"], pg["form1-d"], pg["form2-g"], pg["form2-d"], pg["naissance-g"], pg["naissance-d"]);
     pages = pages.filter(Boolean);
     if (F() && F().poser) F().poser();
@@ -549,8 +577,11 @@ function agir(cible) {
         const compagnon = typeof window.classeAvecCompagnon === "function" && window.classeAvecCompagnon(c.nom);
         if (!compagnon) window.COMPAGNON_TEMP = null;
         reecrireClasses();
-        if (compagnon !== avecCompagnon) { avecCompagnon = compagnon; poser(); }
+        const totem = c.nom === "Chaman";
+        if (!totem) window.TOTEM_TEMP = null;
+        if (compagnon !== avecCompagnon || totem !== avecTotem) { avecCompagnon = compagnon; avecTotem = totem; poser(); }
         if (compagnon) { pg["compagnon-g"].innerHTML = htmlCompagnonGauche(); setTimeout(() => aller(pg["compagnon-g"]), 60); return; }
+        if (totem) { pg["totem-g"].innerHTML = htmlTotemGauche(); pg["totem-d"].innerHTML = htmlTotemDroite(); setTimeout(() => aller(pg["totem-g"]), 60); return; }
         allerAuFormulaire();
         return;
     }
@@ -563,6 +594,12 @@ function agir(cible) {
         if (!nom || !description) { if (erreur) erreur.textContent = !nom ? "Donnez-lui un nom." : "Décrivez-le en quelques mots."; return; }
         son();
         window.COMPAGNON_TEMP = { nom, description, caractere };
+        allerAuFormulaire();
+        return;
+    }
+    if (ca === "totem") {
+        son();
+        window.TOTEM_TEMP = cible.dataset.effet || null;
         allerAuFormulaire();
         return;
     }
@@ -593,7 +630,7 @@ function commencer(o = {}) {
     if (actif) terminer();
     actif = true;
     pourPnj = o.pourPnj || null;
-    avecCompagnon = false;
+    avecCompagnon = false; avecTotem = false; window.TOTEM_TEMP = null;
     etat.raceChoisie = !!pourPnj;
     window.RACE_SELECTIONNEE_TEMP = (pourPnj && pourPnj.race) || "Humain";
     window.GENRE_SELECTIONNE_TEMP = (pourPnj && pourPnj.genre) || null;

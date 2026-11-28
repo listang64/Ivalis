@@ -154,7 +154,9 @@ const etat = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__docs["Sys
 titre("1. LA CLASSE D'UN PNJ DU CAMP : LES PAGES DES CLASSES DE LA CRÉATION");
 await section(async () => {
   await p.evaluate(() => window.CAMP_SCENE.ouvrir()); await p.waitForTimeout(2600);
-  await p.evaluate(() => document.querySelector('[data-camp="gestion"]').click()); await p.waitForTimeout(3500);
+  await p.evaluate(() => document.querySelector('[data-camp="gestion"]').click()); await p.waitForTimeout(1200);
+  // (v512) Depuis le camp, la gestion sort sur deux feuilles de parchemin ; ce banc se joue ensuite dans le livre.
+  await p.evaluate(async () => { await window.CAMP_FEUILLES.fermer(); await window.CAMP_SCENE.fermer(); window.GESTION_CAMP.ouvrir(); }); await p.waitForTimeout(2500);
   await p.evaluate(() => window.GESTION_CAMP.lireInfos(true)); await p.waitForTimeout(600);
   const b = await p.evaluate(() => { const li = document.querySelector('.membre-gestion[data-membre="PNJ_ARA"]'); const x = li && li.querySelector('[data-gc="choisir-classe"]'); return { bouton: x ? x.textContent.trim() : "", select: !!(li && li.querySelector("select.select-classe")), heros: !!document.querySelector('.membre-gestion[data-membre="H1"] [data-gc="choisir-classe"]') }; });
   verifier("un PNJ entré au camp : « Choisir sa classe » (plus de liste déroulante), pas pour les héros", b.bouton === "Choisir sa classe" && !b.select && !b.heros, JSON.stringify(b));

@@ -870,6 +870,15 @@ export function motAlentours(jauge) {
 }
 // (v506) La magie est courante à Ivalis (lore_ivalis.js, chargé par le jeu ; rien hors du navigateur).
 const regleMagie = () => (typeof window !== "undefined" && window.REGLE_MAGIE_IVALIS) || "";
+// (v512) Nico : « l'intendant du camp évoque des personnages qui ne sont plus là, et des personnages partis en expédition
+// comme s'ils étaient restés au camp ». Les lignes du journal qui parlent d'un absent (parti en expédition, mort, renvoyé)
+// ne vont pas au rapport ; le rapport reçoit la liste de qui était là, et de qui n'y était pas.
+export function lignesDesPresents(lignes, presents, absents) {
+    const ici = new Set((presents || []).map(n => String(n || "").trim()).filter(Boolean));
+    const loin = (absents || []).map(n => String(n || "").trim()).filter(n => n && !ici.has(n));
+    const nomme = (l, n) => new RegExp(`(^|[^\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "u").test(l);
+    return (lignes || []).filter(l => !loin.some(n => nomme(String(l || ""), n)));
+}
 export function promptRapportIntendant(o) {
     return [
         `Tu écris une page du livre d'Ivalis (Antiquité fantastique), de la main de Thémès, le vieux narrateur du clan nomade. L'expédition ${o.numero || ""} rentre au camp après ${o.jours} jour${o.jours > 1 ? "s" : ""}.`,
@@ -878,6 +887,7 @@ export function promptRapportIntendant(o) {
         o.evenements && o.evenements.length ? `Les événements :\n${o.evenements.map(x => "- " + x).join("\n")}` : "",
         `L'état du camp : ${[motCaisse(o.caisse), motProvisions(o.provisions, (o.presents || []).length), o.jauge != null ? motAlentours(o.jauge) : ""].filter(Boolean).join(" ; ")}.`,
         o.moraux && o.moraux.length ? `Le moral : ${o.moraux.join(" ; ")}.` : "",
+        `QUI ÉTAIT AU CAMP : seuls ${(o.presents || []).join(", ") || "personne"} y sont restés pendant l'expédition. ${(o.partis || []).length ? `Partis en expédition (ils n'étaient PAS au camp : ne les fais ni parler, ni agir au camp, ne raconte rien d'eux pendant ces jours) : ${o.partis.join(", ")}. ` : ""}Ne parle d'aucun autre membre du clan : ceux qui ne sont pas nommés ici ne font plus partie du camp.`,
         o.scenes ? `Glisse ${o.scenes} petite${o.scenes > 1 ? "s" : ""} scène${o.scenes > 1 ? "s" : ""} de la vie du camp racontée${o.scenes > 1 ? "s" : ""} par l'intendant (une dispute en cuisine, une amitié née à la chasse, une confidence au coin du feu…), avec les membres restés au camp : ${(o.presents || []).join(", ")}.` : "",
         regleMagie(),
         "Pas de combat : le camp n'a pas été attaqué. AUCUN CHIFFRE de jeu : ni moral, ni nombre de provisions, ni drachmes, ni pourcentages, ni « sur 100 » ; dis-le avec des mots, comme un homme du camp le dirait (« on a mangé maigre », « la caisse sonne creux », « Ara a retrouvé le sourire »). 3 à 6 paragraphes, en prose, au présent, sans titre ni liste ni mise en forme."

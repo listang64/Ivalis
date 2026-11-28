@@ -5406,6 +5406,9 @@ textarea.input-texte-parchemin {
 .totem-effet span { font-size: 12px; color: #d8c49a; }
 .totem-effet:not([disabled]):hover { background: #4a3218; }
 .totem-effet[disabled] { cursor: not-allowed; }
+/* (v512) les totems qu'il connaît, puis ceux qu'il peut apprendre */
+.totem-effet.connu { border-color: #f3d27a !important; }
+.totem-apprendre { margin-top: 6px; font-style: italic; color: #f3d27a; }
 .totem-annuler { background: none; border: 1px solid #a07a3a; color: #e8d5a5; border-radius: 8px; padding: 6px 18px; cursor: pointer; font: inherit; }
 .faisceau-totem { animation: faisceauTotem 1.6s ease-in-out infinite; }
 @keyframes faisceauTotem { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }

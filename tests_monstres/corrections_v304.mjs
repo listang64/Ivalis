@@ -265,7 +265,8 @@ await section(async () => {
   await p.evaluate(() => window.livreRecitPartie({ IA_En_Cours: false, Combat_RP: { Etat: "preparation", Adversaires: "trois brigands" } }));
   await p.waitForTimeout(500);
   const c = await p.evaluate(() => { const n = document.querySelector(".note-combat"); return n ? n.innerText.replace(/\s+/g, " ").trim() : ""; });
-  verifier("un vrai combat : la note « Face à trois brigands — Combattre »", /Face à trois brigands/.test(c) && /Combattre/.test(c), c);
+  // (v512) « le post-it Aux armes : pas la description, et Rejoindre pour tout le monde »
+  verifier("un vrai combat : la note « Aux armes ! — Rejoindre » (v512 : sans la description)", /Aux armes/.test(c) && /Rejoindre/.test(c) && !/Face à trois brigands/.test(c), c);
   await p.evaluate(() => window.livreRecitPartie({ IA_En_Cours: false, Combat_RP: { Etat: "aucun" } }));
   await p.waitForTimeout(800);
 });

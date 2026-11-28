@@ -170,6 +170,7 @@ function persoDocVersFront(id, d) {
     // (v510) sa psychologie et ses six jauges (prudence, loyauté…), données à la création
     psychologie: d.Psychologie || "",
     traits: d.Traits_Psy && typeof d.Traits_Psy === "object" ? { ...d.Traits_Psy } : null,
+    totemsConnus: Array.isArray(d.Totems_Connus) ? d.Totems_Connus.slice() : [],   // (v512) les totems que le Chaman connaît
     expression: d.Expression_Du_Visage || "",
     idFaction: d.ID_Faction || "",
     PV_Max: d.PV_Max || 0,
@@ -2227,6 +2228,7 @@ function frontVersPersoDoc(donnees, idPersonnage) {
     Secret: donnees.secret || "",   // (v417)
     Psychologie: donnees.psychologie || "",   // (v510)
     Traits_Psy: donnees.traits && typeof donnees.traits === "object" ? { ...donnees.traits } : null,
+    Totems_Connus: Array.isArray(donnees.totemsConnus) ? donnees.totemsConnus.slice() : [],   // (v512)
     Expression_Du_Visage: donnees.expression || "",
     ID_Faction: donnees.idFaction || "",
     // 🔻 NOUVEAU : On sauvegarde les états altérés ! 🔻

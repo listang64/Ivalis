@@ -97,7 +97,7 @@ await p.evaluate(preparer, 3);
 {
   const g = await geometrie();
   verifier("le coin haut droit dépasse un peu du bord gauche (une quarantaine de pixels)", g.hd.x > 25 && g.hd.x < 70, JSON.stringify(g.hd));
-  verifier("au tiers bas de l'écran (vers les deux tiers de sa hauteur)", g.hd.y > H * 0.58 && g.hd.y < H * 0.74, `${Math.round(g.hd.y)} / ${H}`);
+  verifier("(v512) au milieu du bord gauche de l'écran", g.hd.y > H * 0.42 && g.hd.y < H * 0.58, `${Math.round(g.hd.y)} / ${H}`);
   verifier("c'est le seul coin : les trois autres sont hors de l'écran", g.hg.x < 0 && g.bg.x < 0 && g.bd.x < 0, JSON.stringify(g));
   verifier("penchée, pour que seul le coin pointe (ses deux bords s'en éloignent)", g.angle > 8 && g.angle < 25, g.angle.toFixed(1));
 }

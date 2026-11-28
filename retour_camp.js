@@ -15,7 +15,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, runTransaction, addDoc, collection } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=24";
+import * as CP from "./camp_pur.js?v=25";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -79,13 +79,17 @@ export async function apresLeRetour(r, alea = Math.random) {
     }
     // 3. LE RAPPORT DE L'INTENDANT, avec les petites scènes : une page de Thémès, dans le récit.
     const intendant = camp.Intendant && camp.Membres[camp.Intendant] ? camp.Intendant : presents[0];
-    const journal = (camp.Journal || []).slice(-(jours + 1)).flatMap(j => j.Lignes || []);
+    // (v512) Les lignes qui parlent d'un absent (parti en expédition, mort, renvoyé) ne vont pas au rapport.
+    const persosConnus = window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
+    const absents = [...new Set([...(r.Membres || []).map(nom), ...Object.values(infos).map(i => i && i.nom),
+        ...persosConnus.map(h => [h.prenom, h.nom].filter(Boolean).join(" ").trim()), ...persosConnus.map(h => h.prenom)])].filter(n => n && !presents.map(nom).includes(n));
+    const journal = CP.lignesDesPresents((camp.Journal || []).slice(-(jours + 1)).flatMap(j => j.Lignes || []), presents.map(nom), absents);
     const prompt = CP.promptRapportIntendant({
         numero: r.Numero, jours, intendant: nom(intendant), caractere: window.SOCIAL && window.SOCIAL.caractere ? window.SOCIAL.caractere((ames[intendant] || {}).psyche) : "",
         heros: (r.Membres || []).filter(id => !CP.estThemes(id, camp.Membres[id])).map(nom), journal, evenements: evenements.map(ev => ev.texte),
         caisse: Number(camp.Caisse) || 0, provisions: Number(camp.Provisions) || 0, jauge: (camp.Ressources || {}).Jauge,
         moraux: presents.map(id => `${nom(id)} est ${CP.motMoral((camp.Membres[id] || {}).Moral)}`),   // (v502) des mots, pas de chiffres
-        scenes: CP.nombreDeScenes(jours, alea), presents: presents.map(nom)
+        scenes: CP.nombreDeScenes(jours, alea), presents: presents.map(nom), partis: (r.Membres || []).filter(id => !CP.estThemes(id, camp.Membres[id])).map(nom)
     });
     let rapport = "";
     try { rapport = await demanderRapport(prompt); } catch (e) { console.warn("[Retour] Le rapport de l'intendant :", e); }

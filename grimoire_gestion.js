@@ -36,7 +36,24 @@ const signesTache = (m) => m > 0 ? `<span class="plus-choix">${"+".repeat(Math.m
 const enExpe = (camp) => (R() && R().enExpedition ? R().enExpedition((window.PARTIE_DATA || {}).Expedition, camp) : []);
 const sig = { g: "", d: "" };
 
+// (v512) LES FEUILLES DU CAMP (camp_feuilles.js) : ces pages s'écrivent aussi sur deux feuilles de parchemin, hors du
+// livre ; le temps qu'elles sont sorties, `pages` les désigne, et les pages du livre attendent (pagesLivre).
+let pagesLivre = null;
+function surFeuilles(g, d) {
+    creer();
+    if (!pagesLivre) pagesLivre = pages;
+    pages = { g, d };
+    sig.g = ""; sig.d = "";
+    maj(true);
+}
+function auLivre() {
+    if (!pagesLivre) return;
+    pages = pagesLivre; pagesLivre = null;
+    sig.g = ""; sig.d = "";
+    maj(true);
+}
 function creer() {
+    if (pagesLivre) return pagesLivre;
     if (pages) return pages;
     const page = (cote) => { const el = document.createElement("div"); el.className = `page-grimoire page-papier ${cote} page-fiches page-gestion`; el.id = "grimoire-gestion-" + cote[0]; return el; };
     pages = { g: page("gauche"), d: page("droite") };
@@ -473,6 +490,9 @@ document.addEventListener("change", (ev) => {
 //  ALLER À LA GESTION
 // ---------------------------------------------------------------------
 function ouvrir() {
+    // (v512) Le livre reprend ses pages si elles étaient sur les feuilles du camp.
+    if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvertes()) window.CAMP_FEUILLES.fermer(true);
+    if (pagesLivre) auLivre();
     const g = G();
     if (!g || !g.enPartie || !g.enPartie() || typeof g.definirGestion !== "function") return false;
     poser();
@@ -524,4 +544,4 @@ setInterval(() => {
     } catch (e) { console.warn("Le livre : la gestion du camp", e); }
 }, 1000);
 
-window.GESTION_CAMP = { ouvrir, ouverte, agir, maj: () => maj(true), pages: () => (pages ? [pages.g, pages.d] : []), lireInfos, infos: () => infos };
+window.GESTION_CAMP = { ouvrir, ouverte, agir, surFeuilles, auLivre, classesPages: () => creer().g.className, maj: () => maj(true), pages: () => (pages ? [pages.g, pages.d] : []), lireInfos, infos: () => infos };

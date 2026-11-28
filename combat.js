@@ -881,7 +881,7 @@ window.installerVoletCompetences = function() {
 // Repliée, la feuille est penchée (ANGLE_VOLET_REPLIE) : son coin haut droit est le seul point qui dépasse de l'écran,
 // ses deux bords s'en éloignent. On calcule où poser la feuille pour que ce coin tombe là où on le veut.
 window.POINTE_LANIERE_VISIBLE = 44;          // ce qui dépasse du coin, en pixels d'écran
-window.HAUTEUR_COIN_VOLET = 0.66;            // le coin, aux deux tiers de la hauteur de l'écran
+window.HAUTEUR_COIN_VOLET = 0.5;             // (v512) le coin, au milieu du bord gauche (0,66 en v509)
 window.ANGLE_VOLET_REPLIE = 16;              // en degrés
 window.ANGLE_VOLET_OUVERT = -1.2;            // « un tout petit peu pas droite, mais léger »
 window.calerVoletReplie = function() {
@@ -5536,6 +5536,7 @@ window.PEUT_PASSER_TOUR = false;
 // c'est lui que lit window.actionBoutonFinTour (plus bas), pour ne jamais avoir
 // à redeviner l'état au moment du clic.
 window.MODE_BOUTON_FINTOUR = "eteint";
+window.DELAI_FIN_DE_TOUR_MS = 1500;   // (v512)
 
 const IMG_FINTOUR = {
     eteint:              "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1789309135/IMG_2134_nh3lfn.png",
@@ -5555,6 +5556,19 @@ window.actualiserBoutonFinTour = function(queueParam, phaseParam) {
     if (!imgBtn) return;
 
     const poser = (mode, actionnable) => {
+        // (v512) Nico : « un délai de 1,5 s entre le moment où on appuie sur valider compétence et le bouton fin de
+        // tour » : le même bouton passe de « lancer » à « fin de tour » ; un toucher de trop finissait le tour. Il reste
+        // éteint 1,5 s, puis s'allume.
+        if (mode === "fin_de_tour" && window.MODE_BOUTON_FINTOUR !== "fin_de_tour" && window.MODE_BOUTON_FINTOUR !== "fin_de_tour_attente") {
+            window.FINTOUR_BLOQUE_JUSQUA = Date.now() + window.DELAI_FIN_DE_TOUR_MS;
+            setTimeout(() => window.actualiserBoutonFinTour(), window.DELAI_FIN_DE_TOUR_MS + 50);
+        }
+        if (mode === "fin_de_tour" && Date.now() < (window.FINTOUR_BLOQUE_JUSQUA || 0)) {
+            imgBtn.src = IMG_FINTOUR.eteint;
+            window.MODE_BOUTON_FINTOUR = "fin_de_tour_attente";
+            window.PEUT_PASSER_TOUR = false;
+            return;
+        }
         imgBtn.src = IMG_FINTOUR[mode];
         window.MODE_BOUTON_FINTOUR = mode;
         window.PEUT_PASSER_TOUR = actionnable;
@@ -7372,6 +7386,7 @@ window.combatTerminePourDeBon = function(partie) {
 window.verifierNettoyageFinCombat = function(partie) {
     const issue = window.combatTerminePourDeBon(partie);
     if (!issue) return false;
+    window.FIN_COMBAT_VUE_LE = Date.now();   // (v512) la fin vue : plus de repères d'apparition demandés un moment
     const idRencontre = (partie || window.PARTIE_DATA || {}).ID_Rencontre;
     if (nettoyageFinProgramme === idRencontre) return true;
     nettoyageFinProgramme = idRencontre;
@@ -8092,7 +8107,17 @@ window.verifierPointsApparition = function() {
     const enCombat = document.getElementById("fenetre-combat")?.style.display === "block";
     // Un combat du récit en préparation : MIA_SPAWN pose les repères.
     const recitPrepare = typeof window.combatRPEnPreparation === "function" && window.combatRPEnPreparation();
-    if (!enCombat || recitPrepare) {
+    // (v512) Nico : « on vient de perdre un combat, la fenêtre Défaite, mais ça bug figé car en dessous on doit choisir une
+    // zone d'apparition pour les ennemis au lieu de clôturer le combat du récit ». Le nettoyage de fin de combat efface
+    // les repères : on ne les redemande ni pendant un combat du récit (MIA_SPAWN les pose), ni une fois le combat fini.
+    const p = window.PARTIE_DATA || {};
+    const recit = typeof window.combatRPActif === "function" && window.combatRPActif();
+    const fini = (!!p.Fin_Combat && !!p.ID_Rencontre && p.Fin_Combat.idRencontre === p.ID_Rencontre) || !!p.Nettoyage_Fin_Combat
+        || (Number(p.Reinitialisation_En_Cours) > 0 && Date.now() - Number(p.Reinitialisation_En_Cours) < 20000)
+        || (Number(window.FIN_COMBAT_VUE_LE) > 0 && Date.now() - Number(window.FIN_COMBAT_VUE_LE) < 30000);
+    const voileFin = document.getElementById("fin-combat-voile");
+    const finAffichee = !!voileFin && voileFin.style.display !== "none" && voileFin.innerHTML.trim() !== "";
+    if (!enCombat || recitPrepare || recit || fini || finAffichee) {
         window.arreterPlacementApparition();
         return;
     }

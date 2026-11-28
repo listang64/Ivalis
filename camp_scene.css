@@ -88,3 +88,28 @@
 @media (hover: none) and (pointer: coarse) {
   .barre-camp { top: calc(max(14px, env(safe-area-inset-top)) + 40px); }
 }
+
+/* =========================================================================
+   v512 — LES FEUILLES DU CAMP (camp_feuilles.js). Nico : « Gestion du camp et Expédition n'ouvrent plus le livre : deux
+   feuilles de parchemin, légèrement penchées, qui montent du bas de l'écran ; pour refermer, elles redescendent. »
+   ========================================================================= */
+.feuilles-camp { position: absolute; inset: 0; z-index: 60; pointer-events: none; font-family: 'Almendra', serif; }
+.voile-feuilles-camp { position: absolute; inset: 0; background: rgba(8, 4, 2, 0.38); opacity: 0; transition: opacity 0.5s ease; pointer-events: auto; }
+.feuilles-camp.sorties .voile-feuilles-camp { opacity: 1; }
+.feuille-camp { position: absolute; bottom: max(2vh, calc((100vh - var(--l) / 0.769) / 2)); width: var(--l); height: calc(var(--l) / 0.769);
+  pointer-events: auto; transform: translateY(calc(100vh + 40px)) rotate(0deg);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.55)); }
+.feuille-camp.gauche { right: 50%; margin-right: 8px; --penche: -1.6deg; }
+.feuille-camp.droite { left: 50%; margin-left: 8px; --penche: 1.2deg; transition-delay: 0.08s; }
+.feuilles-camp.sorties .feuille-camp { transform: translateY(0) rotate(var(--penche)); }
+.feuilles-camp:not(.sorties) .feuille-camp { transition-timing-function: cubic-bezier(0.55, 0, 0.75, 0.2); transition-duration: 0.5s; }
+.page-feuille-camp { position: absolute; inset: 0; overflow: hidden; }
+.page-feuille-camp::after { display: none; }   /* pas de pliure : une feuille seule */
+.fermer-feuilles-camp { position: absolute; top: 14px; right: 16px; z-index: 2; pointer-events: auto; width: 40px; height: 40px; border-radius: 50%;
+  border: 2px solid #c99a3a; background: rgba(40, 22, 10, 0.85); color: #f3e6c8; font-size: 20px; cursor: pointer;
+  opacity: 0; transition: opacity 0.4s ease 0.3s; }
+.feuilles-camp.sorties .fermer-feuilles-camp { opacity: 1; }
+@media (max-width: 760px) {
+  .feuille-camp.gauche, .feuille-camp.droite { margin: 0; }
+}

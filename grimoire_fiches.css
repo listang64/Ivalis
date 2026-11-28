@@ -482,3 +482,7 @@
 .aquarelle-banniere.types-3 .tache-2 { left: 20%; right: 20%; }
 .aquarelle-banniere.types-3 .tache-3 { left: 40%; }
 .banniere-livre.memorisee .plaque-fond { fill: rgba(110, 60, 20, 0.18); }
+/* (v512) Nico : « les bannières sélectionnées pour le combat, entourées en rouge comme si elles étaient sélectionnées, et
+   enlève les points rouges à côté ». Le trait rouge de la bannière ouverte, sur celles qui partent au combat. */
+.banniere-livre.memorisee .plaque, .banniere-livre.memorisee .medaillon { stroke: #8a1a10; stroke-width: 2.2; }
+.banniere-livre.memorisee.ouverte .plaque { stroke-width: 3; }

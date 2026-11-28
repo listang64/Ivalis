@@ -11,7 +11,7 @@
 //     fait entrer dans le combat (totems_pur.js).
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
-import { doc, setDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { doc, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 const EFFETS = [
     ["cha", "cha_peur", "Peur", "40 %"], ["cha", "cha_confusion", "Confusion", "40 %"],
@@ -56,34 +56,60 @@ export function imageTotem(carac) {
 window.imageTotem = imageTotem;
 
 // --- 1. LA FENÊTRE DES EFFETS ----------------------------------------------
+// (v512) Nico : « les totems du Chaman, je ne peux pas les faire en combat. De plus je suis censé, à la création, choisir
+// mon premier totem et l'effet qu'il a ». Les caractéristiques, souvent absentes du combat, grisaient les douze effets :
+// plus rien ne se posait. Le Chaman plante désormais les totems qu'il CONNAÎT (Totems_Connus : le premier choisi à la
+// création) ; tant qu'il en connaît moins que son maximum (niveaux 3 et 5), il en apprend un nouveau à la pose (la
+// caractéristique à 14 n'est exigée que si elle est connue). Un Chaman d'avant (aucun totem connu) choisit le sien ici.
+window.totemsConnusDe = (idLanceur) => { const h = persoDe(idLanceur); return Array.isArray(h && h.totemsConnus) ? h.totemsConnus.filter(id => EFFETS.some(e => e[1] === id)) : []; };
 window.ouvrirPoseTotem = function (idLanceur) {
     window.fermerPoseTotem();
     const caracs = caracsDe(idLanceur);
+    const connus = window.totemsConnusDe(idLanceur);
+    const perso = persoDe(idLanceur);
+    const max = Math.max(1, Number(((typeof window.atoutRace === "function" ? window.atoutRace(perso || {}) : {}) || {}).totemsMax) || 1);
+    const peutApprendre = connus.length < max;
+    const caracsLues = Object.keys(caracs).length > 0;
     const fenetre = document.createElement("div");
     fenetre.id = "fenetre-choix-totem";
     fenetre.className = "fenetre-choix-totem";
-    const colonne = (k) => {
+    const bouton = ([, id, nom, detail], actif, nouveau) => `
+        <button type="button" class="totem-effet${nouveau ? " nouveau" : " connu"}" data-effet="${id}" data-nouveau="${nouveau ? "1" : ""}" ${actif ? "" : "disabled"}>
+            <b>${echapper(nom)}</b><span>${echapper(detail)}</span></button>`;
+    const colonne = (k, liste, nouveau) => {
         const valeur = Number(caracs[k]) || 0;
-        const ouvert = valeur >= CARAC_MIN;
+        const ouvert = !nouveau || !caracsLues || valeur >= CARAC_MIN;
+        const effets = EFFETS.filter(e => e[0] === k && liste.includes(e[1]));
+        if (!effets.length) return "";
         return `<div class="totem-colonne${ouvert ? "" : " fermee"}" style="--teinte:${COULEURS[k]}">
-            <div class="totem-carac">${k === "int" ? "Totem d'intelligence" : "Totem de " + CARACS[k].toLowerCase()} <small>${CARACS[k]} ${valeur || "?"}${ouvert ? "" : ` · ${CARAC_MIN} requis`}</small></div>
-            ${EFFETS.filter(e => e[0] === k).map(([, id, nom, detail]) => `
-                <button type="button" class="totem-effet" data-effet="${id}" ${ouvert ? "" : "disabled"}>
-                    <b>${echapper(nom)}</b><span>${echapper(detail)}</span></button>`).join("")}
+            <div class="totem-carac">${k === "int" ? "Totem d'intelligence" : "Totem de " + CARACS[k].toLowerCase()}${nouveau && caracsLues ? ` <small>${CARACS[k]} ${valeur}${ouvert ? "" : ` · ${CARAC_MIN} requis`}</small>` : ""}</div>
+            ${effets.map(e => bouton(e, ouvert, nouveau)).join("")}
         </div>`;
     };
+    const autres = EFFETS.map(e => e[1]).filter(id => !connus.includes(id));
     fenetre.innerHTML = `
         <div class="totem-titre">🗿 Quel totem planter ?</div>
         <div class="totem-texte">Son effet touche tout le monde à 1 case autour de lui, à l'entrée et en fin de manche ; deux totems reliés le transmettent à qui traverse leur faisceau.</div>
-        <div class="totem-colonnes">${["cha", "sag", "int"].map(colonne).join("")}</div>
+        ${connus.length ? `<div class="totem-colonnes">${["cha", "sag", "int"].map(k => colonne(k, connus, false)).join("")}</div>` : ""}
+        ${peutApprendre ? `<div class="totem-texte totem-apprendre">${connus.length ? `Un nouvel esprit répond (${connus.length}/${max} connus) : il restera à vos côtés.` : "Choisissez l'esprit de votre totem : il restera à vos côtés."}</div>
+        <div class="totem-colonnes">${["cha", "sag", "int"].map(k => colonne(k, autres, true)).join("")}</div>` : ""}
         <button type="button" class="totem-annuler">Annuler</button>`;
     document.body.appendChild(fenetre);
     fenetre.querySelector(".totem-annuler").addEventListener("click", () => window.fermerPoseTotem());
     fenetre.querySelectorAll(".totem-effet:not([disabled])").forEach(b => b.addEventListener("click", () => {
         if (typeof window.jouerSonClic === "function") window.jouerSonClic();
+        if (b.dataset.nouveau) apprendreTotem(idLanceur, b.dataset.effet);
         choisirCase(idLanceur, b.dataset.effet);
     }));
 };
+// Le nouvel esprit rejoint ceux que le Chaman connaît (sa fiche).
+function apprendreTotem(idLanceur, effet) {
+    const connus = window.totemsConnusDe(idLanceur);
+    if (connus.includes(effet)) return;
+    const liste = [...connus, effet];
+    [window.PERSOS_PARTIE, window.PERSOS_JOUEURS_PARTIE].forEach(l => { const h = (l || []).find(x => x && x.idPersonnage === idLanceur); if (h) h.totemsConnus = liste.slice(); });
+    updateDoc(doc(db, "Personnages", idLanceur), { Totems_Connus: liste }).catch(e => console.error("Le totem appris :", e));
+}
 window.fermerPoseTotem = function () {
     const f = document.getElementById("fenetre-choix-totem");
     if (f) f.remove();

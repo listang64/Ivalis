@@ -21,7 +21,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, runTransaction, updateDoc, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=24";
+import * as CP from "./camp_pur.js?v=25";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -199,7 +199,15 @@ export async function veiller() {
     const v = d.Voyage_Groupe, enRoute = !!(v && v.Etat && v.Etat !== "vote");
     const surLeCamp = CP.pionSurLeCamp(c, position(), RAYON);
     if (e.Montee && !e.En_Cours && (enRoute || !surLeCamp)) return partir();
-    if (e.En_Cours && !(v && v.Etat) && surLeCamp) return revenir();
+    // (v512) Nico : « quand on s'est déplacé sur la map, ça nous a fait un retour au camp au lieu de nous mettre sur la page
+    // du récit ». Une position sans coordonnées (le groupe en attente, un lieu sans place, un instant pendant l'arrivée)
+    // comptait comme « sur le camp » (pionSurLeCamp) : l'expédition rentrait. Le retour veut une vraie place, sur le camp.
+    const ici = position();
+    const placeConnue = !!ici && !ici.Attente && Number.isFinite(Number(ici.x)) && Number.isFinite(Number(ici.y)) && ici.x !== null && ici.y !== null;
+    // Ni pendant un combat du récit, ni juste après (un héros mort, le récit qui reprend) : l'expédition continue.
+    const combat = typeof window.combatRPActif === "function" && window.combatRPActif(d);
+    const finRecente = !!(d.Fin_Combat && d.ID_Rencontre && d.Fin_Combat.idRencontre === d.ID_Rencontre);
+    if (e.En_Cours && !(v && v.Etat) && placeConnue && surLeCamp && !combat && !finRecente) return revenir();
     return null;
 }
 async function partir() {

@@ -248,3 +248,14 @@ body.creation-livre #overlay-jeu-modale { display: none !important; }
 .jauge-psy input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #7a5a36; border: 2px solid #f3e6c8; cursor: pointer; }
 .page-creation .jauge-psy { font-size: calc(var(--u) * 2.7); }
 .page-creation .jauge-psy output { font-size: calc(var(--u) * 2.8); }
+
+/* (v512) LE PREMIER TOTEM DU CHAMAN : douze esprits, en trois colonnes. */
+.colonnes-totem-creation { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 1.4); }
+.colonne-totem-creation { display: flex; flex-direction: column; gap: calc(var(--u) * 0.9); }
+.carac-totem-creation { font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive !important; font-size: calc(var(--u) * 3.2); color: #3a2210; text-align: center; }
+.page-creation .effet-totem-creation { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: calc(var(--u) * 0.9) calc(var(--u) * 0.6) !important;
+  border: 1px solid rgba(43, 26, 14, 0.45) !important; border-radius: 10px 4px 10px 4px !important; background: rgba(255, 249, 232, 0.35) !important; cursor: pointer; font: inherit; color: #2b1a0e; }
+.effet-totem-creation b { font-size: calc(var(--u) * 3); }
+.effet-totem-creation small { font-size: calc(var(--u) * 2.3); color: #6b4a2b; text-align: center; }
+.page-creation .effet-totem-creation.choisi { border-color: #8a1a10 !important; box-shadow: 0 0 0 2px rgba(138, 26, 16, 0.35); background: rgba(240, 210, 150, 0.55) !important; }
+.embleme-totem-creation { width: 46%; height: auto; margin: 0 auto; display: block; filter: drop-shadow(0 6px 10px rgba(40, 20, 6, 0.35)); }

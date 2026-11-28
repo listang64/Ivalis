@@ -13,22 +13,22 @@
        favicon.ico qui n'existe pas et salit la console d'un 404 à chaque ouverture. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1512'/%3E%3Cpath d='M16 5l9 4v7c0 6-4 9.5-9 11-5-1.5-9-5-9-11V9z' fill='none' stroke='%23c2a878' stroke-width='2'/%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=Cinzel:wght@400;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=163">
+  <link rel="stylesheet" href="style.css?v=164">
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
-  <link rel="stylesheet" href="grimoire.css?v=31">
+  <link rel="stylesheet" href="grimoire.css?v=32">
   <link rel="stylesheet" href="grimoire_recit.css?v=31">
   <link rel="stylesheet" href="grimoire_carte.css?v=2">
   <link rel="stylesheet" href="grimoire_regions.css?v=11">
   <link rel="stylesheet" href="loupe_cartes.css?v=5">
-  <link rel="stylesheet" href="grimoire_fiches.css?v=21">
-  <link rel="stylesheet" href="grimoire_creation.css?v=10">
+  <link rel="stylesheet" href="grimoire_fiches.css?v=22">
+  <link rel="stylesheet" href="grimoire_creation.css?v=11">
   <link rel="stylesheet" href="grimoire_combats.css?v=3">
   <link rel="stylesheet" href="grimoire_liens.css?v=8">
   <link rel="stylesheet" href="liens_forts.css?v=1">
   <link rel="stylesheet" href="rp_prive.css?v=2">
   <link rel="stylesheet" href="grimoire_groupe.css?v=13">
-  <link rel="stylesheet" href="camp_scene.css?v=4">
+  <link rel="stylesheet" href="camp_scene.css?v=5">
   <link rel="stylesheet" href="grimoire_gestion.css?v=7">
   <link rel="stylesheet" href="conseil.css?v=4">
 <link rel="stylesheet" href="missions_guilde.css?v=8">
@@ -36,7 +36,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&family=Homemade+Apple&family=Indie+Flower&family=Kalam:wght@400;700&family=Satisfy&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="discussion_privee.css?v=6">
   <link rel="stylesheet" href="grimoire_parametres.css?v=3">
-  <link rel="stylesheet" href="vocal.css?v=2">
+  <link rel="stylesheet" href="vocal.css?v=3">
 
  
   <!-- ===================================================================== -->
@@ -2207,7 +2207,7 @@
 <!-- NOUVEAU : On charge le cerveau IA ici -->
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
-<script src="trace_combat.js?v=401"></script>
+<script src="trace_combat.js?v=402"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2281,21 +2281,21 @@
 <script type="module" src="rencontres_recit.js?v=1"></script>
 <script type="module" src="ia_master.js?v=56"></script>
 <script type="module" src="illustrations_recit.js?v=19"></script>
-<script type="module" src="app.js?v=198"></script>
+<script type="module" src="app.js?v=199"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=6"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
-<script type="module" src="grimoire_recit.js?v=41"></script>
+<script type="module" src="grimoire_recit.js?v=42"></script>
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
-<script type="module" src="vocal.js?v=4"></script>
+<script type="module" src="vocal.js?v=5"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
 <script type="module" src="grimoire_carte.js?v=6"></script>
 <script src="grimoire_regions.js?v=18"></script>
 <script src="loupe_cartes.js?v=7"></script>
-<script type="module" src="grimoire_fiches.js?v=32"></script>
+<script type="module" src="grimoire_fiches.js?v=33"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <script type="module" src="mes_personnages.js?v=1"></script>
-<script type="module" src="grimoire_creation.js?v=15"></script>
+<script type="module" src="grimoire_creation.js?v=16"></script>
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
 <script type="module" src="grimoire_combats.js?v=3"></script>
 <!-- LES FILS INVISIBLES DANS LE LIVRE (v414) : la fiche et le radar des âmes de la partie. -->
@@ -2304,7 +2304,7 @@
 <script type="module" src="liens_forts.js?v=2"></script>
 <script type="module" src="rp_prive.js?v=2"></script>
 <!-- LE GROUPE (v418) : la double page de la compagnie ; les Aventuriers en sont les sous-pages. -->
-<script type="module" src="grimoire_groupe.js?v=16"></script>
+<script type="module" src="grimoire_groupe.js?v=17"></script>
 <!-- LES MISSIONS (v442) : (v477) le créateur d'une mission et la mission en cours ; sa double page. -->
 <script type="module" src="missions_guilde.js?v=14"></script>
 <script type="module" src="grimoire_mission.js?v=7"></script>
@@ -2328,24 +2328,26 @@
 <!-- Où sont les héros (v276) : MIA_TERRAIN lit la carte autour du groupe, et le MJ reçoit le décor et la région. -->
 <script type="module" src="environnement_mj.js?v=6"></script>
 <!-- LE CAMP DU CLAN NOMADE (v478) : ses règles (camp_pur.js), sa place, Thémès, le bouton DEV. -->
-<script type="module" src="camp.js?v=26"></script>
+<script type="module" src="camp.js?v=27"></script>
 <!-- LA PAGE DU CAMP (v480) : les images en scène des membres (camp_avatars.js), l'image en 9 couches et ses encarts (camp_scene.js). -->
-<script type="module" src="camp_avatars.js?v=23"></script>
-<script type="module" src="camp_scene.js?v=23"></script>
+<script type="module" src="camp_avatars.js?v=24"></script>
+<script type="module" src="camp_scene.js?v=24"></script>
+<!-- (v512) Gestion du camp et Expédition sur deux feuilles de parchemin, devant le camp. -->
+<script type="module" src="camp_feuilles.js?v=1"></script>
 <!-- LA GESTION DU CAMP (v481) : la double page du livre (la caisse, les provisions, le bilan, les tâches, l'intendant). -->
-<script type="module" src="grimoire_gestion.js?v=15"></script>
+<script type="module" src="grimoire_gestion.js?v=16"></script>
 <!-- LES EXPÉDITIONS (v483) : monter l'expédition, ses places et ses suiveurs, son départ et son retour, le mode arène. -->
-<script type="module" src="expedition.js?v=20"></script>
+<script type="module" src="expedition.js?v=21"></script>
 <!-- LE RETOUR AU CAMP (v484) : les événements, les affinités, le rapport de l'intendant. -->
-<script type="module" src="retour_camp.js?v=18"></script>
+<script type="module" src="retour_camp.js?v=19"></script>
 <!-- LE CONSEIL AUTOUR DU FEU (v485) : son récit à part, ses post-its, ses votes, l'extraordinaire. -->
-<script type="module" src="conseil.js?v=18"></script>
+<script type="module" src="conseil.js?v=19"></script>
 <!-- LA TÂCHE EN COURS (v486) : la tâche acceptée dans le RP ou votée au conseil, ses récompenses pour la caisse du groupe. -->
-<script type="module" src="tache_en_cours.js?v=16"></script>
+<script type="module" src="tache_en_cours.js?v=17"></script>
 <!-- LE DÉPLACEMENT DU CAMP (v487) : le bouton après le vote, la route du clan, l'arrivée et la nouvelle jauge. -->
-<script type="module" src="deplacement_camp.js?v=15"></script>
+<script type="module" src="deplacement_camp.js?v=16"></script>
 <!-- LE RECRUTEMENT (v488) : les recrues vers le camp, les mercenaires, les personnages à 300 drachmes, le bouton DEV. -->
-<script type="module" src="recrutement.js?v=15"></script>
+<script type="module" src="recrutement.js?v=16"></script>
 <!-- Les points d'intérêt (v277) : leur catalogue (script simple), puis MIA_POI qui les fait naître. -->
 <script src="poi_catalogue.js?v=1"></script>
 <script type="module" src="poi_creation.js?v=6"></script>
@@ -2363,9 +2365,9 @@
 <script src="talents.js?v=10"></script>
 <!-- Les blessures : la table et ses règles (script simple), puis l'écran. -->
 <script src="blessures.js?v=5"></script>
-<script type="module" src="creation_personnage.js?v=30"></script>
-<script type="module" src="classes.js?v=51"></script>
-<script type="module" src="competences.js?v=89"></script>
+<script type="module" src="creation_personnage.js?v=31"></script>
+<script type="module" src="classes.js?v=52"></script>
+<script type="module" src="competences.js?v=90"></script>
 <script type="module" src="talents_ui.js?v=2"></script>
 <script type="module" src="blessures_ui.js?v=9"></script>
 <!-- Les zones procédurales : le givre (v243), le brasier (v244), le poison et la foudre (v245), au Studio puis en jeu (v246) ; les gravats (v247) et les chausse-trappes (v248), au Studio puis en jeu (v249) ; la lumière du soin (v250), au Studio. -->
@@ -2382,8 +2384,8 @@
 <script src="zombie_token.js?v=1"></script>
 <script src="murs_terre.js?v=10"></script>
 <!-- (v368) Les totems du Chaman : la fenêtre des effets, la pose, le pion. -->
-<script type="module" src="totems.js?v=1"></script>
-<script type="module" src="combat.js?v=193"></script>
+<script type="module" src="totems.js?v=2"></script>
+<script type="module" src="combat.js?v=194"></script>
 <!-- 🔻 NOUVEAU : Le moteur de déplacement tactique 🔻 -->
 <script type="module" src="mouvement.js?v=41"></script>
 <!-- 🔻 NOUVEAU : Le Cœur du Réacteur des Combats 🔻 -->

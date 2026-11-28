@@ -15,7 +15,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, collection, deleteField, runTransaction, increment, addDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=24";
+import * as CP from "./camp_pur.js?v=25";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -223,12 +223,27 @@ async function creerCampAuto() {
     finally { campEnCreation = false; }
 }
 const moiJoueur = () => { try { return localStorage.getItem("ID_JOUEUR_COURANT") || ""; } catch (e) { return ""; } };
+// (v512) Nico : « j'ai un personnage mort, seulement il apparaît encore dans les membres du clan ». Un mort (héros ou PNJ
+// du camp) quitte le clan : son poste, l'intendance, l'expédition (dont il ne fait plus partie ; elle continue).
+function mortsDuClan() {
+    const persos = window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
+    return Object.keys((camp && camp.Membres) || {}).filter(id => !CP.estThemes(id, camp.Membres[id])
+        && (persos.some(h => h && h.idPersonnage === id && h.statut === "Mort") || (((dernieresInfos[id] || {}).fiche) || {}).Statut === "Mort"));
+}
 async function rattraperMembres() {
     const p = idPartie();
     if (!p || !camp || !camp.Membres || document.hidden) return;
     const manquants = herosDeLaPartie().filter(h => !camp.Membres[h.id]);
-    if (!manquants.length) return;
+    const morts = mortsDuClan();
+    if (!manquants.length && !morts.length) return;
     const maj = {}, lot = writeBatch(db), maintenant = Date.now(), idT = CP.idThemesDuCamp(camp);
+    if (morts.length) {
+        const exp = (window.PARTIE_DATA || {}).Expedition || {};
+        morts.forEach(id => { maj["Camp.Membres." + id] = deleteField(); });
+        if (morts.includes(camp.Intendant)) maj["Camp.Intendant"] = null;
+        ["Membres", "Suiveurs"].forEach(k => { if (Array.isArray(exp[k]) && exp[k].some(x => morts.includes(x))) maj["Expedition." + k] = exp[k].filter(x => !morts.includes(x)); });
+        console.log(`🪦 [Camp] ${morts.length} mort(s) quitte(nt) le clan.`);
+    }
     // (v488) Un personnage acheté (moral 100, à son joueur) ou une recrue du clan (pour tous) arrive comme tel.
     manquants.forEach(h => {
         const a = CP.arriveeDuHeros(camp, h, maintenant);

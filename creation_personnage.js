@@ -309,6 +309,13 @@ window.fermerCreationHero = function() {
 };
 
 window.validerEtapeDescriptif = async function() {
+    // (v512) Nico : « j'ai créé un personnage, il me l'a créé deux fois » : un second toucher (ou le « click » qui suit
+    // le doigt) relançait la création pendant que la première tournait. Une seule création à la fois.
+    if (window.__CREATION_HEROS_EN_COURS) return;
+    window.__CREATION_HEROS_EN_COURS = true;
+    try { return await validerEtapeDescriptifUne(); } finally { window.__CREATION_HEROS_EN_COURS = false; }
+};
+async function validerEtapeDescriptifUne() {
     // 🔻 SÉCURITÉ : VÉRIFICATION DES CLÉS API (OpenAI et Cloudinary pour l'image) 🔻
     const cles = {
         openai: localStorage.getItem("ivalis_OPENAI_API_KEY"),
@@ -370,6 +377,8 @@ window.validerEtapeDescriptif = async function() {
         // (v510) sa psychologie et ses six jauges : l'IA saura le jouer quand il est en PNJ
         psychologie: document.getElementById("champ-psychologie") ? document.getElementById("champ-psychologie").value.trim() : "",
         traits: window.lireJaugesPsy(),
+        // (v512) le premier totem du Chaman, choisi à la création
+        totemsConnus: window.TOTEM_TEMP && (document.getElementById("champ-classe") || {}).value === "Chaman" ? [window.TOTEM_TEMP] : [],
         expression: document.getElementById("champ-expression").value,
         corpulence: document.getElementById("champ-corpulence").value,
         peau: document.getElementById("champ-peau") ? document.getElementById("champ-peau").value : "",
@@ -408,6 +417,13 @@ window.validerEtapeDescriptif = async function() {
 };
 
 window.validerEtapeDescriptifRapide = async function() {
+    // (v512) Nico : « j'ai créé un personnage, il me l'a créé deux fois » : un second toucher (ou le « click » qui suit
+    // le doigt) relançait la création pendant que la première tournait. Une seule création à la fois.
+    if (window.__CREATION_HEROS_EN_COURS) return;
+    window.__CREATION_HEROS_EN_COURS = true;
+    try { return await validerEtapeDescriptifRapideUne(); } finally { window.__CREATION_HEROS_EN_COURS = false; }
+};
+async function validerEtapeDescriptifRapideUne() {
     const nom = document.getElementById("champ-nom").value.trim();
     if (nom === "") { alert("Le héros doit posséder un nom."); return; }
 
@@ -440,6 +456,7 @@ window.validerEtapeDescriptifRapide = async function() {
 
         cheveux: "", yeux: "", pilosite: "", signes: "", secret: "", expression: "", corpulence: "", peau: "", style: "", couleursDom: "",
         psychologie: document.getElementById("champ-psychologie") ? document.getElementById("champ-psychologie").value.trim() : "", traits: window.lireJaugesPsy(),   // (v510)
+        totemsConnus: window.TOTEM_TEMP && (document.getElementById("champ-classe") || {}).value === "Chaman" ? [window.TOTEM_TEMP] : [],   // (v512)
         ecailles: "", aretes: "", pelage: "", cornes: "", champignons: "", ecorce: "", peauGob: "", oreilles: "", masque: "", colonne: ""
     };
 

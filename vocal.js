@@ -168,11 +168,12 @@ function couleurDe(id) {
     if (id === moi()) {
         if (!v.rejoint) return "rouge";
         if (v.dictee) return "violet";
+        if (v.lecture) return "orange";   // (v512) tant que « Lecture terminée » n'est pas touchée
         return v.micro === "ok" && !v.coupe ? "vert" : "rouge";
     }
     const p = v.presents[id];
     if (!frais(p)) return "rouge";
-    return p.Etat === "dictee" ? "violet" : p.Etat === "ok" ? "vert" : "rouge";
+    return p.Etat === "dictee" ? "violet" : p.Lecture ? "orange" : p.Etat === "ok" ? "vert" : "rouge";
 }
 function parle(id) {
     if (id === moi()) return v.parleMoi;
@@ -200,7 +201,7 @@ function maj() {
             <div class="reglage-voix${ouvert ? " ouvert" : ""}"><input type="range" class="tirette-voix" min="0" max="150" step="5" value="${pct}"
                 data-joueur="${echapper(id)}" aria-label="Volume de ${echapper(nomDe(id))}"${ouvert ? "" : ' tabindex="-1"'}><span class="valeur-voix">${pct} %</span></div>`;
         return `<li class="vocal-joueur${lui ? " moi" : ""}${muet ? " muet" : ""}${connecte(id) ? "" : " hors-jeu"}" data-joueur="${echapper(id)}">
-            <span class="point-magique ${c}${parle(id) && c === "vert" ? " parle" : ""}" aria-hidden="true"><i></i></span>
+            <span class="point-magique ${c}${parle(id) && (c === "vert" || c === "orange") ? " parle" : ""}" aria-hidden="true"><i></i></span>
             ${lui ? `<span class="nom-vocal">${echapper(nomDe(id))}</span>`
                   : `<button type="button" class="nom-vocal" data-vocal="muet" data-joueur="${echapper(id)}" title="${titre}">${echapper(nomDe(id))}</button>`}
             ${reglage}
@@ -225,7 +226,7 @@ function majPoints() {
     if (!v.el) return;
     v.el.querySelectorAll(".vocal-joueur").forEach(li => {
         const id = li.dataset.joueur, point = li.querySelector(".point-magique");
-        if (point) point.classList.toggle("parle", parle(id) && point.classList.contains("vert"));
+        if (point) point.classList.toggle("parle", parle(id) && (point.classList.contains("vert") || point.classList.contains("orange")));
     });
 }
 
@@ -353,7 +354,7 @@ function quitter() {
 async function publier() {
     if (!v.rejoint || !v.partie || !moi()) return;
     try {
-        await setDoc(doc(db, "Vocal", v.partie, "Presents", moi()), { Nom: nomDe(moi()), Etat: etatPublie(), Vu: Date.now(), Session: v.session });
+        await setDoc(doc(db, "Vocal", v.partie, "Presents", moi()), { Nom: nomDe(moi()), Etat: etatPublie(), Lecture: !!v.lecture, Vu: Date.now(), Session: v.session });
     } catch (e) { console.error("Vocal : présence", e); }
 }
 
@@ -667,6 +668,7 @@ window.addEventListener("ivalis-lecture", (ev) => {
     if (active === v.lecture) return;
     v.lecture = active;
     appliquerVolumes();
+    if (v.rejoint) publier();   // (v512) les autres voient mon point orange
     maj();
 });
 window.addEventListener("pagehide", () => {

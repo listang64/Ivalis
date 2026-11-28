@@ -188,7 +188,9 @@ await section(async () => {
 titre("3. LA GESTION DU CAMP");
 await section(async () => {
   await p.evaluate(() => window.CAMP_SCENE.ouvrir()); await p.waitForTimeout(2600);
-  await p.evaluate(() => document.querySelector('[data-camp="gestion"]').click()); await p.waitForTimeout(3500);
+  await p.evaluate(() => document.querySelector('[data-camp="gestion"]').click()); await p.waitForTimeout(1200);
+  // (v512) Depuis le camp, la gestion sort sur deux feuilles de parchemin ; la suite de ce banc se joue dans le livre.
+  await p.evaluate(async () => { await window.CAMP_FEUILLES.fermer(); await window.CAMP_SCENE.fermer(); window.GESTION_CAMP.ouvrir(); }); await p.waitForTimeout(2500);
   await p.evaluate(() => window.GESTION_CAMP.lireInfos(true)); await p.waitForTimeout(600);
   const g = await p.evaluate(() => {
     const gauche = document.querySelector(".page-gestion-gauche");

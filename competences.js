@@ -1111,6 +1111,21 @@ window.masquerApercuCarteHD = function(force = false) {
     document.querySelectorAll('.banniere-carte').forEach(el => el.style.filter = "none");
 };
 
+// (v512) LA NOUVELLE COMPÉTENCE PART AU COMBAT S'IL RESTE UNE PLACE (le deck du héros, Deck_Equipe).
+window.memoriserSiPlace = async function(idPerso, idComp, arme) {
+    const fiches = [window.PERSOS_PARTIE, window.PERSOS_JOUEURS_PARTIE].map(l => (l || []).find(x => x && x.idPersonnage === idPerso)).filter(Boolean);
+    const h = fiches[0];
+    if (!h || !idComp) return false;
+    const deck = Array.isArray(h.deckEquipe) ? h.deckEquipe.slice() : (window.ID_PERSONNAGE_DECK === idPerso ? (window.CARTES_SELECTIONNEES || []).slice() : []);
+    const max = typeof window.competencesMaxCombattant === "function" ? window.competencesMaxCombattant(h) : 0;
+    if (deck.includes(idComp) || deck.length >= max) return false;
+    if (typeof window.raisonBlocageCarte === "function" && window.raisonBlocageCarte(h, arme, idComp)) return false;
+    deck.push(idComp);
+    await updateDoc(doc(db, "Personnages", idPerso), { Deck_Equipe: deck });
+    fiches.forEach(f => { f.deckEquipe = deck.slice(); });
+    if (window.ID_PERSONNAGE_DECK === idPerso) window.CARTES_SELECTIONNEES = deck.slice();
+    return true;
+};
 window.basculerSelectionCarte = async function(idCarte) {
     const elementBanniere = document.getElementById(`ui-carte-${idCarte}`);
     const elementCadre = document.getElementById(`cadre-carte-${idCarte}`);
@@ -3323,6 +3338,9 @@ window.sauvegarderCompetence = async function() {
         const idPerso = window.forgeState.idPersonnage;
         const idComp = "COMP_" + Math.random().toString(36).substring(2, 9);
         await setDoc(doc(db, "Personnages", idPerso, "Competences", idComp), dataCompetence);
+        // (v512) Nico : « une compétence qui vient d'être créée est automatiquement sélectionnée s'il y a encore de la place »
+        // (et si l'arme en main la permet).
+        try { await window.memoriserSiPlace(idPerso, idComp, arme); } catch (e) { console.error("Mémoriser la nouvelle compétence :", e); }
         // Son illustration se dessine en tâche de fond (illustration_competence.js).
         // v313 : Nico, « on ne va plus générer d'image pour la compétence » (la
         // carte du livre s'en passe). window.ILLUSTRER_COMPETENCES = true la rallume.

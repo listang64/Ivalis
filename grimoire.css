@@ -514,7 +514,7 @@ body > #conteneur-parametres { z-index: 95; }
    bulles avec les avatars de mes personnages, et en dessous une bulle avec un + doré pour en créer un. » (mes_personnages.js)
    ========================================================================= */
 #grimoire-marque-heros { --tissu: #4a2266; --tissu-clair: #67358a; --fil: #ecd59a; }
-.marque-page.marque-heros { left: calc(1716px * var(--s, 1)); top: calc(-22px * var(--s, 1)); width: calc(60px * var(--s, 1)); height: calc(186px * var(--s, 1)); transform: rotate(7deg); }
+.marque-page.marque-heros { left: calc(1700px * var(--s, 1)); top: calc(-22px * var(--s, 1)); width: calc(60px * var(--s, 1)); height: calc(186px * var(--s, 1)); transform: rotate(7deg); }
 .marque-page.marque-heros:not(.inactif):hover, .marque-page.marque-heros:not(.inactif):focus-visible { transform: rotate(5deg) translateY(-6%); }
 .marque-page.marque-heros:not(.inactif):active { transform: rotate(6deg) translateY(-3%) scale(0.98); }
 .marque-page.marque-heros.inactif { transform: translateY(calc(110px * var(--s, 1))) rotate(7deg); }
