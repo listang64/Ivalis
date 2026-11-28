@@ -2637,6 +2637,25 @@ async function supprimerPersonnageBDD(idPersonnage) {
           console.error("Nettoyage de l'initiative :", e);
       }
 
+      // 1 bis. (v511) Nico : « quand en mode dev on supprime un personnage, il faut le retirer de la liste des membres du
+      //    clan ». Son poste au camp, l'intendance, une recrue qu'il amenait, sa place dans l'expédition en cours.
+      try {
+          const partieRef = doc(db, COL.PARTIES, idPartie);
+          const snap = await getDoc(partieRef);
+          const dp = snap.exists() ? snap.data() : {};
+          const camp = dp.Camp || {}, exp = dp.Expedition || {};
+          const maj = {};
+          if (camp.Membres && camp.Membres[idPersonnage]) maj["Camp.Membres." + idPersonnage] = deleteField();
+          if (camp.Intendant === idPersonnage) maj["Camp.Intendant"] = null;
+          Object.entries(camp.Membres || {}).forEach(([id, m]) => { if (m && m.Recrue === idPersonnage) maj["Camp.Membres." + id + ".Recrue"] = deleteField(); });
+          ["Membres", "Suiveurs"].forEach(k => {
+              if (Array.isArray(exp[k]) && exp[k].includes(idPersonnage)) maj["Expedition." + k] = exp[k].filter(x => x !== idPersonnage);
+          });
+          if (Object.keys(maj).length) { await updateDoc(partieRef, maj); console.log(`   ✔️ Retiré du clan de ${idPartie}.`); }
+      } catch (e) {
+          console.error("Nettoyage du clan :", e);
+      }
+
       // 2. Son pion sur le plateau, et les zones persistantes qu'il a posées :
       //    sans ça son jeton restait à sa case et ses flaques continuaient de
       //    brûler ceux qui passaient dessus.
@@ -5685,6 +5704,10 @@ async function validerSuppressionPerso() {
 
   fermerFichePerso();
   // La liste se met à jour automatiquement via onSnapshot (temps réel).
+  // (v511) Nico : « une fois fait, retourner sur la page Gestion du clan » (grimoire_gestion.js) : sa fiche n'existe plus.
+  if (window.GESTION_CAMP && typeof window.GESTION_CAMP.ouvrir === "function") {
+      try { window.GESTION_CAMP.ouvrir(); } catch (e) { console.error("Retour à la gestion du camp :", e); }
+  }
 }
 
 function appliquerCouleurTheme(couleurCode) {

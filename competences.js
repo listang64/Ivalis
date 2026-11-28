@@ -958,7 +958,7 @@ window.afficherApercuCarteHD = function(idCarte, isLocked = false) {
                    && window.techniqueClasseUtilisee(porteurDeLaCarte, idCarte)) {
             boutonChoisirHtml = `
             <div style="position: absolute; bottom: -65px; left: 50%; transform: translateX(-50%); z-index: 5; color: #a89f91; font-family: 'Cinzel', serif; font-size: 16px; font-weight: bold; text-transform: uppercase; white-space: nowrap; text-shadow: 2px 2px 4px black; letter-spacing: 1px;">
-                Déjà utilisée ce combat
+                ${((window.TECHNIQUES_CLASSE || {})[idCarte] || {}).reutilisable ? "Totems déjà sur le terrain" : "Déjà utilisée ce combat"}
             </div>`;
         } else if (estEpuise) {
             boutonChoisirHtml = `

@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="style.css?v=163">
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
-  <link rel="stylesheet" href="grimoire.css?v=30">
+  <link rel="stylesheet" href="grimoire.css?v=31">
   <link rel="stylesheet" href="grimoire_recit.css?v=31">
   <link rel="stylesheet" href="grimoire_carte.css?v=2">
   <link rel="stylesheet" href="grimoire_regions.css?v=11">
@@ -2207,7 +2207,7 @@
 <!-- NOUVEAU : On charge le cerveau IA ici -->
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
-<script src="trace_combat.js?v=400"></script>
+<script src="trace_combat.js?v=401"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2217,7 +2217,7 @@
 <!-- LE GRIMOIRE (v297) : StPageFlip 2.0.7 (MIT, dans vendor/), puis le livre -->
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
-<script src="grimoire.js?v=50"></script>
+<script src="grimoire.js?v=51"></script>
 <script src="grimoire_parametres.js?v=8"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=4"></script>
@@ -2281,18 +2281,20 @@
 <script type="module" src="rencontres_recit.js?v=1"></script>
 <script type="module" src="ia_master.js?v=56"></script>
 <script type="module" src="illustrations_recit.js?v=19"></script>
-<script type="module" src="app.js?v=197"></script>
+<script type="module" src="app.js?v=198"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=6"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
 <script type="module" src="grimoire_recit.js?v=41"></script>
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
-<script type="module" src="vocal.js?v=3"></script>
+<script type="module" src="vocal.js?v=4"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
 <script type="module" src="grimoire_carte.js?v=6"></script>
 <script src="grimoire_regions.js?v=18"></script>
 <script src="loupe_cartes.js?v=7"></script>
 <script type="module" src="grimoire_fiches.js?v=32"></script>
+<!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
+<script type="module" src="mes_personnages.js?v=1"></script>
 <script type="module" src="grimoire_creation.js?v=15"></script>
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
 <script type="module" src="grimoire_combats.js?v=3"></script>
@@ -2363,7 +2365,7 @@
 <script src="blessures.js?v=5"></script>
 <script type="module" src="creation_personnage.js?v=30"></script>
 <script type="module" src="classes.js?v=51"></script>
-<script type="module" src="competences.js?v=88"></script>
+<script type="module" src="competences.js?v=89"></script>
 <script type="module" src="talents_ui.js?v=2"></script>
 <script type="module" src="blessures_ui.js?v=9"></script>
 <!-- Les zones procédurales : le givre (v243), le brasier (v244), le poison et la foudre (v245), au Studio puis en jeu (v246) ; les gravats (v247) et les chausse-trappes (v248), au Studio puis en jeu (v249) ; la lumière du soin (v250), au Studio. -->
@@ -2381,7 +2383,7 @@
 <script src="murs_terre.js?v=10"></script>
 <!-- (v368) Les totems du Chaman : la fenêtre des effets, la pose, le pion. -->
 <script type="module" src="totems.js?v=1"></script>
-<script type="module" src="combat.js?v=192"></script>
+<script type="module" src="combat.js?v=193"></script>
 <!-- 🔻 NOUVEAU : Le moteur de déplacement tactique 🔻 -->
 <script type="module" src="mouvement.js?v=41"></script>
 <!-- 🔻 NOUVEAU : Le Cœur du Réacteur des Combats 🔻 -->

@@ -370,6 +370,12 @@
     }
     // Le dessin du marque-page de la marche (v310) : des pas de sandales qui
     // montent, à l'encre, le long d'un chemin en pointillé.
+    // (v511) LE MARQUE-PAGE DE MES PERSONNAGES : une silhouette (la tête, les épaules), brodée comme les autres.
+    function dessinSilhouette() {
+        return `<svg class="dessin-marque dessin-silhouette" viewBox="0 0 60 80" aria-hidden="true">
+                  <path class="feuille" d="M 30 20 C 37 20 40 25 40 30 C 40 36 36 41 30 41 C 24 41 20 36 20 30 C 20 25 23 20 30 20 Z"/>
+                  <path class="feuille" d="M 13 62 C 13 52 20 45 30 45 C 40 45 47 52 47 62 C 41 64 19 64 13 62 Z"/></svg>`;
+    }
     function dessinPas() {
         // Un pied (sa semelle et ses orteils), dessiné à l'origine puis posé, agrandi.
         const pied = (cx, cy, sens, angle) => `<g transform="translate(${cx} ${cy}) rotate(${angle}) scale(${sens * 1.75} 1.75)">`
@@ -575,6 +581,10 @@
             <button type="button" class="marque-page marque-marche inactif" id="grimoire-marque-marche" data-action="marque-marche"
                     aria-label="Voyager" aria-disabled="true" title="Voyager">
               <span class="marque-papier">${dessinPas()}</span></button>
+            <!-- (v511) Mes personnages : un ruban violet tout au bout droit du livre (mes_personnages.js). -->
+            <button type="button" class="marque-page marque-heros inactif" id="grimoire-marque-heros" data-action="marque-heros"
+                    aria-label="Mes personnages" aria-disabled="true" title="Mes personnages">
+              <span class="marque-papier">${dessinSilhouette()}</span></button>
             <div class="grimoire-livre" id="grimoire-livre">
               <div class="page-grimoire page-couverture" data-density="hard" id="grimoire-page-0">
                 <img src="${IMAGES.couverture}" alt="Les Chroniques d'Ivalis" draggable="false"></div>
@@ -1044,12 +1054,13 @@
     // Les marque-pages ne servent qu'en partie (Nico : « désactivé tant que pas
     // rentré dans une partie »). Le livre levé cache l'ancienne interface.
     function majMarquePage() {
-        ["grimoire-marque-page", "grimoire-marque-recit", "grimoire-marque-mission"].forEach(idm => {
+        ["grimoire-marque-page", "grimoire-marque-recit", "grimoire-marque-mission", "grimoire-marque-heros"].forEach(idm => {
             const m = document.getElementById(idm);
             if (!m) return;
             m.classList.toggle("inactif", !enPartie);
             m.setAttribute("aria-disabled", enPartie ? "false" : "true");
         });
+        if (!enPartie && window.MES_PERSONNAGES) window.MES_PERSONNAGES.fermer();   // (v511)
         const jeu = document.getElementById("ecran-jeu");
         if (jeu) jeu.classList.toggle("livre-leve", enPartie);
         // (v312) Le dernier bouton du menu principal : quitter la partie, ou le jeu.
@@ -1334,6 +1345,8 @@
         if (action === "gestion") { if (window.GESTION_CAMP) window.GESTION_CAMP.agir(cible); return; }
         // (v444) Le marque-page de la mission : la double page « Mission en cours ».
         if (action === "marque-mission") { if (window.GRIMOIRE_MISSION) window.GRIMOIRE_MISSION.ouvrir(); return; }
+        // (v511) Le marque-page violet : les bulles de mes personnages (mes_personnages.js).
+        if (action === "marque-heros") { if (window.MES_PERSONNAGES) window.MES_PERSONNAGES.basculer(); return; }
         // (v312) Le marque-page du menu : la page principale (le journal), en partie ou non.
         if (action === "marque-menu") {
             if (!pageFlip || !ouvert) return;

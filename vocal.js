@@ -36,6 +36,17 @@ const ABSENT_MS = 50000;                 // sans nouvelles depuis 50 s : parti
 const VOLUME_LECTURE = 0.35;             // le son des autres pendant la lecture
 const SEUIL_PAROLE = 0.03;               // le niveau (RMS) au-delà duquel on parle
 const TENUE_PAROLE_MS = 350;             // le point reste allumé entre deux mots
+// (v511) Nico : « à trois, des fois un des joueurs n'entend plus les autres et est obligé de se déconnecter et
+// reconnecter du chat vocal ». Ce que le vocal fait désormais tout seul (verifierPairs, toutes les 5 s) :
+//  · une liaison « déconnectée » plus de COUPURE_MS, ou tombée : refermée, et rappelée (celui qui ne rappelle pas
+//    demande à l'autre de le faire : signal « relance ») ;
+//  · une liaison qui ne reçoit plus rien d'un joueur dont le micro est ouvert (SILENCE_MS) : refaite ;
+//  · le son de la page (Web Audio) suspendu par le navigateur (une dictée, une autre appli, l'iPad mis en veille) :
+//    relancé, au besoin au prochain toucher ;
+//  · chaque appel a son numéro (« Appel ») : les morceaux de route (ice) d'un nouvel appel n'allaient plus se
+//    perdre dans l'ancienne liaison, et une offre refait toujours la liaison à neuf.
+const COUPURE_MS = 8000;
+const SILENCE_MS = 20000;
 const ICE_PAR_DEFAUT = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
 
 const moi = () => { try { return localStorage.getItem("ID_JOUEUR_COURANT") || ""; } catch (e) { return ""; } };
@@ -256,7 +267,7 @@ function entrer(idPartie) {
         }, (e) => console.error("Vocal : présents", e));
     } catch (e) { console.error("Vocal : présents", e); }
     // Les absents s'effacent d'eux-mêmes (plus de battement).
-    v.lente = setInterval(() => { synchroniserPairs(); annoncerMouvements(); maj(); }, 5000);
+    v.lente = setInterval(() => { synchroniserPairs(); annoncerMouvements(); verifierPairs(); maj(); }, 5000);
 }
 // (v401) LES SONS DU VOCAL. Nico : « mets un son quand un joueur se connecte sur le
 // vocal, et quand l'un des joueurs quitte le vocal ; un son de cor pour l'arrivée,
@@ -296,7 +307,7 @@ async function rejoindre() {
     // (iPad) le son ne s'ouvre que dans le geste du joueur : avant tout « await ».
     try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!v.ctx && Ctx) v.ctx = new Ctx();
+        if (!v.ctx && Ctx) { v.ctx = new Ctx(); v.ctx.onstatechange = () => relancerSon(); }   // (v511)
         if (v.ctx && v.ctx.state !== "running") v.ctx.resume().catch(() => {});
     } catch (e) { console.error("Vocal : le son", e); }
     v.rejoint = true;
@@ -431,29 +442,41 @@ function synchroniserPairs() {
         if (moi() < id) appeler(id, p.Session);
     });
 }
-function creerPair(id, session, appelant) {
+const nouvelAppel = () => Math.random().toString(36).slice(2, 10);
+function creerPair(id, session, appelant, appel) {
     const pc = new RTCPeerConnection({ iceServers: v.ice });
-    const pair = { id, session, pc, appelant, envoi: null, candidats: [], distante: false, audio: null, source: null, gain: null, analyseur: null, parle: false, jusqua: 0 };
+    const pair = { id, session, pc, appelant, appel: appel || "", envoi: null, candidats: [], distante: false, audio: null, source: null, gain: null, analyseur: null,
+                   parle: false, jusqua: 0, cree: Date.now(), coupeDepuis: 0, octets: -1, octetsLe: Date.now() };
     v.pairs.set(id, pair);
-    pc.onicecandidate = (ev) => { if (ev.candidate) envoyer(id, session, "ice", ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate); };
+    pc.onicecandidate = (ev) => { if (ev.candidate) envoyer(id, session, "ice", ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate, pair.appel); };
     pc.ontrack = (ev) => brancherSon(pair, (ev.streams && ev.streams[0]) || new MediaStream([ev.track]));
     pc.onconnectionstatechange = () => {
         if (v.pairs.get(id) !== pair) return;
-        if (pc.connectionState === "failed") {
-            fermerPair(id);
-            if (appelant) setTimeout(synchroniserPairs, 1500);       // on rappelle
-        }
+        const e = pc.connectionState;
+        if (e === "connected") pair.coupeDepuis = 0;
+        else if (e === "disconnected") { if (!pair.coupeDepuis) pair.coupeDepuis = Date.now(); }
+        else if (e === "failed" || e === "closed") refaire(id, pair, "liaison tombée");
     };
     return pair;
 }
+// (v511) REFAIRE UNE LIAISON : celui qui appelle rappelle ; l'autre lui demande de le faire.
+function refaire(id, pair, pourquoi) {
+    if (v.pairs.get(id) !== pair) return;
+    const session = pair.session;
+    fermerPair(id);
+    if (typeof window.tracerCombat === "function") { try { window.tracerCombat("🎙️", `vocal : liaison avec ${id} refaite`, pourquoi || ""); } catch (e) {} }
+    if (!v.rejoint) return;
+    if (moi() < id) setTimeout(synchroniserPairs, 1500);
+    else envoyer(id, session, "relance", { pourquoi: pourquoi || "" });
+}
 async function appeler(id, session) {
-    const pair = creerPair(id, session, true);
+    const pair = creerPair(id, session, true, nouvelAppel());
     const tr = pair.pc.addTransceiver(v.piste || "audio", { direction: "sendrecv", streams: v.flux ? [v.flux] : [] });
     pair.envoi = tr.sender;
     try {
         const offre = await pair.pc.createOffer();
         await pair.pc.setLocalDescription(offre);
-        await envoyer(id, session, "offre", { type: offre.type, sdp: offre.sdp });
+        await envoyer(id, session, "offre", { type: offre.type, sdp: offre.sdp }, pair.appel);
     } catch (e) { console.error("Vocal : l'appel", e); fermerPair(id); }
 }
 function fermerPair(id) {
@@ -465,11 +488,11 @@ function fermerPair(id) {
     if (pair.gain) { try { pair.gain.disconnect(); } catch (e) {} }
     if (pair.audio) { pair.audio.srcObject = null; pair.audio.remove(); }
 }
-async function envoyer(a, aSession, type, donnees) {
+async function envoyer(a, aSession, type, donnees, appel) {
     if (!v.partie) return;
     try {
         await addDoc(collection(db, "Vocal", v.partie, "Signaux"), {
-            De: moi(), A: a, DeSession: v.session, ASession: aSession, Type: type, Donnees: JSON.stringify(donnees), Quand: Date.now()
+            De: moi(), A: a, DeSession: v.session, ASession: aSession, Type: type, Donnees: JSON.stringify(donnees), Quand: Date.now(), Appel: appel || ""
         });
     } catch (e) { console.error("Vocal : envoi", e); }
 }
@@ -479,9 +502,17 @@ async function recevoir(idDoc, s) {
     let donnees = null;
     try { donnees = JSON.parse(s.Donnees || "null"); } catch (e) { return; }
     let pair = v.pairs.get(s.De);
+    const appel = s.Appel || "";
+    if (s.Type === "relance") {
+        // (v511) L'autre n'entend plus : on refait l'appel (c'est nous qui appelons).
+        const recent = pair && pair.pc.connectionState !== "failed" && pair.pc.connectionState !== "closed" && Date.now() - pair.cree < 6000;   // déjà rappelé
+        if (moi() < s.De && frais(v.presents[s.De]) && !recent) { fermerPair(s.De); await appeler(s.De, s.DeSession); }
+        return;
+    }
     if (s.Type === "offre") {
-        if (pair && pair.session !== s.DeSession) { fermerPair(s.De); pair = null; }
-        if (!pair) pair = creerPair(s.De, s.DeSession, false);
+        // Une offre, c'est toujours un appel neuf : l'ancienne liaison (s'il en reste une) s'efface.
+        if (pair) { fermerPair(s.De); pair = null; }
+        pair = creerPair(s.De, s.DeSession, false, appel);
         await pair.pc.setRemoteDescription(donnees);
         const tr = pair.pc.getTransceivers().find(t => t.receiver && t.receiver.track && t.receiver.track.kind === "audio") || pair.pc.getTransceivers()[0];
         if (tr) {
@@ -492,15 +523,15 @@ async function recevoir(idDoc, s) {
         }
         const reponse = await pair.pc.createAnswer();
         await pair.pc.setLocalDescription(reponse);
-        await envoyer(s.De, s.DeSession, "reponse", { type: reponse.type, sdp: reponse.sdp });
+        await envoyer(s.De, s.DeSession, "reponse", { type: reponse.type, sdp: reponse.sdp }, pair.appel);
         await viderCandidats(pair);
     } else if (s.Type === "reponse") {
-        if (!pair || pair.session !== s.DeSession || pair.pc.signalingState !== "have-local-offer") return;
+        if (!pair || pair.session !== s.DeSession || pair.appel !== appel || pair.pc.signalingState !== "have-local-offer") return;
         await pair.pc.setRemoteDescription(donnees);
         await viderCandidats(pair);
     } else if (s.Type === "ice") {
-        if (!pair || pair.session !== s.DeSession) {
-            v.attente.push(s);                                    // arrivé avant l'offre
+        if (!pair || pair.session !== s.DeSession || pair.appel !== appel) {
+            v.attente.push(s);                                    // arrivé avant l'offre (ou d'un autre appel)
             v.attente = v.attente.slice(-60);
             return;
         }
@@ -510,12 +541,47 @@ async function recevoir(idDoc, s) {
 }
 async function viderCandidats(pair) {
     pair.distante = true;
-    const enAttente = v.attente.filter(s => s.De === pair.id && s.DeSession === pair.session);
+    const enAttente = v.attente.filter(s => s.De === pair.id && s.DeSession === pair.session && (s.Appel || "") === pair.appel);
     v.attente = v.attente.filter(s => !enAttente.includes(s));
     const tous = [...enAttente.map(s => { try { return JSON.parse(s.Donnees); } catch (e) { return null; } }), ...pair.candidats].filter(Boolean);
     pair.candidats = [];
     for (const c of tous) { try { await pair.pc.addIceCandidate(c); } catch (e) {} }
 }
+
+// (v511) LA GARDE DES LIAISONS, toutes les 5 s (v.lente).
+async function verifierPairs() {
+    if (!v.rejoint) return;
+    relancerSon();
+    const t = Date.now();
+    for (const [id, pair] of [...v.pairs.entries()]) {
+        const e = pair.pc.connectionState;
+        if (e === "failed" || e === "closed") { refaire(id, pair, "liaison tombée"); continue; }
+        if (pair.coupeDepuis && t - pair.coupeDepuis > COUPURE_MS) { refaire(id, pair, "déconnectée depuis " + Math.round((t - pair.coupeDepuis) / 1000) + " s"); continue; }
+        // Jamais établie au bout de 25 s : on recommence.
+        if (e !== "connected" && t - pair.cree > 25000) { refaire(id, pair, "jamais établie"); continue; }
+        if (e !== "connected" || typeof pair.pc.getStats !== "function") continue;
+        // Plus rien ne vient d'un joueur dont le micro est ouvert : la liaison est muette, on la refait.
+        try {
+            let octets = 0;
+            (await pair.pc.getStats()).forEach(r => { if (r.type === "inbound-rtp" && (r.kind === "audio" || r.mediaType === "audio")) octets += Number(r.bytesReceived) || 0; });
+            if (v.pairs.get(id) !== pair) continue;
+            if (octets !== pair.octets) { pair.octets = octets; pair.octetsLe = t; continue; }
+            const p = v.presents[id];
+            if (p && p.Etat === "ok" && t - pair.octetsLe > SILENCE_MS) refaire(id, pair, "plus de son depuis " + Math.round((t - pair.octetsLe) / 1000) + " s");
+        } catch (e) {}
+    }
+}
+// (v511) Le son de la page suspendu par le navigateur : on le relance (au besoin au prochain toucher).
+function relancerSon() {
+    if (!v.rejoint || !v.ctx) return;
+    if (v.ctx.state !== "running") v.ctx.resume().catch(() => {});
+    const coupe = v.ctx.state !== "running";
+    const note = "Touche l'écran pour rendre le son des autres.";
+    if (coupe && !v.note) { v.note = note; maj(); }
+    else if (!coupe && v.note === note) { v.note = ""; maj(); }
+}
+document.addEventListener("pointerdown", () => { if (v.rejoint && v.ctx && v.ctx.state !== "running") { v.ctx.resume().then(relancerSon).catch(() => {}); } }, true);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && v.rejoint) { relancerSon(); publier(); synchroniserPairs(); } });
 
 // ---------------------------------------------------------------------
 //  LE SON DES AUTRES : un volume par joueur, et l'écoute de leur niveau
@@ -590,7 +656,7 @@ window.addEventListener("ivalis-dictee", (ev) => {
     v.dictee = active;
     if (v.rejoint) {
         if (active) fermerMicro();
-        else ouvrirMicro().then(publier);
+        else { ouvrirMicro().then(publier); relancerSon(); }   // (v511) la dictée a pu suspendre le son
         if (active) publier();
     }
     maj();
@@ -610,10 +676,13 @@ window.addEventListener("pagehide", () => {
 });
 
 window.GRIMOIRE_VOCAL = {
+    verifierPairs, ctx: () => v.ctx,
+    // (bancs) une liaison coupée net, de ce côté seulement, sans prévenir
+    __couper: (id) => { const p = v.pairs.get(id); if (p) { try { p.pc.close(); } catch (e) {} } },
     entrer, sortir, rejoindre, quitter, couperMicro, basculerSourdine, basculerMuet, basculerReglage,
     etat: () => ({ partie: v.partie, rejoint: v.rejoint, micro: v.micro, coupe: v.coupe, sourdine: v.sourdine, dictee: v.dictee,
                    lecture: v.lecture, parleMoi: v.parleMoi, muets: [...v.muets], session: v.session, volumesVoix: { ...v.volumesVoix }, reglageOuvert: v.reglageOuvert,
-                   pairs: [...v.pairs.values()].map(p => ({ id: p.id, etat: p.pc.connectionState, parle: p.parle, volume: volumeDe(p.id),
+                   pairs: [...v.pairs.values()].map(p => ({ id: p.id, etat: p.pc.connectionState, parle: p.parle, volume: volumeDe(p.id), appel: p.appel,
                        gain: p.gain ? p.gain.gain.value : null })),
                    joueurs: joueursDeLaTable().map(id => ({ id, nom: nomDe(id), couleur: couleurDe(id), parle: parle(id), connecte: connecte(id) })) })
 };

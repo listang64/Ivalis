@@ -1302,7 +1302,9 @@ window.chargerCompetencesCombat = function(idPersonnage, couleur) {
             const urlCadreClasse = dejaJouee ? IMAGE_CADRE_EPUISE
                 : enAttente ? "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1783286721/ban_cible_pdpnad.png"
                 : IMAGE_CADRE_NORMAL;
-            const survol = dejaJouee ? ` title="Déjà utilisée dans ce combat"` : ` title="Technique de classe — une fois par combat"`;
+            const reutilisable = !!(window.TECHNIQUES_CLASSE && (window.TECHNIQUES_CLASSE[idCarte] || {}).reutilisable);   // (v511) le Totem
+            const survol = reutilisable ? (dejaJouee ? ` title="Tous ses totems sont déjà sur le terrain"` : ` title="Technique de classe — à relancer quand un totem tombe"`)
+                : dejaJouee ? ` title="Déjà utilisée dans ce combat"` : ` title="Technique de classe — une fois par combat"`;
             htmlDeck += banniereEncre({ id: idCarte, titre: data.Nom, init: data.Initiative, classes: `banniere-technique-classe ${dejaJouee ? "banniere-epuisee" : enAttente ? "banniere-en-attente" : ""}`,
                 attrs: ` data-technique-utilisee="${dejaJouee}"`, titreSurvol: survol, urlCadre: urlCadreClasse, types: typesDe(data) });
         });
@@ -5298,8 +5300,9 @@ window.jouerCarteCombat = async function(idCarte) {
 
     // Une technique de classe ne sert qu'une fois par combat.
     if (dataCarte.techniqueClasse && window.techniqueClasseUtilisee(persoActuel, idCarte)) {
-        refuser("technique de classe déjà utilisée dans ce combat");
-        alert(`${dataCarte.Nom} a déjà servi dans ce combat.`);
+        const totemsAuMax = !!((window.TECHNIQUES_CLASSE || {})[idCarte] || {}).reutilisable;   // (v511)
+        refuser(totemsAuMax ? "tous ses totems sont déjà sur le terrain" : "technique de classe déjà utilisée dans ce combat");
+        alert(totemsAuMax ? `${dataCarte.Nom} : tous ses totems sont déjà sur le terrain. Il pourra en renvoyer un quand l'un d'eux sera détruit.` : `${dataCarte.Nom} a déjà servi dans ce combat.`);
         return;
     }
 
@@ -6191,8 +6194,23 @@ window.surRefusIntention = function(intention, raison) {
 };
 
 // Cette technique de classe a-t-elle déjà servi dans ce combat, pour ce héros ?
+// (v511) Nico : « les totems du Chaman, ce n'est pas une fois par combat : il peut envoyer son totem, et le renvoyer quand
+// il est détruit. » Une technique RÉUTILISABLE (`reutilisable`, app.js : le Totem) ne se grise que lorsqu'elle ne peut
+// plus servir : tous les totems qu'il peut tenir sont déjà sur le terrain (totemsMax ; le cerveau le vérifie aussi,
+// totems_pur.js, raisonRefusTotem). Son totem détruit, la bannière se rallume.
+window.totemsDuChamanAuMax = function(etat, idChaman) {
+    const c = etat && etat.combattants && etat.combattants[idChaman];
+    if (!c) return false;
+    const max = Math.max(0, Number(c.atouts && c.atouts.totemsMax) || 0);
+    const debout = Object.values(etat.combattants).filter(x => x && x.totem && x.totem.idMaitre === idChaman && !x.aTerre).length;
+    return debout >= Math.max(1, max);
+};
 window.techniqueClasseUtilisee = function(perso, idCarte) {
     if (!perso || !idCarte) return false;
+    if (((window.TECHNIQUES_CLASSE || {})[idCarte] || {}).reutilisable) {
+        const etatR = window.regimeDemande && typeof window.regimeDemande.etat === "function" ? window.regimeDemande.etat() : null;
+        return idCarte === "CLASSE_TOTEM" ? window.totemsDuChamanAuMax(etatR, perso.idPersonnage) : false;
+    }
     // L'ÉTAT DU COMBAT FAIT FOI. La fiche en mémoire peut porter les
     // techniques de la rencontre d'avant (on enchaîne les combats sans
     // recharger) ; l'état, lui, est celui de CETTE rencontre. Un état qui parle

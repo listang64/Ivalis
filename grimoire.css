@@ -507,3 +507,52 @@ body > #conteneur-parametres { z-index: 95; }
 .dessin-marque.dessin-rouleau { left: 4%; top: 12%; width: 92%; }
 .dessin-marque.dessin-rouleau .feuille { stroke-width: 2; }
 .dessin-marque.dessin-rouleau .coin { stroke-width: 1.8; }
+
+/* =========================================================================
+   v511 — MES PERSONNAGES. Nico : « tout au bout droit du livre, un nouveau marque-page en tissu violet, penché sur le
+   côté droit, avec une icône de silhouette ; au clic, du côté droit de l'écran, de façon fluide et en alternance, des
+   bulles avec les avatars de mes personnages, et en dessous une bulle avec un + doré pour en créer un. » (mes_personnages.js)
+   ========================================================================= */
+#grimoire-marque-heros { --tissu: #4a2266; --tissu-clair: #67358a; --fil: #ecd59a; }
+.marque-page.marque-heros { left: calc(1716px * var(--s, 1)); top: calc(-22px * var(--s, 1)); width: calc(60px * var(--s, 1)); height: calc(186px * var(--s, 1)); transform: rotate(7deg); }
+.marque-page.marque-heros:not(.inactif):hover, .marque-page.marque-heros:not(.inactif):focus-visible { transform: rotate(5deg) translateY(-6%); }
+.marque-page.marque-heros:not(.inactif):active { transform: rotate(6deg) translateY(-3%) scale(0.98); }
+.marque-page.marque-heros.inactif { transform: translateY(calc(110px * var(--s, 1))) rotate(7deg); }
+.marque-page.marque-heros.choix:not(.inactif) { transform: rotate(5deg) translateY(-9%); }
+#grimoire-marque-heros .marque-papier {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0.12) 9%, rgba(255, 255, 255, 0.12) 30%, rgba(255, 255, 255, 0.05) 46%, rgba(0, 0, 0, 0.06) 64%, rgba(0, 0, 0, 0.16) 88%, rgba(0, 0, 0, 0.42) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(0, 0, 0, 0.08) 22%, rgba(255, 255, 255, 0.05) 41%, rgba(0, 0, 0, 0.1) 63%, rgba(255, 255, 255, 0.04) 80%, rgba(0, 0, 0, 0.22) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 0.6px, rgba(255, 255, 255, 0.07) 0.6px 1.3px, transparent 1.3px 2px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 0.5px, rgba(0, 0, 0, 0.035) 0.5px 1px),
+    linear-gradient(90deg, var(--tissu) 0%, var(--tissu-clair) 35%, var(--tissu) 100%);
+  box-shadow: inset calc(var(--u) * 0.35) 0 0 rgba(0, 0, 0, 0.28), inset calc(var(--u) * -0.35) 0 0 rgba(0, 0, 0, 0.28), inset 0 calc(var(--u) * -1) calc(var(--u) * 1.2) rgba(0, 0, 0, 0.3);
+  clip-path: polygon(0 0, 6% 1.2%, 12% 0.4%, 20% 2.4%, 28% 3.6%, 36% 6%, 44% 8.4%, 50% 10.5%, 56% 8.4%, 64% 6%, 72% 3.6%, 80% 2.4%, 88% 0.4%, 94% 1.2%, 100% 0, 100% 100%, 0 100%);
+}
+#grimoire-marque-heros .marque-papier::before {
+  content: ""; position: absolute; top: 14%; bottom: -2%; left: 11%; right: 11%; pointer-events: none;
+  border-left: calc(var(--u) * 0.32) dashed var(--fil); border-right: calc(var(--u) * 0.32) dashed var(--fil);
+  opacity: 0.8; filter: drop-shadow(0 calc(var(--u) * 0.12) 0 rgba(0, 0, 0, 0.45)); }
+#grimoire-marque-heros .dessin-marque { z-index: 1; left: 16%; top: 16%; width: 68%; filter: drop-shadow(0 calc(var(--u) * 0.15) 0 rgba(0, 0, 0, 0.55)); }
+#grimoire-marque-heros .dessin-marque path { stroke: var(--fil) !important; stroke-width: 2; fill: rgba(233, 207, 142, 0.28) !important; }
+
+/* Les bulles : à droite de l'écran, en colonne, une sur deux décalée ; elles glissent l'une après l'autre. */
+.bulles-mes-personnages { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); z-index: 9500;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px; max-height: 92vh; pointer-events: none; }
+.bulle-mes-personnages { pointer-events: none; display: flex; flex-direction: row-reverse; align-items: center; gap: 10px;
+  border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  opacity: 0; transform: translateX(calc(100% + 60px)) scale(0.85);
+  transition: transform 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) calc(var(--rang, 0) * 70ms), opacity 0.35s ease calc(var(--rang, 0) * 70ms); }
+.bulle-mes-personnages.decalee { margin-right: 46px; }
+.sorties .bulle-mes-personnages { opacity: 1; transform: none; pointer-events: auto; }
+.bulle-mes-personnages:hover .visage-mes-personnages { transform: scale(1.07); }
+.visage-mes-personnages { width: 84px; height: 84px; border-radius: 50%; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 40% 35%, #f3e6c8, #cdb184); border: 3px solid #c99a3a;
+  box-shadow: 0 0 0 2px rgba(40, 20, 6, 0.6), 0 8px 18px rgba(0, 0, 0, 0.55); transition: transform 0.2s ease; }
+.visage-mes-personnages img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; }
+.visage-mes-personnages.pion img { object-position: 50% 50%; }
+.visage-mes-personnages b { font: 700 34px 'Cinzel', serif; color: #4a2c12; }
+.nom-mes-personnages { font-family: 'Almendra', serif; font-size: 16px; color: #f3e6c8; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8);
+  white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.plus-dore { background: radial-gradient(circle at 40% 35%, #4a2266, #2a1240); color: #f2cf6a; font: 700 54px/1 'Cinzel', serif;
+  text-shadow: 0 0 10px rgba(242, 207, 106, 0.7), 0 2px 2px rgba(0, 0, 0, 0.6); }

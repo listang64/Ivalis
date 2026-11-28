@@ -92,7 +92,7 @@ await section(async () => {
   const s = lire("vocal.js");
   const d = s.indexOf("function annoncerMouvements"), corps = s.slice(d, s.indexOf("\n}\n", d));
   verifier("à chaque nouvelle de la présence, et au contrôle des absents (toutes les 5 s)",
-    /synchroniserPairs\(\);\s*annoncerMouvements\(\);\s*maj\(\);\s*\}, \(e\) => console\.error\("Vocal : présents"/.test(s) && /setInterval\(\(\) => \{ synchroniserPairs\(\); annoncerMouvements\(\); maj\(\); \}, 5000\)/.test(s));
+    /synchroniserPairs\(\);\s*annoncerMouvements\(\);\s*maj\(\);\s*\}, \(e\) => console\.error\("Vocal : présents"/.test(s) && /setInterval\(\(\) => \{ synchroniserPairs\(\); annoncerMouvements\(\);( verifierPairs\(\);)? maj\(\); \}, 5000\)/.test(s));   // (v511) + la garde des liaisons
   verifier("une voix qui arrive : le cor ; une voix qui part : la retraite (un seul son à la fois)", /arrive \? "cor-arrivee" : part \? "cor-depart" : ""/.test(corps));
   verifier("les voix déjà là en entrant dans la partie ne sonnent pas (voixConnues remis à zéro)", /v\.voixConnues = null;/.test(s.slice(s.indexOf("function entrer"), s.indexOf("function sortir"))) && /if \(v\.voixConnues\)/.test(corps));
   verifier("(le banc corrections_v396 les entend entre deux vrais postes)", /cor-arrivee/.test(lire("tests_monstres/corrections_v396.mjs")) && /cor-depart/.test(lire("tests_monstres/corrections_v396.mjs")));
