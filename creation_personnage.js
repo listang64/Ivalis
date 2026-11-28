@@ -108,6 +108,22 @@ window.validerRaceEtGenre = function(genre) {
 };
 
 // L'étape d'identité (apparence, nom, équipement), après race, genre et classe.
+// (v510) LES SIX JAUGES DE LA PSYCHOLOGIE (les mêmes que celles des PNJ, social_pur.js : TRAITS), de 0 à 100.
+window.lireJaugesPsy = function() {
+    const traits = {};
+    document.querySelectorAll('#modale-creation-hero input[data-trait], .page-creation input[data-trait]').forEach(el => {
+        const v = Number(el.value);
+        traits[el.dataset.trait] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 50;
+    });
+    return traits;
+};
+window.remettreJaugesPsy = function() {
+    document.querySelectorAll('input[data-trait]').forEach(el => {
+        el.value = 50;
+        if (el.nextElementSibling) el.nextElementSibling.textContent = "50";
+    });
+};
+
 window.ouvrirEtapeIdentite = function() {
     const genre = window.GENRE_SELECTIONNE_TEMP;
 
@@ -118,6 +134,7 @@ window.ouvrirEtapeIdentite = function() {
         if (input.tagName === "SELECT") input.selectedIndex = 0;
         else input.value = "";
     });
+    window.remettreJaugesPsy();
 
     // --- AUTO-REMPLISSAGE DES CHAMPS SELECTIONNÉS ---
     document.getElementById("champ-race").value = window.RACE_SELECTIONNEE_TEMP;
@@ -350,6 +367,9 @@ window.validerEtapeDescriptif = async function() {
         signes: document.getElementById("champ-signes").value.trim(),
         // (v417) son secret, s'il en a un (facultatif)
         secret: document.getElementById("champ-secret") ? document.getElementById("champ-secret").value.trim() : "",
+        // (v510) sa psychologie et ses six jauges : l'IA saura le jouer quand il est en PNJ
+        psychologie: document.getElementById("champ-psychologie") ? document.getElementById("champ-psychologie").value.trim() : "",
+        traits: window.lireJaugesPsy(),
         expression: document.getElementById("champ-expression").value,
         corpulence: document.getElementById("champ-corpulence").value,
         peau: document.getElementById("champ-peau") ? document.getElementById("champ-peau").value : "",
@@ -419,6 +439,7 @@ window.validerEtapeDescriptifRapide = async function() {
         typeArmure: document.getElementById("champ-tenue") ? document.getElementById("champ-tenue").value : "Armure légère",
 
         cheveux: "", yeux: "", pilosite: "", signes: "", secret: "", expression: "", corpulence: "", peau: "", style: "", couleursDom: "",
+        psychologie: document.getElementById("champ-psychologie") ? document.getElementById("champ-psychologie").value.trim() : "", traits: window.lireJaugesPsy(),   // (v510)
         ecailles: "", aretes: "", pelage: "", cornes: "", champignons: "", ecorce: "", peauGob: "", oreilles: "", masque: "", colonne: ""
     };
 

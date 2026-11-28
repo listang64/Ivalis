@@ -167,6 +167,9 @@ function persoDocVersFront(id, d) {
     equipement: d.Equipement_Visible || "",
     signes: d.Signes_Distinctif || "",
     secret: d.Secret || "",   // (v417) le secret du héros, s'il en a un
+    // (v510) sa psychologie et ses six jauges (prudence, loyauté…), données à la création
+    psychologie: d.Psychologie || "",
+    traits: d.Traits_Psy && typeof d.Traits_Psy === "object" ? { ...d.Traits_Psy } : null,
     expression: d.Expression_Du_Visage || "",
     idFaction: d.ID_Faction || "",
     PV_Max: d.PV_Max || 0,
@@ -2222,6 +2225,8 @@ function frontVersPersoDoc(donnees, idPersonnage) {
     Equipement_Visible: donnees.equipement || "",
     Signes_Distinctif: donnees.signes || "",
     Secret: donnees.secret || "",   // (v417)
+    Psychologie: donnees.psychologie || "",   // (v510)
+    Traits_Psy: donnees.traits && typeof donnees.traits === "object" ? { ...donnees.traits } : null,
     Expression_Du_Visage: donnees.expression || "",
     ID_Faction: donnees.idFaction || "",
     // 🔻 NOUVEAU : On sauvegarde les états altérés ! 🔻

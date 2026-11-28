@@ -279,7 +279,7 @@ await section(async () => {
              pelage: vu("groupe-pelage"), cornes: vu("groupe-cornes"), cheveux: vu("groupe-cheveux"), modale: getComputedStyle(document.getElementById("modale-creation-hero")).display,
              dansLeLivre: !!document.querySelector("#grimoire-creation-form1-g #champ-nom") };
   });
-  verifier("les blocs de l'ancienne fenêtre, rangés sur deux doubles pages", JSON.stringify(r.titres) === JSON.stringify([["Identité"], ["Visage / Tête", "Détails"], ["Physique / Corps"], ["Équipement de départ"]])   /* (v387) plus d'Apparence ni d'Autres */, JSON.stringify(r.titres));
+  verifier("les blocs de l'ancienne fenêtre, rangés sur deux doubles pages", JSON.stringify(r.titres) === JSON.stringify([["Identité"], ["Visage / Tête", "Détails"], ["Physique / Corps"], ["Psychologie", "Équipement de départ"]])   /* (v387) plus d'Apparence ni d'Autres ; (v510) la Psychologie */, JSON.stringify(r.titres));
   verifier("le peuple, le genre et la classe déjà posés ; les champs du Vargen (le pelage ; v387 : plus de cornes)", r.race === "Vargen" && r.genre === "Femelle" && r.classe === "Pisteur" && r.pelage && !r.cornes && !r.cheveux, JSON.stringify(r));
   verifier("l'ancienne fenêtre reste cachée : tout se remplit dans le livre", r.modale === "none" && r.dansLeLivre, r.modale);
   await p.fill("#champ-nom", "Ysolde");

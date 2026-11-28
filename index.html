@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="grimoire_regions.css?v=11">
   <link rel="stylesheet" href="loupe_cartes.css?v=5">
   <link rel="stylesheet" href="grimoire_fiches.css?v=21">
-  <link rel="stylesheet" href="grimoire_creation.css?v=9">
+  <link rel="stylesheet" href="grimoire_creation.css?v=10">
   <link rel="stylesheet" href="grimoire_combats.css?v=3">
   <link rel="stylesheet" href="grimoire_liens.css?v=8">
   <link rel="stylesheet" href="liens_forts.css?v=1">
@@ -2207,7 +2207,7 @@
 <!-- NOUVEAU : On charge le cerveau IA ici -->
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
-<script src="trace_combat.js?v=399"></script>
+<script src="trace_combat.js?v=400"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2274,14 +2274,14 @@
 <!-- LE CHEF D'ORCHESTRE : le seul fichier qui voie toutes les pièces. -->
 <script type="module" src="regime_cerveau.js?v=58"></script>
 <!-- LES FILS INVISIBLES (v411) : les âmes des PNJ et des héros, leurs liens (social_pur.js calcule). -->
-<script type="module" src="social.js?v=19"></script>
+<script type="module" src="social.js?v=20"></script>
 <!-- LA COMPAGNIE (v418) : les PNJ qui suivent le groupe (groupe_pur.js calcule). -->
 <script type="module" src="groupe.js?v=9"></script>
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
 <script type="module" src="rencontres_recit.js?v=1"></script>
 <script type="module" src="ia_master.js?v=56"></script>
 <script type="module" src="illustrations_recit.js?v=19"></script>
-<script type="module" src="app.js?v=196"></script>
+<script type="module" src="app.js?v=197"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=6"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
@@ -2293,7 +2293,7 @@
 <script src="grimoire_regions.js?v=18"></script>
 <script src="loupe_cartes.js?v=7"></script>
 <script type="module" src="grimoire_fiches.js?v=32"></script>
-<script type="module" src="grimoire_creation.js?v=14"></script>
+<script type="module" src="grimoire_creation.js?v=15"></script>
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
 <script type="module" src="grimoire_combats.js?v=3"></script>
 <!-- LES FILS INVISIBLES DANS LE LIVRE (v414) : la fiche et le radar des âmes de la partie. -->
@@ -2333,11 +2333,11 @@
 <!-- LA GESTION DU CAMP (v481) : la double page du livre (la caisse, les provisions, le bilan, les tâches, l'intendant). -->
 <script type="module" src="grimoire_gestion.js?v=15"></script>
 <!-- LES EXPÉDITIONS (v483) : monter l'expédition, ses places et ses suiveurs, son départ et son retour, le mode arène. -->
-<script type="module" src="expedition.js?v=19"></script>
+<script type="module" src="expedition.js?v=20"></script>
 <!-- LE RETOUR AU CAMP (v484) : les événements, les affinités, le rapport de l'intendant. -->
 <script type="module" src="retour_camp.js?v=18"></script>
 <!-- LE CONSEIL AUTOUR DU FEU (v485) : son récit à part, ses post-its, ses votes, l'extraordinaire. -->
-<script type="module" src="conseil.js?v=17"></script>
+<script type="module" src="conseil.js?v=18"></script>
 <!-- LA TÂCHE EN COURS (v486) : la tâche acceptée dans le RP ou votée au conseil, ses récompenses pour la caisse du groupe. -->
 <script type="module" src="tache_en_cours.js?v=16"></script>
 <!-- LE DÉPLACEMENT DU CAMP (v487) : le bouton après le vote, la route du clan, l'arrivée et la nouvelle jauge. -->
@@ -2361,7 +2361,7 @@
 <script src="talents.js?v=10"></script>
 <!-- Les blessures : la table et ses règles (script simple), puis l'écran. -->
 <script src="blessures.js?v=5"></script>
-<script type="module" src="creation_personnage.js?v=29"></script>
+<script type="module" src="creation_personnage.js?v=30"></script>
 <script type="module" src="classes.js?v=51"></script>
 <script type="module" src="competences.js?v=88"></script>
 <script type="module" src="talents_ui.js?v=2"></script>
@@ -2716,6 +2716,22 @@
           </div>
         </div>
         
+        <!-- (v510) Nico : « dans la création des personnages, rajoute le champ psychologie du personnage, et les jauges comme
+             pour les PNJ (prudence, loyauté, orgueil, impulsivité, empathie, sociabilité) : si les personnages sont joués
+             en PNJ par l'IA, elle saura comment les jouer. » (creation_personnage.js, lireJaugesPsy ; social.js, assurerAmes) -->
+        <div class="bloc-formulaire">
+          <h4>Psychologie</h4>
+          <div class="champ-formulaire" id="groupe-psychologie"><label>Psychologie du personnage</label><textarea class="input-perso" id="champ-psychologie" rows="3" maxlength="600" placeholder="Son tempérament, ses peurs, ce qui le met en colère, comment il traite les autres…"></textarea></div>
+          <div class="jauges-psy">
+            <label class="jauge-psy"><span>Prudence</span><input type="range" id="champ-trait-prudence" data-trait="prudence" min="0" max="100" step="5" value="50" oninput="this.nextElementSibling.textContent = this.value"><output>50</output></label>
+            <label class="jauge-psy"><span>Loyauté</span><input type="range" id="champ-trait-loyaute" data-trait="loyaute" min="0" max="100" step="5" value="50" oninput="this.nextElementSibling.textContent = this.value"><output>50</output></label>
+            <label class="jauge-psy"><span>Orgueil</span><input type="range" id="champ-trait-orgueil" data-trait="orgueil" min="0" max="100" step="5" value="50" oninput="this.nextElementSibling.textContent = this.value"><output>50</output></label>
+            <label class="jauge-psy"><span>Impulsivité</span><input type="range" id="champ-trait-impulsivite" data-trait="impulsivite" min="0" max="100" step="5" value="50" oninput="this.nextElementSibling.textContent = this.value"><output>50</output></label>
+            <label class="jauge-psy"><span>Empathie</span><input type="range" id="champ-trait-empathie" data-trait="empathie" min="0" max="100" step="5" value="50" oninput="this.nextElementSibling.textContent = this.value"><output>50</output></label>
+            <label class="jauge-psy"><span>Sociabilité</span><input type="range" id="champ-trait-sociabilite" data-trait="sociabilite" min="0" max="100" step="5" value="50" oninput="this.nextElementSibling.textContent = this.value"><output>50</output></label>
+          </div>
+        </div>
+
         <!-- Ce que le héros porte au premier jour. Le choix vaut pour TOUTES les
              races : l'arme décide des techniques qu'il pourra lancer à la Forge,
              la tenue de ce qu'il encaisse. Les deux sont tirés en qualité

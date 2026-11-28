@@ -12886,3 +12886,11 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Ouverte** (`voletGlisse` / `voletRentre`) : elle glisse en biais (vers la droite et vers le haut, en se redressant) et s'arrête quand la dernière bannière est visible : peu de bannières, elle reste basse ; trop pour l'écran, elle monte en haut et la liste défile. Dépliée, un rien penchée (−1,2°). Recalée à chaque nouvelle liste et au redimensionnement.
 - **Les post-its** (`montrerPostitCompetence`) : posés dans la feuille, à la hauteur de leur bannière, ils la suivent (et penchent avec elle) et remontent pour rester entiers à l'écran.
 - corrections_v509 le vérifie ; corrections_v508 adapté.
+
+## v510 — La psychologie des héros, dès la création
+
+- **Le formulaire** (`index.html`, bloc « Psychologie » ; `grimoire_creation.js`, `BLOCS` : sur la double page de l'équipement, avant lui ; `grimoire_creation.css`, `.jauge-psy`) : un champ « Psychologie du personnage » et six jauges de 0 à 100 (Prudence, Loyauté, Orgueil, Impulsivité, Empathie, Sociabilité — les traits des PNJ, `social_pur.js` : `TRAITS`), à 50 au départ.
+- **La fiche** (`creation_personnage.js` : `lireJaugesPsy`, `remettreJaugesPsy` ; `app.js` : `Psychologie`, `Traits_Psy` ↔ `psychologie`, `traits`) : gardées avec le héros.
+- **Son âme** (`social.js`, `assurerAmes`, `traitsDuJoueur`) : ses six traits sont ceux de son joueur (l'IA ne complète que les valeurs, objectifs, faille et masque, d'après sa psychologie) ; un héros d'avant garde l'estimation de l'IA.
+- **Quand l'IA le joue** (`social.js`, `psychologieDuHeros` ; `conseil.js`, `caractereAuConseil` ; `expedition.js`, `contexteExpeditionMJ`) : au conseil, le héros d'un absent parle avec son caractère et sa psychologie ; en expédition, le narrateur les connaît.
+- corrections_v510 le vérifie ; corrections_v319 et v371 adaptés.

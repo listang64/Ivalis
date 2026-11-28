@@ -160,7 +160,7 @@ async function demanderAmes(personnages, dispositions = {}) {
     if (!personnages.length || typeof window.fetchGemini !== "function") return {};
     const systeme = `Tu es MIA_AME : tu donnes une âme aux personnages d'Ivalis (Antiquité magique, mythologie).
 Pour chacun, d'après sa fiche, une personnalité stable : six traits de 0 à 100 (prudence, impulsivite, loyaute, empathie, orgueil, sociabilite — varie-les franchement, pas 50 partout), 1 à 3 valeurs parmi ${P.VALEURS.join(", ")} (la plus importante d'abord), 1 à 3 objectifs concrets, une faille, un masque public.
-Pour un héros (joué par un joueur), reste prudent : une estimation d'après sa fiche, qui se précisera avec ses actes.
+Pour un héros (joué par un joueur), reste prudent : une estimation d'après sa fiche, qui se précisera avec ses actes. (v510) S'il a des traits (« traits ») et une psychologie donnés par son joueur, ce sont les siens : reprends ces traits tels quels et tire de sa psychologie ses valeurs, ses objectifs, sa faille et son masque.
 Pour un PNJ, ajoute aussi son a priori envers les héros (disposition_heros : mefiant, reserve, neutre, bienveillant, chaleureux) d'après son background et son métier, et disposition_raison en une phrase. Varie : pas neutre partout.
 Utilise l'outil 'donnerAmes', une entrée par personnage, avec son nom exact.`;
     const outils = [{ functionDeclarations: [{ name: "donnerAmes", description: "La personnalité de chaque personnage.",
@@ -198,7 +198,8 @@ export async function assurerAmes(o) {
     const ames = await lireAmes(p, ids);
     const manquants = [
         ...pnjs.filter(x => !ames[x.id]).map(x => ({ id: x.id, type: "pnj", nom: x.fiche.Nom_PNJ, fiche: { occupation: x.fiche.Occupation || "", race: x.fiche.Race || "", physique: String(x.fiche.Description_Physique || "").slice(0, 300), secret: x.fiche.Secret_Mental || "", parole: x.fiche.Style_De_Parole || "" } })),
-        ...heros.filter(h => !ames[h.idPersonnage]).map(h => ({ id: h.idPersonnage, type: "heros", nom: h.prenom, fiche: { nom: `${h.prenom} ${h.nom || ""}`.trim(), genre: h.genre || "", race: h.race || "", classe: h.classe || "", age: h.age || "", signes: h.signes || "", secret: h.secret || "", histoire: String(h.histoire || h.Histoire || h.background || "").slice(0, 400) } }))
+        ...heros.filter(h => !ames[h.idPersonnage]).map(h => ({ id: h.idPersonnage, type: "heros", nom: h.prenom, fiche: { nom: `${h.prenom} ${h.nom || ""}`.trim(), genre: h.genre || "", race: h.race || "", classe: h.classe || "", age: h.age || "", signes: h.signes || "", secret: h.secret || "", histoire: String(h.histoire || h.Histoire || h.background || "").slice(0, 400),
+                                                                                                   psychologie: String(h.psychologie || "").slice(0, 600), ...(traitsDuJoueur(h) ? { traits: traitsDuJoueur(h) } : {}) }, traits: traitsDuJoueur(h) }))
     ].slice(0, 10);
     const lot = writeBatch(db);
     let ecrits = 0;
@@ -206,9 +207,10 @@ export async function assurerAmes(o) {
         const dispositions = {};
         const psyches = await demanderAmes(manquants.map(m => ({ id: m.id, nom: m.nom, type: m.type === "heros" ? "héros" : "PNJ", fiche: m.fiche })), dispositions);
         manquants.forEach(m => {
-            const psyche = psyches[m.id] || P.psycheValide({});
+            // (v510) Les six jauges données par le joueur à la création priment sur l'estimation de l'IA.
+            const psyche = m.traits ? P.psycheValide({ ...(psyches[m.id] || {}), traits: m.traits }) : (psyches[m.id] || P.psycheValide({}));
             if (m.type === "pnj") psyche.style = String(m.fiche.parole || "").slice(0, 200);
-            const ame = { id: m.id, type: m.type, nom: m.nom, ref: m.id, psyche, humeur: null, statut: "vivant", Version: P.VERSION_SOCIAL, Cree_Le: Date.now(), ...(psyches[m.id] ? {} : { Psyche_Par_Defaut: true }),
+            const ame = { id: m.id, type: m.type, nom: m.nom, ref: m.id, psyche, humeur: null, statut: "vivant", Version: P.VERSION_SOCIAL, Cree_Le: Date.now(), ...(psyches[m.id] || m.traits ? {} : { Psyche_Par_Defaut: true }), ...(m.traits ? { Traits_Du_Joueur: true } : {}),
                           ...(m.type === "pnj" ? { disposition: dispositionDeNaissance((dispositions[m.id] || {}).mot, (dispositions[m.id] || {}).raison) } : {}) };
             ames[m.id] = ame; lot.set(refAme(p, m.id), ame); ecrits++;
         });
@@ -681,6 +683,17 @@ export async function ajusterLiensDuCamp(p, ecarts, resume) {
 // -------------------------------------------------------------------------
 //  LE MJ JOUE LES ÂMES (v413) : ce qu'il lit avant d'écrire
 // -------------------------------------------------------------------------
+// (v510) LE CARACTÈRE QU'UN JOUEUR A DONNÉ À SON HÉROS (création) : ses six jauges, s'il les a, et sa psychologie.
+export function traitsDuJoueur(h) {
+    const t = h && h.traits;
+    return t && typeof t === "object" && P.TRAITS.some(x => t[x] !== undefined && t[x] !== null && t[x] !== "") ? P.psycheValide({ traits: t }).traits : null;
+}
+export function psychologieDuHeros(h) {
+    if (!h) return "";
+    const t = traitsDuJoueur(h);
+    const psy = String(h.psychologie || "").replace(/\s+/g, " ").trim().slice(0, 600);
+    return [t ? `caractère : ${caractere({ traits: t })}` : "", psy ? `psychologie : ${psy}` : ""].filter(Boolean).join(" ; ");
+}
 const ADJ_TRAITS = { prudence: "prudent", impulsivite: "impulsif", loyaute: "loyal", empathie: "empathique", orgueil: "orgueilleux", sociabilite: "sociable" };
 export function caractere(psyche) {
     const t = P.psycheValide(psyche).traits;
@@ -970,5 +983,5 @@ async function coeursDuMJ(p, ids, nom, etatSocial) {
     return t;
 }
 
-window.SOCIAL = { ...P, verifierLiensForts, repondreProposition, declarerLien, repondreDeclaration, defaireLien, lireLiensForts, ajusterLiensDuCamp, elaguerSouvenirs, MAX_SOUVENIRS, consoliderMemoire, consoliderSiBesoin, noterSouvenir, promptMemoire, SEUIL_MEMOIRE, LOT_MEMOIRE, contexteDuMJ, caractere, lireReseau, lireSouvenirsDe, annulerEvenement, ajusterLien, estAdminSocial, lireAmes, lireLiens, lireLiensVers, naissancePnj, assurerAmes, marquerMort, oublierAme, supprimerPnj, apresLeTour, tourSocial, paragrapheDe, lignesDeMarge,
+window.SOCIAL = { ...P, verifierLiensForts, repondreProposition, declarerLien, repondreDeclaration, defaireLien, lireLiensForts, ajusterLiensDuCamp, elaguerSouvenirs, MAX_SOUVENIRS, consoliderMemoire, consoliderSiBesoin, noterSouvenir, promptMemoire, SEUIL_MEMOIRE, LOT_MEMOIRE, contexteDuMJ, caractere, traitsDuJoueur, psychologieDuHeros, lireReseau, lireSouvenirsDe, annulerEvenement, ajusterLien, estAdminSocial, lireAmes, lireLiens, lireLiensVers, naissancePnj, assurerAmes, marquerMort, oublierAme, supprimerPnj, apresLeTour, tourSocial, paragrapheDe, lignesDeMarge,
                   schemaPsyche, schemaLiens, consigneCreation, psycheDeLIA, LIENS_IA, schemaDisposition, schemaRaisonDisposition, dispositionDeNaissance };

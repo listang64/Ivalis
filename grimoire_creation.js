@@ -248,7 +248,7 @@ const BLOCS = [
     ["form1-g", ["identite"], "Qui es-tu ?"],
     ["form1-d", ["visage / tete", "details"], ""],
     ["form2-g", ["physique / corps"], ""],
-    ["form2-d", ["equipement de depart"], ""]
+    ["form2-d", ["psychologie", "equipement de depart"], ""]   // (v510) la psychologie et ses six jauges
 ];
 function pageFormulaire(cle, titre) {
     const el = pg[cle];
@@ -271,7 +271,7 @@ const TEINTE_OR = { couleurs: ["#d9a93a", "#e8c25a", "#b8862a"], opacite: 0.5, n
 const flecheDefile = () => (F() && F().FLECHE_DEFILE) || "";
 const TEINTES_TITRES = {
     "identite": "beige", "visage / tete": "rouge", "details": "jaune", "physique / corps": "vert",
-    "equipement de depart": "bleu"
+    "equipement de depart": "bleu", "psychologie": "gris"
 };
 // (v371) Nico : « sur la première double page, une flèche pour indiquer qu'il faut
 // tourner la page pour accéder à la suite du formulaire ». Un toucher la tourne.

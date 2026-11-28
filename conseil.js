@@ -42,6 +42,13 @@ const son = () => { try { if (typeof window.jouerSonClic === "function") window.
 const persos = () => window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
 const nomHeros = (h) => [h.prenom, h.nom].filter(Boolean).join(" ").trim() || "Un héros";
 let infos = {};
+function caractereAuConseil(id, ame) {
+    const S = window.SOCIAL || {};
+    const h = persos().find(x => x && x.idPersonnage === id);
+    const duJoueur = h && typeof S.psychologieDuHeros === "function" ? S.psychologieDuHeros(h) : "";
+    if (duJoueur) return duJoueur;
+    return typeof S.caractere === "function" ? S.caractere((ame || {}).psyche) : "";
+}
 async function lireInfos() { try { infos = window.CAMP && window.CAMP.infosMembres ? await window.CAMP.infosMembres() : {}; } catch (e) {} return infos; }
 const nomMembre = (id) => (infos[id] || {}).nom || ((camp() || {}).Membres || {})[id]?.Nom || id;
 // Le héros qui parle pour ce joueur : son héros principal.
@@ -290,7 +297,8 @@ export async function repondre(o = {}) {
         const cmp = camp() || {};
         const prompt = CP.promptConseil({
             extraordinaire: c.Extraordinaire, raison: c.Raison,
-            pnjs: pnjs.map(p => ({ nom: p.nom, caractere: window.SOCIAL && window.SOCIAL.caractere ? window.SOCIAL.caractere((ames[p.id] || {}).psyche) : "", moral: (cmp.Membres[p.id] || {}).Moral,
+            // (v510) Le héros d'un joueur absent, que l'IA fait parler : le caractère et la psychologie que son joueur lui a donnés.
+            pnjs: pnjs.map(p => ({ nom: p.nom, caractere: caractereAuConseil(p.id, ames[p.id]), moral: (cmp.Membres[p.id] || {}).Moral,
                                   tache: CP.TACHES[(cmp.Membres[p.id] || {}).Tache] ? CP.TACHES[(cmp.Membres[p.id] || {}).Tache].nom.toLowerCase() : "" })),
             heros: [...new Set(msgs.filter(m => m.Type === "joueur").map(m => m.Auteur_Nom))], sujets: c.Sujets, memoire: await memoire(), relance: !!o.relance,
             avis: pnjs.map(p => ({ nom: p.nom, sujet: ((c.Sujets || []).find(s => s.Id === (c.Avis_PNJ || {})[p.id]) || {}).Titre || "" })),

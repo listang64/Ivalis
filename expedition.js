@@ -294,7 +294,9 @@ export function contexteExpeditionMJ() {
     const role = (id) => {
         const h = persos().find(x => x && x.idPersonnage === id);
         if (CP.estThemes(id, (c.Membres || {})[id])) return "le narrateur, qui écrit l'histoire";
-        if (h && !h.librePourTous) return `héros${h.classe ? `, ${h.classe}` : ""}${h.genre ? `, ${typeof window.estGenreFeminin === "function" && window.estGenreFeminin(h.genre) ? "une femme" : "un homme"}` : ""}`;
+        // (v510) son caractère et sa psychologie, donnés par son joueur : le narrateur sait le faire réagir s'il est absent.
+        const psy = h && window.SOCIAL && typeof window.SOCIAL.psychologieDuHeros === "function" ? window.SOCIAL.psychologieDuHeros(h) : "";
+        if (h && !h.librePourTous) return `héros${h.classe ? `, ${h.classe}` : ""}${h.genre ? `, ${typeof window.estGenreFeminin === "function" && window.estGenreFeminin(h.genre) ? "une femme" : "un homme"}` : ""}${psy ? ` — ${psy}` : ""}`;
         const i = info(id), f = i.fiche || {};
         return `${(e.Suiveurs || []).includes(id) ? "suiveur" : "personnage du camp"}${[i.occupation || f.Occupation, f.Race].filter(Boolean).length ? `, ${[i.occupation || f.Occupation, f.Race].filter(Boolean).join(", ")}` : ""}`;
     };
