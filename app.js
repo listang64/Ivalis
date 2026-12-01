@@ -5336,8 +5336,15 @@ window.completerEffetsDeSecours = function(cache) {
     Object.keys(window.REGLES_EFFETS_IMPOSEES || {}).forEach(id => {
         if (cache[id]) cache[id] = { ...cache[id], ...window.REGLES_EFFETS_IMPOSEES[id] };
     });
+    // (v513) Les règles imposées par le NOM de l'effet (son identifiant varie d'une base à l'autre).
+    Object.keys(cache).forEach(id => {
+        const regle = (window.REGLES_EFFETS_PAR_NOM || {})[String((cache[id] || {}).Nom || "").trim()];
+        if (regle) cache[id] = { ...cache[id], ...regle };
+    });
     return cache;
 };
+// (v513) Nico : « Tour en plus, dans les effets de combat : baisser à 1,5 pt » (le bouton ⏳ de la Forge, « Durée + »).
+window.REGLES_EFFETS_PAR_NOM = { "Durée +": { Cout_PT: "1,5" } };
 
 // LES EFFETS RÉSERVÉS À UNE CLASSE. Un effet l'est quand sa fiche le dit
 // (`Classe`), ou quand une classe le range dans ses atouts (ATOUTS_CLASSES) —

@@ -304,7 +304,8 @@ await section(async () => {
 titre("7. GESTION ET EXPÉDITION : DEUX FEUILLES DE PARCHEMIN QUI MONTENT DU BAS");
 await section(async () => {
   const sc = lire("camp_scene.js");
-  verifier("le camp les ouvre sur les feuilles (Flâner ouvre toujours le livre)", /window\.CAMP_FEUILLES\.ouvrir\("gestion"\)/.test(sc) && /window\.CAMP_FEUILLES\.ouvrir\("expedition"\)/.test(sc) && /quoi === "flaner"\) \{ son\(\); return fermer\(/.test(sc));
+  // (v513) Flâner est retiré ; « RP » ouvre le livre sur le récit (corrections_v513).
+  verifier("le camp les ouvre sur les feuilles (RP ouvre le livre)", /window\.CAMP_FEUILLES\.ouvrir\("gestion"\)/.test(sc) && /window\.CAMP_FEUILLES\.ouvrir\("expedition"\)/.test(sc) && /quoi === "rp" \|\| quoi === "livre"\) \{ son\(\); return fermer\(/.test(sc));
   const r = await p.evaluate(async () => {
     const e = document.getElementById("ecran-camp"); if (e) { e.classList.add("affiche", "visible"); }
     const ok = window.CAMP_FEUILLES.ouvrir("gestion");

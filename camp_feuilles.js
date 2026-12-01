@@ -15,8 +15,9 @@
 //  seulement les feuilles.
 // =========================================================================
 
-const MODULES = { gestion: () => window.GESTION_CAMP, expedition: () => window.GRIMOIRE_GROUPE };
-const VERS_LE_LIVRE = { gestion: ["choisir-classe", "parler", "ame", "fiche"], groupe: ["heros", "revenir", "ame", "parler"] };
+// (v513) Entraînement : les pages des combats du livre (grimoire_combats.js). Rejoindre un combat, l'arène : par le livre.
+const MODULES = { gestion: () => window.GESTION_CAMP, expedition: () => window.GRIMOIRE_GROUPE, entrainement: () => window.GRIMOIRE_COMBATS };
+const VERS_LE_LIVRE = { gestion: ["choisir-classe", "parler", "ame", "fiche"], groupe: ["heros", "revenir", "ame", "parler"], combats: ["combat-en-cours", "rejoindre", "arene"] };
 const DUREE_MS = 600;
 let etat = null;    // { quoi, el }
 
@@ -38,7 +39,10 @@ export function ouvrir(quoi) {
     const l = largeurFeuille();
     el.style.setProperty("--l", l + "px");
     el.style.setProperty("--u", (l / 100) + "px");
-    const classes = (typeof m.classesPages === "function" ? m.classesPages() : "page-papier page-fiches").replace(/\bpage-grimoire\b/, "").replace(/\b(gauche|droite)\b/g, "").trim();
+    // (v513) Nico : « ça s'assombrit, la croix apparaît, mais les pages n'apparaissent pas. » Les pages déjà posées
+    // dans le livre portent les classes du tourne-page (stf__item : display none, --left, --simple…) : jamais recopiées.
+    const classes = (typeof m.classesPages === "function" ? m.classesPages() : "page-papier page-fiches").split(/\s+/)
+        .filter(c => c && !/^(page-grimoire|gauche|droite)$/.test(c) && !/^stf__/.test(c) && !/^--/.test(c)).join(" ");
     el.innerHTML = `<div class="voile-feuilles-camp" data-feuilles="fermer"></div>
         <div class="feuille-camp gauche"><div class="page-feuille-camp ${classes} gauche"></div></div>
         <div class="feuille-camp droite"><div class="page-feuille-camp ${classes} droite"></div></div>
@@ -67,17 +71,19 @@ export function fermer(net) {
     }, net ? 0 : DUREE_MS));
 }
 function surClic(ev) {
+    // (v513) Nico : « quand on clique en dehors des feuilles, ça les baisse » (le voile couvre tout l'écran, boutons
+    // du camp compris ; camp_scene.js ne lit pas les clics des feuilles).
     if (ev.target.closest("[data-feuilles=fermer]")) { son(); fermer(); return; }
     const c = ev.target.closest("[data-action]");
     if (!c || c.disabled) return;
-    const a = c.dataset.action, geste = c.dataset.gc || c.dataset.gp || "";
+    const a = c.dataset.action, geste = c.dataset.gc || c.dataset.gp || c.dataset.cb || "";
     ev.stopPropagation();
     if ((a === "gestion" || a === "groupe") && geste === "camp") { son(); fermer(); return; }
-    const local = { gestion: window.GESTION_CAMP, groupe: window.GRIMOIRE_GROUPE }[a];
+    const local = { gestion: window.GESTION_CAMP, groupe: window.GRIMOIRE_GROUPE, combats: window.GRIMOIRE_COMBATS }[a];
     if (local && !(VERS_LE_LIVRE[a] || []).includes(geste)) { local.agir(c); return; }
     // Vers le livre : les feuilles redescendent, le camp se referme, puis le geste se joue dans le livre.
     const agir = () => {
-        const cible = { gestion: window.GESTION_CAMP, groupe: window.GRIMOIRE_GROUPE, fiches: window.GRIMOIRE_FICHES, liens: window.GRIMOIRE_LIENS }[a];
+        const cible = { gestion: window.GESTION_CAMP, groupe: window.GRIMOIRE_GROUPE, combats: window.GRIMOIRE_COMBATS, fiches: window.GRIMOIRE_FICHES, liens: window.GRIMOIRE_LIENS }[a];
         if (cible && typeof cible.agir === "function") cible.agir(c);
     };
     fermer().then(() => {

@@ -24,20 +24,23 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=25";
+import * as CP from "./camp_pur.js?v=26";
 
-// Les 9 couches, du premier plan au plus éloigné (le document, « Le graphique du camp »).
+// Les couches, du premier plan au plus éloigné (le document, « Le graphique du camp »).
+// (v513) Nico : « les nouvelles images des couches du camp — il y a moins d'images qu'avant, c'est voulu » : cinq plans
+// et le fond (1448 × 1086), compressés (q_auto,f_auto).
 export const COUCHES = [
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795470913/IMG_2313_v6mfqi.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795470914/IMG_2314_gmrnp7.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795470914/IMG_2315_xwzddp.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795470914/IMG_2316_l1ygzb.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795470914/IMG_2317_jte7g3.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795470914/IMG_2318_g9klx2.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795470914/IMG_2319_jctc5r.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795470914/IMG_2320_xzbgxg.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795470915/IMG_2321_xemtvn.png"
+    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948437/IMG_2324_ejucad.png",
+    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948437/IMG_2325_rq1nho.png",
+    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948438/IMG_2326_aqdbjf.png",
+    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948438/IMG_2327_kbyh8f.png",
+    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948438/IMG_2328_fi2lts.png",
+    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948438/IMG_2329_mtrtvl.png"
 ];
+const N = COUCHES.length;
+// Un encart posé sur une couche qui n'existe plus (il y en avait 9) passe sur la plus éloignée.
+const coucheDe = (e) => Math.min(N, Math.max(1, Number(e && e.couche) || 1));
+const zCouche = (c) => (N + 1 - c) * 10;
 // L'image de référence affichée dans un encart en mode DEV.
 export const IMAGE_REFERENCE_ENCART = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795380914/E782C57D-531F-4D37-9FD3-21BFC7B95CAF_sf6vn2.png";
 export const TYPES_ENCART = { perso: "Personnage", compagnon_gros: "Compagnon au sol (gros)", compagnon_petit: "Compagnon au sol (petit)", compagnon_air: "Compagnon dans les airs" };
@@ -76,12 +79,16 @@ let personnages = {};   // id → { id, nom, joueur, fiche, images }
 // ---------------------------------------------------------------------
 //  L'ÉCRAN
 // ---------------------------------------------------------------------
-const TEINTE_BOUTON = { couleurs: ["#f3e3c0", "#ead3a2", "#f8eed6"], opacite: 0.88, nom: "camp-bouton" };
+// (v513) Nico : « les images des boutons du camp » (le texte est peint dessus) ; « enlève Flâner dans le camp » ;
+// « un nouveau bouton Entraînement ». Réduites (600 px de large au plus) et compressées.
+const imageBouton = (v, n) => `https://res.cloudinary.com/dlkjq4kvg/image/upload/w_600,c_limit,q_auto,f_auto/${v}/${n}.png`;
 const BOUTONS = [
-    ["conseil", "Former le conseil"], ["gestion", "Gestion du camp"], ["flaner", "Flâner dans le camp"],
-    ["expedition", "Expédition"], ["deplacer", "Déplacer le camp"]
+    ["conseil", "Former le conseil", imageBouton("v1796076108", "IMG_2330_os3ddj")],
+    ["gestion", "Gestion du camp", imageBouton("v1796076108", "IMG_2331_mbr9lq")],
+    ["entrainement", "Entraînement", imageBouton("v1796076107", "IMG_2332_k5baly")],
+    ["expedition", "Expédition", imageBouton("v1796076107", "IMG_2333_xzb7l9")],
+    ["deplacer", "Déplacer le camp", imageBouton("v1796076107", "IMG_2334_k7wk9f")]
 ];
-const lavis = (graine) => { const d = window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.dessins; return d && d.lavis ? d.lavis(TEINTE_BOUTON, graine) : ""; };
 function construire() {
     let e = $("ecran-camp");
     if (e) return e;
@@ -90,11 +97,11 @@ function construire() {
     e.className = "ecran-camp";
     e.innerHTML = `
       <div class="decor-camp" id="decor-camp">
-        ${COUCHES.map((u, i) => `<img class="couche-camp" data-couche="${i + 1}" src="${u}" alt="" draggable="false" style="z-index:${(10 - (i + 1)) * 10}">`).join("")}
+        ${COUCHES.map((u, i) => `<img class="couche-camp" data-couche="${i + 1}" src="${u}" alt="" draggable="false" style="z-index:${zCouche(i + 1)}">`).join("")}
         <div class="encarts-camp" id="encarts-camp"></div>
       </div>
-      <div class="barre-camp">${BOUTONS.map(([id, t]) => `<button type="button" class="bouton-camp" data-camp="${id}">${lavis("camp-" + id)}<span>${t}</span></button>`).join("")}</div>
-      <button type="button" class="retour-livre-camp" data-camp="livre">‹ Le livre</button>
+      <div class="barre-camp">${BOUTONS.map(([id, t, img]) => `<button type="button" class="bouton-camp image-bouton-camp" data-camp="${id}" aria-label="${t}" title="${t}"><img src="${img}" alt="${t}" draggable="false"></button>`).join("")}</div>
+      <button type="button" class="retour-livre-camp" data-camp="rp" title="Le récit en cours">RP</button>
       <p class="note-camp" id="note-camp" aria-live="polite"></p>
       <button type="button" class="dev-encarts-camp" data-camp="dev">Encarts (DEV)</button>
       <div class="outils-encarts-camp" id="outils-encarts-camp"></div>`;
@@ -107,7 +114,7 @@ function construire() {
     window.addEventListener("pointermove", surGlisse);
     window.addEventListener("pointerup", surLache);
     window.addEventListener("resize", () => { if (ouvert) cadrer(); });
-    e.querySelector('.couche-camp[data-couche="9"]').addEventListener("load", (ev) => {
+    e.querySelector(`.couche-camp[data-couche="${N}"]`).addEventListener("load", (ev) => {
         const img = ev.target;
         if (img.naturalWidth) { aspect = img.naturalHeight / img.naturalWidth; cadrer(); }
     });
@@ -198,7 +205,7 @@ export async function fermer(puis) {
 }
 // Les couches et les avatars placés : chargés et décodés avant d'apparaître.
 export function precharger() {
-    const urls = [...COUCHES, ...Object.values(placement).map(p => p && p.image).filter(Boolean)];
+    const urls = [...COUCHES, ...BOUTONS.map(b => b[2]), ...Object.values(placement).map(p => p && p.image).filter(Boolean)];
     return Promise.all(urls.map(u => new Promise(r => {
         const i = new Image();
         i.crossOrigin = "anonymous";
@@ -265,8 +272,8 @@ function dessinerEncarts() {
     const L = d.clientWidth, H = d.clientHeight;
     zone.innerHTML = Object.keys(encarts).map(n => {
         const e = encarts[n];
-        const cote = e.cote * L, couche = Math.min(9, Math.max(1, Number(e.couche) || 1));
-        const style = `left:${e.x * L}px;top:${e.y * H}px;width:${cote}px;height:${cote}px;z-index:${(10 - couche) * 10 + 5}`;
+        const cote = e.cote * L, couche = coucheDe(e);
+        const style = `left:${e.x * L}px;top:${e.y * H}px;width:${cote}px;height:${cote}px;z-index:${zCouche(couche) + 5}`;
         if (edition) {
             return `<div class="encart-camp edition${selection === n ? " choisi" : ""}" data-encart="${n}" style="${style};background:${couleurEncart(n)}">
                 <img class="reference-encart" src="${IMAGE_REFERENCE_ENCART}" alt="" draggable="false">
@@ -277,7 +284,7 @@ function dessinerEncarts() {
         if (!p) return "";
         const qui = personnages[p.id] || {};
         // (v491) Une ombre légère au pied (un dégradé, sans filtre) ; le clic se juge au pixel (toucherPerso).
-        return `<div class="encart-camp" style="${style}" data-z="${(10 - couche) * 10 + 5}"><div class="perso-camp${p.compagnon ? " compagnon" : ""}" data-perso="${echapper(p.id)}">
+        return `<div class="encart-camp" style="${style}" data-z="${zCouche(couche) + 5}"><div class="perso-camp${p.compagnon ? " compagnon" : ""}" data-perso="${echapper(p.id)}">
                   <span class="silhouette-camp"><img src="${echapper(p.image)}" alt="${echapper(qui.nom || "")}" draggable="false" crossorigin="anonymous"></span></div></div>`;
     }).join("");
     majOutils();
@@ -327,10 +334,11 @@ export function toucherPerso(x, y) {
 function surSurvol(ev) {
     if (edition || !ouvert) return;
     const e = $("ecran-camp");
-    if (!e || ev.target.closest(".barre-camp, .retour-livre-camp, .outils-encarts-camp, .dev-encarts-camp")) { if (e) e.classList.remove("sur-perso"); return; }
+    if (!e || ev.target.closest(".barre-camp, .retour-livre-camp, .outils-encarts-camp, .dev-encarts-camp, #feuilles-camp")) { if (e) e.classList.remove("sur-perso"); return; }
     e.classList.toggle("sur-perso", !!toucherPerso(ev.clientX, ev.clientY));
 }
 async function surClic(ev) {
+    if (ev.target.closest("#feuilles-camp")) return;   // (v513) les feuilles ont leurs gestes (camp_feuilles.js)
     const b = ev.target.closest("[data-camp], [data-perso], [data-outil], [data-fa]");
     if (!b) {
         if (edition || ev.target.closest(".outils-encarts-camp")) return;
@@ -341,12 +349,15 @@ async function surClic(ev) {
     if (b.dataset.perso) return parlerA(b.dataset.perso);
     if (b.dataset.outil) return outil(b.dataset.outil);
     const quoi = b.dataset.camp;
-    if (quoi === "livre") { son(); return fermer(); }
+    // (v513) Nico : « le bouton Livre devient RP : il ouvre le récit en cours » (ce que faisait Flâner dans le camp).
+    if (quoi === "rp" || quoi === "livre") { son(); return fermer(() => { if (window.GRIMOIRE_RECIT) (window.GRIMOIRE_RECIT.allerAuRecit || window.GRIMOIRE_RECIT.marqueDuRecit)(); }); }
     if (quoi === "dev") { son(); return edition ? quitterEdition() : entrerEdition(); }
-    // (v512) Gestion et Expédition sortent sur deux feuilles de parchemin, devant le camp (camp_feuilles.js) ; Flâner ouvre le livre.
+    // (v512) Gestion et Expédition sortent sur deux feuilles de parchemin, devant le camp (camp_feuilles.js).
     if (quoi === "gestion") { son(); if (!window.GESTION_CAMP) return noter("La gestion du camp se prépare.");
         if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvrir("gestion")) return; return fermer(() => window.GESTION_CAMP.ouvrir()); }
-    if (quoi === "flaner") { son(); return fermer(() => { if (window.GRIMOIRE_RECIT) (window.GRIMOIRE_RECIT.allerAuRecit || window.GRIMOIRE_RECIT.marqueDuRecit)(); }); }
+    // (v513) Nico : « un nouveau bouton Entraînement : deux feuilles de parchemin avec les pages combat actuelles du livre ».
+    if (quoi === "entrainement") { son(); if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvrir("entrainement")) return;
+        return fermer(() => { if (window.GRIMOIRE_COMBATS) window.GRIMOIRE_COMBATS.ouvrir(); }); }
     if (quoi === "expedition") { son(); if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvrir("expedition")) return; return fermer(() => { if (window.EXPEDITION && window.EXPEDITION.ouvrir) window.EXPEDITION.ouvrir(); else if (window.GRIMOIRE_GROUPE) window.GRIMOIRE_GROUPE.ouvrir(); }); }
     if (quoi === "conseil") {
         son();
@@ -412,7 +423,7 @@ async function outil(quoi) {
     }
     const e = selection && encarts[selection];
     if (quoi === "monter" && e) e.couche = Math.max(1, (Number(e.couche) || 1) - 1);
-    if (quoi === "descendre" && e) e.couche = Math.min(9, (Number(e.couche) || 1) + 1);
+    if (quoi === "descendre" && e) e.couche = Math.min(N, (Number(e.couche) || 1) + 1);
     if (quoi === "supprimer" && e) { delete encarts[selection]; selection = null; }
     if (quoi === "copier") return copierLeCode();
     await enregistrer();

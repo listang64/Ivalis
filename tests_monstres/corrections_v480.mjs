@@ -254,8 +254,9 @@ await section(async () => {
     const couches = [...document.querySelectorAll(".couche-camp")].map(i => ({ n: Number(i.dataset.couche), src: i.getAttribute("src"), z: Number(getComputedStyle(i).zIndex) }));
     return { couches, liens: window.CAMP_SCENE.COUCHES, gauche: b.left, largeur: b.width, bas: b.bottom, ecran: { l: innerWidth, h: innerHeight } };
   });
-  verifier("9 couches, dans l'ordre du document (IMG_2313 au 1er plan … IMG_2321 au 9e)", r.couches.length === 9 && r.couches.every((c, i) => c.n === i + 1 && c.src === r.liens[i])
-    && /IMG_2313_v6mfqi/.test(r.couches[0].src) && /IMG_2321_xemtvn/.test(r.couches[8].src));
+  // (v513) Cinq plans et le fond (IMG_2324 au 1er plan … IMG_2329 au fond), corrections_v513.
+  verifier("6 couches, dans l'ordre donné (IMG_2324 au 1er plan … IMG_2329 au fond)", r.couches.length === 6 && r.couches.every((c, i) => c.n === i + 1 && c.src === r.liens[i])
+    && /IMG_2324_ejucad/.test(r.couches[0].src) && /IMG_2329_mtrtvl/.test(r.couches[5].src));
   verifier("…la couche 1 tout au-dessus, la 9 tout au fond", r.couches.every((c, i) => i === 0 || c.z < r.couches[i - 1].z), r.couches.map(c => c.z).join());
   verifier("bord à bord, le bas de l'image au bas de l'écran", Math.abs(r.gauche) < 1 && Math.abs(r.largeur - r.ecran.l) < 1 && Math.abs(r.bas - r.ecran.h) < 1, JSON.stringify(r).slice(-120));
   await p.setViewportSize({ width: 1400, height: 700 }); await p.waitForTimeout(200);
@@ -282,7 +283,7 @@ await section(async () => {
   verifier("le compagnon du pisteur (gros gabarit) dans l'encart « sol, gros »", loup && r.encarts[loup[0]].type === "compagnon_gros" && loup[1].image === "https://img/croc.png", JSON.stringify(loup));
   const couchesOk = await p.evaluate(() => Object.entries(window.CAMP_SCENE.placement()).every(([n, v]) => {
     const b = document.querySelector(`.perso-camp[data-perso="${v.id}"]`); const e = window.CAMP_SCENE.encarts()[n];
-    return b && Number(getComputedStyle(b.closest(".encart-camp")).zIndex) === (10 - e.couche) * 10 + 5; }));
+    return b && Number(getComputedStyle(b.closest(".encart-camp")).zIndex) === (7 - Math.min(6, e.couche)) * 10 + 5; }));   // (v513) 6 couches
   verifier("chaque encart entre les couches du décor (devant sa couche, derrière celle du dessus)", couchesOk);
   const tirages = await p.evaluate(async () => { const vus = new Set(); for (let k = 0; k < 12; k++) { await window.CAMP_SCENE.preparerPersonnages(); vus.add(JSON.stringify(window.CAMP_SCENE.placement())); } return vus.size; });
   verifier("à chaque retour sur la page, un autre placement", tirages > 3, String(tirages));
@@ -311,27 +312,28 @@ await section(async () => {
   const r = await p.evaluate(() => {
     const bs = [...document.querySelectorAll(".barre-camp .bouton-camp")];
     const barre = document.querySelector(".barre-camp").getBoundingClientRect();
-    return { textes: bs.map(b => b.textContent.trim()), lavis: bs.every(b => b.querySelector("svg.lavis")), haut: barre.top, retour: !!document.querySelector(".retour-livre-camp"),
+    return { labels: bs.map(b => b.getAttribute("aria-label")), images: bs.every(b => b.querySelector("img")), haut: barre.top, retour: !!document.querySelector(".retour-livre-camp"),
              heros: (() => { const s = document.querySelector("#heros-camp select.liste-heros-principal"); return s ? { valeur: s.value, options: [...s.options].map(o => o.value) } : null; })(),
              titre: (document.querySelector("#heros-camp .titre-choix-heros") || {}).textContent };
   });
-  verifier("en haut de l'image : Former le conseil, Gestion du camp, Flâner dans le camp, Expédition, Déplacer le camp",
-    r.textes.join("|") === "Former le conseil|Gestion du camp|Flâner dans le camp|Expédition|Déplacer le camp" && r.haut < 60, r.textes.join("|"));
-  verifier("…écrits sur une aquarelle (le lavis du livre)", r.lavis);
+  // (v513) Les boutons sont des images (le texte peint dessus), Flâner retiré, Entraînement ajouté (corrections_v513).
+  verifier("en haut de l'image : Former le conseil, Gestion du camp, Entraînement, Expédition, Déplacer le camp",
+    r.labels.join("|") === "Former le conseil|Gestion du camp|Entraînement|Expédition|Déplacer le camp" && r.haut < 60, r.labels.join("|"));
+  verifier("…en images", r.images);
   // (v494) Plus de menu « Mon héros principal » dans le camp : une case dans la Gestion du camp (corrections_v494).
   verifier("plus de menu « Mon héros principal » dans le camp (la case est dans la Gestion)", !r.heros && !r.titre, JSON.stringify(r.heros));
   const dep = await p.evaluate(async () => { document.querySelector('[data-camp="deplacer"]').click(); await new Promise(r => setTimeout(r, 100));
     return { ouvert: window.CAMP_SCENE.ouvert(), note: document.getElementById("note-camp").textContent, eteint: document.querySelector('[data-camp="deplacer"]').classList.contains("eteint") }; });
   verifier("« Déplacer le camp » sans vote du conseil : refusé, un mot le dit, la page reste", dep.ouvert && /conseil/.test(dep.note) && dep.eteint, JSON.stringify(dep));
-  await p.evaluate(() => document.querySelector('[data-camp="flaner"]').click());
+  await p.evaluate(() => document.querySelector('[data-camp="rp"]').click());   // (v513) « RP » fait ce que faisait Flâner
   await p.waitForTimeout(2600);   // (v491) le livre remonte, puis le noir, puis la table
   const fl = await p.evaluate(() => ({ ouvert: window.CAMP_SCENE.ouvert(), recit: window.__recit, versCamp: document.getElementById("ecran-grimoire").classList.contains("vers-le-camp"),
     camp: document.getElementById("ecran-camp").classList.contains("affiche"), livreY: getComputedStyle(document.getElementById("grimoire-livre")).translate }));
-  verifier("« Flâner dans le camp » : retour au livre (il remonte), sur la page du récit", !fl.ouvert && fl.recit === 1 && !fl.versCamp && !fl.camp && (fl.livreY === "none" || fl.livreY === "0px" || fl.livreY === ""), JSON.stringify(fl));
+  verifier("« RP » : retour au livre (il remonte), sur la page du récit", !fl.ouvert && fl.recit === 1 && !fl.versCamp && !fl.camp && (fl.livreY === "none" || fl.livreY === "0px" || fl.livreY === ""), JSON.stringify(fl));
   await p.evaluate(() => window.CAMP_SCENE.ouvrir()); await p.waitForTimeout(900);
-  await p.evaluate(() => document.querySelector('[data-camp="livre"]').click()); await p.waitForTimeout(1600);
+  await p.evaluate(() => document.querySelector('[data-camp="rp"]').click()); await p.waitForTimeout(2600);
   const lv = await p.evaluate(() => ({ ouvert: window.CAMP_SCENE.ouvert(), table: getComputedStyle(document.getElementById("grimoire-table")).opacity }));
-  verifier("« ‹ Le livre » : la transition inverse, la table revient", !lv.ouvert && Number(lv.table) > 0.95, JSON.stringify(lv));
+  verifier("« RP » : la transition inverse, la table revient", !lv.ouvert && Number(lv.table) > 0.95, JSON.stringify(lv));
 });
 
 titre("8. L'OUTIL DEV DES ENCARTS");
@@ -371,7 +373,7 @@ await section(async () => {
     return { c0, c1, c2, z1, z2, type: window.CAMP_SCENE.encarts()["16"].type, base: window.__docs["Carte_Livre/Camp_Encarts"].Encarts["16"] };
   });
   verifier("la couche : ▼ le fait passer derrière, ▲ devant (entre les couches du décor)",
-    couche.c1 === couche.c0 + 1 && couche.c2 === couche.c0 - 1 && couche.z1 === (10 - couche.c1) * 10 + 5 && couche.z2 === (10 - couche.c2) * 10 + 5 && couche.z2 > couche.z1, JSON.stringify(couche));
+    couche.c1 === couche.c0 + 1 && couche.c2 === couche.c0 - 1 && couche.z1 === (7 - couche.c1) * 10 + 5 && couche.z2 === (7 - couche.c2) * 10 + 5 && couche.z2 > couche.z1, JSON.stringify(couche));
   verifier("le type : personnage, ou compagnon (sol gros, sol petit, airs) — sauvé", couche.type === "compagnon_air" && couche.base.type === "compagnon_air" && couche.base.couche === couche.c2);
   const code = await p.evaluate(() => window.CAMP_SCENE.codeDesEncarts());
   let lu = null; try { lu = JSON.parse(code.replace(/^export const ENCARTS_DEFAUT = /, "").replace(/;$/, "")); } catch (e) {}

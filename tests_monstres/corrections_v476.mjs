@@ -331,7 +331,8 @@ await section(async () => {
              options: [...document.querySelectorAll("#champ-type-arme option")].map(o => o.value), v: window.VERSION_IVALIS };
   });
   verifier("un bouclier léger épique (+8 % d'esquive) : 15 → 23 d'esquive", r.esquive === r.sans + 8, `${r.sans} → ${r.esquive}`);
-  verifier("le formulaire de création propose les 15 armes grises permises", JSON.stringify(r.options.filter(o => !/^Armure/.test(o)).sort()) === JSON.stringify(w.armesDeDepartAuChoix().map(m => m.modele).sort()), r.options.join(", "));
+  // (v513) + « Bouclier lourd » et « Bouclier léger » (un bouclier et une arme, corrections_v513).
+  verifier("le formulaire de création propose les 15 armes grises permises", JSON.stringify(r.options.filter(o => !/^Armure/.test(o) && !/^Bouclier (lourd|léger)$/.test(o)).sort()) === JSON.stringify(w.armesDeDepartAuChoix().map(m => m.modele).sort()), r.options.join(", "));
   verifier("version 476 ou plus (trace_combat.js, version.json)", r.v >= 476 && JSON.parse(lire("version.json")).version >= 476, `${r.v} / ${JSON.parse(lire("version.json")).version}`);
 });
 

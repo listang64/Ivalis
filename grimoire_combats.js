@@ -39,10 +39,27 @@ const TEINTE_SANG = { couleurs: ["#9b2c22", "#c0503a", "#7a1d14"], opacite: 0.42
 const TEINTE_ARENE = { couleurs: ["#b8923a", "#d4b25a", "#8f6d24"], opacite: 0.36, nom: "arene" };
 
 let pages = null;                  // { g, d }
+// (v513) L'ENTRAÎNEMENT DU CAMP (camp_feuilles.js) : ces pages s'écrivent aussi sur deux feuilles de parchemin, hors du
+// livre ; le temps qu'elles sont sorties, `pages` les désigne, et les pages du livre attendent (pagesLivre).
+let pagesLivre = null;
 const ecartes = new Map();         // idCombat → { depart: Set, renforts: Set } : ceux qu'on a décochés ici
 const sig = { g: "", d: "", ennemis: "" };
 
+function surFeuilles(g, d) {
+    creer();
+    if (!pagesLivre) pagesLivre = pages;
+    pages = { g, d };
+    sig.g = ""; sig.d = "";
+    maj(true);
+}
+function auLivre() {
+    if (!pagesLivre) return;
+    pages = pagesLivre; pagesLivre = null;
+    sig.g = ""; sig.d = "";
+    maj(true);
+}
 function creer() {
+    if (pagesLivre) return pagesLivre;
     if (pages) return pages;
     const page = (cote) => { const el = document.createElement("div"); el.className = `page-grimoire page-papier ${cote} page-fiches page-combats`; el.id = "grimoire-combats-" + cote[0]; return el; };
     pages = { g: page("gauche"), d: page("droite") };
@@ -231,6 +248,9 @@ async function agir(cible) {
 //  ALLER AUX COMBATS
 // ---------------------------------------------------------------------
 function ouvrir() {
+    // (v513) Le livre reprend ses pages si elles étaient sur les feuilles du camp.
+    if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvertes()) window.CAMP_FEUILLES.fermer(true);
+    if (pagesLivre) auLivre();
     const g = G();
     if (!g || !g.enPartie || !g.enPartie() || typeof g.definirCombats !== "function") return false;
     poser();
@@ -262,4 +282,4 @@ setInterval(() => {
     } catch (e) { console.warn("Le livre : les combats", e); }
 }, 500);
 
-window.GRIMOIRE_COMBATS = { ouvrir, ouverte, agir, maj: () => maj(), pages: () => (pages ? [pages.g, pages.d] : []) };
+window.GRIMOIRE_COMBATS = { ouvrir, ouverte, agir, surFeuilles, auLivre, classesPages: () => creer().g.className, maj: () => maj(), pages: () => (pages ? [pages.g, pages.d] : []) };

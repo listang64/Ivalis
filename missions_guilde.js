@@ -102,6 +102,7 @@ Le groupe d'aventuriers est de niveau ${contexte.niveau}. Nous sommes le jour ${
 
 ${contexte.sujet ? `LA MISSION À ÉCRIRE (v486, le clan nomade : c'est la tâche que les héros viennent d'accepter, ou que le conseil a votée) : ${contexte.sujet}
 Garde ce sujet, ce commanditaire et cet objectif ; invente le reste (les détails, le lieu, la lettre).
+Le lieu est TOUJOURS hors du camp du clan, même s'il est dans ses environs : les héros doivent s'y rendre sur la carte. Seule une tâche qui se passe expressément au camp lui-même s'y tient (alors "au_camp": true).
 
 ` : ""}Écris EXACTEMENT ${difficultes.length} missions, toutes différentes (sujets, régions, commanditaires variés), dans cet ordre de difficultés : ${difficultes.join(", ")}.
 Réponds UNIQUEMENT par un tableau JSON de ${difficultes.length} objets, chacun ainsi :
@@ -114,7 +115,8 @@ Réponds UNIQUEMENT par un tableau JSON de ${difficultes.length} objets, chacun 
   "details": "le détail de la mission, ce que l'on sait (3 à 5 phrases)",
   "objectif": "l'objectif de la mission, clair et vérifiable (1 phrase)",
   "lettre": "le mot laissé par le commanditaire aux aventuriers, écrit à la première personne, avec sa voix (3 à 6 phrases)",
-  "lieu": { "id_existant": "l'identifiant d'un lieu de la liste, ou null", "nom": "le nom du lieu de la mission", "type": "son type (ruine, grotte, camp, village, sanctuaire…)", "description": "à quoi il ressemble (2 phrases)" }
+  "lieu": { "id_existant": "l'identifiant d'un lieu de la liste, ou null", "nom": "le nom du lieu de la mission", "type": "son type (ruine, grotte, camp, village, sanctuaire…)", "description": "à quoi il ressemble (2 phrases)" }${contexte.sujet ? `,
+  "au_camp": true seulement si la tâche se passe expressément au camp du clan lui-même, sinon false` : ""}
 }`;
 }
 function nettoyerMission(m, difficulte, i, contexte, ecriture) {
@@ -134,7 +136,8 @@ function nettoyerMission(m, difficulte, i, contexte, ecriture) {
         Lettre: String((m && m.lettre) || "").trim().slice(0, 1500),
         Lieu: existant ? { Id: existant.id, Nom: existant.nom, Type: existant.type, Description: texte(l.description, 400) }
                        : { Id: null, Nom: texte(l.nom, 80) || "Un lieu sans nom", Type: texte(l.type, 40) || "Lieu", Description: texte(l.description, 400) },
-        Ecriture: ecriture
+        Ecriture: ecriture,
+        Au_Camp: !!(contexte.sujet && m && m.au_camp === true)
     };
 }
 // (v477) `difficultes` : la difficulté de chaque mission voulue, dans l'ordre (« normale », « difficile »).
@@ -280,6 +283,9 @@ async function installerMission(m, r) {
     const id = idPartie();
     const existant = m.Lieu && m.Lieu.Id ? (window.VILLAGES_REGIONAUX || {})[m.Lieu.Id] : null;
     // (v486) Une tâche peut porter sa place (le camp pour une fête, le lieu repéré par l'éclaireur).
+    // (v513) Une tâche dite au camp même s'y tient ; toute autre, hors du camp (placeDuLieu l'en écarte).
+    const ici = campDuClan() && campDuClan().Position;
+    if (m.Au_Camp && ici && !m.Position_Voulue) { m.Position_Voulue = { Region: Number(ici.Region), x: Number(ici.x), y: Number(ici.y) }; m.Region = Number(ici.Region); m.Lieu = { Id: null, Nom: "Le camp du clan", Type: "camp", Description: "" }; }
     const position = m.Position_Voulue || (existant ? { Region: existant.numero, x: existant.x, y: existant.y } : placeDuLieu(m.Region));
     try {
         await setDoc(refMission(id), { Mission: m, Statut: "en_cours", Accepte_Le: Date.now(), Jour_Accepte: jourAbsolu(), Votants: r.votants || [], Heros: herosDuGroupe(),
@@ -289,13 +295,19 @@ async function installerMission(m, r) {
     preparerMission();
 }
 // Une place pour un lieu nouveau, dans sa région : sur le terrain, loin des autres lieux.
+// (v513) Jamais sur le camp du clan : à 0,08 de lui au moins (« les joueurs doivent se déplacer sur la map »).
+const campDuClan = () => { try { return window.CAMP && window.CAMP.lire ? window.CAMP.lire() : null; } catch (e) { return null; } };
+function loinDuCamp(n, x, y) {
+    const c = campDuClan() && campDuClan().Position;
+    return !c || Number(c.Region) !== n || Math.hypot(x - Number(c.x), y - Number(c.y)) >= 0.08;
+}
 function placeDuLieu(region) {
     const n = Number(region) || 1;
     for (let essai = 0; essai < 200; essai++) {
         const x = 0.12 + Math.random() * 0.76, y = 0.12 + Math.random() * 0.76;
-        if (typeof window.placePoiValable !== "function" || window.placePoiValable(n, x, y)) return { Region: n, x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5 };
+        if (loinDuCamp(n, x, y) && (typeof window.placePoiValable !== "function" || window.placePoiValable(n, x, y))) return { Region: n, x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5 };
     }
-    return { Region: n, x: 0.5, y: 0.5 };
+    return loinDuCamp(n, 0.5, 0.5) ? { Region: n, x: 0.5, y: 0.5 } : { Region: n, x: 0.3, y: 0.3 };
 }
 
 // LA MISSION EN COURS, écoutée.

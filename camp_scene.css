@@ -113,3 +113,13 @@
 @media (max-width: 760px) {
   .feuille-camp.gauche, .feuille-camp.droite { margin: 0; }
 }
+
+/* =========================================================================
+   v513 — Nico : les boutons du camp sont des images (le texte est peint dessus) ; « quand on clique en dehors des
+   feuilles, ça les baisse » : le voile des feuilles passe devant les boutons ; « enlève le bouton Le camp » des feuilles.
+   ========================================================================= */
+.bouton-camp.image-bouton-camp { padding: 0; line-height: 0; text-shadow: none; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45)); }
+.bouton-camp.image-bouton-camp img { display: block; height: clamp(34px, 5.4vw, 82px); width: auto; max-width: 19vw; object-fit: contain;
+  pointer-events: none; -webkit-user-drag: none; }
+.feuilles-camp { z-index: 240; }
+.feuilles-camp .retour-gestion { display: none; }

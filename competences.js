@@ -2768,7 +2768,8 @@ function etatSousEffet(mod, actionCourante, activeTags) {
         || (estUnModEtalement(nomModLower) && carteADejaUnePersistance);
     // (v468) Nico : « sur Contre et Absorption, retirer le fait de pouvoir les mettre sur une zone » : une action
     // qui porte l'un des deux (socle ou sous-effet) n'a pas de Zone, et une action en Zone ne prend ni l'un ni l'autre.
-    const estContreOuAbsorption = (n) => { const x = String(n || "").toLowerCase().trim(); return x === "contre" || x.includes("absorption"); };
+    // (v513) Nico : « fais en sorte de ne pas pouvoir mettre de zone sur un bouclier » : le bouclier rejoint la règle.
+    const estContreOuAbsorption = (n) => { const x = String(n || "").toLowerCase().trim(); return x === "contre" || x.includes("absorption") || x.includes("bouclier"); };
     const nomDuMod = (id) => ((window.forgeState.effetsBDD.find(e => e.id === id) || {}).Nom || "");
     const actionPorteCA = !!actionCourante && (estContreOuAbsorption(actionCourante.baseEffet && actionCourante.baseEffet.Nom)
         || Object.keys(actionCourante.mods || {}).some(id => estContreOuAbsorption(nomDuMod(id))));

@@ -20,7 +20,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, runTransaction, updateDoc, deleteField, increment } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=25";
+import * as CP from "./camp_pur.js?v=26";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -69,9 +69,10 @@ export async function depuisConseil(sujet) {
                 sujet: `« ${sujet.Titre} » : ${sujet.Resume || ""} Commanditaire : le conseil du clan.` };
     if (sujet.Type === "lieu") {
         o.position = CP.placePresDuCamp(c, Math.random, typeof window.placePoiValable === "function" ? window.placePoiValable : () => true);
-        o.sujet += " Il faut aller voir un lieu intéressant repéré par l'éclaireur, tout près du camp.";
-    } else if (["fete", "partager", "autre"].includes(sujet.Type)) {
-        // Au camp : la fête (écrite par le créateur, en étapes) ; partager les vivres, une autre décision (une tâche simple).
+        o.sujet += " Il faut aller voir un lieu intéressant repéré par l'éclaireur, dans les environs du camp mais hors du camp : il faut s'y rendre.";
+    } else if (CP.TACHES_AU_CAMP.includes(sujet.Type)) {
+        // Au camp : la fête (écrite par le créateur, en étapes) ; partager les vivres (une tâche simple).
+        // (v513) Une autre décision passe par le créateur : hors du camp, sauf s'il la dit au camp même.
         if (ici) o.position = ici;
         o.lieu = { Id: null, Nom: "Le camp du clan", Type: "camp" };
         o.simple = sujet.Type !== "fete";

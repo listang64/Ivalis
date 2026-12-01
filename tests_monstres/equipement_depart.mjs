@@ -62,7 +62,8 @@ console.log("1. LE FORMULAIRE PROPOSE LES BONNES FAMILLES");
     // (v476) Nico : « choisir une arme parmi toutes les armes grises, autres que
     // les armes corps à corps à deux mains et les boucliers » — arme par arme.
     const attendues = (w.armesDeDepartAuChoix ? w.armesDeDepartAuChoix() : []).map(m => m.modele);
-    const armes = valeurs.filter(v => !/^Armure/.test(v));   // le même bloc porte les tenues
+    // (v513) « Bouclier lourd » et « Bouclier léger » : un bouclier et une arme sans bonus (corrections_v513), à part.
+    const armes = valeurs.filter(v => !/^Armure/.test(v) && !/^Bouclier (lourd|léger)$/.test(v));   // le même bloc porte les tenues
     const inconnus = armes.filter(v => !attendues.includes(v));
     const manquantes = attendues.filter(v => !armes.includes(v));
     verifier("chaque arme proposée existe dans le catalogue",

@@ -613,7 +613,7 @@ function entier(min, max) { return min + Math.floor(Math.random() * (max - min +
 // tirer (les armures). Tout le reste du code ne voit que des nombres.
 // `auPlusBas` : la valeur la plus basse de la fourchette, sans tirage — c'est
 // l'armure de départ (règle de Nico).
-function valeurPalier(v, auPlusBas) { return Array.isArray(v) ? (auPlusBas ? v[0] : entier(v[0], v[1])) : v; }
+function valeurPalier(v, auPlusBas, auPlusHaut) { return Array.isArray(v) ? (auPlusHaut ? v[1] : auPlusBas ? v[0] : entier(v[0], v[1])) : v; }
 
 // La rareté, tirée selon la difficulté de la rencontre. Une difficulté inconnue
 // retombe sur "Normale" : c'est le cas quand le MJ a posé ses monstres à la
@@ -687,6 +687,8 @@ window.tirerEffetsObjet = function(modele, rarete) {
 // Assemble un objet complet à partir d'un modèle et d'une rareté.
 // `options.depart` : un objet de l'équipement de départ — aucun prérequis.
 // `options.auPlusBas` : chaque fourchette prend sa valeur la plus basse.
+// (v513) `options.auPlusHaut` : la plus haute (le bouclier de départ, « la défense au max ») ;
+// `options.sansBonus` : ni bonus ni état propre (l'arme de départ qui l'accompagne, « sans bonus »).
 window.fabriquerObjet = function(modele, rarete, options) {
     const opts = options || {};
     const palier = modele.paliers[rarete] || {};
@@ -694,10 +696,11 @@ window.fabriquerObjet = function(modele, rarete, options) {
     const etats = [];
 
     Object.keys(palier).forEach(cle => {
+        if (opts.sansBonus) return;
         if (cle === "etatsPropres") {
             (palier[cle] || []).forEach(e => etats.push({ etat: e.etat, chance: e.chance }));
         } else if (cle !== "aRepartir" && cle !== "effets" && cle !== "effetsEnPlus") {
-            bonus[cle] = valeurPalier(palier[cle], !!opts.auPlusBas);
+            bonus[cle] = valeurPalier(palier[cle], !!opts.auPlusBas, !!opts.auPlusHaut);
         }
     });
 
@@ -787,6 +790,14 @@ const CHOIX_ARME_BOUCLIER = {
     "Arme + Bouclier": FAMILLES_UNE_MAIN_CAC
 };
 
+// (v513) Nico : « dans la création de personnage, l'option bouclier lourd (bouclier gris en force avec la défense
+// au max + arme lourde en force sans bonus) ou bouclier léger (bouclier gris en dex avec la défense au max + arme
+// légère dex sans bonus) ».
+const CHOIX_BOUCLIER_DEPART = {
+    "Bouclier lourd": { bouclier: "Bouclier lourd", famille: "Arme lourde CAC", carac: "FORCE" },
+    "Bouclier léger": { bouclier: "Bouclier léger", famille: "Arme légère CAC", carac: "DEXTÉRITÉ" }
+};
+
 window.objetDeDepartUneMain = function(familles, rarete) {
     const modeles = (window.MODELES_OBJETS || [])
         .filter(m => familles.includes(m.type) && !m.deuxMains);
@@ -821,6 +832,17 @@ window.equipementDeDepart = function(typeArme, typeArmure) {
         ? CHOIX_ARME_BOUCLIER[typeArme] : null;
     const estArmeBouclier = !!famillesAvecBouclier;
     const modeleChoisi = window.armesDeDepartAuChoix().find(m => m.modele === typeArme);
+    const choixBouclier = CHOIX_BOUCLIER_DEPART[typeArme];
+    if (choixBouclier) {
+        const modeles = window.MODELES_OBJETS || [];
+        const bouclier = modeles.find(m => m.modele === choixBouclier.bouclier);
+        const armes = modeles.filter(m => m.type === choixBouclier.famille && m.carac === choixBouclier.carac && !m.deuxMains);
+        return {
+            arme: armes.length ? window.fabriquerObjet(auHasard(armes), "Commun", { depart: true, sansBonus: true }) : null,
+            bouclier: bouclier ? window.fabriquerObjet(bouclier, "Commun", { depart: true, auPlusHaut: true }) : null,
+            armure: typeArmure ? window.objetDeDepart(typeArmure, "Commun", { auPlusBas: true }) : null
+        };
+    }
     return {
         arme: modeleChoisi ? window.fabriquerObjet(modeleChoisi, "Commun", { depart: true })
               : estArmeBouclier ? window.objetDeDepartUneMain(famillesAvecBouclier)

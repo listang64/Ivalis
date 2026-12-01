@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="liens_forts.css?v=1">
   <link rel="stylesheet" href="rp_prive.css?v=2">
   <link rel="stylesheet" href="grimoire_groupe.css?v=13">
-  <link rel="stylesheet" href="camp_scene.css?v=5">
+  <link rel="stylesheet" href="camp_scene.css?v=6">
   <link rel="stylesheet" href="grimoire_gestion.css?v=7">
   <link rel="stylesheet" href="conseil.css?v=4">
 <link rel="stylesheet" href="missions_guilde.css?v=8">
@@ -2207,7 +2207,7 @@
 <!-- NOUVEAU : On charge le cerveau IA ici -->
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
-<script src="trace_combat.js?v=402"></script>
+<script src="trace_combat.js?v=403"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2281,7 +2281,7 @@
 <script type="module" src="rencontres_recit.js?v=1"></script>
 <script type="module" src="ia_master.js?v=56"></script>
 <script type="module" src="illustrations_recit.js?v=19"></script>
-<script type="module" src="app.js?v=199"></script>
+<script type="module" src="app.js?v=200"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=6"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
@@ -2297,7 +2297,7 @@
 <script type="module" src="mes_personnages.js?v=1"></script>
 <script type="module" src="grimoire_creation.js?v=16"></script>
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
-<script type="module" src="grimoire_combats.js?v=3"></script>
+<script type="module" src="grimoire_combats.js?v=4"></script>
 <!-- LES FILS INVISIBLES DANS LE LIVRE (v414) : la fiche et le radar des âmes de la partie. -->
 <script type="module" src="grimoire_liens.js?v=14"></script>
 <!-- (v497) Les liens forts : l'amitié profonde et l'amour (post-its du joueur, marques des listes). -->
@@ -2306,7 +2306,7 @@
 <!-- LE GROUPE (v418) : la double page de la compagnie ; les Aventuriers en sont les sous-pages. -->
 <script type="module" src="grimoire_groupe.js?v=17"></script>
 <!-- LES MISSIONS (v442) : (v477) le créateur d'une mission et la mission en cours ; sa double page. -->
-<script type="module" src="missions_guilde.js?v=14"></script>
+<script type="module" src="missions_guilde.js?v=15"></script>
 <script type="module" src="grimoire_mission.js?v=7"></script>
 <!-- LA DISCUSSION PRIVÉE (v422) : parler en tête-à-tête avec un suiveur, depuis la page du Groupe. -->
 <script type="module" src="discussion_privee.js?v=7"></script>
@@ -2328,26 +2328,26 @@
 <!-- Où sont les héros (v276) : MIA_TERRAIN lit la carte autour du groupe, et le MJ reçoit le décor et la région. -->
 <script type="module" src="environnement_mj.js?v=6"></script>
 <!-- LE CAMP DU CLAN NOMADE (v478) : ses règles (camp_pur.js), sa place, Thémès, le bouton DEV. -->
-<script type="module" src="camp.js?v=27"></script>
+<script type="module" src="camp.js?v=28"></script>
 <!-- LA PAGE DU CAMP (v480) : les images en scène des membres (camp_avatars.js), l'image en 9 couches et ses encarts (camp_scene.js). -->
-<script type="module" src="camp_avatars.js?v=24"></script>
-<script type="module" src="camp_scene.js?v=24"></script>
+<script type="module" src="camp_avatars.js?v=25"></script>
+<script type="module" src="camp_scene.js?v=25"></script>
 <!-- (v512) Gestion du camp et Expédition sur deux feuilles de parchemin, devant le camp. -->
-<script type="module" src="camp_feuilles.js?v=1"></script>
+<script type="module" src="camp_feuilles.js?v=2"></script>
 <!-- LA GESTION DU CAMP (v481) : la double page du livre (la caisse, les provisions, le bilan, les tâches, l'intendant). -->
 <script type="module" src="grimoire_gestion.js?v=16"></script>
 <!-- LES EXPÉDITIONS (v483) : monter l'expédition, ses places et ses suiveurs, son départ et son retour, le mode arène. -->
-<script type="module" src="expedition.js?v=21"></script>
+<script type="module" src="expedition.js?v=22"></script>
 <!-- LE RETOUR AU CAMP (v484) : les événements, les affinités, le rapport de l'intendant. -->
-<script type="module" src="retour_camp.js?v=19"></script>
+<script type="module" src="retour_camp.js?v=20"></script>
 <!-- LE CONSEIL AUTOUR DU FEU (v485) : son récit à part, ses post-its, ses votes, l'extraordinaire. -->
-<script type="module" src="conseil.js?v=19"></script>
+<script type="module" src="conseil.js?v=20"></script>
 <!-- LA TÂCHE EN COURS (v486) : la tâche acceptée dans le RP ou votée au conseil, ses récompenses pour la caisse du groupe. -->
-<script type="module" src="tache_en_cours.js?v=17"></script>
+<script type="module" src="tache_en_cours.js?v=18"></script>
 <!-- LE DÉPLACEMENT DU CAMP (v487) : le bouton après le vote, la route du clan, l'arrivée et la nouvelle jauge. -->
-<script type="module" src="deplacement_camp.js?v=16"></script>
+<script type="module" src="deplacement_camp.js?v=17"></script>
 <!-- LE RECRUTEMENT (v488) : les recrues vers le camp, les mercenaires, les personnages à 300 drachmes, le bouton DEV. -->
-<script type="module" src="recrutement.js?v=16"></script>
+<script type="module" src="recrutement.js?v=17"></script>
 <!-- Les points d'intérêt (v277) : leur catalogue (script simple), puis MIA_POI qui les fait naître. -->
 <script src="poi_catalogue.js?v=1"></script>
 <script type="module" src="poi_creation.js?v=6"></script>
@@ -2367,7 +2367,7 @@
 <script src="blessures.js?v=5"></script>
 <script type="module" src="creation_personnage.js?v=31"></script>
 <script type="module" src="classes.js?v=52"></script>
-<script type="module" src="competences.js?v=90"></script>
+<script type="module" src="competences.js?v=91"></script>
 <script type="module" src="talents_ui.js?v=2"></script>
 <script type="module" src="blessures_ui.js?v=9"></script>
 <!-- Les zones procédurales : le givre (v243), le brasier (v244), le poison et la foudre (v245), au Studio puis en jeu (v246) ; les gravats (v247) et les chausse-trappes (v248), au Studio puis en jeu (v249) ; la lumière du soin (v250), au Studio. -->
@@ -2394,10 +2394,10 @@
      réglage. Avant monstres.js, qui le lit dès son chargement. -->
 <script src="apparitions.js?v=4"></script>
 <script type="module" src="monstres.js?v=58"></script>
-<script type="module" src="monstres_competences.js?v=36"></script>
+<script type="module" src="monstres_competences.js?v=37"></script>
 <script type="module" src="monstres_ia.js?v=45"></script>
 <!-- 🔻 NOUVEAU : Inventaire, équipement et butin de fin de combat 🔻 -->
-<script type="module" src="objets.js?v=28"></script>
+<script type="module" src="objets.js?v=29"></script>
 <script src="variations_tenues.js?v=3"></script>
 <script type="module" src="objets_ia.js?v=19"></script>
 <script type="module" src="loot.js?v=39"></script>
@@ -2767,6 +2767,11 @@
                 <option value="Arc court">Arc court</option>
                 <option value="Gantelet lance-fléchette">Gantelet lance-fléchette</option>
                 <option value="Sarbacane">Sarbacane</option>
+              </optgroup>
+              <!-- (v513) Un bouclier gris à la défense au max, avec une arme grise sans bonus (objets.js, CHOIX_BOUCLIER_DEPART). -->
+              <optgroup label="Bouclier + arme (sans bonus)">
+                <option value="Bouclier lourd">Bouclier lourd (Force) + arme lourde</option>
+                <option value="Bouclier léger">Bouclier léger (Dextérité) + arme légère</option>
               </optgroup>
               <optgroup label="Magie">
                 <option value="Bagues DPS">Bague de dégâts</option>

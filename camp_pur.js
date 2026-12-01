@@ -1029,7 +1029,8 @@ export function tacheDuSujet(sujet, o = {}) {
         Objectif: fete ? "Réunir tout ce qu'il faut pour la fête (de quoi décorer, des vivres pour le banquet, un musicien, un prêtre…), puis la célébrer au camp."
                        : (sujet.Resume || sujet.Titre || ""),
         Details: fete ? "Le conseil a décidé d'organiser une fête au camp. Elle se prépare en plusieurs étapes, à accomplir en RP." : `Le conseil du clan en a décidé : ${sujet.Titre}.`,
-        Lettre: "", Lieu: o.lieu || { Id: null, Nom: "Le camp du clan", Type: "camp", Description: "" }, Type_Tache: sujet.Type || "autre", Ecriture: o.ecriture || ""
+        Lettre: "", Lieu: o.lieu || (TACHES_AU_CAMP.includes(sujet.Type) || !sujet.Type || sujet.Type === "autre" ? { Id: null, Nom: "Le camp du clan", Type: "camp", Description: "" }
+                                                   : { Id: null, Nom: "Hors du camp", Type: "Lieu", Description: "Un lieu hors du camp, où il faut se rendre." }), Type_Tache: sujet.Type || "autre", Ecriture: o.ecriture || ""
     };
 }
 // « Quand le jeu détecte qu'une nouvelle tâche commence — parce que les joueurs l'ont acceptée dans le RP » : MIA_TACHE.
@@ -1052,12 +1053,24 @@ export function lireDetectionTache(texte) {
 // Une place près du camp pour un lieu repéré par l'éclaireur (dans sa région, à 0,08–0,2 de lui).
 export function placePresDuCamp(camp, alea = Math.random, valable = () => true) {
     const c = (camp && camp.Position) || { Region: 1, x: 0.5, y: 0.5 };
+    const place = (a, d) => ({ x: Math.max(0.06, Math.min(0.94, Number(c.x) + Math.cos(a) * d)), y: Math.max(0.06, Math.min(0.94, Number(c.y) + Math.sin(a) * d)) });
     for (let k = 0; k < 60; k++) {
-        const a = alea() * Math.PI * 2, d = 0.08 + alea() * 0.12;
-        const x = Math.max(0.06, Math.min(0.94, Number(c.x) + Math.cos(a) * d)), y = Math.max(0.06, Math.min(0.94, Number(c.y) + Math.sin(a) * d));
-        if (valable(Number(c.Region), x, y)) return { Region: Number(c.Region), x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5 };
+        const { x, y } = place(alea() * Math.PI * 2, 0.08 + alea() * 0.12);
+        if (horsDuCamp(camp, c.Region, x, y) && valable(Number(c.Region), x, y)) return { Region: Number(c.Region), x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5 };
     }
-    return { Region: Number(c.Region), x: Number(c.x), y: Number(c.y) };
+    // (v513) Jamais sur le camp lui-même : sans place valable, la plus éloignée de quatre directions.
+    const loin = [0, 1, 2, 3].map(i => place(i * Math.PI / 2, 0.12)).sort((a, b) => Math.hypot(b.x - c.x, b.y - c.y) - Math.hypot(a.x - c.x, a.y - c.y))[0];
+    return { Region: Number(c.Region), x: Math.round(loin.x * 1e5) / 1e5, y: Math.round(loin.y * 1e5) / 1e5 };
+}
+// (v513) Nico : « Quand une tâche se crée, à moins qu'elle ne soit expressément au camp en lui-même, elle doit être
+// toujours en dehors, même si c'est les environs. Donc les joueurs doivent se déplacer sur la map. »
+// Au camp : la fête et le partage des vivres ; une autre décision, seulement si le créateur la dit au camp même.
+export const TACHES_AU_CAMP = ["fete", "partager"];
+export const ECART_DU_CAMP = 0.08;
+export function horsDuCamp(camp, region, x, y, ecart = ECART_DU_CAMP) {
+    const c = camp && camp.Position;
+    if (!c || Number(c.Region) !== Number(region)) return true;
+    return Math.hypot(Number(x) - Number(c.x), Number(y) - Number(c.y)) >= ecart;
 }
 
 // =========================================================================
