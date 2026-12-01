@@ -289,7 +289,7 @@ function maxEmpilements(effet) {
     if (val > 0 && pMax > 0)   return Math.floor(pMax / val);
     if (pMax > 0 && pBase === 0 && val === 0) return Math.floor(pMax);
 
-    if (["Persistance terrain", "Durée +", "Durée étalement dégâts", "DOT", "Illusion"].includes(effet.Nom)) return 1;
+    if (["Persistance terrain", "Durée +", "Durée étalement dégâts", "DOT", "Illusion", "Magie du sang"].includes(effet.Nom)) return 1;   // (v518) Magie du sang, comme la Forge
     if (effet.Nom === "Initiative +") return 6;
     if (effet.Nom === "Zone") return 15;
     return 25;
@@ -301,7 +301,9 @@ function incompatibleAvecArme(nomEffet, arme) {
     const nom = nomEffet.toLowerCase();
     const legere = nom.includes("attaque légère") || nom.includes("attaque legere");
 
-    if (arme === "Sans arme / Arme rp")  return nom.includes("attaque magique") || estDistorsionMonstre(nom) || legere;
+    // (v518) Ténèbres suit l'Attaque Magique, comme dans la Forge : un sort ne se lance pas « sans arme ».
+    const tenebres = typeof window.estSortDeClasse === "function" && window.estSortDeClasse(nom);
+    if (arme === "Sans arme / Arme rp")  return tenebres || nom.includes("attaque magique") || estDistorsionMonstre(nom) || legere;
     if (arme === "Arme légère CAC")      return nom.includes("attaque lourde");
     if (arme === "Arme lourde CAC")      return legere;
     if (arme === "Arme polyvalente")     return legere;
@@ -613,6 +615,21 @@ function chantierAUneAttaque(chantier) {
 
 // ⚖️ règles Forge réunies : le seul point qui décide si un effet a le droit
 // d'être posé sur la carte en cours de fabrication.
+// (v518) ⚖️ LES RÈGLES DE LA FORGE ACTUELLE (competences.js), pour les techniques des monstres.
+const estSoinDeBaseMonstre = (n) => { const x = String(n || "").toLowerCase(); return (x.includes("soin") || x.includes("guérison") || x.includes("guerison")) && !x.includes("bouclier"); };
+const estAttaqueMagiqueMonstre = (n) => typeof window.estAttaqueElementaire === "function" && window.estAttaqueElementaire(n);
+function actionADegatsMagiquesMonstre(act) {
+    const n = ((act && act.baseEffet && act.baseEffet.Nom) || "").toLowerCase();
+    return n.includes("attaque magique") || estDistorsionMonstre(n) || (typeof window.estSortDeClasse === "function" && window.estSortDeClasse(n));
+}
+// attaqueEncorePermise (competences.js) : deux Attaques Magiques au plus, d'éléments différents, et rien d'autre.
+function deuxiemeAttaqueMagiquePermise(chantier, nomEffet) {
+    const attaques = chantier.actions.filter(a => estAttaqueDeBase(a.baseEffet.Nom));
+    if (!attaques.length) return true;
+    if (!estAttaqueMagiqueMonstre(nomEffet) || !attaques.every(a => estAttaqueMagiqueMonstre(a.baseEffet.Nom)) || attaques.length >= 2) return false;
+    const pris = new Set(attaques.map(a => a.element).filter(Boolean));
+    return (window.ELEMENTS_MAGIQUES || []).some(el => !pris.has(el.id));
+}
 function effetAutorise(chantier, effet, commeMod) {
     const nom = (effet.Nom || "").toLowerCase();
 
@@ -625,8 +642,16 @@ function effetAutorise(chantier, effet, commeMod) {
     const tag = tagDe(effet);
     if (tag && !chantier.tags.has(tag) && chantier.tags.size >= 2) return false;
 
-    // Une seule attaque de base par carte.
-    if (estAttaqueDeBase(effet.Nom) && chantierAUneAttaque(chantier)) return false;
+    // Une seule attaque de base par carte — (v518) ⚖️ règle Forge : sauf une deuxième Attaque Magique, dans un autre
+    // élément (attaqueEncorePermise, competences.js).
+    if (estAttaqueDeBase(effet.Nom) && chantierAUneAttaque(chantier) && !deuxiemeAttaqueMagiquePermise(chantier, effet.Nom)) return false;
+    // (v518) ⚖️ règle Forge : un seul soin par technique (socle ou sous-effet).
+    if (estSoinDeBaseMonstre(effet.Nom) && chantier.actions.some(act => estSoinDeBaseMonstre(act.baseEffet.Nom))) return false;
+    // (v518) ⚖️ règle Forge : Lumière et Magie du sang veulent une action à dégâts magiques.
+    if (commeMod && (nom.startsWith("lumi") || nom.trim() === "magie du sang") && !actionADegatsMagiquesMonstre(chantier.actions[chantier.actions.length - 1])) return false;
+    // (v518) ⚖️ règle Forge : la Distance — une arme polyvalente, à distance, la magie, ou un soin (distancePermiseSurAction).
+    if (commeMod && effet.Nom === "Distance" && typeof window.distancePermiseSurAction === "function"
+        && !window.distancePermiseSurAction(chantier.actions[chantier.actions.length - 1], chantier.arme)) return false;
 
     // L'arme du monstre interdit certaines attaques.
     if (incompatibleAvecArme(effet.Nom, chantier.arme)) return false;
@@ -642,15 +667,13 @@ function effetAutorise(chantier, effet, commeMod) {
     // un monstre ne peut jamais la lancer sur lui-même ni la poser sur un allié.
     if (nom.includes("provocation")) return false;
 
-    // Poussée est incompatible avec les zones et l'étalement.
+    // Poussée est incompatible avec les zones et l'étalement — (v518) ⚖️ règle Forge : sur la même ACTION (pas sur toute
+    // la carte), comme NOMS_INCOMPATIBLES_POUSSEE dans competences.js.
     const incompatiblesPoussee = ["persistance terrain", "zone", "durée étalement dégâts"];
-    if (chantierContientMotCle(chantier, "poussée") || chantierContientMotCle(chantier, "poussee")) {
-        if (incompatiblesPoussee.includes(nom.trim())) return false;
-    }
-    if (nom.includes("poussée") || nom.includes("poussee")) {
-        if (chantier.actions.some(act => act.modsEffets.some(m =>
-            incompatiblesPoussee.includes((m.effet.Nom || "").toLowerCase().trim())))) return false;
-    }
+    const actionIci = chantier.actions[chantier.actions.length - 1];
+    const actionPortePoussee = (act) => !!act && (/pouss/.test((act.baseEffet.Nom || "").toLowerCase()) || act.modsEffets.some(m => /pouss/.test((m.effet.Nom || "").toLowerCase())));
+    if (commeMod && actionPortePoussee(actionIci) && (incompatiblesPoussee.includes(nom.trim()) || nom.includes("pouss"))) return false;
+    if (commeMod && nom.includes("pouss") && actionIci && actionIci.modsEffets.some(m => incompatiblesPoussee.includes((m.effet.Nom || "").toLowerCase().trim()))) return false;
 
     // (v468) ⚖️ règle Forge : pas de Zone sur une action qui porte Contre ou Absorption, ni l'un ni l'autre sur une
     // action en Zone (l'action en cours : la dernière du chantier).
@@ -689,8 +712,9 @@ function effetAutorise(chantier, effet, commeMod) {
     if (auContact && nom.includes("traction") && chantierAUneAttaque(chantier)) return false;
     if (auContact && estAttaqueDeBase(effet.Nom) && chantierContientMotCle(chantier, "traction")) return false;
 
-    // Une illusion ne peut pas porter de zone.
-    if (commeMod && nom === "zone" && chantierContientMotCle(chantier, "illusion")) return false;
+    // Une illusion ne peut pas porter de zone — (v518) ⚖️ règle Forge : l'action qui porte l'Illusion.
+    const actionPorteIllusion = (act) => !!act && (/illusion/.test((act.baseEffet.Nom || "").toLowerCase()) || act.modsEffets.some(m => /illusion/.test((m.effet.Nom || "").toLowerCase())));
+    if (commeMod && nom === "zone" && actionPorteIllusion(chantier.actions[chantier.actions.length - 1])) return false;
 
     // Un même effet ne peut figurer qu'UNE SEULE FOIS sur une carte, quel que
     // soit son rôle. Sans cette règle on obtenait des aberrations à deux titres :
@@ -702,7 +726,7 @@ function effetAutorise(chantier, effet, commeMod) {
     const dejaSurLaCarte = chantier.actions.some(act =>
         act.baseEffet.Nom === effet.Nom ||
         act.modsEffets.some(m => m.effet.Nom === effet.Nom));
-    if (dejaSurLaCarte) {
+    if (dejaSurLaCarte && !(estAttaqueDeBase(effet.Nom) && !commeMod && deuxiemeAttaqueMagiquePermise(chantier, effet.Nom))) {
         // Seule exception : re-piocher le mod déjà posé sur l'action courante,
         // ce qui revient simplement à l'empiler d'un cran de plus.
         const action = chantier.actions[chantier.actions.length - 1];
@@ -787,7 +811,9 @@ function poserAction(chantier, effetBase, count) {
     // ⚖️ règle Forge : une Attaque Magique est toujours liée à un élément —
     // celui d'une créature est tiré au sort.
     if (typeof window.estAttaqueElementaire === "function" && window.estAttaqueElementaire(effetBase.Nom)) {
-        const els = window.ELEMENTS_MAGIQUES || [];
+        // (v518) ⚖️ règle Forge : une deuxième Attaque Magique prend un AUTRE élément que la première.
+        const pris = new Set(chantier.actions.map(a => a.element).filter(Boolean));
+        const els = (window.ELEMENTS_MAGIQUES || []).filter(el => !pris.has(el.id));
         if (els.length > 0) act.element = els[Math.floor(Math.random() * els.length)].id;
     }
     // (⚖️ règle Forge, v260 : la Distorsion mentale n'a plus d'état du
@@ -900,6 +926,8 @@ function coutPCChantier(chantier, palette) {
     return totalPC;
 }
 window.coutPCChantierMonstre = (chantier, palette) => coutPCChantier(chantier, palette || window.paletteEffetsMonstres());
+// (v518) Pour les bancs : les règles d'une technique de monstre, celles de la Forge actuelle.
+window.REGLES_TECHNIQUES_MONSTRES = { effetAutorise, nouveauChantier, poserAction, poserMod, maxEmpilements };
 
 // ⚖️ règle Forge : initiative = ce qui reste de 100 après la fatigue, plus les
 // bonus d'Initiative + et le remboursement des effets hors initiative — la

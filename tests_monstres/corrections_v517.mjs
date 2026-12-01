@@ -207,7 +207,7 @@ await section(async () => {
   const h = lire("index.html");
   verifier("index.html : style_gravure.js, fiches_monstres (js, css) chargés", /style_gravure\.js\?v=1/.test(h) && /fiches_monstres\.js\?v=1/.test(h) && /fiches_monstres\.css\?v=1/.test(h));
   verifier("camp_pur.js : la même version (28) chez tous ses importeurs", ["camp.js", "camp_avatars.js", "camp_scene.js", "conseil.js", "deplacement_camp.js", "expedition.js", "recrutement.js", "retour_camp.js", "tache_en_cours.js"].every(f => /camp_pur\.js\?v=28"/.test(lire(f))));
-  verifier("version 517", /"version": 517/.test(lire("version.json")) && /VERSION_IVALIS = 517/.test(lire("trace_combat.js")));
+  verifier("version 517 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 517 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 517);
 });
 
 await b.close(); serveur.close();

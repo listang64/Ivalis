@@ -12964,3 +12964,15 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le bouton DEV du camp** (`camp_scene.js`, encart DEV : « Refaire les avatars » ; `camp_avatars.js` : `refaireAvatarsCamp`, `fileAvatars`) : il efface les images des avatars du camp et en refait deux pour chacun, dans le nouveau style, l'un après l'autre (une file d'attente ; la note du camp dit où elle en est).
 - **En combat, les fiches des monstres** (`fiches_monstres.js` / `.css`, nouveaux ; le bouton « Fiches monstres » dans le menu de l'engrenage) : une popup, un onglet par monstre : PV, fatigue, régénération, défenses, esquive, parade, critique, actions par tour, dégâts aléatoires ; ses résistances (−25 % de chance d'attraper l'état) ; ses attaques, avec leur initiative, leur fatigue, leur portée, leurs encarts du combat et le détail de chaque effet (chiffres et pourcentages).
 - corrections_v517 le vérifie ; corrections_v491, v514 et v516 adaptés.
+
+## v518 — Les techniques des monstres suivent les règles de la Forge actuelle
+
+- Nico : « mets à jour les règles des attaques de monstres pour qu'elles soient les mêmes que celles de la Forge actuelle ». `monstres_competences.js` (`effetAutorise`, `poserAction`, `maxEmpilements`, `incompatibleAvecArme`) reprend ce que la Forge (`competences.js` : `attaqueEncorePermise`, `etatSousEffet`, `getMaxStacks`, `estIncompatibleAvecArme`, `distancePermiseSurAction`) imposait déjà et que les monstres n'avaient pas :
+  - une deuxième **Attaque Magique**, dans un autre élément (deux au plus ; rien d'autre avec elles) ;
+  - **un seul soin** par technique (socle ou sous-effet) ;
+  - la **Distance** seulement avec une arme polyvalente, à distance ou la magie — ou sur un soin ;
+  - **Lumière** et **Magie du sang** seulement sur une action à dégâts magiques ; Magie du sang à un cran ;
+  - **Poussée** (pas de Zone, de Persistance ni d'étalement) et **Illusion** (pas de Zone) jugées sur leur action, plus sur toute la carte ;
+  - **Ténèbres** ne se lance pas « sans arme ».
+- Restent propres aux monstres (des règles de Nico) : pas d'étalement des dégâts, pas de Provocation, pas de Traction sur une carte qui frappe au contact, et les garde-fous de cohérence (un seul état qui ronge, deux altérations au plus, un nombre de sous-effets selon la tranche).
+- corrections_v518 le vérifie ; corrections_v517 adapté (version au moins).
