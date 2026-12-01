@@ -247,7 +247,7 @@ await section(async () => {
   verifier("un mort quitte les fils invisibles, avec ses fils", Object.keys(r.ames).join() === "A,C" && Object.keys(r.liens).join() === "A>C", JSON.stringify(r));
   const h = lire("index.html");
   verifier("mes_personnages.js retiré ; grimoire_membres.js et son_postit.js chargés", !/mes_personnages\.js/.test(h) && !fs.existsSync(path.join(RACINE, "mes_personnages.js")) && /grimoire_membres\.js\?v=1/.test(h) && /son_postit\.js\?v=1/.test(h) && /son_postit\.css\?v=1/.test(h));
-  verifier("version 515", /"version": 515/.test(lire("version.json")) && /VERSION_IVALIS = 515/.test(lire("trace_combat.js")));
+  verifier("version 515 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 515 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 515);
   verifier("aucune erreur de page", !erreurs.length, erreurs.join(" | ").slice(0, 300));
 });
 

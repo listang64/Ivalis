@@ -12947,3 +12947,11 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le bouton du camp** en haut à droite (`#grimoire-bouton-camp`) : transparent, contour et tente dorés qui luisent, l'intérieur noir très peu opaque ; il ouvre la page du camp.
 - **Les fils invisibles** (`grimoire_liens.js`, `sansLesMorts`) : les PNJ et personnages morts n'y sont plus, ni leurs fils.
 - corrections_v515 le vérifie ; corrections_v396, v480, v483, v511 et v514 adaptés. Les anciens bancs du sommaire, du journal et du papier « Quitter » (corrections_v297, v299, v304, v306, v395, v403, v416_menu, v418_livre) vérifient ce qui a été retiré à la demande de Nico : leurs contrôles du sommaire, de l'étoile, du cadre du journal, du son sur la première page et du papier « Quitter » ne valent plus.
+
+## v516 — Lot 4 : les cartes
+
+- **Plus de pages de cartes régionales dans le livre** (`grimoire_regions.js` : `construire`, `regionOuverte`, `aLaLoupe`, `quitterLaLoupe` ; `regions()` n'a plus de page) : les régions restent connues, leur carte vivante se pose, cachée, sur la carte du monde (`grimoire_regions.css` : `#vue-carte-region.dans-le-livre:not(.en-grand)`).
+- **Un clic sur une région de la carte du monde** (`ACTIONS_ZONES_LIVRE` → `GRIMOIRE_REGIONS.ouvrir`) : la loupe (`loupe_cartes.js` : `ouvrirRegion`, `repos`) sort du coin bas droit, glisse au centre, zoome et ouvre la région en grand ; la croix la referme et le livre reste sur la carte du monde. Au repos, la loupe est cachée.
+- **Sous la loupe**, les encarts du voyage (la boîte, le bandeau, les annonces) en bas à gauche de l'écran.
+- **Partir du camp sans expédition lancée** (`voyage_groupe.js`, `proposerVoyageGroupe`) : plus d'alerte, la page Expédition s'ouvre (celle du livre, la même que les feuilles du camp).
+- corrections_v516 le vérifie ; corrections_v483 et v515 adaptés. corrections_v337 (la loupe posée sur les pages des régions) et corrections_v373 (les fenêtres du voyage sur la page de gauche d'une région) vérifient des pages qui n'existent plus : ces contrôles ne valent plus.

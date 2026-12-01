@@ -554,7 +554,15 @@ window.proposerVoyageGroupe = async function(proposition) {
     if (bloqueParCombat()) { quitterChoix(); return { combat: true }; }
     // (v483) Le clan nomade : on ne quitte pas le camp sans expédition montée (expedition.js).
     const refusCamp = window.EXPEDITION && typeof window.EXPEDITION.refusDepart === "function" ? window.EXPEDITION.refusDepart() : "";
-    if (refusCamp) { quitterChoix(); try { window.alert(refusCamp); } catch (e) {} return { refus: refusCamp }; }
+    // (v516) Nico : « si on se déplace sur la map sans expédition lancée, ça ouvre la page Expédition » (celle du
+    // livre, la même que les feuilles du camp) : on y monte l'expédition, on y prend place, on y nomme l'intendant.
+    if (refusCamp) {
+        quitterChoix();
+        if (window.LOUPE_CARTES && window.LOUPE_CARTES.etat() !== "repos") window.LOUPE_CARTES.fermerVite();
+        const ouverte = window.GRIMOIRE_GROUPE && typeof window.GRIMOIRE_GROUPE.ouvrir === "function" && window.GRIMOIRE_GROUPE.ouvrir();
+        if (!ouverte) { try { window.alert(refusCamp); } catch (e) {} }
+        return { refus: refusCamp, expedition: !!ouverte };
+    }
     const moi = idJoueur();
     const votants = votantsPartie();
     const v = {

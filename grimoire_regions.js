@@ -41,6 +41,10 @@
     let regions = [];            // [{ zone, numero, nom, url, aspect, pages: [gauche, droite] }]
     let signature = "";
     let montee = null;           // la région dont la carte vivante est posée sur le livre
+    // (v516) Nico : « enlève les pages des maps régionales ; un clic sur une région de la carte du monde fait le zoom de la
+    // loupe et ouvre la région en grand ». Les régions ne sont plus des pages du livre : la carte vivante se pose sous la
+    // carte du monde (cachée), la loupe l'emporte en grand ; la refermer revient à la carte du monde.
+    let aLaLoupe = null;         // le numéro de la région ouverte sous la loupe
     let ouvertureFaite = false;
     let enCours = false;
     let lieuxAJour = false;      // (v383) les lieux des pages sont-ils posés et à jour ?
@@ -247,10 +251,8 @@
             if (r.rendu !== rendu) { r.rendu = rendu; remplir(r); }
             return r;
         });
-        g.definirRegions(regions.flatMap(r => r.pages));
+        // (v516) Les pages des régions ne vont plus dans le livre.
         prechargerTout();
-        // Les pages arrivées, le livre s'ouvre sur la région du groupe (une fois par partie).
-        if (!ouvertureFaite && regions.length) { ouvertureFaite = true; setTimeout(() => { if (G() && G().ouvrirSurLeGroupe) G().ouvrirSurLeGroupe(); }, 250); }
     }
 
     // (v383) TOUTES LES CARTES DU LIVRE, PRÉPARÉES À L'AVANCE. Dès l'entrée en partie, les
@@ -279,11 +281,10 @@
 
     // --- OÙ EST LE LECTEUR --------------------------------------------------
     const pageDe = (r) => G().PAGE_CARTE + 2 + 2 * regions.indexOf(r);
+    // (v516) La région ouverte : celle de la loupe, tant que le livre reste sur la carte du monde.
     function regionOuverte() {
-        const g = G(), pf = g && g.pageFlip();
-        if (!pf || !g.ouvert()) return null;
-        const ici = pf.getCurrentPageIndex(), gauche = ici % 2 === 1 ? ici : ici - 1;
-        return regions.find(r => pageDe(r) === gauche) || null;
+        if (!aLaLoupe || !surLaCarteDuMonde()) return null;
+        return regions.find(r => r.numero === aLaLoupe) || null;
     }
     function surLaCarteDuMonde() {
         const g = G(), pf = g && g.pageFlip();
@@ -453,6 +454,7 @@
         const loupe = !!window.LOUPE_CARTES && window.LOUPE_CARTES.etat() !== "repos";
         document.body.classList.toggle("loupe-voyage", loupe);
         if (loupe) r = monde = null;
+        r = null;   // (v516) plus de page de région : hors de la loupe, le post-it du monde
         let ici = null;
         if (r) {
             const page = r.pages[0];
@@ -592,21 +594,33 @@
 
     // --- ALLER À UNE RÉGION, REVENIR AU MONDE ---------------------------------
     const attendre = (ms) => new Promise(r => setTimeout(r, ms));
+    // (v516) Ouvrir une région : le livre va (ou reste) sur la carte du monde, la carte vivante s'y pose, cachée, et la
+    // loupe sort du coin bas droit pour l'ouvrir en grand.
     async function ouvrir(numero) {
         const r = regions.find(x => x.numero === Number(numero));
         const g = G();
         if (!r || !g) return false;
-        g.allerALaPage(pageDe(r));
+        if (!surLaCarteDuMonde()) g.allerALaCarte();
+        for (let i = 0; i < 40 && !surLaCarteDuMonde(); i++) await attendre(100);
+        aLaLoupe = r.numero;
+        let prete = false;
         for (let i = 0; i < 60; i++) {
-            if (montee === r.numero && window.carteRegionaleOuverte && window.carteRegionaleOuverte() === r.numero && !enCours) return true;
-            await attendre(100);
             veiller();
+            if (montee === r.numero && window.carteRegionaleOuverte && window.carteRegionaleOuverte() === r.numero && !enCours) { prete = true; break; }
+            await attendre(100);
         }
-        return false;
+        if (!prete || aLaLoupe !== r.numero) return false;
+        const L = window.LOUPE_CARTES;
+        if (L && L.etat() === "ouverte" && L.cible() && L.cible().numero === r.numero) return true;
+        return !!(L && await L.ouvrirRegion({ type: "region", numero: r.numero, nom: r.nom, page: g.PAGE_CARTE }));
     }
+    // La loupe refermée (ou la région quittée) : la carte vivante s'en va.
+    function quitterLaLoupe() { if (!aLaLoupe) return; aLaLoupe = null; veiller(); }
     async function versLeMonde() {
         const g = G();
         if (!g) return false;
+        if (window.LOUPE_CARTES && window.LOUPE_CARTES.etat() !== "repos") await window.LOUPE_CARTES.fermer();
+        quitterLaLoupe();
         g.allerALaCarte();
         for (let i = 0; i < 60; i++) {
             if (!(window.carteRegionaleOuverte && window.carteRegionaleOuverte()) && !enCours) return true;
@@ -636,8 +650,8 @@
 
     window.GRIMOIRE_REGIONS = {
         ZONE_VERS_REGION, actif: () => !!(G() && G().enPartie() && regions.length),
-        regions: () => regions.map(r => ({ zone: r.zone, numero: r.numero, nom: r.nom, page: pageDe(r), paysage: paysage(r) })),
-        ouvrir, versLeMonde, pageDuGroupe, montee: () => montee, veiller,
+        regions: () => regions.map(r => ({ zone: r.zone, numero: r.numero, nom: r.nom, page: null, paysage: paysage(r) })),   // (v516) plus de page
+        ouvrir, versLeMonde, pageDuGroupe, montee: () => montee, veiller, quitterLaLoupe, aLaLoupe: () => aLaLoupe,
         versionVue: () => versionVue           // (v383) ce que porte la carte vivante a changé (loupe_cartes.js)
     };
     // (v383) LA VEILLE RÉAGIT AUX CHANGEMENTS au lieu de tout revoir 5 fois par seconde :

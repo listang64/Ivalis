@@ -186,3 +186,10 @@ body.loupe-voyage #boite-voyage .boite-voyage-dev { font-family: 'Almendra', ser
 .jauge-reputation-region i.neg { background: #a3201a; }
 .jauge-reputation-region b { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: #5c3a12; }
 .mot-reputation-region { font-size: calc(var(--u, 5px) * 2.8); font-style: italic; color: #5a3c22; }
+
+/* v516 — Plus de pages de régions : la carte vivante se pose, cachée, sur la carte du monde ; la loupe l'emporte en
+   grand (en-grand). Sous la loupe, les encarts du voyage en bas à gauche de l'écran. */
+#vue-carte-region.dans-le-livre:not(.en-grand) { visibility: hidden !important; pointer-events: none !important; }
+body.loupe-voyage #bandeau-voyage, body.loupe-voyage #boite-voyage, body.loupe-voyage .attente-poi-carte, body.loupe-voyage #annonce-voyage {
+  position: fixed !important; left: 16px !important; right: auto !important; top: auto !important; bottom: 16px !important;
+  max-width: min(420px, calc(100vw - 32px)) !important; margin: 0 !important; z-index: 9600 !important; }

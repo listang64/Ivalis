@@ -63,6 +63,12 @@
         if (!g || !pf || !g.enPartie() || !g.ouvert()) return null;
         if (pf.getState() !== "read" || (g.defileEnCours && g.defileEnCours())) return null;
         const ici = pf.getCurrentPageIndex(), gauche = ici % 2 === 1 ? ici : ici - 1;
+        // (v516) La région sous la loupe (grimoire_regions.js, aLaLoupe) : sa carte vivante est posée sur la carte du monde.
+        const RL = window.GRIMOIRE_REGIONS, n = RL && RL.aLaLoupe ? RL.aLaLoupe() : null;
+        if (gauche === g.PAGE_CARTE && n && window.carteRegionaleOuverte && window.carteRegionaleOuverte() === n) {
+            const reg = RL.regions().find(x => x.numero === n);
+            return { type: "region", numero: n, page: gauche, nom: reg ? reg.nom : "" };
+        }
         if (gauche === g.PAGE_CARTE) return { type: "monde", page: gauche };
         const R = window.GRIMOIRE_REGIONS;
         if (!R || !R.actif()) return null;
@@ -149,12 +155,13 @@
     const contenir = (aspect, l, h) => { let w = l, hh = l / aspect; if (hh > h) { hh = h; w = h * aspect; } return { x: (l - w) / 2, y: (h - hh) / 2, w, h: hh }; };
     const lerp = (a, b, t) => a + (b - a) * t;
     const doux = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    // La loupe au repos : dans le coin haut droit, sous les petits boutons, le manche dehors.
+    // La loupe au repos : (v516) Nico : « la loupe cachée ; elle apparaît du bas droit seulement quand on clique sur une
+    // région » : son point de départ, dans le coin bas droit, à moitié hors de l'écran.
     function repos() {
-        const { l } = ecranTaille();
+        const { l, h } = ecranTaille();
         // (v336) Nico : « double sa taille au repos » (26 à 40 avant).
         const r = Math.max(52, Math.min(80, l * 0.06));
-        return { c: { x: l - r * 1.75, y: 74 + r * 1.6 }, r, a: -38 };
+        return { c: { x: l - r * 0.4, y: h - r * 0.4 }, r, a: -38 };
     }
     const centre = () => { const { l, h } = ecranTaille(); return { x: l / 2, y: h / 2 }; };
     const rayonCentre = () => { const { l, h } = ecranTaille(); return Math.min(l, h) * 0.3; };
@@ -439,9 +446,9 @@
     }
     const oterCopieStatique = () => { if (el) el.plan.querySelectorAll(".loupe-statique-calques").forEach(x => x.remove()); };
 
-    async function ouvrir() {
+    async function ouvrir(donnee) {
         if (etat !== "repos") return false;
-        const c = carteOuverte();
+        const c = donnee || carteOuverte();
         if (!c || !construire()) return false;
         etat = "ouverture";
         cible = c;
@@ -511,8 +518,11 @@
         finir();
     }
     function finir() {
+        const etaitRegion = cible && cible.type === "region";
         etat = "repos";
         cible = null;
+        // (v516) La région refermée : sa carte vivante s'en va, le livre reste sur la carte du monde.
+        if (etaitRegion && window.GRIMOIRE_REGIONS && window.GRIMOIRE_REGIONS.quitterLaLoupe) window.GRIMOIRE_REGIONS.quitterLaLoupe();
         el.ecran.classList.remove("visible", "ouverte");
         el.statique.style.display = "none";
         oterCopieStatique();
@@ -546,8 +556,8 @@
         if (!pf || pf.getState() !== "read" || (g.defileEnCours && g.defileEnCours())) return;
         // Posé sur une double page de carte (le monde, une région), même si la carte vivante
         // de la région n'est pas encore montée : elle reste. Ailleurs, elle se range.
-        const montrer = !!ici || surUnePageDeCarte();
-        el.bouton.classList.toggle("cachee", !montrer);
+        // (v516) Au repos, la loupe est cachée (elle ne sort qu'au clic sur une région).
+        el.bouton.classList.add("cachee");
         // (v383) La loupe ne se repose que si l'écran a changé de taille, et ce que la glisse
         // montrera ne se prépare que si la carte a changé : au repos, plus rien ne se refait.
         const a = repos(), place = `${Math.round(a.c.x)}:${Math.round(a.c.y)}:${Math.round(a.r)}`;
@@ -557,14 +567,6 @@
         if (cle !== clePreparee) { clePreparee = cle; preparer(); }
     }
     let placeRepos = "", clePreparee = "";
-    function surUnePageDeCarte() {
-        const g = G(), pf = g && g.pageFlip && g.pageFlip();
-        if (!g || !pf || !g.enPartie() || !g.ouvert()) return false;
-        const ici = pf.getCurrentPageIndex(), gauche = ici % 2 === 1 ? ici : ici - 1;
-        if (gauche === g.PAGE_CARTE) return true;
-        const R = window.GRIMOIRE_REGIONS;
-        return !!(R && R.actif() && R.regions().some(x => x.page === gauche));
-    }
     window.addEventListener("keydown", (e) => { if (e.key === "Escape" && etat === "ouverte") fermer(); });
     // (v383) La veille réagit : une page qui tourne ou se pose, une carte régionale qui
     // s'ouvre ou se ferme, l'écran redimensionné, l'app qui revient au premier plan. Le
@@ -585,6 +587,7 @@
 
     window.LOUPE_CARTES = {
         ouvrir, fermer, fermerVite, etat: () => etat, cible: () => (cible ? { ...cible } : null),
+        ouvrirRegion: (c) => ouvrir(c),   // (v516) grimoire_regions.js : un clic sur une région de la carte du monde
         planche: () => ({ ...plan }), figer: (t) => { fige = (t === null || t === undefined) ? null : Math.max(0, Math.min(1, Number(t))); }, zoomerPlanche: (f, x, y) => { if (etat === "ouverte" && cible && cible.type === "monde") zoomerPlanche(f, x, y); },
         LOUPE, IMAGE_LOUPE
     };

@@ -256,7 +256,8 @@ await section(async () => {
   const r1 = await p.evaluate(() => window.EXPEDITION.refusDepart());
   verifier("Ara reste au camp sans intendant : on ne part pas", /intendant/.test(r1), r1);
   const voyage = await p.evaluate(async () => window.proposerVoyageGroupe({ type: "region", depart: { Region: 7, x: 0.5, y: 0.5 }, arrivee: { Region: 7, x: 0.8, y: 0.3 }, trace: [{ x: 0.5, y: 0.5 }, { x: 0.8, y: 0.3 }] }));
-  verifier("…le voyage proposé est refusé, un mot le dit", voyage && /intendant/.test(voyage.refus || "") && (await p.evaluate(() => window.__alertes.slice(-1)[0] || "")).includes("intendant"), JSON.stringify(voyage));
+  // (v516) Plus d'alerte : la page Expédition s'ouvre, où l'on nomme l'intendant (corrections_v516).
+  verifier("…le voyage proposé est refusé, la page Expédition s'ouvre", voyage && /intendant/.test(voyage.refus || "") && voyage.expedition === true, JSON.stringify(voyage));
   await p.evaluate(async () => { await window.CAMP.nommerIntendant("PNJ_ARA"); }); await relayer(); await p.waitForTimeout(200);
   verifier("avec un intendant, rien ne retient l'expédition", (await p.evaluate(() => window.EXPEDITION.refusDepart())) === "");
   verifier("le voyage ne range plus le récit à chaque départ quand il y a un camp", /Avec un camp, le récit se range à la fin de chaque expédition/.test(lire("voyage_groupe.js")));
