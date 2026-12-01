@@ -142,7 +142,7 @@ await section(async () => {
   verifier("l'avatar de Thémès part de sa fiche, pour le générateur des héros", d.race === "Humain" && d.genre === "Homme" && /barbe blanche/.test(d.signes) && /vieil/.test(d.age) && !!d.style);
   const ca = lire("camp_avatars.js");
   verifier("le prompt des images du camp : les deux pieds à la même hauteur, sur la même ligne", /SES DEUX PIEDS SONT À LA MÊME HAUTEUR, posés sur la même ligne horizontale/.test(ca));
-  verifier("chaque image créée est rognée en haut et en bas avant d'être rangée", /images\.push\(\{ url: await rognerHautBas\(url\), pose \}\)/.test(ca));
+  verifier("chaque image créée est rognée en haut et en bas avant d'être rangée", /images\.push\(\{ url: await rognerHautBas\(url\), pose[,} ]/.test(ca));
 });
 
 // =========================================================================

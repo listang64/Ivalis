@@ -228,7 +228,9 @@ await section(async () => {
   const h = lire("index.html");
   const n = (f) => Number((h.match(new RegExp(f.replace(/\./g, "\\.") + "\\?v=(\\d+)")) || [])[1] || 0);
   verifier("index.html : expedition 23, grimoire_gestion, grimoire_groupe", n("expedition.js") >= 23 && n("grimoire_gestion.js") > 0 && n("grimoire_groupe.js") > 0);
-  verifier("camp_pur.js : la même version (27) chez tous ses importeurs", ["camp.js", "camp_avatars.js", "camp_scene.js", "conseil.js", "deplacement_camp.js", "expedition.js", "recrutement.js", "retour_camp.js", "tache_en_cours.js"].every(f => /camp_pur\.js\?v=27"/.test(lire(f))));
+  // (v517) camp_pur.js a avancé depuis : au moins 27, la même partout.
+  const vCp = (f) => Number((lire(f).match(/camp_pur\.js\?v=(\d+)"/) || [])[1] || 0);
+  verifier("camp_pur.js : la même version (27 au moins) chez tous ses importeurs", vCp("camp.js") >= 27 && ["camp_avatars.js", "camp_scene.js", "conseil.js", "deplacement_camp.js", "expedition.js", "recrutement.js", "retour_camp.js", "tache_en_cours.js"].every(f => vCp(f) === vCp("camp.js")));
   verifier("version 514 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 514 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 514);
 });
 

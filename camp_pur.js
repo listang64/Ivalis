@@ -139,7 +139,7 @@ export function herosPrincipal(joueur, persos, choix) {
 export const POSES_CAMP = [
     "regarder en l'air, les yeux dans les nuages", "s'étirer après une longue nuit", "bâiller en se frottant les yeux", "réchauffer ses mains",
     "goûter un plat du bout de la cuillère", "éplucher des légumes, assis sur un tabouret", "porter un fagot de bois sur l'épaule", "se tenir debout, détendu, les bras le long du corps",
-    "aiguiser une lame", "huiler ou réparer une pièce d'armure", "recoudre un vêtement déchiré", "tendre une corde d'arc", "empenner des flèches",
+    "aiguiser une lame", "nettoyer une dague avec un chiffon", "recoudre un vêtement déchiré", "tendre une corde d'arc", "empenner des flèches",
     "dépecer un gibier", "porter un seau d'eau", "se laver le visage dans une bassine", "secouer un drap", "lire un vieux livre", "écrire dans un carnet",
     "étudier une carte dépliée", "compter des pièces dans une bourse", "jouer d'un instrument", "chantonner, les mains dans le dos",
     "rire, une main sur le ventre", "boire dans une chope", "croquer dans une pomme", "fumer la pipe", "s'asseoir sur une caisse, pensif",
@@ -148,6 +148,16 @@ export const POSES_CAMP = [
     "ranger des caisses de vivres", "se gratter la tête, perplexe", "faire un signe de la main à quelqu'un", "raconter une histoire en gesticulant",
     "ronchonner, les bras croisés", "sculpter un morceau de bois au couteau"
 ];
+// (v517) Nico : « enlève la pose qui nettoie une armure, remplace-la par le nettoyage d'une dague » (ci-dessus) ; « un algo
+// pour varier la direction dans laquelle les personnages sont orientés (de face, gauche, droite) » : chacune des deux
+// images a son orientation, jamais la même pour un même personnage.
+export const ORIENTATIONS_CAMP = ["de face", "tourné vers la gauche de l'image (de trois quarts)", "tourné vers la droite de l'image (de trois quarts)"];
+export function deuxOrientations(alea = Math.random) {
+    const n = ORIENTATIONS_CAMP.length, a = Math.floor(alea() * n) % n;
+    let b = Math.floor(alea() * (n - 1)) % (n - 1);
+    if (b >= a) b++;
+    return [ORIENTATIONS_CAMP[a], ORIENTATIONS_CAMP[b]];
+}
 export function deuxPoses(alea = Math.random) {
     const a = Math.floor(alea() * POSES_CAMP.length) % POSES_CAMP.length;
     let b = Math.floor(alea() * (POSES_CAMP.length - 1)) % (POSES_CAMP.length - 1);

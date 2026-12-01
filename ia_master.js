@@ -213,7 +213,8 @@ async function genererEtStockerImageBatiment(promptBatiment) {
 
     console.log("🎨 [MIA_Batiment] Démarrage de la toile pour le bâtiment...");
     
-    const instructionStyle = await recupererInstructionStyleBackend();
+    // (v517) Le même style gravure que les lieux (style_gravure.js).
+    const instructionStyle = typeof window.styleGravure === "function" ? window.styleGravure({ personnages: false }) : await recupererInstructionStyleBackend();
     const promptOpenAI = "Ne dessine absolument aucun texte ou lettrage sur l'image.\\n\\nDescription du lieu : " + promptBatiment + "\\n\\nDirectives de style artistique obligatoires : " + instructionStyle;
 
     const payloadOpenAI = { model: "gpt-image-2", prompt: promptOpenAI, output_format: "webp", n: 1, size: "1792x1024", quality: "low", moderation: "low" };
@@ -1544,7 +1545,8 @@ async function genererEtStockerImageLieu(promptLieu) {
 
     console.log("🎨 [MIA_Carto] Peinture de la nouvelle région...");
     
-    let instructionStyle = await recupererInstructionStyleBackend();
+    // (v517) Nico : « dans ce même style, les images générées pour les lieux » : la gravure à l'encre (style_gravure.js).
+    let instructionStyle = typeof window.styleGravure === "function" ? window.styleGravure({ personnages: false }) : await recupererInstructionStyleBackend();
     
     // NOUVEAU : On nettoie si tu as mis des phrases de discussion au début
     instructionStyle = instructionStyle.replace(/Tu fera ce dessin dans ce style :/gi, "").trim();

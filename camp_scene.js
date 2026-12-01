@@ -24,7 +24,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=27";
+import * as CP from "./camp_pur.js?v=28";
 
 // Les couches, du premier plan au plus éloigné (le document, « Le graphique du camp »).
 // (v513) Nico : « les nouvelles images des couches du camp — il y a moins d'images qu'avant, c'est voulu » : cinq plans
@@ -409,6 +409,7 @@ function majOutils() {
           <select data-outil-type>${Object.keys(TYPES_ENCART).map(t => `<option value="${t}"${(e.type || "perso") === t ? " selected" : ""}>${TYPES_ENCART[t]}</option>`).join("")}</select>
           <button type="button" data-outil="supprimer">Supprimer</button>` : ""}
         <button type="button" data-outil="copier">Copier le code</button>
+        <button type="button" data-outil="avatars" title="Effacer les images des avatars du camp et en refaire deux pour chacun, dans le nouveau style">Refaire les avatars</button>
         <button type="button" data-outil="fermer">Fermer</button>`;
     const sel = z.querySelector("[data-outil-type]");
     if (sel) sel.onchange = () => { if (encarts[selection]) { encarts[selection].type = sel.value; enregistrer(); dessinerEncarts(); } };
@@ -426,6 +427,17 @@ async function outil(quoi) {
     if (quoi === "descendre" && e) e.couche = Math.min(N, (Number(e.couche) || 1) + 1);
     if (quoi === "supprimer" && e) { delete encarts[selection]; selection = null; }
     if (quoi === "copier") return copierLeCode();
+    // (v517) Les avatars du camp refaits dans le nouveau style, l'un après l'autre (camp_avatars.js, une file d'attente).
+    if (quoi === "avatars") {
+        if (!window.CAMP_AVATARS || !window.CAMP_AVATARS.refaireAvatarsCamp) return noter("Les avatars du camp ne sont pas prêts.");
+        const enCours = window.CAMP_AVATARS.fileAvatars && window.CAMP_AVATARS.fileAvatars();
+        if (enCours) return noter(`Avatars en cours : ${enCours.faits + enCours.echecs} sur ${enCours.total}.`);
+        return window.CAMP_AVATARS.refaireAvatarsCamp({ suivre: (f) => {
+            if (!f) return;
+            noter(f.fini ? `Avatars refaits : ${f.faits} sur ${f.total}${f.echecs ? ` (${f.echecs} en échec)` : ""}.` : `Avatars en file d'attente : ${f.faits + f.echecs} faits sur ${f.total}…`);
+            if (f.fini) { placement = {}; preparerPersonnages(); }
+        } });
+    }
     await enregistrer();
     dessinerEncarts();
 }

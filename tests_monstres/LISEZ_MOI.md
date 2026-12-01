@@ -12955,3 +12955,12 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Sous la loupe**, les encarts du voyage (la boîte, le bandeau, les annonces) en bas à gauche de l'écran.
 - **Partir du camp sans expédition lancée** (`voyage_groupe.js`, `proposerVoyageGroupe`) : plus d'alerte, la page Expédition s'ouvre (celle du livre, la même que les feuilles du camp).
 - corrections_v516 le vérifie ; corrections_v483 et v515 adaptés. corrections_v337 (la loupe posée sur les pages des régions) et corrections_v373 (les fenêtres du voyage sur la page de gauche d'une région) vérifient des pages qui n'existent plus : ces contrôles ne valent plus.
+
+## v517 — Lot 5 : les images et les monstres
+
+- **Le style gravure** (`style_gravure.js`, nouveau : `STYLE_GRAVURE`, `styleGravure`) : le style donné par Nico (encre noire monochrome #1B1712, #342A20, #65513A sur parchemin chaud #E8C994, #F2D9AE, #F5E2BF, #C79B65 ; hachures, réserves de papier, eau-forte ; ni couleur vive, ni 3D, ni cartoon, ni texte). Son début était coupé : la lumière en est reprise d'après la suite.
+- **Les avatars du camp** (`camp_avatars.js` : `promptImageCamp`, `dessinerImagesCamp`) : toujours la référence du personnage (redessinée à l'identique), dans ce style, sur le fond magenta du détourage ; chacune des deux images a son orientation, jamais la même (`camp_pur.js` : `ORIENTATIONS_CAMP`, `deuxOrientations` : de face, vers la gauche, vers la droite) ; la pose « huiler ou réparer une pièce d'armure » devient « nettoyer une dague avec un chiffon ».
+- **Les images des lieux et des bâtiments** (`ia_master.js`) : le même style gravure.
+- **Le bouton DEV du camp** (`camp_scene.js`, encart DEV : « Refaire les avatars » ; `camp_avatars.js` : `refaireAvatarsCamp`, `fileAvatars`) : il efface les images des avatars du camp et en refait deux pour chacun, dans le nouveau style, l'un après l'autre (une file d'attente ; la note du camp dit où elle en est).
+- **En combat, les fiches des monstres** (`fiches_monstres.js` / `.css`, nouveaux ; le bouton « Fiches monstres » dans le menu de l'engrenage) : une popup, un onglet par monstre : PV, fatigue, régénération, défenses, esquive, parade, critique, actions par tour, dégâts aléatoires ; ses résistances (−25 % de chance d'attraper l'état) ; ses attaques, avec leur initiative, leur fatigue, leur portée, leurs encarts du combat et le détail de chaque effet (chiffres et pourcentages).
+- corrections_v517 le vérifie ; corrections_v491, v514 et v516 adaptés.

@@ -238,7 +238,7 @@ await section(async () => {
 titre("4. LES VERSIONS");
 await section(async () => {
   const h = lire("index.html");
-  verifier("version 516", /"version": 516/.test(lire("version.json")) && /VERSION_IVALIS = 516/.test(lire("trace_combat.js")));
+  verifier("version 516 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 516 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 516);
   verifier("index.html : loupe_cartes, grimoire_regions (js et css), voyage_groupe montent", /loupe_cartes\.js\?v=\d+/.test(h) && /grimoire_regions\.css\?v=\d+/.test(h));
 });
 

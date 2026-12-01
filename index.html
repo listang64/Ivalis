@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="grimoire_parametres.css?v=3">
   <link rel="stylesheet" href="vocal.css?v=4">
   <link rel="stylesheet" href="son_postit.css?v=1">
+  <link rel="stylesheet" href="fiches_monstres.css?v=1">
 
  
   <!-- ===================================================================== -->
@@ -623,6 +624,13 @@
         <!-- NOUVEAU : MENU COULISSANT HAUT -->
         <div id="menu-dev-combat" style="position: fixed; top: -150px; left: 0; width: 100vw; background: rgba(20, 15, 10, 0.95); border-bottom: 2px solid #5c3a21; padding: 10px 20px; display: flex; flex-direction: row; align-items: center; justify-content: space-around; z-index: 10010; transition: top 0.4s cubic-bezier(0.25, 0.8, 0.25, 1); box-shadow: 0 5px 25px rgba(0, 0, 0, 0.8); backdrop-filter: blur(5px); box-sizing: border-box;">
             
+            <!-- (v517) Les fiches des monstres du combat (fiches_monstres.js) -->
+            <div id="btn-fiches-monstres" style="display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 0 8px rgba(255,255,255,0.3));"
+                 onclick="window.FICHES_MONSTRES && window.FICHES_MONSTRES.ouvrir()" title="Les fiches des monstres">
+                 <div style="font-size: 30px;">📜</div>
+                 <div style="color: #c2a878; font-family: 'Cinzel', serif; font-size: 10px; margin-top: 2px;">FICHES MONSTRES</div>
+            </div>
+
             <!-- Bouton Charger Map -->
             <div style="display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 0 8px rgba(255,255,255,0.3)); transition: filter 0.2s ease;"
                  onmouseover="this.style.filter='drop-shadow(0 0 15px rgba(255,255,255,0.8))'"
@@ -2208,7 +2216,8 @@
 <!-- NOUVEAU : On charge le cerveau IA ici -->
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
-<script src="trace_combat.js?v=406"></script>
+<script src="style_gravure.js?v=1"></script>
+<script src="trace_combat.js?v=407"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2280,7 +2289,7 @@
 <script type="module" src="groupe.js?v=9"></script>
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
 <script type="module" src="rencontres_recit.js?v=1"></script>
-<script type="module" src="ia_master.js?v=56"></script>
+<script type="module" src="ia_master.js?v=57"></script>
 <script type="module" src="illustrations_recit.js?v=19"></script>
 <script type="module" src="app.js?v=200"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
@@ -2298,6 +2307,8 @@
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->
 <script type="module" src="grimoire_membres.js?v=1"></script>
 <script type="module" src="son_postit.js?v=1"></script>
+<!-- (v517) Les fiches des monstres en combat ; le style gravure des images (avatars du camp, lieux). -->
+<script type="module" src="fiches_monstres.js?v=1"></script>
 <script type="module" src="grimoire_creation.js?v=16"></script>
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
 <script type="module" src="grimoire_combats.js?v=4"></script>
@@ -2331,26 +2342,26 @@
 <!-- Où sont les héros (v276) : MIA_TERRAIN lit la carte autour du groupe, et le MJ reçoit le décor et la région. -->
 <script type="module" src="environnement_mj.js?v=6"></script>
 <!-- LE CAMP DU CLAN NOMADE (v478) : ses règles (camp_pur.js), sa place, Thémès, le bouton DEV. -->
-<script type="module" src="camp.js?v=29"></script>
+<script type="module" src="camp.js?v=30"></script>
 <!-- LA PAGE DU CAMP (v480) : les images en scène des membres (camp_avatars.js), l'image en 9 couches et ses encarts (camp_scene.js). -->
-<script type="module" src="camp_avatars.js?v=26"></script>
-<script type="module" src="camp_scene.js?v=26"></script>
+<script type="module" src="camp_avatars.js?v=27"></script>
+<script type="module" src="camp_scene.js?v=27"></script>
 <!-- (v512) Gestion du camp et Expédition sur deux feuilles de parchemin, devant le camp. -->
 <script type="module" src="camp_feuilles.js?v=2"></script>
 <!-- LA GESTION DU CAMP (v481) : la double page du livre (la caisse, les provisions, le bilan, les tâches, l'intendant). -->
 <script type="module" src="grimoire_gestion.js?v=17"></script>
 <!-- LES EXPÉDITIONS (v483) : monter l'expédition, ses places et ses suiveurs, son départ et son retour, le mode arène. -->
-<script type="module" src="expedition.js?v=23"></script>
+<script type="module" src="expedition.js?v=24"></script>
 <!-- LE RETOUR AU CAMP (v484) : les événements, les affinités, le rapport de l'intendant. -->
-<script type="module" src="retour_camp.js?v=21"></script>
+<script type="module" src="retour_camp.js?v=22"></script>
 <!-- LE CONSEIL AUTOUR DU FEU (v485) : son récit à part, ses post-its, ses votes, l'extraordinaire. -->
-<script type="module" src="conseil.js?v=21"></script>
+<script type="module" src="conseil.js?v=22"></script>
 <!-- LA TÂCHE EN COURS (v486) : la tâche acceptée dans le RP ou votée au conseil, ses récompenses pour la caisse du groupe. -->
-<script type="module" src="tache_en_cours.js?v=19"></script>
+<script type="module" src="tache_en_cours.js?v=20"></script>
 <!-- LE DÉPLACEMENT DU CAMP (v487) : le bouton après le vote, la route du clan, l'arrivée et la nouvelle jauge. -->
-<script type="module" src="deplacement_camp.js?v=18"></script>
+<script type="module" src="deplacement_camp.js?v=19"></script>
 <!-- LE RECRUTEMENT (v488) : les recrues vers le camp, les mercenaires, les personnages à 300 drachmes, le bouton DEV. -->
-<script type="module" src="recrutement.js?v=18"></script>
+<script type="module" src="recrutement.js?v=19"></script>
 <!-- Les points d'intérêt (v277) : leur catalogue (script simple), puis MIA_POI qui les fait naître. -->
 <script src="poi_catalogue.js?v=1"></script>
 <script type="module" src="poi_creation.js?v=6"></script>

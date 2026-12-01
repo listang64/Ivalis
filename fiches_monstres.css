@@ -1,0 +1,20 @@
+/* v517 — LES FICHES DES MONSTRES EN COMBAT (fiches_monstres.js) : une popup, un onglet par monstre. */
+.fiches-monstres { position: fixed; inset: 0; z-index: 10050; display: none; }
+.fiches-monstres.ouverte { display: block; }
+.voile-fiches-monstres { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); }
+.boite-fiches-monstres { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(760px, 94vw); max-height: 86vh; overflow: auto;
+  box-sizing: border-box; padding: 18px 22px 22px; border-radius: 10px; border: 2px solid #5c3a21; background: #efe0bf; color: #24150a;
+  font-family: 'Almendra', serif; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7); }
+.fermer-fiches-monstres { position: absolute; top: 8px; right: 10px; border: 0; background: none; font-size: 22px; cursor: pointer; color: #5c3a21; }
+.onglets-monstres { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 30px 14px 0; }
+.onglet-monstre { border: 1px solid #8a6a44; background: #e2cda0; color: #24150a; border-radius: 6px 6px 0 0; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 15px; }
+.onglet-monstre.actif { background: #5c3a21; color: #f3e6c8; }
+.stats-monstres { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 18px; margin-bottom: 12px; }
+.stat-monstre { display: flex; justify-content: space-between; border-bottom: 1px dotted rgba(90, 60, 30, 0.4); padding: 2px 0; }
+.titre-section-monstre { font-family: 'Cinzel', serif; font-weight: 700; color: #7a1d12; margin: 12px 0 6px; letter-spacing: 0.04em; }
+.resistances-monstre { margin: 0 0 6px; }
+.technique-monstre { border: 1px solid rgba(90, 60, 30, 0.35); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: rgba(255, 248, 230, 0.45); }
+.tete-technique-monstre { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.tete-technique-monstre span { font-size: 14px; color: #5a3c22; }
+.effets-technique-monstre { margin: 6px 0; }
+.detail-technique-monstre { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }

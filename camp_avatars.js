@@ -25,7 +25,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=27";
+import * as CP from "./camp_pur.js?v=28";
 
 const VERROU_MS = 10 * 60 * 1000;
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -34,15 +34,18 @@ const peutDessiner = () => typeof window.peutIllustrerLesObjets === "function" &
 
 // LE PROMPT : le personnage entier, des pieds à la tête, dans une pose, sur fond magenta.
 // (v506) `trait` : ce que son espèce impose (lore_ivalis.js, traitsImposesRace), prioritaire même sur l'image de référence.
-export function promptImageCamp(nom, pose, avecReference, description, trait) {
+// (v517) Nico : « change le style de l'image (on donne toujours les personnages de référence, mais dans ce style) » : la
+// gravure à l'encre sur parchemin (style_gravure.js) ; et « un algo pour varier l'orientation » (camp_pur.js).
+export function promptImageCamp(nom, pose, avecReference, description, trait, orientation) {
     return [
         avecReference
-            ? `La première image de référence est le personnage « ${nom} » : redessine-le À L'IDENTIQUE (même visage, même silhouette, même race, même couleur de peau, même coiffure). S'il y a une seconde image, c'est son armure : il la porte, bas compris.`
+            ? `La première image de référence est le personnage « ${nom} » : redessine-le À L'IDENTIQUE (même visage, même silhouette, même race, même coiffure, la même tenue), mais dans le style demandé plus bas. S'il y a une seconde image, c'est son armure : il la porte, bas compris.`
             : `Dessine le personnage « ${nom} » : ${description || "un habitant du clan"}.`,
         trait ? `RÈGLE DE L'ESPÈCE (PRIORITAIRE SUR TOUT, MÊME SUR L'IMAGE DE RÉFÉRENCE) : ${trait}` : "",
         `Le personnage est EN ENTIER, DES PIEDS À LA TÊTE (on voit ses pieds), dans une scène de la vie d'un camp nomade : il est en train de ${pose}.`,
-        "VUE ET APPUIS : le personnage est vu à hauteur d'homme, de face ou de trois quarts ; SES DEUX PIEDS SONT À LA MÊME HAUTEUR, posés sur la même ligne horizontale (le même sol plat), jamais l'un plus haut que l'autre ni en contre-plongée.",
-        "Contexte de l'univers : Antique Fantastique (Antiquité magique, mythologie méditerranéenne). Lumière naturelle d'un soleil, chaude et franche.",
+        `VUE ET APPUIS : le personnage est vu à hauteur d'homme, ${orientation || "de face"} ; SES DEUX PIEDS SONT À LA MÊME HAUTEUR, posés sur la même ligne horizontale (le même sol plat), jamais l'un plus haut que l'autre ni en contre-plongée.`,
+        "Contexte de l'univers : Antique Fantastique (Antiquité magique, mythologie méditerranéenne).",
+        typeof window.styleGravure === "function" ? window.styleGravure({ personnages: true, support: false }) : "",
         "🛑 RÈGLE TECHNIQUE DÉFINITIVE (PRIORITAIRE) : le personnage DOIT ÊTRE PLACÉ SUR UN FOND TOTALEMENT MAGENTA FLUO UNI (#FF00FF). Aucun décor, aucun sol, aucune ombre portée, aucun dégradé. Les objets de sa pose (une bûche, un seau, une chope…) restent tenus ou posés contre lui. Le fond magenta n'éclaire rien : aucun reflet rose ou violacé sur le personnage. Aucun texte."
     ].filter(Boolean).join("\n");
 }
@@ -83,18 +86,18 @@ export async function rognerHautBas(url) {
 // LES DEUX IMAGES D'UN MEMBRE. `m` : { id, nom, collection ("Personnages" | "Monde_PNJ"),
 // reference (url), armure ({ uid, image } ou null), description }. Rend les deux images, ou null.
 export async function dessinerImagesCamp(m, alea = Math.random) {
-    const poses = CP.deuxPoses(alea);
+    const poses = CP.deuxPoses(alea), orientations = CP.deuxOrientations(alea);
     let blobPerso = null, blobArmure = null;
     if (m.reference && typeof window.imageVersBlobPng === "function") blobPerso = await window.imageVersBlobPng(m.reference);
     if (blobPerso && m.armure && m.armure.image) blobArmure = await window.imageVersBlobPng(m.armure.image);
     const images = [];
-    for (const pose of poses) {
-        const prompt = promptImageCamp(m.nom, pose, !!blobPerso, m.description, m.trait);
+    for (const [k, pose] of poses.entries()) {
+        const prompt = promptImageCamp(m.nom, pose, !!blobPerso, m.description, m.trait, orientations[k]);
         const dessin = blobPerso ? await window.dessinerAvecReferences(blobPerso, blobArmure, prompt) : await dessinerSansReference(prompt);
         if (!dessin) return null;
         const url = await window.hebergerDetoure(dessin);
         if (!url) return null;
-        images.push({ url: await rognerHautBas(url), pose });
+        images.push({ url: await rognerHautBas(url), pose, orientation: orientations[k] });
     }
     return images;
 }
@@ -221,6 +224,40 @@ export async function refaireTout(o = {}) {
     alerte(`${portrait ? "Thémès a son avatar. " : "L'avatar de Thémès n'a pas pu être fait (clés OpenAI / Cloudinary ?). "}Les images du camp (${membres.length} membres) sont effacées : elles se refont une à une.`);
     return { portrait, membres: membres.length, effacees: anciennes.length };
 }
+// (v517) Nico : « dans le camp, dans l'encart DEV, un bouton qui supprime les images actuelles des avatars du camp et en
+// recrée deux pour chacun dans le nouveau style ; une liste d'attente, car ça va faire beaucoup de générations d'un
+// coup ». Tout est effacé, puis les membres se dessinent l'un après l'autre (la file) ; `suivre` dit où elle en est.
+let file = null;
+export const fileAvatars = () => (file ? { ...file } : null);
+export async function refaireAvatarsCamp(o = {}) {
+    if (file) return fileAvatars();
+    const camp = window.CAMP && window.CAMP.lire ? window.CAMP.lire() : null;
+    if (!idPartie() || !camp) { alerte("Aucun camp dans cette partie."); return null; }
+    if (!o.sansConfirmer && !(typeof window.confirm === "function" && window.confirm("Effacer toutes les images des avatars du camp et en refaire deux pour chacun, dans le nouveau style ?"))) return null;
+    const membres = await membresADessiner();
+    const anciennes = [];
+    for (const m of membres) {
+        (Array.isArray(m.images) ? m.images : []).forEach(i => { if (i && i.url) anciennes.push(i.url); });
+        try { await updateDoc(doc(db, m.collection, m.id), { Images_Camp: [], Images_Camp_Armure: "", Images_Camp_En_Cours: 0 }); } catch (e) { console.warn("[Camp] Effacer les images de " + m.nom + " :", e); }
+        oublierPnj(m.id);
+    }
+    if (anciennes.length && typeof window.oublierImages === "function") Promise.resolve(window.oublierImages(anciennes, "avatars du camp refaits (DEV)")).catch(() => {});
+    file = { total: membres.length, faits: 0, echecs: 0 };
+    const suivre = typeof o.suivre === "function" ? o.suivre : () => {};
+    suivre(fileAvatars());
+    (async () => {
+        try {
+            for (let tour = 0; tour < membres.length * 2 + 2 && file.faits + file.echecs < file.total; tour++) {
+                while (occupe) await new Promise(r => setTimeout(r, 500));
+                const ok = await veiller();
+                if (ok) file.faits++; else file.echecs++;
+                suivre(fileAvatars());
+                if (!peutDessiner()) break;
+            }
+        } finally { const fin = fileAvatars(); file = null; suivre({ ...fin, fini: true }); }
+    })();
+    return fileAvatars();
+}
 function alerte(t) { console.log("🏕️ [Camp] " + t); try { if (typeof window.alert === "function") window.alert(t); } catch (e) {} }
 
-window.CAMP_AVATARS = { veiller, dessinerImagesCamp, promptImageCamp, gabaritDuCompagnon, oublierPnj, rognerHautBas, refaireTout };
+window.CAMP_AVATARS = { veiller, dessinerImagesCamp, promptImageCamp, gabaritDuCompagnon, oublierPnj, rognerHautBas, refaireTout, refaireAvatarsCamp, fileAvatars };
