@@ -12924,3 +12924,14 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **La page du camp** (`camp_scene.js` / `.css`) : cinq plans et le fond (moins de couches qu'avant, voulu ; un encart sur une couche disparue passe au fond) ; les boutons sont les images de Nico (réduites, compressées) ; « Flâner dans le camp » retiré ; « ‹ Le livre » devient « RP » (le récit en cours) ; un nouveau bouton **Entraînement** sort les pages des combats du livre sur les deux feuilles (`grimoire_combats.js` : `surFeuilles`, `auLivre`).
 - **Les feuilles** (`camp_feuilles.js`) : le bug des feuilles invisibles (le voile et la croix, sans pages) — les pages déjà posées dans le livre portaient les classes du tourne-page (`stf__item` : `display: none`), recopiées sur les feuilles ; elles ne le sont plus. Un clic hors des feuilles, même sur un bouton du camp, les baisse (le voile passe devant les boutons) ; « ‹ Le camp » n'est plus sur les feuilles.
 - corrections_v513 le vérifie ; corrections_v476, v480, v512 et equipement_depart adaptés.
+
+## v514 — Lot 2 : la gestion du camp
+
+- **La box des drachmes** (`grimoire_gestion.js` / `.css`) : le camp au-dessus (la caisse), le joueur en dessous (sa bourse, `Bourses_Joueurs[joueur]` : une somme par joueur, pas par personnage). Plus de titres « Recruter » ni « Ta bourse » ; « Acheter un personnage » devient « Recruter un mercenaire ».
+- **L'expédition ne prend ni ne mange plus de provisions** (`camp_pur.js` : `expeditionVide`, `departExpedition`, `journeeDuCamp`, `bonusSuiveur` ; `expedition.js` ; `grimoire_groupe.js`) : seul le camp en consomme ; plus de provisions à emporter ; le suiveur de Dextérité donne +1 aux tests de Dextérité (il faisait économiser une provision par jour).
+- **Les rôles** (`camp_pur.js` : `TACHES[t].resume`, `detailDeTache`) : dans la liste, après la carac courte, ce que fait le rôle.
+- **Les membres du camp** : classés par tâche (l'ordre de la liste), alphabétiques ; le repos en bas, puis ceux de l'expédition, le narrateur tout en bas ; un membre qui change de tâche glisse à sa nouvelle place (`glisserMembres`). L'intendant en rouge, en gras ; mes personnages en rouge ; l'avatar de ceux qui sont en expédition caché ; les cases à choisir d'un crème plus foncé.
+- **L'intendant** se choisit dans la page de l'expédition (`grimoire_groupe.js`, `htmlIntendant`), l'ancien par défaut ; plus dans la gestion.
+- (Le bouton DEV qui refait les avatars du camp dans le nouveau style viendra avec ce style, au lot 5.)
+- **Rapport du camp** (`camp_pur.js` : `rapportDuCamp`, `retourExpedition` : `Avant`, `Apres`, `Faits` ; `departExpedition` : `Camp_Au_Depart`) : au lieu des « derniers jours », un résumé factuel de la dernière expédition (provisions et drachmes du camp avant → après, les faits du camp pendant l'absence), la date en haut.
+- corrections_v514 le vérifie ; corrections_v481, v482, v483, v494, v500 et v513 adaptés.

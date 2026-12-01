@@ -29,7 +29,7 @@ const TEINTE_MEMBRES = { couleurs: ["#5e7f59", "#7d9c6f", "#476944"], opacite: 0
 
 let pages = null;                  // { g, d }
 let infos = {}, infosLues = 0, brouillons = {}, note = { texte: "", le: 0 };
-let choix = null;                  // (v500) la liste de choix ouverte : { quoi: "tache" | "intendant", id }
+let choix = null;                  // (v500) la liste de choix ouverte : { quoi: "tache", id }
 const cadre = (graine) => (D().cadre ? D().cadre(graine) : "");
 // (v500) Les + verts et les − rouges d'un rôle : le modificateur de la carac déterminante (trois au plus).
 const signesTache = (m) => m > 0 ? `<span class="plus-choix">${"+".repeat(Math.min(3, m))}</span>` : m < 0 ? `<span class="moins-choix">${"−".repeat(Math.min(3, -m))}</span>` : "";
@@ -89,16 +89,18 @@ function htmlGauche() {
     const jauge = Number((camp.Ressources || {}).Jauge), terrain = (camp.Ressources || {}).Terrain || "";
     const prov = Number(camp.Provisions) || 0;
     const tiendra = b.net < 0 && prov > 0 ? Math.floor(prov / -b.net) : null;
-    const candidats = Object.keys(camp.Membres || {}).filter(id => !P.peutEtreIntendant(camp, id, partis));
     const bloque = C().postesBloques();
-    const manque = P.intendantManquant(camp, partis);
+    // (v514) Nico : « sépare la box des drachmes : le camp au-dessus, le joueur en dessous » (la bourse est celle du joueur,
+    // Bourses_Joueurs[joueur], pas celle d'un personnage).
+    const bourse = Number(((window.PARTIE_DATA || {}).Bourses_Joueurs || {})[moi()]) || 0;
     return `<div class="contenu-page page-gestion-gauche defile-fiche">
         <div class="entete-groupe">${lavis(TEINTE_GESTION, "gestion-titre")}<span class="titre-page-fiche">Gestion du camp</span></div>${FLEURON}
         ${retour}
         ${camp.Deplacement && camp.Deplacement.En_Cours ? `<p class="avis-gestion route-gestion">Le camp est en route depuis ${Number(camp.Deplacement.Jours) || 0} jour${(Number(camp.Deplacement.Jours) || 0) > 1 ? "s" : ""} : ${Number(camp.Provisions) || 0} provisions, −${P.coutDuDeplacement(camp, infos)} par jour ; ${Math.round(P.risqueDeLaRoute(camp, infos) * 100)} % de risque d'un événement chaque jour.</p>`
           : bloque ? `<p class="avis-gestion">Une expédition est en cours : les postes du camp ne changent pas avant son retour.</p>` : ""}
         <div class="tresor-gestion">
-          <div class="case-gestion"><b data-gestion="caisse">${Number(camp.Caisse) || 0}</b><span>drachmes dans la caisse</span></div>
+          <div class="case-gestion case-drachmes-gestion"><b data-gestion="caisse">${Number(camp.Caisse) || 0}</b><span>drachmes du camp</span>
+            <i class="separation-drachmes" aria-hidden="true"></i><b data-gestion="bourse">${bourse}</b><span>tes drachmes</span></div>
           <div class="case-gestion"><b data-gestion="provisions">${prov}</b><span>provisions</span></div>
         </div>
         <div class="encart-fiche encart-gestion">${cadre("ressources-gestion")}
@@ -120,11 +122,7 @@ function htmlGauche() {
         </ul>
         ${tiendra !== null ? `<p class="avis-gestion">À ce rythme, les provisions dureront ${tiendra} jour${tiendra > 1 ? "s" : ""}.</p>` : ""}
         </div>
-        <div class="sous-titre-groupe">L'intendant</div>
-        <p class="ligne-gestion petite">Il raconte au retour des joueurs ce qui s'est passé au camp (en plus de sa tâche).</p>
-        ${htmlChoix("intendant", "", echapper(camp.Intendant ? nomDe(camp.Intendant, camp) : "— personne —"), bloque,
-            [{ valeur: "", nom: "— personne —" }].concat(candidats.map(id => ({ valeur: id, nom: nomDe(id, camp) }))), camp.Intendant || "")}
-        ${manque ? `<p class="avis-gestion">Il faut un intendant dès qu'un personnage reste au camp.</p>` : ""}
+        <!-- (v514) L'intendant se choisit dans les pages de l'expédition (grimoire_groupe.js). -->
         ${camp.Conseil_Extraordinaire ? `<p class="avis-gestion">Un conseil extraordinaire doit se réunir : ${echapper(camp.Conseil_Extraordinaire.Raison || "")}</p>` : ""}
         ${(camp.Sujets_Conseil || []).length ? `<p class="avis-gestion">Le prochain conseil devra en parler : ${(camp.Sujets_Conseil || []).map(x => echapper(x.Texte || "")).join(" ")}</p>` : ""}
         ${htmlTache(camp)}
@@ -150,12 +148,12 @@ function htmlTache(camp) {
 function htmlRecrutement(camp) {
     const P = R() || {}, prix = P.PRIX_PERSONNAGE || 300;
     const bourse = Number(((window.PARTIE_DATA || {}).Bourses_Joueurs || {})[moi()]) || 0;
+    // (v514) Nico : « enlève les titres Recruter et Ta bourse » (la bourse est dans la box des drachmes) ;
+    // « Acheter un personnage » devient « Recruter un mercenaire ».
     const groupe = camp.Recrutement_Vote ? `<button type="button" class="lien-fiche recruter-gestion" data-action="gestion" data-gc="recruter-groupe"${P.peutRecruterPourLeGroupe && P.peutRecruterPourLeGroupe(camp) ? " disabled" : ""}>Créer la recrue votée au conseil (${prix} drachmes de la caisse)</button>` : "";
-    return `<div class="sous-titre-groupe">Recruter</div>
-        ${groupe}
+    return `${groupe}
         ${camp.Recrutement_En_Cours ? `<p class="ligne-gestion petite">Une recrue du clan est en train d'être créée.</p>` : ""}
-        <p class="ligne-gestion petite">Ta bourse : <b data-gestion="bourse">${bourse}</b> drachmes.</p>
-        <button type="button" class="lien-fiche acheter-gestion" data-action="gestion" data-gc="acheter"${bourse < prix ? " disabled" : ""}>Acheter un personnage (${prix} drachmes de ta bourse)</button>
+        <button type="button" class="lien-fiche acheter-gestion" data-action="gestion" data-gc="acheter"${bourse < prix ? " disabled" : ""}>Recruter un mercenaire (${prix} drachmes de ta bourse)</button>
 `;
 }
 // (v500) Nico : « tous les trucs pour les dev visibles qu'en mode dev, une séparation rouge DEV, et groupés ensemble après ».
@@ -182,13 +180,17 @@ function htmlChoix(quoi, id, libelle, bloque, options, actuel) {
             data-quoi="${quoi}" data-id="${echapper(id || "")}" data-valeur="${echapper(o.valeur)}"${o.plein ? " disabled" : ""}><span class="nom-choix">${echapper(o.nom)}</span>${o.signes || ""}${o.detail ? `<small>${echapper(o.detail)}</small>` : ""}</button></li>`).join("")}</ul>` : ""}
       </div>`;
 }
-// (v482) LES DERNIERS JOURS DU CAMP : son journal (la journée du camp, camp_pur.js).
+// (v514) Nico : « Les derniers jours » devient « Rapport du camp » : un résumé factuel de la dernière expédition (les
+// provisions gagnées ou perdues…), la date en haut (camp_pur.js, rapportDuCamp). Sans expédition revenue : le dernier jour.
 function htmlJournal(camp) {
-    const jours = (Array.isArray(camp.Journal) ? camp.Journal : []).slice(-3).reverse();
-    if (!jours.length) return "";
-    return `<div class="sous-titre-groupe">Les derniers jours</div>
-        <div class="journal-gestion">${jours.map(j => `<div class="jour-gestion"><b>${echapper(j.Date_Jeu || `Jour ${j.Jour || "?"}`)}</b>
-          <ul>${(j.Lignes || []).map(l => `<li>${echapper(l)}</li>`).join("")}</ul></div>`).join("")}</div>`;
+    const r = R() && R().rapportDuCamp ? R().rapportDuCamp(camp.Dernier_Retour) : null;
+    const dernier = (Array.isArray(camp.Journal) ? camp.Journal : []).slice(-1)[0];
+    const date = r ? r.date : dernier ? (dernier.Date_Jeu || `Jour ${dernier.Jour || "?"}`) : "";
+    const lignes = r ? r.lignes : dernier ? (dernier.Lignes || []) : [];
+    if (!lignes.length) return "";
+    return `<div class="sous-titre-groupe">Rapport du camp</div>
+        <div class="journal-gestion rapport-camp-gestion"><div class="jour-gestion">${date ? `<b>${echapper(date)}</b>` : ""}
+          <ul>${lignes.map(l => `<li>${echapper(l)}</li>`).join("")}</ul></div></div>`;
 }
 // (v497) Une amitié profonde (✦) ou un amour (❤) : sa marque à côté du nom (liens_forts.js).
 function marqueLien(id) {
@@ -230,7 +232,10 @@ function htmlMembre(id, camp, partis, bloque) {
     const P = R(), mb = camp.Membres[id] || {}, i = infos[id] || {};
     const moral = Number.isFinite(Number(mb.Moral)) ? Number(mb.Moral) : 60;
     const themes = P.estThemes(id, mb), parti = !themes && (partis.includes(id) || enExpe(camp).includes(id));
-    const portrait = i.portrait ? `<img src="${echapper(i.portrait)}" alt="" draggable="false">` : `<span>${echapper(String(nomDe(id, camp)).slice(0, 1).toUpperCase())}</span>`;
+    // (v514) Nico : « cache les avatars des membres en expédition » : leur portrait ne s'affiche pas (le tampon reste).
+    const portrait = parti ? "" : i.portrait ? `<img src="${echapper(i.portrait)}" alt="" draggable="false">` : `<span>${echapper(String(nomDe(id, camp)).slice(0, 1).toUpperCase())}</span>`;
+    // (v514) Nico : « le nom de mes propres personnages en rouge ».
+    const mien = !!i.joueur && i.joueur === moi() && (i.heros || i.incarne);
     // (v494) À qui appartient le héros ; son joueur en fait son personnage principal d'une case (les siens seulement).
     const nomJoueur = (j) => j === moi() ? "toi" : ((typeof window.nomDuJoueurLivre === "function" && window.nomDuJoueurLivre(j)) || "un joueur");
     const qui = themes ? "Le narrateur du clan" : i.heros ? `Héros${i.joueur ? ` de ${nomJoueur(i.joueur)}` : ""}` : (i.occupation || "Membre du clan");
@@ -245,7 +250,7 @@ function htmlMembre(id, camp, partis, bloque) {
         const options = [{ valeur: "", nom: "Repos", detail: "+3 de moral par jour" }].concat(Object.keys(P.TACHES).map(t => {
             const T = P.TACHES[t], m = P.mDeTache(t, i.caracs);
             const plein = T.max && Object.keys(camp.Membres).filter(x => x !== id && camp.Membres[x].Tache === t).length >= T.max && voulu !== t;
-            return { valeur: t, nom: T.nom, signes: signesTache(m), detail: `${P.caracsDeTache ? P.caracsDeTache(t) : ""}${plein ? " — complet" : ""}`, plein };
+            return { valeur: t, nom: T.nom, signes: signesTache(m), detail: `${P.detailDeTache ? P.detailDeTache(t) : P.caracsDeTache ? P.caracsDeTache(t) : ""}${plein ? " — complet" : ""}`, plein };
         }));
         const libelle = voulu ? `${echapper(P.TACHES[voulu].nom)} ${signesTache(P.mDeTache(voulu, i.caracs))}` : "Repos";
         controle = htmlChoix("tache", id, libelle, bloque, options, voulu);
@@ -262,8 +267,8 @@ function htmlMembre(id, camp, partis, bloque) {
         ${parler || renvoyer ? `<span class="coin-membre-gestion">${parler}${renvoyer}</span>` : ""}
         <button type="button" class="portrait-gestion${principal ? " principal" : ""}" data-action="gestion" data-gc="ame" data-id="${echapper(id)}" title="Ses fils invisibles${principal ? " — personnage principal d'un joueur" : ""}">${portrait}</button>
         <div class="corps-membre-gestion">
-          <div class="ligne-nom-gestion"><button type="button" class="nom-gestion" data-action="gestion" data-gc="fiche" data-id="${echapper(id)}" title="Sa fiche">${echapper(nomDe(id, camp))}</button>${marqueLien(id)}
-            <span class="qui-gestion">${echapper(qui)} · niv. ${Number(i.niveau) || 1}</span>${camp.Intendant === id ? `<span class="badge-intendant">intendant</span>` : ""}</div>
+          <div class="ligne-nom-gestion"><button type="button" class="nom-gestion${mien ? " mien" : ""}" data-action="gestion" data-gc="fiche" data-id="${echapper(id)}" title="Sa fiche">${echapper(nomDe(id, camp))}</button>${marqueLien(id)}
+            <span class="qui-gestion">${echapper(qui)} · niv. ${Number(i.niveau) || 1}</span>${camp.Intendant === id ? `<span class="badge-intendant est-intendant">intendant</span>` : ""}</div>
           <div class="moral-gestion" title="Moral : ${moral}/100 (${echapper(P.effetDuMoral(moral))})${histo ? ` — dernier changement : ${histo.Delta > 0 ? "+" : ""}${histo.Delta}, ${echapper(histo.Raison)}` : ""}">
             <span>Moral</span><span class="barre-moral-gestion${moral < 30 ? " bas" : moral >= 80 ? " haut" : ""}"><i style="width:${moral}%"></i></span><b>${moral}</b></div>
           ${htmlRetablissement(id, i)}
@@ -311,7 +316,14 @@ function htmlDroite() {
     if (!camp || !P) return `<div class="contenu-page page-gestion-droite"></div>`;
     const partis = C().partis(), bloque = C().postesBloques();
     const loin = new Set([...partis, ...enExpe(camp)]);
-    const ordre = (id) => P.estThemes(id, camp.Membres[id]) ? 0 : loin.has(id) ? 3 : (infos[id] || {}).heros ? 1 : 2;
+    // (v514) Nico : « les membres classés par tâche, dans l'ordre de la liste de choix ; ceux au repos tout en bas, avant le
+    // narrateur, tout en bas ; par ordre alphabétique dans une même tâche » (ceux en expédition, entre le repos et le narrateur).
+    const ordreTaches = Object.keys(P.TACHES), n = ordreTaches.length;
+    const ordre = (id) => { const mb = camp.Membres[id] || {};
+        if (P.estThemes(id, mb)) return n + 3;
+        if (loin.has(id)) return n + 2;
+        const t = ordreTaches.indexOf(mb.Tache || "");
+        return t >= 0 ? t : n + 1; };
     const ids = Object.keys(camp.Membres || {}).sort((a, b) => ordre(a) - ordre(b) || String(nomDe(a, camp)).localeCompare(String(nomDe(b, camp)), "fr"));
     const ici = ids.filter(id => !loin.has(id)).length;
     return `<div class="contenu-page page-gestion-droite defile-fiche">
@@ -338,7 +350,21 @@ function maj(force) {
         if (apres && haut) apres.scrollTop = haut;
     };
     if (force || sg !== sig.g) { sig.g = sg; redessiner(pages.g, htmlGauche()); }
-    if (force || base !== sig.d) { sig.d = base; redessiner(pages.d, htmlDroite()); }
+    if (force || base !== sig.d) { sig.d = base; glisserMembres(pages.d, () => redessiner(pages.d, htmlDroite())); }
+}
+// (v514) Nico : « quand on change la tâche d'un membre, il glisse jusqu'à sa nouvelle place » : chaque membre part de son
+// ancienne position et glisse vers la nouvelle (FLIP).
+function glisserMembres(page, dessiner) {
+    const places = (p) => new Map([...p.querySelectorAll(".membre-gestion[data-membre]")].map(li => [li.dataset.membre, li.getBoundingClientRect().top]));
+    const avant = places(page);
+    dessiner();
+    if (!avant.size) return;
+    page.querySelectorAll(".membre-gestion[data-membre]").forEach(li => {
+        const a = avant.get(li.dataset.membre);
+        if (a === undefined || typeof li.animate !== "function") return;
+        const d = a - li.getBoundingClientRect().top;
+        if (Math.abs(d) > 2) li.animate([{ transform: `translateY(${d}px)` }, { transform: "translateY(0)" }], { duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    });
 }
 // Un mot, puis la page suit la base (l'écoute de la partie revient juste après l'écriture).
 function noter(texte) { note = { texte, le: Date.now() }; maj(true); setTimeout(() => maj(), 300); setTimeout(() => maj(), 4100); }
@@ -452,11 +478,6 @@ async function surChangement(el) {
         return maj(true);
     }
     if (gc === "choix-recrue-dev") return;
-    if (gc === "intendant") {
-        son();
-        const refus = await C().nommerIntendant(el.value || null);
-        return refus ? noter(refus) : noter(el.value ? `${nomDe(el.value, C().lire())} est l'intendant du camp.` : "Le camp n'a plus d'intendant.");
-    }
     if (gc === "tache") {
         son();
         const t = el.value || "";

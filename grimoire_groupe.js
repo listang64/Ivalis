@@ -300,6 +300,20 @@ function htmlGaucheExpedition() {
         <p class="note-expedition${noteExp.texte && Date.now() - noteExp.le < 4000 ? " visible" : ""}" aria-live="polite">${echapper(noteExp.texte)}</p>
       </div>`;
 }
+// (v514) Nico : « enlève la sélection de l'intendant de la gestion et mets-la dans les pages de l'expédition ; par défaut,
+// l'ancien intendant ». Il reste au camp : ni Thémès, ni ceux qui partent. Une expédition partie : seulement son nom.
+function htmlIntendant(camp, e) {
+    const P = EXP_().regles, partent = P.membresExpedition(e, camp);
+    const actuel = camp.Intendant && !partent.includes(camp.Intendant) ? camp.Intendant : "";
+    if (e.En_Cours) return `<div class="sous-titre-groupe">L'intendant</div><p class="ligne-expedition">${actuel ? `<b>${echapper(nomMembre(actuel))}</b> veille sur le camp.` : "Personne ne veille sur le camp."}</p>`;
+    const candidats = Object.keys(camp.Membres || {}).filter(id => !P.peutEtreIntendant(camp, id, partent));
+    return `<div class="sous-titre-groupe">L'intendant</div>
+        <p class="ligne-expedition petite">Il reste au camp et raconte au retour ce qui s'y est passé (en plus de sa tâche).</p>
+        <select class="select-gestion intendant-expedition" data-gp-change="intendant">
+          <option value="">— personne —</option>${candidats.map(id => `<option value="${echapper(id)}"${id === actuel ? " selected" : ""}>${echapper(nomMembre(id))}</option>`).join("")}
+        </select>
+        ${P.intendantManquant(camp, partent) ? `<p class="avis-gestion">Il faut un intendant dès qu'un personnage reste au camp.</p>` : ""}`;
+}
 function htmlDroiteExpedition() {
     const camp = CAMP_(), e = EXP_().expedition(), P = EXP_().regles;
     const caracsDe = (id) => (infosCamp[id] || {}).caracs || (window.CARACS_PARTIE || {})[id] || {};
@@ -312,24 +326,17 @@ function htmlDroiteExpedition() {
     else {
         const pris = (e.Emplacements || []).filter(Boolean).map(x => x.Perso);
         const eligibles = Object.keys(camp.Membres || {}).filter(id => !P.peutEmmener(e, camp, id));
-        const parJour = P.consommationExpedition(e, camp, caracsDe);
-        const prov = e.En_Cours ? Number(e.Provisions) || 0 : Number(e.Provisions_Prevues) || 0;
-        const tient = parJour ? Math.floor(prov / parJour) : null;
         const b = P.bonusExpedition(suiveurs, caracsDe);
-        const bonus = [b.economie ? `−${b.economie} provision${b.economie > 1 ? "s" : ""} par jour` : "", b.equipement ? `+${b.equipement} équipement porté` : "",
+        const bonus = [b.equipement ? `+${b.equipement} équipement porté` : "",
                        ...Object.keys(b.tests).map(c => `+${b.tests[c]} aux tests de ${P.NOMS_CARACS[c]}`)].filter(Boolean);
         corps = `
           <div class="sous-titre-groupe">Le narrateur</div>
           <ul class="liste-expedition">${idT ? `<li class="suiveur-expedition"><b>${echapper(nomMembre(idT))}</b> <span class="bonus-suiveur">part toujours ; il écrit l'histoire et ne combat jamais</span></li>` : ""}</ul>
           <div class="sous-titre-groupe">Les suiveurs <small>(${suiveurs.length} sur ${P.SUIVEURS_MAX})</small></div>
-          ${suiveurs.length ? `<ul class="liste-expedition">${suiveurs.map(id => ligneSuiveur(id, !e.En_Cours)).join("")}</ul>` : `<p class="fiche-attente petite">Aucun suiveur : on peut en emmener un ou deux. Ils quittent leur tâche, mangent avec le groupe et lui donnent leur bonus.</p>`}
+          ${suiveurs.length ? `<ul class="liste-expedition">${suiveurs.map(id => ligneSuiveur(id, !e.En_Cours)).join("")}</ul>` : `<p class="fiche-attente petite">Aucun suiveur : on peut en emmener un ou deux. Ils quittent leur tâche et donnent leur bonus au groupe.</p>`}
           ${!e.En_Cours && suiveurs.length < P.SUIVEURS_MAX ? `<button type="button" class="lien-fiche" data-action="groupe" data-gp="ouvrir-suiveurs">+ Emmener un suiveur</button>` : ""}
           ${bonus.length ? `<p class="ligne-expedition"><b>Le bonus du groupe :</b> ${bonus.map(echapper).join(" ; ")}</p>` : ""}
-          <div class="sous-titre-groupe">Les provisions</div>
-          ${e.En_Cours ? `<p class="ligne-expedition"><b data-exp="provisions">${prov}</b> provision${prov > 1 ? "s" : ""} (−${parJour} par jour)${tient !== null ? ` : de quoi tenir ${tient} jour${tient > 1 ? "s" : ""}` : ""}.</p>`
-            : `<label class="ligne-expedition">Emporter <input type="number" class="provisions-expedition" data-gp-change="provisions" min="0" max="${Number(camp.Provisions) || 0}" step="1" value="${prov}"> provisions
-                sur ${Number(camp.Provisions) || 0} au camp</label>
-              <p class="ligne-expedition petite">−${parJour} par jour${tient !== null ? ` : de quoi tenir ${tient} jour${tient > 1 ? "s" : ""}` : ""}. Plus il en prend, plus il peut aller loin, moins il en reste au camp.</p>`}`;
+          ${htmlIntendant(camp, e)}`;
     }
     return `<div class="contenu-page page-groupe-droite page-expedition-droite defile-fiche">
         <div class="entete-groupe">${lavis(TEINTE_SUIVEURS, "partent-titre")}<span class="titre-page-fiche">Ceux qui partent aussi</span></div>
@@ -473,10 +480,10 @@ async function agir(cible) {
 //  ALLER AU GROUPE
 // ---------------------------------------------------------------------
 document.addEventListener("change", (ev) => {
-    const el = ev.target && ev.target.closest && ev.target.closest(".page-groupe [data-gp-change=\"provisions\"]");
-    if (!el || !avecCamp()) return;
+    const el = ev.target && ev.target.closest && ev.target.closest(".page-groupe [data-gp-change=\"intendant\"]");
+    if (!el || !avecCamp() || !window.CAMP || !window.CAMP.nommerIntendant) return;
     son();
-    EXP_().reglerProvisions(el.value).then(refus => noterExp(refus || `L'expédition emportera ${Math.max(0, Math.floor(Number(el.value) || 0))} provisions.`));
+    window.CAMP.nommerIntendant(el.value || null).then(refus => noterExp(refus || (el.value ? `${nomMembre(el.value)} est l'intendant du camp.` : "Le camp n'a plus d'intendant.")));
 });
 function ouvrir() {
     // (v512) Le livre reprend ses pages si elles étaient sur les feuilles du camp.

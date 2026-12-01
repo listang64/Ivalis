@@ -116,11 +116,11 @@ await section(async () => {
     && CP.bonusSuiveur({ force: 12, cha: 12 }).carac === "force");
   const caracs = { D1: { dex: 15 }, D2: { dex: 14 }, S1: { sag: 14 }, F1: { force: 16 } };
   const b = CP.bonusExpedition(["D1", "D2", "S1", "F1"], (id) => caracs[id]);
-  verifier("le bonus du groupe : deux suiveurs de Dextérité économisent 2 provisions par jour ; +1 Sagesse ; +1 équipement", b.economie === 2 && b.tests.sag === 1 && b.equipement === 1, JSON.stringify(b));
+  // (v514) L'expédition ne mange plus : la Dextérité donne +1 aux tests de Dextérité (corrections_v514).
+  verifier("le bonus du groupe : deux suiveurs de Dextérité +2 aux tests de Dextérité ; +1 Sagesse ; +1 équipement", b.tests.dex === 2 && b.tests.sag === 1 && b.equipement === 1, JSON.stringify(b));
   const camp = { Provisions: 20, Intendant: null, Membres: { PNJ_THEMES_P1: { Narrateur: true }, H1: { Tache: "chasser" }, H2: {}, D1: { Tache: "cueillir" }, S1: { Tache: "commercer", Commerce: { Sens: "achat", Quantite: 3, Prix: 9, Paye: false } }, A1: { Tache: "chasser" } } };
   const exp = { ...CP.expeditionVide(1, 8), Emplacements: [{ Perso: "H1", Joueur: "J1" }, null, null], Suiveurs: ["D1", "S1"] };
   verifier("ceux qui partent : les personnages des places, Thémès (toujours), les suiveurs", CP.membresExpedition(exp, camp).join() === "H1,PNJ_THEMES_P1,D1,S1");
-  verifier("ce que l'expédition mange : 1 par membre, moins 1 par suiveur de Dextérité (4 − 1 = 3)", CP.consommationExpedition(exp, camp, (id) => caracs[id]) === 3);
   verifier("une place : un joueur par place, un personnage à lui, jamais deux fois le même",
     CP.peutPrendrePlace(exp, 1, "H2", "J2", ["H2"]) === "" && /déjà une place/.test(CP.peutPrendrePlace(exp, 1, "H3", "J1", ["H3"])) && /déjà prise/.test(CP.peutPrendrePlace(exp, 0, "H2", "J2", ["H2"]))
     && /ne peux pas jouer/.test(CP.peutPrendrePlace(exp, 1, "H2", "J2", [])) && /part déjà/.test(CP.peutPrendrePlace(exp, 1, "D1", "J2", ["D1"])) && /n'existe pas/.test(CP.peutPrendrePlace(exp, 3, "H2", "J2", ["H2"])));
@@ -133,16 +133,17 @@ await section(async () => {
   verifier("…avec un intendant, on part ; loin du camp, aucune règle (le voyage d'avant)", CP.refusDepartDuCamp({ ...d, Camp: { ...d.Camp, Intendant: "A1" }, Expedition: exp }) === ""
     && CP.refusDepartDuCamp({ ...d, Position_Groupe: { Region: 7, x: 0.9, y: 0.1 } }) === "");
   const dep = CP.departExpedition({ Camp: camp, Expedition: exp }, { caracsDe: (id) => caracs[id], maintenant: 5, dateJeu: "Jour 3" });
-  verifier("le départ : les provisions emportées sont prises sur la réserve (20 → 12)", dep.Camp.Provisions === 12 && dep.Expedition.Provisions === 8 && dep.Expedition.En_Cours && dep.Expedition.Jours === 0);
+  // (v514) L'expédition n'emporte plus rien (corrections_v514).
+  verifier("le départ : rien n'est pris sur la réserve (20)", dep.Camp.Provisions === 20 && !("Provisions" in dep.Expedition) && dep.Expedition.En_Cours && dep.Expedition.Jours === 0);
   verifier("…ceux qui partent quittent leur tâche (un commerce non payé est annulé) ; ceux qui restent la gardent",
     dep.Camp.Membres.H1.Tache === null && dep.Camp.Membres.D1.Tache === null && !dep.Camp.Membres.S1.Commerce && dep.Camp.Membres.A1.Tache === "chasser");
-  verifier("…les membres de l'expédition, son bonus, sa date", dep.Expedition.Membres.join() === "H1,PNJ_THEMES_P1,D1,S1" && dep.Expedition.Economie_Provisions === 1 && dep.Expedition.Bonus.tests.sag === 1 && dep.Expedition.Debut.Date_Jeu === "Jour 3");
+  verifier("…les membres de l'expédition, son bonus, sa date", dep.Expedition.Membres.join() === "H1,PNJ_THEMES_P1,D1,S1" && dep.Expedition.Bonus.tests.dex === 1 && dep.Expedition.Bonus.tests.sag === 1 && dep.Expedition.Debut.Date_Jeu === "Jour 3");
   const campRetour = { ...dep.Camp, Membres: { ...dep.Camp.Membres, A1: { Tache: "commercer", Commerce: { Sens: "achat", Quantite: 4, Paye: true, A_Livrer: 4 } } } };
   const ret = CP.retourExpedition({ Camp: campRetour, Expedition: { ...dep.Expedition, Provisions: 3, Jours: 6 } }, { maintenant: 9, dateJeu: "Jour 9" });
-  verifier("le retour : ce qui reste et les achats du commerce rejoignent la réserve (12 + 3 + 4)", ret.Camp.Provisions === 19 && !ret.Camp.Membres.A1.Commerce.A_Livrer && ret.resume.Livraisons[0].quantite === 4);
+  verifier("le retour : les achats du commerce rejoignent la réserve (20 + 4 ; ce qu'une ancienne expédition portait encore : + 3)", ret.Camp.Provisions === 27 && !ret.Camp.Membres.A1.Commerce.A_Livrer && ret.resume.Livraisons[0].quantite === 4);
   verifier("…l'expédition est gardée dans l'histoire du camp ; la prochaine porte le numéro 2", ret.Camp.Prochaine_Expedition === 2 && ret.Camp.Expeditions_Passees[0].Jours === 6 && ret.Camp.Dernier_Retour.Numero === 1);
   const j = CP.journeeDuCamp({ camp: dep.Camp, infos: {}, partis: dep.Expedition.Membres, expedition: dep.Expedition }, () => 0.99);
-  verifier("la journée en route : le compteur de jours de l'expédition, ses provisions (8 − 3)", j.expedition.Jours === 1 && j.expedition.Provisions === 5, JSON.stringify(j.expedition).slice(0, 120));
+  verifier("la journée en route : le compteur de jours de l'expédition ; elle ne mange rien", j.expedition.Jours === 1 && !("Provisions" in j.expedition), JSON.stringify(j.expedition).slice(0, 120));
 });
 
 // =========================================================================
@@ -220,7 +221,7 @@ await section(async () => {
   verifier("avec un camp : la double page de l'expédition (« Expédition 1 », « Monter l'expédition »)", /Expédition 1/.test(a.titre || "") && a.monter && a.droite === "Ceux qui partent aussi", JSON.stringify(a));
   await geste('[data-gp="monter"]');
   let d = await partie();
-  verifier("« Monter l'expédition » : trois places vides, aucun suiveur, 10 provisions prévues", d.Expedition && d.Expedition.Montee && !d.Expedition.En_Cours && d.Expedition.Emplacements.length === 3 && d.Expedition.Emplacements.every(x => x === null) && d.Expedition.Provisions_Prevues === 10, JSON.stringify(d.Expedition));
+  verifier("« Monter l'expédition » : trois places vides, aucun suiveur, pas de provisions (v514)", d.Expedition && d.Expedition.Montee && !d.Expedition.En_Cours && d.Expedition.Emplacements.length === 3 && d.Expedition.Emplacements.every(x => x === null) && !("Provisions_Prevues" in d.Expedition), JSON.stringify(d.Expedition));
   await relayer(); await p.waitForTimeout(400);
   await geste('[data-gp="place"][data-i="0"]');
   // (v490) Les personnages du camp libres pour tous se prennent comme les siens (des boutons) ; le héros d'un autre joueur (Lyra) n'y est pas.
@@ -246,11 +247,8 @@ await section(async () => {
   const d = await partie();
   const vue = await p.evaluate(() => ({ bonus: [...document.querySelectorAll(".page-expedition-droite .bonus-suiveur")].map(x => x.textContent), plus: !!document.querySelector('[data-gp="ouvrir-suiveurs"]'),
     ligne: [...document.querySelectorAll(".page-expedition-droite .ligne-expedition")].map(x => x.textContent.replace(/\s+/g, " ")).join(" | ") }));
-  verifier("deux suiveurs, leur bonus affiché ; pas de troisième", d.Expedition.Suiveurs.join() === "PNJ_DEX,PNJ_SAG" && vue.bonus.some(t => /provision dépensée/.test(t)) && vue.bonus.some(t => /Sagesse/.test(t)) && !vue.plus, JSON.stringify(vue));
-  verifier("…le bonus du groupe, ce qu'il mange par jour (4 − 1 = 3) et combien de jours il tiendra (10 → 3 jours)", /−1 provision par jour/.test(vue.ligne) && /\+1 aux tests de Sagesse/.test(vue.ligne) && /−3 par jour : de quoi tenir 3 jours/.test(vue.ligne), vue.ligne);
-  await p.evaluate(() => { const i = document.querySelector(".provisions-expedition"); i.value = "12"; i.dispatchEvent(new Event("change", { bubbles: true })); });
-  await p.waitForTimeout(500);
-  verifier("les provisions à emporter (12)", (await partie()).Expedition.Provisions_Prevues === 12);
+  verifier("deux suiveurs, leur bonus affiché ; pas de troisième", d.Expedition.Suiveurs.join() === "PNJ_DEX,PNJ_SAG" && vue.bonus.some(t => /tests de Dextérité/.test(t)) && vue.bonus.some(t => /Sagesse/.test(t)) && !vue.plus, JSON.stringify(vue));
+  verifier("…le bonus du groupe ; plus de provisions à emporter (v514)", /\+1 aux tests de Dextérité/.test(vue.ligne) && /\+1 aux tests de Sagesse/.test(vue.ligne) && !/par jour/.test(vue.ligne) && !(await p.$(".provisions-expedition")), vue.ligne);
 });
 
 titre("5. PARTIR DU CAMP : IL FAUT UNE EXPÉDITION, ET UN INTENDANT");
@@ -270,8 +268,8 @@ await section(async () => {
   await p.evaluate(() => { const d = window.__docs["Systeme_Parties/P1"]; d.Voyage_Groupe = { Id: "V1", Etat: "marche", Jour: 1 }; });
   await relayer(); await p.waitForTimeout(1200);
   const d = await partie();
-  verifier("le voyage part : l'expédition commence (en cours, ses membres, ses provisions prises au camp : 30 → 18)", d.Expedition.En_Cours && d.Expedition.Membres.join() === "H1B,PNJ_THEMES_P1,PNJ_DEX,PNJ_SAG"
-    && d.Expedition.Provisions === 12 && d.Camp.Provisions === 18, JSON.stringify(d.Expedition).slice(0, 220));
+  verifier("le voyage part : l'expédition commence (en cours, ses membres ; rien n'est pris au camp : 30)", d.Expedition.En_Cours && d.Expedition.Membres.join() === "H1B,PNJ_THEMES_P1,PNJ_DEX,PNJ_SAG"
+    && !("Provisions" in d.Expedition) && d.Camp.Provisions === 30, JSON.stringify(d.Expedition).slice(0, 220));
   verifier("…les suiveurs ont quitté leur tâche ; l'intendant reste", d.Camp.Membres.PNJ_DEX.Tache === null && d.Camp.Membres.PNJ_SAG.Tache === null && d.Camp.Intendant === "PNJ_ARA" && d.Camp.Membres.PNJ_ARA.Tache === "cueillir");
   const at = await p.evaluate(() => { const h = window.PERSOS_JOUEURS_PARTIE.find(x => x.idPersonnage === "H1B"); const a = window.atoutRace(h) || {}; const e = window.atoutExpedition(h); return { tests: (a.testsCarac || {}), e }; });
   verifier("le suiveur de Sagesse : +1 aux tests de Sagesse des héros de l'expédition", at.e.testsCarac && at.e.testsCarac.sag === 1 && at.tests.sag >= 1, JSON.stringify(at));
@@ -279,8 +277,8 @@ await section(async () => {
   verifier("pendant l'expédition : plus « au camp », les postes sont figés", bloque.postes && !bloque.auCamp);
   await p.evaluate(async () => { await window.journeeDuCamp({ cle: "V1:2" }); }); await relayer(); await p.waitForTimeout(1300);
   const j = await partie();
-  verifier("un jour de voyage : l'expédition mange ses provisions (12 − 3), son compteur avance ; le camp les siennes (Ara cueille 3, les 3 restés en mangent 3)",
-    j.Expedition.Provisions === 9 && j.Expedition.Jours === 1 && j.Camp.Provisions === 18 && /3 provisions/.test(j.Camp.Journal.slice(-1)[0].Lignes.join(" ")), `${j.Expedition.Provisions} / ${j.Expedition.Jours} / ${j.Camp.Provisions}`);
+  verifier("un jour de voyage : l'expédition ne mange rien, son compteur avance ; le camp les siennes (Ara cueille 3, les 3 restés en mangent 3)",
+    !("Provisions" in j.Expedition) && j.Expedition.Jours === 1 && j.Camp.Provisions === 30 && /3 provisions/.test(j.Camp.Journal.slice(-1)[0].Lignes.join(" ")), `${j.Expedition.Provisions} / ${j.Expedition.Jours} / ${j.Camp.Provisions}`);
   const vue = await p.evaluate(() => (document.querySelector('[data-exp="etat"]') || {}).textContent);
   verifier("…la fiche de l'expédition : en route depuis 1 jour", /En route depuis 1 jour/.test(vue || ""), vue);
 });
@@ -294,7 +292,7 @@ await section(async () => {
   await p.evaluate(() => { const d = window.__docs["Systeme_Parties/P1"]; d.Position_Groupe = { Region: 7, x: 0.51, y: 0.5 }; });
   await relayer(); await p.waitForTimeout(1200);
   const d = await partie(), r = await p.evaluate(() => ({ archives: window.__archives, retours: window.__retours }));
-  verifier("revenu au camp : l'expédition se termine, les places se vident, les provisions qui restent rentrent (+9)", !d.Expedition && d.Camp.Provisions === avant + 9, `${avant} → ${d.Camp.Provisions}`);
+  verifier("revenu au camp : l'expédition se termine, les places se vident ; rien à rendre (v514)", !d.Expedition && d.Camp.Provisions === avant, `${avant} → ${d.Camp.Provisions}`);
   verifier("…la prochaine sera l'expédition 2 ; celle-ci est gardée", d.Camp.Prochaine_Expedition === 2 && d.Camp.Expeditions_Passees.length === 1 && d.Camp.Dernier_Retour.Numero === 1);
   verifier("…son récit est rangé dans le livre comme « Expédition 1 » (une seule fois)", r.archives.length === 1 && r.archives[0].expedition === 1 && r.archives[0].cimetiere === true, JSON.stringify(r.archives));
   verifier("…le retour est annoncé (pour le rapport de l'intendant)", r.retours.length === 1 && r.retours[0].Numero === 1);

@@ -240,14 +240,14 @@ export function pionSurLeCamp(camp, position, rayon = 0.06) {
 const soigneCommeHeros = (i) => !!(i && (i.heros || i.incarne));
 export const modificateur = (v) => Math.floor(((Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : 10) - 10) / 2);
 export const TACHES = {
-    cuisiner: { nom: "Cuisiner", caracs: ["int"], max: 2, aide: "Chaque cuisinier fait manger le camp (1 + m) provisions de moins par jour (jamais moins de 1 en tout) ; repas : +2 de moral par jour à tous." },
-    chasser: { nom: "Chasser", caracs: ["dex"], max: null, aide: "+(3 + m) provisions par jour (1 au moins), selon la jauge ; parfois une peau (3 drachmes) ; un petit risque de blessure." },
-    cueillir: { nom: "Cueillir", caracs: ["int", "force"], max: null, aide: "+(2 + m) provisions par jour (1 au moins), selon la jauge ; sans risque." },
-    soigner: { nom: "Soigner", caracs: ["sag"], max: 1, aide: "Si m vaut 1 ou plus : m blessés guérissent deux fois plus vite." },
-    forger: { nom: "Forger, réparer", caracs: ["force"], max: 1, aide: "Le déplacement du camp coûte (10 % + 5 % × m) de moins (5 % au moins)." },
-    eclaireur: { nom: "Éclaireur", caracs: ["dex"], max: 1, aide: "Chaque jour, une chance (20 % à 40 %) de repérer un lieu intéressant près du camp, à raconter au conseil." },
-    commercer: { nom: "Commercer", caracs: ["cha"], max: null, aide: "Achète (3 drachmes) ou vend (1 drachme) des provisions au village le plus proche, ±10 % par point de m ; une fois, jusqu'au prochain conseil." },
-    entrainer: { nom: "Entraîner", caracs: ["cha", "sag"], max: 2, aide: "+(20 + 10 × m) XP par jour (10 au moins) à une recrue de niveau inférieur." }
+    cuisiner: { nom: "Cuisiner", caracs: ["int"], max: 2, resume: "fait manger moins le camp et remonte le moral par ses repas", aide: "Chaque cuisinier fait manger le camp (1 + m) provisions de moins par jour (jamais moins de 1 en tout) ; repas : +2 de moral par jour à tous." },
+    chasser: { nom: "Chasser", caracs: ["dex"], max: null, resume: "rapporte des provisions et parfois des peaux, au risque d'une blessure", aide: "+(3 + m) provisions par jour (1 au moins), selon la jauge ; parfois une peau (3 drachmes) ; un petit risque de blessure." },
+    cueillir: { nom: "Cueillir", caracs: ["int", "force"], max: null, resume: "rapporte des provisions, sans risque", aide: "+(2 + m) provisions par jour (1 au moins), selon la jauge ; sans risque." },
+    soigner: { nom: "Soigner", caracs: ["sag"], max: 1, resume: "fait guérir les blessés plus vite", aide: "Si m vaut 1 ou plus : m blessés guérissent deux fois plus vite." },
+    forger: { nom: "Forger, réparer", caracs: ["force"], max: 1, resume: "rend le déplacement du camp moins coûteux", aide: "Le déplacement du camp coûte (10 % + 5 % × m) de moins (5 % au moins)." },
+    eclaireur: { nom: "Éclaireur", caracs: ["dex"], max: 1, resume: "repère parfois un lieu intéressant près du camp", aide: "Chaque jour, une chance (20 % à 40 %) de repérer un lieu intéressant près du camp, à raconter au conseil." },
+    commercer: { nom: "Commercer", caracs: ["cha"], max: null, resume: "achète ou vend des provisions au village le plus proche", aide: "Achète (3 drachmes) ou vend (1 drachme) des provisions au village le plus proche, ±10 % par point de m ; une fois, jusqu'au prochain conseil." },
+    entrainer: { nom: "Entraîner", caracs: ["cha", "sag"], max: 2, resume: "fait gagner de l'XP chaque jour à une recrue de niveau inférieur", aide: "+(20 + 10 × m) XP par jour (10 au moins) à une recrue de niveau inférieur." }
 };
 export const PLURIEL_TACHES = { cuisiner: "cuisiniers", soigner: "soigneur", forger: "forgeron", eclaireur: "éclaireur", entrainer: "entraîneurs" };
 export const mDeTache = (tache, caracs) => {
@@ -410,7 +410,7 @@ export function journeeDuCamp(e, alea = Math.random) {
     const partis = (e.partis || []).slice();
     const exp = copie(e.expedition) || null;
     const journal = [], deltas = {}, xp = [], soinsHeros = {}, soinsHorsCamp = {}, departs = [];
-    const ev = { production: 0, peaux: 0, blessures: [], lieuRepere: false, conseilExtraordinaire: false, arret: false, expeditionAffamee: false, commerce: [], affames: [] };
+    const ev = { production: 0, peaux: 0, blessures: [], lieuRepere: false, conseilExtraordinaire: false, arret: false, commerce: [], affames: [] };
     const nom = (id) => (infos[id] && infos[id].nom) || (membres[id] && membres[id].Nom) || id;
     const liste = (ids) => ids.map(nom).join(", ");
     const de = (n) => 1 + Math.floor(alea() * n);
@@ -479,19 +479,8 @@ export function journeeDuCamp(e, alea = Math.random) {
             if (r.affames.length) journal.push(`Il n'y a pas assez à manger au camp : ${liste(r.affames)} ${r.affames.length > 1 ? "ont" : "a"} faim.`);
         }
     }
-    if (exp && partis.length) {
-        exp.Jours = (Number(exp.Jours) || 0) + 1;
-        const besoin = Math.max(0, partis.length - Math.max(0, Number(exp.Economie_Provisions) || 0));
-        const avant = Math.max(0, Number(exp.Provisions) || 0);
-        if (avant >= besoin) exp.Provisions = avant - besoin;
-        else {
-            exp.Provisions = 0;
-            const r = distribuer(partis, partis.length - (besoin - avant), (id) => rangProvisions(id, membres[id], principaux), alea);
-            r.affames.forEach(id => affames.add(id));
-            ev.expeditionAffamee = true;
-            journal.push(`L'expédition n'a plus assez de vivres${r.affames.length ? ` : ${liste(r.affames)} ${r.affames.length > 1 ? "ont" : "a"} faim` : ""}.`);
-        }
-    }
+    // (v514) Nico : « une expédition ne prend plus de ressources et n'en consomme plus. Juste le camp. »
+    if (exp && partis.length) exp.Jours = (Number(exp.Jours) || 0) + 1;
     ev.affames = [...affames];
 
     // 3. L'USURE DE LA JAUGE : −1 pour le camp, −1 par chasseur ou cueilleur.
@@ -622,26 +611,26 @@ export function journeeDuCamp(e, alea = Math.random) {
 export const PLACES_EXPEDITION = 3, SUIVEURS_MAX = 2;
 export const NOMS_CARACS = { force: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", sag: "Sagesse", cha: "Charisme" };
 const ORDRE_CARACS = ["force", "dex", "con", "int", "sag", "cha"];
-// « Le bonus dépend de sa caractéristique la plus haute : Force +1 équipement porté ; Dextérité −1 provision
-// dépensée par jour par le groupe ; Constitution, Intelligence, Sagesse ou Charisme : +1 aux tests du groupe dans
-// cette caractéristique. » À égalité, l'ordre Force, Dextérité, Constitution, Intelligence, Sagesse, Charisme.
+// « Le bonus dépend de sa caractéristique la plus haute : Force +1 équipement porté ; Constitution, Intelligence,
+// Sagesse ou Charisme : +1 aux tests du groupe dans cette caractéristique. » À égalité, l'ordre Force, Dextérité,
+// Constitution, Intelligence, Sagesse, Charisme. (v514) L'expédition ne mange plus : la Dextérité, qui faisait
+// économiser une provision par jour, donne comme les autres +1 aux tests de Dextérité du groupe.
 export function bonusSuiveur(caracs) {
     let meilleure = "force", v = -Infinity;
     ORDRE_CARACS.forEach(c => { const x = Number((caracs || {})[c]); const val = Number.isFinite(x) && (caracs || {})[c] !== null && (caracs || {})[c] !== "" ? x : 10; if (val > v) { v = val; meilleure = c; } });
-    const texte = meilleure === "force" ? "+1 équipement porté" : meilleure === "dex" ? "−1 provision dépensée par jour par le groupe" : `+1 aux tests de ${NOMS_CARACS[meilleure]} du groupe`;
+    const texte = meilleure === "force" ? "+1 équipement porté" : `+1 aux tests de ${NOMS_CARACS[meilleure]} du groupe`;
     return { carac: meilleure, texte };
 }
 export function bonusExpedition(suiveurs, caracsDe) {
-    const b = { economie: 0, equipement: 0, tests: {} };
+    const b = { equipement: 0, tests: {} };
     (suiveurs || []).forEach(id => {
         const c = bonusSuiveur(caracsDe ? caracsDe(id) : {}).carac;
-        if (c === "dex") b.economie++;
-        else if (c === "force") b.equipement++;
+        if (c === "force") b.equipement++;
         else b.tests[c] = (b.tests[c] || 0) + 1;
     });
     return b;
 }
-export const expeditionVide = (numero, provisions = 0) => ({ Numero: Math.max(1, Number(numero) || 1), Montee: true, En_Cours: false, Emplacements: [null, null, null], Suiveurs: [], Provisions_Prevues: Math.max(0, Math.floor(Number(provisions) || 0)) });
+export const expeditionVide = (numero) => ({ Numero: Math.max(1, Number(numero) || 1), Montee: true, En_Cours: false, Emplacements: [null, null, null], Suiveurs: [] });
 export const idThemesDuCamp = (camp) => Object.keys((camp && camp.Membres) || {}).find(id => estThemes(id, camp.Membres[id])) || null;
 // Ceux qui partent : les personnages des emplacements, Thémès (toujours), les suiveurs.
 export function membresExpedition(exp, camp) {
@@ -665,8 +654,6 @@ export function sansRolePourExpedition(camp, id) {
 // (v500) Ceux de l'expédition, montée ou partie : la gestion les montre « En Expédition ».
 export const enExpedition = (exp, camp) => (exp && (exp.Montee || exp.En_Cours) ? (exp.En_Cours ? (exp.Membres || []) : membresExpedition(exp, camp)) : [])
     .filter(id => !estThemes(id, ((camp || {}).Membres || {})[id]));
-// Ce que l'expédition mange par jour : 1 par membre, moins 1 par suiveur de Dextérité.
-export const consommationExpedition = (exp, camp, caracsDe) => Math.max(0, membresExpedition(exp, camp).length - bonusExpedition((exp || {}).Suiveurs, caracsDe).economie);
 
 // Prendre une place. `jouables` : les personnages que ce joueur peut jouer (les siens).
 export function peutPrendrePlace(exp, i, perso, joueur, jouables) {
@@ -700,20 +687,18 @@ export function refusDepartDuCamp(d, rayon = 0.06) {
     const exp = d.Expedition;
     if (exp && exp.En_Cours) return "";
     if (!pionSurLeCamp(d.Camp, d.Position_Groupe, rayon)) return "";
-    if (!exp || !exp.Montee) return "Montez d'abord l'expédition (page Expédition) : qui part, les suiveurs, les provisions.";
+    if (!exp || !exp.Montee) return "Montez d'abord l'expédition (page Expédition) : qui part, les suiveurs, l'intendant.";
     if (!(exp.Emplacements || []).some(Boolean)) return "Personne n'a encore pris place dans l'expédition.";
-    if (intendantManquant(d.Camp, membresExpedition(exp, d.Camp))) return "Il faut nommer un intendant au camp avant de partir (Gestion du camp).";
+    if (intendantManquant(d.Camp, membresExpedition(exp, d.Camp))) return "Il faut nommer un intendant au camp avant de partir (page Expédition).";
     return "";
 }
-// LE DÉPART : « dès que le groupe quitte la case du camp ». Les provisions sont prises sur la réserve ; ceux qui
-// partent quittent leur tâche. Rend { Camp, Expedition } ou null.
+// LE DÉPART : « dès que le groupe quitte la case du camp ». Ceux qui partent quittent leur tâche ; (v514) l'expédition
+// n'emporte plus de provisions. L'état du camp au départ est noté, pour le rapport du camp. Rend { Camp, Expedition } ou null.
 export function departExpedition(d, o = {}) {
     const exp = d && d.Expedition, camp = d && d.Camp;
     if (!exp || !exp.Montee || exp.En_Cours || !camp || !(exp.Emplacements || []).some(Boolean)) return null;
     const c2 = JSON.parse(JSON.stringify(camp));
     const membres = membresExpedition(exp, c2);
-    const prov = Math.min(Math.max(0, Math.floor(Number(exp.Provisions_Prevues) || 0)), Math.max(0, Number(c2.Provisions) || 0));
-    c2.Provisions = (Number(c2.Provisions) || 0) - prov;
     membres.forEach(id => {
         const mb = (c2.Membres || {})[id];
         if (!mb) return;
@@ -722,7 +707,7 @@ export function departExpedition(d, o = {}) {
     });
     if (c2.Intendant && membres.includes(c2.Intendant)) c2.Intendant = null;
     const b = bonusExpedition(exp.Suiveurs, o.caracsDe);
-    const e2 = { ...JSON.parse(JSON.stringify(exp)), En_Cours: true, Membres: membres, Provisions: prov, Economie_Provisions: b.economie, Bonus: b,
+    const e2 = { ...JSON.parse(JSON.stringify(exp)), En_Cours: true, Membres: membres, Bonus: b, Camp_Au_Depart: { Provisions: Number(c2.Provisions) || 0, Caisse: Number(c2.Caisse) || 0 },
                  Debut: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" }, Jours: 0 };
     return { Camp: c2, Expedition: e2 };
 }
@@ -740,12 +725,34 @@ export function retourExpedition(d, o = {}) {
         const c = c2.Membres[id].Commerce;
         if (c && c.A_Livrer) { c2.Provisions += Number(c.A_Livrer) || 0; livrees.push({ id, quantite: Number(c.A_Livrer) || 0 }); delete c.A_Livrer; }
     });
-    const resume = { Numero: Number(exp.Numero) || 1, Jours: Number(exp.Jours) || 0, Membres: (exp.Membres || []).slice(), Provisions_Rendues: rendues, Livraisons: livrees,
-                     Debut: exp.Debut || null, Retour: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" } };
+    // (v514) Le rapport du camp : l'état du camp au départ et au retour, et ce qui s'est passé au camp pendant l'absence
+    // (les lignes de son journal, jour par jour).
+    const jours = Number(exp.Jours) || 0;
+    const faits = !jours ? [] : [...new Set((Array.isArray(c2.Journal) ? c2.Journal : []).slice(-jours).flatMap(j => j.Lignes || []))]
+        .filter(l => !/^Une journée (calme|ordinaire) au camp\.$/.test(l)).slice(-12);
+    const resume = { Numero: Number(exp.Numero) || 1, Jours: jours, Membres: (exp.Membres || []).slice(), Provisions_Rendues: rendues, Livraisons: livrees,
+                     Debut: exp.Debut || null, Retour: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" },
+                     Avant: exp.Camp_Au_Depart || null, Apres: { Provisions: Number(c2.Provisions) || 0, Caisse: Number(c2.Caisse) || 0 }, Faits: faits };
     c2.Expeditions_Passees = (Array.isArray(c2.Expeditions_Passees) ? c2.Expeditions_Passees : []).concat([resume]).slice(-50);
     c2.Prochaine_Expedition = Math.max(Number(c2.Prochaine_Expedition) || 1, resume.Numero + 1);
     c2.Dernier_Retour = resume;
     return { Camp: c2, resume };
+}
+
+// (v514) Nico : « Les derniers jours » devient « Rapport du camp » : un résumé factuel de la dernière expédition
+// (provisions gagnées, perdues…), avec la date en haut. Rend { date, lignes } ou null.
+export function rapportDuCamp(r) {
+    if (!r) return null;
+    const ecart = (a, b, mot) => { const d = b - a; return `${mot} : ${a} → ${b} (${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)})`; };
+    const lignes = [`Expédition ${Number(r.Numero) || 1} : ${Number(r.Jours) || 0} jour${(Number(r.Jours) || 0) > 1 ? "s" : ""} hors du camp${(r.Membres || []).length ? `, ${(r.Membres || []).length} partis` : ""}.`];
+    if (r.Avant && r.Apres) {
+        lignes.push(ecart(Number(r.Avant.Provisions) || 0, Number(r.Apres.Provisions) || 0, "Provisions du camp"));
+        lignes.push(ecart(Number(r.Avant.Caisse) || 0, Number(r.Apres.Caisse) || 0, "Drachmes du camp"));
+    }
+    const livre = (r.Livraisons || []).reduce((t, l) => t + (Number(l.quantite) || 0), 0);
+    if (livre) lignes.push(`Le commerce a livré ${livre} provision${livre > 1 ? "s" : ""} au retour.`);
+    (r.Faits || []).forEach(f => lignes.push(f));
+    return { date: (r.Retour && r.Retour.Date_Jeu) || "", lignes };
 }
 
 // =========================================================================
@@ -1357,6 +1364,8 @@ export function combattantsArene(arene, persos) {
 // (v494) LA CARAC DÉTERMINANTE D'UNE TÂCHE (la Gestion du camp l'écrit à la place du modificateur).
 export const NOMS_CARACS_CAMP = { force: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", sag: "Sagesse", cha: "Charisme" };
 export const caracsDeTache = (t) => ((TACHES[t] || {}).caracs || []).map(c => NOMS_CARACS_CAMP[c] || c).join(" ou ");
+// (v514) Nico : « dans la liste des rôles, après la carac courte, un résumé de ce que fait le rôle ».
+export const detailDeTache = (t) => [caracsDeTache(t), (TACHES[t] || {}).resume || ""].filter(Boolean).join(" — ");
 
 // (v495) THÉMÈS N'EST JAMAIS UN PERSONNAGE JOUÉ (« il ne se bat jamais ; il part automatiquement en expédition ») : ni sa
 // fiche de PNJ, ni une fiche d'aventurier créée à son nom.

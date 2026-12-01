@@ -126,3 +126,11 @@
 .retablissement-gestion b { text-align: right; }
 .barre-retablissement-gestion { height: calc(var(--u) * 1.1); background: rgba(163, 32, 26, 0.18); border-radius: 9px; overflow: hidden; }
 .barre-retablissement-gestion i { display: block; height: 100%; background: linear-gradient(90deg, #a3201a, #c8763a 60%, #5e7f59); border-radius: 9px; }
+
+/* v514 — Nico : la box des drachmes séparée (le camp au-dessus, le joueur en dessous) ; l'intendant en rouge, en gras ;
+   les cases à choisir d'un crème plus foncé ; le nom de mes personnages en rouge. */
+.case-drachmes-gestion .separation-drachmes { display: block; width: 70%; height: 0; margin: calc(var(--u) * 0.8) 0; border-top: 1px solid rgba(90, 60, 30, 0.4); }
+.badge-intendant.est-intendant { color: #8a1a10; font-weight: 700; background: rgba(138, 26, 16, 0.1); border-color: rgba(138, 26, 16, 0.45); }
+.bouton-choix-gestion, .select-gestion { background: #e6d2a8 !important; }
+.liste-choix-gestion { background: #e9d7b0; }
+.nom-gestion.mien { color: #8a1a10; }

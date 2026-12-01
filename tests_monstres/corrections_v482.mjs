@@ -145,13 +145,12 @@ await section(async () => {
   verifier("au hasard à l'intérieur d'un même rang", ordre.size > 1, [...ordre].join(" | "));
 });
 
-titre("3. L'EXPÉDITION MANGE SUR SES PROPRES PROVISIONS");
+titre("3. L'EXPÉDITION NE MANGE PLUS (v514)");
 await section(async () => {
+  // (v514) Nico : « une expédition ne prend plus de ressources et n'en consomme plus. Juste le camp » (corrections_v514).
   const membres = { PNJ_THEMES_P1: { Narrateur: true, Moral: 60 }, H1: { Type: "heros", Moral: 60 }, H2: { Type: "heros", Moral: 60 }, P1: { Moral: 60 } };
-  const r = CP.journeeDuCamp({ camp: campDe(membres, { Provisions: 10 }), infos: {}, partis: ["PNJ_THEMES_P1", "H1", "H2"], expedition: { Provisions: 5, Economie_Provisions: 1 } }, calme);
-  verifier("le camp nourrit ceux qui restent (1), l'expédition ses membres (3, moins 1 grâce au suiveur de Dextérité)", r.camp.Provisions === 9 && r.expedition.Provisions === 3, `${r.camp.Provisions} / ${r.expedition.Provisions}`);
-  const vide = CP.journeeDuCamp({ camp: campDe(membres, { Provisions: 10 }), infos: {}, partis: ["PNJ_THEMES_P1", "H1", "H2"], expedition: { Provisions: 1 }, principaux: ["H1", "H2"] }, calme);
-  verifier("…plus de vivres en route : ceux qui ne mangent pas ont faim (Thémès en dernier)", vide.evenements.expeditionAffamee && vide.evenements.affames.length === 2 && !vide.evenements.affames.includes("PNJ_THEMES_P1") && vide.expedition.Provisions === 0);
+  const r = CP.journeeDuCamp({ camp: campDe(membres, { Provisions: 10 }), infos: {}, partis: ["PNJ_THEMES_P1", "H1", "H2"], expedition: { Jours: 0 }, principaux: ["H1", "H2"] }, calme);
+  verifier("le camp nourrit ceux qui restent (1) ; l'expédition ne mange rien, personne n'y a faim", r.camp.Provisions === 9 && r.expedition.Jours === 1 && !r.evenements.affames.length, `${r.camp.Provisions} / ${JSON.stringify(r.expedition)}`);
 });
 
 titre("4. LA SOLDE DES MERCENAIRES, LE MORAL À ZÉRO");

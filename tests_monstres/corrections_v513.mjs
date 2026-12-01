@@ -253,9 +253,11 @@ await section(async () => {
   const n = (f) => Number((h.match(new RegExp(f.replace(/\./g, "\\.") + "\\?v=(\\d+)")) || [])[1] || 0);
   verifier("index.html : camp_scene 25, camp_feuilles 2, camp_scene.css 6, grimoire_combats 4, objets 29, missions_guilde 15, tache_en_cours 18",
     n("camp_scene.js") >= 25 && n("camp_feuilles.js") >= 2 && n("camp_scene.css") >= 6 && n("grimoire_combats.js") >= 4 && n("objets.js") >= 29 && n("missions_guilde.js") >= 15 && n("tache_en_cours.js") >= 18);
-  verifier("camp_pur.js : la même version (26) chez tous ses importeurs", [...lire("camp.js").matchAll(/camp_pur\.js\?v=(\d+)/g)].every(m => m[1] === "26")
-    && ["camp_avatars.js", "camp_scene.js", "conseil.js", "deplacement_camp.js", "expedition.js", "recrutement.js", "retour_camp.js", "tache_en_cours.js"].every(f => /camp_pur\.js\?v=26"/.test(lire(f))));
-  verifier("version 513", /"version": 513/.test(lire("version.json")) && /VERSION_IVALIS = 513/.test(lire("trace_combat.js")));
+  // (v514) camp_pur.js et la version ont avancé depuis (corrections_v514) : au moins ceux-ci, la même partout.
+  const vCp = (f) => Number((lire(f).match(/camp_pur\.js\?v=(\d+)"/) || [])[1] || 0);
+  const fichiersCp = ["camp.js", "camp_avatars.js", "camp_scene.js", "conseil.js", "deplacement_camp.js", "expedition.js", "recrutement.js", "retour_camp.js", "tache_en_cours.js"];
+  verifier("camp_pur.js : la même version (26 au moins) chez tous ses importeurs", vCp("camp.js") >= 26 && fichiersCp.every(f => vCp(f) === vCp("camp.js")));
+  verifier("version 513 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 513 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 513);
 });
 
 await b.close(); serveur.close();

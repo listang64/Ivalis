@@ -256,15 +256,17 @@ await section(async () => {
   verifier("la caisse du groupe (40 drachmes), les provisions (28), la jauge (90, rendement 100 %)", g.caisse === "40" && g.provisions === "28" && g.jauge === "90" && g.rendement === "100 %", JSON.stringify(g));
   verifier("le bilan du jour sans tâche : 5 au camp, 5 provisions mangées, rien de produit (−5)", g.production === "±0" && g.consommation === "−5" && g.net === "−5", JSON.stringify(g));
   const avis = await p.evaluate(() => [...document.querySelectorAll(".page-gestion-gauche .avis-gestion")].map(x => x.textContent).join(" | "));
-  verifier("…les provisions dureront 5 jours ; il faut un intendant", /dureront 5 jours/.test(avis) && /intendant/.test(avis), avis);
+  // (v514) L'intendant se choisit dans la page de l'expédition (corrections_v514) : plus d'avis ici.
+  verifier("…les provisions dureront 5 jours", /dureront 5 jours/.test(avis), avis);
 });
 
 titre("6. LES MEMBRES ET LEURS TÂCHES");
 await section(async () => {
   const l = await p.evaluate(() => [...document.querySelectorAll(".membre-gestion")].map(m => ({ id: m.dataset.membre, select: !!m.querySelector('[data-gc="ouvrir-choix"]'), fixe: (m.querySelector(".tache-fixe") || {}).textContent || "",
     moral: (m.querySelector(".moral-gestion b") || {}).textContent })));
-  verifier("tous les membres : Thémès d'abord (« part avec chaque expédition »), puis les héros, puis les PNJ", l.map(x => x.id).join() === "PNJ_THEMES_P1,H2,H1,PNJ_ARA,PNJ_BORS"
-    && /chaque expédition/.test(l[0].fixe) && l.slice(1).every(x => x.select), JSON.stringify(l));
+  // (v514) Classés par tâche, le repos en bas (alphabétique), le narrateur tout en bas (corrections_v514).
+  verifier("tous les membres : au repos (alphabétique), le narrateur tout en bas (« part avec chaque expédition »)", l.map(x => x.id).join() === "PNJ_ARA,PNJ_BORS,H2,H1,PNJ_THEMES_P1"
+    && /chaque expédition/.test(l[4].fixe) && l.slice(0, 4).every(x => x.select), JSON.stringify(l));
   verifier("…le moral de chacun", l.find(x => x.id === "PNJ_BORS").moral === "85" && l.find(x => x.id === "H1").moral === "60");
   await choisir("PNJ_BORS", "chasser"); await choisir("PNJ_ARA", "cueillir"); await choisir("H1", "cuisiner");
   const c = await camp(), g = await lireG();
@@ -305,11 +307,11 @@ await section(async () => {
 
 titre("8. L'INTENDANT");
 await section(async () => {
-  const options = await p.evaluate(async () => { window.GESTION_CAMP.agir(document.querySelector('.page-gestion [data-gc="ouvrir-choix"][data-quoi="intendant"]')); await new Promise(r => setTimeout(r, 50));
-    const v = [...document.querySelectorAll(".page-gestion-gauche .liste-choix-gestion [data-valeur]")].map(o => o.dataset.valeur).filter(Boolean);
-    window.GESTION_CAMP.agir(document.querySelector('.page-gestion [data-gc="ouvrir-choix"][data-quoi="intendant"]')); return v; });
-  verifier("au choix : tous les membres sauf Thémès", options.sort().join() === "H1,H2,PNJ_ARA,PNJ_BORS", options.join());
-  await choisir("", "PNJ_ARA", "intendant");
+  // (v514) Plus dans la gestion : dans la page de l'expédition (corrections_v514). La règle, elle, reste.
+  const { options, dansGestion } = await p.evaluate(() => { const c = window.CAMP.lire();
+    return { options: Object.keys(c.Membres).filter(id => !window.CAMP.regles.peutEtreIntendant(c, id, [])), dansGestion: !!document.querySelector('.page-gestion [data-quoi="intendant"]') }; });
+  verifier("au choix : tous les membres sauf Thémès ; plus de choix dans la gestion", options.sort().join() === "H1,H2,PNJ_ARA,PNJ_BORS" && !dansGestion, options.join());
+  await p.evaluate(() => window.CAMP.nommerIntendant("PNJ_ARA")); await p.waitForTimeout(400);
   const c = await camp(), avis = await p.evaluate(() => [...document.querySelectorAll(".page-gestion-gauche .avis-gestion")].map(x => x.textContent).join(" | "));
   verifier("nommé : il garde sa tâche ; plus d'avis « il faut un intendant »", c.Intendant === "PNJ_ARA" && c.Membres.PNJ_ARA.Tache === "cueillir" && !/intendant/.test(avis), avis);
 });

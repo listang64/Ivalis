@@ -11,9 +11,8 @@
 //      donnent leur bonus à tout le groupe).
 //    · « L'expédition commence dès que le groupe quitte la case du camp ; elle
 //      se termine dès qu'il y revient » : la veille ci-dessous, une seule fois
-//      par une transaction. Au départ, les provisions emportées sont prises sur
-//      la réserve ; au retour, ce qui reste et les achats du commerce y
-//      rentrent, les emplacements se vident, et le récit est rangé dans le
+//      par une transaction. (v514) L'expédition n'emporte ni ne mange de
+//      provisions ; au retour, les achats du commerce rentrent au camp, les emplacements se vident, et le récit est rangé dans le
 //      livre sous la forme « Expédition N ».
 //    · « Mode arène (test) : avant chaque combat, choisir le personnage de chaque
 //      joueur, indépendamment du personnage actif de l'histoire » (Arene_Choix).
@@ -21,7 +20,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, runTransaction, updateDoc, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=26";
+import * as CP from "./camp_pur.js?v=27";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -93,7 +92,7 @@ export async function incarner(id) {
 export const monter = () => modifier((d) => {
     if (!d.Camp) return { refus: "Le clan n'a pas de camp." };
     if (d.Expedition && (d.Expedition.Montee || d.Expedition.En_Cours)) return { refus: "Une expédition est déjà montée." };
-    return { maj: { Expedition: CP.expeditionVide(d.Camp.Prochaine_Expedition, Math.min(Number(d.Camp.Provisions) || 0, 10)) } };
+    return { maj: { Expedition: CP.expeditionVide(d.Camp.Prochaine_Expedition) } };
 });
 export const annuler = () => modifier((d) => {
     if (!d.Expedition) return { refus: "Aucune expédition n'est montée." };
@@ -168,12 +167,6 @@ export const laisser = (id) => modifier((d) => {
     if (!e || e.En_Cours) return { refus: e ? "L'expédition est déjà partie." : "Aucune expédition n'est montée." };
     return { maj: { "Expedition.Suiveurs": (e.Suiveurs || []).filter(x => x !== id) } };
 });
-export const reglerProvisions = (n) => modifier((d) => {
-    const e = d.Expedition;
-    if (!e || e.En_Cours) return { refus: e ? "L'expédition est déjà partie." : "Aucune expédition n'est montée." };
-    const max = Math.max(0, Number((d.Camp || {}).Provisions) || 0);
-    return { maj: { "Expedition.Provisions_Prevues": Math.max(0, Math.min(max, Math.floor(Number(n) || 0))) } };
-});
 // Partir du camp sans expédition montée : refusé (voyage_groupe.js, proposerVoyageGroupe).
 export function refusDepart() {
     const c = camp();
@@ -221,7 +214,7 @@ async function partir() {
             tx.update(refPartie(), { Camp: m.Camp, Expedition: m.Expedition });
             return m.Expedition;
         });
-        if (r) console.log(`🧭 [Expédition] L'expédition ${r.Numero} quitte le camp : ${r.Membres.length} membres, ${r.Provisions} provisions.`);
+        if (r) console.log(`🧭 [Expédition] L'expédition ${r.Numero} quitte le camp : ${r.Membres.length} membres.`);
         return r ? { depart: r } : null;
     } catch (e) { console.error("[Expédition] Le départ :", e); return null; }
     finally { occupe = false; }
@@ -341,5 +334,5 @@ export async function choisirPourArene(perso, coche = true) {
     });
 }
 
-window.EXPEDITION = { herosDesAbsents, prendrePlaceAbsent, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, jouablesExpedition, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, reglerProvisions, refusDepart, veiller,
+window.EXPEDITION = { herosDesAbsents, prendrePlaceAbsent, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, jouablesExpedition, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
                       choixArene, areneActive, choisirPourArene, regles: CP };

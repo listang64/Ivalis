@@ -219,17 +219,17 @@ await section(async () => {
     window.GESTION_CAMP.agir(opt("chasser")); await new Promise(r => setTimeout(r, 400));
     r.tache = window.__docs["Systeme_Parties/P1"].Camp.Membres.PNJ_BORS.Tache;
     r.ferme = !document.querySelector('.membre-gestion[data-membre="PNJ_BORS"] .liste-choix-gestion');
-    window.GESTION_CAMP.agir(document.querySelector('.page-gestion-gauche [data-gc="ouvrir-choix"][data-quoi="intendant"]')); await new Promise(r => setTimeout(r, 200));
-    const ui = document.querySelector('.page-gestion-gauche .liste-choix-gestion');
-    r.fondIntendant = ui ? getComputedStyle(ui).backgroundColor : "";
-    window.GESTION_CAMP.agir(ui.querySelector('[data-valeur="PNJ_ARA"]')); await new Promise(r => setTimeout(r, 400));
+    // (v514) L'intendant se choisit dans la page de l'expédition (corrections_v514).
+    r.fondIntendant = document.querySelector('.page-gestion-gauche [data-quoi="intendant"]') ? "encore là" : "";
+    await window.CAMP.nommerIntendant("PNJ_ARA"); await new Promise(r => setTimeout(r, 400));
     r.intendant = window.__docs["Systeme_Parties/P1"].Camp.Intendant;
     return r;
   });
-  verifier("la liste des rôles : fond beige clair", l.fond === "rgb(244, 233, 210)", l.fond);
+  // (v514) Nico : « les cases sélectionnables d'un crème plus foncé » (corrections_v514).
+  verifier("la liste des rôles : fond crème", l.fond === "rgb(233, 215, 176)", l.fond);
   verifier("…des + verts selon sa carac (Bors, Dex 14 : chasser ++), des − s'il n'est pas bon (Sag 6 : soigner −−)", l.chasser === "++" && l.soigner === "−−" && l.plusVert === "rgb(47, 122, 42)", JSON.stringify(l));
   verifier("…choisir un rôle le donne, la liste se referme", l.tache === "chasser" && l.ferme);
-  verifier("l'intendant : la même liste beige", l.fondIntendant === "rgb(244, 233, 210)" && l.intendant === "PNJ_ARA", JSON.stringify(l));
+  verifier("l'intendant : plus dans la gestion (dans l'expédition)", l.fondIntendant === "" && l.intendant === "PNJ_ARA", JSON.stringify(l));
   // En expédition : son rôle perdu, l'encart noirci, « En Expédition », en fin de liste.
   const e = await p.evaluate(async () => {
     const d = window.__docs["Systeme_Parties/P1"];
@@ -240,10 +240,11 @@ await section(async () => {
     window.GESTION_CAMP.maj(); await new Promise(r => setTimeout(r, 200));
     const li = document.querySelector('.membre-gestion[data-membre="PNJ_BORS"]'), tous = [...document.querySelectorAll(".membre-gestion")];
     return { refus, tache: window.__docs["Systeme_Parties/P1"].Camp.Membres.PNJ_BORS.Tache, parti: li.classList.contains("parti"), tampon: (li.querySelector(".tampon-expedition") || {}).textContent || "",
-             dernier: tous[tous.length - 1].dataset.membre, choix: !!li.querySelector('[data-gc="ouvrir-choix"]'), filtre: getComputedStyle(li.querySelector(".corps-membre-gestion")).filter, parler: !!li.querySelector('[data-gc="parler"]') };
+             dernier: tous[tous.length - 1].dataset.membre, avantDernier: tous[tous.length - 2].dataset.membre, choix: !!li.querySelector('[data-gc="ouvrir-choix"]'), filtre: getComputedStyle(li.querySelector(".corps-membre-gestion")).filter, parler: !!li.querySelector('[data-gc="parler"]') };
   });
   verifier("emmené en expédition : il perd son rôle au camp", e.refus === "" && e.tache === null, JSON.stringify(e));
-  verifier("…son encart noirci, « En Expédition » en gros, en fin de liste, plus de rôle à choisir", e.parti && e.tampon === "En Expédition" && e.dernier === "PNJ_BORS" && !e.choix && /brightness/.test(e.filtre) && !e.parler, JSON.stringify(e));
+  // (v514) Le narrateur tout en bas, ceux de l'expédition juste avant (corrections_v514).
+  verifier("…son encart noirci, « En Expédition » en gros, en fin de liste (avant le narrateur), plus de rôle à choisir", e.parti && e.tampon === "En Expédition" && e.avantDernier === "PNJ_BORS" && e.dernier === "PNJ_THEMES_P1" && !e.choix && /brightness/.test(e.filtre) && !e.parler, JSON.stringify(e));
   // Les avatars plus gros, centrés ; parler en privé ; le − rouge DEV.
   const m = await p.evaluate(async () => {
     const li = [...document.querySelectorAll('.membre-gestion[data-membre="PNJ_ARA"]')].find(x => x.getBoundingClientRect().width > 0), por = li.querySelector(".portrait-gestion"), u = parseFloat(getComputedStyle(li).getPropertyValue("--u")) || 0;
