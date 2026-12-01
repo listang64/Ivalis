@@ -229,7 +229,7 @@ await section(async () => {
   const n = (f) => Number((h.match(new RegExp(f.replace(/\./g, "\\.") + "\\?v=(\\d+)")) || [])[1] || 0);
   verifier("index.html : expedition 23, grimoire_gestion, grimoire_groupe", n("expedition.js") >= 23 && n("grimoire_gestion.js") > 0 && n("grimoire_groupe.js") > 0);
   verifier("camp_pur.js : la même version (27) chez tous ses importeurs", ["camp.js", "camp_avatars.js", "camp_scene.js", "conseil.js", "deplacement_camp.js", "expedition.js", "recrutement.js", "retour_camp.js", "tache_en_cours.js"].every(f => /camp_pur\.js\?v=27"/.test(lire(f))));
-  verifier("version 514", /"version": 514/.test(lire("version.json")) && /VERSION_IVALIS = 514/.test(lire("trace_combat.js")));
+  verifier("version 514 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 514 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 514);
 });
 
 await b.close(); serveur.close();

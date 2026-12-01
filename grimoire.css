@@ -157,21 +157,14 @@
 .fleuron circle { fill: #4a2e1b; }
 
 /* Page de droite : le journal, bordé à la plume. */
-.bordure-plume, .cadre-main { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.bordure-plume path { fill: none; stroke: #120b06; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.bordure-plume .trait-1 { stroke-width: calc(var(--u) * 0.55); opacity: 0.9; }
-.bordure-plume .trait-2 { stroke-width: calc(var(--u) * 0.25); opacity: 0.55; }
-.bordure-plume .trait-coin { stroke-width: calc(var(--u) * 0.3); opacity: 0.7; }
+.cadre-main { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 /* (v416) Nico : « "Quitter le jeu" chevauche la bordure de page ; remonte tout dans la page ».
    Le menu monte (16 → 12) et se resserre un peu (sous le titre 6 → 3, entre les entrées 5,5 → 5) :
    « Quitter » tient au-dessus du trait du bas, même avec l'écriture des titres la plus grande. */
 .page-journal { padding-top: calc(var(--u) * 12); gap: calc(var(--u) * 5); }
-.journal-entete { font-size: calc(var(--u) * 6.6); font-style: italic; color: #2b1a0e; text-align: center; line-height: 1.2; }
 .nom-surligne { position: relative; display: inline-block; padding: 0 calc(var(--u) * 1.2); font-style: normal; }
 .nom-surligne b { position: relative; font-family: 'Almendra', serif; font-weight: 700; }
 .journal-entrees { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 5); margin-top: calc(var(--u) * 3); width: 100%; }
-/* (v403) Le fleuron sous « Charger partie » : celui de la page de titre, entre deux entrées (l'écart des entrées le borde déjà). */
-.fleuron-journal { width: calc(var(--u) * 40); margin: calc(var(--u) * -2.2) 0; flex-shrink: 0; }
 
 /* Les cadres tracés à la main : les entrées du journal et les boutons. */
 .bouton-grimoire {
@@ -279,24 +272,6 @@
 .fleuron-index { width: calc(var(--u) * 36); margin: calc(var(--u) * 1) 0 calc(var(--u) * 2); }
 .entrees-index { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; width: 100%; }
 .page-index.droite .entrees-index { padding-top: calc(var(--u) * 8); }
-.entree-index {
-  position: relative; border: 0; background: transparent; cursor: pointer; padding: calc(var(--u) * 1) calc(var(--u) * 2);
-  max-width: 100%; color: #1a0f07; text-align: center;
-  font-family: 'Almendra', serif; font-weight: 700; font-style: italic; font-size: calc(var(--u) * 7.6); line-height: 1.25;
-  transform: translateX(calc(var(--u) * var(--decale, 0))) rotate(var(--penche, 0deg));
-  transition: transform 0.25s ease, color 0.25s ease;
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-  text-shadow: 0 0 0.02em rgba(18, 11, 6, 0.6);
-}
-/* Souligné à la plume (v300) : le trait sous chaque ligne. */
-.entree-index-texte {
-  padding: 0 0.12em 0.1em; background-repeat: no-repeat; background-size: 100% 0.32em; background-position: 0 100%;
-  -webkit-box-decoration-break: clone; box-decoration-break: clone;
-}
-.entree-index:hover, .entree-index:focus-visible {
-  transform: translateX(calc(var(--u) * var(--decale, 0))) rotate(calc(var(--penche, 0deg) * 0.4)) scale(1.05); color: #000; outline: none;
-}
-.entree-index:active { transform: translateX(calc(var(--u) * var(--decale, 0))) rotate(var(--penche, 0deg)) scale(0.97); }
 .note-index {
   margin: 0 0 calc(var(--u) * 4); min-height: calc(var(--u) * 5); font-style: italic; font-size: calc(var(--u) * 3.8); color: #5c3a21;
   opacity: 0; transition: opacity 0.4s ease;
@@ -311,7 +286,7 @@
 /* LE VILLAGE (v398) : un seul dessin sur les deux pages, coupé à la reliure (grimoire.js, boiteVillage). */
 /* LE MARQUE-PAGE DE LA MARCHE (v310), en haut à droite du livre : rangé sous
    les pages tant qu'on ne peut pas voyager ; il sort sur les cartes du livre. */
-.marque-page.marque-marche { left: calc(1636px * var(--s, 1)); top: calc(-22px * var(--s, 1)); width: calc(62px * var(--s, 1)); height: calc(190px * var(--s, 1)); transform: rotate(-8deg); }
+.marque-page.marque-marche { left: calc(1490px * var(--s, 1)); top: calc(-22px * var(--s, 1)); width: calc(62px * var(--s, 1)); height: calc(190px * var(--s, 1)); transform: rotate(-8deg); }
 .marque-page.marque-marche .marque-papier { background-position: 20% 75%; }
 .marque-page.marque-marche:not(.inactif):hover, .marque-page.marque-marche:not(.inactif):focus-visible { transform: rotate(-6deg) translateY(-6%); }
 .marque-page.marque-marche:not(.inactif):active { transform: rotate(-7deg) translateY(-3%) scale(0.98); }
@@ -342,17 +317,14 @@
    manuscrit ancien » : Berkshire Swash (OFL), gardée dans le dépôt. */
 @font-face { font-family: 'Berkshire Swash'; font-style: normal; font-weight: 400; font-display: swap;
   src: url('images/polices/berkshire_swash.woff2?v=1') format('woff2'); }
-.entete-index, .nom-partie-index, .entree-index, .journal-entete, .page-chapitre h2, .page-chapitre h3,
+.entete-index, .nom-partie-index, .entree-accueil, .nom-partie-accueil, .page-chapitre h2, .page-chapitre h3,
 .numero-chapitre, .titre-chapitre, .titre-sommaire, .region-nom, .papier-avatar .nom-portrait, .titre-reglages-son, .titre-acces-reserve,
-.entete-index *, .entree-index *, .journal-entete * {
+.entete-index *, .entree-accueil * {
   /* (!important : style.css impose Almendra à tout, « * { … !important } ») */
   font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive !important; font-style: normal; letter-spacing: 0.01em;
   font-weight: var(--poids-titres, 400) !important; }
 .entete-index { font-weight: 400; font-size: calc(var(--u) * 9); letter-spacing: 0.04em; margin-left: 0; }
 .nom-partie-index { font-size: calc(var(--u) * 4.6); color: #6b3e1c; margin-top: calc(var(--u) * -0.6); min-height: 1em; text-align: center; }
-.entree-index { font-weight: 400; font-style: normal; }
-/* v315 : les chiffres romains de la même encre que les titres. */
-.numero-index { color: inherit; margin-right: 0.15em; }
 /* Le fond du sommaire : l'image de Nico à 20 %, étirée sur la double page
    (chaque page en montre sa moitié, jusqu'à ses bords). */
 /* (v397) la nouvelle image, un peu plus présente : 0.2 → 0.3 */
@@ -366,7 +338,6 @@
 .marque-page.marque-menu:not(.inactif):hover, .marque-page.marque-menu:not(.inactif):focus-visible { transform: rotate(-2deg) translateY(-6%); }
 .marque-page.marque-menu:not(.inactif):active { transform: rotate(-3deg) translateY(-3%) scale(0.98); }
 .dessin-menu .trait-menu { fill: none; stroke: #120b06; stroke-width: 3.4; stroke-linecap: round; }
-.dessin-etoile .feuille { stroke-width: 1.9; fill: rgba(18, 11, 6, 0.12); stroke-linejoin: round; }
 .dessin-plume .feuille { stroke-width: 1.5; fill: rgba(255, 246, 222, 0.4); }
 .dessin-plume .ligne { stroke-width: 0.9; opacity: 0.8; }
 
@@ -386,8 +357,6 @@ body > #conteneur-parametres { z-index: 95; }
 /* (v430) Nico : « dans le sommaire, mettre le titre Sommaire en plus gros ». */
 .page-index .entete-index { font-size: calc(var(--u) * 12 * var(--echelle-titres, 1)); }
 .nom-partie-index { font-size: calc(var(--u) * 4.6 * var(--echelle-titres, 1)); }
-.entree-index { font-size: calc(var(--u) * 7.6 * var(--echelle-titres, 1)); }
-.journal-entete { font-size: calc(var(--u) * 6.6 * var(--echelle-titres, 1)); }
 .page-chapitre h2 { font-size: calc(var(--u) * 7 * var(--echelle-titres, 1)); }
 .titre-reglages-son, .titre-acces-reserve { font-size: calc(21px * var(--echelle-titres, 1)) !important; }
 
@@ -447,55 +416,10 @@ body > #conteneur-parametres { z-index: 95; }
 #grimoire-marque-mission .dessin-marque { left: 14%; top: 14%; width: 72%; }
 #grimoire-marque-page .dessin-marque .feuille, #grimoire-marque-recit .dessin-marque path.plein { fill: rgba(233, 207, 142, 0.22) !important; }
 
-/* =========================================================================
-   v395 — LE PAPIER « QUITTER » (grimoire.js, papierQuitter). Nico : « enlève la
-   popup et fais un papier qui sort à droite du livre demandant si on veut
-   quitter ». Glissé sous la page de droite (sous les pages, sur le cuir), il en
-   sort vers la droite ; la part encore sous la page est dans l'ombre.
-   ========================================================================= */
-.papier-quitter {
-  position: absolute; left: calc(1445px * var(--s, 1)); top: calc(395px * var(--s, 1));
-  width: calc(290px * var(--s, 1)); height: calc(310px * var(--s, 1));
-  transform: translateX(0) rotate(0deg); transform-origin: 0 50%;
-  transition: transform 0.55s cubic-bezier(0.45, 0.05, 0.25, 1);
-  pointer-events: none;
-  filter: drop-shadow(calc(var(--u) * 0.4) calc(var(--u) * 0.5) calc(var(--u) * 0.8) rgba(40, 20, 6, 0.5));
-}
-.papier-quitter.sorti { transform: translateX(calc(290px * var(--s, 1))) rotate(2deg); pointer-events: auto; }
-.grimoire-scene.ferme .papier-quitter { display: none; }
-.papier-quitter-feuille {
-  position: absolute; inset: 0; box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 2.4);
-  padding: calc(var(--u) * 2.4) calc(var(--u) * 1.6) calc(var(--u) * 2.4) calc(var(--u) * 4);
-  background:
-    radial-gradient(ellipse at 50% 50%, transparent 46%, rgba(95, 55, 18, 0.4) 100%),
-    url('images/grimoire/page.webp?v=1') 40% 60% / 340% auto, #dcc394;
-  clip-path: polygon(0 2%, 18% 0, 39% 1.5%, 61% 0, 83% 1.8%, 98% 0.5%, 100% 12%, 98.5% 27%, 100% 43%, 98% 58%, 100% 74%, 98.4% 88%, 99.6% 99%, 80% 98.4%, 57% 100%, 35% 98.2%, 14% 100%, 0 98.5%);
-  box-shadow: inset 0 0 calc(var(--u) * 2.4) rgba(92, 52, 16, 0.75), inset 0 0 calc(var(--u) * 0.6) rgba(60, 30, 8, 0.6);
-}
-/* L'ombre de la page de droite sur la part du papier encore glissée dessous. */
-.papier-quitter-feuille::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(to right, rgba(20, 10, 3, 0.55) 0, rgba(20, 10, 3, 0.3) calc(var(--u) * 2.2), transparent calc(var(--u) * 5)); }
-.question-quitter { margin: 0; position: relative; z-index: 1; text-align: center; line-height: 1.15; color: #1b1009;
-  font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive !important; font-weight: var(--poids-titres, 400);
-  font-size: calc(var(--u) * 5 * var(--echelle-titres, 1)); }
-.choix-quitter { position: relative; z-index: 1; display: flex; justify-content: center; gap: calc(var(--u) * 1.4); }
-.papier-quitter .bouton-grimoire { min-width: 0; font-size: calc(var(--u) * 4.2); padding: calc(var(--u) * 1) calc(var(--u) * 3); }
-@media (prefers-reduced-motion: reduce) { .papier-quitter { transition: none; } }
 
-/* v395 — LE SON SUR LA PREMIÈRE PAGE (Nico : « les réglages du son, mets-les en dessous
-   du titre de la première page »). Les curseurs d'index.html (app.js), sans boîte :
-   trois lignes à l'encre, le nom à gauche, la glissière à droite. */
-.place-son { width: 64%; margin-top: calc(var(--u) * 4); }
-.place-son .reglages-son { margin: 0; padding: 0; max-width: none; border: 0; background: none; display: flex; flex-direction: column; gap: calc(var(--u) * 1.6); }
-.place-son .titre-reglages-son { margin: 0 0 calc(var(--u) * 0.4); font-size: calc(var(--u) * 5 * var(--echelle-titres, 1)) !important; color: #24150a; }
-.place-son .ligne-volume { display: grid; grid-template-columns: 38% 1fr; align-items: center; gap: calc(var(--u) * 2.4); margin: 0; }
-.place-son .ligne-volume label { min-width: 0; margin: 0; text-align: right; font-size: calc(var(--u) * 3.2); font-weight: 400; letter-spacing: 0.06em; color: #3a2210; }
-.place-son .ligne-volume input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: #3a2210 !important; }
 
 /* v395 — LE SOMMAIRE À L'AQUARELLE : un lavis sous chaque entrée et sous le titre. */
-.entree-index, .entete-index { position: relative; isolation: isolate; }
-.entree-index > .lavis { left: -4%; top: -6%; width: 108%; height: 112%; }
+.entete-index { position: relative; isolation: isolate; }
 .entete-index > .lavis { left: -14%; top: -14%; width: 128%; height: 128%; }
 .entete-index > span { position: relative; }
 
@@ -511,14 +435,14 @@ body > #conteneur-parametres { z-index: 95; }
 /* =========================================================================
    v511 — MES PERSONNAGES. Nico : « tout au bout droit du livre, un nouveau marque-page en tissu violet, penché sur le
    côté droit, avec une icône de silhouette ; au clic, du côté droit de l'écran, de façon fluide et en alternance, des
-   bulles avec les avatars de mes personnages, et en dessous une bulle avec un + doré pour en créer un. » (mes_personnages.js)
+   bulles avec les avatars de mes personnages, et en dessous une bulle avec un + doré pour en créer un. » (v515 : plus de
+   bulles, la double page « Les membres du clan », grimoire_membres.js)
    ========================================================================= */
 #grimoire-marque-heros { --tissu: #4a2266; --tissu-clair: #67358a; --fil: #ecd59a; }
 .marque-page.marque-heros { left: calc(1700px * var(--s, 1)); top: calc(-22px * var(--s, 1)); width: calc(60px * var(--s, 1)); height: calc(186px * var(--s, 1)); transform: rotate(7deg); }
 .marque-page.marque-heros:not(.inactif):hover, .marque-page.marque-heros:not(.inactif):focus-visible { transform: rotate(5deg) translateY(-6%); }
 .marque-page.marque-heros:not(.inactif):active { transform: rotate(6deg) translateY(-3%) scale(0.98); }
 .marque-page.marque-heros.inactif { transform: translateY(calc(110px * var(--s, 1))) rotate(7deg); }
-.marque-page.marque-heros.choix:not(.inactif) { transform: rotate(5deg) translateY(-9%); }
 #grimoire-marque-heros .marque-papier {
   background:
     linear-gradient(90deg, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0.12) 9%, rgba(255, 255, 255, 0.12) 30%, rgba(255, 255, 255, 0.05) 46%, rgba(0, 0, 0, 0.06) 64%, rgba(0, 0, 0, 0.16) 88%, rgba(0, 0, 0, 0.42) 100%),
@@ -536,23 +460,55 @@ body > #conteneur-parametres { z-index: 95; }
 #grimoire-marque-heros .dessin-marque { z-index: 1; left: 16%; top: 16%; width: 68%; filter: drop-shadow(0 calc(var(--u) * 0.15) 0 rgba(0, 0, 0, 0.55)); }
 #grimoire-marque-heros .dessin-marque path { stroke: var(--fil) !important; stroke-width: 2; fill: rgba(233, 207, 142, 0.28) !important; }
 
-/* Les bulles : à droite de l'écran, en colonne, une sur deux décalée ; elles glissent l'une après l'autre. */
-.bulles-mes-personnages { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); z-index: 9500;
-  display: flex; flex-direction: column; align-items: flex-end; gap: 10px; max-height: 92vh; pointer-events: none; }
-.bulle-mes-personnages { pointer-events: none; display: flex; flex-direction: row-reverse; align-items: center; gap: 10px;
-  border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-  opacity: 0; transform: translateX(calc(100% + 60px)) scale(0.85);
-  transition: transform 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) calc(var(--rang, 0) * 70ms), opacity 0.35s ease calc(var(--rang, 0) * 70ms); }
-.bulle-mes-personnages.decalee { margin-right: 46px; }
-.sorties .bulle-mes-personnages { opacity: 1; transform: none; pointer-events: auto; }
-.bulle-mes-personnages:hover .visage-mes-personnages { transform: scale(1.07); }
-.visage-mes-personnages { width: 84px; height: 84px; border-radius: 50%; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 40% 35%, #f3e6c8, #cdb184); border: 3px solid #c99a3a;
-  box-shadow: 0 0 0 2px rgba(40, 20, 6, 0.6), 0 8px 18px rgba(0, 0, 0, 0.55); transition: transform 0.2s ease; }
-.visage-mes-personnages img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; }
-.visage-mes-personnages.pion img { object-position: 50% 50%; }
-.visage-mes-personnages b { font: 700 34px 'Cinzel', serif; color: #4a2c12; }
-.nom-mes-personnages { font-family: 'Almendra', serif; font-size: 16px; color: #f3e6c8; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8);
-  white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
-.plus-dore { background: radial-gradient(circle at 40% 35%, #4a2266, #2a1240); color: #f2cf6a; font: 700 54px/1 'Cinzel', serif;
-  text-shadow: 0 0 10px rgba(242, 207, 106, 0.7), 0 2px 2px rgba(0, 0, 0, 0.6); }
+/* =========================================================================
+   v515 — LA PREMIÈRE PAGE (grimoire.js : pageTitre, pageJournal). Nico : « l'image de fond du sommaire sur la
+   première page ; enlève le cadre dessiné, les deux séparations et le bloc du son ; Ivalis le jeu de rôle centré,
+   plus gros ; les boutons dans la police de l'ancien sommaire, sans soulignage ni numéro, sans cadre, sur une
+   aquarelle ; une partie chargée : Paramètres, Compte, Quitter recentrés, le nom de la partie au-dessus ».
+   ========================================================================= */
+.page-titre { gap: calc(var(--u) * 2.4); }
+.page-titre .titre-ivalis { font-size: calc(var(--u) * 21); }
+.page-titre .titre-sous { font-size: calc(var(--u) * 8.4); }
+.page-journal { padding-top: 0; justify-content: center; gap: calc(var(--u) * 4); }
+.page-journal .journal-entrees { margin-top: 0; gap: calc(var(--u) * 4.5); }
+.entree-accueil { position: relative; isolation: isolate; border: 0; background: transparent; cursor: pointer; padding: calc(var(--u) * 1) calc(var(--u) * 3);
+  color: #1a0f07; text-align: center; line-height: 1.25; font-size: calc(var(--u) * 7.6 * var(--echelle-titres, 1)) !important;
+  transition: transform 0.25s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; text-shadow: 0 0 0.02em rgba(18, 11, 6, 0.6); }
+.entree-accueil > .lavis { left: -6%; top: -8%; width: 112%; height: 116%; }
+.entree-accueil > span { position: relative; }
+.entree-accueil:hover, .entree-accueil:focus-visible { transform: scale(1.05); outline: none; }
+.entree-accueil:active { transform: scale(0.97); }
+.nom-partie-accueil { font-size: calc(var(--u) * 8.4 * var(--echelle-titres, 1)) !important; color: #6b3e1c; text-align: center; line-height: 1.15; }
+
+/* v515 — QUITTER : un grand texte blanc, en gras, au milieu du livre ; un toucher ailleurs l'efface en fondu. */
+.texte-quitter { position: absolute; left: calc(1008px * var(--s, 1)); top: calc(554px * var(--s, 1)); transform: translate(-50%, -50%) scale(0.96);
+  z-index: 60; border: 0; background: none; padding: calc(var(--u) * 2) calc(var(--u) * 4); cursor: pointer; white-space: nowrap;
+  font-family: 'Cinzel', serif !important; font-weight: 700 !important; font-size: calc(var(--u) * 13); color: #fff;
+  text-shadow: 0 0 calc(var(--u) * 1.2) rgba(0, 0, 0, 0.85), 0 0 calc(var(--u) * 3) rgba(0, 0, 0, 0.6);
+  opacity: 0; pointer-events: none; transition: opacity 0.45s ease, transform 0.45s ease; }
+.texte-quitter.sorti { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+.grimoire-scene.ferme .texte-quitter { display: none; }
+.dessin-globe .feuille { stroke-width: 1.9; fill: rgba(18, 11, 6, 0.12); }
+.dessin-globe .ligne { stroke-width: 1.4; fill: none; }
+
+/* v515 — Nico : « le marque-page du déplacement, plus à gauche sur la page de droite » (1636 → 1490). */
+
+/* v515 — LES MEMBRES DU CLAN (grimoire_membres.js) : les avatars ronds de la gestion, « nom — classe — niv. ». */
+.liste-clan { list-style: none; margin: 0 0 calc(var(--u) * 2); padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.6); width: 100%; }
+.membre-clan { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+.portrait-clan { flex: none; }
+.ligne-clan { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-family: 'Almendra', serif; font-size: calc(var(--u) * 3.4); color: #24150a; }
+.ligne-clan b { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 3.6); text-decoration: underline; text-decoration-thickness: 1px; }
+.creer-clan { align-self: center; margin-top: calc(var(--u) * 1); }
+.place-narrateur-clan { margin-top: auto; padding-top: calc(var(--u) * 2); border-top: 1px dashed rgba(90, 60, 30, 0.45); width: 100%; }
+
+/* v515 — LE BOUTON DU CAMP, EN HAUT À DROITE : transparent, un contour doré qui luit, la tente dorée qui luit, l'intérieur
+   noir très peu opaque. */
+.bouton-camp-livre { position: absolute; top: 14px; right: 16px; z-index: 46; width: 58px; height: 58px; border-radius: 50%; padding: 10px; cursor: pointer;
+  background: rgba(0, 0, 0, 0.14); border: 2px solid #e2b44c;
+  box-shadow: 0 0 8px rgba(242, 196, 90, 0.75), 0 0 18px rgba(242, 196, 90, 0.4), inset 0 0 8px rgba(242, 196, 90, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.bouton-camp-livre:hover { transform: scale(1.06); box-shadow: 0 0 12px rgba(242, 196, 90, 0.95), 0 0 26px rgba(242, 196, 90, 0.55), inset 0 0 10px rgba(242, 196, 90, 0.45); }
+.bouton-camp-livre svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 3px rgba(242, 196, 90, 0.9)) drop-shadow(0 0 7px rgba(242, 196, 90, 0.5)); }
+.bouton-camp-livre path { fill: none; stroke: #f2cf6a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#ecran-grimoire:not(.en-partie) .bouton-camp-livre, .bouton-camp-livre.sans-camp { display: none; }

@@ -238,48 +238,10 @@ await section(async () => {
 
 titre("4. SES BULLES : MES PERSONNAGES, EN QUINCONCE, ET LE + DORÉ");
 await section(async () => {
-  await p1.evaluate(() => {
-    const heros = [{ idPersonnage: "H1", idJoueur: "J1", prenom: "Thorin", nom: "Ironfoot", actif: true, urlToken: "", urlCloudinary: "", creeLe: 1 },
-                   { idPersonnage: "H4", idJoueur: "J1", prenom: "Ilya", nom: "", actif: true, urlCloudinary: "", creeLe: 2 },
-                   { idPersonnage: "H5", idJoueur: "J1", prenom: "Sorn", nom: "", actif: true, urlCloudinary: "", creeLe: 3 },
-                   { idPersonnage: "H2", idJoueur: "J2", prenom: "Lyra", nom: "Sombreval", actif: true, urlCloudinary: "" },
-                   { idPersonnage: "L1", idJoueur: "J1", prenom: "Libre", librePourTous: true, actif: true }];
-    window.PERSOS_JOUEURS_PARTIE = heros; window.PERSOS_PARTIE = heros.slice();
-    window.__ouvertes = []; window.__creations = 0;
-    window.GRIMOIRE_FICHES = Object.assign({}, window.GRIMOIRE_FICHES || {}, { ouvrir: (id) => { window.__ouvertes.push(id); return true; } });
-    window.GRIMOIRE_CREATION = Object.assign({}, window.GRIMOIRE_CREATION || {}, { commencer: () => { window.__creations++; return true; } });
-    document.getElementById("grimoire-marque-heros").click();
-  });
-  await p1.waitForTimeout(150);
-  const milieu = await p1.evaluate(() => [...document.querySelectorAll(".bulle-mes-personnages")].map(b => Math.round(b.getBoundingClientRect().left)));
-  await p1.waitForTimeout(900);
-  const r = await p1.evaluate(() => {
-    const bulles = [...document.querySelectorAll("#bulles-mes-personnages .bulle-mes-personnages")];
-    return { noms: bulles.map(b => b.querySelector(".nom-mes-personnages").textContent.trim()), ids: bulles.map(b => b.dataset.id || b.dataset.mp),
-      gauches: bulles.map(b => Math.round(b.querySelector(".visage-mes-personnages").getBoundingClientRect().left)),
-      droites: bulles.map(b => Math.round(b.getBoundingClientRect().right)), hauts: bulles.map(b => Math.round(b.getBoundingClientRect().top)),
-      largeur: window.innerWidth, plus: (bulles[bulles.length - 1].querySelector(".plus-dore") || {}).textContent, couleurPlus: bulles.length ? getComputedStyle(bulles[bulles.length - 1].querySelector(".plus-dore")).color : "",
-      choix: document.getElementById("grimoire-marque-heros").classList.contains("choix") };
-  });
-  await cap(p1, "v511_bulles");
-  verifier("mes personnages seulement (pas ceux des autres, ni ceux du camp libres pour tous)", r.ids.join(",") === "H1,H4,H5,creer", r.ids.join(","));
-  verifier("à droite de l'écran, l'une sous l'autre", r.droites.every(d => d <= r.largeur && d > r.largeur - 120) && r.hauts.every((h, i) => !i || h > r.hauts[i - 1]), JSON.stringify(r));
-  verifier("en alternance (une sur deux décalée)", r.gauches[1] < r.gauches[0] - 20 && r.gauches[2] > r.gauches[1] + 20 && r.gauches[3] < r.gauches[2] - 20, r.gauches.join(","));
-  verifier("elles glissent depuis le bord de l'écran (fluide)", milieu.some((x, i) => x > r.gauches[i] + 10), milieu.join(",") + " → " + r.gauches.join(","));
-  verifier("en dessous, la bulle au + doré", r.plus === "+" && /rgb\(242, 207, 106\)/.test(r.couleurPlus), r.couleurPlus);
-  await p1.evaluate(() => document.querySelector('#bulles-mes-personnages [data-id="H4"]').click());
+  // (v515) Plus de bulles : le marque-page violet ouvre la double page « Les membres du clan » (corrections_v515).
+  await p1.evaluate(() => document.getElementById("grimoire-marque-heros").click());
   await p1.waitForTimeout(600);
-  const s = await p1.evaluate(() => ({ ouvertes: window.__ouvertes.slice(), sorties: document.getElementById("bulles-mes-personnages").classList.contains("sorties") }));
-  verifier("une bulle : la fiche de ce personnage dans le livre, et les bulles rentrent", s.ouvertes.join() === "H4" && !s.sorties, JSON.stringify(s));
-  await p1.evaluate(() => document.getElementById("grimoire-marque-heros").click());
-  await p1.waitForTimeout(700);
-  await p1.evaluate(() => document.querySelector('#bulles-mes-personnages [data-mp="creer"]').click());
-  verifier("le + doré : la création d'un personnage", (await p1.evaluate(() => window.__creations)) === 1);
-  await p1.evaluate(() => document.getElementById("grimoire-marque-heros").click());
-  await p1.waitForTimeout(700);
-  await p1.mouse.click(300, 400);
-  await p1.waitForTimeout(200);
-  verifier("un toucher ailleurs : elles rentrent", !(await p1.evaluate(() => document.getElementById("bulles-mes-personnages").classList.contains("sorties"))));
+  verifier("le marque-page violet n'ouvre plus de bulles (« Les membres du clan », corrections_v515)", !(await p1.evaluate(() => !!document.getElementById("bulles-mes-personnages"))));
 });
 
 titre("5. LE VOCAL À TROIS : UNE LIAISON QUI TOMBE SE REFAIT TOUTE SEULE");
@@ -314,9 +276,10 @@ titre("6. LES VERSIONS");
   const html = lire("index.html");
   const n = (f) => Number((html.match(new RegExp('"' + f.replace(/\./g, "\\.") + "\\?v=(\\d+)\"")) || [])[1]);
   verifier("version 511 ou plus", Number((/VERSION_IVALIS = (\d+);/.exec(lire("trace_combat.js")) || [])[1]) >= 511 && JSON.parse(lire("version.json")).version >= 511);
-  verifier("index.html : combat 193, competences 89, app 198, grimoire 51 (css 31), vocal 4, mes_personnages 1",
-    n("combat.js") >= 193 && n("competences.js") >= 89 && n("app.js") >= 198 && n("grimoire.js") >= 51 && n("grimoire.css") >= 31 && n("vocal.js") >= 4 && n("mes_personnages.js") >= 1,
-    ["combat.js", "competences.js", "app.js", "grimoire.js", "grimoire.css", "vocal.js", "mes_personnages.js"].map(n).join(","));
+  // (v515) mes_personnages.js retiré (corrections_v515).
+  verifier("index.html : combat 193, competences 89, app 198, grimoire 51 (css 31), vocal 4",
+    n("combat.js") >= 193 && n("competences.js") >= 89 && n("app.js") >= 198 && n("grimoire.js") >= 51 && n("grimoire.css") >= 31 && n("vocal.js") >= 4,
+    ["combat.js", "competences.js", "app.js", "grimoire.js", "grimoire.css", "vocal.js"].map(n).join(","));
 }
 verifier("aucune erreur dans les pages", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));
 await b.close(); serveur.close();

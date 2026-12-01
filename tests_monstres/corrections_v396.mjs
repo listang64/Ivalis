@@ -150,6 +150,7 @@ async function poste(joueur, nomCompte) {
   return p;
 }
 
+const innerWidthBanc = () => 1194;
 const titre = (t) => console.log("\n" + t);
 const section = async (f) => { try { await f(); } catch (e) { verifier("la section a pu tourner", false, String(e && e.message || e).slice(0, 180)); } };
 const attendreQue = async (p, f, ms = 8000) => { for (let i = 0; i < ms / 100; i++) { if (await f()) return true; await p.waitForTimeout(100); } return false; };
@@ -174,8 +175,8 @@ await section(async () => {
       rejoindre: !!document.querySelector('#vocal-actions [data-vocal="rejoindre"]') };
   });
   verifier("le papier est là, sorti", !!r && r.sorti, JSON.stringify(r));
-  verifier("…à gauche du livre (il sort de sous la page de gauche)", r && r.droite <= r.gaucheLivre + 30 && r.droite > r.gaucheLivre - 200, JSON.stringify(r && { d: r.droite, g: r.gaucheLivre }));
-  verifier("…en bas (sous la moitié du livre, dans le livre)", r && r.haut > r.milieuLivre && r.bas <= r.basLivre + 20, JSON.stringify(r && { h: r.haut, m: r.milieuLivre, b: r.bas, bl: r.basLivre }));
+  // (v515) Nico : « le papier du vocal en haut de l'écran, au milieu du tiers gauche » (corrections_v515).
+  verifier("…en haut de l'écran, dans le tiers gauche", r && r.haut < 40 && r.droite < innerWidthBanc() * 0.45, JSON.stringify(r && { d: r.droite, h: r.haut }));
   verifier("les joueurs de la table (un héros actif) : moi d'abord (Ben), Nico, Adrien", r && r.noms.join(",") === "Ben,Nico,Adrien", r && r.noms.join(","));
   // (v396) Nico : « les noms grisés si pas connectés au jeu, en noir si connectés ».
   verifier("Ben et Nico ont la partie ouverte (Vocal/P1/EnJeu) : leurs noms en noir", await attendreQue(p1, () => p1.evaluate(() =>

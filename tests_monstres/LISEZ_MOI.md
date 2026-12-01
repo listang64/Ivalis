@@ -12935,3 +12935,15 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - (Le bouton DEV qui refait les avatars du camp dans le nouveau style viendra avec ce style, au lot 5.)
 - **Rapport du camp** (`camp_pur.js` : `rapportDuCamp`, `retourExpedition` : `Avant`, `Apres`, `Faits` ; `departExpedition` : `Camp_Au_Depart`) : au lieu des « derniers jours », un résumé factuel de la dernière expédition (provisions et drachmes du camp avant → après, les faits du camp pendant l'absence), la date en haut.
 - corrections_v514 le vérifie ; corrections_v481, v482, v483, v494, v500 et v513 adaptés.
+
+## v515 — Lot 3 : le livre
+
+- **Plus de sommaire** (`grimoire.js` : `indexHtml`, `passerEnPartie`, `allerIndex`) : en partie, la double page des chapitres reste vide (la note du livre y garde sa place) ; le livre chargé s'ouvre sur la carte du monde ; le marque-page de l'étoile devient un **globe** (`dessinMarque`) qui y mène. (Retirés avec lui : les entrées numérotées, leur soulignage, la page qui tournait vers le sommaire.)
+- **La première page** (`pageTitre`, `pageJournal`, `majAccueil` ; `grimoire.css`) : le fond de l'ancien sommaire sur la double page ; plus de cadre dessiné, de séparations, de bloc du son ni de « Journal d'un aventurier » ; « Ivalis le jeu de rôle » centré, plus gros ; les boutons (`entree-accueil`) dans la police de l'ancien sommaire, sur une aquarelle, sans soulignage, numéro ni cadre. En partie : plus de Nouvelle partie ni de Charger ; Paramètres, Compte, Quitter sous le nom de la partie.
+- **Le son** (`son_postit.js` / `.css`, nouveaux) : un petit post-it au haut-parleur dépasse du haut de l'écran, à côté de celui du vocal ; touché, le post-it des réglages du son (`#reglages-son`) descend ; un toucher ailleurs le remonte.
+- **Quitter** (`papierQuitter`) : un grand texte blanc, en gras, au milieu du livre (« Quitter la partie » / « Quitter le jeu ») ; touché, on quitte ; un toucher ailleurs l'efface en fondu.
+- **Le vocal** (`vocal.js` / `.css`) : son papier descend du haut de l'écran, au milieu du tiers gauche.
+- **Les marque-pages** : le déplacement plus à gauche sur la page de droite ; le violet ouvre **« Les membres du clan »** (`grimoire_membres.js`, nouveau ; `definirMembres`) : les personnages des joueurs puis les PNJ jouables (alphabétiques), un avatar rond, « nom — classe — niv. », un clic ouvre la fiche, le narrateur à sa place ; plus de bulles (`mes_personnages.js` retiré).
+- **Le bouton du camp** en haut à droite (`#grimoire-bouton-camp`) : transparent, contour et tente dorés qui luisent, l'intérieur noir très peu opaque ; il ouvre la page du camp.
+- **Les fils invisibles** (`grimoire_liens.js`, `sansLesMorts`) : les PNJ et personnages morts n'y sont plus, ni leurs fils.
+- corrections_v515 le vérifie ; corrections_v396, v480, v483, v511 et v514 adaptés. Les anciens bancs du sommaire, du journal et du papier « Quitter » (corrections_v297, v299, v304, v306, v395, v403, v416_menu, v418_livre) vérifient ce qui a été retiré à la demande de Nico : leurs contrôles du sommaire, de l'étoile, du cadre du journal, du son sur la première page et du papier « Quitter » ne valent plus.

@@ -208,9 +208,8 @@ const geste = async (sel) => { await p.evaluate((sel) => document.querySelector(
 
 titre("2. LE SOMMAIRE : « EXPÉDITION » À LA PLACE DE « GROUPE »");
 await section(async () => {
-  verifier("l'entrée du sommaire s'appelle « Expédition »", /\["groupe", "Expédition"\]/.test(lire("grimoire.js")));
-  const r = await p.evaluate(() => [...document.querySelectorAll("#ecran-grimoire .entree-index")].map(x => x.textContent.replace(/\s+/g, " ").trim()).join(" | "));
-  verifier("…dans le livre", /Expédition/.test(r) && !/I- Groupe/.test(r), r);
+  // (v515) Plus de sommaire (corrections_v515) : la page Expédition s'ouvre du camp (ses feuilles) ou du voyage refusé.
+  verifier("plus d'entrée « Groupe » nulle part (le sommaire est retiré)", !/\["groupe", "Groupe"\]/.test(lire("grimoire.js")) && !/I- Groupe/.test(lire("grimoire.js")));
 });
 
 titre("3. LA PAGE EXPÉDITION : MONTER L'EXPÉDITION, PRENDRE SA PLACE");

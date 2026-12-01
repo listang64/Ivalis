@@ -213,8 +213,9 @@ await p.evaluate(() => {
 titre("2. LE SOMMAIRE : « LE CAMP » OUVRE SA PAGE");
 await section(async () => {
   const g = lire("grimoire.js");
-  verifier("l'entrée « Le camp » du sommaire ouvre la page du camp (plus de « bientôt »)",
-    /camp: \(\) => window\.CAMP_SCENE && window\.CAMP_SCENE\.ouvrir\(\)/.test(g) && !/Le camp se prépare : il arrive bientôt/.test(g) && /\["camp", ?"Le camp"\]/.test(g));
+  // (v515) Plus de sommaire : le bouton du camp, en haut à droite du livre, ouvre sa page (corrections_v515).
+  verifier("le bouton du camp du livre ouvre la page du camp (plus de « bientôt »)",
+    /action === "camp-livre"\) \{ son\(\); if \(window\.CAMP_SCENE\) window\.CAMP_SCENE\.ouvrir\(\)/.test(g) && !/Le camp se prépare : il arrive bientôt/.test(g));
   const ix = lire("index.html");
   verifier("index.html charge la scène, les avatars du camp et leur style", /camp_scene\.js\?v=\d+/.test(ix) && /camp_avatars\.js\?v=\d+/.test(ix) && /camp_scene\.css\?v=\d+/.test(ix));
   const sans = await p.evaluate(async () => { const c = window.CAMP.lire(); window.appliquerCampDeLaPartie({}); const r = await window.CAMP_SCENE.ouvrir();

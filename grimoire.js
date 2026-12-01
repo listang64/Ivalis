@@ -92,18 +92,6 @@
     // livre ». Les post-its montent jusqu'à 300 unités : 260 leur sont gardées (le livre perd un peu
     // sur un écran large) et ils ne montent jamais plus haut que la place qui reste (--place-haut).
     const HAUT_DES_MARQUES = 260;
-    // LE SOMMAIRE (v299, l'index ; v312 : Nico, « Index renommé Sommaire ; devant
-    // chaque titre le numéro en chiffres romains ; dans cet ordre : Aventuriers
-    // (qui remplace Fiches persos), Carte du monde, Le village, Les combats, Le
-    // récit » ; les Paramètres passent au menu principal). Trois puis deux.
-    // (v418) Nico : « à la place du bouton Aventuriers, un bouton Groupe » (grimoire_groupe.js) ;
-    // les Aventuriers en deviennent les sous-pages.
-    const ENTREES_INDEX = [
-        // (v477) Le clan nomade : « Le camp » remplace « Le village » (CLAN_NOMADE.md).
-        ["groupe", "Expédition"], ["carte", "Carte du monde"], ["camp", "Le camp"],
-        ["combats", "Les combats"], ["recit", "Le récit"]
-    ];
-    const ROMAINS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
 
     let ecran = null, scene = null, livre = null, pageFlip = null, attrape = null;
     let ouvert = false, chapitre = "", initialise = false, departEnCours = false;
@@ -146,7 +134,8 @@
     let pagesMission = [];      // (v444) la double page « Mission en cours » (grimoire_mission.js), le temps qu'on la lit
     let pagesPrive = [];        // (v503) la double page d'un moment à part avec un PNJ du camp (rp_prive.js), chez ce joueur seulement
     let pagesGestion = [];      // (v481) la double page « Gestion du camp » (grimoire_gestion.js), quand le clan a un camp
-    const premiereDeLaSuite = () => PAGE_CARTE + 2 + (enPartie ? pagesRegions.length + pagesGroupe.length + pagesGestion.length + pagesFiches.length + pagesLiens.length + pagesCombats.length + pagesMission.length + pagesPrive.length : 0);
+    let pagesMembres = [];      // (v515) la double page « Les membres du clan » (grimoire_membres.js), quand le clan a un camp
+    const premiereDeLaSuite = () => PAGE_CARTE + 2 + (enPartie ? pagesRegions.length + pagesGroupe.length + pagesGestion.length + pagesMembres.length + pagesFiches.length + pagesLiens.length + pagesCombats.length + pagesMission.length + pagesPrive.length : 0);
     // LA CARTE DU MONDE (v302) : sa double page vient juste après l'index (5-6),
     // en partie seulement ; la suite (le récit) commence alors à la page 7.
     // Nico : « page de gauche cette partie de la map, page de droite celle-là ;
@@ -189,26 +178,6 @@
         return `<svg class="cadre-main" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                   <path d="${trace()}" class="trait-1"/><path d="${trace()}" class="trait-2"/></svg>`;
     }
-    // La bordure de la page du journal : un cadre à la plume qui suit le bord,
-    // fait de petits segments qui tremblent.
-    function bordurePlume(graine) {
-        const r = hasard(graine);
-        const j = (a) => (r() - 0.5) * 2 * a;
-        const cote = (x1, y1, x2, y2, n) => {
-            let d = "";
-            for (let i = 1; i <= n; i++) {
-                const t = i / n;
-                d += ` L ${(x1 + (x2 - x1) * t + j(0.35)).toFixed(2)} ${(y1 + (y2 - y1) * t + j(0.35)).toFixed(2)}`;
-            }
-            return d;
-        };
-        const g = 5, dr = 95;
-        const tour = () => `M ${g + j(0.4)} ${g + j(0.4)}` + cote(g, g, dr, g, 24) + cote(dr, g, dr, dr, 30) + cote(dr, dr, g, dr, 24) + cote(g, dr, g, g + 0.6, 30);
-        return `<svg class="bordure-plume" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="${tour()}" class="trait-1"/><path d="${tour()}" class="trait-2"/>
-                  <path d="M ${g + 2} ${g + 2} L ${g + 2 + 4} ${g + 2} M ${g + 2} ${g + 2} L ${g + 2} ${g + 2 + 3}" class="trait-coin"/>
-                  <path d="M ${dr - 2} ${dr - 2} L ${dr - 6} ${dr - 2} M ${dr - 2} ${dr - 2} L ${dr - 2} ${dr - 5}" class="trait-coin"/></svg>`;
-    }
     const echapper = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const bouton = (id, texte, action, graine) =>
         `<button type="button" class="bouton-grimoire" id="${id}" data-action="${action}">${cadreMain(graine || id)}<span>${texte}</span></button>`;
@@ -229,50 +198,33 @@
     function pageTitre() {
         // (v388) Nico : « sur la page principale, enlève Imaginé par Benjamin et Nicolas Duval,
         // et centre tout ce qui reste ; enlève aussi Les Chroniques ».
-        return `<div class="contenu-page page-titre">
+        // (v515) Nico : « l'image de fond du sommaire sur la première page ; enlève les deux séparations et le bloc
+        // du son (il passe sur un post-it, son_postit.js) ; Ivalis le jeu de rôle centré, plus gros ».
+        return `${fondSommaire("gauche")}<div class="contenu-page page-titre">
             <h1 class="titre-ivalis">Ivalis</h1>
             <div class="titre-sous">le jeu de rôle</div>
-            <svg class="fleuron" viewBox="0 0 200 24" aria-hidden="true">
-              <path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/>
-              <circle cx="100" cy="12" r="2.2"/></svg>
-            <div class="place-son"></div>
           </div>`;
     }
 
+    // (v515) Nico : « enlève Journal d'un aventurier, le cadre dessiné et les séparations ; les boutons dans la police
+    // de l'ancien sommaire, sans soulignage ni numéro, sans cadre, sur une aquarelle. Une partie chargée : plus de
+    // Charger ni de Nouvelle partie ; Paramètres, Compte, Quitter recentrés, le nom de la partie au-dessus. »
+    const TEINTE_ACCUEIL = { nouvelle: "groupe", charger: "carte", parametres: "camp", compte: "recit", quitter: "combats" };
+    const entreeAccueil = (action, texte) => `<button type="button" class="entree-accueil" id="grimoire-btn-${action}" data-action="${action}">${lavisIndex(TEINTE_ACCUEIL[action])}<span>${texte}</span></button>`;
     function pageJournal() {
-        return `<div class="contenu-page page-journal">
-            ${bordurePlume("bordure-journal")}
-            <div class="journal-entete">Journal d'un aventurier</div>
+        const nom = enPartie ? nomDeLaPartie() : "";
+        return `${fondSommaire("droite")}<div class="contenu-page page-journal${enPartie ? " en-partie" : ""}">
+            ${enPartie ? `<div class="nom-partie-accueil" id="grimoire-nom-partie">${echapper(nom)}</div>` : ""}
             <div class="journal-entrees">
-              ${bouton("grimoire-btn-nouvelle", "Nouvelle partie", "nouvelle")}
-              ${bouton("grimoire-btn-charger", "Charger partie", "charger")}
-              <!-- (v403) Nico : « sous Charger partie, une belle séparation, la même que sous
-                   « le jeu de rôle » » : le même fleuron à la plume. -->
-              <svg class="fleuron fleuron-journal" viewBox="0 0 200 24" aria-hidden="true">
-                <path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/>
-                <circle cx="100" cy="12" r="2.2"/></svg>
-              ${bouton("grimoire-btn-parametres", "Paramètres", "parametres")}
-              ${bouton("grimoire-btn-compte", "Compte", "compte")}
-              ${bouton("grimoire-btn-quitter", enPartie ? "Quitter la partie" : "Quitter le jeu", "quitter")}
+              ${enPartie ? "" : entreeAccueil("nouvelle", "Nouvelle partie") + entreeAccueil("charger", "Charger partie")}
+              ${entreeAccueil("parametres", "Paramètres")}
+              ${entreeAccueil("compte", "Compte")}
+              ${entreeAccueil("quitter", "Quitter")}
             </div>
           </div>`;
     }
+    function majAccueil() { if (pages[2]) pages[2].innerHTML = pageJournal(); }
 
-    // LE SOULIGNÉ À LA PLUME (v300). Nico : « enlève le surlignage jaune sur
-    // l'index, et fais genre un trait grossier écrit à la plume dessous de
-    // chaque ligne ». Un trait d'encre épais au milieu, effilé aux bouts, qui
-    // ondule un peu, doublé d'un second plus léger ; posé sous chaque ligne du
-    // texte (box-decoration-break), en SVG.
-    function souligneFond(graine) {
-        const r = hasard(graine);
-        const v = (a, b) => (a + r() * (b - a)).toFixed(2);
-        const trait = (y, e) => `M ${v(0, 2)} ${v(y - 0.4, y + 0.4)} C ${v(20, 35)} ${v(y - 1.4, y)} ${v(55, 70)} ${v(y, y + 1.2)} ${v(97, 100)} ${v(y - 1, y + 0.2)} `
-                + `L ${v(97, 100)} ${v(y + e * 0.3, y + e * 0.6)} C ${v(60, 72)} ${v(y + e * 1.4, y + e * 1.9)} ${v(25, 40)} ${v(y + e * 1.2, y + e * 1.8)} ${v(1, 3)} ${v(y + e * 0.4, y + e * 0.8)} Z`;
-        const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'>`
-                  + `<path d='${trait(4.2, 2.6)}' fill='rgba(20,12,6,0.9)'/><path d='${trait(6.4, 1.1)}' fill='rgba(20,12,6,0.45)'/></svg>`;
-        // (les apostrophes encodées aussi : l'attribut style est entre apostrophes)
-        return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, "%27")}")`;
-    }
     // (v395) Nico : « dans le sommaire, mets des couleurs aquarelle sous les titres et sous
     // le titre de la page » : un lavis (grimoire_fiches.js) sous chaque entrée, une couleur
     // par chapitre, et l'or sous « Sommaire ».
@@ -289,12 +241,6 @@
         const d = window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.dessins;
         return d && d.lavis ? d.lavis(TEINTES_INDEX[cle] || TEINTES_INDEX.titre, "sommaire-" + cle) : "";
     };
-    function entreeIndex(id, texte, rang) {
-        const r = hasard("index-" + id);
-        const penche = ((r() * 2 - 1) * 3.4).toFixed(2), decale = ((r() * 2 - 1) * 7).toFixed(1);
-        return `<button type="button" class="entree-index" id="grimoire-index-${id}" data-action="index" data-entree="${id}"
-                   style="--penche:${penche}deg; --decale:${decale}">${lavisIndex(id)}<span class="entree-index-texte" style='background-image:${souligneFond("trait-" + id)}'><span class="numero-index">${ROMAINS[rang]}-</span> ${texte}</span></button>`;
-    }
     // Le nom de la partie en cours (sous le titre du sommaire).
     const nomDeLaPartie = () => {
         const id = window.ID_PARTIE_COURANTE;
@@ -304,39 +250,23 @@
     // Le fond du sommaire (v312) : une image sur la double page, à 20 % ; chaque
     // page en montre sa moitié, étirée jusqu'à ses bords.
     const fondSommaire = (cote) => `<div class="fond-sommaire ${cote}" style="background-image:url('${IMAGES.sommaire}')" aria-hidden="true"></div>`;
+    // (v515) Nico : « enlève le sommaire » : en partie, la double page des chapitres reste vide (la note du livre y
+    // garde sa place) ; le livre s'ouvre sur la carte du monde, où mène aussi le marque-page au globe.
     function indexHtml() {
-        const entrees = (a, b) => ENTREES_INDEX.slice(a, b).map(([id, t], i) => entreeIndex(id, t, a + i)).join("");
         return [
-            `${fondSommaire("gauche")}<div class="contenu-page page-index">
-               <div class="entete-index">${lavisIndex("titre")}<span>Sommaire</span></div>
-               <div class="nom-partie-index" id="grimoire-nom-partie">${echapper(nomDeLaPartie())}</div>
-               <svg class="fleuron fleuron-index" viewBox="0 0 200 24" aria-hidden="true">
-                 <path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/>
-                 <circle cx="100" cy="12" r="2.2"/></svg>
-               <div class="entrees-index">${entrees(0, 3)}</div>
-             </div>`,
-            `${fondSommaire("droite")}<div class="contenu-page page-index droite">
-               <div class="entrees-index">${entrees(3, 5)}</div>
-               <p class="note-index" id="grimoire-note-index" aria-live="polite"></p>
-             </div>`
+            `<div class="contenu-page page-index"></div>`,
+            `<div class="contenu-page page-index droite"><p class="note-index" id="grimoire-note-index" aria-live="polite"></p></div>`
         ];
     }
     // Le dessin du marque-page, à la plume : une feuille au coin corné,
     // couverte de lignes manuscrites — l'index du livre.
+    // (v515) Nico : « le marque-page du sommaire : remplace l'étoile par une icône de globe, qui mène à la carte du
+    // monde ». Un globe à la plume : son cercle, l'équateur, deux méridiens, deux parallèles.
     function dessinMarque() {
-        // v312 : Nico, « le marque-page du sommaire : fais une étoile ». Une étoile
-        // à cinq branches tracée à la plume, un peu irrégulière, avec un éclat.
-        const r = hasard("marque-etoile");
-        const j = (a) => (r() - 0.5) * 2 * a;
-        const pts = [];
-        for (let i = 0; i < 10; i++) {
-            const ang = -Math.PI / 2 + i * Math.PI / 5, rayon = (i % 2 ? 9.5 : 22) + j(1.2);
-            pts.push(`${(30 + Math.cos(ang) * rayon + j(0.6)).toFixed(1)} ${(36 + Math.sin(ang) * rayon + j(0.6)).toFixed(1)}`);
-        }
-        return `<svg class="dessin-marque dessin-etoile" viewBox="0 0 60 80" aria-hidden="true">
-                  <path class="feuille" d="M ${pts.join(" L ")} Z"/>
-                  <path class="ligne" d="M 30 20 L 30 30 M 23 34 L 28 35 M 37 34 L 32 35"/>
-                  <path class="ligne" d="M 47 13 l 0 5 M 44.5 15.5 l 5 0 M 13 58 l 0 4 M 11 60 l 4 0"/></svg>`;
+        return `<svg class="dessin-marque dessin-globe" viewBox="0 0 60 80" aria-hidden="true">
+                  <circle class="feuille" cx="30" cy="36" r="20"/>
+                  <path class="ligne" d="M 10.5 36 L 49.5 36 M 13 26 Q 30 22 47 26 M 13 46 Q 30 50 47 46"/>
+                  <path class="ligne" d="M 30 16 L 30 56 M 30 16 C 18 24 18 48 30 56 M 30 16 C 42 24 42 48 30 56"/></svg>`;
     }
     // LE MARQUE-PAGE DU MENU (v312) : Nico, « en haut à gauche, le plus à gauche du
     // livre, avec le dessin de trois traits horizontaux, qui fera revenir à la page
@@ -554,18 +484,11 @@
             <img class="grimoire-table" id="grimoire-table" src="${IMAGES.table}" alt="" draggable="false">
             <img class="grimoire-ombre-couverture" id="grimoire-ombre-couverture" src="${IMAGES.couverture}" alt="" draggable="false">
             <img class="grimoire-fond-livre" src="${IMAGES.livre}" alt="" draggable="false">
-            <!-- (v395) Le papier qui sort à droite du livre pour demander si l'on quitte. -->
-            <div class="papier-quitter" id="grimoire-papier-quitter" aria-hidden="true">
-              <div class="papier-quitter-feuille">
-                <p class="question-quitter" id="grimoire-question-quitter">Quitter le jeu ?</p>
-                <div class="choix-quitter">
-                  ${bouton("grimoire-quitter-oui", "Oui", "quitter-oui")}
-                  ${bouton("grimoire-quitter-non", "Non", "quitter-non")}
-                </div>
-              </div>
-            </div>
+            <!-- (v515) Quitter : un grand texte blanc, en gras, au milieu du livre ; un toucher ailleurs l'efface. -->
+            <button type="button" class="texte-quitter" id="grimoire-papier-quitter" data-action="quitter-oui" aria-hidden="true" tabindex="-1">
+              <span id="grimoire-question-quitter">Quitter le jeu</span></button>
             <button type="button" class="marque-page inactif" id="grimoire-marque-page" data-action="marque-page"
-                    aria-label="Aller au sommaire" aria-disabled="true" title="Le sommaire (en partie)">
+                    aria-label="Aller à la carte du monde" aria-disabled="true" title="La carte du monde (en partie)">
               <span class="marque-papier">${dessinMarque()}</span></button>
             <button type="button" class="marque-page marque-plume inactif" id="grimoire-marque-recit" data-action="marque-recit"
                     aria-label="Aller au récit" aria-disabled="true" title="Le récit (en partie)">
@@ -581,9 +504,9 @@
             <button type="button" class="marque-page marque-marche inactif" id="grimoire-marque-marche" data-action="marque-marche"
                     aria-label="Voyager" aria-disabled="true" title="Voyager">
               <span class="marque-papier">${dessinPas()}</span></button>
-            <!-- (v511) Mes personnages : un ruban violet tout au bout droit du livre (mes_personnages.js). -->
+            <!-- (v511) Mes personnages : un ruban violet tout au bout droit du livre ; (v515) il ouvre « Les membres du clan » (grimoire_membres.js). -->
             <button type="button" class="marque-page marque-heros inactif" id="grimoire-marque-heros" data-action="marque-heros"
-                    aria-label="Mes personnages" aria-disabled="true" title="Mes personnages">
+                    aria-label="Les membres du clan" aria-disabled="true" title="Les membres du clan">
               <span class="marque-papier">${dessinSilhouette()}</span></button>
             <div class="grimoire-livre" id="grimoire-livre">
               <div class="page-grimoire page-couverture" data-density="hard" id="grimoire-page-0">
@@ -596,7 +519,10 @@
             </div>
             <div class="grimoire-attrape" id="grimoire-attrape" role="button" aria-label="Ouvrir le grimoire"></div>
           </div>
-          <p class="grimoire-invite" id="grimoire-invite">Touchez le grimoire pour l'ouvrir</p>`;
+          <p class="grimoire-invite" id="grimoire-invite">Touchez le grimoire pour l'ouvrir</p>
+          <!-- (v515) Le camp, en haut à droite (en partie, quand le clan a un camp). -->
+          <button type="button" class="bouton-camp-livre sans-camp" id="grimoire-bouton-camp" data-action="camp-livre" aria-label="Le camp" title="Le camp">
+            <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 33 L20 7 L36 33 Z"/><path d="M20 7 L20 33 M15 33 L20 22 L25 33"/><path d="M2 33 L38 33"/></svg></button>`;
         scene = document.getElementById("grimoire-scene");
         livre = document.getElementById("grimoire-livre");
         attrape = document.getElementById("grimoire-attrape");
@@ -621,11 +547,7 @@
         listeActuelle = [pages[0], pages[1], pages[2], pages[3], pages[4], ...vierges, dos];
         pagesCarte = [pageCarte("gauche"), pageCarte("droite")];
         pages[1].innerHTML = pageTitre();
-        // (v395) Nico : « les réglages du son, enlève-les des paramètres et mets-les en dessous
-        // du titre de la première page » : les mêmes curseurs (index.html, app.js), déplacés.
-        const reglagesSon = document.getElementById("reglages-son");
-        const placeSon = pages[1].querySelector(".place-son");
-        if (reglagesSon && placeSon) placeSon.appendChild(reglagesSon);
+        // (v395 : les réglages du son sous le titre ; v515 : sur leur post-it, son_postit.js.)
         pages[2].innerHTML = pageJournal();
         remplirChapitre("");
         // AU DOIGT, TOUT DE SUITE (v298). Nico : « sur iPad le toucher ne se
@@ -997,6 +919,7 @@
         // fera venir en tournant la page (tournerVersLeSommaire).
         const surLeChapitre = !!pageFlip && chapitre !== "index" && [3, 4].includes(pageFlip.getCurrentPageIndex());
         if (!surLeChapitre) remplirChapitre("index");
+        majAccueil();
         majMarquePage();
         placerNavigation();
         poser();
@@ -1017,16 +940,11 @@
             if (!pageFlip || !enPartie) return;
             if (derniereNavigation > debut) return;          // (v308) le joueur est déjà allé ailleurs
             // v313 : Nico, « quand on ouvre le livre, fais-le ouvrir sur le sommaire ».
-            // (v304-v308 : la carte du monde, puis la carte de la région du groupe.)
-            const voulue = 3;
+            // (v515) Plus de sommaire : la carte du monde (le chapitre « Charger » se vide une fois la page tournée).
+            const voulue = PAGE_CARTE;
             const p = pageFlip.getCurrentPageIndex();
             const pret = pageFlip.getState() === "read" && !defileEnCours;
-            if (chapitre !== "index") {
-                // (v333) le chapitre « Charger » est encore ouvert : la page tourne vers le sommaire
-                if ((p === voulue || p === voulue + 1) && !pret && ++essais < 25) { setTimeout(versLaCarte, 120); return; }
-                if ((p === voulue || p === voulue + 1) && pret && tournerVersLeSommaire()) return;
-                remplirChapitre("index");
-            }
+            if (chapitre !== "index") setTimeout(() => { if (enPartie && pageFlip && ![3, 4].includes(pageFlip.getCurrentPageIndex())) remplirChapitre("index"); }, 1600);
             if (p === voulue || p === voulue + 1) return;
             if (!pret && ++essais < 25) { setTimeout(versLaCarte, 120); return; }
             if (Math.abs(planche(voulue) - planche(p)) > 1 && pageFlip.getState() === "read") { allerALaPage(voulue, true); return; }
@@ -1048,6 +966,7 @@
             origine.parent.insertBefore(ecran, suivant);
         }
         ecran.classList.remove("en-partie");
+        majAccueil();
         majMarquePage();
         placerNavigation();
     }
@@ -1060,13 +979,18 @@
             m.classList.toggle("inactif", !enPartie);
             m.setAttribute("aria-disabled", enPartie ? "false" : "true");
         });
-        if (!enPartie && window.MES_PERSONNAGES) window.MES_PERSONNAGES.fermer();   // (v511)
         const jeu = document.getElementById("ecran-jeu");
         if (jeu) jeu.classList.toggle("livre-leve", enPartie);
-        // (v312) Le dernier bouton du menu principal : quitter la partie, ou le jeu.
-        const q = document.querySelector("#grimoire-btn-quitter span");
-        if (q) q.textContent = enPartie ? "Quitter la partie" : "Quitter le jeu";
+        majBoutonCamp();
     }
+    function majBoutonCamp() {
+        const b = document.getElementById("grimoire-bouton-camp");
+        if (b) b.classList.toggle("sans-camp", !(enPartie && window.CAMP && window.CAMP.lire && window.CAMP.lire()));
+        // le nom de la partie, au-dessus des entrées de la première page, dès qu'il est connu
+        const n = document.getElementById("grimoire-nom-partie");
+        if (enPartie && n && !n.textContent && nomDeLaPartie()) majAccueil();
+    }
+    setInterval(majBoutonCamp, 1500);
     // LES PETITS BOUTONS (v299, v300) : le DEV rouge, le volume, la maison, la
     // porte. Nico : « dès que l'on voit le livre » ; v300 : « finalement, mets-
     // les en haut à droite ». Ils vivent dans le grimoire, en partie aussi.
@@ -1083,7 +1007,7 @@
     function definirSuite(elements) {
         suite = (elements || []).slice();
         if (!pageFlip) return;
-        const liste = [pages[0], pages[1], pages[2], pages[3], pages[4], ...(enPartie ? [...pagesCarte, ...pagesRegions, ...pagesGroupe, ...pagesGestion, ...pagesFiches, ...pagesLiens, ...pagesCombats, ...pagesMission, ...pagesPrive] : []), ...suite, ...vierges, dos];
+        const liste = [pages[0], pages[1], pages[2], pages[3], pages[4], ...(enPartie ? [...pagesCarte, ...pagesRegions, ...pagesGroupe, ...pagesGestion, ...pagesMembres, ...pagesFiches, ...pagesLiens, ...pagesCombats, ...pagesMission, ...pagesPrive] : []), ...suite, ...vierges, dos];
         const generation = ++definirSuite.generation;      // seule la dernière demande s'applique
         const appliquer = () => {
             if (generation !== definirSuite.generation) return;
@@ -1200,54 +1124,6 @@
             surTourne(pageFlip.getCurrentPageIndex());   // la page d'arrivée compte, elle
         }
     }
-    // LE SOMMAIRE QUI ARRIVE EN TOURNANT LA PAGE (v333). Les pages 3-4 portent
-    // le chapitre ouvert (« Charger ») : leur copie se glisse un instant devant
-    // elles, le sommaire s'écrit dans les vraies, et la copie tourne pour le
-    // découvrir. Arrivé, le livre retrouve ses vraies pages (rien ne saute).
-    function tournerVersLeSommaire() {
-        if (!pageFlip || defileEnCours || pageFlip.getState() !== "read") return false;
-        const ici = pageFlip.getCurrentPageIndex();
-        if (ici !== 3 && ici !== 4) return false;
-        const copie = (el) => {
-            const c = el.cloneNode(true);
-            c.removeAttribute("id");
-            c.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
-            c.classList.add("copie-chapitre");
-            return c;
-        };
-        const vieilles = [copie(pages[3]), copie(pages[4])];
-        const vrai = listeActuelle.slice();
-        if (vrai[3] !== pages[3] || vrai[4] !== pages[4]) return false;
-        remplirChapitre("index");
-        const temp = [...vrai.slice(0, 3), ...vieilles, ...vrai.slice(3)];
-        defileEnCours = true;
-        muet = true;
-        vieilles.forEach(el => livre.appendChild(el));
-        try {
-            pageFlip.updateFromHtml(temp);
-            if (pageFlip.getCurrentPageIndex() !== 3) pageFlip.turnToPage(3);
-        } catch (e) { finir(); return true; }
-        muet = false;                                    // le bruit de la page qui tourne
-        let vu = false, depart = Date.now();
-        try { pageFlip.flip(5, "top"); } catch (e) { finir(); return true; }
-        const attendre = () => {
-            if (!pageFlip) return;
-            const etat = pageFlip.getState();
-            if (etat !== "read") vu = true;
-            if ((etat !== "read" || (!vu && Date.now() - depart < 400)) && Date.now() - depart < 4000) { setTimeout(attendre, 30); return; }
-            finir();
-        };
-        setTimeout(attendre, 30);
-        function finir() {
-            muet = true;
-            try { pageFlip.updateFromHtml(vrai); pageFlip.turnToPage(3); } catch (e) {}
-            vieilles.forEach(el => el.remove());
-            muet = false;
-            defileEnCours = false;
-            surTourne(pageFlip.getCurrentPageIndex());
-        }
-        return true;
-    }
     // UN FEUILLET MANUSCRIT : des lignes d'écriture au hasard, un peu de
     // ratures, parfois un croquis ; on ne les lit pas, elles passent trop vite.
     const MOTS = ("nous marchons longtemps sous le ciel bas et la route se perd entre les collines le vent porte une odeur de pluie " +
@@ -1271,45 +1147,12 @@
         el.innerHTML = `<div class="ecriture-feuillet">${paras.join("")}</div>`;
         return el;
     }
+    // (v515) Le marque-page au globe : la carte du monde (il n'y a plus de sommaire).
     function allerIndex() {
         if (!enPartie || !pageFlip) return;
-        if (chapitre !== "index") remplirChapitre("index");
-        allerALaPage(3);
+        allerALaPage(PAGE_CARTE);
     }
-    // Les chapitres de l'index. Le récit est dans le livre (v300) ; les
-    // autres ouvrent encore l'ancienne fenêtre, par-dessus le livre ; la
-    // carte et le village viendront.
     function allerALaCarte() { if (enPartie) allerALaPage(PAGE_CARTE); }
-    const OUVRIR_INDEX = {
-        carte: () => allerALaCarte(),
-        // v313 : le sommaire des chapitres du récit (le marque-page plume, lui, mène à la page à lire).
-        recit: () => window.GRIMOIRE_RECIT && (window.GRIMOIRE_RECIT.allerAuSommaireDuRecit || window.GRIMOIRE_RECIT.allerAuRecit)(),
-        // v313 : les Aventuriers sont dans le livre (grimoire_fiches.js).
-        fiches: () => (window.GRIMOIRE_FICHES ? window.GRIMOIRE_FICHES.allerAuxAventuriers() : (window.ouvrirMenuPersonnages && window.ouvrirMenuPersonnages())),
-        // (v418) le Groupe : sa double page (grimoire_groupe.js) ; les Aventuriers en secours.
-        groupe: () => ((window.GRIMOIRE_GROUPE && window.GRIMOIRE_GROUPE.ouvrir()) || OUVRIR_INDEX.fiches()),
-        // (v388) Les combats ont leur double page (grimoire_combats.js) ; la popup en secours.
-        combats: () => (window.GRIMOIRE_COMBATS && window.GRIMOIRE_COMBATS.ouvrir()) || (window.ouvrirPopupRencontre && window.ouvrirPopupRencontre()),
-        parametres: () => window.ouvrirParametres && window.ouvrirParametres(),
-        // (v480) Le camp du clan nomade : sa page pleine image (camp_scene.js) ; le livre glisse vers le bas.
-        camp: () => window.CAMP_SCENE && window.CAMP_SCENE.ouvrir()
-    };
-    const BIENTOT = {};
-    function choisirIndex(id) {
-        if (!enPartie) return;
-        if (BIENTOT[id]) {
-            const note = document.getElementById("grimoire-note-index");
-            if (note) {
-                note.textContent = BIENTOT[id];
-                note.classList.add("visible");
-                clearTimeout(choisirIndex.minuteur);
-                choisirIndex.minuteur = setTimeout(() => note.classList.remove("visible"), 2800);
-            }
-            return;
-        }
-        const ouvrir = OUVRIR_INDEX[id];
-        if (ouvrir) { try { ouvrir(); } catch (e) { console.error("Grimoire : chapitre « " + id + " »", e); } }
-    }
     // LA MAISON hors partie (v299) : Nico, « le bouton pour revenir au menu
     // principal fera revenir à la page principale du livre ». Le livre tourne
     // jusqu'au journal (ou s'ouvre dessus). En partie, c'est app.js qui
@@ -1322,17 +1165,25 @@
         return true;
     };
 
-    // LE PAPIER « QUITTER » (v395) : il glisse de sous la page de droite.
+    // QUITTER (v395 : un papier ; v515) : Nico, « quand on clique sur Quitter, un grand texte blanc en gras au milieu
+    // du livre : Quitter la partie ou Quitter le jeu ; un clic ailleurs le fait disparaître en fondu ». Le texte
+    // touché quitte (quitter-oui).
     function papierQuitter(sortir) {
         const el = document.getElementById("grimoire-papier-quitter");
         papierQuitter.sorti = !!sortir;
         if (!el) return;
         const q = document.getElementById("grimoire-question-quitter");
-        if (q && sortir) q.textContent = enPartie ? "Quitter la partie ?" : "Quitter le jeu ?";
+        if (q && sortir) q.textContent = enPartie ? "Quitter la partie" : "Quitter le jeu";
         el.classList.toggle("sorti", !!sortir);
         el.setAttribute("aria-hidden", sortir ? "false" : "true");
+        el.tabIndex = sortir ? 0 : -1;
     }
     papierQuitter.sorti = false;
+    document.addEventListener("pointerdown", (ev) => {
+        if (!papierQuitter.sorti || !ev.target || !ev.target.closest) return;
+        if (ev.target.closest("#grimoire-papier-quitter, #grimoire-btn-quitter")) return;
+        papierQuitter(false);
+    }, true);
     function agir(cible) {
         if (!cible || cible.disabled) return;
         const action = cible.dataset.action;
@@ -1345,8 +1196,11 @@
         if (action === "gestion") { if (window.GESTION_CAMP) window.GESTION_CAMP.agir(cible); return; }
         // (v444) Le marque-page de la mission : la double page « Mission en cours ».
         if (action === "marque-mission") { if (window.GRIMOIRE_MISSION) window.GRIMOIRE_MISSION.ouvrir(); return; }
-        // (v511) Le marque-page violet : les bulles de mes personnages (mes_personnages.js).
-        if (action === "marque-heros") { if (window.MES_PERSONNAGES) window.MES_PERSONNAGES.basculer(); return; }
+        // (v511) Le marque-page violet ; (v515) Nico : « plus de bulles : la double page Les membres du clan ».
+        if (action === "marque-heros") { if (window.GRIMOIRE_MEMBRES) window.GRIMOIRE_MEMBRES.ouvrir(); return; }
+        if (action === "membres") { if (window.GRIMOIRE_MEMBRES) window.GRIMOIRE_MEMBRES.agir(cible); return; }
+        // (v515) Le bouton du camp, en haut à droite : la page du camp.
+        if (action === "camp-livre") { son(); if (window.CAMP_SCENE) window.CAMP_SCENE.ouvrir(); return; }
         // (v312) Le marque-page du menu : la page principale (le journal), en partie ou non.
         if (action === "marque-menu") {
             if (!pageFlip || !ouvert) return;
@@ -1371,7 +1225,6 @@
         // sort à droite du livre demandant si on veut quitter ». Oui : on quitte la partie
         // (en partie) ou le jeu ; Non (ou un autre geste) : le papier rentre.
         if (action === "quitter") { son(); papierQuitter(!papierQuitter.sorti); return; }
-        if (action === "quitter-non") { son(); papierQuitter(false); return; }
         if (action === "quitter-oui") {
             son();
             papierQuitter(false);
@@ -1396,7 +1249,6 @@
             if (typeof window.basculerModeVoyage === "function") window.basculerModeVoyage();
             return;
         }
-        if (action === "index") { choisirIndex(cible.dataset.entree); return; }
         son();
         // En partie, fonder ou réveiller un autre groupe, c'est d'abord quitter celle-ci.
         // (v395) Nico : « quand j'appuie sur Charger, il m'ouvre une popup pour me demander
@@ -1484,13 +1336,15 @@
         pagesPrive: () => pagesPrive.slice(),
         // (v481) la double page « Gestion du camp »
         definirGestion: (els) => { pagesGestion = (els || []).slice(); if (enPartie) definirSuite(suite); },
+        definirMembres: (els) => { pagesMembres = (els || []).slice(); if (enPartie) definirSuite(suite); },
+        pagesMembres: () => pagesMembres.slice(),
         pagesGestion: () => pagesGestion.slice(),
         // (v395) les Paramètres du livre (grimoire_parametres.js) : le chapitre des pages 3-4
         chapitre: () => chapitre, remplirChapitre, pageChapitre: (i) => pages[i],
         ouvrirChapitre: (nom) => { remplirChapitre(nom); partieChoisie = null; if (pageFlip) allerALaPage(3); },
         page: () => (pageFlip ? pageFlip.getCurrentPageIndex() : -1), etat: () => (pageFlip ? pageFlip.getState() : ""),
         papierQuitter: (oui) => papierQuitter(oui),
-        dessins: { cadreMain, bordurePlume, hasard, souligneFond },
+        dessins: { cadreMain, hasard },
         pagesRegions: () => pagesRegions.slice(), annulerPrise: () => { if (brancherPrise.annuler) brancherPrise.annuler(); },
         // (v313) Le livre s'ouvre sur le sommaire, une seule fois : les cartes régionales
         // qui arrivent ensuite ne le ramènent plus nulle part.

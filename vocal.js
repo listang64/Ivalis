@@ -98,11 +98,11 @@ function creerPapier() {
           <ul class="vocal-joueurs" id="vocal-joueurs"></ul>
           <div class="vocal-actions" id="vocal-actions"></div>
           <p class="vocal-note" id="vocal-note"></p>
-        </div></div>
-        <div class="recit-tranche" aria-hidden="true"></div>`;
-    // (les couches hautes de la tranche par-dessus : il sort d'entre les feuillets)
-    // Glissé sous la page de gauche, comme les papiers des avatars (grimoire_recit.js).
-    scene.insertBefore(bord, document.getElementById("recit-avatars") || document.getElementById("grimoire-marque-page") || null);
+        </div></div>`;
+    // (v515) Nico : « le papier du vocal en haut de l'écran (il sort du haut), au milieu du tiers gauche » : posé sur
+    // l'écran du livre, plus sous la page de gauche ; le post-it du son est à côté (son_postit.js).
+    const ecran = document.getElementById("ecran-grimoire");
+    if (ecran) ecran.appendChild(bord); else scene.appendChild(bord);
     v.el = bord;
     toucher(bord, (cible) => {
         const b = cible.closest("[data-vocal]");

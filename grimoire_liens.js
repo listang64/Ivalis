@@ -311,13 +311,20 @@ function rendre() {
     const choixAme = pages.d.querySelector("select.index-liens");
     if (choixAme) choixAme.addEventListener("change", () => { if (choixAme.value) { son(); centrer(choixAme.value); } });
 }
+export function sansLesMorts(reseau) {
+    const ames = {}, liens = {};
+    Object.entries((reseau && reseau.ames) || {}).forEach(([id, a]) => { if (!a || a.statut !== "mort") ames[id] = a; });
+    Object.entries((reseau && reseau.liens) || {}).forEach(([k, l]) => { if (l && ames[l.de] && ames[l.vers]) liens[k] = l; });
+    return { ...(reseau || {}), ames, liens };
+}
 async function charger(garderSelection) {
     const P = S(), p = window.ID_PARTIE_COURANTE;
     if (!P || !p) return;
     vue.charge = 1;
     if (!vue.reseau) rendre();
     try {
-        const reseau = await P.lireReseau(p);
+        // (v515) Nico : « dans les fils invisibles, retire les PNJ et personnages morts » : ni leur âme, ni leurs fils.
+        const reseau = sansLesMorts(await P.lireReseau(p));
         vue.reseau = reseau;
         if (!vue.centre || !reseau.ames[vue.centre]) vue.centre = Object.values(reseau.ames).find(a => a.type === "pnj" && a.statut !== "mort")?.id || Object.keys(reseau.ames)[0] || "";
         if (!garderSelection) vue.selection = "";
@@ -463,4 +470,4 @@ setInterval(() => {
     } catch (e) { console.warn("Le livre : les fils invisibles", e); }
 }, 1000);
 
-window.GRIMOIRE_LIENS = { ouvrir, ouverte, agir, rendre, charger, centrer, vue: () => vue, pages: () => (pages ? [pages.g, pages.d] : []), disposerRadar, liensDuRegard, MAX_PORTRAITS };
+window.GRIMOIRE_LIENS = { ouvrir, ouverte, agir, rendre, charger, centrer, vue: () => vue, pages: () => (pages ? [pages.g, pages.d] : []), disposerRadar, liensDuRegard, sansLesMorts, MAX_PORTRAITS };
