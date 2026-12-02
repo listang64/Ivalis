@@ -584,6 +584,11 @@ window.fermerCombat = function() {
 // estMonHerosCombat) répondent oui pour chacun — jamais pour une créature. Les
 // demandes partent au nom du joueur du héros (posteDeLIntention), le cerveau les
 // accepte donc comme s'il les avait envoyées lui-même.
+// (v525) Un joueur qui commande plusieurs combattants (les PNJ qu'il a mis aux places de l'expédition) a les flèches
+// du pilote : il choisit pour chacun, l'un après l'autre, et l'avatar suit celui dont c'est le tour.
+window.commandePlusieurs = function() {
+    return window.piloteCombat() || (window.COMBAT_PERSOS_JOUEUR || []).filter(h => h && !h.estMonstre && !h.estIllusion).length > 1;
+};
 window.piloteCombat = function() {
     try { return localStorage.getItem("ivalis_DEV_MODE") === "on" && localStorage.getItem("ivalis_PILOTE_COMBAT") === "on"; }
     catch (e) { return false; }
@@ -666,7 +671,7 @@ function montrerHerosPilote(i) {
 }
 window.changerPersoCombat = function(sens) {
     const liste = window.COMBAT_PERSOS_JOUEUR || [];
-    if (!window.piloteCombat() || liste.length < 2) return null;
+    if (!window.commandePlusieurs() || liste.length < 2) return null;
     if (typeof window.jouerSonClic === "function") window.jouerSonClic();
     const h = montrerHerosPilote(((window.COMBAT_INDEX_PERSO || 0) + (sens < 0 ? -1 : 1) + liste.length) % liste.length);
     // En préparation, le deck du héros montré se rallume (s'il n'a pas encore choisi).
@@ -678,7 +683,7 @@ window.changerPersoCombat = function(sens) {
 // La compétence d'un héros est retenue : au suivant qui n'a pas encore choisi.
 window.piloteHerosSuivant = function(file) {
     const liste = window.COMBAT_PERSOS_JOUEUR || [];
-    if (!window.piloteCombat() || liste.length < 2) return null;
+    if (!window.commandePlusieurs() || liste.length < 2) return null;
     const choisis = new Set((file || (window.PARTIE_DATA || {}).File_Attente_Combat || []).map(x => x && x.idPersonnage));
     const depuis = window.COMBAT_INDEX_PERSO || 0;
     for (let k = 1; k < liste.length; k++) {
@@ -696,7 +701,7 @@ window.piloteHerosSuivant = function(file) {
 // les flèches restent libres de regarder ailleurs ensuite.
 let tourSuiviParLePilote = "";
 window.suivreLeHerosDuTour = function() {
-    if (!window.piloteCombat()) { tourSuiviParLePilote = ""; return null; }
+    if (!window.commandePlusieurs()) { tourSuiviParLePilote = ""; return null; }
     const partie = window.PARTIE_DATA || {};
     if ((partie.Phase_Combat || "Preparation") !== "Resolution") { tourSuiviParLePilote = ""; return null; }
     const tete = (partie.File_Attente_Combat || [])[0];
@@ -719,7 +724,7 @@ window.actualiserFlechesPilote = function() {
     const hote = document.getElementById("combat-hud-bas-droite");
     let bloc = document.getElementById("pilote-fleches");
     const liste = window.COMBAT_PERSOS_JOUEUR || [];
-    const voulu = !!hote && window.piloteCombat() && liste.length > 1;
+    const voulu = !!hote && window.commandePlusieurs() && liste.length > 1;
     if (!voulu) { if (bloc) bloc.style.display = "none"; return false; }
     if (!bloc) {
         bloc = document.createElement("div");
@@ -731,7 +736,7 @@ window.actualiserFlechesPilote = function() {
     }
     bloc.style.display = "block";
     const rang = bloc.querySelector(".rang-pilote");
-    const texte = `Pilote ${Math.min(liste.length, (window.COMBAT_INDEX_PERSO || 0) + 1)}/${liste.length}`;
+    const texte = `${window.piloteCombat() ? "Pilote" : "Personnage"} ${Math.min(liste.length, (window.COMBAT_INDEX_PERSO || 0) + 1)}/${liste.length}`;
     if (rang.textContent !== texte) rang.textContent = texte;
     // Calées sur le nom du héros, posé sur son avatar : l'anneau touche le bord
     // droit de l'écran, il n'y a pas la place d'une flèche à sa droite.
@@ -1644,7 +1649,7 @@ window.herosDuPoste = function() {
     // (herosDuJoueur) ; ce second filet est là parce que ce bloc-ci est le seul
     // endroit où l'erreur se VOIT, et qu'elle s'y est déjà vue une fois.
     // (v423) Le pilote : le héros que les flèches montrent.
-    const montre = (typeof window.piloteCombat === "function" && window.piloteCombat()) ? miens[window.COMBAT_INDEX_PERSO || 0] : null;
+    const montre = (typeof window.commandePlusieurs === "function" && window.commandePlusieurs()) ? miens[window.COMBAT_INDEX_PERSO || 0] : null;
     const mien = (montre && !montre.estMonstre && !montre.estIllusion) ? montre : miens.find(h => h && !h.estMonstre && !h.estIllusion);
     if (!mien) return null;
     return (window.PERSOS_PARTIE || []).find(p => p.idPersonnage === mien.idPersonnage) || mien;
@@ -5419,7 +5424,7 @@ window.jouerCarteCombat = async function(idCarte) {
         if (!ecriture.ok) throw (ecriture.erreur || new Error("la carte n'a pas pu être inscrite"));
         if (avecRetourArriere) window.RETOUR_ARRIERE_EN_ATTENTE = null;
         // (v423) Le pilote : au héros suivant qui n'a pas encore choisi.
-        if ((typeof window.piloteCombat === "function" && window.piloteCombat())) window.piloteHerosSuivant(fileEcrite);
+        if ((typeof window.commandePlusieurs === "function" && window.commandePlusieurs())) window.piloteHerosSuivant(fileEcrite);
 
     } catch (e) {
         console.error("Erreur jouerCarteCombat:", e);
@@ -5496,7 +5501,7 @@ window.jouerReposLong = async function() {
         });
         if (!ecriture.ok) throw (ecriture.erreur || new Error("le repos long n'a pas pu être inscrit"));
         // (v423) Le pilote : au héros suivant qui n'a pas encore choisi.
-        if ((typeof window.piloteCombat === "function" && window.piloteCombat())) window.piloteHerosSuivant(fileRepos);
+        if ((typeof window.commandePlusieurs === "function" && window.commandePlusieurs())) window.piloteHerosSuivant(fileRepos);
     } catch (e) {
         console.error("Erreur jouerReposLong:", e);
         if (typeof window.rouvrirDeckApresEchec === "function") window.rouvrirDeckApresEchec();

@@ -209,6 +209,8 @@ window.recomposerCombattants = function() {
             ? window.CAMP.regles.combattantsArene(arene, window.PERSOS_JOUEURS_PARTIE || []) : null;
         if (choisis) joueurs = choisis.map(p => p.actif === false ? { ...p, actif: true } : p);   // un héros au repos combat quand même (le pilote le commande)
     }
+    // (v525) En expédition, un combat du récit : les PNJ des places et les suiveurs choisis (expedition.js).
+    if (typeof window.combattantsDuRecit === "function") joueurs = window.combattantsDuRecit(joueurs, window.PERSOS_JOUEURS_PARTIE || []);
     const monstres = window.MONSTRES_PARTIE || [];
     const fraiches = [...joueurs, ...monstres];
 

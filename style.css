@@ -5353,6 +5353,11 @@ textarea.input-texte-parchemin {
 .nom-ennemi-valider { background: transparent; border: 0; border-bottom: 1px dashed rgba(43, 26, 14, 0.45); font-size: 18px; font-weight: 700; color: #1b1009; padding: 2px 0; outline: none; }
 .nom-ennemi-valider:focus { border-bottom-style: solid; }
 .role-ennemi-valider { font-size: 13px; color: #6b4a2b; font-style: italic; }
+/* (v525) Qui joues-tu ? : son héros ou un suiveur de l'expédition. */
+.choix-combattants-rp { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 6px 0 4px; }
+.choix-combattant-rp { border: 1px solid #8a6a44; background: rgba(255, 248, 230, 0.6); color: #24150a; border-radius: 999px; padding: 6px 14px; font: inherit; cursor: pointer; }
+.choix-combattant-rp.choisi { background: #5c3a21; color: #f3e6c8; border-color: #3a2210; }
+.choix-combattant-rp:disabled { opacity: 0.5; cursor: default; }
 .boutons-feuille-ennemis { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
 .boutons-feuille-ennemis button { background: none; border: 1.5px solid #2b1a0e; border-radius: 40% 46% 42% 48% / 50% 44% 52% 46%; padding: 8px 20px; font-size: 17px;
   color: #2b1a0e; cursor: pointer; }

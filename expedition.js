@@ -285,6 +285,31 @@ export function herosEnJeu(liste) {
     return l.length ? l : liste;
 }
 window.herosEnJeu = herosEnJeu;
+// (v525) Nico : « en combat, le joueur qui a placé le ou les PNJ dans les places principales les joue tous ; et pour les PNJ
+// suiveurs, au début d'un combat un joueur peut décider de jouer soit son personnage, soit un des suiveurs ». Pendant un
+// combat du récit d'une expédition : les PNJ des places (leur fiche d'aventurier, commandée par qui les y a mis), et pour
+// chaque joueur qui l'a choisi (Combat_RP.Choix_Suiveurs), le suiveur à la place de son héros. `tous` : les fiches de la partie.
+export function combattantsDuRecit(joueurs, tous, d = partie()) {
+    const e = d && d.Expedition, crp = d && d.Combat_RP;
+    if (!e || !e.En_Cours || !crp || !["preparation", "en_cours", "narration"].includes(crp.Etat) || !Array.isArray(joueurs)) return joueurs;
+    let liste = joueurs.slice();
+    const ajouter = (id, joueur) => {
+        const h = (tous || []).find(x => x && x.idPersonnage === id);
+        if (!h || h.statut === "Mort") return;
+        liste = liste.filter(x => x.idPersonnage !== id);
+        liste.push({ ...h, actif: true, idJoueur: joueur || h.idJoueur });
+    };
+    (e.Emplacements || []).filter(x => x && x.Pnj).forEach(x => ajouter(x.Perso, x.Joueur));
+    const choix = crp.Choix_Suiveurs || {};
+    Object.keys(choix).forEach(j => {
+        const id = choix[j];
+        if (!id || !(e.Suiveurs || []).includes(id)) return;
+        liste = liste.filter(x => !(x.idJoueur === j && !x.librePourTous));
+        ajouter(id, j);
+    });
+    return liste;
+}
+window.combattantsDuRecit = combattantsDuRecit;
 export function contexteExpeditionMJ() {
     const e = expedition(), c = camp();
     if (!e || !e.En_Cours || !c) return "";

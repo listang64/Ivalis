@@ -30,7 +30,7 @@ let camp = null;
 export const lireCamp = () => camp;
 
 // La partie, comme la base la relaie (app.js, l'écoute de la partie).
-let areneAvant = "";
+let areneAvant = "", recitAvant = "";
 window.appliquerCampDeLaPartie = function(data) {
     const avant = JSON.stringify(camp && camp.Position);
     camp = (data && data.Camp) || null;
@@ -52,6 +52,10 @@ window.appliquerCampDeLaPartie = function(data) {
     setTimeout(() => { try { window.majReputationRegions(); } catch (e) {} }, 0);
     const arene = JSON.stringify((data && data.Arene_Choix) || null);
     if (arene !== areneAvant) { areneAvant = arene; if (typeof window.recomposerCombattants === "function") { try { window.recomposerCombattants(); } catch (e) {} } }
+    // (v525) Un combat du récit en expédition : les PNJ des places et les suiveurs choisis entrent au combat (expedition.js).
+    const crp = (data && data.Combat_RP) || {}, ex = (data && data.Expedition) || {};
+    const recit = JSON.stringify([crp.Etat || "", crp.Choix_Suiveurs || null, !!ex.En_Cours, (ex.Emplacements || []).map(x => (x && x.Pnj ? x.Perso + ":" + x.Joueur : ""))]);
+    if (recit !== recitAvant) { recitAvant = recit; if (typeof window.recomposerCombattants === "function") { try { window.recomposerCombattants(); } catch (e) {} } }
 };
 function redessiner() {
     try { if (typeof window.dessinerVillagesRegion === "function") window.dessinerVillagesRegion(); } catch (e) {}

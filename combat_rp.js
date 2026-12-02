@@ -1586,6 +1586,52 @@ function htmlValidationEnnemis(c) {
           <button type="button" class="valider-ennemis" id="btn-valider-ennemis">Valider</button>
         </div></div>`;
 }
+// (v525) « QUI JOUES-TU ? » Nico : « pour les PNJ suiveurs (page de droite), au début d'un combat un joueur peut décider de
+// jouer soit son personnage soit un des PNJ suiveurs ». Pendant une expédition, avant que les pions ne se posent : son
+// héros, ou un suiveur (pas déjà pris par un autre joueur). Le choix : Combat_RP.Choix_Suiveurs (expedition.js,
+// combattantsDuRecit, en fait le combattant).
+function suiveursDuCombat() {
+    const e = (window.PARTIE_DATA || {}).Expedition;
+    if (!e || !e.En_Cours) return [];
+    const morts = new Set((window.PERSOS_JOUEURS_PARTIE || []).filter(h => h && h.statut === "Mort").map(h => h.idPersonnage));
+    return (e.Suiveurs || []).filter(id => !morts.has(id));
+}
+function nomDuMembre(id) {
+    const h = (window.PERSOS_JOUEURS_PARTIE || []).find(x => x && x.idPersonnage === id);
+    return (h && [h.prenom, h.nom].filter(Boolean).join(" ").trim()) || (window.CAMP && window.CAMP.nomConnu && window.CAMP.nomConnu(id)) || id;
+}
+function htmlChoixSuiveurs(c) {
+    const suiveurs = suiveursDuCombat();
+    if (!suiveurs.length) return "";
+    const moi = idJoueur(), choix = (c && c.Choix_Suiveurs) || {}, mien = choix[moi] || "";
+    const pris = new Set(Object.keys(choix).filter(j => j !== moi).map(j => choix[j]).filter(Boolean));
+    const principal = window.EXPEDITION && window.EXPEDITION.principalDe ? window.EXPEDITION.principalDe(moi) : "";
+    const bouton = (id, texte) => `<button type="button" class="choix-combattant-rp${mien === id ? " choisi" : ""}" data-combattant="${echapper(id)}"${id && pris.has(id) ? " disabled" : ""}>${echapper(texte)}</button>`;
+    return `<div class="sous-titre-ennemis">Qui joues-tu ?</div>
+        <div class="choix-combattants-rp">${bouton("", principal ? nomDuMembre(principal) + " (ton héros)" : "Ton héros")}${suiveurs.map(id => bouton(id, nomDuMembre(id) + (pris.has(id) ? " (pris)" : ""))).join("")}</div>`;
+}
+window.choisirCombattantRP = async function(id) {
+    const c = etat();
+    if (!c || c.Etat !== "preparation" || c.Ennemis_Valides) return "Le combat a commencé.";
+    if (typeof window.jouerSonClic === "function") window.jouerSonClic();
+    const moi = idJoueur();
+    if (id) {
+        if (!suiveursDuCombat().includes(id)) return "Ce personnage ne suit pas l'expédition.";
+        const refus = window.EXPEDITION && window.EXPEDITION.incarner ? await window.EXPEDITION.incarner(id) : "";
+        if (refus) return refus;
+    }
+    let refus = "";
+    await transaction((data) => {
+        const x = data.Combat_RP;
+        if (!x || x.Id !== c.Id || x.Etat !== "preparation") return null;
+        const choix = { ...(x.Choix_Suiveurs || {}) };
+        if (id && Object.keys(choix).some(j => j !== moi && choix[j] === id)) { refus = "Un autre joueur le joue déjà."; return null; }
+        if (id) choix[moi] = id; else delete choix[moi];
+        return { maj: { "Combat_RP.Choix_Suiveurs": choix } };
+    });
+    actualiserTout();
+    return refus;
+};
 function actualiserValidationEnnemis(c) {
     let f = $("validation-ennemis-rp");
     const montrer = !!c && c.Etat === "preparation" && !!c.Ennemis && !c.Ennemis_Valides;
@@ -1600,11 +1646,28 @@ function actualiserValidationEnnemis(c) {
     f.style.display = "flex";
     // Rien n'est réécrit sous les doigts de celui qui retouche.
     const cle = JSON.stringify(c.Ennemis);
-    if (f.dataset.cle === cle) return;
-    f.dataset.cle = cle;
-    f.innerHTML = htmlValidationEnnemis(c);
-    $("btn-valider-ennemis").onclick = () => window.validerEnnemisCombatRP();
-    $("btn-relancer-ennemis").onclick = () => window.relancerEnnemisCombatRP();
+    if (f.dataset.cle !== cle) {
+        f.dataset.cle = cle;
+        f.innerHTML = htmlValidationEnnemis(c);
+        $("btn-valider-ennemis").onclick = () => window.validerEnnemisCombatRP();
+        $("btn-relancer-ennemis").onclick = () => window.relancerEnnemisCombatRP();
+    }
+    // (v525) Qui joues-tu ? (son héros ou un suiveur), à part : il suit les choix de chacun.
+    const feuille = f.querySelector(".feuille-ennemis");
+    let bloc = $("choix-suiveurs-rp");
+    if (!bloc && feuille) {
+        bloc = document.createElement("div");
+        bloc.id = "choix-suiveurs-rp";
+        feuille.insertBefore(bloc, feuille.querySelector(".note-feuille-ennemis"));
+        bloc.addEventListener("click", async (e) => {
+            const b = e.target.closest("[data-combattant]");
+            if (!b || b.disabled) return;
+            const refus = await window.choisirCombattantRP(b.dataset.combattant);
+            const n = $("note-ennemis-rp");
+            if (n) n.textContent = refus || "";
+        });
+    }
+    if (bloc) { const h = htmlChoixSuiveurs(c); if (bloc.dataset.h !== h) { bloc.dataset.h = h; bloc.innerHTML = h; } }
 }
 // (v388) `choix` : ceux qu'on a écartés ailleurs ({ depart, renforts } : des Set d'indices),
 // depuis la double page des combats du livre (grimoire_combats.js) ; sans lui, les cases
