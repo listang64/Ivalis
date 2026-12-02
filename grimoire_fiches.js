@@ -667,6 +667,21 @@ function htmlFicheDroite(h) {
         ${htmlLiensChers(h)}
       </div>`;
 }
+// (v522) UNE RECRUE À INSTALLER. Nico : « comme un PNJ fraîchement recruté dans le RP, cliquer sur son nom ouvre sa fiche,
+// avec une feuille de parchemin par-dessus pour que le premier joueur qui l'ouvre installe ses caractéristiques et
+// choisisse sa classe ». Un personnage du camp libre pour tous, sans caractéristiques ou sans classe : la feuille, ses
+// deux étapes (répartir, puis la classe) ; elle s'en va quand les deux sont faites.
+const recrueAInstaller = (h, caracs) => !!(h && h.librePourTous && (!caracs || !classeDe(h)));
+function htmlRecrueAInstaller(h) {
+    const caracs = caracsDe(h.idPersonnage);
+    if (!recrueAInstaller(h, caracs)) return "";
+    return `<div class="parchemin-recrue" id="parchemin-recrue">
+        <div class="titre-parchemin-recrue">Une nouvelle recrue !</div>
+        <p>${echapper(nomHeros(h))} vient d'arriver au camp. Le premier qui ouvre sa fiche l'installe :</p>
+        <button type="button" class="lien-fiche etape-recrue${caracs ? " faite" : ""}" data-action="fiches" data-fa="repartir"${caracs ? " disabled" : ""}>1. Répartir ses caractéristiques${caracs ? " ✓" : ""}</button>
+        <button type="button" class="lien-fiche etape-recrue" data-action="fiches" data-fa="classe-recrue"${caracs ? "" : " disabled"}>2. Choisir sa classe</button>
+      </div>`;
+}
 // (v497) LES LIENS CHERS : ses amitiés profondes et ses amours (liens_forts.js), réciproques ou non ; sur la fiche du
 // héros d'un autre joueur, déclarer un lien depuis son héros principal ; défaire un lien qu'on a choisi.
 function htmlLiensChers(h) {
@@ -1443,7 +1458,7 @@ function rendre(h) {
     const actif = document.activeElement;
     const saisie = !!(actif && actif.classList && actif.classList.contains("saisie-pieces"));
     pagesFiche["fiche-g"].innerHTML = htmlAvatar(h);
-    pagesFiche["fiche-d"].innerHTML = htmlFicheDroite(h);
+    pagesFiche["fiche-d"].innerHTML = htmlFicheDroite(h) + htmlRecrueAInstaller(h);   // (v522) la feuille de la recrue
     Object.keys(LIGNES_PAR_PAGE).forEach(c => { pagesFiche[c].innerHTML = htmlTalentsPage(h, c); });
     pagesFiche["comp-g"].innerHTML = htmlCompetencesGauche(h);
     const avant = pagesFiche["comp-d"].querySelector(".carte-encre");
@@ -1525,6 +1540,12 @@ function agir(cible) {
         return;
     }
     if (fa === "retour-fiche") { son(); aller(pagesFiche["fiche-g"]); return; }
+    // (v522) La classe d'une recrue : la première page des classes de la création, comme dans la gestion du camp.
+    if (fa === "classe-recrue") {
+        son();
+        if (window.GRIMOIRE_CREATION && window.GRIMOIRE_CREATION.commencer({ pourPnj: { id: h.idPersonnage, nom: nomHeros(h), race: h.race || "Humain", genre: h.genre || null, retour: "fiche" } })) return;
+        return;
+    }
     if (fa === "repartir") {
         son();
         const champ = document.getElementById("champ-id-personnage");

@@ -234,7 +234,7 @@ await section(async () => {
   });
   verifier("le marque-page violet : la double page « Les membres du clan » (plus de bulles)", m.ici && m.titre === "Les membres du clan" && !m.bulles, JSON.stringify(m));
   verifier("…les personnages des joueurs, puis les PNJ jouables (alphabétiques), « nom — classe — niv. »",
-    m.gauche.join("|") === "Lyra — Rôdeur — niv. 2|Thorin — Guerrier — niv. 3" && m.droite.slice(0, 2).join("|") === "Ara — Druide — niv. 1|Zoe — sans classe — niv. 1", JSON.stringify(m));
+    [...m.gauche].sort().join("|") === "Lyra — Rôdeur — niv. 2|Thorin — Guerrier — niv. 3" /* (v522) rangés par joueur */ && m.droite.slice(0, 2).join("|") === "Ara — Druide — niv. 1|Zoe — sans classe — niv. 1", JSON.stringify(m));
   verifier("…le narrateur à sa place à lui ; des avatars ronds", m.narrateur && /Thémès/.test(m.droite[2] || "") && m.rond === "50%", JSON.stringify(m.droite));
   await cap("6-membres");
   const fiche = await p.evaluate(async () => { window.__fiche = null; window.GRIMOIRE_FICHES.ouvrir = (id) => { window.__fiche = id; }; document.querySelector('#grimoire-membres-g [data-id="H1"].ligne-clan').click(); await new Promise(r => setTimeout(r, 300)); return window.__fiche; });
@@ -246,7 +246,7 @@ await section(async () => {
   const r = await p.evaluate(() => window.GRIMOIRE_LIENS.sansLesMorts({ ames: { A: { statut: "vivant" }, B: { statut: "mort" }, C: {} }, liens: { "A>B": { de: "A", vers: "B" }, "A>C": { de: "A", vers: "C" }, "B>C": { de: "B", vers: "C" } } }));
   verifier("un mort quitte les fils invisibles, avec ses fils", Object.keys(r.ames).join() === "A,C" && Object.keys(r.liens).join() === "A>C", JSON.stringify(r));
   const h = lire("index.html");
-  verifier("mes_personnages.js retiré ; grimoire_membres.js et son_postit.js chargés", !/mes_personnages\.js/.test(h) && !fs.existsSync(path.join(RACINE, "mes_personnages.js")) && /grimoire_membres\.js\?v=1/.test(h) && /son_postit\.js\?v=1/.test(h) && /son_postit\.css\?v=\d+/.test(h));   // (v519) son_postit.css a monté
+  verifier("mes_personnages.js retiré ; grimoire_membres.js et son_postit.js chargés", !/mes_personnages\.js/.test(h) && !fs.existsSync(path.join(RACINE, "mes_personnages.js")) && /grimoire_membres\.js\?v=\d+/.test(h) && /son_postit\.js\?v=1/.test(h) && /son_postit\.css\?v=\d+/.test(h));   // (v519) son_postit.css a monté
   verifier("version 515 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 515 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 515);
   verifier("aucune erreur de page", !erreurs.length, erreurs.join(" | ").slice(0, 300));
 });

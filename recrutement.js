@@ -156,6 +156,66 @@ export async function assurerFiche(id, fichePnj) {
     }
     return "";
 }
+// (v522) DEV : UNE RECRUE DE TOUTES PIÈCES. Nico : « sous Créer un personnage, un bouton DEV pour recruter un PNJ : ça tire
+// une race au hasard parmi celles qui existent et crée un PNJ qui sera dans le camp. Comme un PNJ fraîchement recruté dans
+// le RP, cliquer sur son nom ouvre sa fiche, avec une feuille de parchemin par-dessus pour que le premier joueur qui
+// l'ouvre installe ses caractéristiques et choisisse sa classe. » Sa fiche d'aventurier naît donc sans caractéristiques
+// ni classe (grimoire_fiches.js, htmlRecrueAInstaller). Rend { id, nom, race } ou { refus }.
+const SYLLABES = ["ar", "be", "ka", "lo", "mi", "ne", "or", "pha", "ri", "sa", "te", "ul", "va", "xe", "zo", "dre", "is", "ly", "mae", "thos"];
+function nomAuHasard(alea) {
+    const n = 2 + Math.floor(alea() * 2);
+    let nom = "";
+    for (let i = 0; i < n; i++) nom += SYLLABES[Math.floor(alea() * SYLLABES.length)];
+    return nom.charAt(0).toUpperCase() + nom.slice(1);
+}
+async function inventerRecrue(race, alea) {
+    const repli = { nom: nomAuHasard(alea), genre: alea() < 0.5 ? "Homme" : "Femme", occupation: "recrue du clan", physique: "", style: "" };
+    if (typeof window.fetchGemini !== "function" || !window.cleGemini || !window.cleGemini("missions")) return repli;
+    const consigne = `Tu inventes une recrue pour un clan nomade, dans un jeu de rôle d'Antiquité fantastique. Son peuple : ${race}.
+Réponds en JSON seul : { "nom": "un prénom (un seul mot, pas un nom connu)", "genre": "Homme ou Femme", "occupation": "son métier d'avant, en quelques mots", "physique": "une phrase sur son allure", "style": "sa façon de parler, en quelques mots" }`;
+    try {
+        const rep = await window.fetchGemini("missions", JSON.stringify({ contents: [{ role: "user", parts: [{ text: consigne }] }], generationConfig: { temperature: 1, responseMimeType: "application/json" } }));
+        const j = await rep.json();
+        const o = JSON.parse(j.candidates[0].content.parts[0].text) || {};
+        const nom = String(o.nom || "").trim().split(/\s+/)[0];
+        return { nom: nom || repli.nom, genre: /^f/i.test(o.genre || "") ? "Femme" : (o.genre ? "Homme" : repli.genre), occupation: String(o.occupation || repli.occupation), physique: String(o.physique || ""), style: String(o.style || "") };
+    } catch (e) { return repli; }
+}
+export async function recruterPnjDev(alea = Math.random) {
+    if (!estDev()) return { refus: "Réservé au mode DEV." };
+    if (!avecCamp()) return { refus: "Le clan n'a pas de camp." };
+    const races = (window.DONNEES_RACES || []).map(r => r && r.nom).filter(Boolean);
+    const race = races.length ? races[Math.min(races.length - 1, Math.floor(alea() * races.length))] : "Humain";
+    const r = await inventerRecrue(race, alea);
+    const id = `PNJ_${String(Math.floor(alea() * 10000)).padStart(4, "0")}_${r.nom.normalize("NFD").replace(/[^a-zA-Z0-9]/g, "_")}`;
+    const maintenant = Date.now();
+    const f = { Nom_PNJ: r.nom, Race: race, Genre: r.genre, Occupation: r.occupation, Description_Physique: r.physique, Style_De_Parole: r.style, Secret_Mental: "",
+                Statut: "Vivant", URL_Cloudinary: "", ID_Lieu: "", ID_Batiment: "", ID_Partie: idPartie(), Membre_Du_Clan: true, Niveau: 1, XP: 0, Classe: "",
+                Version_Creation: Number(window.VERSION_IVALIS) || 0 };
+    await setDoc(doc(db, "Monde_PNJ", id), f);
+    let refus = "";
+    await runTransaction(db, async (tx) => {
+        const s = await tx.get(refPartie());
+        const c = (s.exists() ? s.data() : {}).Camp;
+        if (!c) { refus = "Le clan n'a pas de camp."; return; }
+        tx.update(refPartie(), { ["Camp.Membres." + id]: CP.membreRecrue("invite", r.nom, { maintenant, par: moi() }) });
+    });
+    if (refus) return { refus };
+    // Sa fiche d'aventurier, libre pour tous, SANS caractéristiques (le premier joueur les répartit) ni classe.
+    const ref = doc(db, "Personnages", id);
+    await setDoc(ref, CP.ficheIncarnee(id, f, { partie: idPartie(), joueur: "", caracs: {}, maintenant }));
+    const liste = window.PERSOS_JOUEURS_PARTIE || (window.PERSOS_JOUEURS_PARTIE = []);
+    if (!liste.some(x => x && x.idPersonnage === id) && typeof window.persoDocVersFront === "function") {
+        const d = (await getDoc(ref)).data();
+        if (d) liste.push(window.persoDocVersFront(id, d));
+    }
+    // Son âme (sa personnalité, ses liens), comme un PNJ né dans le récit.
+    if (window.SOCIAL && typeof window.SOCIAL.naissancePnj === "function") {
+        try { await window.SOCIAL.naissancePnj(idPartie(), id, { nom: r.nom, race, occupation: r.occupation, physique: r.physique, style_parole: r.style }, {}); } catch (e) {}
+    }
+    console.log(`⛺ [Recrutement] (DEV) ${r.nom}, ${race}, rejoint le camp, à installer.`);
+    return { id, nom: r.nom, race };
+}
 // DEV : de quoi acheter un personnage.
 export async function remplirBourseDev() {
     if (!estDev() || !idPartie()) return "";
@@ -175,4 +235,4 @@ export async function pnjsHorsDuCamp() {
     return out.sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
 }
 
-window.RECRUTEMENT = { assurerFiche, pnjsHorsDuCamp, avecCamp, rejoindreLeCamp, engager, acheterPersonnage, recruterPourLeGroupe, choisirClasse, remplirBourseDev, regles: CP };
+window.RECRUTEMENT = { recruterPnjDev, assurerFiche, pnjsHorsDuCamp, avecCamp, rejoindreLeCamp, engager, acheterPersonnage, recruterPourLeGroupe, choisirClasse, remplirBourseDev, regles: CP };

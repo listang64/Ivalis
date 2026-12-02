@@ -568,7 +568,11 @@ function agir(cible) {
             terminer();
             Promise.resolve(window.RECRUTEMENT && window.RECRUTEMENT.choisirClasse ? window.RECRUTEMENT.choisirClasse(x.id, c.nom) : "")
                 .catch(e => console.warn("[Création] La classe du PNJ :", e))
-                .then(() => { if (window.GESTION_CAMP) { window.GESTION_CAMP.ouvrir(); window.GESTION_CAMP.lireInfos(true); } });
+                .then(() => {
+                    // (v522) Choisie depuis la feuille d'une recrue (sa fiche) : retour à sa fiche.
+                    if (x.retour === "fiche" && window.GRIMOIRE_FICHES) { window.GRIMOIRE_FICHES.ouvrir(x.id); return; }
+                    if (window.GESTION_CAMP) { window.GESTION_CAMP.ouvrir(); window.GESTION_CAMP.lireInfos(true); }
+                });
             return;
         }
         window.CLASSE_SELECTIONNEE_TEMP = c.nom;

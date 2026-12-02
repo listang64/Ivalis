@@ -505,6 +505,14 @@ body > #conteneur-parametres { z-index: 95; }
 .ligne-clan { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-family: 'Almendra', serif; font-size: calc(var(--u) * 3.4); color: #24150a; }
 .ligne-clan b { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 3.6); text-decoration: underline; text-decoration-thickness: 1px; }
 .creer-clan { align-self: center; margin-top: calc(var(--u) * 1); }
+/* (v522) « Créer un personnage » en rouge, en mode DEV seulement ; dessous, « Recruter un PNJ » (DEV). */
+.lien-fiche.bouton-dev-clan, .lien-fiche.bouton-dev-clan:hover { color: #a01212 !important; }
+.recruter-clan { align-self: center; margin-top: calc(var(--u) * 0.6); }
+.note-membres { min-height: 1.2em; margin: calc(var(--u) * 0.8) 0 0; font-style: italic; font-size: calc(var(--u) * 2.6); color: #5c3a21; text-align: center; }
+/* (v522) Les paquets des membres du clan : par joueur, par tâche. Une fine séparation, son nom en tout petit. */
+.separation-clan { display: flex; align-items: center; gap: calc(var(--u) * 1); margin: calc(var(--u) * 0.4) 0 calc(var(--u) * -0.6); }
+.separation-clan::before, .separation-clan::after { content: ""; flex: 1; border-top: 1px solid rgba(90, 60, 30, 0.35); }
+.separation-clan span { font-family: 'Cinzel', serif !important; font-size: calc(var(--u) * 1.9); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(70, 45, 22, 0.75); white-space: nowrap; }
 .place-narrateur-clan { margin-top: auto; padding-top: calc(var(--u) * 2); border-top: 1px dashed rgba(90, 60, 30, 0.45); width: 100%; }
 
 /* v515 — LE BOUTON DU CAMP, EN HAUT À DROITE : transparent, un contour doré qui luit, la tente dorée qui luit, l'intérieur

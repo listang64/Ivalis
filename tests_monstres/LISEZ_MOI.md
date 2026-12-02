@@ -13001,3 +13001,10 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le prompt des avatars** (`camp_avatars.js`, `INTEGRATION_DECOR_CAMP`, prioritaire sur le détail du style gravure) : le même trait que le décor (contours épais, hachures larges, espacées et bien visibles, pas d'ombrage fin ni de micro-détails, un dessin simplifié) ; une encre aussi soutenue que le décor (jamais pâle ; les clairs en beige de parchemin, jamais blancs) ; strictement monochrome, aucune couleur même si la référence en a.
 - **Le bouton DEV du camp** (« Refaire les avatars de Thémès ») : il n'efface et ne refait que les deux avatars de Thémès (`refaireAvatarsCamp`, `veiller(seul)`), pour les essais d'images.
 - corrections_v521 le vérifie ; corrections_v517 adapté (le bouton ne refait plus que Thémès).
+
+## v522 — Les membres du clan : séparations, boutons DEV, la recrue à installer
+
+- **Les séparations** (`grimoire_membres.js`, `groupes`, `listeEnPaquets`) : les personnages des joueurs rangés par joueur, les PNJ par tâche au camp (dans l'ordre des tâches, le repos en dernier) ; à chaque paquet, une fine ligne et son nom en tout petit (`.separation-clan`).
+- **« Créer un personnage »** en rouge, en mode DEV seulement ; dessous, **« Recruter un PNJ » (DEV)** (`recrutement.js`, `recruterPnjDev`) : un peuple tiré au hasard parmi ceux qui existent (`DONNEES_RACES`), un nom (MIA, sinon des syllabes), un PNJ au camp (recrue invitée), sa fiche d'aventurier libre pour tous sans caractéristiques ni classe, son âme.
+- **La feuille de la recrue** (`grimoire_fiches.js`, `htmlRecrueAInstaller`) : un personnage du camp sans caractéristiques ou sans classe a, sur sa fiche, une feuille de parchemin : 1. répartir ses caractéristiques, 2. choisir sa classe (la création, puis retour à sa fiche : `grimoire_creation.js`, `pourPnj.retour`). Elle s'en va quand les deux sont faites.
+- corrections_v522 le vérifie ; corrections_v515 adapté (numéro de version, joueurs rangés par joueur).

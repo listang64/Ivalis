@@ -46,6 +46,14 @@ async function lireInfos() {
 }
 
 // LES GROUPES : les personnages des joueurs ; les PNJ jouables ; le narrateur. Alphabétiques.
+// (v522) Nico : « une toute petite séparation pour séparer les personnages selon leurs tâches au camp » et « séparer les
+// personnages de chaque joueur » : les personnages des joueurs rangés par joueur, les PNJ par tâche (le repos en dernier),
+// puis par nom.
+const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
+export const tacheDe = (id, camp) => ((((camp || {}).Membres || {})[id] || {}).Tache) || "";
+export function nomTache(t) { const T = (R() && R().TACHES) || {}; return t ? ((T[t] && T[t].nom) || t) : "Au repos"; }
+const rangTache = (t) => { const k = Object.keys((R() && R().TACHES) || {}); return t && k.includes(t) ? k.indexOf(t) : 99; };
+export const nomJoueur = (j) => (j && typeof window.nomDuJoueurLivre === "function" && window.nomDuJoueurLivre(j)) || (j ? "Un joueur" : "Sans joueur");
 export function groupes(camp, info) {
     const P = R(), membres = (camp && camp.Membres) || {};
     const nom = (id) => String((info[id] || {}).nom || (membres[id] || {}).Nom || id);
@@ -53,7 +61,18 @@ export function groupes(camp, info) {
     const ids = Object.keys(membres);
     const narrateur = ids.find(id => P && P.estThemes(id, membres[id])) || null;
     const autres = ids.filter(id => id !== narrateur);
-    return { joueurs: autres.filter(id => (info[id] || {}).heros).sort(tri), pnj: autres.filter(id => !(info[id] || {}).heros).sort(tri), narrateur };
+    const parJoueur = (a, b) => nomJoueur((info[a] || {}).joueur).localeCompare(nomJoueur((info[b] || {}).joueur), "fr") || tri(a, b);
+    const parTache = (a, b) => (rangTache(tacheDe(a, camp)) - rangTache(tacheDe(b, camp))) || tri(a, b);
+    return { joueurs: autres.filter(id => (info[id] || {}).heros).sort(parJoueur), pnj: autres.filter(id => !(info[id] || {}).heros).sort(parTache), narrateur };
+}
+// Une liste coupée en paquets : une fine séparation, et son nom en tout petit, à chaque changement de paquet.
+function listeEnPaquets(ids, cle, titre, camp) {
+    let avant = null;
+    return `<ul class="liste-clan">${ids.map(id => {
+        const k = cle(id), sep = k !== avant ? `<li class="separation-clan" aria-hidden="true"><span>${echapper(titre(k))}</span></li>` : "";
+        avant = k;
+        return sep + ligne(id, camp);
+    }).join("")}</ul>`;
 }
 function ligne(id, camp) {
     const i = infos[id] || {}, mb = ((camp || {}).Membres || {})[id] || {};
@@ -67,21 +86,23 @@ function htmlGauche(camp, gr) {
     return `<div class="contenu-page page-membres-gauche defile-fiche">
         <div class="entete-groupe">${lavis(TEINTE, "membres-clan-titre")}<span class="titre-page-fiche">Les membres du clan</span></div>${FLEURON}
         <div class="sous-titre-groupe">Les personnages des joueurs</div>
-        ${gr.joueurs.length ? `<ul class="liste-clan">${gr.joueurs.map(id => ligne(id, camp)).join("")}</ul>` : `<p class="fiche-attente">Aucun personnage de joueur pour l'instant.</p>`}
-        <button type="button" class="lien-fiche creer-clan" data-action="membres" data-mb="creer">+ Créer un personnage</button>
+        ${gr.joueurs.length ? listeEnPaquets(gr.joueurs, id => (infos[id] || {}).joueur || "", nomJoueur, camp) : `<p class="fiche-attente">Aucun personnage de joueur pour l'instant.</p>`}
+        ${estDev() ? `<button type="button" class="lien-fiche creer-clan bouton-dev-clan" data-action="membres" data-mb="creer">+ Créer un personnage (DEV)</button>
+        <button type="button" class="lien-fiche recruter-clan bouton-dev-clan" data-action="membres" data-mb="recruter-dev" title="Une recrue au peuple tiré au hasard ; sa fiche s'ouvre sur son installation">+ Recruter un PNJ (DEV)</button>
+        <p class="note-membres" id="note-membres" aria-live="polite"></p>` : ""}
       </div>`;
 }
 function htmlDroite(camp, gr) {
     return `<div class="contenu-page page-membres-droite defile-fiche">
         <div class="sous-titre-groupe">Les PNJ jouables</div>
-        ${gr.pnj.length ? `<ul class="liste-clan">${gr.pnj.map(id => ligne(id, camp)).join("")}</ul>` : `<p class="fiche-attente">Aucun PNJ dans le clan.</p>`}
+        ${gr.pnj.length ? listeEnPaquets(gr.pnj, id => tacheDe(id, camp), nomTache, camp) : `<p class="fiche-attente">Aucun PNJ dans le clan.</p>`}
         ${gr.narrateur ? `<div class="place-narrateur-clan"><div class="sous-titre-groupe">Le narrateur</div><ul class="liste-clan">${ligne(gr.narrateur, camp)}</ul></div>` : ""}
       </div>${(window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.FLECHE_DEFILE) || ""}`;
 }
 function maj(force) {
     if (!pages) return;
     const camp = C() && C().lire ? C().lire() : null;
-    const s = JSON.stringify([camp && camp.Membres, infos]);
+    const s = JSON.stringify([camp && camp.Membres, infos, estDev()]);
     if (!force && s === sig) return;
     sig = s;
     const gr = groupes(camp, infos);
@@ -93,6 +114,18 @@ function maj(force) {
 // narrateur : ses fils invisibles) ; créer un personnage.
 export async function agir(cible) {
     const mb = cible.dataset.mb, id = cible.dataset.id;
+    // (v522) DEV : une recrue de toutes pièces (recrutement.js) ; son nom ouvre sa fiche, qui demande son installation.
+    if (mb === "recruter-dev") {
+        son();
+        const note = (t) => { const n = document.getElementById("note-membres"); if (n) n.textContent = t; };
+        if (!window.RECRUTEMENT || !window.RECRUTEMENT.recruterPnjDev) return note("Le recrutement n'est pas prêt.");
+        note("Une recrue arrive…");
+        const r = await window.RECRUTEMENT.recruterPnjDev();
+        if (r && r.refus) return note(r.refus);
+        await lireInfos();
+        note(r ? `${r.nom} (${r.race}) rejoint le camp : touche son nom pour l'installer.` : "");
+        return;
+    }
     if (mb === "creer") {
         son();
         if (window.GRIMOIRE_CREATION && window.GRIMOIRE_CREATION.commencer && window.GRIMOIRE_CREATION.commencer()) return;
