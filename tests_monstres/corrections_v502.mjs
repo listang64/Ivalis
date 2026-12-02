@@ -175,12 +175,15 @@ const geste = async (sel) => { await p.evaluate((sel) => document.querySelector(
 titre("2. LE CHOIX D'UNE PLACE : LES BULLES DES AVATARS, SUR UN VOILE NOIR LÉGER");
 await section(async () => {
   await p.evaluate(() => window.GRIMOIRE_GROUPE.ouvrir()); await p.waitForTimeout(3000);
-  const aq = await p.evaluate(() => { const b = document.querySelector('.page-expedition-gauche [data-gp="camp"]'); return b ? { texte: b.textContent.trim(), lavis: !!b.querySelector(".lavis"), cadre: !!b.querySelector(".cadre-main") } : null; });
-  verifier("un bouton à l'aquarelle pour revenir au camp", aq && /Revenir au camp/.test(aq.texte) && aq.lavis && aq.cadre, JSON.stringify(aq));
-  const camp = await p.evaluate(async () => { let n = 0; const o = window.CAMP_SCENE.ouvrir; window.CAMP_SCENE.ouvrir = () => { n++; return true; }; document.querySelector('.page-expedition-gauche [data-gp="camp"]').click(); window.CAMP_SCENE.ouvrir = o; return n; });
-  verifier("…il ouvre le camp", camp === 1);
+  // (v524) Nico : « dans les feuilles d'expédition, vire le bouton Revenir au camp ».
+  verifier("(v524) plus de bouton « Revenir au camp » sur la page de l'expédition", !(await p.$('.page-expedition-gauche [data-gp="camp"]')));
+  // (v524) Le héros principal prend sa place tout seul ; un joueur seul connecté met des PNJ du camp aux autres places.
   await geste('[data-gp="monter"]'); await relayer(); await p.waitForTimeout(400);
-  await geste('[data-gp="place"][data-i="0"]'); await p.waitForTimeout(500);
+  // Le temps de ce choix, Ben est seul connecté (Lyra se déconnecte) ; elle revient ensuite.
+  await p.evaluate(async () => { window.__connectes = window.CAMP.joueursConnectes; window.CAMP.joueursConnectes = async () => new Set(["J1"]); await window.EXPEDITION.relireSeul(); await window.EXPEDITION.veiller(); }); await relayer(); await p.waitForTimeout(1600);
+  const d0 = await partie();
+  verifier("(v524) monter l'expédition : son héros principal prend sa place tout seul", ((d0.Expedition.Emplacements || [])[0] || {}).Perso === "H1", JSON.stringify(d0.Expedition.Emplacements));
+  await geste('[data-gp="place"][data-i="1"]'); await p.waitForTimeout(500);
   const v = await p.evaluate(() => {
     const o = document.getElementById("choix-bulles-expedition");
     if (!o) return null;
@@ -190,11 +193,9 @@ await section(async () => {
                delai: getComputedStyle(b).transitionDelay, camp: !!b.closest(".camp-place") })),
              dansLeLivre: !!document.querySelector(".page-expedition-gauche .choix-place-expedition") };
   });
-  verifier("« Prendre cette place » : un voile noir léger, les bulles des avatars (plus d'encart dans le livre)", v && v.visible && /rgba\(0, 0, 0, 0\.3/.test(v.fond) && !v.dansLeLivre && v.titre === "Qui part ?", JSON.stringify(v && { fond: v.fond, titre: v.titre }));
-  verifier("…ses aventuriers, leur nom et leur profession en dessous ; une apparition en cascade", v && v.bulles.some(x => x.id === "H1" && x.nom === "Thorin" && x.metier === "Protecteur" && x.rond) && v.bulles.filter(x => x.delai !== "0s").length >= 1 && !v.bulles.some(x => x.id === "H2"), JSON.stringify(v && v.bulles));
-  await geste('#choix-bulles-expedition .bulle-expedition[data-id="H1"]'); await relayer(); await p.waitForTimeout(500);
-  const d = await partie();
-  verifier("toucher une bulle : il prend la place, les bulles s'en vont", ((d.Expedition.Emplacements || [])[0] || {}).Perso === "H1" && !(await p.evaluate(() => !!document.getElementById("choix-bulles-expedition"))), JSON.stringify(d.Expedition.Emplacements));
+  verifier("le + d'une place (seul connecté) : un voile noir léger, les bulles des PNJ du camp (plus d'encart dans le livre)", v && v.visible && /rgba\(0, 0, 0, 0\.3/.test(v.fond) && !v.dansLeLivre && v.titre === "Quel PNJ du camp part à cette place ?", JSON.stringify(v && { fond: v.fond, titre: v.titre }));
+  verifier("…leur nom, une apparition en cascade ; ni son héros, ni celui d'un autre joueur", v && v.bulles.length >= 1 && v.bulles.every(x => x.rond && x.camp) && v.bulles.filter(x => x.delai !== "0s").length >= 1 && !v.bulles.some(x => x.id === "H1" || x.id === "H2"), JSON.stringify(v && v.bulles));
+  await p.evaluate(async () => { document.getElementById("choix-bulles-expedition").click(); window.CAMP.joueursConnectes = window.__connectes; await window.EXPEDITION.relireSeul(); }); await p.waitForTimeout(400);
   // Le suiveur : pareil.
   await geste('[data-gp="ouvrir-suiveurs"]'); await p.waitForTimeout(500);
   const s = await p.evaluate(() => { const o = document.getElementById("choix-bulles-expedition"); return o ? { titre: o.querySelector(".titre-bulles-expedition").textContent, bulles: [...o.querySelectorAll(".bulle-expedition")].map(b => ({ id: b.dataset.id, nom: b.querySelector(".nom-bulle-expedition").textContent, detail: (b.querySelector(".profession-bulle-expedition") || {}).textContent || "" })) } : null; });

@@ -147,13 +147,11 @@ function htmlTache(camp) {
 // vote du conseil) ou acheté par un joueur (sa bourse).
 function htmlRecrutement(camp) {
     const P = R() || {}, prix = P.PRIX_PERSONNAGE || 300;
-    const bourse = Number(((window.PARTIE_DATA || {}).Bourses_Joueurs || {})[moi()]) || 0;
-    // (v514) Nico : « enlève les titres Recruter et Ta bourse » (la bourse est dans la box des drachmes) ;
-    // « Acheter un personnage » devient « Recruter un mercenaire ».
+    // (v514) Nico : « enlève les titres Recruter et Ta bourse » (la bourse est dans la box des drachmes).
+    // (v524) Nico : « dans gestion du camp, vire Recruter un mercenaire » (on n'a plus qu'un personnage créé à soi).
     const groupe = camp.Recrutement_Vote ? `<button type="button" class="lien-fiche recruter-gestion" data-action="gestion" data-gc="recruter-groupe"${P.peutRecruterPourLeGroupe && P.peutRecruterPourLeGroupe(camp) ? " disabled" : ""}>Créer la recrue votée au conseil (${prix} drachmes de la caisse)</button>` : "";
     return `${groupe}
         ${camp.Recrutement_En_Cours ? `<p class="ligne-gestion petite">Une recrue du clan est en train d'être créée.</p>` : ""}
-        <button type="button" class="lien-fiche acheter-gestion" data-action="gestion" data-gc="acheter"${bourse < prix ? " disabled" : ""}>Recruter un mercenaire (${prix} drachmes de ta bourse)</button>
 `;
 }
 // (v500) Nico : « tous les trucs pour les dev visibles qu'en mode dev, une séparation rouge DEV, et groupés ensemble après ».
@@ -438,12 +436,12 @@ async function agir(cible) {
         if (window.GRIMOIRE_LIENS) window.GRIMOIRE_LIENS.ouvrir({ id, nom: nomDe(id, C().lire()), depuisGestion: true, exact: true });
         return;
     }
-    if (gc === "recruter-groupe" || gc === "acheter") {
+    if (gc === "recruter-groupe") {   // (v524) plus d'achat de personnage (« Recruter un mercenaire » retiré)
         son();
         const X = window.RECRUTEMENT;
         if (!X) return;
-        const refus = gc === "acheter" ? await X.acheterPersonnage() : await X.recruterPourLeGroupe();
-        return noter(refus || (gc === "acheter" ? "Ton personnage t'attend : crée-le (il sera à toi seul, moral 100)." : "La recrue du clan t'attend : crée-la (elle sera jouable par tous)."));
+        const refus = await X.recruterPourLeGroupe();
+        return noter(refus || "La recrue du clan t'attend : crée-la (elle sera jouable par tous).");
     }
     if (gc === "bourse-dev") { son(); if (window.RECRUTEMENT) await window.RECRUTEMENT.remplirBourseDev(); return noter("Ta bourse est remplie (DEV)."); }
     if (gc === "annuler-tache") {

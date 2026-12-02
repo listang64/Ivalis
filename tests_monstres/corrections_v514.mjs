@@ -185,10 +185,11 @@ await section(async () => {
   });
   verifier("la box des drachmes : le camp au-dessus (120), le joueur en dessous (sa bourse : 340)", r.caisse === "120" && r.bourse === "340", `${r.caisse} / ${r.bourse}`);
   verifier("plus de titres « Recruter », « Ta bourse », ni « L'intendant » dans la gestion", !r.titres.includes("Recruter") && !/Ta bourse/.test(r.textes) && !r.titres.includes("L'intendant") && !r.intendantChoix, r.titres.join(" | "));
-  verifier("« Recruter un mercenaire (300 drachmes de ta bourse) »", /^Recruter un mercenaire \(300 drachmes de ta bourse\)$/.test((r.bouton || "").trim()), r.bouton);
+  verifier("(v524) plus de « Recruter un mercenaire » (on n'a plus qu'un personnage créé à soi)", !r.bouton, r.bouton);
   verifier("« Rapport du camp » : la date en haut, les provisions et drachmes, les faits", r.titres.includes("Rapport du camp") && /^12 Thargélion/.test(r.rapport.trim()) && /Provisions du camp : 34 → 28 \(−6\)/.test(r.rapport) && /Bek a été blessé/.test(r.rapport), r.rapport.slice(0, 120));
   verifier("les membres par tâche (ordre de la liste), alphabétiques ; le repos, l'expédition, puis le narrateur tout en bas",
-    r.ordre.join() === "PNJ_ARA,PNJ_BEK,PNJ_ZOE,PNJ_CAL,H1,PNJ_LOIN,H2,PNJ_THEMES_P1", r.ordre.join());
+    // (v524) L'expédition montée : le héros principal de Ben (connecté) y prend sa place tout seul (avec l'expédition).
+    r.ordre.join() === "PNJ_ARA,PNJ_BEK,PNJ_ZOE,PNJ_CAL,PNJ_LOIN,H2,H1,PNJ_THEMES_P1", r.ordre.join());
   verifier("l'intendant en rouge, en gras", r.badge && r.badge[0] === "rgb(138, 26, 16)" && Number(r.badge[1]) >= 700, JSON.stringify(r.badge));
   verifier("le nom de mes personnages en rouge (pas celui des autres)", r.mien === "rgb(138, 26, 16)" && r.autre !== r.mien, `${r.mien} / ${r.autre}`);
   verifier("l'avatar d'un membre parti en expédition est caché", !r.loinPortrait);

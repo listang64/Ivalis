@@ -21,8 +21,6 @@ const cadre = (g, amp) => (D().cadre ? D().cadre(g, amp) : "");
 const echapper = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const son = () => { try { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); } catch (e) {} };
 const FLEURON = `<svg class="fleuron fleuron-groupe" viewBox="0 0 200 24" aria-hidden="true"><path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/><circle cx="100" cy="12" r="2.2"/></svg>`;
-// (v502) « Un bouton à l'aquarelle pour revenir au camp » (la page de l'expédition).
-const TEINTE_CAMP = { couleurs: ["#5e7f59", "#7d9c6f", "#476944"], opacite: 0.42, nom: "retour-camp" };
 const TEINTE_GROUPE = { couleurs: ["#b3261e", "#c8402f", "#8f1d15"], opacite: 0.3, nom: "groupe" };
 const TEINTE_SUIVEURS = { couleurs: ["#5e7f59", "#7d9c6f", "#476944"], opacite: 0.3, nom: "suiveurs" };
 // (v432) Nico : « sous le petit titre La compagnie, une tache d'aquarelle pour le mettre en valeur ;
@@ -272,27 +270,25 @@ function htmlGaucheExpedition() {
                 ${SEPARATION_DOREE}
                 <span class="ligne-nom-groupe"><span class="nom-groupe">${echapper(nomMembre(x.Perso))}</span></span>
                 <span class="joueur-place">${echapper(x.Nom_Joueur || (x.Joueur === moi ? "toi" : "un joueur"))}</span>
-                ${(x.Joueur === moi || x.Par === moi) && !e.En_Cours ? `<button type="button" class="lien-fiche laisser-place" data-action="groupe" data-gp="quitter-place" data-i="${i}">Laisser la place</button>` : ""}
+                ${x.Pnj && x.Joueur === moi && !e.En_Cours ? `<button type="button" class="lien-fiche laisser-place" data-action="groupe" data-gp="quitter-place" data-i="${i}">Laisser la place</button>` : ""}
               </div>`;
         }
-        const dejaPlace = (e.Emplacements || []).some(y => y && y.Joueur === moi);
-        // (v505) Sa place prise, il peut encore emmener le héros d'un compagnon absent (s'il y en a un).
-        if (dejaPlace) lireAbsents();
+        // (v524) Une place libre : le héros principal de chaque joueur connecté s'y met tout seul ; seul connecté, le +
+        // y met un PNJ du camp (au plus 3 PNJ dans l'expédition).
+        const seul = !!(EXP_().estSeul && EXP_().estSeul()), plein = (EXP_().regles.pnjEnExpedition(e) >= EXP_().regles.PNJ_MAX_EXPEDITION);
         return `<div class="heros-groupe place-expedition vide">
-            <button type="button" class="place-vide${choixPlace === i ? " choisie" : ""}" data-action="groupe" data-gp="place" data-i="${i}"${e.En_Cours || (dejaPlace && !absentsConnus.length) ? " disabled" : ""}>
-              <span class="plus-place">+</span><span>${e.En_Cours ? "Place libre" : dejaPlace ? "Emmener un compagnon absent" : "Prendre cette place"}</span></button></div>`;
+            <button type="button" class="place-vide${choixPlace === i ? " choisie" : ""}" data-action="groupe" data-gp="place" data-i="${i}"${e.En_Cours || !seul || plein ? " disabled" : ""}>
+              <span class="plus-place">+</span><span>${e.En_Cours ? "Place libre" : !seul ? "Pour le héros d'un joueur connecté" : plein ? "Déjà 3 PNJ dans l'expédition" : "Un PNJ du camp"}</span></button></div>`;
     }).join("");
     const liste = "";
-    const auCamp = window.CAMP && window.CAMP.auCamp && window.CAMP.auCamp();
     return `<div class="contenu-page page-groupe-gauche page-expedition-gauche">${DEFS_OR}
         <div class="entete-groupe nom-du-groupe">${lavis(TEINTE_GROUPE, "expedition-titre")}<span>Expédition ${n}</span></div>
         ${FLEURON}
-        ${auCamp ? `<button type="button" class="bouton-aquarelle-camp" data-action="groupe" data-gp="camp">${lavis(TEINTE_CAMP, "retour-camp-expedition")}${cadre("retour-camp-expedition", 1.4)}<span>⛺ Revenir au camp</span></button>` : ""}
         <div class="infos-groupe">
           ${lieu ? `<div><span class="cle-groupe">Où</span> ${echapper(lieu)}</div>` : ""}
           <div><span class="cle-groupe">État</span> <span data-exp="etat">${etat}</span></div>
         </div>
-        ${!e ? `<p class="fiche-attente">Trois joueurs au plus partent avec leur personnage ; Thémès les accompagne toujours, et un ou deux suiveurs du camp peuvent venir.</p>
+        ${!e ? `<p class="fiche-attente">Chaque joueur connecté part avec son héros principal ; Thémès les accompagne toujours ; au plus trois PNJ du camp suivent (un joueur seul remplit les trois places avec des PNJ).</p>
           <button type="button" class="lien-fiche bouton-monter-expedition" data-action="groupe" data-gp="monter">Monter l'expédition</button>` : `
           <div class="liste-heros-groupe places-expedition" style="--n:3">${places}</div>${liste}
           ${!e.En_Cours ? `<p class="fiche-attente petite">L'expédition commence dès que le groupe quitte la case du camp sur la carte.</p>
@@ -332,9 +328,9 @@ function htmlDroiteExpedition() {
         corps = `
           <div class="sous-titre-groupe">Le narrateur</div>
           <ul class="liste-expedition">${idT ? `<li class="suiveur-expedition"><b>${echapper(nomMembre(idT))}</b> <span class="bonus-suiveur">part toujours ; il écrit l'histoire et ne combat jamais</span></li>` : ""}</ul>
-          <div class="sous-titre-groupe">Les suiveurs <small>(${suiveurs.length} sur ${P.SUIVEURS_MAX})</small></div>
-          ${suiveurs.length ? `<ul class="liste-expedition">${suiveurs.map(id => ligneSuiveur(id, !e.En_Cours)).join("")}</ul>` : `<p class="fiche-attente petite">Aucun suiveur : on peut en emmener un ou deux. Ils quittent leur tâche et donnent leur bonus au groupe.</p>`}
-          ${!e.En_Cours && suiveurs.length < P.SUIVEURS_MAX ? `<button type="button" class="lien-fiche" data-action="groupe" data-gp="ouvrir-suiveurs">+ Emmener un suiveur</button>` : ""}
+          <div class="sous-titre-groupe">Les suiveurs <small>(PNJ de l'expédition : ${P.pnjEnExpedition(e)} sur ${P.PNJ_MAX_EXPEDITION})</small></div>
+          ${suiveurs.length ? `<ul class="liste-expedition">${suiveurs.map(id => ligneSuiveur(id, !e.En_Cours)).join("")}</ul>` : `<p class="fiche-attente petite">Aucun suiveur. Au plus trois PNJ partent, suiveurs et places comprises : ils quittent leur tâche et donnent leur bonus au groupe.</p>`}
+          ${!e.En_Cours && P.pnjEnExpedition(e) < P.PNJ_MAX_EXPEDITION ? `<button type="button" class="lien-fiche" data-action="groupe" data-gp="ouvrir-suiveurs">+ Emmener un suiveur</button>` : ""}
           ${bonus.length ? `<p class="ligne-expedition"><b>Le bonus du groupe :</b> ${bonus.map(echapper).join(" ; ")}</p>` : ""}
           ${htmlIntendant(camp, e)}`;
     }
@@ -384,27 +380,13 @@ function ouvrirBulles(o) {
     });
     requestAnimationFrame(() => requestAnimationFrame(() => v.classList.add("visible")));
 }
-let absentsConnus = [], absentsLus = 0;
-function lireAbsents() {
-    if (!EXP_() || !EXP_().herosDesAbsents || Date.now() - absentsLus < 15000) return;
-    absentsLus = Date.now();
-    Promise.resolve(EXP_().herosDesAbsents()).then(l => { const avant = absentsConnus.join(); absentsConnus = l || []; if (absentsConnus.join() !== avant) maj(true); }).catch(() => {});
-}
+// (v524) Le + d'une place libre, pour un joueur seul connecté : les PNJ du camp (ils doivent avoir une classe).
 async function bullesPlace(i) {
-    const e = EXP_().expedition(), moi = idJoueurCourantGroupe();
+    const e = EXP_().expedition();
     if (!e || e.En_Cours) return;
-    const { siens, libres } = EXP_().jouablesExpedition(moi), pris = (e.Emplacements || []).filter(Boolean).map(x => x.Perso);
-    const occupe = (id) => pris.includes(id) || (e.Suiveurs || []).includes(id);
-    // (v505) Les héros des compagnons absents : un joueur présent peut les emmener (une place par compagnon).
-    const absents = EXP_().herosDesAbsents ? await EXP_().herosDesAbsents() : [];
-    const placesDe = new Set((e.Emplacements || []).filter(Boolean).map(x => x.Joueur));
-    const dejaPlace = placesDe.has(moi);
-    const joueurDe = (id) => (persoDe(id) || {}).idJoueur;
-    ouvrirBulles({ titre: "Qui part ?", geste: "choisir-perso", groupes: [
-        ...(dejaPlace ? [] : [{ titre: "", ids: siens, pris: occupe, vide: libres.length || absents.length ? "" : "Tu n'as pas encore d'aventurier." },
-          { titre: "Les personnages du camp", aide: "Libres pour tous : celui qui en prend un le joue pour l'expédition.", classe: "camp-place", ids: libres, pris: occupe }]),
-        { titre: "Les personnages de tes compagnons absents", aide: "Leurs joueurs ne sont pas là : ils suivent le groupe dans le récit.", classe: "absents-place", ids: absents,
-          pris: (id) => occupe(id) || placesDe.has(joueurDe(id)), vide: dejaPlace ? "Aucun compagnon absent à emmener." : "" }] });
+    if (EXP_().relireSeul && !(await EXP_().relireSeul())) { choixPlace = null; return noterExp("Chacun joue son héros principal : seul un joueur seul connecté met un PNJ à une place."); }
+    ouvrirBulles({ titre: "Quel PNJ du camp part à cette place ?", geste: "choisir-perso", groupes: [
+        { titre: "Les personnages du camp", aide: "Tu les joues tous pendant l'expédition, en combat aussi.", classe: "camp-place", ids: EXP_().pnjsPourUnePlace(), vide: "Aucun PNJ du camp ne peut partir." }] });
 }
 function bullesSuiveurs() {
     const camp = CAMP_(), e = EXP_().expedition(), P = EXP_().regles;
@@ -422,7 +404,7 @@ function maj(force) {
     if (avecCamp()) {
         const actif = document.activeElement;
         if (!force && actif && pages.d.contains(actif) && actif.matches("input")) return;
-        const base = JSON.stringify([CAMP_(), EXP_().expedition(), infosCamp, choixPlace, choixSuiveur, donnees.lieu, absentsConnus, (window.PERSOS_JOUEURS_PARTIE || []).map(h => [h.idPersonnage, h.prenom, h.urlCloudinary])]);
+        const base = JSON.stringify([CAMP_(), EXP_().expedition(), infosCamp, choixPlace, choixSuiveur, donnees.lieu, (EXP_() && EXP_().estSeul ? EXP_().estSeul() : false), (window.PERSOS_JOUEURS_PARTIE || []).map(h => [h.idPersonnage, h.prenom, h.urlCloudinary])]);
         const sg = base + noteExp.texte + (Date.now() - noteExp.le < 4000);
         if (force || sg !== sig.g) { sig.g = sg; pages.g.innerHTML = htmlGaucheExpedition(); }
         if (force || base !== sig.d) { sig.d = base; pages.d.innerHTML = htmlDroiteExpedition(); }

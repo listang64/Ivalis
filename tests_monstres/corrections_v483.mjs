@@ -124,7 +124,8 @@ await section(async () => {
   verifier("une place : un joueur par place, un personnage à lui, jamais deux fois le même",
     CP.peutPrendrePlace(exp, 1, "H2", "J2", ["H2"]) === "" && /déjà une place/.test(CP.peutPrendrePlace(exp, 1, "H3", "J1", ["H3"])) && /déjà prise/.test(CP.peutPrendrePlace(exp, 0, "H2", "J2", ["H2"]))
     && /ne peux pas jouer/.test(CP.peutPrendrePlace(exp, 1, "H2", "J2", [])) && /part déjà/.test(CP.peutPrendrePlace(exp, 1, "D1", "J2", ["D1"])) && /n'existe pas/.test(CP.peutPrendrePlace(exp, 3, "H2", "J2", ["H2"])));
-  verifier("les suiveurs : deux au plus, jamais Thémès (il part toujours)", /Pas plus de 2/.test(CP.peutEmmener(exp, camp, "A1")) && /Thémès part toujours/.test(CP.peutEmmener({ ...exp, Suiveurs: [] }, camp, "PNJ_THEMES_P1"))
+  // (v524) Au plus 3 PNJ dans l'expédition (suiveurs et places comprises) : un troisième suiveur passe, pas un quatrième.
+  verifier("les suiveurs : (v524) trois PNJ au plus, jamais Thémès (il part toujours)", /3 PNJ/.test(CP.peutEmmener({ ...exp, Suiveurs: [...(exp.Suiveurs || []), "X1"] }, camp, "A1")) && /Thémès part toujours/.test(CP.peutEmmener({ ...exp, Suiveurs: [] }, camp, "PNJ_THEMES_P1"))
     && CP.peutEmmener({ ...exp, Suiveurs: [] }, camp, "A1") === "");
   const d = { Camp: { ...camp, Position: { Region: 7, x: 0.5, y: 0.5 } }, Position_Groupe: { Region: 7, x: 0.5, y: 0.5 } };
   verifier("partir du camp sans expédition montée : refusé", /Montez d'abord l'expédition/.test(CP.refusDepartDuCamp(d)));
@@ -220,33 +221,29 @@ await section(async () => {
   verifier("avec un camp : la double page de l'expédition (« Expédition 1 », « Monter l'expédition »)", /Expédition 1/.test(a.titre || "") && a.monter && a.droite === "Ceux qui partent aussi", JSON.stringify(a));
   await geste('[data-gp="monter"]');
   let d = await partie();
-  verifier("« Monter l'expédition » : trois places vides, aucun suiveur, pas de provisions (v514)", d.Expedition && d.Expedition.Montee && !d.Expedition.En_Cours && d.Expedition.Emplacements.length === 3 && d.Expedition.Emplacements.every(x => x === null) && !("Provisions_Prevues" in d.Expedition), JSON.stringify(d.Expedition));
+  // (v524) Nico : « quand un joueur est connecté, son héros principal se met automatiquement à sa place ; un joueur seul
+  // connecté remplit les autres places avec des PNJ du camp (le petit +) ». Ici, Ben est seul connecté.
   await relayer(); await p.waitForTimeout(400);
-  await geste('[data-gp="place"][data-i="0"]');
-  // (v490) Les personnages du camp libres pour tous se prennent comme les siens (des boutons) ; le héros d'un autre joueur (Lyra) n'y est pas.
-  const liste = await p.evaluate(() => ({ siens: [...document.querySelectorAll('[data-gp="choisir-perso"]')].filter(x => !x.closest(".camp-place")).map(x => x.dataset.id),
-    camp: [...document.querySelectorAll('.camp-place [data-gp="choisir-perso"]')].map(x => x.dataset.id) }));
-  verifier("une place : d'abord ses propres personnages, puis les personnages du camp", liste.siens.join() === "H1,H1B" && liste.camp.length === 3 && ["PNJ_DEX", "PNJ_SAG", "PNJ_ARA"].every(id => liste.camp.includes(id)) && !liste.camp.includes("H2"), JSON.stringify(liste));
-  await geste('[data-gp="choisir-perso"][data-id="H1B"]');
-  d = await partie(); await relayer(); await p.waitForTimeout(500);
-  verifier("choisir Bran : il prend la place, avec le nom du joueur ; il devient le héros joué", d.Expedition.Emplacements[0] && d.Expedition.Emplacements[0].Perso === "H1B" && d.Expedition.Emplacements[0].Nom_Joueur === "Ben"
-    && d.Heros_Principaux.J1 === "H1B", JSON.stringify(d.Expedition.Emplacements));
-  const vue = await p.evaluate(() => ({ joueur: (document.querySelector(".place-expedition.prise .joueur-place") || {}).textContent, autresPlaces: [...document.querySelectorAll('[data-gp="place"]')].map(x => x.disabled) }));
-  verifier("…sous le personnage, le nom du joueur en petit ; il n'a qu'une place", vue.joueur === "Ben" && vue.autresPlaces.every(Boolean), JSON.stringify(vue));
+  await p.evaluate(async () => { await window.EXPEDITION.relireSeul(); await window.EXPEDITION.veiller(); }); await p.waitForTimeout(400);
+  d = await partie(); await relayer(); await p.waitForTimeout(400);
+  verifier("« Monter l'expédition » : (v524) son héros principal prend sa place tout seul ; aucun suiveur, pas de provisions (v514)", d.Expedition && d.Expedition.Montee && !d.Expedition.En_Cours && d.Expedition.Emplacements.length === 3
+    && d.Expedition.Emplacements[0] && d.Expedition.Emplacements[0].Perso === "H1" && !d.Expedition.Emplacements[0].Pnj && (d.Expedition.Suiveurs || []).length === 0 && !("Provisions_Prevues" in d.Expedition), JSON.stringify(d.Expedition));
+  const place = await p.evaluate(() => { const b = document.querySelector('[data-gp="place"][data-i="1"]'); return b && { off: b.disabled, texte: b.textContent.replace(/\s+/g, " ").trim() }; });
+  verifier("(v524) Lyra est connectée : pas de PNJ à une place libre (chacun joue son héros principal)", place && place.off && /héros d'un joueur connecté/.test(place.texte), JSON.stringify(place));
 });
 
 titre("4. LES SUIVEURS ET LES PROVISIONS");
 await section(async () => {
   await geste('[data-gp="ouvrir-suiveurs"]'); await p.waitForTimeout(600);
   const choix = await p.evaluate(() => [...document.querySelectorAll('[data-gp="emmener"]')].map(x => x.dataset.id));
-  verifier("emmener un suiveur : les membres du camp (pas Thémès, pas ceux qui ont une place)", choix.includes("PNJ_DEX") && choix.includes("PNJ_SAG") && !choix.includes("PNJ_THEMES_P1") && !choix.includes("H1B"), choix.join());
+  verifier("emmener un suiveur : les membres du camp (pas Thémès, pas ceux qui ont une place)", choix.includes("PNJ_DEX") && choix.includes("PNJ_SAG") && !choix.includes("PNJ_THEMES_P1") && !choix.includes("H1"), choix.join());
   await geste('[data-gp="emmener"][data-id="PNJ_DEX"]'); await relayer(); await p.waitForTimeout(300);
   await geste('[data-gp="ouvrir-suiveurs"]'); await p.waitForTimeout(400);
   await geste('[data-gp="emmener"][data-id="PNJ_SAG"]'); await relayer(); await p.waitForTimeout(600);
   const d = await partie();
   const vue = await p.evaluate(() => ({ bonus: [...document.querySelectorAll(".page-expedition-droite .bonus-suiveur")].map(x => x.textContent), plus: !!document.querySelector('[data-gp="ouvrir-suiveurs"]'),
     ligne: [...document.querySelectorAll(".page-expedition-droite .ligne-expedition")].map(x => x.textContent.replace(/\s+/g, " ")).join(" | ") }));
-  verifier("deux suiveurs, leur bonus affiché ; pas de troisième", d.Expedition.Suiveurs.join() === "PNJ_DEX,PNJ_SAG" && vue.bonus.some(t => /tests de Dextérité/.test(t)) && vue.bonus.some(t => /Sagesse/.test(t)) && !vue.plus, JSON.stringify(vue));
+  verifier("deux suiveurs, leur bonus affiché ; (v524) un troisième PNJ possible (3 au plus)", d.Expedition.Suiveurs.join() === "PNJ_DEX,PNJ_SAG" && vue.bonus.some(t => /tests de Dextérité/.test(t)) && vue.bonus.some(t => /Sagesse/.test(t)) && vue.plus, JSON.stringify(vue));
   verifier("…le bonus du groupe ; plus de provisions à emporter (v514)", /\+1 aux tests de Dextérité/.test(vue.ligne) && /\+1 aux tests de Sagesse/.test(vue.ligne) && !/par jour/.test(vue.ligne) && !(await p.$(".provisions-expedition")), vue.ligne);
 });
 
@@ -268,10 +265,10 @@ await section(async () => {
   await p.evaluate(() => { const d = window.__docs["Systeme_Parties/P1"]; d.Voyage_Groupe = { Id: "V1", Etat: "marche", Jour: 1 }; });
   await relayer(); await p.waitForTimeout(1200);
   const d = await partie();
-  verifier("le voyage part : l'expédition commence (en cours, ses membres ; rien n'est pris au camp : 30)", d.Expedition.En_Cours && d.Expedition.Membres.join() === "H1B,PNJ_THEMES_P1,PNJ_DEX,PNJ_SAG"
+  verifier("le voyage part : l'expédition commence (en cours, ses membres ; rien n'est pris au camp : 30)", d.Expedition.En_Cours && d.Expedition.Membres.join() === "H1,PNJ_THEMES_P1,PNJ_DEX,PNJ_SAG" /* (v524) son héros principal */
     && !("Provisions" in d.Expedition) && d.Camp.Provisions === 30, JSON.stringify(d.Expedition).slice(0, 220));
   verifier("…les suiveurs ont quitté leur tâche ; l'intendant reste", d.Camp.Membres.PNJ_DEX.Tache === null && d.Camp.Membres.PNJ_SAG.Tache === null && d.Camp.Intendant === "PNJ_ARA" && d.Camp.Membres.PNJ_ARA.Tache === "cueillir");
-  const at = await p.evaluate(() => { const h = window.PERSOS_JOUEURS_PARTIE.find(x => x.idPersonnage === "H1B"); const a = window.atoutRace(h) || {}; const e = window.atoutExpedition(h); return { tests: (a.testsCarac || {}), e }; });
+  const at = await p.evaluate(() => { const h = window.PERSOS_JOUEURS_PARTIE.find(x => x.idPersonnage === "H1"); /* (v524) son héros principal part */ const a = window.atoutRace(h) || {}; const e = window.atoutExpedition(h); return { tests: (a.testsCarac || {}), e }; });
   verifier("le suiveur de Sagesse : +1 aux tests de Sagesse des héros de l'expédition", at.e.testsCarac && at.e.testsCarac.sag === 1 && at.tests.sag >= 1, JSON.stringify(at));
   const bloque = await p.evaluate(() => ({ postes: window.CAMP.postesBloques(), auCamp: window.CAMP.auCamp() }));
   verifier("pendant l'expédition : plus « au camp », les postes sont figés", bloque.postes && !bloque.auCamp);
@@ -315,7 +312,7 @@ await section(async () => {
   verifier("le mode arène : les combattants choisis, indépendamment du héros actif (Thorin seul)", r.choix.Actif === true && JSON.stringify(r.choix.Combattants) === '["H1"]' && r.combattants.join() === "H1", JSON.stringify(r));
   await p.evaluate(() => { const d = window.__docs["Systeme_Parties/P1"]; d.Combat_RP = { Etat: "en_cours" }; window.PARTIE_DATA = JSON.parse(JSON.stringify(d)); window.recomposerCombattants(); });
   const rp = await p.evaluate(() => (window.PERSOS_PARTIE || []).filter(x => x && x.idJoueur).map(x => x.idPersonnage).sort().join());
-  verifier("…pas pendant le combat du récit (le héros actif de l'histoire combat)", rp === "H1B,H2", rp);
+  verifier("…pas pendant le combat du récit (le héros actif de l'histoire combat)", rp === "H1,H2", rp);
   await p.evaluate(() => { const d = window.__docs["Systeme_Parties/P1"]; delete d.Combat_RP; window.PARTIE_DATA = JSON.parse(JSON.stringify(d)); });
   await p.evaluate(() => window.GRIMOIRE_COMBATS && window.GRIMOIRE_COMBATS.ouvrir && window.GRIMOIRE_COMBATS.ouvrir()); await p.waitForTimeout(2500);
   const ui = await p.evaluate(() => ({ case: !!document.querySelector('[data-combats-arene="actif"]'), coche: (document.querySelector('[data-combats-arene="actif"]') || {}).checked,

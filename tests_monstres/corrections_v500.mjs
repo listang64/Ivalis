@@ -244,7 +244,7 @@ await section(async () => {
   });
   verifier("emmené en expédition : il perd son rôle au camp", e.refus === "" && e.tache === null, JSON.stringify(e));
   // (v514) Le narrateur tout en bas, ceux de l'expédition juste avant (corrections_v514).
-  verifier("…son encart noirci, « En Expédition » en gros, en fin de liste (avant le narrateur), plus de rôle à choisir", e.parti && e.tampon === "En Expédition" && e.avantDernier === "PNJ_BORS" && e.dernier === "PNJ_THEMES_P1" && !e.choix && /brightness/.test(e.filtre) && !e.parler, JSON.stringify(e));
+  verifier("…son encart noirci, « En Expédition » en gros, en fin de liste (avant le narrateur), plus de rôle à choisir", e.parti && e.tampon === "En Expédition" && (e.avantDernier === "PNJ_BORS" || e.avantDernier === "H1" /* (v524) le héros principal de Ben part aussi, tout seul */) && e.dernier === "PNJ_THEMES_P1" && !e.choix && /brightness/.test(e.filtre) && !e.parler, JSON.stringify(e));
   // Les avatars plus gros, centrés ; parler en privé ; le − rouge DEV.
   const m = await p.evaluate(async () => {
     const li = [...document.querySelectorAll('.membre-gestion[data-membre="PNJ_ARA"]')].find(x => x.getBoundingClientRect().width > 0), por = li.querySelector(".portrait-gestion"), u = parseFloat(getComputedStyle(li).getPropertyValue("--u")) || 0;

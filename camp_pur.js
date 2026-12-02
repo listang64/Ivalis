@@ -618,7 +618,13 @@ export function journeeDuCamp(e, alea = Math.random) {
 // « On peut emmener un ou deux suiveurs. » L'expédition sur la partie : { Numero, Montee, En_Cours,
 // Emplacements: [{ Perso, Joueur } | null ×3], Suiveurs: [id], Provisions_Prevues, puis au départ Membres,
 // Provisions, Economie_Provisions, Bonus, Debut, Jours }.
-export const PLACES_EXPEDITION = 3, SUIVEURS_MAX = 2;
+export const PLACES_EXPEDITION = 3, SUIVEURS_MAX = 3;
+// (v524) Nico : « on ne peut jouer en RP que son héros principal ; on ne peut pas prendre un PNJ en expédition… sauf un
+// joueur seul connecté, qui doit remplir les trois places principales (le petit + y met un PNJ de son camp) ; au plus 3 PNJ
+// dans l'expédition (hors narrateur), suiveurs et places principales comprises ». Une place prise par un PNJ : { Perso,
+// Joueur (celui qui l'y a mis, et qui le joue), Pnj: true }.
+export const PNJ_MAX_EXPEDITION = 3;
+export const pnjEnExpedition = (exp) => ((exp && exp.Emplacements) || []).filter(x => x && x.Pnj).length + ((exp && exp.Suiveurs) || []).length;
 export const NOMS_CARACS = { force: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", sag: "Sagesse", cha: "Charisme" };
 const ORDRE_CARACS = ["force", "dex", "con", "int", "sag", "cha"];
 // « Le bonus dépend de sa caractéristique la plus haute : Force +1 équipement porté ; Constitution, Intelligence,
@@ -687,11 +693,35 @@ export function peutEmmener(exp, camp, id) {
     if (estThemes(id, mb)) return "Thémès part toujours avec l'expédition.";
     if ((exp.Suiveurs || []).includes(id)) return "Il suit déjà l'expédition.";
     if ((exp.Emplacements || []).some(x => x && x.Perso === id)) return "Il part déjà comme personnage actif.";
-    if ((exp.Suiveurs || []).length >= SUIVEURS_MAX) return `Pas plus de ${SUIVEURS_MAX} suiveurs.`;
+    if (pnjEnExpedition(exp) >= PNJ_MAX_EXPEDITION) return `Pas plus de ${PNJ_MAX_EXPEDITION} PNJ dans l'expédition (suiveurs et places comprises).`;
     return "";
 }
+// (v524) Un PNJ du camp à une place principale : seulement pour un joueur seul connecté ; un personnage du camp libre,
+// pas déjà parti ; au plus 3 PNJ dans l'expédition.
+export function peutPlacerPnj(exp, camp, i, perso, seul) {
+    if (!exp || !exp.Montee) return "Aucune expédition n'est montée.";
+    if (exp.En_Cours) return "L'expédition est déjà partie.";
+    if (!(Number.isInteger(i) && i >= 0 && i < PLACES_EXPEDITION)) return "Cette place n'existe pas.";
+    if (!seul) return "Seul un joueur seul connecté peut mettre un PNJ du camp à une place : chacun joue son héros principal.";
+    const pl = exp.Emplacements || [];
+    if (pl[i]) return "Cette place est déjà prise.";
+    const mb = ((camp && camp.Membres) || {})[perso];
+    if (!libreAuCamp(perso, mb)) return "Ce personnage ne peut pas partir à une place.";
+    if (pl.some(x => x && x.Perso === perso) || (exp.Suiveurs || []).includes(perso)) return "Ce personnage part déjà.";
+    if (pnjEnExpedition(exp) >= PNJ_MAX_EXPEDITION) return `Pas plus de ${PNJ_MAX_EXPEDITION} PNJ dans l'expédition (suiveurs et places comprises).`;
+    return "";
+}
+// (v524) « Quand un joueur est connecté, son héros principal se met automatiquement à sa place » : la place à prendre
+// (la première libre), ou -1 (déjà parti, pas de héros, plus de place, expédition partie).
+export function placeAutoDuHeros(exp, joueur, principal) {
+    if (!exp || !exp.Montee || exp.En_Cours || !joueur || !principal) return -1;
+    const pl = exp.Emplacements || [];
+    if (pl.some(x => x && !x.Pnj && x.Joueur === joueur) || pl.some(x => x && x.Perso === principal) || (exp.Suiveurs || []).includes(principal)) return -1;
+    for (let i = 0; i < PLACES_EXPEDITION; i++) if (!pl[i]) return i;
+    return -1;
+}
 // Partir du camp : il faut une expédition montée, quelqu'un dedans, et un intendant si quelqu'un reste.
-export function refusDepartDuCamp(d, rayon = 0.06) {
+export function refusDepartDuCamp(d, rayon = 0.06, o = {}) {
     if (!d || !d.Camp) return "";
     if (d.Camp.Deplacement && d.Camp.Deplacement.En_Cours) return "";   // (v487) le clan entier se déplace
     const exp = d.Expedition;
@@ -699,6 +729,8 @@ export function refusDepartDuCamp(d, rayon = 0.06) {
     if (!pionSurLeCamp(d.Camp, d.Position_Groupe, rayon)) return "";
     if (!exp || !exp.Montee) return "Montez d'abord l'expédition (page Expédition) : qui part, les suiveurs, l'intendant.";
     if (!(exp.Emplacements || []).some(Boolean)) return "Personne n'a encore pris place dans l'expédition.";
+    // (v524) Un joueur seul connecté : les trois places principales remplies (son héros et des PNJ du camp).
+    if (o.seul && (exp.Emplacements || []).filter(Boolean).length < PLACES_EXPEDITION) return "Tu pars seul : remplis les trois places de l'expédition (le + y met un PNJ du camp) avant de partir.";
     if (intendantManquant(d.Camp, membresExpedition(exp, d.Camp))) return "Il faut nommer un intendant au camp avant de partir (page Expédition).";
     return "";
 }

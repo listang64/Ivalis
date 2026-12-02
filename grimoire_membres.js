@@ -87,7 +87,7 @@ function htmlGauche(camp, gr) {
         <div class="entete-groupe">${lavis(TEINTE, "membres-clan-titre")}<span class="titre-page-fiche">Les membres du clan</span></div>${FLEURON}
         <div class="sous-titre-groupe">Les personnages des joueurs</div>
         ${gr.joueurs.length ? listeEnPaquets(gr.joueurs, id => (infos[id] || {}).joueur || "", nomJoueur, camp) : `<p class="fiche-attente">Aucun personnage de joueur pour l'instant.</p>`}
-        ${estDev() ? `<button type="button" class="lien-fiche creer-clan bouton-dev-clan" data-action="membres" data-mb="creer">+ Créer un personnage (DEV)</button>
+        ${estDev() ? `<button type="button" class="lien-fiche creer-clan bouton-dev-clan" data-action="membres" data-mb="creer" title="Créer un nouveau personnage : l'ancien est effacé une fois le nouveau créé">Remplacer son personnage (DEV)</button>
         <button type="button" class="lien-fiche recruter-clan bouton-dev-clan" data-action="membres" data-mb="recruter-dev" title="Une recrue au peuple tiré au hasard ; sa fiche s'ouvre sur son installation">+ Recruter un PNJ (DEV)</button>
         <p class="note-membres" id="note-membres" aria-live="polite"></p>` : ""}
       </div>`;
@@ -126,8 +126,11 @@ export async function agir(cible) {
         note(r ? `${r.nom} (${r.race}) rejoint le camp : touche son nom pour l'installer.` : "");
         return;
     }
+    // (v524) Nico : « renomme Créer un personnage en Remplacer son personnage, et que ça le remplace » : la création
+    // d'un nouveau personnage efface l'ancien (app.js, sauvegarderFichePersonnage, remplacerAnciensPersonnages).
     if (mb === "creer") {
         son();
+        if (typeof window.confirm === "function" && !window.confirm("Créer un nouveau personnage ? Une fois créé, ton personnage actuel sera effacé (fiche, images, place au camp).")) return;
         if (window.GRIMOIRE_CREATION && window.GRIMOIRE_CREATION.commencer && window.GRIMOIRE_CREATION.commencer()) return;
         if (typeof window.ouvrirCreationHero === "function") window.ouvrirCreationHero();
         return;

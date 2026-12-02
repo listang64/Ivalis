@@ -20,7 +20,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, runTransaction, updateDoc, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=28";
+import * as CP from "./camp_pur.js?v=29";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -48,8 +48,6 @@ async function modifier(fn) {
 }
 // Les personnages que ce joueur peut jouer : les siens (« d'abord ses propres personnages »).
 export const jouables = (joueur = moi()) => CP.personnagesDuJoueur(joueur, persos()).map(h => h.idPersonnage);
-// (v490) « D'abord ses propres personnages, puis, en dessous, les personnages du camp libres pour tous. »
-export const jouablesExpedition = (joueur = moi()) => CP.jouablesExpedition(joueur, persos(), camp(), expedition());
 
 // (v490) INCARNER UN PERSONNAGE DU CAMP : sa fiche d'aventurier (Personnages, le même identifiant que sa fiche de PNJ),
 // créée la première fois depuis sa fiche de PNJ, et passée au joueur qui le prend (« pas exclusif » : le dernier qui
@@ -99,62 +97,66 @@ export const annuler = () => modifier((d) => {
     if (d.Expedition.En_Cours) return { refus: "L'expédition est partie : elle se termine en revenant au camp." };
     return { maj: { Expedition: deleteField() } };
 });
-// (v505) Nico : « dans l'expédition, jouant seul, je ne peux pas sélectionner les personnages de mes compagnons : je
-// devrais pouvoir les choisir pour l'expédition ». Le héros d'un joueur absent (pas de signe de vie, camp.js,
-// joueursConnectes) peut être emmené par un joueur présent : la place reste à son joueur (une place chacun), `Par` dit
-// qui l'y a mis ; il suit le groupe dans le récit.
-export async function herosDesAbsents() {
-    const j = moi(), connectes = window.CAMP && window.CAMP.joueursConnectes ? await window.CAMP.joueursConnectes() : new Set([j]);
-    const e = expedition() || {}, pris = new Set([...(e.Emplacements || []).filter(Boolean).map(x => x.Perso), ...(e.Suiveurs || [])]);
-    return persos().filter(h => h && h.idJoueur && h.idJoueur !== j && !connectes.has(h.idJoueur) && !h.librePourTous && h.statut !== "Mort" && !pris.has(h.idPersonnage)
-        && !CP.estThemesPerso(h)).map(h => h.idPersonnage);
+// (v524) Nico : « on ne peut jouer en RP que son héros principal. Quand un joueur est connecté, son héros principal se
+// met automatiquement à sa place. Un joueur seul connecté doit remplir les trois places : le petit + y met un PNJ de son
+// camp ; au plus 3 PNJ dans l'expédition (hors narrateur) ». Le héros d'un compagnon absent ne se prend plus (v505).
+const principalDe = (j = moi()) => CP.herosPrincipal(j, persos(), partie().Heros_Principaux || {}) || "";   // (son identifiant)
+// Seul connecté ? Lu toutes les 10 s (camp.js, joueursConnectes), pour que le départ (synchrone) le sache.
+let seul = false;
+async function relireSeul() {
+    try { const c = window.CAMP && window.CAMP.joueursConnectes ? await window.CAMP.joueursConnectes() : null; if (c) seul = [...c].filter(Boolean).length <= 1; } catch (e) {}
+    return seul;
 }
-export async function prendrePlaceAbsent(i, perso) {
-    const j = moi(), h = persos().find(x => x && x.idPersonnage === perso);
-    if (!h || !(await herosDesAbsents()).includes(perso)) return "Ce personnage n'est pas celui d'un compagnon absent.";
-    const proprio = h.idJoueur;
-    return modifier((d) => {
-        const r = CP.peutPrendrePlace(d.Expedition, i, perso, proprio, [perso]);
-        if (r) return { refus: r === "Tu as déjà une place dans l'expédition." ? "Ce compagnon a déjà un personnage dans l'expédition." : r };
-        const pl = (d.Expedition.Emplacements || [null, null, null]).slice(0, CP.PLACES_EXPEDITION);
-        while (pl.length < CP.PLACES_EXPEDITION) pl.push(null);
-        pl[i] = { Perso: perso, Joueur: proprio, Par: j, Nom_Joueur: `${(window.COMPTE_JOUEUR && window.COMPTE_JOUEUR.nom) || "un joueur"}, pour un compagnon absent` };
-        return { maj: { "Expedition.Emplacements": pl, ...CP.sansRolePourExpedition(d.Camp, perso) } };
-    });
+export const estSeul = () => seul;
+setInterval(() => { if (!document.hidden && idPartie()) relireSeul(); }, 10000);
+// Les PNJ du camp qu'un joueur seul peut mettre à une place (libres, vivants, pas déjà partis).
+export function pnjsPourUnePlace() {
+    const e = expedition() || {}, c = camp();
+    const morts = new Set(persos().filter(h => h && h.statut === "Mort").map(h => h.idPersonnage));
+    return CP.personnagesLibres(c).filter(id => !morts.has(id) && !(e.Emplacements || []).some(x => x && x.Perso === id) && !(e.Suiveurs || []).includes(id));
 }
 export async function prendrePlace(i, perso) {
-    const j = moi(), { siens, libres } = jouablesExpedition(j), tous = [...siens, ...libres];
-    if (!tous.includes(perso) && (await herosDesAbsents()).includes(perso)) return prendrePlaceAbsent(i, perso);
-    // (v490) Un personnage du camp : d'abord sa place (pas celle d'un autre), puis sa fiche d'aventurier, à ce joueur.
-    const libre = !siens.includes(perso) && libres.includes(perso);
-    if (libre) {
-        const r = CP.peutPrendrePlace(expedition(), i, perso, j, tous) || await incarner(perso);
+    const j = moi(), principal = principalDe(j);
+    // Un PNJ du camp : un joueur seul ; sa fiche d'aventurier passe à ce joueur (il le joue, en combat aussi).
+    if (perso !== principal) {
+        await relireSeul();
+        const r = CP.peutPlacerPnj(expedition(), camp(), i, perso, seul) || await incarner(perso);
         if (r) return r;
+        return modifier((d) => {
+            const r2 = CP.peutPlacerPnj(d.Expedition, d.Camp, i, perso, seul);
+            if (r2) return { refus: r2 };
+            const pl = (d.Expedition.Emplacements || [null, null, null]).slice(0, CP.PLACES_EXPEDITION);
+            while (pl.length < CP.PLACES_EXPEDITION) pl.push(null);
+            pl[i] = { Perso: perso, Joueur: j, Pnj: true, Nom_Joueur: (window.COMPTE_JOUEUR && window.COMPTE_JOUEUR.nom) || "" };
+            return { maj: { "Expedition.Emplacements": pl, ...CP.sansRolePourExpedition(d.Camp, perso) } };
+        });
     }
-    const refus = await modifier((d) => {
-        const r = CP.peutPrendrePlace(d.Expedition, i, perso, j, tous);
+    return modifier((d) => {
+        const r = CP.peutPrendrePlace(d.Expedition, i, perso, j, [principal]);
         if (r) return { refus: r };
         const pl = (d.Expedition.Emplacements || [null, null, null]).slice(0, CP.PLACES_EXPEDITION);
         while (pl.length < CP.PLACES_EXPEDITION) pl.push(null);
         pl[i] = { Perso: perso, Joueur: j, Nom_Joueur: (window.COMPTE_JOUEUR && window.COMPTE_JOUEUR.nom) || "" };
         return { maj: { "Expedition.Emplacements": pl, ...CP.sansRolePourExpedition(d.Camp, perso) } };
     });
-    // Le personnage de sa place est celui qu'il joue (son héros principal, le héros actif). (v490) Un personnage du camp
-    // est le héros actif sans devenir le héros principal, sauf pour un joueur qui n'a plus de personnage à lui.
-    const F = window.GRIMOIRE_FICHES;
-    if (!refus && F && libre && siens.length && typeof F.jouer === "function") {
-        try { await F.jouer(perso); } catch (e) { console.warn("[Expédition] Le héros joué :", e); }
-    } else if (!refus && F && typeof F.definirHerosPrincipal === "function") {
-        try { await F.definirHerosPrincipal(perso); } catch (e) { console.warn("[Expédition] Le héros joué :", e); }
-    }
-    return refus;
 }
+// Le héros principal du joueur connecté prend sa place tout seul (une tentative toutes les 5 s au plus).
+let autoTente = 0;
+export async function placerSonHeros() {
+    const e = expedition(), j = moi(), principal = principalDe(j);
+    const i = CP.placeAutoDuHeros(e, j, principal);
+    if (i < 0 || Date.now() - autoTente < 5000) return "";
+    autoTente = Date.now();
+    return prendrePlace(i, principal);
+}
+// Laisser une place : celle d'un PNJ qu'on y a mis (son héros principal part d'office).
 export const quitterPlace = (i) => modifier((d) => {
     const e = d.Expedition;
     if (!e || e.En_Cours) return { refus: e ? "L'expédition est déjà partie." : "Aucune expédition n'est montée." };
     const pl = (e.Emplacements || []).slice();
     if (!pl[i]) return { refus: "Cette place est libre." };
-    if (pl[i].Joueur !== moi() && pl[i].Par !== moi()) return { refus: "Ce n'est pas ta place." };
+    if (!pl[i].Pnj) return { refus: "Le héros principal d'un joueur connecté part d'office." };
+    if (pl[i].Joueur !== moi()) return { refus: "Ce n'est pas toi qui l'y as mis." };
     pl[i] = null;
     return { maj: { "Expedition.Emplacements": pl } };
 });
@@ -171,7 +173,7 @@ export const laisser = (id) => modifier((d) => {
 export function refusDepart() {
     const c = camp();
     if (!c) return "";
-    return CP.refusDepartDuCamp({ ...partie(), Camp: c, Position_Groupe: position() }, RAYON);
+    return CP.refusDepartDuCamp({ ...partie(), Camp: c, Position_Groupe: position() }, RAYON, { seul });
 }
 
 // ---------------------------------------------------------------------
@@ -189,6 +191,7 @@ let occupe = false;
 export async function veiller() {
     const c = camp(), d = partie(), e = d.Expedition;
     if (occupe || !idPartie() || !c || !e) return null;
+    if (e.Montee && !e.En_Cours) placerSonHeros().catch(() => {});   // (v524) son héros principal à sa place
     const v = d.Voyage_Groupe, enRoute = !!(v && v.Etat && v.Etat !== "vote");
     const surLeCamp = CP.pionSurLeCamp(c, position(), RAYON);
     if (e.Montee && !e.En_Cours && (enRoute || !surLeCamp)) return partir();
@@ -334,5 +337,5 @@ export async function choisirPourArene(perso, coche = true) {
     });
 }
 
-window.EXPEDITION = { herosDesAbsents, prendrePlaceAbsent, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, jouablesExpedition, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
+window.EXPEDITION = { estSeul, relireSeul, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
                       choixArene, areneActive, choisirPourArene, regles: CP };

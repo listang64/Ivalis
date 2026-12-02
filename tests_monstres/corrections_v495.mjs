@@ -218,10 +218,11 @@ titre("5. L'EXPÉDITION : THÉMÈS JAMAIS DANS LA LISTE");
 await section(async () => {
   const r = await p.evaluate(async () => {
     window.PERSOS_JOUEURS_PARTIE.push({ idPersonnage: "T1", idJoueur: "J1", prenom: "Thémès", niveau: 1, creeLe: 9, actif: false });
-    const liste = window.EXPEDITION.jouablesExpedition("J1");
+    // (v524) Chacun part avec son héros principal ; un joueur seul ajoute des PNJ du camp (pnjsPourUnePlace).
+    const liste = { principal: window.EXPEDITION.principalDe("J1"), libres: window.EXPEDITION.pnjsPourUnePlace() };
     return { liste, arene: window.CAMP.regles.persosArene(window.PERSOS_JOUEURS_PARTIE).map(h => h.idPersonnage) };
   });
-  verifier("ni ses personnages (une fiche à son nom), ni ceux du camp, ni l'arène", !r.liste.siens.includes("T1") && !r.liste.libres.some(id => /THEMES/.test(id)) && !r.arene.includes("T1"), JSON.stringify(r));
+  verifier("ni son héros principal (une fiche à son nom), ni les PNJ du camp à une place, ni l'arène", r.liste.principal !== "T1" && !r.liste.libres.some(id => /THEMES/.test(id)) && !r.arene.includes("T1"), JSON.stringify(r));
 });
 
 titre("6. LES VERSIONS");

@@ -2558,6 +2558,13 @@ async function sauvegarderFichePersonnage(donnees, skipImage = false) {
       [window.PERSOS_PARTIE].forEach(l => (l || []).forEach(x => { if (x && autres.some(h => h.idPersonnage === x.idPersonnage)) x.actif = false; }));
   }
 
+  // (v524) Nico : « on ne peut pas avoir deux personnages créés de toutes pièces : si on en crée un nouveau, l'autre est
+  // effacé (Cloudinary, base, menu du camp…) ». Après la création, les anciens personnages du joueur partent en entier.
+  if (estNouveau && donnees.idPartie && donnees.idJoueur) {
+      try { await remplacerAnciensPersonnages(donnees.idJoueur, idPersonnage, donnees.idPartie); }
+      catch (e) { console.error("Le remplacement de l'ancien personnage :", e); }
+  }
+
   // 🔻 NOUVEAU : On lance la génération du token top-down en arrière-plan ! 🔻
   // Note : On ne met pas de "await" devant, pour libérer l'écran du joueur tout de suite.
   // LE COMPAGNON DU PISTEUR : son image, puis son pion, en arrière-plan aussi.
@@ -2574,6 +2581,24 @@ async function sauvegarderFichePersonnage(donnees, skipImage = false) {
 
   return { id: idPersonnage, url: donnees.urlCloudinary || "" };
 }
+
+// (v524) Les anciens personnages d'un joueur (les siens, vivants, pas ceux du camp libres pour tous), effacés comme par
+// la suppression DEV ; le nouveau devient son héros principal. Pas pour la recrue du clan (créée pour le groupe).
+async function remplacerAnciensPersonnages(joueur, nouveau, idPartie) {
+  const camp = (window.PARTIE_DATA || {}).Camp || {};
+  if (camp.Recrutement_En_Cours && camp.Recrutement_En_Cours.Par === joueur) return [];
+  const regles = window.CAMP && window.CAMP.regles;
+  if (!regles || typeof regles.personnagesDuJoueur !== "function") return [];
+  const anciens = regles.personnagesDuJoueur(joueur, window.PERSOS_JOUEURS_PARTIE || []).map(h => h.idPersonnage).filter(id => id && id !== nouveau);
+  for (const id of anciens) await supprimerPersonnageBDD(id);
+  if (anciens.length) {
+      await updateDoc(doc(db, COL.PARTIES, idPartie), { ["Heros_Principaux." + joueur]: nouveau });
+      window.PARTIE_DATA = { ...(window.PARTIE_DATA || {}), Heros_Principaux: { ...((window.PARTIE_DATA || {}).Heros_Principaux || {}), [joueur]: nouveau } };
+      console.log(`🧹 [Remplacement] ${anciens.join(", ")} remplacé(s) par ${nouveau}.`);
+  }
+  return anciens;
+}
+window.remplacerAnciensPersonnages = remplacerAnciensPersonnages;
 
 async function supprimerPersonnageBDD(idPersonnage) {
   if (!idPersonnage) return false;
