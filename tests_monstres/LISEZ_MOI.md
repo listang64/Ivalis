@@ -13045,3 +13045,9 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - `vocal.css` : `.bouton-vocal.rejoindre` en `writing-mode: vertical-rl`, lettres debout, en capitales.
 - `app.js` : la veille de la musique (`veillerMusique`) relance le morceau suivant du même mode quand le morceau est fini ou en erreur sans que l'événement « ended » l'ait fait (onglet en arrière-plan, iPad) ; un autoplay refusé reprend au prochain toucher de l'écran ; la file qui repart ne rejoue pas tout de suite le même morceau.
 - corrections_v527 le vérifie ; corrections_v515 adapté (le bord haut du post-it ouvert est maintenant hors de l'écran).
+
+## v528 — Le parchemin du fond des cartes régionales
+
+- Nico : « la texture de fond de page des cartes régionales : une texture de page de parchemin réaliste et de qualité ».
+- `images/grimoire/parchemin_carte.webp` (2560 × 1600, 135 Ko) : un parchemin fabriqué pour le jeu (marbrures, fibres, piqûres, relief froissé éclairé de biais, bords brunis irréguliers). `loupe_cartes.css` : `.loupe-papier` (le fond de la carte ouverte en grand sous la loupe) le prend à la place de la page du livre étirée ; le flou de 5 px tombe à 0,6 px pour garder le grain.
+- corrections_v528 le vérifie. corrections_v334 (la loupe d'avant v516, sortie sur les pages des régions) échouait déjà autant avant (25 contrôles) : il vérifie des pages qui n'existent plus.

@@ -44,8 +44,10 @@
 .loupe-ecran.ouverte { pointer-events: auto; }
 .loupe-verre { position: absolute; inset: 0; overflow: hidden; }
 /* Le papier : une texture de page du livre, sur tout l'écran ; floutée en grand. */
-.loupe-papier { position: absolute; inset: -40px; background: url('images/grimoire/page.webp?v=1') center / cover no-repeat, #e2cfa4; }
-.loupe-papier.flou { filter: blur(5px) saturate(0.95); opacity: 0; }
+/* (v528) Nico : « la texture de fond de page des cartes régionales : un parchemin réaliste et de qualité ». Un vrai parchemin
+   (2560 × 1600 : marbrures, fibres, piqûres, relief froissé, bords brunis), à peine adouci quand la carte est en grand. */
+.loupe-papier { position: absolute; inset: -40px; background: url('images/grimoire/parchemin_carte.webp?v=1') center / cover no-repeat, #e2cfa4; }
+.loupe-papier.flou { filter: blur(0.6px); opacity: 0; }
 .loupe-papier.flou::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 140px rgba(70, 40, 14, 0.45); }
 .loupe-scene { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
 .loupe-plan { position: absolute; inset: 0; touch-action: none; }
