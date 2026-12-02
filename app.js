@@ -99,6 +99,8 @@ window.appliquerVolumesAudio = function() {
     if (inputInt) inputInt.value = window.PARAMETRES_AUDIO.interface;
     // (v527) Nico : « dans les réglages du son, un chiffre en % pour savoir où il est placé sur la barre, en petit ».
     ["general", "musique", "interface"].forEach(c => { const p = document.getElementById("pct-vol-" + c); if (p) p.textContent = Math.round((Number(window.PARAMETRES_AUDIO[c]) || 0) * 100) + " %"; });
+    // (v535) Le bandeau du son : la barre dorée se remplit jusqu'au curseur.
+    if (window.SON_POSTIT && typeof window.SON_POSTIT.remplirTout === "function") window.SON_POSTIT.remplirTout();
 };
 
 window.changerVolume = function(canal, valeur) {

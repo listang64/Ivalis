@@ -84,25 +84,46 @@ const v = {
 //  LE PAPIER
 // ---------------------------------------------------------------------
 const SVG_MICRO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c-1.7 0-2.9 1.3-2.9 2.9v5.6c0 1.7 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9V6.1c0-1.6-1.2-2.9-2.9-2.9z"/><path d="M6.2 10.9c0 3.4 2.6 6 5.8 6s5.8-2.6 5.8-6M12 17v3.6M8.8 20.7h6.5"/><path class="barre" d="M4.5 3.8l15 16.6"/></svg>`;
-const SVG_HAUT_PARLEUR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="plein" d="M3.6 9.4h3.6l4.6-4v13.2l-4.6-4H3.6z"/><path d="M15.2 9.1c1.6 1.6 1.6 4.2 0 5.8M17.9 6.6c3 3 3 7.8 0 10.8"/></svg>`;
+const SVG_HAUT_PARLEUR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 9.4h3.6l4.6-4v13.2l-4.6-4H3.6z"/><path d="M14.8 9.6c1.3 1.3 1.3 3.5 0 4.8M17.2 7.4c2.5 2.6 2.5 6.6 0 9.2M19.6 5.2c3.6 3.8 3.6 9.8 0 13.6"/></svg>`;
+// (v535) Le filet d'or sous les joueurs : deux traits qui pointent vers un laurier, au milieu.
+const SVG_ORNEMENT = `<svg class="vocal-ornement" viewBox="0 0 1100 48" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <path class="filet" d="M0 24 H492 M1100 24 H608"/>
+    <path class="pointe" d="M474 16 L498 24 L474 32 L482 24 Z M626 16 L602 24 L626 32 L618 24 Z"/>
+    <path class="laurier" d="M550 44 C530 41 516 28 518 8 M550 44 C570 41 584 28 582 8"/>
+    <path class="feuille" d="M531 38 c-9 1 -14 -3 -16 -8 c7 -2 13 1 16 8z M524 29 c-8 -1 -12 -6 -12 -11 c7 0 11 4 12 11z M520 19 c-6 -3 -8 -8 -7 -13 c6 2 8 7 7 13z
+      M569 38 c9 1 14 -3 16 -8 c-7 -2 -13 1 -16 8z M576 29 c8 -1 12 -6 12 -11 c-7 0 -11 4 -12 11z M580 19 c6 -3 8 -8 7 -13 c-6 2 -8 7 -7 13z
+      M541 42 c-6 3 -11 2 -14 -1 c4 -3 9 -3 14 1z M559 42 c6 3 11 2 14 -1 c-4 -3 -9 -3 -14 1z"/></svg>`;
 const SVG_CASQUE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 15.4v-3.2c0-4.4 3.5-7.9 7.8-7.9s7.8 3.5 7.8 7.9v3.2"/><path d="M4.2 14.2h2.6c.6 0 1 .4 1 1v4c0 .6-.4 1-1 1H5.2c-.6 0-1-.4-1-1zM19.8 14.2h-2.6c-.6 0-1 .4-1 1v4c0 .6.4 1 1 1h1.6c.6 0 1-.4 1-1z"/><path class="barre" d="M4.5 3.8l15 16.6"/></svg>`;
 
+// (v535) Nico : « la refonte du menu son : exactement ce bandeau ». Le vocal ne vit plus sur un papier : il se pose
+// à gauche du bandeau du son (son_postit.js), qui descend du haut de l'écran quand on touche le bouton rond : le
+// casque, le micro (ou « Rejoindre »), les joueurs séparés par un trait d'or, chacun avec son haut-parleur (qui
+// ouvre sa réglette), et dessous le filet d'or au laurier.
+function zoneDuBandeau() {
+    const z = document.getElementById("bandeau-vocal");
+    if (z) return z;
+    return window.SON_POSTIT && typeof window.SON_POSTIT.zoneVocal === "function" ? window.SON_POSTIT.zoneVocal() : null;
+}
+// Le bandeau (re)construit après le vocal : il y reprend sa place.
+function poser() {
+    if (!v.el) return;
+    const z = zoneDuBandeau();
+    if (z && v.el.parentNode !== z) z.appendChild(v.el);
+}
 function creerPapier() {
-    const g = window.GRIMOIRE, scene = g && g.scene && g.scene();
-    if (!scene || v.el) return;
+    if (v.el) return;
+    const zone = zoneDuBandeau();
+    if (!zone) { setTimeout(() => { if (v.partie && !v.el) creerPapier(); }, 300); return; }
     const bord = document.createElement("div");
-    bord.className = "vocal-bord";
-    bord.id = "vocal-bord";
-    bord.innerHTML = `<div class="papier-vocal" id="papier-vocal" aria-label="La voix de la table">
-        <div class="feuille-vocal">
-          <ul class="vocal-joueurs" id="vocal-joueurs"></ul>
+    bord.className = "vocal-bandeau";
+    bord.id = "vocal-bandeau";
+    bord.setAttribute("aria-label", "La voix de la table");
+    bord.innerHTML = `<div class="vocal-ligne">
           <div class="vocal-actions" id="vocal-actions"></div>
-          <p class="vocal-note" id="vocal-note"></p>
-        </div></div>`;
-    // (v515) Nico : « le papier du vocal en haut de l'écran (il sort du haut), au milieu du tiers gauche » : posé sur
-    // l'écran du livre, plus sous la page de gauche ; le post-it du son est à côté (son_postit.js).
-    const ecran = document.getElementById("ecran-grimoire");
-    if (ecran) ecran.appendChild(bord); else scene.appendChild(bord);
+          <ul class="vocal-joueurs" id="vocal-joueurs"></ul>
+        </div>${SVG_ORNEMENT}
+        <div class="vocal-pied"><p class="vocal-note" id="vocal-note"></p><div class="vocal-fin" id="vocal-fin"></div></div>`;
+    zone.appendChild(bord);
     v.el = bord;
     toucher(bord, (cible) => {
         const b = cible.closest("[data-vocal]");
@@ -124,10 +145,14 @@ function creerPapier() {
         garderVolumesVoix();
         const valeur = t.parentNode.querySelector(".valeur-voix");
         if (valeur) valeur.textContent = pct + " %";
+        t.style.setProperty("--pct", (pct / 1.5).toFixed(1) + "%");
         appliquerVolumes();
     });
     bord.addEventListener("change", () => maj());
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (v.el) v.el.querySelector(".papier-vocal").classList.add("sortie"); }));
+    // (v535) Un toucher ailleurs dans le bandeau range la réglette ouverte.
+    bord.addEventListener("pointerdown", (ev) => {
+        if (v.reglageOuvert && ev.target && ev.target.closest && !ev.target.closest(".reglage-voix, .reglage-voix-bouton")) basculerReglage(v.reglageOuvert);
+    });
     maj();
 }
 // Agir dès que le doigt se lève (Safari retarde le « click », v298).
@@ -194,11 +219,12 @@ function maj() {
         const c = couleurDe(id), lui = id === moi();
         const muet = !lui && (v.muets.has(id) || v.sourdine);
         const titre = lui ? "" : v.muets.has(id) ? "Rendre la voix" : "Couper sa voix";
+        // (v535) La réglette sous le haut-parleur, dans un petit cadre doré ; la barre se remplit d'or (--pct, sur 150 %).
         // (v404) le bouton du volume, et sa tirette (sortie ou rangée)
         const ouvert = v.reglageOuvert === id, pct = Math.round(volumeReglé(id) * 100);
         const reglage = lui ? "" : `<button type="button" class="reglage-voix-bouton${ouvert ? " ouvert" : ""}" data-vocal="reglage" data-joueur="${echapper(id)}"
                 aria-label="Volume de ${echapper(nomDe(id))}" aria-expanded="${ouvert}" title="Volume de ${echapper(nomDe(id))}">${SVG_HAUT_PARLEUR}</button>
-            <div class="reglage-voix${ouvert ? " ouvert" : ""}"><input type="range" class="tirette-voix" min="0" max="150" step="5" value="${pct}"
+            <div class="reglage-voix${ouvert ? " ouvert" : ""}"><input type="range" class="tirette-voix" min="0" max="150" step="5" value="${pct}" style="--pct:${(pct / 1.5).toFixed(1)}%"
                 data-joueur="${echapper(id)}" aria-label="Volume de ${echapper(nomDe(id))}"${ouvert ? "" : ' tabindex="-1"'}><span class="valeur-voix">${pct} %</span></div>`;
         return `<li class="vocal-joueur${lui ? " moi" : ""}${muet ? " muet" : ""}${connecte(id) ? "" : " hors-jeu"}" data-joueur="${echapper(id)}">
             <span class="point-magique ${c}${parle(id) && (c === "vert" || c === "orange") ? " parle" : ""}" aria-hidden="true"><i></i></span>
@@ -211,15 +237,18 @@ function maj() {
     const tire = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("tirette-voix") && liste.contains(document.activeElement);
     if (liste.__html !== html && !tire) { liste.innerHTML = html; liste.__html = html; }
     const actions = v.el.querySelector("#vocal-actions");
+    // (v535) Comme l'image : le casque, un trait d'or, le micro ; pas encore rejoint, « Rejoindre » à leur place.
     const voulu = !v.rejoint
         ? `<button type="button" class="bouton-vocal rejoindre" data-vocal="rejoindre">Rejoindre</button>`
-        : `<button type="button" class="icone-vocal${v.coupe || v.micro !== "ok" ? " coupe" : ""}" data-vocal="micro" aria-label="${v.coupe ? "Rouvrir mon micro" : "Couper mon micro"}" title="${v.coupe ? "Rouvrir mon micro" : "Couper mon micro"}"${v.micro === "refuse" ? " disabled" : ""}>${SVG_MICRO}</button>
-           <button type="button" class="icone-vocal${v.sourdine ? " coupe" : ""}" data-vocal="casque" aria-label="${v.sourdine ? "Rendre le son des autres" : "Couper le son des autres"}" title="${v.sourdine ? "Rendre le son des autres" : "Couper le son des autres"}">${SVG_CASQUE}</button>
-           <button type="button" class="bouton-vocal partir" data-vocal="quitter">Quitter</button>`;
+        : `<button type="button" class="icone-vocal${v.sourdine ? " coupe" : ""}" data-vocal="casque" aria-label="${v.sourdine ? "Rendre le son des autres" : "Couper le son des autres"}" title="${v.sourdine ? "Rendre le son des autres" : "Couper le son des autres"}">${SVG_CASQUE}</button>
+           <i class="separateur-vocal" aria-hidden="true"></i>
+           <button type="button" class="icone-vocal${v.coupe || v.micro !== "ok" ? " coupe" : ""}" data-vocal="micro" aria-label="${v.coupe ? "Rouvrir mon micro" : "Couper mon micro"}" title="${v.coupe ? "Rouvrir mon micro" : "Couper mon micro"}"${v.micro === "refuse" ? " disabled" : ""}>${SVG_MICRO}</button>`;
     if (actions.__html !== voulu) { actions.innerHTML = voulu; actions.__html = voulu; }
-    // (v533) Pas encore rejoint : « Rejoindre » passe sous les noms, à l'horizontale (vocal.css, .pas-rejoint).
-    const feuille = v.el.querySelector(".feuille-vocal");
-    if (feuille) feuille.classList.toggle("pas-rejoint", !v.rejoint);
+    // Quitter le vocal : discret, sous le filet d'or.
+    const fin = v.el.querySelector("#vocal-fin");
+    const voulueFin = v.rejoint ? `<button type="button" class="bouton-vocal partir" data-vocal="quitter" title="Quitter le vocal">Quitter le vocal</button>` : "";
+    if (fin && fin.__html !== voulueFin) { fin.innerHTML = voulueFin; fin.__html = voulueFin; }
+    v.el.classList.toggle("pas-rejoint", !v.rejoint);
     const note = v.el.querySelector("#vocal-note");
     const texte = v.note || (v.rejoint && v.lecture && !v.sourdine ? "Lecture : les voix se font discrètes" : "");
     if (note.textContent !== texte) note.textContent = texte;
@@ -684,7 +713,7 @@ window.GRIMOIRE_VOCAL = {
     verifierPairs, ctx: () => v.ctx,
     // (bancs) une liaison coupée net, de ce côté seulement, sans prévenir
     __couper: (id) => { const p = v.pairs.get(id); if (p) { try { p.pc.close(); } catch (e) {} } },
-    entrer, sortir, rejoindre, quitter, couperMicro, basculerSourdine, basculerMuet, basculerReglage,
+    entrer, sortir, rejoindre, quitter, couperMicro, basculerSourdine, basculerMuet, basculerReglage, poser,
     etat: () => ({ partie: v.partie, rejoint: v.rejoint, micro: v.micro, coupe: v.coupe, sourdine: v.sourdine, dictee: v.dictee,
                    lecture: v.lecture, parleMoi: v.parleMoi, muets: [...v.muets], session: v.session, volumesVoix: { ...v.volumesVoix }, reglageOuvert: v.reglageOuvert,
                    pairs: [...v.pairs.values()].map(p => ({ id: p.id, etat: p.pc.connectionState, parle: p.parle, volume: volumeDe(p.id), appel: p.appel,

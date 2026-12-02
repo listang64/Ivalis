@@ -1,162 +1,92 @@
 /* =========================================================================
-   v396 — LE CHAT VOCAL (vocal.js). Un papier glissé sous la page de gauche,
-   en bas, qui en sort vers la gauche (comme les papiers des avatars, plus
-   haut) : les joueurs de la table, leur point magique, Rejoindre / micro /
-   son / Quitter. --s : l'échelle du livre ; --u : 1 % d'une page.
+   v535 — LE VOCAL DE LA TABLE, DANS LE BANDEAU DU SON (vocal.js, son_postit.js/.css).
+   Nico : « exactement ce bandeau de son » : à gauche, le casque, un trait d'or, le micro ; puis les joueurs, séparés
+   par un trait d'or, leur nom en or et leur haut-parleur (touché : une réglette dorée pour régler leur volume) ;
+   dessous, un filet d'or qui pointe vers un laurier. (Avant : un papier qui sortait du haut, v396-v533.)
    ========================================================================= */
-.vocal-bord {
-  position: absolute; top: 0; height: 100%; overflow: hidden; pointer-events: none;
-  left: calc(-1 * var(--marge-gauche, 0px)); width: calc(var(--marge-gauche, 0px) + 251px * var(--s, 1));
-}
-.grimoire-scene.ferme .vocal-bord { display: none; }
-.papier-vocal {
-  /* (v404) calé par le bas : une tirette qui sort le fait grandir vers le haut, jamais sous le livre */
-  position: absolute; right: 0; bottom: calc(117px * var(--s, 1));
-  width: min(calc(var(--marge-gauche, 0px) + 251px * var(--s, 1) - 10px), calc(262px * var(--s, 1)));
-  transform: translateX(105%) rotate(0deg); transform-origin: 100% 50%;
-  transition: transform 0.55s cubic-bezier(0.45, 0.05, 0.25, 1);
-  filter: drop-shadow(calc(var(--u) * 0.5) calc(var(--u) * 0.8) calc(var(--u) * 0.9) rgba(0, 0, 0, 0.55));
-}
-.papier-vocal.sortie { transform: translateX(0) rotate(3deg); pointer-events: auto; }
-.feuille-vocal {
-  position: relative; box-sizing: border-box;
-  padding: calc(var(--u) * 1.6) calc(51px * var(--s, 1) + var(--u) * 1.2) calc(var(--u) * 1.8) calc(var(--u) * 1.6);
-  display: flex; flex-direction: column; gap: calc(var(--u) * 1);
-  background: url('images/grimoire/page.webp?v=1') 30% 70% / 340% auto, #dcc394;
-  clip-path: polygon(2% 3%, 16% 0, 34% 2%, 52% 0, 70% 2.5%, 86% 0, 98% 2%, 100% 14%, 97.5% 30%, 100% 47%, 98% 63%, 100% 80%, 98.5% 97%, 82% 100%, 63% 97.5%, 45% 100%, 26% 97.5%, 9% 100%, 0 96%, 2.5% 80%, 0 64%, 2% 47%, 0 31%, 2.5% 16%);
-  box-shadow: inset 0 0 calc(var(--u) * 2.4) rgba(92, 52, 16, 0.75), inset 0 0 calc(var(--u) * 0.6) rgba(60, 30, 8, 0.6);
-}
-/* L'ombre des feuillets sur la part glissée dessous. */
-.feuille-vocal::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(to left, rgba(20, 10, 3, 0.62) 0, rgba(20, 10, 3, 0.55) calc(51px * var(--s, 1)), rgba(40, 20, 6, 0.22) calc(51px * var(--s, 1) + var(--u) * 2.4), transparent calc(51px * var(--s, 1) + var(--u) * 6)); }
+.vocal-bandeau { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5vw; min-width: 0; }
+.vocal-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6vw 0; min-width: 0; }
+.vocal-actions { display: flex; align-items: center; gap: 1.8vw; flex: none; padding-right: 1.8vw; }
 
-/* LES JOUEURS */
-.vocal-joueurs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.5); position: relative; z-index: 1; }
-.vocal-joueur { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--u) * 1.3); min-height: calc(var(--u) * 4.4); }
-.nom-vocal { font-family: 'Almendra', serif; font-size: calc(var(--u) * 3.9); color: #24150a; line-height: 1.05;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-button.nom-vocal { border: 0; background: none; padding: 0; margin: 0; text-align: left; cursor: pointer;
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.vocal-joueur.moi .nom-vocal { font-weight: 700; }
-/* Un joueur qui n'a pas la partie ouverte : son nom grisé (en noir s'il est là). */
-.vocal-joueur.hors-jeu .nom-vocal { color: #8f7d66; }
-.vocal-joueur.hors-jeu .point-magique { opacity: 0.6; }
-/* Un joueur dont on a coupé la voix : son nom barré à l'encre. */
-.vocal-joueur.muet .nom-vocal { text-decoration: line-through; text-decoration-thickness: 1.5px; color: #6b4a2b; }
-
-/* LE POINT MAGIQUE : une petite flamme de lumière qui palpite, avec deux
-   étincelles qui tournent autour. Rouge : pas de micro ; vert : micro ouvert ;
-   plus vert et plus vif quand on parle ; violet : la dictée du RP. */
-.point-magique { --c: 214, 46, 34; --c2: 255, 150, 120; position: relative; flex: none;
-  width: calc(var(--u) * 2.9); height: calc(var(--u) * 2.9); border-radius: 50%;
-  background: radial-gradient(circle at 38% 34%, rgb(var(--c2)) 0, rgb(var(--c)) 48%, rgba(var(--c), 0.55) 72%, rgba(var(--c), 0) 100%);
-  box-shadow: 0 0 calc(var(--u) * 0.8) rgba(var(--c), 0.85), 0 0 calc(var(--u) * 1.8) rgba(var(--c), 0.45);
-  animation: point-palpite 2.6s ease-in-out infinite; transition: transform 0.2s ease, box-shadow 0.2s ease; }
-.point-magique::before, .point-magique::after { content: ""; position: absolute; left: 50%; top: 50%;
-  width: calc(var(--u) * 0.55); height: calc(var(--u) * 0.55); margin: calc(var(--u) * -0.275); border-radius: 50%;
-  background: rgb(var(--c2)); box-shadow: 0 0 calc(var(--u) * 0.5) rgb(var(--c)); opacity: 0.85;
-  animation: point-etincelle 3.4s linear infinite; }
-.point-magique::after { animation-duration: 4.6s; animation-direction: reverse; opacity: 0.6; }
-.point-magique i { position: absolute; inset: 22%; border-radius: 50%; background: rgba(255, 255, 255, 0.55); filter: blur(1px); }
-.point-magique.vert { --c: 46, 160, 70; --c2: 170, 255, 170; }
-.point-magique.violet { --c: 140, 60, 210; --c2: 220, 170, 255; }
-/* (v512) En lecture (le Narrateur a écrit, « Lecture terminée » pas encore touchée) : orange. */
-.point-magique.orange { --c: 230, 130, 20; --c2: 255, 205, 140; }
-.point-magique.orange.parle { --c: 255, 150, 30; --c2: 255, 225, 170; transform: scale(1.3); }
-.point-magique.vert.parle { --c: 40, 220, 80; --c2: 220, 255, 210; transform: scale(1.3);
-  box-shadow: 0 0 calc(var(--u) * 1.1) rgba(var(--c), 1), 0 0 calc(var(--u) * 2.8) rgba(var(--c), 0.7); animation-duration: 0.7s; }
-@keyframes point-palpite { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
-@keyframes point-etincelle {
-  0% { transform: rotate(0deg) translateX(calc(var(--u) * 1.9)) scale(0.7); }
-  50% { transform: rotate(180deg) translateX(calc(var(--u) * 1.6)) scale(1); }
-  100% { transform: rotate(360deg) translateX(calc(var(--u) * 1.9)) scale(0.7); } }
-
-/* LES GESTES : Rejoindre ; puis le micro, le son, Quitter. */
-.vocal-actions { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1); position: relative; z-index: 1; }
-.bouton-vocal { border: 0; background: none; cursor: pointer; padding: calc(var(--u) * 0.6) calc(var(--u) * 1.6);
-  font-family: 'Almendra', serif; font-size: calc(var(--u) * 3.9); color: #24150a;
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-  border: 1.5px solid rgba(43, 26, 14, 0.75); border-radius: 40% 55% 45% 60% / 60% 45% 55% 40%;
-  background: radial-gradient(ellipse at 50% 50%, rgba(255, 244, 214, 0.55), transparent 85%); transition: transform 0.15s ease; }
-.bouton-vocal:hover { transform: rotate(-1deg) scale(1.04); }
-.bouton-vocal:active { transform: scale(0.97); }
-.bouton-vocal.partir { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * 0.4) calc(var(--u) * 1.1); color: #6b120a; border-color: rgba(107, 18, 10, 0.6); }
-.icone-vocal { border: 0; background: none; padding: 0; cursor: pointer; width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); flex: none;
+/* LE CASQUE ET LE MICRO : des icônes dorées ; coupés, un trait rouge les barre. */
+.icone-vocal { border: 0; background: none; padding: 0; cursor: pointer; flex: none; width: clamp(30px, 3.9vw, 70px); height: clamp(30px, 3.9vw, 70px);
   touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 0.15s ease; }
 .icone-vocal:hover { transform: scale(1.08); }
-.icone-vocal svg { width: 100%; height: 100%; overflow: visible; }
-.icone-vocal path { fill: none; stroke: #1b1009; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.icone-vocal .barre { stroke: #7a1a10; stroke-width: 2.2; opacity: 0; transition: opacity 0.2s ease; }
+.icone-vocal svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 4px rgba(242, 196, 90, 0.35)); }
+.icone-vocal path { fill: none; stroke: var(--or-son, #e3b04c); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.icone-vocal .barre { stroke: #d2442f; stroke-width: 2; opacity: 0; transition: opacity 0.2s ease; }
 .icone-vocal.coupe .barre { opacity: 1; }
-.icone-vocal:disabled { opacity: 0.5; cursor: default; }
-.vocal-note { margin: 0; position: relative; z-index: 1; font-style: italic; font-size: calc(var(--u) * 2.5); line-height: 1.15; color: #6b4a2b; text-align: center; }
-.vocal-note:empty { display: none; }
-.vocal-son { display: none; }
+.icone-vocal.coupe path:not(.barre) { opacity: 0.55; }
+.icone-vocal:disabled { opacity: 0.45; cursor: default; }
+/* Le trait d'or vertical (entre le casque et le micro, entre les joueurs). */
+.separateur-vocal, .vocal-joueur + .vocal-joueur::before { width: 1.5px; height: clamp(26px, 3.8vw, 66px);
+  background: linear-gradient(to bottom, rgba(214, 160, 62, 0), var(--trait-son, rgba(214, 160, 62, 0.9)) 18%, var(--trait-son, rgba(214, 160, 62, 0.9)) 82%, rgba(214, 160, 62, 0)); }
+.separateur-vocal { display: block; flex: none; }
 
-/* (v404) LE VOLUME DE CHAQUE JOUEUR : un petit haut-parleur à l'encre au bout de la
-   ligne ; touché, une tirette glisse dessous (hauteur et fondu), une seule à la fois. */
-.reglage-voix-bouton { margin-left: auto; flex: none; width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); padding: 0; border: 0; background: none; cursor: pointer;
-  opacity: 0.7; transition: opacity 0.2s ease, transform 0.25s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.reglage-voix-bouton:hover, .reglage-voix-bouton.ouvert { opacity: 1; }
-.reglage-voix-bouton.ouvert { transform: scale(1.12) rotate(-6deg); }
+/* LES JOUEURS */
+.vocal-joueurs { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; flex-wrap: wrap; min-width: 0; }
+.vocal-joueur { position: relative; display: flex; align-items: center; gap: 1vw; padding: 0 2.1vw; }
+.vocal-joueur:first-child { padding-left: 0; }
+.vocal-joueur + .vocal-joueur::before { content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+.nom-vocal { font-family: 'IM Fell English', 'Almendra', serif; font-size: clamp(19px, 2.6vw, 48px); line-height: 1.05; color: var(--or-son, #e3b04c);
+  letter-spacing: 0.02em; white-space: nowrap; text-shadow: 0 0 10px rgba(242, 196, 90, 0.25); }
+button.nom-vocal { border: 0; background: none; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* Un joueur qui n'a pas la partie ouverte : plus pâle ; un joueur qu'on n'entend plus (sa voix coupée) : barré. */
+.vocal-joueur.hors-jeu .nom-vocal { opacity: 0.45; }
+.vocal-joueur.muet .nom-vocal { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgba(210, 68, 47, 0.85); }
+/* Son haut-parleur : touché, sa réglette. */
+.reglage-voix-bouton { flex: none; width: clamp(24px, 2.9vw, 52px); height: clamp(24px, 2.9vw, 52px); padding: 0; border: 0; background: none; cursor: pointer;
+  transition: transform 0.25s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .reglage-voix-bouton svg { width: 100%; height: 100%; overflow: visible; }
-.reglage-voix-bouton path { fill: none; stroke: #1b1009; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.reglage-voix-bouton path.plein { fill: rgba(27, 16, 9, 0.18); }
-.reglage-voix { flex-basis: 100%; display: flex; align-items: center; gap: calc(var(--u) * 1.2); box-sizing: border-box; padding-left: calc(var(--u) * 4.2);
-  max-height: 0; opacity: 0; overflow: hidden; pointer-events: none;
-  transition: max-height 0.38s cubic-bezier(0.45, 0.05, 0.25, 1), opacity 0.3s ease, margin 0.38s ease; }
-.reglage-voix.ouvert { max-height: calc(var(--u) * 7); opacity: 1; pointer-events: auto; margin: calc(var(--u) * 0.4) 0 calc(var(--u) * 0.8); }
-.valeur-voix { flex: none; min-width: calc(var(--u) * 6.4); font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.7); color: #3a2210; text-align: right; }
-/* La tirette : un trait d'encre, une perle d'or qu'on fait glisser. */
-.tirette-voix { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: calc(var(--u) * 4); margin: 0; background: transparent; cursor: pointer; touch-action: none; }
-.tirette-voix::-webkit-slider-runnable-track { height: calc(var(--u) * 0.6); border-radius: 999px; background: linear-gradient(90deg, rgba(43, 26, 14, 0.85), rgba(43, 26, 14, 0.45)); }
-.tirette-voix::-moz-range-track { height: calc(var(--u) * 0.6); border-radius: 999px; background: linear-gradient(90deg, rgba(43, 26, 14, 0.85), rgba(43, 26, 14, 0.45)); }
-.tirette-voix::-webkit-slider-thumb { -webkit-appearance: none; width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); margin-top: calc(var(--u) * -1.1); border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff3c4, #d9a53a 55%, #8a5a14); border: 1px solid #5c3a10; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
-.tirette-voix::-moz-range-thumb { width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff3c4, #d9a53a 55%, #8a5a14); border: 1px solid #5c3a10; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
-@media (prefers-reduced-motion: reduce) {
-  .papier-vocal { transition: none; }
-  .point-magique, .point-magique::before, .point-magique::after { animation: none; }
-}
+.reglage-voix-bouton path { fill: none; stroke: var(--or-son, #e3b04c); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.reglage-voix-bouton:hover, .reglage-voix-bouton.ouvert { transform: scale(1.1); }
+.reglage-voix-bouton.ouvert svg { filter: drop-shadow(0 0 6px rgba(242, 196, 90, 0.8)); }
+/* LA RÉGLETTE D'UN JOUEUR : un petit cadre doré qui glisse sous son nom (de 0 à 150 %). */
+.reglage-voix { position: absolute; z-index: 3; top: calc(100% + 0.9vw); left: 50%; box-sizing: border-box; width: clamp(190px, 17vw, 300px);
+  display: flex; align-items: center; gap: 0.9vw; padding: 0.7vw 1vw; border: 1.5px solid rgba(214, 160, 62, 0.85); border-radius: 3px;
+  background: rgba(16, 9, 4, 0.94); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+  opacity: 0; transform: translate(-50%, -8px); pointer-events: none; transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.45, 0.05, 0.25, 1); }
+.reglage-voix.ouvert { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.tirette-voix { flex: 1; }
+.valeur-voix { flex: none; min-width: 3.4em; text-align: right; font-family: 'IM Fell English', 'Almendra', serif; font-size: clamp(12px, 1.2vw, 22px); color: var(--creme-son, #efe1bd); }
 
-/* =========================================================================
-   v515 — Nico : « le papier du vocal en haut de l'écran, qui sort du haut, au milieu du tiers gauche ». Posé sur
-   l'écran du livre (vocal.js) ; il descend du haut. Ses mesures ne suivent plus le livre (--u, --s fixes).
-   ========================================================================= */
-.vocal-bord { --u: 6.2px; --s: 0.8; top: var(--marge-haute); height: auto; overflow: visible; z-index: 45;
-  left: calc(100vw / 6); width: min(250px, 30vw); transform: translateX(-50%); }
-.papier-vocal { position: relative; right: auto; bottom: auto; width: 100%; transform: translateY(-110%); transform-origin: 50% 0; }
-.papier-vocal.sortie { transform: translateY(0) rotate(-1.2deg); }
-.feuille-vocal { padding: calc(var(--u) * 2.6) calc(var(--u) * 1.8) calc(var(--u) * 1.8); }
-.feuille-vocal::after { display: none; }
-#ecran-grimoire:not(.en-partie) .vocal-bord { display: none; }
+/* LE POINT MAGIQUE (v396, v512) : petit, à gauche du nom. Rouge : pas de micro ; vert : micro ouvert, plus vif quand il
+   parle ; violet : la dictée du RP ; orange : en lecture. */
+.point-magique { --c: 214, 46, 34; --c2: 255, 150, 120; position: relative; flex: none; width: clamp(8px, 0.75vw, 13px); height: clamp(8px, 0.75vw, 13px); border-radius: 50%;
+  margin-right: -0.4vw;
+  background: radial-gradient(circle at 38% 34%, rgb(var(--c2)) 0, rgb(var(--c)) 50%, rgba(var(--c), 0.5) 75%, rgba(var(--c), 0) 100%);
+  box-shadow: 0 0 5px rgba(var(--c), 0.85), 0 0 11px rgba(var(--c), 0.45);
+  animation: point-palpite 2.6s ease-in-out infinite; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.point-magique i { display: none; }
+.point-magique.vert { --c: 46, 160, 70; --c2: 170, 255, 170; }
+.point-magique.violet { --c: 140, 60, 210; --c2: 220, 170, 255; }
+.point-magique.orange { --c: 230, 130, 20; --c2: 255, 205, 140; }
+.point-magique.orange.parle { --c: 255, 150, 30; --c2: 255, 225, 170; transform: scale(1.35); }
+.point-magique.vert.parle { --c: 40, 220, 80; --c2: 220, 255, 210; transform: scale(1.35); box-shadow: 0 0 7px rgba(var(--c), 1), 0 0 16px rgba(var(--c), 0.7); animation-duration: 0.7s; }
+.vocal-joueur.hors-jeu .point-magique { opacity: 0.55; }
+@keyframes point-palpite { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
 
-/* =========================================================================
-   v520 — Nico : « le papier du chat vocal : qu'il aille plus loin que le bord haut de l'écran, qu'on ne voie pas son
-   bord haut ; moins haut ; Rejoindre (et Quitter avec les icônes) à la verticale, à gauche des noms ».
-   ========================================================================= */
-.vocal-bord { width: min(300px, 34vw); }
-.papier-vocal { margin-top: -40px; }
-.feuille-vocal { flex-direction: row; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 0.6) calc(var(--u) * 1.6);
-  padding: calc(40px + var(--u) * 1.4) calc(var(--u) * 1.8) calc(var(--u) * 1.4); }
-.feuille-vocal .vocal-actions { order: -1; flex: none; flex-direction: column; gap: calc(var(--u) * 0.7); }
-.feuille-vocal .vocal-joueurs { flex: 1; min-width: 0; gap: calc(var(--u) * 0.2); }
-.feuille-vocal .vocal-joueur { min-height: calc(var(--u) * 3.8); }
-.feuille-vocal .bouton-vocal.rejoindre { font-size: calc(var(--u) * 3.2); padding: calc(var(--u) * 0.5) calc(var(--u) * 1.3); }
-.feuille-vocal .icone-vocal { width: calc(var(--u) * 4.8); height: calc(var(--u) * 4.8); }
-.feuille-vocal .vocal-note { flex-basis: 100%; }
+/* REJOINDRE (pas encore dans le vocal) et QUITTER (discret, au bout de la ligne) */
+.bouton-vocal { border: 1.5px solid rgba(214, 160, 62, 0.85); background: rgba(16, 9, 4, 0.35); cursor: pointer; border-radius: 999px;
+  font-family: 'IM Fell English', 'Almendra', serif; color: var(--or-son-clair, #f3d488); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: box-shadow 0.2s ease, transform 0.15s ease; }
+.bouton-vocal:hover { box-shadow: 0 0 10px rgba(242, 196, 90, 0.6); }
+.bouton-vocal:active { transform: scale(0.97); }
+.bouton-vocal.rejoindre { font-size: clamp(16px, 1.9vw, 34px); padding: 0.35em 1.1em; }
+/* Sous le filet : la note (la lecture) et « Quitter le vocal », discrets. */
+.vocal-pied { display: flex; align-items: center; gap: 1.4vw; width: min(100%, 64vw); justify-content: space-between; }
+.vocal-pied:has(.vocal-note:empty):has(.vocal-fin:empty) { display: none; }
+.vocal-fin { flex: none; margin-left: auto; }
+.bouton-vocal.partir { font-size: clamp(11px, 1vw, 18px); padding: 0.2em 0.9em; border-color: rgba(214, 160, 62, 0.4); color: rgba(239, 225, 189, 0.7); background: none; }
+.vocal-fin:empty { display: none; }
 
-/* (v527) Nico : « le bouton Rejoindre du chat audio écrit verticalement : R E J O I N D R E ». */
-.feuille-vocal .bouton-vocal.rejoindre { writing-mode: vertical-rl; text-orientation: upright; text-transform: uppercase; letter-spacing: 0;
-  line-height: 1; padding: calc(var(--u) * 1.2) calc(var(--u) * 0.7); font-size: calc(var(--u) * 2.6); border-radius: 999px; }
-/* (v531) Nico : « fais deux fois plus petit le bouton Rejoindre du chat vocal » : la moitié en hauteur et en largeur. */
-.feuille-vocal .bouton-vocal.rejoindre { padding: calc(var(--u) * 0.6) calc(var(--u) * 0.35); font-size: calc(var(--u) * 1.3); min-width: 0; min-height: 0; }
+/* LE FILET D'OR AU LAURIER */
+.vocal-ornement { display: block; width: min(100%, 64vw); height: clamp(22px, 2.9vw, 52px); overflow: visible; }
+.vocal-ornement .filet { fill: none; stroke: var(--trait-son, rgba(214, 160, 62, 0.9)); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.vocal-ornement .pointe, .vocal-ornement .feuille { fill: var(--or-son, #e3b04c); stroke: none; }
+.vocal-ornement .laurier { fill: none; stroke: var(--or-son, #e3b04c); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 
-/* (v533) Nico : « le bouton Rejoindre : remets-le en dessous, à l'horizontale, et remonte les noms tout en haut ; le bouton
-   Quitter et les icônes, laisse-les comme c'est, à gauche ». Avant d'avoir rejoint : les noms en haut, Rejoindre dessous. */
-.feuille-vocal { align-items: flex-start; padding-top: calc(40px + var(--u) * 0.6); }
-.feuille-vocal.pas-rejoint .vocal-actions { order: 2; flex-basis: 100%; flex-direction: row; justify-content: center; }
-.feuille-vocal.pas-rejoint .vocal-note { order: 3; }
-.feuille-vocal.pas-rejoint .bouton-vocal.rejoindre { writing-mode: horizontal-tb; text-orientation: mixed; text-transform: none; letter-spacing: 0.04em;
-  line-height: 1.1; font-size: calc(var(--u) * 2.6); padding: calc(var(--u) * 0.5) calc(var(--u) * 2.4); }
+.vocal-note { margin: 0; font-family: 'IM Fell English', serif; font-style: italic; font-size: clamp(12px, 1.1vw, 20px); color: rgba(239, 225, 189, 0.8); }
+.vocal-note:empty { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .point-magique { animation: none; } .reglage-voix { transition: opacity 0.2s ease; } }

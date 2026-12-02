@@ -161,7 +161,7 @@ const mesurer = () => p.evaluate(() => {
   return {
     marge, vh,
     bande: { visible: cb.display !== "none", haut: rb.top, h: rb.height, l: rb.width, fond: cb.backgroundColor, clic: cb.pointerEvents, z: cb.zIndex, clip: cb.backgroundClip },
-    nav: (() => { const el = document.querySelector("#menu-navigation-bas.nav-livre"); return el ? Math.round((innerHeight - el.getBoundingClientRect().bottom) * 10) / 10 : null; })(), /* (v520) en bas à droite : sa distance au bas */ son: haut(document.getElementById("son-postit")),
+    nav: (() => { const el = document.querySelector("#menu-navigation-bas.nav-livre"); return el ? Math.round((innerHeight - el.getBoundingClientRect().bottom) * 10) / 10 : null; })(), /* (v520) en bas à droite : sa distance au bas */ son: haut(document.getElementById("bouton-son-rond")),   /* (v535) le bouton rond du son remplace le post-it */
     camp: temoin("bouton-camp-livre"), vocal: temoin("vocal-bord"), barreCamp: temoin("barre-camp"), fermerFeuilles: temoin("fermer-feuilles-camp"),
     quitterDp: temoin("quitter-dp"), inviterDp: temoin("inviter-dp"), loupePostit: temoin("loupe-postit"), rejoindre: temoin("bouton-rejoindre-combat"),
     bandeauVoyage: temoin("bandeau-voyage"), btnVoyage: temoin("btn-voyage"), retourMonde: temoin("btn-retour-monde"),
@@ -173,7 +173,7 @@ const mesurer = () => p.evaluate(() => {
 const injecter = (marge) => p.evaluate(([css]) => { let s = document.getElementById("emul-ipad"); if (!s) { s = document.createElement("style"); s.id = "emul-ipad"; document.head.appendChild(s); } s.textContent = css; },
   [marge === null ? "" : blocIPad.replace(/env\(safe-area-inset-top, 0px\)/g, marge + "px")]);
 const attendus = (r, m) => [
-  ["le bouton rouge du livre (v520 : en bas à droite, à 15 px du bas)", r.nav, 15], ["le post-it du son", r.son, m], ["le bouton du camp dans le livre", r.camp, 14 + m],
+  ["le bouton rouge du livre (v520 : en bas à droite, à 15 px du bas)", r.nav, 15], ["le bouton rond du son", r.son, 14 + m], ["le bouton du camp dans le livre", r.camp, 14 + m],
   ["le papier du vocal", r.vocal, m], ["les boutons du camp", r.barreCamp, Math.max(14, m)], ["la croix des feuilles du camp", r.fermerFeuilles, 14 + m],
   ["« Quitter la discussion »", r.quitterDp, 2.5 * r.vh + m], ["« L'inviter en privé »", r.inviterDp, 2.5 * r.vh + m], ["le marque-page de la loupe", r.loupePostit, m],
   ["« Rejoindre le combat »", r.rejoindre, 14 + m], ["le bandeau du voyage", r.bandeauVoyage, 2 * r.vh + m], ["le bouton voyage", r.btnVoyage, 2 * r.vh + m],
@@ -190,7 +190,7 @@ await section(async () => {
   const r = await mesurer();
   verifier("pas de bande, pas de marge", !r.bande.visible && r.marge === 0, JSON.stringify(r.bande));
   const t = tous(r, 0);
-  verifier("les boutons du haut restent où ils étaient (post-it du son à 0…)", t.ok && r.son === 0, t.detail);
+  verifier("les boutons du haut restent où ils étaient (bouton du son à 14…)", t.ok && r.son === 14, t.detail);
 });
 
 titre("3. IPAD, ANCIENNE ICÔNE (barre d'état transparente de 32 px) : la bande couvre le flou, les boutons dessous");
@@ -201,7 +201,7 @@ await section(async () => {
     r.bande.visible && r.bande.haut === 0 && r.bande.h === 64 && r.bande.l === 1366 && r.bande.fond === "rgb(0, 0, 0)" && r.bande.clic === "none" && r.bande.z === "2147483647" && !/text/.test(r.bande.clip), JSON.stringify(r.bande));
   verifier("le flou mesuré sur la capture de Nico (59 points) est sous la bande", r.bande.h >= 59);
   const t = tous(r, 64);
-  verifier("chaque bouton du haut descend sous la bande (post-it du son à 64 px…)", t.ok, t.detail);
+  verifier("chaque bouton du haut descend sous la bande (bouton du son à 78 px…)", t.ok, t.detail);
   const coin = await p.evaluate(() => { const e = document.elementFromPoint(1331, 35); return e ? (e.closest(".bande-haut-ipad") ? "bande" : e.closest("#menu-navigation-bas") ? "menu" : e.tagName) : null; });
   const clic = await p.evaluate(() => { const r = document.querySelector("#menu-navigation-bas.nav-livre").getBoundingClientRect(); let e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const ok = !!(e && e.closest("#menu-navigation-bas")); const ch = []; while (e && ch.length < 5) { ch.push(e.tagName + "#" + e.id + "." + (typeof e.className === "string" ? e.className : "")); e = e.parentElement; } return { ok, ch: ch.join(" < "), r: [r.left, r.top] }; });
   verifier("le menu du livre se touche ; la bande ne vole aucun toucher", clic.ok && coin !== "bande", coin + " | " + JSON.stringify(clic));
@@ -214,7 +214,7 @@ await section(async () => {
   const r = await mesurer();
   verifier("la bande : 12 px (plus de 10 px : iPadOS ne floute plus le haut de la page)", r.bande.visible && r.bande.h === 12 && r.marge === 12, JSON.stringify(r.bande));
   const t = tous(r, 12);
-  verifier("les boutons du haut ne descendent que de 12 px (post-it du son à 12 px)", t.ok && r.son === 12, t.detail);
+  verifier("les boutons du haut ne descendent que de 12 px (bouton du son à 26 px)", t.ok && r.son === 26, t.detail);
 });
 
 titre("5. LE MENU DEV DU COMBAT, LE BANDEAU DU QUOTA, LES POST-ITS AU-DESSUS DU LIVRE");
