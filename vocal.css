@@ -150,3 +150,5 @@ button.nom-vocal { border: 0; background: none; padding: 0; margin: 0; text-alig
 /* (v527) Nico : « le bouton Rejoindre du chat audio écrit verticalement : R E J O I N D R E ». */
 .feuille-vocal .bouton-vocal.rejoindre { writing-mode: vertical-rl; text-orientation: upright; text-transform: uppercase; letter-spacing: 0;
   line-height: 1; padding: calc(var(--u) * 1.2) calc(var(--u) * 0.7); font-size: calc(var(--u) * 2.6); border-radius: 999px; }
+/* (v531) Nico : « fais deux fois plus petit le bouton Rejoindre du chat vocal » : la moitié en hauteur et en largeur. */
+.feuille-vocal .bouton-vocal.rejoindre { padding: calc(var(--u) * 0.6) calc(var(--u) * 0.35); font-size: calc(var(--u) * 1.3); min-width: 0; min-height: 0; }

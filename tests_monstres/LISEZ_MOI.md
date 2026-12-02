@@ -13069,3 +13069,8 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le bouton DEV du camp** (`refaireAvatarsCamp`, `camp_scene.js`) : « Refaire les avatars du camp » efface et refait les deux images de chaque membre, l'un après l'autre (la file dit « x sur n »).
 - **Les compagnons des places** : le Narrateur (`expedition.js`, `contexteExpeditionMJ`) reçoit leur fiche (joué par qui, métier, peuple, classe et niveau, allure, façon de parler, caractère tiré de leurs fils invisibles : traits, objectif, faille — `social.js`, `caractereConnu`, lu d'avance par la veille de l'expédition) et la consigne de les faire parler ou agir à chaque réponse, de les faire répondre quand on leur parle, sans contredire ce que leur joueur écrit pour eux. Le joueur qui les a placés écrit pour eux dans le récit (`grimoire_recit.js`, `mesHeros`, même « au repos ») ; leurs actions passent chez l'arbitre des jets et dans la liste des héros du groupe (`ia_master.js`, `estPnjDePlace`).
 - corrections_v530 le vérifie ; corrections_v480 et v517 (l'image d'essai « hébergée » est maintenant détourée) et v517, v521 (le bouton refait tout le camp) adaptés. corrections_v505 : 2 échecs déjà présents (section 5 caduque depuis v524).
+
+## v531 — Le bouton « Rejoindre » du vocal, deux fois plus petit
+
+- Nico : « fais deux fois plus petit le bouton Rejoindre du chat vocal ». `vocal.css` : toujours à la verticale, la police passe de 2,6 à 1,3 unité et les marges de moitié (170 × 30 px → 91 × 16 px sur l'écran du banc).
+- corrections_v531 le vérifie ; corrections_v511, v520 et v527 passent.
