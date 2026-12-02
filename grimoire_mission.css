@@ -47,14 +47,6 @@
 .notes-mission::placeholder { color: rgba(60, 38, 18, 0.5); font-style: italic; }
 .notes-mission:disabled { opacity: 0.8; }
 
-/* v444 — LA FICHE : les missions réussies du héros, à la belle écriture. */
-/* (v448) Sous l'encart Blessures, sur la page de droite, centré, à l'encre noire. */
-.missions-reussies-fiche { align-self: center; text-align: center; margin-top: calc(var(--u) * 2); color: #1b1009; font-size: calc(var(--u) * 3.4); line-height: 1.25; }
-.missions-reussies-fiche, .missions-reussies-fiche * { font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive !important; }
-.titre-missions-reussies { font-size: 1.1em; }
-.missions-reussies-fiche ul { list-style: none; margin: 0.15em 0 0; padding: 0; }
-.missions-reussies-fiche li::before { content: "– "; }
-.aucune-mission-reussie { margin: 0.1em 0 0; font-style: italic; color: #4a3018; }
 /* (v457) LA MISSION ACCOMPLIE : à la place du vote d'abandon, son sceau de cire « Quête accomplie » ;
    les notes se relisent sans s'écrire. */
 .page-mission-infos { position: relative; }

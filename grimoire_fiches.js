@@ -470,19 +470,7 @@ function htmlAvatar(h) {
         <div class="nom-heros-fiche" id="fiche-nom-heros">${echapper(nomHeros(h))}</div>
       </div>`;
 }
-// (v448) « Mets les missions réussies en dessous de l'encart Blessures, à droite, centrées, en noir. »
-// (v444) Nico : « dans la fiche de personnage, sur la page de l'avatar, en bas à gauche en petit :
-// Missions réussies : 2 Rang B, 1 Rang C — en belle écriture et en rapport avec leurs vraies
-// stats » (les missions terminées réussies où le héros était, missions_guilde.js).
-// (v452) Plus de rangs : « – 3 normales – 1 difficile ».
-const missionsDe = (h) => (window.MISSIONS_GUILDE && typeof window.MISSIONS_GUILDE.missionsReussies === "function") ? window.MISSIONS_GUILDE.missionsReussies(h.idPersonnage) : { normale: 0, difficile: 0 };
-function htmlMissionsReussies(h) {
-    const n = missionsDe(h);
-    const lignes = [["normale", "normale", "normales"], ["difficile", "difficile", "difficiles"]].filter(([k]) => n[k] > 0)
-        .map(([k, un, plusieurs]) => `<li>${n[k]} ${n[k] > 1 ? plusieurs : un}</li>`).join("");
-    return `<div class="missions-reussies-fiche"><div class="titre-missions-reussies">Missions réussies :</div>
-        ${lignes ? `<ul>${lignes}</ul>` : `<p class="aucune-mission-reussie">aucune pour l'instant</p>`}</div>`;
-}
+// (v520) Nico : « dans la fiche de personnage, enlève Missions réussies » (v444, v448, v452).
 
 // Le texte d'un appui long : une petite note à l'encre.
 const aide = (titre, texte) => `data-aide="${echapper(JSON.stringify({ t: titre, x: texte }))}"`;
@@ -677,7 +665,6 @@ function htmlFicheDroite(h) {
         </div>
         ${htmlBlessures(h)}
         ${htmlLiensChers(h)}
-        ${htmlMissionsReussies(h)}
       </div>`;
 }
 // (v497) LES LIENS CHERS : ses amitiés profondes et ses amours (liens_forts.js), réciproques ou non ; sur la fiche du
@@ -1423,7 +1410,7 @@ function brancherFicheAncienne() {
 function signatureFiche(h) {
     if (!h) return "";
     return JSON.stringify([h, caracsDe(h.idPersonnage), (window.CACHE_COMPETENCES_GLOBAL || {})[h.idPersonnage] || null,
-        deckDe(h), carteOuverte, modeDev(), typeof window.talentsDuPerso === "function" ? window.talentsDuPerso(h) : null, (window.JETS_DEMANDES || []).length, !!joueurs, !!(window.RACES_MONDE || []).length, missionsDe(h),
+        deckDe(h), carteOuverte, modeDev(), typeof window.talentsDuPerso === "function" ? window.talentsDuPerso(h) : null, (window.JETS_DEMANDES || []).length, !!joueurs, !!(window.RACES_MONDE || []).length,
         window.LIENS_FORTS ? window.LIENS_FORTS.deLui(h.idPersonnage).map(x => [x.id, x.sien && x.sien.fort, x.envers && x.envers.fort]) : null]);
 }
 function majPlus(force) {
@@ -1688,8 +1675,6 @@ function veiller() {
     setTimeout(veiller, 900);
 }
 setTimeout(veiller, 300);
-// (v444) Une mission qui s'achève : les missions réussies des fiches se relisent.
-window.addEventListener("missions-terminees", () => { try { majPlus(true); } catch (e) {} });
 
 window.GRIMOIRE_FICHES = { typesDeCompetence, aquarelleBanniere, corpsDeCarte,   // (v508) le combat dessine ses bannières et son post-it comme la fiche
     agir,

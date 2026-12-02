@@ -21,7 +21,7 @@
   color: #7a0d0d; background: transparent; border: 1px solid #a01212; }
 .dev-onglet.choisi { color: #fff; background: #a01212; border-color: #6d0808; }
 #dev-onglet-ancien[hidden], #dev-onglet-nouveau[hidden] { display: none; }
-/* Les petits boutons sont en haut (v300) : la popup s'ouvre vers le bas. */
-#menu-navigation-bas.nav-livre .popup-regions-dev { bottom: auto; top: calc(100% + 12px);
-  /* (v311) ouverte vers le bas, depuis le haut de l'écran : elle s'arrête avant le bas, et défile */
+/* (v520) Les petits boutons sont en bas à droite : la popup s'ouvre vers le haut (style.css), sans passer sous la bande du haut. */
+#menu-navigation-bas.nav-livre .popup-regions-dev {
+  /* (v311) elle s'arrête avant le bord de l'écran, et défile */
   max-height: calc(var(--app-h, 100vh) - 120px - var(--marge-haute)); }

@@ -472,11 +472,12 @@ await section(async () => {
   verifier("…la page redit « Aucune tâche en cours »", await attendreQue(async () => /Aucune tâche en cours/.test(await gauche()), 3000));
 });
 
-titre("7. LA FICHE : « MISSIONS RÉUSSIES », EN BAS À GAUCHE, SES VRAIS CHIFFRES");
+titre("7. LES MISSIONS RÉUSSIES : LEURS VRAIS CHIFFRES ; (v520) PLUS AFFICHÉES SUR LA FICHE");
 await section(async () => {
   await G(() => window.GRIMOIRE_FICHES.ouvrir("H1")); await attendreQue(() => G(() => window.GRIMOIRE_FICHES.herosAffiche() === "H1"), 6000); await pose();
-  const avant = await texte("#grimoire-fiches-fiche-d .missions-reussies-fiche");
-  verifier("pas encore de mission réussie (l'abandonnée ne compte pas) : « aucune pour l'instant »", /Missions réussies :/.test(avant) && /aucune pour l'instant/.test(avant), avant);
+  // (v520) Nico : « dans la fiche de personnage, enlève Missions réussies » : le compte reste (missions_guilde.js), la fiche ne l'affiche plus.
+  const avant = await G(() => ({ bloc: !!document.querySelector(".missions-reussies-fiche"), n: window.MISSIONS_GUILDE.missionsReussies("H1") }));
+  verifier("pas encore de mission réussie (l'abandonnée ne compte pas) ; (v520) rien sur la fiche", !avant.bloc && avant.n.normale === 0 && avant.n.difficile === 0, JSON.stringify(avant));
   const m1 = await accepter(1);
   // (v451) Le rythme des missions : une étape par tour au plus, après son nombre de tours minimum ; on joue
   // les tours jusqu'à la réussite (le Narrateur la dit à chaque tour).
@@ -490,16 +491,12 @@ await section(async () => {
     window.__docs["Systeme_Parties/P1/Missions_Terminees/ANCIENNE_THORIN"] = { Statut: "reussie", Heros: ["H1"], Mission: { Rang: "A" } }; window.MISSIONS_GUILDE.relireTerminees(); });
   const d1 = await G((id) => window.MISSIONS_GUILDE.difficulteDe(window.__docs["Systeme_Parties/P1/Missions_Terminees/" + id].Mission), m1.Id);
   const attendu = d1 === "difficile" ? "Missions réussies : 2 difficiles" : "Missions réussies : 1 normale 1 difficile";
-  const sansBlanc = (t) => String(t || "").replace(/\s+/g, "");
-  await attendreQue(async () => sansBlanc(await texte("#grimoire-fiches-fiche-d .missions-reussies-fiche")) === sansBlanc(attendu), 5000);
-  const r = await G(() => { const el = document.querySelector("#grimoire-fiches-fiche-d .missions-reussies-fiche"), pg = document.getElementById("grimoire-fiches-fiche-d");
-    const bl = [...pg.querySelectorAll(".titre-encart")].find(t => /Blessures/.test(t.textContent)).closest(".encart-fiche") || null;
-    const a = el.getBoundingClientRect(), b = pg.getBoundingClientRect(), c = bl ? bl.getBoundingClientRect() : null;
-    return { texte: el.textContent.replace(/\s+/g, " ").trim(), sousBlessures: !!c && a.top >= c.bottom - 1, centre: Math.abs((a.left + a.width / 2) - (b.left + b.width / 2)) / b.width,
-             couleur: getComputedStyle(el).color, police: getComputedStyle(el).fontFamily, avatar: !!document.querySelector("#grimoire-fiches-fiche-g .missions-reussies-fiche") }; });
-  verifier(`(v452) une mission réussie (${d1}) et une d'avant (Rang A) : « ${attendu} »`, sansBlanc(r.texte) === sansBlanc(attendu) && !/Rang/.test(r.texte), r.texte);
-  verifier("…celle d'un autre héros ne compte pas pour lui", !/3/.test(r.texte), r.texte);
-  verifier("(v448) sur la page de droite, sous l'encart Blessures, centré, à l'encre noire (plus sur l'avatar)", r.sousBlessures && r.centre < 0.06 && r.couleur === "rgb(27, 16, 9)" && !r.avatar && /Berkshire|Shadows|var|Almendra/.test(r.police), JSON.stringify(r));
+  const bon = (x) => d1 === "difficile" ? x.difficile === 2 && x.normale === 0 : x.normale === 1 && x.difficile === 1;
+  await attendreQue(async () => bon(await G(() => window.MISSIONS_GUILDE.missionsReussies("H1"))), 5000);
+  const n = await G(() => window.MISSIONS_GUILDE.missionsReussies("H1"));
+  verifier(`(v452) une mission réussie (${d1}) et une d'avant (Rang A) : « ${attendu} » (celle d'un autre héros ne compte pas)`,
+    bon(n), JSON.stringify(n));
+  verifier("(v520) la fiche n'affiche plus les missions réussies", !(await G(() => !!document.querySelector(".missions-reussies-fiche"))));
   await cap("v444-fiche");
 });
 

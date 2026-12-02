@@ -2,10 +2,11 @@
    v515 — LE POST-IT DU SON (son_postit.js). Un petit post-it à l'encre (un haut-parleur) qui dépasse du haut de
    l'écran, à côté de celui du vocal ; touché, le post-it des réglages du son descend sous lui.
    ========================================================================= */
-.son-postit { position: absolute; top: var(--marge-haute); left: calc(100vw / 6 + min(125px, 15vw) + 14px); z-index: 46; pointer-events: none;
+.son-postit { position: absolute; top: var(--marge-haute); left: calc(100vw / 6 + min(150px, 17vw) + 14px); z-index: 46; pointer-events: none;
   display: flex; flex-direction: column; align-items: flex-start; }
 #ecran-grimoire:not(.visible) .son-postit { display: none; }
-.languette-son { pointer-events: auto; width: 52px; height: 58px; padding: 14px 8px 6px; border: 0; cursor: pointer; transform: rotate(3deg);
+/* (v520) Nico : « réduis un peu le petit bout de papier avec l'icône haut-parleur ». */
+.languette-son { pointer-events: auto; width: 44px; height: 48px; padding: 11px 7px 5px; border: 0; cursor: pointer; transform: rotate(3deg);
   background: url('images/grimoire/page.webp?v=1') 70% 30% / 900% auto, #e2cd9c;
   clip-path: polygon(0 0, 100% 0, 98% 30%, 100% 62%, 97% 96%, 70% 100%, 38% 97%, 6% 100%, 2% 70%, 0 34%);
   box-shadow: inset 0 0 10px rgba(92, 52, 16, 0.6); filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));

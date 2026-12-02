@@ -209,12 +209,14 @@
     // (v515) Nico : « enlève Journal d'un aventurier, le cadre dessiné et les séparations ; les boutons dans la police
     // de l'ancien sommaire, sans soulignage ni numéro, sans cadre, sur une aquarelle. Une partie chargée : plus de
     // Charger ni de Nouvelle partie ; Paramètres, Compte, Quitter recentrés, le nom de la partie au-dessus. »
+    // (v520) Nico : « le nom du groupe plus haut, détaché du reste et souligné, avec un petit dessin de séparation dessous ».
+    const FLEURON_ACCUEIL = `<svg class="fleuron fleuron-accueil" viewBox="0 0 200 24" aria-hidden="true"><path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/><circle cx="100" cy="12" r="2.2"/></svg>`;
     const TEINTE_ACCUEIL = { nouvelle: "groupe", charger: "carte", parametres: "camp", compte: "recit", quitter: "combats" };
     const entreeAccueil = (action, texte) => `<button type="button" class="entree-accueil" id="grimoire-btn-${action}" data-action="${action}">${lavisIndex(TEINTE_ACCUEIL[action])}<span>${texte}</span></button>`;
     function pageJournal() {
         const nom = enPartie ? nomDeLaPartie() : "";
         return `${fondSommaire("droite")}<div class="contenu-page page-journal${enPartie ? " en-partie" : ""}">
-            ${enPartie ? `<div class="nom-partie-accueil" id="grimoire-nom-partie">${echapper(nom)}</div>` : ""}
+            ${enPartie ? `<div class="entete-partie-accueil"><div class="nom-partie-accueil" id="grimoire-nom-partie">${echapper(nom)}</div>${FLEURON_ACCUEIL}</div>` : ""}
             <div class="journal-entrees">
               ${enPartie ? "" : entreeAccueil("nouvelle", "Nouvelle partie") + entreeAccueil("charger", "Charger partie")}
               ${entreeAccueil("parametres", "Paramètres")}

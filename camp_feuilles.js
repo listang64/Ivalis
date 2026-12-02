@@ -23,8 +23,10 @@ let etat = null;    // { quoi, el }
 
 export const ouvertes = () => !!etat;
 
+// (v520) Nico : « sur un écran large 4K, les feuilles un peu plus grosses ». Plafond de 640 px jusqu'à un écran de
+// 1280 px de haut ; au-delà, la moitié de la hauteur (1080 px sur un 4K à 100 %). iPad et PC 1080p : inchangés.
 function largeurFeuille() {
-    const l = Math.min(window.innerWidth * 0.46, window.innerHeight * 0.86 * 0.76, 640);
+    const l = Math.min(window.innerWidth * 0.46, window.innerHeight * 0.86 * 0.76, Math.max(640, window.innerHeight * 0.5));
     return Math.max(280, Math.round(l));
 }
 export function ouvrir(quoi) {

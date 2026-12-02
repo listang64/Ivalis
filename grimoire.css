@@ -34,8 +34,8 @@
    (grimoire_regions.js, .livre-carte), ses fenêtres (le vote, la nuit, la halte,
    le jour qui passe) par-dessus le livre, comme les autres anciennes fenêtres. */
 
-/* LES PETITS BOUTONS EN HAUT À DROITE (v300). */
-#menu-navigation-bas.nav-livre { top: calc(15px + var(--marge-haute)); bottom: auto; }
+/* LES PETITS BOUTONS (v300) : en haut à droite ; (v520) Nico : « déplace le bouton DEV rouge en bas à droite de l'écran ». */
+#menu-navigation-bas.nav-livre { top: auto; bottom: calc(15px + env(safe-area-inset-bottom, 0px)); }
 #menu-navigation-bas.nav-livre #bulle-volume { bottom: auto; top: 140%; }
 
 .grimoire-scene {
@@ -479,6 +479,11 @@ body > #conteneur-parametres { z-index: 95; }
 .entree-accueil:hover, .entree-accueil:focus-visible { transform: scale(1.05); outline: none; }
 .entree-accueil:active { transform: scale(0.97); }
 .nom-partie-accueil { font-size: calc(var(--u) * 8.4 * var(--echelle-titres, 1)) !important; color: #6b3e1c; text-align: center; line-height: 1.15; }
+/* (v520) Une partie chargée : le nom du groupe en haut de la page, détaché des boutons, souligné, un fleuron dessous. */
+.page-journal.en-partie { padding-top: calc(var(--u) * 8); }
+.entete-partie-accueil { position: absolute; left: 0; right: 0; top: calc(var(--u) * 9); display: flex; flex-direction: column; align-items: center; }
+.entete-partie-accueil .nom-partie-accueil { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.18em; padding: 0 calc(var(--u) * 4); }
+.fleuron-accueil { width: calc(var(--u) * 34); margin: calc(var(--u) * 2.4) 0 0; }
 
 /* v515 — QUITTER : un grand texte blanc, en gras, au milieu du livre ; un toucher ailleurs l'efface en fondu. */
 .texte-quitter { position: absolute; left: calc(1008px * var(--s, 1)); top: calc(554px * var(--s, 1)); transform: translate(-50%, -50%) scale(0.96);
