@@ -152,7 +152,10 @@ function glisserLivre(versLeBas) {
 // (v491) Nico : « l'écran derrière le livre devient noir en fondu, ensuite apparaît le camp, PUIS le livre se baisse.
 // Et pareil dans l'autre sens. » Le livre passe devant le camp (vers-le-camp + camp-dessous) le temps de glisser ;
 // les avatars se chargent pendant le noir.
-const FONDU = 600, GLISSE = 750, ATTENTE_IMAGES_MAX = 3000;
+// (v521) Nico : « en ouvrant le camp la première fois, les couches et les avatars se sont chargés devant mes yeux ». Toutes
+// ces images passent déjà compressées (q_auto,f_auto) ; elles se chargent maintenant en fond dès la partie chargée
+// (prechargerEnFond), et le noir attend jusqu'à 8 s qu'elles soient prêtes au lieu de 3.
+const FONDU = 600, GLISSE = 750, ATTENTE_IMAGES_MAX = 8000;
 export async function ouvrir() {
     if (ouvert || enTransition) return false;
     if (!camp()) { noterLivre("Le camp n'existe pas encore."); return false; }
@@ -213,6 +216,21 @@ export function precharger() {
         i.onerror = () => r();
         i.src = u;
     })));
+}
+// (v521) En fond, une fois par partie, quelques secondes après son chargement : les couches, les boutons et toutes les
+// images des avatars du camp entrent dans le cache du navigateur avant la première ouverture.
+let prechargeDe = "";
+export async function prechargerEnFond() {
+    const partie = window.ID_PARTIE_COURANTE || "";
+    if (!partie || prechargeDe === partie || ouvert || enTransition || !camp()) return false;
+    prechargeDe = partie;
+    try { await preparerPersonnages(); } catch (e) {}
+    if (ouvert || enTransition) return true;
+    const images = Object.values(personnages).flatMap(p => p.images || []).concat(Object.values(placement).map(p => p && p.image).filter(Boolean));
+    await Promise.all([...new Set([...COUCHES, ...BOUTONS.map(b => b[2]), ...images])].map(u => new Promise(r => {
+        const i = new Image(); i.crossOrigin = "anonymous"; i.onload = i.onerror = () => r(); i.src = u;
+    })));
+    return true;
 }
 function noterLivre(texte) {
     const n = $("grimoire-note-index");
@@ -409,7 +427,7 @@ function majOutils() {
           <select data-outil-type>${Object.keys(TYPES_ENCART).map(t => `<option value="${t}"${(e.type || "perso") === t ? " selected" : ""}>${TYPES_ENCART[t]}</option>`).join("")}</select>
           <button type="button" data-outil="supprimer">Supprimer</button>` : ""}
         <button type="button" data-outil="copier">Copier le code</button>
-        <button type="button" data-outil="avatars" title="Effacer les images des avatars du camp et en refaire deux pour chacun, dans le nouveau style">Refaire les avatars</button>
+        <button type="button" data-outil="avatars" title="(v521) Effacer les deux avatars de Thémès et les refaire (les essais d'images se font sur lui)">Refaire les avatars de Thémès</button>
         <button type="button" data-outil="fermer">Fermer</button>`;
     const sel = z.querySelector("[data-outil-type]");
     if (sel) sel.onchange = () => { if (encarts[selection]) { encarts[selection].type = sel.value; enregistrer(); dessinerEncarts(); } };
@@ -427,14 +445,15 @@ async function outil(quoi) {
     if (quoi === "descendre" && e) e.couche = Math.min(N, (Number(e.couche) || 1) + 1);
     if (quoi === "supprimer" && e) { delete encarts[selection]; selection = null; }
     if (quoi === "copier") return copierLeCode();
-    // (v517) Les avatars du camp refaits dans le nouveau style, l'un après l'autre (camp_avatars.js, une file d'attente).
+    // (v517) Les avatars du camp refaits dans le nouveau style, l'un après l'autre (camp_avatars.js, une file d'attente) ;
+    // (v521) ceux de Thémès seulement.
     if (quoi === "avatars") {
         if (!window.CAMP_AVATARS || !window.CAMP_AVATARS.refaireAvatarsCamp) return noter("Les avatars du camp ne sont pas prêts.");
         const enCours = window.CAMP_AVATARS.fileAvatars && window.CAMP_AVATARS.fileAvatars();
         if (enCours) return noter(`Avatars en cours : ${enCours.faits + enCours.echecs} sur ${enCours.total}.`);
         return window.CAMP_AVATARS.refaireAvatarsCamp({ suivre: (f) => {
             if (!f) return;
-            noter(f.fini ? `Avatars refaits : ${f.faits} sur ${f.total}${f.echecs ? ` (${f.echecs} en échec)` : ""}.` : `Avatars en file d'attente : ${f.faits + f.echecs} faits sur ${f.total}…`);
+            noter(f.fini ? (f.faits ? "Les avatars de Thémès sont refaits." : "Les avatars de Thémès n'ont pas pu être refaits.") : "Les avatars de Thémès se dessinent…");
             if (f.fini) { placement = {}; preparerPersonnages(); }
         } });
     }
@@ -523,4 +542,4 @@ setInterval(() => {
 }, 1500);
 
 window.CAMP_SCENE = { ouvrir, fermer, ouvert: () => ouvert, preparerPersonnages, codeDesEncarts, encarts: () => encarts, placement: () => placement,
-                      entrerEdition, quitterEdition, COUCHES, IMAGE_REFERENCE_ENCART, TYPES_ENCART, lireEncarts, toucherPerso, precharger, urlCamp };
+                      entrerEdition, quitterEdition, COUCHES, IMAGE_REFERENCE_ENCART, TYPES_ENCART, lireEncarts, toucherPerso, precharger, prechargerEnFond, urlCamp };

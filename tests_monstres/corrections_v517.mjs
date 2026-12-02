@@ -144,11 +144,11 @@ await section(async () => {
     window.jouerSonClic = () => {}; window.alert = () => {}; window.confirm = () => true;
     localStorage.setItem("ID_JOUEUR_COURANT", "J1"); localStorage.setItem("ivalis_DEV_MODE", "on");
     window.__docs = window.__docs || {}; window.ID_PARTIE_COURANTE = "P1";
-    const camp = { Position: { Region: 7, x: 0.5, y: 0.5 }, Membres: { PNJ_ARA: { Type: "pnj", Nom: "Ara" }, PNJ_BEK: { Type: "pnj", Nom: "Bek" }, PNJ_ZOE: { Type: "pnj", Nom: "Zoe" } } };
+    const camp = { Position: { Region: 7, x: 0.5, y: 0.5 }, Membres: { PNJ_THEMES_P1: { Type: "pnj", Nom: "Thémès" }, PNJ_BEK: { Type: "pnj", Nom: "Bek" }, PNJ_ZOE: { Type: "pnj", Nom: "Zoe" } } };   // (v521) le bouton DEV ne refait plus que Thémès
     window.__docs["Systeme_Parties/P1"] = { Camp: camp };
     window.PARTIE_DATA = window.__docs["Systeme_Parties/P1"]; window.appliquerCampDeLaPartie(window.PARTIE_DATA);
     window.PERSOS_JOUEURS_PARTIE = [];
-    ["ARA", "BEK", "ZOE"].forEach(n => { window.__docs["Monde_PNJ/PNJ_" + n] = { Nom_PNJ: n, Statut: "Vivant", URL_Cloudinary: `https://img/${n}.png`, Images_Camp: [{ url: `https://img/vieux_${n}.png`, pose: "x" }, { url: `https://img/vieux2_${n}.png`, pose: "y" }] }; });
+    ["THEMES_P1", "BEK", "ZOE"].forEach(n => { window.__docs["Monde_PNJ/PNJ_" + n] = { Nom_PNJ: n === "THEMES_P1" ? "Thémès" : n, Statut: "Vivant", URL_Cloudinary: `https://img/${n}.png`, Images_Camp: [{ url: `https://img/vieux_${n}.png`, pose: "x" }, { url: `https://img/vieux2_${n}.png`, pose: "y" }] }; });
     window.__prompts = []; window.__oubliees = [];
     window.peutIllustrerLesObjets = () => true;
     window.imageVersBlobPng = async () => new Blob(["x"], { type: "image/png" });
@@ -160,13 +160,16 @@ await section(async () => {
     window.__suivi = [];
     await window.CAMP_AVATARS.refaireAvatarsCamp({ sansConfirmer: true, suivre: (f) => window.__suivi.push(f) });
     for (let k = 0; k < 200 && !(window.__suivi.slice(-1)[0] || {}).fini; k++) await new Promise(r => setTimeout(r, 100));
-    return { suivi: window.__suivi, docs: ["ARA", "BEK", "ZOE"].map(n => window.__docs["Monde_PNJ/PNJ_" + n].Images_Camp), prompts: window.__prompts, oubliees: window.__oubliees.length };
+    return { suivi: window.__suivi, docs: ["THEMES_P1", "BEK", "ZOE"].map(n => window.__docs["Monde_PNJ/PNJ_" + n].Images_Camp), prompts: window.__prompts, oubliees: window.__oubliees.length };
   });
   const fin = r.suivi.slice(-1)[0] || {};
-  verifier("le bouton DEV : les anciennes images effacées, puis une file d'attente (un membre après l'autre) jusqu'au bout",
-    r.oubliees === 6 && fin.fini && fin.total === 3 && fin.faits === 3 && r.suivi.length >= 4, JSON.stringify(r.suivi));
-  verifier("…deux nouvelles images chacun, deux poses et deux orientations différentes", r.docs.every(d => d.length === 2 && d[0].pose !== d[1].pose && d[0].orientation && d[0].orientation !== d[1].orientation && /neuf_/.test(d[0].url)), JSON.stringify(r.docs[0]));
-  verifier("…dans le nouveau style (6 dessins)", r.prompts.length === 6 && r.prompts.every(x => /#1B1712/.test(x)));
+  // (v521) Le bouton ne refait plus que les deux avatars de Thémès (corrections_v521) ; les autres membres gardent les leurs.
+  verifier("le bouton DEV : (v521) les deux anciennes images de Thémès effacées, puis la file jusqu'au bout",
+    r.oubliees === 2 && fin.fini && fin.total === 1 && fin.faits === 1 && r.suivi.length >= 2, JSON.stringify(r.suivi));
+  const d = r.docs[0];
+  verifier("…deux nouvelles images, deux poses et deux orientations différentes ; les autres inchangées", d.length === 2 && d[0].pose !== d[1].pose && d[0].orientation && d[0].orientation !== d[1].orientation && /neuf_/.test(d[0].url)
+    && r.docs.slice(1).every(x => x.every(i => /vieux/.test(i.url))), JSON.stringify(r.docs));
+  verifier("…dans le nouveau style (2 dessins)", r.prompts.length === 2 && r.prompts.every(x => /#1B1712/.test(x)));
   await p.evaluate(() => { document.querySelectorAll('body > div[id^="ecran-"]').forEach(e => { if (e.id !== "ecran-grimoire") e.style.display = "none"; }); window.afficherGrimoire(); });
   await p.waitForTimeout(1200); await p.evaluate(() => window.ouvrirGrimoire()); await p.waitForTimeout(1200);
   await p.evaluate(() => window.CAMP_SCENE.ouvrir()); await p.waitForTimeout(2600);

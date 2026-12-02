@@ -36,6 +36,12 @@ const peutDessiner = () => typeof window.peutIllustrerLesObjets === "function" &
 // (v506) `trait` : ce que son espèce impose (lore_ivalis.js, traitsImposesRace), prioritaire même sur l'image de référence.
 // (v517) Nico : « change le style de l'image (on donne toujours les personnages de référence, mais dans ce style) » : la
 // gravure à l'encre sur parchemin (style_gravure.js) ; et « un algo pour varier l'orientation » (camp_pur.js).
+export const INTEGRATION_DECOR_CAMP = [
+    "INTÉGRATION AU DÉCOR DU CAMP (PRIORITAIRE SUR LE DÉTAIL DU STYLE CI-DESSUS) : le personnage sera posé dans un grand décor gravé à hachures grossières ; il doit avoir EXACTEMENT LE MÊME TRAIT que ce décor.",
+    "— TRAIT : contours à l'encre épais et appuyés ; ombres et volumes faits UNIQUEMENT de hachures parallèles ou croisées LARGES, ESPACÉES ET BIEN VISIBLES (des traits grossiers, comme une gravure sur bois rapide). Pas d'ombrage fin, pas de dégradé, pas de pointillé minuscule, pas de modelé délicat ni de micro-détails : un dessin SIMPLIFIÉ, moins détaillé qu'une illustration fine.",
+    "— DENSITÉ D'ENCRE : aussi foncé et contrasté que le décor : des noirs francs dans les ombres, beaucoup d'encre ; jamais pâle, délavé ou grisé. Les parties claires (peau, tissus clairs, cheveux clairs) prennent le beige chaud du parchemin (#E8C994, #D9B47E), jamais du blanc ni du gris clair.",
+    "— STRICTEMENT MONOCHROME : seulement l'encre brun-noir (#1B1712, #342A20, #65513A) et les beiges du parchemin (#E8C994, #F2D9AE, #D9B47E, #C79B65). AUCUNE AUTRE COULEUR, pas même pour les tissus, les voiles, les cheveux, les yeux, les bijoux, la magie ou la peau : ni rose, ni violet, ni bleu, ni vert, ni rouge, ni or. Même si l'image de référence est en couleur, tout est traduit en hachures d'encre sur parchemin."
+].join("\n");
 export function promptImageCamp(nom, pose, avecReference, description, trait, orientation) {
     return [
         avecReference
@@ -46,6 +52,10 @@ export function promptImageCamp(nom, pose, avecReference, description, trait, or
         `VUE ET APPUIS : le personnage est vu à hauteur d'homme, ${orientation || "de face"} ; SES DEUX PIEDS SONT À LA MÊME HAUTEUR, posés sur la même ligne horizontale (le même sol plat), jamais l'un plus haut que l'autre ni en contre-plongée.`,
         "Contexte de l'univers : Antique Fantastique (Antiquité magique, mythologie méditerranéenne).",
         typeof window.styleGravure === "function" ? window.styleGravure({ personnages: true, support: false }) : "",
+        // (v521) Nico : « les avatars ne s'intègrent pas bien dans l'image du camp, ils font collés : trop détaillés dans
+        // leurs ombres, là où le camp a des hachures plus grossières et visibles ; ils sont plus pâles que le fond ; et un
+        // avatar a eu de la couleur : surtout aucune couleur autre que celles du fond de page du camp ».
+        INTEGRATION_DECOR_CAMP,
         "🛑 RÈGLE TECHNIQUE DÉFINITIVE (PRIORITAIRE) : le personnage DOIT ÊTRE PLACÉ SUR UN FOND TOTALEMENT MAGENTA FLUO UNI (#FF00FF). Aucun décor, aucun sol, aucune ombre portée, aucun dégradé. Les objets de sa pose (une bûche, un seau, une chope…) restent tenus ou posés contre lui. Le fond magenta n'éclaire rien : aucun reflet rose ou violacé sur le personnage. Aucun texte."
     ].filter(Boolean).join("\n");
 }
@@ -156,7 +166,8 @@ async function lirePnj(id) {
 export const oublierPnj = (id) => cachePnj.delete(id);
 
 let occupe = false;
-export async function veiller() {
+// (v521) `seul` : l'identifiant du seul membre à dessiner (le bouton DEV de Thémès).
+export async function veiller(seul = "") {
     if (occupe || document.hidden || !idPartie() || !peutDessiner()) return false;
     occupe = true;
     try {
@@ -167,7 +178,7 @@ export async function veiller() {
             const g = await gabaritDuCompagnon(sansGabarit.compagnon).catch(() => "");
             if (g) { await updateDoc(doc(db, "Personnages", sansGabarit.id), { Compagnon_Gabarit: g }); sansGabarit.compagnon.gabarit = g; }
         }
-        const m = membres.find(x => CP.imagesCampAFaire(x.images, x.armureFaite, x.armureActuelle) && !(x.enCours && Date.now() - Number(x.enCours) < VERROU_MS));
+        const m = membres.find(x => (!seul || x.id === seul) && CP.imagesCampAFaire(x.images, x.armureFaite, x.armureActuelle) && !(x.enCours && Date.now() - Number(x.enCours) < VERROU_MS));
         if (!m) return false;
         const ref = doc(db, m.collection, m.id);
         // Le verrou : relu juste avant, pour ne pas dessiner deux fois le même membre.
@@ -227,14 +238,18 @@ export async function refaireTout(o = {}) {
 // (v517) Nico : « dans le camp, dans l'encart DEV, un bouton qui supprime les images actuelles des avatars du camp et en
 // recrée deux pour chacun dans le nouveau style ; une liste d'attente, car ça va faire beaucoup de générations d'un
 // coup ». Tout est effacé, puis les membres se dessinent l'un après l'autre (la file) ; `suivre` dit où elle en est.
+// (v521) Nico : « modifie le bouton refaire image dans DEV, pour qu'il ne change que les deux avatars de Thémès ; on
+// fera les tests d'images sur lui » : la file ne compte plus que Thémès.
 let file = null;
 export const fileAvatars = () => (file ? { ...file } : null);
 export async function refaireAvatarsCamp(o = {}) {
     if (file) return fileAvatars();
     const camp = window.CAMP && window.CAMP.lire ? window.CAMP.lire() : null;
     if (!idPartie() || !camp) { alerte("Aucun camp dans cette partie."); return null; }
-    if (!o.sansConfirmer && !(typeof window.confirm === "function" && window.confirm("Effacer toutes les images des avatars du camp et en refaire deux pour chacun, dans le nouveau style ?"))) return null;
-    const membres = await membresADessiner();
+    const idT = CP.idThemesDuCamp(camp);
+    const membres = (await membresADessiner()).filter(m => m.id === idT);
+    if (!membres.length) { alerte("Thémès n'est pas au camp."); return null; }
+    if (!o.sansConfirmer && !(typeof window.confirm === "function" && window.confirm("Effacer les deux avatars de Thémès et les refaire ?"))) return null;
     const anciennes = [];
     for (const m of membres) {
         (Array.isArray(m.images) ? m.images : []).forEach(i => { if (i && i.url) anciennes.push(i.url); });
@@ -249,7 +264,7 @@ export async function refaireAvatarsCamp(o = {}) {
         try {
             for (let tour = 0; tour < membres.length * 2 + 2 && file.faits + file.echecs < file.total; tour++) {
                 while (occupe) await new Promise(r => setTimeout(r, 500));
-                const ok = await veiller();
+                const ok = await veiller(idT);
                 if (ok) file.faits++; else file.echecs++;
                 suivre(fileAvatars());
                 if (!peutDessiner()) break;

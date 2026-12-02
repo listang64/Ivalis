@@ -12994,3 +12994,10 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **La fiche** : plus de « Missions réussies » (`grimoire_fiches.js`, `grimoire_mission.css`).
 - **Les feuilles du camp** (Gestion, Entraînement, Expédition ; `camp_feuilles.js`, `largeurFeuille`) : sur un écran de plus de 1280 px de haut, jusqu'à la moitié de sa hauteur (1080 px sur un 4K à 100 %) au lieu de 640 px ; iPad et PC 1080p inchangés.
 - corrections_v520 le vérifie ; corrections_v519 et v302 adaptés (le bouton rouge et sa fenêtre), corrections_v444 adapté (les missions réussies se comptent toujours, la fiche ne les montre plus).
+
+## v521 — Le camp : ses images en fond, le prompt des avatars, le bouton DEV de Thémès
+
+- Nico : « en ouvrant le camp la première fois, une grosse latence : les couches et les avatars se sont chargés devant mes yeux ; as-tu bien mis q_auto,f_auto partout ? » Oui : les six couches, les boutons et toutes les images des avatars (`urlCamp`) passaient déjà compressés. Ce qui manquait : elles ne se chargeaient qu'au clic, et le noir n'attendait que 3 s. Maintenant (`camp_scene.js`, `prechargerEnFond`, lancé par `camp.js` 4 s après l'arrivée du camp) elles entrent dans le cache du navigateur en fond, une fois par partie, et le noir attend jusqu'à 8 s.
+- **Le prompt des avatars** (`camp_avatars.js`, `INTEGRATION_DECOR_CAMP`, prioritaire sur le détail du style gravure) : le même trait que le décor (contours épais, hachures larges, espacées et bien visibles, pas d'ombrage fin ni de micro-détails, un dessin simplifié) ; une encre aussi soutenue que le décor (jamais pâle ; les clairs en beige de parchemin, jamais blancs) ; strictement monochrome, aucune couleur même si la référence en a.
+- **Le bouton DEV du camp** (« Refaire les avatars de Thémès ») : il n'efface et ne refait que les deux avatars de Thémès (`refaireAvatarsCamp`, `veiller(seul)`), pour les essais d'images.
+- corrections_v521 le vérifie ; corrections_v517 adapté (le bouton ne refait plus que Thémès).
