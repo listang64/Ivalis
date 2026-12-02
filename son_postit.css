@@ -29,3 +29,8 @@
 .feuille-son .ligne-volume label { min-width: 0; margin: 0; text-align: right; font-size: 15px; font-weight: 400; letter-spacing: 0.04em; color: #3a2210; }
 .feuille-son .ligne-volume input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: #3a2210 !important; }
 @media (prefers-reduced-motion: reduce) { .feuille-son { transition: none; } }
+/* (v533) Nico : « quand on appuie sur le bouton du son, fais glisser le post-it de manière fluide, et qu'il reparte pareil ».
+   Un glissement régulier dans les deux sens (le même temps, la même courbe), sur sa propre couche (rien ne se redessine
+   pendant qu'il glisse) ; et même avec « Réduire les animations », il glisse (un peu plus vite) au lieu de sauter. */
+.feuille-son { will-change: transform; backface-visibility: hidden; transition: transform 0.7s cubic-bezier(0.45, 0.05, 0.25, 1); }
+@media (prefers-reduced-motion: reduce) { .feuille-son { transition: transform 0.45s cubic-bezier(0.45, 0.05, 0.25, 1); } }

@@ -277,7 +277,8 @@ export function auCamp() {
 // Ce que le narrateur sait du camp quand le clan y est (ia_master.js).
 export function contexteMJ() {
     if (!auCamp()) return "";
-    return `--- LE CAMP DU CLAN ---\nLes héros sont au camp du clan nomade : des tentes, un feu, les membres du clan qui vaquent à leurs occupations. Ils flânent, parlent, s'occupent.\nRÈGLE ABSOLUE : JAMAIS DE BAGARRE ENTRE MEMBRES DU CLAN (les héros et les membres du camp ne se battent pas entre eux : une dispute, une bousculade, des mots durs, mais jamais un combat). Tout autre affrontement reste possible, au camp comme ailleurs : un étranger, une bête, une attaque, une altercation avec quelqu'un qui n'est pas du clan — ne l'empêche pas et ne le règle pas toi-même : le combat se jouera aux dés.${habitantsDuCamp()}`;
+    // (v533) Nico : « il faut bien stipuler que les joueurs sont dans le camp et en sécurité ».
+    return `--- LE CAMP DU CLAN ---\nLes héros sont DANS le camp du clan nomade, EN SÉCURITÉ : des tentes, un feu, les membres du clan qui vaquent à leurs occupations. Ils flânent, parlent, s'occupent, se reposent. La région décrite plus haut n'est que le paysage autour du camp : les héros n'y sont pas, ils ne la traversent pas, et ses dangers (bêtes, brigands, créatures, intempéries graves) restent au-dehors — n'en fais surgir aucun dans le camp de toi-même.\nRÈGLE ABSOLUE : JAMAIS DE BAGARRE ENTRE MEMBRES DU CLAN (les héros et les membres du camp ne se battent pas entre eux : une dispute, une bousculade, des mots durs, mais jamais un combat). Si un joueur provoque lui-même un affrontement avec quelqu'un qui n'est pas du clan, ne l'empêche pas et ne le règle pas toi-même : le combat se jouera aux dés.${habitantsDuCamp()}`;
 }
 // (v507) Les noms du clan (ses membres et les héros des joueurs) : MIA_COMBAT ne lance jamais de combat entre eux.
 export function nomsDuClan() {

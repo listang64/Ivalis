@@ -176,7 +176,7 @@ await section(async () => {
   verifier("le clan : ses membres et les héros des joueurs", ["Thémès", "Thorin", "Lyra", "Vif", "Sage", "Ara"].every(n => r.noms.includes(n)), JSON.stringify(r.noms));
   verifier("MIA_COMBAT : un affrontement entre membres du clan n'est JAMAIS un combat ; tout autre, même au camp", /\(LE CLAN : [^)]*Ara[^)]*\)/.test(r.auCamp) && /ENTRE MEMBRES DU CLAN — un héros contre un membre du clan, ou deux membres du clan — n'est JAMAIS un combat/.test(r.auCamp) && /même au camp/.test(r.auCamp), r.auCamp.slice(-320));
   verifier("…hors du camp aussi (la même règle du clan)", /ENTRE MEMBRES DU CLAN/.test(r.loin) && !/même au camp/.test(r.loin));
-  verifier("le narrateur au camp : jamais de bagarre entre membres du clan ; un étranger, une bête, une attaque : possible", /JAMAIS DE BAGARRE ENTRE MEMBRES DU CLAN/.test(r.mj) && /un étranger, une bête, une attaque/.test(r.mj), r.mj.slice(0, 400));
+  verifier("le narrateur au camp : jamais de bagarre entre membres du clan ; un étranger, une bête, une attaque : possible", /JAMAIS DE BAGARRE ENTRE MEMBRES DU CLAN/.test(r.mj) && /Si un joueur provoque lui-même un affrontement avec quelqu'un qui n'est pas du clan/.test(r.mj) /* (v533) les dangers restent dehors ; un combat que provoque un joueur reste possible */, r.mj.slice(0, 400));
 });
 
 titre("2. LES VERSIONS");

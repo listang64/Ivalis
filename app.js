@@ -7123,6 +7123,8 @@ Object.assign(window, {
   avancerTempsAuto: window.avancerTempsAuto,
   ecouterTerrainVTT: window.ecouterTerrainVTT,
 });
+// (v533) Un toucher de l'écran d'accueil arrivé avant la fin du chargement (index.html) : on entre maintenant.
+if (window.__entreeEnAttente) { window.__entreeEnAttente = false; setTimeout(() => { try { entrerDansLeJeu(); } catch (e) { console.error("L'entrée dans le jeu :", e); } }, 0); }
 
 // =========================================================================
 //  BLOCAGE DU ZOOM NATIF APPLE (IPAD / IOS)

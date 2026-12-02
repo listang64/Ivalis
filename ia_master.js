@@ -2656,9 +2656,13 @@ window.declencherTourIA = async function(options) {
         contexte += `DATE ACTUELLE EN JEU : Nous sommes le Jour ${jourActuel} de l'an ${anActuel}.\n`;
         // DANS LA NATURE (v276) : hors d'un lieu connu, il n'y a pas de fiche de
         // zone ; le décor vient du terrain lu sur la carte (environnement_mj.js).
-        contexte += `Type : ${lieuActuel ? env.type : "Dans la nature"}\n`;
-        if (env.details) contexte += `Description de la zone : ${JSON.stringify(env.details)}\n`;
-        if (env.type === "Lieu" && env.listeBatiments.length > 0) {
+        // (v533) Nico : « au camp, il donne tout le descriptif de la région où est le camp, mais il faut bien stipuler que
+        // les joueurs sont dans le camp et en sécurité ». Au camp, le lieu et la région ne sont que les ALENTOURS.
+        const auCampMJ = !!(window.CAMP && typeof window.CAMP.auCamp === "function" && window.CAMP.auCamp());
+        if (auCampMJ) contexte += `OÙ SONT LES HÉROS : DANS LE CAMP DU CLAN, EN SÉCURITÉ. Tout ce qui suit sur le lieu et la région décrit seulement les ALENTOURS du camp (le paysage autour, au loin) : les héros n'y sont pas.\n`;
+        contexte += `Type : ${auCampMJ ? "Le camp du clan (un lieu sûr)" : lieuActuel ? env.type : "Dans la nature"}\n`;
+        if (env.details) contexte += `${auCampMJ ? "Le lieu voisin du camp (les héros n'y sont pas)" : "Description de la zone"} : ${JSON.stringify(env.details)}\n`;
+        if (env.type === "Lieu" && env.listeBatiments.length > 0 && !auCampMJ) {
             contexte += `Bâtiments visibles ici : ${env.listeBatiments.join(", ")}\n`;
         }
 
@@ -2666,7 +2670,7 @@ window.declencherTourIA = async function(options) {
         // pleine nature, le terrain analysé sur la carte et la consigne de ne
         // rien bâtir. Le texte envoyé s'écrit aussi dans la console.
         if (typeof window.contexteEnvironnementMJ === "function") {
-            try { contexte += `\n${await window.contexteEnvironnementMJ(dataPartieMJ)}\n`; }
+            try { const ce = await window.contexteEnvironnementMJ(dataPartieMJ); contexte += `\n${auCampMJ ? "--- LES ALENTOURS DU CAMP (la région autour du camp ; les héros, eux, sont dans le camp, à l'abri) ---\n" : ""}${ce}\n`; }
             catch (e) { console.error("Environnement du MJ (le tour continue) :", e); }
         }
         // (v443) LA MISSION DE GUILDE EN COURS (missions_guilde.js) : un rappel ; au lieu de la mission, son plan.

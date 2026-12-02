@@ -126,3 +126,11 @@
   pointer-events: none; -webkit-user-drag: none; }
 .feuilles-camp { z-index: 240; }
 .feuilles-camp .retour-gestion { display: none; }
+
+/* (v533) Nico : « augmente légèrement la taille des boutons dans le camp » (de 5,4 à 6,2 % de la largeur, 94 px au plus). */
+.bouton-camp.image-bouton-camp img { height: clamp(40px, 6.2vw, 94px); max-width: 22vw; }
+/* (v533) Le bouton DEV des encarts : un petit rond, un engrenage rouge dedans. */
+.dev-encarts-camp { width: 40px; height: 40px; padding: 7px; border-radius: 50%; border: 1.5px solid #8a1a10; background: rgba(255, 240, 230, 0.92);
+  line-height: 0; font-size: 0; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+.dev-encarts-camp svg { width: 100%; height: 100%; fill: #b3261e; fill-rule: evenodd; transition: transform 0.4s ease; }
+.dev-encarts-camp:hover svg { transform: rotate(60deg); }

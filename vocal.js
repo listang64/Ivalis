@@ -217,6 +217,9 @@ function maj() {
            <button type="button" class="icone-vocal${v.sourdine ? " coupe" : ""}" data-vocal="casque" aria-label="${v.sourdine ? "Rendre le son des autres" : "Couper le son des autres"}" title="${v.sourdine ? "Rendre le son des autres" : "Couper le son des autres"}">${SVG_CASQUE}</button>
            <button type="button" class="bouton-vocal partir" data-vocal="quitter">Quitter</button>`;
     if (actions.__html !== voulu) { actions.innerHTML = voulu; actions.__html = voulu; }
+    // (v533) Pas encore rejoint : « Rejoindre » passe sous les noms, à l'horizontale (vocal.css, .pas-rejoint).
+    const feuille = v.el.querySelector(".feuille-vocal");
+    if (feuille) feuille.classList.toggle("pas-rejoint", !v.rejoint);
     const note = v.el.querySelector("#vocal-note");
     const texte = v.note || (v.rejoint && v.lecture && !v.sourdine ? "Lecture : les voix se font discrètes" : "");
     if (note.textContent !== texte) note.textContent = texte;
