@@ -58,6 +58,13 @@ async function preparerEnvironnement(lieuActuelId) {
 
     // (v418) LA COMPAGNIE (groupe.js) : ses suiveurs sont là où est le groupe, même en pleine nature.
     const avecLaCompagnie = async (e) => {
+        // (v529) Nico : « Euphrène a parlé dans le RP du camp alors qu'elle ne fait pas partie de notre camp (elle doit se
+        // trouver dans le lieu où est le camp depuis notre dernière mission) ». Le RP du camp se joue DANS le camp : les PNJ
+        // du lieu alentour n'y sont pas ; seuls les membres du camp (et la compagnie) y sont présents.
+        if (window.CAMP && typeof window.CAMP.auCamp === "function" && window.CAMP.auCamp()) {
+            const membres = (((window.PARTIE_DATA || {}).Camp || {}).Membres) || {};
+            Object.keys(e.pnjsPresents || {}).forEach(n => { const f = e.pnjsPresents[n]; if (!f || !membres[f.idDoc]) delete e.pnjsPresents[n]; });
+        }
         if (!window.GROUPE || typeof window.GROUPE.rejoindreLaScene !== "function") return e;
         try { return await window.GROUPE.rejoindreLaScene(e, lieuActuelId); }
         catch (err) { console.warn("[La compagnie] Les suiveurs dans la scène :", err); return e; }
@@ -627,6 +634,18 @@ function memeNomPNJ(a, b) {
     return coeurDuNom(a).some(m => cy.has(m));
 }
 window.memeNomPNJIvalis = memeNomPNJ;   // (pour les bancs)
+// (v529) Nico : « il m'a créé le PNJ Yena, alors que Yena est le personnage d'un des joueurs ». Les héros que le casting
+// doit écarter : TOUS les personnages des joueurs de la partie (PERSOS_JOUEURS_PARTIE), pas seulement ceux du combat ou
+// de l'expédition (PERSOS_PARTIE) — un héros resté au camp n'est pas un inconnu à créer.
+function nomsDeTousLesHeros() {
+    const noms = [];
+    [...(window.PERSOS_JOUEURS_PARTIE || []), ...(window.PERSOS_PARTIE || [])].forEach(p => {
+        if (!p || p.estMonstre || p.estIllusion || (p.camp && p.camp !== "Allié")) return;
+        [p.prenom, p.nom].forEach(n => { n = String(n || "").trim(); if (n && !noms.some(x => sansAccentPNJ(x) === sansAccentPNJ(n))) noms.push(n); });
+    });
+    return noms;
+}
+window.nomsDeTousLesHerosIvalis = nomsDeTousLesHeros;
 // UN NOM DE LIEU N'EST PAS UN PNJ (v417). Nico : « je me suis rendu dans un
 // village du nom de Sylvarion et l'IA m'a créé un PNJ avec ce nom ». Les noms
 // des lieux (Monde_Lieux) et des bâtiments (Monde_Batiment), lus une fois puis
@@ -696,6 +715,7 @@ async function pnjExistant(nom) {
 }
 const retenirPnjDeLaPartie = (fiche) => { if (pnjDeLaPartie && fiche && fiche.Nom_PNJ) pnjDeLaPartie.push(fiche); };
 window.pnjExistantIvalis = pnjExistant;
+window.analyserNouveauxPNJIvalis = (...a) => analyserNouveauxPNJ(...a);   // (v529) pour les bancs
 window.retenirPnjDeLaPartieIvalis = retenirPnjDeLaPartie;
 // (v464) Un PNJ supprimé (les fils invisibles, mode DEV) sort aussi de la liste gardée ici.
 window.oublierPnjDeLaPartieIvalis = (id) => { if (pnjDeLaPartie) pnjDeLaPartie = pnjDeLaPartie.filter(x => x && x.__id !== id); };
@@ -731,6 +751,7 @@ function nomCiteDans(nom, texte) {
     const cherche = (m) => m.length >= 3 && new RegExp("(^|[^a-z0-9])" + m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z0-9]|$)").test(t);
     return cherche(n) || cherche(n.split(/\s+/)[0]);
 }
+window.nomCiteDansIvalis = nomCiteDans;   // (v529) pour l'illustrateur du récit
 
 // Les races du Grimoire (Monde_Races), Humain en premier.
 // (v455) Nico : « pour la création des PNJ, s'assurer qu'il gère bien les races dans le design envoyé à
@@ -974,10 +995,15 @@ Si oui, utilise l'outil 'signalerNoms' pour lister leurs prénoms. Sinon, liste 
 
     // Filtrage de sécurité (au cas où il remet un héros ou un PNJ déjà connu).
     // Trois nouveaux venus au plus par réponse (v292 : chacun coûte un portrait).
-    const dejaConnu = (nom) => nomsHeros.includes(nom) || nomsPnjExistants.some(n => memeNomPNJ(n, nom))
+    const dejaConnu = (nom) => nomsHeros.some(h => memeNomPNJ(h, nom)) || nomsPnjExistants.some(n => memeNomPNJ(n, nom))
         || (estNomDeLieu(nom, lieuxConnus) && (console.warn(`[MIA_PNJ] « ${nom} » est un lieu, pas un personnage : écarté.`), true));
+    // (v529) Nico : « il m'a créé Gladys, un prénom absent du dernier RP du narrateur ». Un nouveau venu doit être
+    // écrit dans la DERNIÈRE narration (suivi.narration), pas seulement dans l'historique ou l'imagination du détecteur.
+    const narration = suivi.narration || texteMJ;
     nouveauxNomsDetectes = [...new Set(nouveauxNomsDetectes.map(n => String(n || "").trim()).filter(Boolean))]
-        .filter(nom => !dejaConnu(nom)).slice(0, MAX_PNJ_RATTRAPES);
+        .filter(nom => !dejaConnu(nom))
+        .filter(nom => nomCiteDans(nom, narration) || (console.warn(`[MIA_PNJ] « ${nom} » n'est pas dans la dernière narration : écarté.`), false))
+        .slice(0, MAX_PNJ_RATTRAPES);
     // (v330) Déjà connu ailleurs dans la partie ou le monde : pas de double.
     const retrouves = await Promise.all(nouveauxNomsDetectes.map(n => pnjExistant(n).catch(() => null)));
     retrouves.forEach((f, i) => { if (f) console.log(`[MIA_PNJ] « ${nouveauxNomsDetectes[i]} » est ${f.Nom_PNJ}, déjà connu : pas de nouvelle fiche ni de nouveau portrait.`); });
@@ -2596,7 +2622,7 @@ window.declencherTourIA = async function(options) {
                 heros: enJeu(((window.PERSOS_JOUEURS_PARTIE && window.PERSOS_JOUEURS_PARTIE.length ? window.PERSOS_JOUEURS_PARTIE : window.PERSOS_PARTIE) || []).filter(h => h && h.idPersonnage && h.actif !== false && !h.estMonstre && !h.estIllusion)),
                 sollicites }).catch(e => { console.warn("[Fils invisibles] Le contexte du MJ :", e); return ""; })
             : Promise.resolve("");
-        const nomsHeros = window.PERSOS_PARTIE ? window.PERSOS_PARTIE.map(p => p.prenom) : [];
+        const nomsHeros = nomsDeTousLesHeros();   // (v529) tous les héros des joueurs, pas seulement ceux en jeu
 
         // NOUVEAU : Récupération de la date in-game
         const jourActuel = window.DATE_EN_JEU_ACTUELLE?.jour || "?";
@@ -2833,6 +2859,7 @@ window.declencherTourIA = async function(options) {
             if (lieuActuel) {
                 const contexteEtNarration = historique4 + "\n\n--- SUITE DE L'HISTOIRE (MJ) ---\n" + reponseTexte;
                 rattrapes = await analyserNouveauxPNJ(promesseLieu, nomsConnus, nomsHeros, contexteEtNarration, {
+                    narration: reponseTexte,
                     surNoms: (noms) => ecrireMessage(null, { PNJ_Attendus: [...new Set([...nomsAnnonces, ...noms])] }),
                     surPortrait: (pnj) => { pnjAffiches[pnj.Nom_PNJ] = pnj; portraitsPeints.push(pnj); return ecrireMessage(null, {}); }
                 }).catch(e => { console.error("[MIA_PNJ] Erreur :", e); return []; }) || [];

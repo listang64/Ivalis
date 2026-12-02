@@ -662,8 +662,11 @@ function sommaireHtml() {
     // (v463) Nico : « quand on appuie sur la roue crantée rouge, fais aussi apparaître un petit bouton pour copier dans
     // le presse-papier tout le texte du chapitre, lancers de dés et fils invisibles compris, au bon endroit ».
     const copier = (id, numero) => dev && etat.suppression ? `<button type="button" class="copie-sommaire" data-copier="${echapper(id)}" title="Copier le texte du chapitre (DEV)" aria-label="Copier le texte du chapitre ${echapper(romain(numero))}">${SVG_COPIE}</button>` : "";
+    // (v529) Nico : « un bouton DEV pour remettre à zéro le chapitre en cours : ça efface le chat / le livre et met juste
+    // "Vous êtes au camp." » Sur la ligne du chapitre en cours, avec la roue.
+    const remettre = (id) => dev && etat.suppression && id === "courant" ? `<button type="button" class="reset-sommaire" data-reset-chapitre="1" title="Remettre le chapitre en cours à zéro (DEV)" aria-label="Remettre le chapitre en cours à zéro">↺</button>` : "";
     const ligne = (id, numero, titre, classe, idChap) =>
-        `<div class="ligne-sommaire-dev">${dev && etat.suppression && idChap ? `<button type="button" class="moins-sommaire" data-supprimer="${echapper(idChap)}" title="Supprimer ce chapitre (DEV)" aria-label="Supprimer le chapitre ${echapper(romain(numero))}">−</button>` : ""}${copier(id, numero)}<a class="ligne-sommaire${classe ? " " + classe : ""}" data-recit="${echapper(id)}"><span class="num">${romain(numero)}</span><span class="tit">${echapper(titre)}</span></a></div>`;
+        `<div class="ligne-sommaire-dev">${dev && etat.suppression && idChap ? `<button type="button" class="moins-sommaire" data-supprimer="${echapper(idChap)}" title="Supprimer ce chapitre (DEV)" aria-label="Supprimer le chapitre ${echapper(romain(numero))}">−</button>` : ""}${remettre(id)}${copier(id, numero)}<a class="ligne-sommaire${classe ? " " + classe : ""}" data-recit="${echapper(id)}"><span class="num">${romain(numero)}</span><span class="tit">${echapper(titre)}</span></a></div>`;
     const finis = etat.chapitres.map(c => ligne("chap:" + c.id, c.Numero, c.Titre || "Sans titre", "", c.id));
     // (v483) Avec un camp : l'expédition en cours, ou le camp entre deux expéditions.
     const campRecit = window.CAMP && window.CAMP.lire ? window.CAMP.lire() : null, expRecit = (window.PARTIE_DATA || {}).Expedition;
@@ -935,6 +938,7 @@ function creerElements() {
         if (copie) { copierLeChapitre(copie.dataset.copier, copie); return true; }
         const moins = cible.closest("[data-supprimer]");
         if (moins) { supprimerChapitre(moins.dataset.supprimer); return true; }
+        if (cible.closest("[data-reset-chapitre]")) { reinitialiserChapitre(); return true; }
         const r = cible.closest("[data-recit]");
         if (r) { choisirDansLeSommaire(r.dataset.recit); return true; }
         // (v428) les papiers des avatars portent aussi data-heros : ce n'est pas le choix du héros
@@ -1196,6 +1200,30 @@ async function supprimerChapitre(id) {
         rendre();
         return true;
     } catch (e) { console.error("Le livre : supprimer le chapitre", e); alert("Le chapitre n'a pas pu être supprimé : " + (e.message || e)); return false; }
+}
+// (v529) REMETTRE LE CHAPITRE EN COURS À ZÉRO (mode DEV) : tous les messages du chat de la partie s'effacent (sans être
+// rangés en chapitre), et le livre repart d'une seule ligne du Narrateur : « Vous êtes au camp. »
+const TEXTE_CHAPITRE_REMIS = "Vous êtes au camp.";
+async function reinitialiserChapitre() {
+    const idPartie = window.ID_PARTIE_COURANTE;
+    if (!modeDevRecit() || !etat.suppression || !idPartie) return false;
+    if (!confirm("Remettre le chapitre en cours à zéro ? Le chat et les pages du chapitre s'effacent ; il ne reste que « " + TEXTE_CHAPITRE_REMIS + " »")) return false;
+    son("page-prise", 0.5);
+    try {
+        const snap = await getDocs(query(collection(db, "Messages_Chat"), where("ID_Partie", "==", idPartie)));
+        const ids = []; snap.forEach(d => ids.push(d.id));
+        for (const id of ids) await deleteDoc(doc(db, "Messages_Chat", id));
+        const date = window.DATE_EN_JEU_ACTUELLE || {};
+        await addDoc(collection(db, "Messages_Chat"), {
+            ID_Partie: idPartie, Auteur_ID: "MJ", Auteur_Nom: "MJ", Auteur_Couleur: "#ffffff",
+            Texte: TEXTE_CHAPITRE_REMIS, Est_Narration_IA: true, Chapitre_Remis: true,
+            Date_Jour: date.jour || "", Date_An: date.annee || "", Timestamp: Date.now()
+        });
+        console.log(`↺ [Le livre] Chapitre en cours remis à zéro (DEV) : ${ids.length} message(s) effacé(s).`);
+        etat.suppression = false;
+        rendre();
+        return true;
+    } catch (e) { console.error("Le livre : remettre le chapitre à zéro", e); alert("Le chapitre n'a pas pu être remis à zéro : " + (e.message || e)); return false; }
 }
 function allerAuRecit() {
     if (!etat.actif) return;

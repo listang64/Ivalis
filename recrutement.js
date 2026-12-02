@@ -32,19 +32,6 @@ export const avecCamp = () => !!(idPartie() && camp());
 const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
 const dateJeu = () => { const d = window.DATE_EN_JEU_ACTUELLE || {}; return d.jour ? `Jour ${d.jour} de l'an ${d.annee || "?"}` : ""; };
 
-// MIA_CARACS : les caracs de la recrue rangées d'après son personnage (sinon au hasard).
-async function ordreDesCaracs(f) {
-    if (typeof window.fetchGemini !== "function" || !window.cleGemini || !window.cleGemini("missions")) return [];
-    const consigne = `Tu es MIA_CARACS. Voici un personnage d'un jeu de rôle d'Antiquité fantastique : ${f.Nom_PNJ || "?"}, ${[f.Race, f.Occupation, f.Description_Physique, f.Style_De_Parole].filter(Boolean).join(", ")}.
-Range ses six caractéristiques de la plus marquée à la moins marquée, d'après son métier et son caractère : force, dex (dextérité), con (constitution), int (intelligence), sag (sagesse), cha (charisme).
-Réponds en JSON seul : { "ordre": ["…", "…", "…", "…", "…", "…"] }`;
-    try {
-        const rep = await window.fetchGemini("missions", JSON.stringify({ contents: [{ role: "user", parts: [{ text: consigne }] }], generationConfig: { temperature: 0.4, responseMimeType: "application/json" } }));
-        const j = await rep.json();
-        const o = JSON.parse(j.candidates[0].content.parts[0].text).ordre;
-        return Array.isArray(o) ? o : [];
-    } catch (e) { return []; }
-}
 // UN PNJ REJOINT LE CAMP. `o` : { type: "invite" | "mercenaire", prix (le mercenaire, payé par la caisse), par }.
 // Rend "" ou la raison du refus.
 export async function rejoindreLeCamp(id, o = {}) {
@@ -67,9 +54,10 @@ export async function rejoindreLeCamp(id, o = {}) {
         tx.update(refPartie(), maj);
     });
     if (refus) return refus;
-    // Sa fiche : membre du clan, niveau 1, ses caracs (s'il n'en a pas).
+    // Sa fiche : membre du clan, niveau 1. (v529) Nico : « quand un PNJ est créé, ou qu'on l'envoie au camp via le bouton
+    // DEV forcé, qu'il ne crée pas automatiquement ses caracs : c'est aux joueurs de le faire ». Pas de caracs tirées ici :
+    // sa fiche d'aventurier naît sans, et la feuille « Une nouvelle recrue ! » les fait répartir (grimoire_fiches.js).
     const fiche = { Membre_Du_Clan: true, ...(f.Niveau ? {} : { Niveau: 1, XP: 0 }) };
-    if (!f.Caracs) fiche.Caracs = CP.caracsDeRecrue(await ordreDesCaracs(f));
     try { await setDoc(doc(db, "Monde_PNJ", id), fiche, { merge: true }); } catch (e) { console.warn("[Recrutement] La fiche :", e); }
     // (v503) Nico : « j'ai recruté un PNJ dans le camp, il n'a pas eu de fiche de personnage ». Sa fiche d'aventurier,
     // libre pour tous (comme quand on l'incarne, sans joueur) : son nom l'ouvre.
@@ -140,12 +128,13 @@ export async function assurerFiche(id, fichePnj) {
         const f = fichePnj || (await getDoc(doc(db, "Monde_PNJ", id))).data();
         if (!f) return "Ce personnage est introuvable.";
         if (f.Narrateur || CP.estThemes(id, (camp().Membres || {})[id])) return "Thémès n'a pas de fiche d'aventurier.";
-        const caracs = f.Caracs || CP.caracsDeRecrue(await ordreDesCaracs(f));
+        // (v529) Ses caracs : celles qu'il avait déjà, sinon aucune (les joueurs les répartissent).
+        const caracs = f.Caracs && Object.keys(f.Caracs).length ? f.Caracs : null;
         const lot = writeBatch(db);
-        lot.set(ref, CP.ficheIncarnee(id, f, { partie: idPartie(), joueur: "", caracs, maintenant: Date.now() }));
-        lot.set(doc(db, "Caracteristiques", id), caracs);
+        lot.set(ref, CP.ficheIncarnee(id, f, { partie: idPartie(), joueur: "", caracs: caracs || {}, maintenant: Date.now() }));
+        if (caracs) lot.set(doc(db, "Caracteristiques", id), caracs);
         await lot.commit();
-        if (window.CARACS_PARTIE) window.CARACS_PARTIE[id] = caracs;
+        if (caracs && window.CARACS_PARTIE) window.CARACS_PARTIE[id] = caracs;
         console.log(`⛺ [Recrutement] ${f.Nom_PNJ || id} reçoit sa fiche d'aventurier.`);
     }
     // La liste de la partie le sait tout de suite (sa fiche s'ouvre sans attendre l'écoute de la base).

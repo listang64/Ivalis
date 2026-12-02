@@ -192,7 +192,8 @@ await section(async () => {
   const f1 = await p.evaluate(async (id) => {
     window.GRIMOIRE_FICHES.ouvrir(id); await new Promise(ok => setTimeout(ok, 2500));
     const pr = document.getElementById("parchemin-recrue"), b = pr ? [...pr.querySelectorAll(".etape-recrue")] : [];
-    return { la: !!pr, dans: !!(pr && pr.closest("#grimoire-fiches-fiche-d")), etapes: b.map(x => [x.dataset.fa, x.disabled]) };
+    /* (v529) la feuille vit sur la scène du livre, à cheval sur les deux pages (corrections_v529) */
+    return { la: !!pr, dans: !!(pr && pr.parentNode === document.getElementById("grimoire-scene")), etapes: b.map(x => [x.dataset.fa, x.disabled]) };
   }, r.id);
   verifier("son nom ouvre sa fiche, une feuille de parchemin par-dessus : 1. répartir (ouvert), 2. la classe (pas encore)", f1.la && f1.dans && JSON.stringify(f1.etapes) === '[["repartir",false],["classe-recrue",true]]', JSON.stringify(f1));
   await cap("v522-recrue");

@@ -265,10 +265,12 @@ export async function oublierAme(p, id) {
 // images, et son existence de la base de données ». Sa fiche (Monde_PNJ), son âme, ses liens dans les deux sens,
 // ses souvenirs, sa place dans la compagnie, et ses images sur Cloudinary (son portrait, son pion…).
 // Rend { images: [urls effacées] } ; null si rien n'a pu être fait.
-export async function supprimerPnj(p, id) {
+export async function supprimerPnj(p, id, o = {}) {
     if (!p || !id) return null;
     let fiche = null;
     try { const f = await getDoc(doc(db, "Monde_PNJ", id)); fiche = f.exists() ? (f.data() || {}) : null; } catch (e) {}
+    // (v529) L'effacement automatique des PNJ sans nom (les fils invisibles) : jamais un PNJ dont la fiche porte un nom.
+    if (o.siSansNom && fiche && String(fiche.Nom_PNJ || "").trim()) return null;
     // (le PNJ d'une autre partie n'est pas à elle)
     if (fiche && fiche.ID_Partie && fiche.ID_Partie !== p) return null;
     const images = fiche ? [...new Set(Object.values(fiche).filter(v => typeof v === "string" && /^https:\/\/res\.cloudinary\.com\//.test(v)))] : [];

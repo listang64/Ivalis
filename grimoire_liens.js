@@ -317,6 +317,22 @@ export function sansLesMorts(reseau) {
     Object.entries((reseau && reseau.liens) || {}).forEach(([k, l]) => { if (l && ames[l.de] && ames[l.vers]) liens[k] = l; });
     return { ...(reseau || {}), ames, liens };
 }
+// (v529) Nico : « supprime les PNJ invisibles dans la liste des fils invisibles : j'ai des PNJ sans nom ; fais que ça les
+// supprime tout seul ». Une âme de PNJ sans nom (ni le sien, ni celui de sa fiche) : retirée de la liste, et effacée de
+// la partie (âme, liens, souvenirs, fiche) sans rien demander.
+export function pnjsSansNom(reseau) {
+    const fiches = (reseau && reseau.fiches) || {};
+    return Object.entries((reseau && reseau.ames) || {}).filter(([id, a]) => a && a.type === "pnj"
+        && !String(a.nom || "").trim() && !String((fiches[id] && fiches[id].Nom_PNJ) || "").trim()).map(([id]) => id);
+}
+function sansLesAnonymes(reseau) {
+    const anonymes = new Set(pnjsSansNom(reseau));
+    if (!anonymes.size) return { reseau, anonymes: [] };
+    const ames = {}, liens = {};
+    Object.entries(reseau.ames || {}).forEach(([id, a]) => { if (!anonymes.has(id)) ames[id] = a; });
+    Object.entries(reseau.liens || {}).forEach(([k, l]) => { if (l && !anonymes.has(l.de) && !anonymes.has(l.vers)) liens[k] = l; });
+    return { reseau: { ...reseau, ames, liens }, anonymes: [...anonymes] };
+}
 async function charger(garderSelection) {
     const P = S(), p = window.ID_PARTIE_COURANTE;
     if (!P || !p) return;
@@ -324,7 +340,12 @@ async function charger(garderSelection) {
     if (!vue.reseau) rendre();
     try {
         // (v515) Nico : « dans les fils invisibles, retire les PNJ et personnages morts » : ni leur âme, ni leurs fils.
-        const reseau = sansLesMorts(await P.lireReseau(p));
+        const { reseau, anonymes } = sansLesAnonymes(sansLesMorts(await P.lireReseau(p)));
+        if (anonymes.length && typeof P.supprimerPnj === "function") {
+            console.log(`[Fils invisibles] ${anonymes.length} PNJ sans nom effacé(s) de la partie : ${anonymes.join(", ")}`);
+            const membres = (((window.PARTIE_DATA || {}).Camp || {}).Membres) || {};
+            anonymes.filter(id => !membres[id]).forEach(id => P.supprimerPnj(p, id, { siSansNom: true }).catch(e => console.warn("[Fils invisibles] Un PNJ sans nom :", e)));
+        }
         vue.reseau = reseau;
         if (!vue.centre || !reseau.ames[vue.centre]) vue.centre = Object.values(reseau.ames).find(a => a.type === "pnj" && a.statut !== "mort")?.id || Object.keys(reseau.ames)[0] || "";
         if (!garderSelection) vue.selection = "";
@@ -470,4 +491,4 @@ setInterval(() => {
     } catch (e) { console.warn("Le livre : les fils invisibles", e); }
 }, 1000);
 
-window.GRIMOIRE_LIENS = { ouvrir, ouverte, agir, rendre, charger, centrer, vue: () => vue, pages: () => (pages ? [pages.g, pages.d] : []), disposerRadar, liensDuRegard, sansLesMorts, MAX_PORTRAITS };
+window.GRIMOIRE_LIENS = { ouvrir, ouverte, agir, rendre, charger, centrer, pnjsSansNom, vue: () => vue, pages: () => (pages ? [pages.g, pages.d] : []), disposerRadar, liensDuRegard, sansLesMorts, MAX_PORTRAITS };

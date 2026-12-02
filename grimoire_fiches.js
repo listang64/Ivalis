@@ -682,6 +682,32 @@ function htmlRecrueAInstaller(h) {
         <button type="button" class="lien-fiche etape-recrue" data-action="fiches" data-fa="classe-recrue"${caracs ? "" : " disabled"}>2. Choisir sa classe</button>
       </div>`;
 }
+// (v529) Nico : « le papier "Une nouvelle recrue !", déplace-le pour le mettre à cheval sur les deux pages du livre ».
+// Une page coupe ce qui la dépasse : la feuille vit donc sur la scène du livre (au-dessus du pli, comme « Quitter le
+// jeu »), et ne se montre que tant que la double page de la fiche est ouverte et immobile.
+function poserParcheminRecrue(h) {
+    const g = G(), scene = g && g.scene && g.scene();
+    if (!scene) return;
+    const html = htmlRecrueAInstaller(h);
+    let el = document.getElementById("parchemin-recrue");
+    if (!html) { if (el) el.remove(); return; }
+    const tmp = document.createElement("div"); tmp.innerHTML = html;
+    const neuf = tmp.firstElementChild;
+    if (el) el.replaceWith(neuf); else scene.insertBefore(neuf, g.livre && g.livre() && g.livre().parentNode === scene ? g.livre().nextSibling : null);
+    if (!poserParcheminRecrue.ecoute && g.ecran && g.pageFlip && g.pageFlip()) {
+        poserParcheminRecrue.ecoute = true;
+        g.ecran().addEventListener("grimoire-page", majParcheminRecrue);
+        try { g.pageFlip().on("changeState", () => setTimeout(majParcheminRecrue, 0)); } catch (e) {}
+    }
+    majParcheminRecrue();
+}
+function majParcheminRecrue() {
+    const el = document.getElementById("parchemin-recrue"), g = G();
+    if (!el || !g) return;
+    const pf = g.pageFlip && g.pageFlip(), ici = pf ? pf.getCurrentPageIndex() : -1, i = indexDe(pagesFiche["fiche-g"]);
+    const ouverte = i >= 0 && (ici === i || ici === i + 1) && (!pf || pf.getState() === "read") && !(g.defileEnCours && g.defileEnCours());
+    el.classList.toggle("visible", !!ouverte);
+}
 // (v497) LES LIENS CHERS : ses amitiés profondes et ses amours (liens_forts.js), réciproques ou non ; sur la fiche du
 // héros d'un autre joueur, déclarer un lien depuis son héros principal ; défaire un lien qu'on a choisi.
 function htmlLiensChers(h) {
@@ -1458,7 +1484,8 @@ function rendre(h) {
     const actif = document.activeElement;
     const saisie = !!(actif && actif.classList && actif.classList.contains("saisie-pieces"));
     pagesFiche["fiche-g"].innerHTML = htmlAvatar(h);
-    pagesFiche["fiche-d"].innerHTML = htmlFicheDroite(h) + htmlRecrueAInstaller(h);   // (v522) la feuille de la recrue
+    pagesFiche["fiche-d"].innerHTML = htmlFicheDroite(h);
+    poserParcheminRecrue(h);   // (v522) la feuille de la recrue ; (v529) à cheval sur les deux pages
     Object.keys(LIGNES_PAR_PAGE).forEach(c => { pagesFiche[c].innerHTML = htmlTalentsPage(h, c); });
     pagesFiche["comp-g"].innerHTML = htmlCompetencesGauche(h);
     const avant = pagesFiche["comp-d"].querySelector(".carte-encre");

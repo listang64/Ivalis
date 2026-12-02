@@ -90,6 +90,10 @@
 .moins-sommaire { flex: none; align-self: center; width: calc(var(--u) * 4); height: calc(var(--u) * 4); padding: 0 !important; display: grid; place-items: center;
   background: none !important; border: 1.5px solid #b3261e !important; border-radius: 50%; color: #b3261e !important; font-size: calc(var(--u) * 3.6); line-height: 1; cursor: pointer; }
 .moins-sommaire:hover { background: rgba(179, 38, 30, 0.12) !important; }
+/* (v529) DEV : remettre le chapitre en cours à zéro, le même rond rouge que le « − ». */
+.reset-sommaire { flex: none; align-self: center; width: calc(var(--u) * 4); height: calc(var(--u) * 4); padding: 0 !important; display: grid; place-items: center;
+  background: none !important; border: 1.5px solid #b3261e !important; border-radius: 50%; color: #b3261e !important; font-size: calc(var(--u) * 3); line-height: 1; cursor: pointer; }
+.reset-sommaire:hover { background: rgba(179, 38, 30, 0.12) !important; }
 .note-sommaire { margin-top: auto; margin-bottom: calc(var(--u) * 6); font-style: italic; font-size: calc(var(--u) * 3.2); color: #6b4a2b; text-align: center; }
 
 /* LE PARCHEMIN D'ÉCRITURE (v301) : un marque-page au-dessus de la page de

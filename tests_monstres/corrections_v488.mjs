@@ -172,7 +172,8 @@ await section(async () => {
   const d = await partie(), f = await p.evaluate(() => window.__docs["Monde_PNJ/PNJ_ARA"]);
   const souvenir = await p.evaluate(() => Object.entries(window.__docs).filter(([k]) => k.startsWith("Systeme_Parties/P1/Souvenirs/")).map(([, v]) => v).find(s => s.ame === "PNJ_ARA"));
   verifier("il entre dans le camp (moral 60, sans tâche) — pas dans la compagnie", refus === "" && d.Camp.Membres.PNJ_ARA && d.Camp.Membres.PNJ_ARA.Type === "invite" && d.Camp.Membres.PNJ_ARA.Moral === 60, refus);
-  verifier("…au niveau 1, avec des caracs de 22 points rangées d'après son métier (l'herboriste : la Sagesse d'abord)", f.Membre_Du_Clan && f.Niveau === 1 && f.Caracs && CP.coutCaracs(f.Caracs) === 22 && f.Caracs.sag >= f.Caracs.force, JSON.stringify(f.Caracs));
+  /* (v529) Nico : une recrue n'a plus de caracs tirées d'office : les joueurs les répartissent (corrections_v529). */
+  verifier("…au niveau 1, sans caracs tirées d'office (v529 : les joueurs les répartissent)", f.Membre_Du_Clan && f.Niveau === 1 && !f.Caracs, JSON.stringify(f.Caracs));
   verifier("…il sait qu'il vit au camp (un souvenir)", souvenir && /rejoint le clan nomade/.test(souvenir.texte));
   const deux = await p.evaluate(async () => window.RECRUTEMENT.rejoindreLeCamp("PNJ_ARA", { type: "invite" }));
   verifier("…une seconde fois : non", /déjà du clan/.test(deux), deux);

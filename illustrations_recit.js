@@ -494,8 +494,10 @@ window.illustrerLeRecit = async function (options) {
 
     // LES PNJ NOMMÉS SANS PORTRAIT : en pleine page (au plus deux).
     // (v330) Seulement ceux qui sont LÀ : un nom lu sur un parchemin ne fait pas de portrait.
+    // (v529) …et seulement un nom ÉCRIT dans cette narration (pas un prénom inventé), jamais celui d'un héros.
+    const ecritIci = (nom) => typeof window.nomCiteDansIvalis === "function" ? window.nomCiteDansIvalis(nom, o.texteMJ || "") : true;
     let nommes = (Array.isArray(avis.pnj_nommes) ? avis.pnj_nommes : []).filter(p => p && p.nom && p.present === true
-        && !herosDeLaPartie().some(h => memeNom(h.prenom, p.nom)));
+        && !herosDeLaPartie().some(h => memeNom(h.prenom, p.nom) || (h.nom && memeNom(h.nom, p.nom))) && ecritIci(p.nom));
     // (v417) Un nom de lieu (« Sylvarion ») n'est jamais un PNJ : pas de fiche, pas de portrait.
     if (nommes.length && typeof window.estNomDeLieuIvalis === "function") {
         const lieux = await Promise.all(nommes.map(p => window.estNomDeLieuIvalis(p.nom).catch(() => false)));

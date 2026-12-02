@@ -187,7 +187,7 @@ await section(async () => {
     return { refus, f: f && { libre: f.Libre_Pour_Tous, partie: f.ID_Partie, joueur: f.ID_Joueur, prenom: f.Prenom_Personnage, actif: f.Actif }, caracs: !!window.__docs["Caracteristiques/PNJ_ZED"],
              liste: (window.PERSOS_JOUEURS_PARTIE || []).some(h => h.idPersonnage === "PNJ_ZED") };
   });
-  verifier("un PNJ qui rejoint le camp (le bouton DEV aussi) reçoit sa fiche d'aventurier, libre pour tous, sans joueur", r.refus === "" && r.f && r.f.libre && r.f.partie === "P1" && r.f.joueur === "" && r.f.prenom === "Zed" && r.f.actif === false && r.caracs && r.liste, JSON.stringify(r));
+  verifier("un PNJ qui rejoint le camp (le bouton DEV aussi) reçoit sa fiche d'aventurier, libre pour tous, sans joueur", r.refus === "" && r.f && r.f.libre && r.f.partie === "P1" && r.f.joueur === "" && r.f.prenom === "Zed" && r.f.actif === false && !r.caracs && r.liste, JSON.stringify(r));   /* (v529) sans caracs : les joueurs les répartissent */
   const o = await p.evaluate(async () => {
     delete window.__docs["Personnages/PNJ_BORS"];
     let ouvert = null; const av = window.GRIMOIRE_FICHES.ouvrir; window.GRIMOIRE_FICHES.ouvrir = (id) => { ouvert = id; };
