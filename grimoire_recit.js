@@ -173,9 +173,15 @@ function herosDeLaPartie() {
     const source = (window.PERSOS_JOUEURS_PARTIE && window.PERSOS_JOUEURS_PARTIE.length ? window.PERSOS_JOUEURS_PARTIE : window.PERSOS_PARTIE) || [];
     return source.filter(p => p && p.idPersonnage && !p.estMonstre && !p.estIllusion);
 }
+// (v530) …et les compagnons du clan qu'il a mis à une place de l'expédition en cours : il écrit aussi pour eux dans le récit.
+function mesPlacesPnj(id) {
+    const e = (window.PARTIE_DATA || {}).Expedition;
+    if (!e || !e.En_Cours) return new Set();
+    return new Set((e.Emplacements || []).filter(x => x && x.Pnj && x.Joueur === id && (e.Membres || []).includes(x.Perso)).map(x => x.Perso));
+}
 function mesHeros() {
-    const id = moi();
-    return herosDeLaPartie().filter(p => p.idJoueur === id && p.actif !== false && p.statut !== "Mort");
+    const id = moi(), places = mesPlacesPnj(id);
+    return herosDeLaPartie().filter(p => p.statut !== "Mort" && ((p.idJoueur === id && p.actif !== false) || places.has(p.idPersonnage)));
 }
 function monHeros() {
     const liste = mesHeros();
@@ -2069,7 +2075,7 @@ window.addEventListener("resize", () => { clearTimeout(redim); redim = setTimeou
 
 window.GRIMOIRE_RECIT = { attendusConnectes, rafraichirConnectes,
     entrer, sortir, allerAuRecit, allerAuSommaireDuRecit, marqueDuRecit, archiverChapitre, supprimerChapitre, rendre, envoyer,
-    construireEntrees, jetsEnAttente, reformuler,
+    construireEntrees, jetsEnAttente, reformuler, mesHeros,
     etat: () => ({ actif: etat.actif, idPartie: etat.idPartie, pagesRecit: etat.pagesRecit, verrou: etat.verrou, envoi: etat.envoi,
                    lecture: etat.lecture ? etat.lecture.id : null, chapitres: etat.chapitres.length,
                    ecrits: { ...etat.ecrits }, totaux: { ...etat.totaux } }),

@@ -43,9 +43,23 @@ export async function lireAmes(p, ids) {
     const ames = {};
     await Promise.all([...new Set(ids || [])].filter(Boolean).map(async id => {
         const s = await getDoc(refAme(p, id));
-        if (s.exists()) ames[id] = { ...s.data(), id };
+        if (s.exists()) { ames[id] = { ...s.data(), id }; amesConnues.set(id, { p, ame: ames[id] }); }
     }));
     return ames;
+}
+// (v530) LE CARACTÈRE D'UNE ÂME, TOUT DE SUITE (le contexte de l'expédition, expedition.js, s'écrit d'un trait) : celui
+// d'une âme déjà lue ; sinon "" et elle se lit en arrière-plan (le prochain passage du Narrateur l'aura).
+const amesConnues = new Map(), amesEnLecture = new Set();
+export function caractereConnu(id) {
+    const p = window.ID_PARTIE_COURANTE || "";
+    if (!id || !p) return "";
+    const c = amesConnues.get(id);
+    if (c && c.p === p && c.ame && c.ame.psyche) {
+        const ps = c.ame.psyche;
+        return [caractere(ps), Array.isArray(ps.objectifs) && ps.objectifs[0] ? `objectif : ${ps.objectifs[0]}` : "", ps.faille ? `faille : ${ps.faille}` : ""].filter(Boolean).join(" ; ");
+    }
+    if (!amesEnLecture.has(id)) { amesEnLecture.add(id); lireAmes(p, [id]).catch(() => {}).finally(() => amesEnLecture.delete(id)); }
+    return "";
 }
 // Les liens qui partent de ces âmes (`de` parmi `ids`).
 export async function lireLiens(p, ids) {
@@ -985,5 +999,5 @@ async function coeursDuMJ(p, ids, nom, etatSocial) {
     return t;
 }
 
-window.SOCIAL = { ...P, verifierLiensForts, repondreProposition, declarerLien, repondreDeclaration, defaireLien, lireLiensForts, ajusterLiensDuCamp, elaguerSouvenirs, MAX_SOUVENIRS, consoliderMemoire, consoliderSiBesoin, noterSouvenir, promptMemoire, SEUIL_MEMOIRE, LOT_MEMOIRE, contexteDuMJ, caractere, traitsDuJoueur, psychologieDuHeros, lireReseau, lireSouvenirsDe, annulerEvenement, ajusterLien, estAdminSocial, lireAmes, lireLiens, lireLiensVers, naissancePnj, assurerAmes, marquerMort, oublierAme, supprimerPnj, apresLeTour, tourSocial, paragrapheDe, lignesDeMarge,
+window.SOCIAL = { ...P, caractereConnu, verifierLiensForts, repondreProposition, declarerLien, repondreDeclaration, defaireLien, lireLiensForts, ajusterLiensDuCamp, elaguerSouvenirs, MAX_SOUVENIRS, consoliderMemoire, consoliderSiBesoin, noterSouvenir, promptMemoire, SEUIL_MEMOIRE, LOT_MEMOIRE, contexteDuMJ, caractere, traitsDuJoueur, psychologieDuHeros, lireReseau, lireSouvenirsDe, annulerEvenement, ajusterLien, estAdminSocial, lireAmes, lireLiens, lireLiensVers, naissancePnj, assurerAmes, marquerMort, oublierAme, supprimerPnj, apresLeTour, tourSocial, paragrapheDe, lignesDeMarge,
                   schemaPsyche, schemaLiens, consigneCreation, psycheDeLIA, LIENS_IA, schemaDisposition, schemaRaisonDisposition, dispositionDeNaissance };

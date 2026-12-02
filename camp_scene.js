@@ -427,7 +427,7 @@ function majOutils() {
           <select data-outil-type>${Object.keys(TYPES_ENCART).map(t => `<option value="${t}"${(e.type || "perso") === t ? " selected" : ""}>${TYPES_ENCART[t]}</option>`).join("")}</select>
           <button type="button" data-outil="supprimer">Supprimer</button>` : ""}
         <button type="button" data-outil="copier">Copier le code</button>
-        <button type="button" data-outil="avatars" title="(v521) Effacer les deux avatars de Thémès et les refaire (les essais d'images se font sur lui)">Refaire les avatars de Thémès</button>
+        <button type="button" data-outil="avatars" title="(v530) Effacer les avatars de tous les personnages du camp et les refaire, l'un après l'autre">Refaire les avatars du camp</button>
         <button type="button" data-outil="fermer">Fermer</button>`;
     const sel = z.querySelector("[data-outil-type]");
     if (sel) sel.onchange = () => { if (encarts[selection]) { encarts[selection].type = sel.value; enregistrer(); dessinerEncarts(); } };
@@ -453,7 +453,7 @@ async function outil(quoi) {
         if (enCours) return noter(`Avatars en cours : ${enCours.faits + enCours.echecs} sur ${enCours.total}.`);
         return window.CAMP_AVATARS.refaireAvatarsCamp({ suivre: (f) => {
             if (!f) return;
-            noter(f.fini ? (f.faits ? "Les avatars de Thémès sont refaits." : "Les avatars de Thémès n'ont pas pu être refaits.") : "Les avatars de Thémès se dessinent…");
+            noter(f.fini ? `Avatars du camp refaits : ${f.faits} sur ${f.total}${f.echecs ? ` (${f.echecs} à reprendre)` : ""}.` : `Les avatars du camp se dessinent… ${f.faits + f.echecs} sur ${f.total}`);
             if (f.fini) { placement = {}; preparerPersonnages(); }
         } });
     }

@@ -37,10 +37,12 @@ const peutDessiner = () => typeof window.peutIllustrerLesObjets === "function" &
 // (v517) Nico : « change le style de l'image (on donne toujours les personnages de référence, mais dans ce style) » : la
 // gravure à l'encre sur parchemin (style_gravure.js) ; et « un algo pour varier l'orientation » (camp_pur.js).
 export const INTEGRATION_DECOR_CAMP = [
-    "INTÉGRATION AU DÉCOR DU CAMP (PRIORITAIRE SUR LE DÉTAIL DU STYLE CI-DESSUS) : le personnage sera posé dans un grand décor gravé à hachures grossières ; il doit avoir EXACTEMENT LE MÊME TRAIT que ce décor.",
+    // (v530) Nico : « Thémès : toute une image carrée, avec lui et un camp en fond ; il n'est pas découpé ». « Posé dans un
+    // grand décor » faisait dessiner le décor, et « aucune autre couleur » chassait le magenta : plus rien à détourer.
+    "INTÉGRATION AU DÉCOR DU CAMP (PRIORITAIRE SUR LE DÉTAIL DU STYLE CI-DESSUS) : le personnage sera ensuite DÉCOUPÉ puis collé dans un décor gravé à hachures grossières qui existe déjà — NE DESSINE PAS CE DÉCOR (ni camp, ni tente, ni feu, ni sol, ni parchemin autour de lui) ; il doit seulement avoir EXACTEMENT LE MÊME TRAIT que ce décor.",
     "— TRAIT : contours à l'encre épais et appuyés ; ombres et volumes faits UNIQUEMENT de hachures parallèles ou croisées LARGES, ESPACÉES ET BIEN VISIBLES (des traits grossiers, comme une gravure sur bois rapide). Pas d'ombrage fin, pas de dégradé, pas de pointillé minuscule, pas de modelé délicat ni de micro-détails : un dessin SIMPLIFIÉ, moins détaillé qu'une illustration fine.",
     "— DENSITÉ D'ENCRE : aussi foncé et contrasté que le décor : des noirs francs dans les ombres, beaucoup d'encre ; jamais pâle, délavé ou grisé. Les parties claires (peau, tissus clairs, cheveux clairs) prennent le beige chaud du parchemin (#E8C994, #D9B47E), jamais du blanc ni du gris clair.",
-    "— STRICTEMENT MONOCHROME : seulement l'encre brun-noir (#1B1712, #342A20, #65513A) et les beiges du parchemin (#E8C994, #F2D9AE, #D9B47E, #C79B65). AUCUNE AUTRE COULEUR, pas même pour les tissus, les voiles, les cheveux, les yeux, les bijoux, la magie ou la peau : ni rose, ni violet, ni bleu, ni vert, ni rouge, ni or. Même si l'image de référence est en couleur, tout est traduit en hachures d'encre sur parchemin."
+    "— STRICTEMENT MONOCHROME : seulement l'encre brun-noir (#1B1712, #342A20, #65513A) et les beiges du parchemin (#E8C994, #F2D9AE, #D9B47E, #C79B65). AUCUNE AUTRE COULEUR, pas même pour les tissus, les voiles, les cheveux, les yeux, les bijoux, la magie ou la peau : ni rose, ni violet, ni bleu, ni vert, ni rouge, ni or. Même si l'image de référence est en couleur, tout est traduit en hachures d'encre sur parchemin. Cette règle vaut pour LE PERSONNAGE ; la SEULE exception est le fond, le magenta uni demandé plus bas."
 ].join("\n");
 export function promptImageCamp(nom, pose, avecReference, description, trait, orientation) {
     return [
@@ -56,7 +58,7 @@ export function promptImageCamp(nom, pose, avecReference, description, trait, or
         // leurs ombres, là où le camp a des hachures plus grossières et visibles ; ils sont plus pâles que le fond ; et un
         // avatar a eu de la couleur : surtout aucune couleur autre que celles du fond de page du camp ».
         INTEGRATION_DECOR_CAMP,
-        "🛑 RÈGLE TECHNIQUE DÉFINITIVE (PRIORITAIRE) : le personnage DOIT ÊTRE PLACÉ SUR UN FOND TOTALEMENT MAGENTA FLUO UNI (#FF00FF). Aucun décor, aucun sol, aucune ombre portée, aucun dégradé. Les objets de sa pose (une bûche, un seau, une chope…) restent tenus ou posés contre lui. Le fond magenta n'éclaire rien : aucun reflet rose ou violacé sur le personnage. Aucun texte."
+        "🛑 RÈGLE TECHNIQUE DÉFINITIVE (PRIORITAIRE SUR TOUT LE RESTE) : le personnage DOIT ÊTRE PLACÉ SUR UN FOND TOTALEMENT MAGENTA FLUO UNI (#FF00FF), d'un bord à l'autre de l'image. Aucun décor, aucun camp, aucun parchemin, aucun cadre, aucun sol, aucune ombre portée, aucun dégradé : le personnage seul, sur le magenta. Les objets de sa pose (une bûche, un seau, une chope…) restent tenus ou posés contre lui. Le fond magenta n'éclaire rien : aucun reflet rose ou violacé sur le personnage. Aucun texte."
     ].filter(Boolean).join("\n");
 }
 
@@ -93,6 +95,28 @@ export async function rognerHautBas(url) {
     } catch (e) { console.warn("[Camp] Le rognage de l'image :", e); return url; }
 }
 
+// (v530) UNE IMAGE BIEN DÉTOURÉE : le bord de l'image est transparent (au moins la moitié de ses pixels). Une image carrée,
+// décor compris, n'a rien de transparent. Rend true / false, ou null quand on ne peut pas la lire (on ne bloque pas).
+export function bordTransparent(l, h, alpha, pas = 8) {
+    let vus = 0, vides = 0;
+    const voir = (x, y) => { vus++; if (alpha(x, y) < 16) vides++; };
+    for (let x = 0; x < l; x += pas) { voir(x, 0); voir(x, h - 1); }
+    for (let y = 0; y < h; y += pas) { voir(0, y); voir(l - 1, y); }
+    return vus ? vides / vus >= 0.5 : null;
+}
+export async function estDetouree(url) {
+    try {
+        const img = await new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+        const l = img.naturalWidth, h = img.naturalHeight;
+        if (!l || !h) return null;
+        const c = document.createElement("canvas"); c.width = l; c.height = h;
+        const x = c.getContext("2d", { willReadFrequently: true });
+        x.drawImage(img, 0, 0);
+        const d = x.getImageData(0, 0, l, h).data;
+        return bordTransparent(l, h, (px, py) => d[(py * l + px) * 4 + 3]);
+    } catch (e) { return null; }
+}
+const ESSAIS_DETOURAGE = 2;
 // LES DEUX IMAGES D'UN MEMBRE. `m` : { id, nom, collection ("Personnages" | "Monde_PNJ"),
 // reference (url), armure ({ uid, image } ou null), description }. Rend les deux images, ou null.
 export async function dessinerImagesCamp(m, alea = Math.random) {
@@ -103,9 +127,21 @@ export async function dessinerImagesCamp(m, alea = Math.random) {
     const images = [];
     for (const [k, pose] of poses.entries()) {
         const prompt = promptImageCamp(m.nom, pose, !!blobPerso, m.description, m.trait, orientations[k]);
-        const dessin = blobPerso ? await window.dessinerAvecReferences(blobPerso, blobArmure, prompt) : await dessinerSansReference(prompt);
-        if (!dessin) return null;
-        const url = await window.hebergerDetoure(dessin);
+        let url = "";
+        // (v530) Une image qui n'est pas détourée (un décor carré) est jetée et redessinée ; deux échecs : on renonce (la
+        // veille réessaiera plus tard), plutôt que de poser un carré dans le camp.
+        for (let essai = 0; essai < ESSAIS_DETOURAGE && !url; essai++) {
+            const dessin = blobPerso ? await window.dessinerAvecReferences(blobPerso, blobArmure, prompt) : await dessinerSansReference(prompt);
+            if (!dessin) return null;
+            const brute = await window.hebergerDetoure(dessin);
+            if (!brute) return null;
+            if (await estDetouree(brute) === false) {
+                console.warn(`[Camp] L'image de ${m.nom} (${pose}) n'est pas détourée (un décor carré) : redessinée.`);
+                if (typeof window.oublierImages === "function") Promise.resolve(window.oublierImages([brute], "image du camp non détourée")).catch(() => {});
+                continue;
+            }
+            url = brute;
+        }
         if (!url) return null;
         images.push({ url: await rognerHautBas(url), pose, orientation: orientations[k] });
     }
@@ -240,16 +276,17 @@ export async function refaireTout(o = {}) {
 // coup ». Tout est effacé, puis les membres se dessinent l'un après l'autre (la file) ; `suivre` dit où elle en est.
 // (v521) Nico : « modifie le bouton refaire image dans DEV, pour qu'il ne change que les deux avatars de Thémès ; on
 // fera les tests d'images sur lui » : la file ne compte plus que Thémès.
+// (v530) Nico : « refais le bouton DEV pour que quand on clique, ça refasse l'avatar de TOUS les personnages du camp » :
+// tous les membres, l'un après l'autre.
 let file = null;
 export const fileAvatars = () => (file ? { ...file } : null);
 export async function refaireAvatarsCamp(o = {}) {
     if (file) return fileAvatars();
     const camp = window.CAMP && window.CAMP.lire ? window.CAMP.lire() : null;
     if (!idPartie() || !camp) { alerte("Aucun camp dans cette partie."); return null; }
-    const idT = CP.idThemesDuCamp(camp);
-    const membres = (await membresADessiner()).filter(m => m.id === idT);
-    if (!membres.length) { alerte("Thémès n'est pas au camp."); return null; }
-    if (!o.sansConfirmer && !(typeof window.confirm === "function" && window.confirm("Effacer les deux avatars de Thémès et les refaire ?"))) return null;
+    const membres = await membresADessiner();
+    if (!membres.length) { alerte("Personne à dessiner au camp."); return null; }
+    if (!o.sansConfirmer && !(typeof window.confirm === "function" && window.confirm(`Effacer les avatars des ${membres.length} personnages du camp et les refaire, l'un après l'autre ?`))) return null;
     const anciennes = [];
     for (const m of membres) {
         (Array.isArray(m.images) ? m.images : []).forEach(i => { if (i && i.url) anciennes.push(i.url); });
@@ -262,9 +299,9 @@ export async function refaireAvatarsCamp(o = {}) {
     suivre(fileAvatars());
     (async () => {
         try {
-            for (let tour = 0; tour < membres.length * 2 + 2 && file.faits + file.echecs < file.total; tour++) {
+            for (const m of membres) {
                 while (occupe) await new Promise(r => setTimeout(r, 500));
-                const ok = await veiller(idT);
+                const ok = await veiller(m.id);
                 if (ok) file.faits++; else file.echecs++;
                 suivre(fileAvatars());
                 if (!peutDessiner()) break;
@@ -275,4 +312,4 @@ export async function refaireAvatarsCamp(o = {}) {
 }
 function alerte(t) { console.log("🏕️ [Camp] " + t); try { if (typeof window.alert === "function") window.alert(t); } catch (e) {} }
 
-window.CAMP_AVATARS = { veiller, dessinerImagesCamp, promptImageCamp, gabaritDuCompagnon, oublierPnj, rognerHautBas, refaireTout, refaireAvatarsCamp, fileAvatars };
+window.CAMP_AVATARS = { veiller, dessinerImagesCamp, promptImageCamp, bordTransparent, estDetouree, gabaritDuCompagnon, oublierPnj, rognerHautBas, refaireTout, refaireAvatarsCamp, fileAvatars };

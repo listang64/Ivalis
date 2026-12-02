@@ -192,6 +192,8 @@ export async function veiller() {
     const c = camp(), d = partie(), e = d.Expedition;
     if (occupe || !idPartie() || !c || !e) return null;
     if (e.Montee && !e.En_Cours) placerSonHeros().catch(() => {});   // (v524) son héros principal à sa place
+    // (v530) Le caractère des compagnons des places, lu d'avance pour le contexte du Narrateur (contexteExpeditionMJ).
+    if (window.SOCIAL && typeof window.SOCIAL.caractereConnu === "function") (e.Emplacements || []).forEach(x => { if (x && x.Pnj) window.SOCIAL.caractereConnu(x.Perso); });
     const v = d.Voyage_Groupe, enRoute = !!(v && v.Etat && v.Etat !== "vote");
     const surLeCamp = CP.pionSurLeCamp(c, position(), RAYON);
     if (e.Montee && !e.En_Cours && (enRoute || !surLeCamp)) return partir();
@@ -310,6 +312,11 @@ export function combattantsDuRecit(joueurs, tous, d = partie()) {
     return liste;
 }
 window.combattantsDuRecit = combattantsDuRecit;
+// (v530) Un compagnon du clan à une place de l'expédition en cours (il agit dans le récit comme un héros, même « au repos »).
+export function estPnjDePlace(id, d = partie()) {
+    const e = d && d.Expedition;
+    return !!(id && e && e.En_Cours && (e.Emplacements || []).some(x => x && x.Pnj && x.Perso === id) && (e.Membres || []).includes(id));
+}
 export function contexteExpeditionMJ() {
     const e = expedition(), c = camp();
     if (!e || !e.En_Cours || !c) return "";
@@ -327,10 +334,23 @@ export function contexteExpeditionMJ() {
         const psy = h && window.SOCIAL && typeof window.SOCIAL.psychologieDuHeros === "function" ? window.SOCIAL.psychologieDuHeros(h) : "";
         if (h && !h.librePourTous) return `héros${h.classe ? `, ${h.classe}` : ""}${h.genre ? `, ${typeof window.estGenreFeminin === "function" && window.estGenreFeminin(h.genre) ? "une femme" : "un homme"}` : ""}${psy ? ` — ${psy}` : ""}`;
         const i = info(id), f = i.fiche || {};
+        // (v530) Nico : « un PNJ du camp qui prend l'une des trois places d'un joueur absent doit pouvoir interagir dans le
+        // RP quand le narrateur et les joueurs parlent (en filant tout ce qu'il faut pour jouer correctement ses
+        // compagnons) ». Le compagnon d'une place : qui le joue, son métier, son peuple, sa classe, son niveau, son allure,
+        // sa façon de parler et son caractère.
+        const place = (e.Emplacements || []).find(x => x && x.Pnj && x.Perso === id);
+        if (place) {
+            const ame = window.SOCIAL && typeof window.SOCIAL.caractereConnu === "function" ? window.SOCIAL.caractereConnu(id) : "";
+            const traits = [i.occupation || f.Occupation, f.Race, (i.classe || (h && h.classe) || f.Classe) ? `${i.classe || (h && h.classe) || f.Classe} niveau ${i.niveau || (h && h.niveau) || f.Niveau || 1}` : ""].filter(Boolean).join(", ");
+            const allure = String(f.Description_Physique || "").replace(/\s+/g, " ").trim().slice(0, 220);
+            return `compagnon du clan à une place de l'expédition, joué par ${place.Nom_Joueur || "un joueur"}${traits ? ` — ${traits}` : ""}${allure ? ` — allure : ${allure}` : ""}${f.Style_De_Parole ? ` — parle : ${f.Style_De_Parole}` : ""}${ame ? ` — caractère : ${ame}` : ""}`;
+        }
         return `${(e.Suiveurs || []).includes(id) ? "suiveur" : "personnage du camp"}${[i.occupation || f.Occupation, f.Race].filter(Boolean).length ? `, ${[i.occupation || f.Occupation, f.Race].filter(Boolean).join(", ")}` : ""}`;
     };
     const groupe = (e.Membres || []).map(id => { const n = nom(id); return n ? `- ${n} (${role(id)})` : ""; }).filter(Boolean).join("\n");
-    return `--- L'EXPÉDITION ${Number(e.Numero) || ""} ---\nSEULS font partie de l'expédition : ${membres.join(", ") || "personne"}.\nLE GROUPE DE L'EXPÉDITION (ils sont TOUS là, ensemble : appuie-toi sur eux dans chaque scène, fais-les parler, agir et réagir comme un vrai groupe, les suiveurs aussi ; un héros dont le joueur est absent suit le groupe et réagit, sans rien décider d'important) :\n${groupe}${restes.length ? `\nRestés au camp (ILS NE SONT PAS LÀ : ne les fais ni parler, ni agir, ni apparaître) : ${restes.join(", ")}.` : ""}`;
+    const avecPlaces = (e.Emplacements || []).some(x => x && x.Pnj && (e.Membres || []).includes(x.Perso));
+    const consignePlaces = avecPlaces ? `\nLES COMPAGNONS DES PLACES (les PNJ du clan qui tiennent la place d'un joueur absent) sont des membres à part entière, au même rang que les héros : à chaque réponse, fais-les parler ou agir au moins une fois, avec leur caractère et leur façon de parler ; quand un héros ou le narrateur s'adresse à eux, ils répondent. Ce que le joueur qui les joue écrit pour eux est LEUR action : ne la contredis pas et ne la refais pas.` : "";
+    return `--- L'EXPÉDITION ${Number(e.Numero) || ""} ---\nSEULS font partie de l'expédition : ${membres.join(", ") || "personne"}.\nLE GROUPE DE L'EXPÉDITION (ils sont TOUS là, ensemble : appuie-toi sur eux dans chaque scène, fais-les parler, agir et réagir comme un vrai groupe, les suiveurs aussi ; un héros dont le joueur est absent suit le groupe et réagit, sans rien décider d'important) :\n${groupe}${consignePlaces}${restes.length ? `\nRestés au camp (ILS NE SONT PAS LÀ : ne les fais ni parler, ni agir, ni apparaître) : ${restes.join(", ")}.` : ""}`;
 }
 // LE BONUS AUX TESTS DES SUIVEURS (Constitution, Intelligence, Sagesse, Charisme) : un atout de plus pour les héros
 // de l'expédition en cours (app.js, atoutRace).
@@ -362,5 +382,5 @@ export async function choisirPourArene(perso, coche = true) {
     });
 }
 
-window.EXPEDITION = { estSeul, relireSeul, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
+window.EXPEDITION = { estPnjDePlace, estSeul, relireSeul, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
                       choixArene, areneActive, choisirPourArene, regles: CP };

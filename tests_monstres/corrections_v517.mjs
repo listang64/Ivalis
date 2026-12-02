@@ -118,7 +118,7 @@ const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
 await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
 await p.route('**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_APP }));
 await p.route('**/firebase-firestore.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_FIRESTORE }));
-await p.route('https://img/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#a33"/></svg>' }));
+await p.route('https://img/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect x="60" y="20" width="80" height="279" fill="#a33"/></svg>' }));   /* (v530) une image détourée : son bord est transparent */
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
 await p.goto(base + '/index.html'); await p.waitForTimeout(1500);
 
@@ -164,12 +164,13 @@ await section(async () => {
   });
   const fin = r.suivi.slice(-1)[0] || {};
   // (v521) Le bouton ne refait plus que les deux avatars de Thémès (corrections_v521) ; les autres membres gardent les leurs.
-  verifier("le bouton DEV : (v521) les deux anciennes images de Thémès effacées, puis la file jusqu'au bout",
-    r.oubliees === 2 && fin.fini && fin.total === 1 && fin.faits === 1 && r.suivi.length >= 2, JSON.stringify(r.suivi));
+  /* (v530) Le bouton refait de nouveau les avatars de TOUS les membres du camp (corrections_v530). */
+  verifier("le bouton DEV : (v530) les anciennes images de tous les membres effacées, puis la file jusqu'au bout",
+    r.oubliees === 6 && fin.fini && fin.total === 3 && fin.faits === 3 && r.suivi.length >= 2, JSON.stringify(r.suivi));
   const d = r.docs[0];
   verifier("…deux nouvelles images, deux poses et deux orientations différentes ; les autres inchangées", d.length === 2 && d[0].pose !== d[1].pose && d[0].orientation && d[0].orientation !== d[1].orientation && /neuf_/.test(d[0].url)
-    && r.docs.slice(1).every(x => x.every(i => /vieux/.test(i.url))), JSON.stringify(r.docs));
-  verifier("…dans le nouveau style (2 dessins)", r.prompts.length === 2 && r.prompts.every(x => /#1B1712/.test(x)));
+    && r.docs.slice(1).every(x => x.length === 2 && x.every(i => /neuf_/.test(i.url))), JSON.stringify(r.docs));
+  verifier("…dans le nouveau style (6 dessins : deux par membre)", r.prompts.length === 6 && r.prompts.every(x => /#1B1712/.test(x)));
   await p.evaluate(() => { document.querySelectorAll('body > div[id^="ecran-"]').forEach(e => { if (e.id !== "ecran-grimoire") e.style.display = "none"; }); window.afficherGrimoire(); });
   await p.waitForTimeout(1200); await p.evaluate(() => window.ouvrirGrimoire()); await p.waitForTimeout(1200);
   await p.evaluate(() => window.CAMP_SCENE.ouvrir()); await p.waitForTimeout(2600);

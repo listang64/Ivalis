@@ -6,6 +6,9 @@ import { db } from "./firebase-config.js?v=2";
 import { collection, query, where, getDocs, orderBy, limit, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, writeBatch, increment, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 // (v502) Pendant une expédition, le récit ne compte que ses membres (expedition.js, herosEnJeu).
 const enJeu = (l) => (typeof window.herosEnJeu === "function" ? window.herosEnJeu(l) : l);
+// (v530) Un héros qui agit : actif, ou compagnon du clan à une place de l'expédition (expedition.js, estPnjDePlace).
+const dePlace = (p) => !!(p && window.EXPEDITION && typeof window.EXPEDITION.estPnjDePlace === "function" && window.EXPEDITION.estPnjDePlace(p.idPersonnage));
+const agitEnJeu = (p) => !!p && (p.actif !== false || dePlace(p));
 
 // LE DÉPÔT DES DÉPENSES DU MJ (v294, depenses_ia.js) : une fiche par tour
 // (Depenses_MJ) et le compteur commun (Depenses_MJ_Compteur/global), le même
@@ -2281,6 +2284,8 @@ const nomCaracJoli = (nom) => nom.charAt(0) + nom.slice(1).toLowerCase();
 // L'arbitrage du tour. Rend true si le narrateur doit parler maintenant.
 async function arbitrerAvantLeMJ(messages) {
     const heros = (window.PERSOS_PARTIE || []).filter(p => p && !p.estMonstre && !p.estIllusion && p.actif !== false && p.idPersonnage);
+    // (v530) Les compagnons des places : leurs actions écrites dans le récit sont arbitrées comme celles des héros.
+    (window.PERSOS_JOUEURS_PARTIE || []).filter(p => dePlace(p) && !heros.some(h => h.idPersonnage === p.idPersonnage)).forEach(p => heros.push(p));
     if (!heros.length) return true;
     const etat = etatDesJets(messages, heros);
     if (etat.manquants.length) {
@@ -2667,7 +2672,7 @@ window.declencherTourIA = async function(options) {
         // de mon personnage ; envoie-lui les fiches personnages avec ce genre d'infos ».
         // Chaque héros du groupe : son nom, son genre (pour accorder), son peuple, sa
         // classe (au féminin s'il le faut), son âge et son allure.
-        const herosDuGroupe = enJeu((window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || []).filter(p => p && !p.estMonstre && !p.estIllusion && p.actif !== false && p.prenom));
+        const herosDuGroupe = enJeu((window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || []).filter(p => p && !p.estMonstre && !p.estIllusion && agitEnJeu(p) && p.prenom));
         if (herosDuGroupe.length) {
             const feminin = (g) => typeof window.estGenreFeminin === "function" ? window.estGenreFeminin(g) : /^f/i.test(String(g || ""));
             contexte += `\n--- LES HÉROS DU GROUPE (accorde-les selon leur genre : il, elle) ---\n`;

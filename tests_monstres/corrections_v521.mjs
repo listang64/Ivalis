@@ -167,9 +167,10 @@ await section(async () => {
     return { suivi: window.__suivi, themes: im("THEMES_P1"), ara: im("ARA"), bek: im("BEK"), prompts: window.__prompts.length, oubliees: window.__oubliees };
   });
   const fin = r.suivi.slice(-1)[0] || {};
-  verifier("Thémès : ses deux anciennes images effacées, deux nouvelles", fin.fini && fin.total === 1 && fin.faits === 1 && r.themes.length === 2 && r.themes.every(u => /neuf_/.test(u)) && r.oubliees.length === 2 && r.oubliees.every(u => /THEMES/.test(u)), JSON.stringify(r));
-  verifier("…les autres membres gardent les leurs (2 dessins en tout)", r.ara.every(u => /vieux/.test(u)) && r.bek.every(u => /vieux/.test(u)) && r.prompts === 2, JSON.stringify([r.ara, r.bek, r.prompts]));
-  verifier("le bouton du camp dit « Refaire les avatars de Thémès »", /data-outil="avatars"[^>]*>Refaire les avatars de Thémès</.test(lire("camp_scene.js")));
+  /* (v530) Nico : « refais le bouton DEV pour qu'il refasse l'avatar de tous les personnages du camp » (corrections_v530). */
+  verifier("Thémès : ses deux anciennes images effacées, deux nouvelles", fin.fini && fin.total === 3 && fin.faits === 3 && r.themes.length === 2 && r.themes.every(u => /neuf_/.test(u)) && r.oubliees.length === 6, JSON.stringify(r));
+  verifier("…(v530) les autres membres aussi (6 dessins en tout)", r.ara.every(u => /neuf_/.test(u)) && r.bek.every(u => /neuf_/.test(u)) && r.prompts === 6, JSON.stringify([r.ara, r.bek, r.prompts]));
+  verifier("le bouton du camp dit « Refaire les avatars du camp »", /data-outil="avatars"[^>]*>Refaire les avatars du camp</.test(lire("camp_scene.js")));
 });
 verifier("aucune erreur de page", !erreurs.length, erreurs.join(" | ").slice(0, 300));
 
