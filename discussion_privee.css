@@ -62,7 +62,7 @@
 .rappel-dp[hidden] { display: none; }
 .rappel-dp b { font-family: 'Cinzel', serif; font-size: 0.85em; letter-spacing: 0.06em; margin-right: 0.4em; color: #d9bf8c; }
 
-.quitter-dp { position: absolute; top: 2.5vh; right: var(--marge-dp); padding: 0.5em 1.1em; border-radius: 999px; border: 1px solid rgba(243, 233, 214, 0.45);
+.quitter-dp { position: absolute; top: calc(2.5vh + var(--marge-haute)); right: var(--marge-dp); padding: 0.5em 1.1em; border-radius: 999px; border: 1px solid rgba(243, 233, 214, 0.45);
   background: rgba(0, 0, 0, 0.55); color: #f3e9d6; font-family: 'Cinzel', serif; font-size: clamp(13px, 1.2vw, 16px); letter-spacing: 0.05em; cursor: pointer; z-index: 3; }
 .quitter-dp:hover { background: rgba(243, 233, 214, 0.15); }
 
@@ -80,13 +80,8 @@
    chez ceux qui lisent, pas d'encart pour écrire, et pas de main sur l'écran tant que le PNJ n'est pas parti. */
 .discussion-route[data-tour="attente"], .discussion-route[data-tour="pnj"]:not(:has(.encart-dp.pj)) { cursor: default; }
 .quitter-dp[hidden] { display: none; }
-/* (v494) Sur iPad (écran tactile), le haut de l'écran est flouté : « Quitter la discussion » descend un peu. Le PC ne change pas. */
-@media (hover: none) and (pointer: coarse) {
-  .quitter-dp { top: calc(2.5vh + 40px); }
-}
 
 /* (v503) « L'inviter en privé » (au camp) : en haut, au milieu. */
-.inviter-dp { position: absolute; top: 2.5vh; left: 50%; transform: translateX(-50%); padding: 0.5em 1.2em; border-radius: 999px; border: 1px solid rgba(240, 201, 94, 0.7);
+.inviter-dp { position: absolute; top: calc(2.5vh + var(--marge-haute)); left: 50%; transform: translateX(-50%); padding: 0.5em 1.2em; border-radius: 999px; border: 1px solid rgba(240, 201, 94, 0.7);
   background: rgba(60, 30, 8, 0.75); color: #f6dc8c; font-family: 'Cinzel', serif; font-size: clamp(13px, 1.2vw, 16px); letter-spacing: 0.05em; cursor: pointer; z-index: 3; }
 .inviter-dp:hover { background: rgba(110, 60, 16, 0.85); }
-@media (hover: none) and (pointer: coarse) { .inviter-dp { top: calc(2.5vh + 40px); } }

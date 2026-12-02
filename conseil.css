@@ -9,7 +9,7 @@
   background: radial-gradient(ellipse at 50% 85%, rgba(160, 72, 18, 0.55) 0%, rgba(20, 10, 4, 0.92) 55%, rgba(8, 4, 2, 0.97) 100%); color: #f3e9d6; }
 .ecran-conseil.affiche { display: block; }
 .ecran-conseil.visible { opacity: 1; }
-.cadre-conseil { position: absolute; inset: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px;
+.cadre-conseil { position: absolute; inset: max(12px, var(--marge-haute)) 16px max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px;
   max-width: 1200px; margin: 0 auto; }
 .tete-conseil { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .titre-conseil { margin: 0; font-family: 'Cinzel', 'Almendra', serif; font-size: clamp(20px, 2.6vw, 32px); color: #f6dc8c; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }

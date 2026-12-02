@@ -35,7 +35,7 @@
    le jour qui passe) par-dessus le livre, comme les autres anciennes fenêtres. */
 
 /* LES PETITS BOUTONS EN HAUT À DROITE (v300). */
-#menu-navigation-bas.nav-livre { top: 15px; bottom: auto; }
+#menu-navigation-bas.nav-livre { top: calc(15px + var(--marge-haute)); bottom: auto; }
 #menu-navigation-bas.nav-livre #bulle-volume { bottom: auto; top: 140%; }
 
 .grimoire-scene {
@@ -504,7 +504,7 @@ body > #conteneur-parametres { z-index: 95; }
 
 /* v515 — LE BOUTON DU CAMP, EN HAUT À DROITE : transparent, un contour doré qui luit, la tente dorée qui luit, l'intérieur
    noir très peu opaque. */
-.bouton-camp-livre { position: absolute; top: 14px; right: 16px; z-index: 46; width: 58px; height: 58px; border-radius: 50%; padding: 10px; cursor: pointer;
+.bouton-camp-livre { position: absolute; top: calc(14px + var(--marge-haute)); right: 16px; z-index: 46; width: 58px; height: 58px; border-radius: 50%; padding: 10px; cursor: pointer;
   background: rgba(0, 0, 0, 0.14); border: 2px solid #e2b44c;
   box-shadow: 0 0 8px rgba(242, 196, 90, 0.75), 0 0 18px rgba(242, 196, 90, 0.4), inset 0 0 8px rgba(242, 196, 90, 0.35);
   transition: transform 0.2s ease, box-shadow 0.2s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

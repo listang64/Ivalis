@@ -124,7 +124,7 @@ button.nom-vocal { border: 0; background: none; padding: 0; margin: 0; text-alig
    v515 — Nico : « le papier du vocal en haut de l'écran, qui sort du haut, au milieu du tiers gauche ». Posé sur
    l'écran du livre (vocal.js) ; il descend du haut. Ses mesures ne suivent plus le livre (--u, --s fixes).
    ========================================================================= */
-.vocal-bord { --u: 6.2px; --s: 0.8; top: 0; height: auto; overflow: visible; z-index: 45;
+.vocal-bord { --u: 6.2px; --s: 0.8; top: var(--marge-haute); height: auto; overflow: visible; z-index: 45;
   left: calc(100vw / 6); width: min(250px, 30vw); transform: translateX(-50%); }
 .papier-vocal { position: relative; right: auto; bottom: auto; width: 100%; transform: translateY(-110%); transform-origin: 50% 0; }
 .papier-vocal.sortie { transform: translateY(0) rotate(-1.2deg); }

@@ -345,7 +345,7 @@ window.signalerQuotaFirestore = function(e) {
     if (typeof document === "undefined" || document.getElementById("bandeau-quota-firestore")) return true;
     const bandeau = document.createElement("div");
     bandeau.id = "bandeau-quota-firestore";
-    bandeau.style.cssText = "position:fixed; top:12px; left:50%; transform:translateX(-50%);"
+    bandeau.style.cssText = "position:fixed; top:calc(12px + var(--marge-haute)); left:50%; transform:translateX(-50%);"
         + "z-index:2147483646; max-width:min(92vw, 720px); box-sizing:border-box;"
         + "padding:14px 48px 14px 18px; border-radius:10px;"
         + "background:rgba(60,8,8,0.96); border:2px solid #ff6b6b; color:#ffe9e9;"
@@ -2458,7 +2458,7 @@ window.toggleMenuCombat = function() {
         window.fermerMenusCoulissantsCombat();
     } else {
         menuDev.classList.add("ouvert");
-        menuDev.style.top = "0"; // Glisse depuis le haut
+        menuDev.style.top = "var(--marge-haute)"; // Glisse depuis le haut (v519 : sous la bande noire de l'iPad)
     }
     if (typeof window.positionnerBandeauApparition === "function") window.positionnerBandeauApparition();
 };

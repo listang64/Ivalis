@@ -61,7 +61,7 @@
 
 /* LES CINQ BOUTONS, ÉCRITS SUR UNE AQUARELLE. */
 /* (v491) Les boutons s'espacent sur toute la largeur de l'écran. */
-.barre-camp { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 200;
+.barre-camp { position: absolute; top: max(14px, var(--marge-haute)); left: 16px; right: 16px; z-index: 200;
   display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 6px; }
 .bouton-camp { position: relative; isolation: isolate; background: none; border: 0; padding: 0.55em 1.1em; cursor: pointer;
   font-family: 'Cinzel', 'Almendra', serif; font-weight: 700; font-size: clamp(12px, 1.55vw, 20px); color: #2a170a; letter-spacing: 0.02em;
@@ -84,10 +84,6 @@
 @media (max-width: 600px) {
   .note-camp { bottom: 200px; }
 }
-/* (v494) Sur iPad (écran tactile), le haut de l'écran est flouté : les boutons descendent un peu. Le PC ne change pas. */
-@media (hover: none) and (pointer: coarse) {
-  .barre-camp { top: calc(max(14px, env(safe-area-inset-top)) + 40px); }
-}
 
 /* =========================================================================
    v512 — LES FEUILLES DU CAMP (camp_feuilles.js). Nico : « Gestion du camp et Expédition n'ouvrent plus le livre : deux
@@ -106,7 +102,7 @@
 .feuilles-camp:not(.sorties) .feuille-camp { transition-timing-function: cubic-bezier(0.55, 0, 0.75, 0.2); transition-duration: 0.5s; }
 .page-feuille-camp { position: absolute; inset: 0; overflow: hidden; }
 .page-feuille-camp::after { display: none; }   /* pas de pliure : une feuille seule */
-.fermer-feuilles-camp { position: absolute; top: 14px; right: 16px; z-index: 2; pointer-events: auto; width: 40px; height: 40px; border-radius: 50%;
+.fermer-feuilles-camp { position: absolute; top: calc(14px + var(--marge-haute)); right: 16px; z-index: 2; pointer-events: auto; width: 40px; height: 40px; border-radius: 50%;
   border: 2px solid #c99a3a; background: rgba(40, 22, 10, 0.85); color: #f3e6c8; font-size: 20px; cursor: pointer;
   opacity: 0; transition: opacity 0.4s ease 0.3s; }
 .feuilles-camp.sorties .fermer-feuilles-camp { opacity: 1; }

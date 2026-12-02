@@ -2,7 +2,7 @@
    v515 — LE POST-IT DU SON (son_postit.js). Un petit post-it à l'encre (un haut-parleur) qui dépasse du haut de
    l'écran, à côté de celui du vocal ; touché, le post-it des réglages du son descend sous lui.
    ========================================================================= */
-.son-postit { position: absolute; top: 0; left: calc(100vw / 6 + min(125px, 15vw) + 14px); z-index: 46; pointer-events: none;
+.son-postit { position: absolute; top: var(--marge-haute); left: calc(100vw / 6 + min(125px, 15vw) + 14px); z-index: 46; pointer-events: none;
   display: flex; flex-direction: column; align-items: flex-start; }
 #ecran-grimoire:not(.visible) .son-postit { display: none; }
 .languette-son { pointer-events: auto; width: 52px; height: 58px; padding: 14px 8px 6px; border: 0; cursor: pointer; transform: rotate(3deg);
