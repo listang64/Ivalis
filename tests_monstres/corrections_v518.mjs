@@ -163,7 +163,7 @@ titre("2. LES VERSIONS");
 await section(async () => {
   const h = lire("index.html");
   verifier("index.html : monstres_competences 38", Number((h.match(/monstres_competences\.js\?v=(\d+)/) || [])[1]) >= 38);
-  verifier("version 518", /"version": 518/.test(lire("version.json")) && /VERSION_IVALIS = 518/.test(lire("trace_combat.js")));
+  verifier("version 518 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 518 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 518);
 });
 
 await b.close(); serveur.close();

@@ -340,7 +340,7 @@ await section(async () => {
   verifier("… et de même pour les images des peuples et des classes", /\.fond-classe\.droite \{ -webkit-mask-image: linear-gradient\(to right, #000 0, #000 calc\(100% - var\(--fondu-bord\)\), transparent 100%\)/.test(cc) && /\.fond-classe\.gauche \{[^}]*#000 var\(--fondu-bord\)/.test(cc) /* (v388) */);
   verifier("l'ombre des onglets des peuples et des classes s'éteint en dégradé, sans marche au bord de la page", /\.papier-onglet::after \{[^}]*0\.36\) calc\(var\(--bord\)[^}]*rgba\(34, 17, 5, 0\) calc\(\(var\(--bord\) \+ 84\)/.test(cc) && !/0\.7\) calc\(var\(--bord\)/.test(cc));
   const lc = lire("loupe_cartes.css");
-  verifier("sous la loupe, le marque-page de la marche en haut à gauche ; le verre au repos noir", /\.loupe-postit \{ position: absolute; top: 0; left: 28px;/.test(lc) && /\.loupe-lentille, \.loupe-voile \{ background: radial-gradient\(circle at 42% 38%, #2b2b2b 0, #111 48%, #000 100%\); \}/.test(lc));
+  verifier("sous la loupe, le marque-page de la marche en haut à gauche ; le verre au repos noir", /\.loupe-postit \{ position: absolute; top: (0|var\(--marge-haute\)); left: 28px;/.test(lc) /* (v519) sous la bande noire de l'iPad */ && /\.loupe-lentille, \.loupe-voile \{ background: radial-gradient\(circle at 42% 38%, #2b2b2b 0, #111 48%, #000 100%\); \}/.test(lc));
 });
 
 // =========================================================================

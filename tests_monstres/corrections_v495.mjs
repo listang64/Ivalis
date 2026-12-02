@@ -114,8 +114,10 @@ titre("2. LA BANDE DU HAUT SUR IPAD (index.html, style.css)");
 await section(async () => {
   const ix = lire("index.html"), st = lire("style.css");
   verifier("une bande fixe en haut de la page, la première chose du corps de la page", /<body>\s*<!--[\s\S]*?-->\s*<div class="bande-haut-ipad" aria-hidden="true"><\/div>/.test(ix));
-  verifier("sur iPad seulement : fixe, toute la largeur, 12 px (plus de 10, comme le veut WebKit), invisible, sans clic, tout devant",
-    /\.bande-haut-ipad \{ display: none; \}/.test(st) && /@supports \(-webkit-touch-callout: none\) \{\s*\.bande-haut-ipad \{ display: block; position: fixed; inset: 0 0 auto; height: 12px; background-color: #000;\s*background-clip: text; -webkit-background-clip: text; pointer-events: none; z-index: 2147483647; \}/.test(st));
+  // (v519) La bande n'est plus invisible : noire et opaque, haute de --marge-haute (12 px au moins, 2 × la barre d'état tant
+  // que la barre d'état est transparente) ; corrections_v519 la vérifie en détail.
+  verifier("(v519) sur iPad seulement : fixe, toute la largeur, noire et opaque, haute de --marge-haute (12 px au moins), sans clic, tout devant",
+    /\.bande-haut-ipad \{ display: none; \}/.test(st) && /@supports \(-webkit-touch-callout: none\) \{\s*:root \{ --marge-haute: max\(12px, calc\(env\(safe-area-inset-top, 0px\) \* 2\)\); \}\s*\.bande-haut-ipad \{ display: block; position: fixed; inset: 0 0 auto; height: var\(--marge-haute\); background-color: #000;\s*pointer-events: none; z-index: 2147483647; \}/.test(st));
 });
 
 const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');

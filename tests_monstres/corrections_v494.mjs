@@ -187,12 +187,14 @@ await section(async () => {
   const top = await p.evaluate(() => getComputedStyle(document.querySelector(".barre-camp")).top);
   verifier("sur PC, les boutons du haut restent où ils étaient (14 px)", top === "14px", top);
   const css = lire("camp_scene.css"), dp = lire("discussion_privee.css");
-  verifier("sur iPad (écran tactile), les boutons du haut et « Quitter la discussion » descendent de 40 px",
-    /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.barre-camp \{ top: calc\(max\(14px, env\(safe-area-inset-top\)\) \+ 40px\); \}/.test(css) && /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.quitter-dp \{ top: calc\(2\.5vh \+ 40px\); \}/.test(dp));
+  // (v519) Plus de +40 px sur écran tactile : sur iPad, les boutons du haut et « Quitter la discussion » se posent sous la
+  // bande noire du haut (--marge-haute, style.css), vérifiés par corrections_v519.
+  verifier("(v519) sur iPad, les boutons du haut et « Quitter la discussion » descendent sous la bande noire (--marge-haute)",
+    /\.barre-camp \{ position: absolute; top: max\(14px, var\(--marge-haute\)\);/.test(css) && /\.quitter-dp \{ position: absolute; top: calc\(2\.5vh \+ var\(--marge-haute\)\);/.test(dp) && !/\+ 40px\); \}/.test(css + dp));
   const ipad = await b.newPage({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
-  await ipad.setContent(`<style>${css}</style><div class="ecran-camp affiche visible"><div class="barre-camp"></div></div>`);
+  await ipad.setContent(`<style>:root { --marge-haute: 0px; }${css}</style><div class="ecran-camp affiche visible"><div class="barre-camp"></div></div>`);
   const topIpad = await ipad.evaluate(() => getComputedStyle(document.querySelector(".barre-camp")).top);
-  verifier("…vérifié sur un écran tactile émulé", topIpad === "54px", topIpad);
+  verifier("…(v519) sur un écran tactile émulé qui n'est pas un iPad, plus de décalage : 14 px", topIpad === "14px", topIpad);
   await ipad.close();
   const enc = await p.evaluate(() => window.CAMP_SCENE.encarts());
   const cs = lire("camp_scene.js"), m = cs.match(/export const ENCARTS_DEFAUT = (\{[\s\S]*?\n\});/), def = m ? JSON.parse(m[1]) : {};

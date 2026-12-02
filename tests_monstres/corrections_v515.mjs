@@ -246,7 +246,7 @@ await section(async () => {
   const r = await p.evaluate(() => window.GRIMOIRE_LIENS.sansLesMorts({ ames: { A: { statut: "vivant" }, B: { statut: "mort" }, C: {} }, liens: { "A>B": { de: "A", vers: "B" }, "A>C": { de: "A", vers: "C" }, "B>C": { de: "B", vers: "C" } } }));
   verifier("un mort quitte les fils invisibles, avec ses fils", Object.keys(r.ames).join() === "A,C" && Object.keys(r.liens).join() === "A>C", JSON.stringify(r));
   const h = lire("index.html");
-  verifier("mes_personnages.js retiré ; grimoire_membres.js et son_postit.js chargés", !/mes_personnages\.js/.test(h) && !fs.existsSync(path.join(RACINE, "mes_personnages.js")) && /grimoire_membres\.js\?v=1/.test(h) && /son_postit\.js\?v=1/.test(h) && /son_postit\.css\?v=1/.test(h));
+  verifier("mes_personnages.js retiré ; grimoire_membres.js et son_postit.js chargés", !/mes_personnages\.js/.test(h) && !fs.existsSync(path.join(RACINE, "mes_personnages.js")) && /grimoire_membres\.js\?v=1/.test(h) && /son_postit\.js\?v=1/.test(h) && /son_postit\.css\?v=\d+/.test(h));   // (v519) son_postit.css a monté
   verifier("version 515 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 515 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 515);
   verifier("aucune erreur de page", !erreurs.length, erreurs.join(" | ").slice(0, 300));
 });
