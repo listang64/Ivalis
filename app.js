@@ -15,7 +15,7 @@
 // =========================================================================
 
 import { db } from "./firebase-config.js?v=2";
-import { playlist } from "./playlist.js";
+import { THEME_PRINCIPAL, MUSIQUES_COMBAT, MUSIQUES_AMBIANCE } from "./playlist.js";
 import {
   collection,
   doc,
@@ -4496,6 +4496,9 @@ function jouerSonClic() {
 }
 
 let fileAttenteMusique = [];
+// (v526) Ce qui joue : le thème au lancement, puis l'ambiance ; le combat pendant un combat du récit (veillerMusique).
+let modeMusique = "theme", fileDuMode = "";
+const listeDuMode = (mode) => mode === "theme" ? [THEME_PRINCIPAL] : mode === "combat" ? MUSIQUES_COMBAT : MUSIQUES_AMBIANCE;
 
 function melangerPlaylist(tableau) {
   const copie = [...tableau];
@@ -4530,6 +4533,10 @@ function jouerProchaineMusique() {
   const musique = document.getElementById("musique-ambiance");
   if (!musique) return;
 
+  // (v526) Le thème principal ne joue qu'une fois : ensuite, l'ambiance (ou le combat).
+  if (modeMusique === "theme" && fileDuMode === "theme" && fileAttenteMusique.length === 0) modeMusique = "ambiance";
+  if (fileDuMode !== modeMusique) { fileDuMode = modeMusique; fileAttenteMusique = []; }
+  const playlist = listeDuMode(modeMusique);
   if (fileAttenteMusique.length === 0) {
     if (!playlist || playlist.length === 0) {
       console.warn("La playlist est vide.");
@@ -4553,7 +4560,7 @@ function jouerProchaineMusique() {
     }
     console.error("Impossible de lire la musique d'ambiance :", e);
     echecsMusiqueDAffilee++;
-    if (echecsMusiqueDAffilee >= (playlist ? playlist.length : 1)) {
+    if (echecsMusiqueDAffilee >= Math.max(1, listeDuMode(modeMusique).length)) {
       console.warn("Aucun titre de la playlist n'est lisible : on renonce.");
       echecsMusiqueDAffilee = 0;
       return;
@@ -4561,6 +4568,17 @@ function jouerProchaineMusique() {
     jouerProchaineMusique();
   });
 }
+
+// (v526) Un combat du récit commence : les musiques de combat, au hasard, en boucle ; il finit : l'ambiance.
+function veillerMusique() {
+  const combat = typeof window.combatRPActif === "function" && window.combatRPActif(window.PARTIE_DATA || {});
+  const voulu = combat ? "combat" : (modeMusique === "theme" ? "theme" : "ambiance");
+  if (voulu === modeMusique) return;
+  modeMusique = voulu;
+  jouerProchaineMusique();
+}
+window.modeMusique = () => modeMusique;
+window.veillerMusique = veillerMusique;
 
 // =========================================================================
 //  LE PRÉCHARGEMENT, DERRIÈRE LE SCEAU
@@ -4673,8 +4691,10 @@ function entrerDansLeJeu() {
     window.appliquerVolumesAudio();
     // Événement pour jouer automatiquement la musique suivante quand la piste se termine
     musique.addEventListener("ended", jouerProchaineMusique);
-    // Lance la première musique de la playlist
+    // (v526) Le thème principal d'abord ; la veille passe au combat et en revient.
+    modeMusique = "theme";
     jouerProchaineMusique();
+    if (!window.__veilleMusique) window.__veilleMusique = setInterval(veillerMusique, 1500);
   }
 
   const page = document.documentElement;

@@ -13031,3 +13031,9 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Plusieurs combattants pour un joueur** (`combat.js`, `commandePlusieurs`) : les flèches du pilote (DEV) servent aussi à celui qui commande plusieurs combattants : passer de l'un à l'autre, le suivant qui n'a pas choisi, l'avatar qui suit celui dont c'est le tour (« Personnage 1/3 »).
 - **« Qui joues-tu ? »** (`combat_rp.js`, `htmlChoixSuiveurs`, `choisirCombattantRP`) : sur la feuille « Qui vous fait face ? », avant que les pions ne se posent : son héros (d'office) ou un suiveur de l'expédition (sa fiche d'aventurier lui passe) ; pas celui qu'un autre joueur a pris.
 - corrections_v525 le vérifie.
+
+## v526 — Les nouvelles musiques
+
+- Nico : « on change toutes les musiques du jeu ; les autres, on ne les garde pas ». `playlist.js` : `THEME_PRINCIPAL` (au lancement), `MUSIQUES_COMBAT` (deux), `MUSIQUES_AMBIANCE` (deux) ; les anciennes sont retirées.
+- `app.js` : au lancement (`entrerDansLeJeu`), le thème principal, une fois ; puis l'ambiance, au hasard et en boucle ; pendant un combat du récit (`combatRPActif` : préparation, combat, narration), les musiques de combat au hasard et en boucle ; le combat fini, l'ambiance revient (`veillerMusique`, toutes les 1,5 s).
+- corrections_v526 le vérifie.
