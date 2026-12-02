@@ -46,20 +46,21 @@ export const IMAGE_REFERENCE_ENCART = "https://res.cloudinary.com/dlkjq4kvg/imag
 export const TYPES_ENCART = { perso: "Personnage", compagnon_gros: "Compagnon au sol (gros)", compagnon_petit: "Compagnon au sol (petit)", compagnon_air: "Compagnon dans les airs" };
 // « COPIER LE CODE » : les encarts posés par Nico, collés ici, valent pour toutes les parties futures
 // (la base, Carte_Livre/Camp_Encarts, passe devant tant qu'elle en a).
+// (v534) Les encarts posés par Nico (le code copié du camp, collé tel quel).
 export const ENCARTS_DEFAUT = {
-  "1": { "x": -0.1193, "y": 0.366, "cote": 0.4118, "couche": 4, "type": "perso" },
-  "2": { "x": 0.0687, "y": 0.5472, "cote": 0.2415, "couche": 5, "type": "perso" },
-  "3": { "x": 0.1818, "y": 0.5882, "cote": 0.1972, "couche": 6, "type": "perso" },
+  "1": { "x": -0.1154, "y": 0.4122, "cote": 0.4118, "couche": 2, "type": "perso" },
+  "2": { "x": 0.0437, "y": 0.5656, "cote": 0.2415, "couche": 4, "type": "perso" },
+  "3": { "x": 0.1974, "y": 0.6014, "cote": 0.1972, "couche": 5, "type": "perso" },
   "4": { "x": 0.5339, "y": 0.7215, "cote": 0.0909, "couche": 3, "type": "perso" },
   "5": { "x": 0.4647, "y": 0.7448, "cote": 0.0701, "couche": 9, "type": "perso" },
-  "6": { "x": 0.3776, "y": 0.6848, "cote": 0.1154, "couche": 9, "type": "perso" },
+  "6": { "x": 0.3518, "y": 0.6876, "cote": 0.1154, "couche": 9, "type": "perso" },
   "7": { "x": 0.7234, "y": 0.434, "cote": 0.4008, "couche": 2, "type": "perso" },
   "8": { "x": 0.7193, "y": 0.5583, "cote": 0.2206, "couche": 7, "type": "perso" },
   "9": { "x": 0.6109, "y": 0.6243, "cote": 0.1795, "couche": 8, "type": "perso" },
   "10": { "x": 0.5786, "y": 0.6896, "cote": 0.118, "couche": 8, "type": "perso" },
-  "11": { "x": 0.2911, "y": 0.6118, "cote": 0.1805, "couche": 3, "type": "perso" },
-  "12": { "x": 0.3827, "y": 0.7495, "cote": 0.1539, "couche": 1, "type": "compagnon_petit" },
-  "13": { "x": 0.6357, "y": 0.3125, "cote": 0.0977, "couche": 3, "type": "compagnon_air" },
+  "11": { "x": 0.2526, "y": 0.626, "cote": 0.1805, "couche": 3, "type": "perso" },
+  "12": { "x": 0.4053, "y": 0.7679, "cote": 0.1539, "couche": 1, "type": "compagnon_petit" },
+  "13": { "x": 0.6102, "y": 0.3313, "cote": 0.0977, "couche": 3, "type": "compagnon_air" },
   "14": { "x": 0.4818, "y": 0.7241, "cote": 0.08, "couche": 9, "type": "compagnon_gros" }
 };
 // La hauteur sur la largeur de l'image (lue sur la première couche chargée ; un iPad en attendant).

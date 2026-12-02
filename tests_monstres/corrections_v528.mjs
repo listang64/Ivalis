@@ -117,7 +117,7 @@ await section(async () => {
   });
   verifier("le fond de la carte en grand : le nouveau parchemin, plus la page du livre étirée", /parchemin_carte\.webp/.test(r.fond) && !/page\.webp/.test(r.fond), r.fond.slice(0, 120));
   verifier("…une image de qualité (2560 × 1600), chargée", r.l === 2560 && r.h === 1600, r.l + " × " + r.h);
-  verifier("…à peine adouci quand la carte est en grand (plus le flou de 5 px)", /blur\(0\.6px\)/.test(r.flou), r.flou);
+  verifier("…net quand la carte est en grand (v534 : plus de flou du tout, trop lourd sur iPad)", r.flou === "none", r.flou);
   const t = fs.statSync(path.join(RACINE, "images/grimoire/parchemin_carte.webp")).size;
   verifier("…léger à charger (moins de 400 Ko)", t < 400000, Math.round(t / 1024) + " Ko");
 });

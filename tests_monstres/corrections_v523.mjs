@@ -198,7 +198,10 @@ await section(async () => {
   const enRoute = await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "ouverture"), 10000);
   await p.waitForTimeout(400);
   // Le centre du verre : son reflet, un disque posé autour de lui (loupe_cartes.js, poserVerre).
-  const c = await p.evaluate(() => { const f = document.querySelector("#loupe-ecran .loupe-reflet, #loupe-ecran [class*=reflet]").getBoundingClientRect(), e = document.getElementById("loupe-ecran").getBoundingClientRect(); return { x: Math.round(f.left + f.width / 2), y: Math.round(f.top + f.height / 2) }; });
+  /* (v534) Le reflet n'est plus posé (plus d'effet dans le verre) : le centre du verre, c'est le point d'origine de
+     l'image de la loupe, que sa transformation (translation, puis rotation et échelle autour de lui) amène au centre. */
+  const c = await p.evaluate(() => { const i = document.querySelector("#loupe-ecran .loupe-image"), m = i.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/), o = i.style.transformOrigin.split(" ").map(parseFloat), e = document.getElementById("loupe-ecran").getBoundingClientRect();
+    return m ? { x: Math.round(e.left + Number(m[1]) + o[0]), y: Math.round(e.top + Number(m[2]) + o[1]) } : { x: 0, y: 0 }; });
   verifier("au bout de sa glisse, la loupe est centrée sur le point touché (et non plus au milieu de l'écran)", enRoute && Math.abs(c.x - point.x) < 25 && Math.abs(c.y - point.y) < 25, JSON.stringify(c) + " visé " + JSON.stringify(point));
   await p.evaluate(() => window.LOUPE_CARTES.figer(null));
   const ouverte = await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "ouverte"), 10000);

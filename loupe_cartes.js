@@ -44,8 +44,6 @@
     const LARGEUR_IMAGE = 600;                            // la taille de l'image à l'échelle 1
     const LIVRE_L = 1514, LIVRE_H = 984;                  // la double page (unités du livre)
     const ZOOM_MAX = 4;
-    const GROSSISSEMENT = 1.7;
-    const GROSSISSEMENT_REPOS = 1.6;   // (v336) au repos, dans le verre : ce qui est dessous, grossi
     const DUREE = { glisse: 520, plongee: 680 };
     const G = () => window.GRIMOIRE || null;
     const $ = (id) => document.getElementById(id);
@@ -179,37 +177,6 @@
         img.style.transform = `translate(${(c.x - ox).toFixed(2)}px, ${(c.y - oy).toFixed(2)}px) rotate(${a.toFixed(2)}deg) scale(${k.toFixed(4)})`;
         if (opacite !== undefined) img.style.opacity = String(opacite);
     }
-    // --- CE QUE LA GLISSE MONTRE SOUS LE VERRE --------------------------------
-    // Les images visibles à cet endroit (la table, le livre, la carte de la double
-    // page), recopiées à leur place à l'écran ; la glisse les grossit sous le verre.
-    function imagesDessous() {
-        const l = [$("grimoire-table"), document.querySelector("#ecran-grimoire .grimoire-fond-livre")];
-        const ici = carteOuverte();
-        if (ici && ici.type === "monde") l.push(...document.querySelectorAll("#grimoire-livre .page-carte .image-carte"));
-        else if (ici && ici.type === "region") {
-            const v = $("vue-carte-region");
-            if (v && !v.classList.contains("en-tourne") && !v.classList.contains("en-grand")) l.push($("carte-region-image"));
-        }
-        const E = ecranTaille();
-        return l.filter(x => x && x.isConnected && getComputedStyle(x).display !== "none").map(x => {
-            const r = x.getBoundingClientRect(), cs = getComputedStyle(x);
-            return { src: x.currentSrc || x.src || "", x: r.left - E.x, y: r.top - E.y, w: r.width, h: r.height, fit: cs.objectFit || "fill", pos: cs.objectPosition || "50% 50%" };
-        }).filter(i => i.src && i.w > 0 && i.h > 0);
-    }
-    // (v344) Nico : « quand on fait la loupe, qu'on ait l'impression que ça ne charge pas
-    // mais que ça fait partie intégrante de la carte ». Les lieux, le pion et la route
-    // d'une carte régionale vivent dans sa carte vivante : la loupe en grossit une copie
-    // figée (copieCarteRegionale), posée sur l'image pendant l'animation.
-    // Sans elle, ils n'apparaissaient qu'à la fin, quand la carte vivante prenait la place.
-    function copieVivante(dx, dy) {
-        const carte = $("carte-region"), v = $("vue-carte-region"), ici = carteOuverte();
-        if (!ici || ici.type !== "region" || !carte || !v || v.classList.contains("en-tourne") || typeof window.copieCarteRegionale !== "function") return null;
-        const c = window.copieCarteRegionale("loupe");
-        if (!c) return null;
-        const r = carte.getBoundingClientRect(), E = ecranTaille();
-        Object.assign(c.element.style, { position: "absolute", left: (r.left - E.x - dx).toFixed(1) + "px", top: (r.top - E.y - dy).toFixed(1) + "px", transformOrigin: "0 0", transform: `scale(${(r.width / c.largeur).toFixed(6)})` });
-        return c.element;
-    }
     // (v383) Ce que porte la carte vivante a-t-il changé ? grimoire_regions.js le compte
     // (un observateur) : plus de relecture de tout son HTML.
     const signatureVivante = () => {
@@ -217,7 +184,6 @@
         if (R && typeof R.versionVue === "function") return R.versionVue();
         const carte = $("carte-region"); return carte ? carte.innerHTML.length : 0;
     };
-    const htmlImages = (items, dx, dy) => items.map(i => `<img src="${i.src.replace(/"/g, "&quot;")}" alt="" draggable="false" style="left:${(i.x - dx).toFixed(1)}px;top:${(i.y - dy).toFixed(1)}px;width:${i.w.toFixed(1)}px;height:${i.h.toFixed(1)}px;object-fit:${i.fit};object-position:${i.pos}">`).join("");
     // Le verre au repos (v383) : seulement sa place et sa taille.
     function poserLentille(a) {
         const lent = el.lentille;
@@ -230,30 +196,17 @@
     // repos ne s'efface qu'au début de la glisse (rendreGlisse) : on ne voit jamais un
     // verre vide.
     const decoder = (racine) => racine.querySelectorAll("img").forEach(i => { try { if (i.decode) i.decode().catch(() => {}); } catch (e) {} });
+    // (v534) Nico : « sur iPad, ça lag quand la loupe va sur la carte et grossit ; allège les animations et enlève tout
+    // effet de loupe à l'intérieur de la loupe ». Plus de copie grossie sous le verre (les images et la carte vivante
+    // recopiées, puis agrandies à chaque image de l'animation) : le dessous reste vide.
     function remplirDessous() {
-        const items = imagesDessous();
-        const sig = JSON.stringify([items.map(i => [i.src, Math.round(i.x), Math.round(i.y), Math.round(i.w), Math.round(i.h)]), signatureVivante()]);
-        if (el.dessous.__sig === sig) return;
-        el.dessous.__sig = sig;
-        el.dessous.innerHTML = htmlImages(items, 0, 0);
-        const copie = copieVivante(0, 0);
-        if (copie) el.dessous.appendChild(copie);
-        decoder(el.dessous);
+        if (el.dessous.__sig !== "vide") { el.dessous.__sig = "vide"; el.dessous.innerHTML = ""; }
     }
     // Au repos, tout ce que la glisse montrera est déjà prêt (et décodé).
     function preparer() {
         remplirDessous();
         const v = $("carte-region-image"), src = v && (v.currentSrc || v.src);
         if (src && el.statique.getAttribute("src") !== src) { el.statique.src = src; decoder(el.ecran); }
-    }
-    const poserDessous = (c, m, opacite) => {
-        el.dessous.style.transform = `translate(${(c.x * (1 - m)).toFixed(2)}px, ${(c.y * (1 - m)).toFixed(2)}px) scale(${m.toFixed(4)})`;
-        el.dessous.style.opacity = String(opacite);
-    };
-    function poserVerre(c, r) {
-        const rr = r * 1.015;
-        el.verre.style.clipPath = el.verre.style.webkitClipPath = `circle(${rr.toFixed(2)}px at ${c.x.toFixed(2)}px ${c.y.toFixed(2)}px)`;
-        Object.assign(el.reflet.style, { left: (c.x - rr) + "px", top: (c.y - rr) + "px", width: 2 * rr + "px", height: 2 * rr + "px" });
     }
     // Le contenu de la scène (posé en grand, en S) vu dans le livre (en B), grossi de m autour de c.
     function transformeLivre(S, B, c, m) {
@@ -406,32 +359,30 @@
         });
     }
     // La glisse (t : 0 au coin, 1 au centre) : la carte du livre, grossie sous le verre.
+    // (v534) Seule la loupe se déplace (une transformation, faite par la carte graphique) : son verre ne grossit plus
+    // rien, on voit à travers le livre tel qu'il est. Rien n'est redécoupé ni redessiné pendant la glisse.
     function rendreGlisse(S, B, t) {
         const a = repos(), C = centre();
         const c = { x: lerp(a.c.x, C.x, t), y: lerp(a.c.y, C.y, t) }, r = lerp(a.r, rayonCentre(), t);
         poserImage(el.image, c, r, lerp(a.a, 16, t), 1);
-        poserVerre(c, r);
-        const m = lerp(GROSSISSEMENT_REPOS, GROSSISSEMENT, t);
-        poserScene(transformeLivre(S, B, c, m));
-        poserDessous(c, m, 1);
-        el.flou.style.opacity = "0";
-        el.reflet.style.opacity = "1";
-        // (v383) Le voile grisâtre du verre au repos s'efface sur le premier tiers de la
-        // glisse (et revient à la fin du retour) : du verre du coin à la carte grossie.
-        el.voile.style.opacity = String(Math.max(0, 1 - t / 0.35).toFixed(3));
+        if (el.verre.style.visibility !== "hidden") { el.verre.style.visibility = "hidden"; el.verre.style.opacity = "0"; }
     }
     // La plongée (t : 0 la loupe au centre, 1 la carte en grand).
+    // (v534) La plongée, légère : la carte part de sa place dans le livre (sans grossissement sous le verre) et grandit
+    // jusqu'à l'écran en apparaissant en fondu, la loupe grandit et s'efface. Plus de cercle redécoupé à chaque image
+    // (le clip-path), plus de copie grossie ni de papier flouté : des transformations et des opacités seulement.
     function rendrePlongee(S, B, t) {
         const C = centre(), r = lerp(rayonCentre(), rayonTout(), t);
-        poserImage(el.image, C, r, 16, t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3);
-        poserVerre(C, r);
-        const d = transformeLivre(S, B, C, GROSSISSEMENT);
+        poserImage(el.image, C, r, 16, t < 0.55 ? 1 : Math.max(0, 1 - (t - 0.55) / 0.35));
+        if (el.verre.style.visibility !== "visible") {
+            el.verre.style.visibility = "visible";
+            el.verre.style.clipPath = el.verre.style.webkitClipPath = "none";
+            el.flou.style.opacity = "0"; el.reflet.style.opacity = "0"; el.voile.style.opacity = "0";
+        }
+        el.verre.style.opacity = String(Math.min(1, t * 1.6).toFixed(3));
+        const d = transformeLivre(S, B, C, 1);
         const s = Math.exp(lerp(Math.log(d.s), 0, t));
         poserScene({ s, x: lerp(d.x, 0, t), y: lerp(d.y, 0, t) });
-        poserDessous(C, GROSSISSEMENT * Math.exp(t * 0.9), 1 - t);
-        el.flou.style.opacity = String(t);
-        el.reflet.style.opacity = String(1 - t);
-        el.voile.style.opacity = "0";
     }
     // Le contenu des animations : une image fixe de la carte, à la place S.
     function poserStatique(S) {
@@ -478,6 +429,7 @@
         // En grand : la carte vivante prend la place de l'image fixe.
         poserScene(null);
         el.verre.style.clipPath = el.verre.style.webkitClipPath = "none";
+        el.verre.style.visibility = "visible"; el.verre.style.opacity = "1";
         el.image.style.opacity = "0";
         if (c.type === "monde") calquesDansLaPlanche(true);
         else if (!(window.agrandirCarteRegionale && window.agrandirCarteRegionale(el.plan))) { fermerVite(); return false; }

@@ -234,7 +234,7 @@ await section(async () => {
   const r = await p.evaluate(async () => {
     const enc = {}; enc[1] = { x: 0.3, y: 0.3, cote: 0.3, couche: 2, type: "perso" }; enc[2] = { x: 0.3, y: 0.3, cote: 0.3, couche: 5, type: "perso" };
     // Ara est au camp avec un seul autre : Thémès (les héros partent à l'expédition du banc).
-    window.PARTIE_DATA = { ...window.PARTIE_DATA, Expedition: { Membres: ["H1", "H2"] } };
+    window.PARTIE_DATA = { ...window.PARTIE_DATA, Expedition: { Membres: ["H1", "H2"], En_Cours: true } };   /* (v532) partis pour de bon */
     window.CAMP_SCENE.lireEncarts({ Encarts: enc, Prochain_Numero: 3 });
     await window.CAMP_SCENE.preparerPersonnages();
     // (v494) 50 % de chance d'apparaître : on retire jusqu'à avoir les deux.
@@ -259,7 +259,7 @@ await section(async () => {
   verifier("le clic se juge au pixel : sur l'image, le personnage ; dans son vide, celui de derrière ; ailleurs, personne",
     r.droite === r.devant && r.gauche === (r.devant === "PNJ_ARA" ? r.derriere : r.devant) && r.devant !== r.derriere && r.dehors === null && [r.devant, r.derriere].includes("PNJ_ARA"), JSON.stringify(r).slice(0, 220));
   const css = lire("camp_scene.css");
-  verifier("ni halo ni grossissement au survol", !/\.perso-camp:hover|silhouette-camp[^{]*:hover|perso-camp[^{]*:hover/.test(css) && !/\.perso-camp[^}]*scale\(/.test(css) && r.filtre === "none", r.filtre);
+  verifier("ni halo ni grossissement au survol", !/\.perso-camp:hover|silhouette-camp[^{]*:hover|perso-camp[^{]*:hover/.test(css) && !/\.perso-camp[^}]*scale\(/.test(css) && !/drop-shadow|blur/.test(r.filtre), r.filtre);   /* (v532) seul le réglage de teinte (sepia…) */
   verifier("une ombre légère au pied (un dégradé, pas de filtre)", /radial-gradient/.test(r.ombre.fond) && r.ombre.contenu === '""', JSON.stringify(r.ombre).slice(0, 120));
   verifier("toute image du camp passe compressée (q_auto,f_auto), les anciennes comprises", r.urls === "https://res.cloudinary.com/x/image/upload/q_auto,f_auto/v1/a.png | https://res.cloudinary.com/x/image/upload/q_auto,f_auto/v1/a.png", r.urls);
   verifier("les boutons du haut s'espacent sur toute la largeur de l'écran", r.barre === "space-evenly" && r.etendue > r.largeur * 0.6, `${r.barre} ${Math.round(r.etendue)}/${r.largeur}`);
@@ -280,7 +280,7 @@ await section(async () => {
   const cs = lire("camp_scene.js");
   const m = cs.match(/export const ENCARTS_DEFAUT = (\{[\s\S]*?\n\});/);
   const def = m ? JSON.parse(m[1]) : {};
-  verifier("les encarts de Nico pour toutes les parties (11 au moins, leurs couches)", Object.keys(def).length >= 11 && def[1].x === -0.1193 && def[7].cote === 0.4008 && def[5].couche === 9 && def[11].y === 0.6118);
+  verifier("les encarts de Nico pour toutes les parties (11 au moins, leurs couches)", Object.keys(def).length >= 11 && def[1].x === -0.1154 && def[7].cote === 0.4008 && def[5].couche === 9 && def[11].y === 0.626);   /* (v534) les nouveaux encarts de Nico */
   await p.evaluate(() => window.CAMP_SCENE.fermer()); await p.waitForTimeout(2200);
 });
 

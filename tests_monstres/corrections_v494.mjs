@@ -198,7 +198,7 @@ await section(async () => {
   await ipad.close();
   const enc = await p.evaluate(() => window.CAMP_SCENE.encarts());
   const cs = lire("camp_scene.js"), m = cs.match(/export const ENCARTS_DEFAUT = (\{[\s\S]*?\n\});/), def = m ? JSON.parse(m[1]) : {};
-  verifier("les encarts de Nico (14, dont les trois du compagnon)", Object.keys(def).length === 14 && def[6].x === 0.3776 && def[6].couche === 9 && def[12].type === "compagnon_petit" && def[13].type === "compagnon_air" && def[14].type === "compagnon_gros" && def[5].x === 0.4647);
+  verifier("les encarts de Nico (14, dont les trois du compagnon)", Object.keys(def).length === 14 && def[6].x === 0.3518 && def[6].couche === 9 /* (v534) */ && def[12].type === "compagnon_petit" && def[13].type === "compagnon_air" && def[14].type === "compagnon_gros" && def[5].x === 0.4647);
 });
 
 titre("3. LA GESTION DU CAMP");

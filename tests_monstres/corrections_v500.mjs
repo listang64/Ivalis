@@ -181,7 +181,8 @@ await section(async () => {
   verifier("…le noir revient sur le camp, le livre devant (camp-noir)", r.some(x => /camp-dessous/.test(x.cls) && /camp-noir/.test(x.cls)));
   verifier("…puis tout redevient normal", !/camp-dessous|camp-noir|vers-le-camp/.test(r[r.length - 1].cls), r[r.length - 1].cls);
   const cs = lire("camp_scene.js"), mm = cs.match(/export const ENCARTS_DEFAUT = (\{[\s\S]*?\n\});/), def = mm ? JSON.parse(mm[1]) : {};
-  const nico = { 6: [0.3776, 0.6848, 0.1154, 9], 13: [0.6357, 0.3125, 0.0977, 3], 14: [0.4818, 0.7241, 0.08, 9], 1: [-0.1193, 0.366, 0.4118, 4], 12: [0.3827, 0.7495, 0.1539, 1] };
+  /* (v534) les nouveaux encarts de Nico */
+  const nico = { 6: [0.3518, 0.6876, 0.1154, 9], 13: [0.6102, 0.3313, 0.0977, 3], 14: [0.4818, 0.7241, 0.08, 9], 1: [-0.1154, 0.4122, 0.4118, 2], 12: [0.4053, 0.7679, 0.1539, 1] };
   verifier("les encarts de Nico (v500 : le 6, le 13 et le 14 bougent)", Object.keys(def).length === 14 && Object.entries(nico).every(([k, v]) => JSON.stringify([def[k].x, def[k].y, def[k].cote, def[k].couche]) === JSON.stringify(v)), JSON.stringify(def[13]));
 });
 
