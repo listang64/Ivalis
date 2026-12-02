@@ -309,6 +309,12 @@ function htmlCommerce(id, camp, bloque, mb) {
         ${fait ? `<span class="badge-intendant">${c.Paye ? "payé" : "prévu"}</span>` : `<button type="button" class="lien-fiche valider-commerce" data-action="gestion" data-gc="commerce" data-id="${echapper(id)}"${bloque ? " disabled" : ""}>Valider</button>`}
       </div>`;
 }
+// (v532) Le trait d'encre qui sépare deux tâches : une ligne ondulée, un losange au milieu, deux vrilles.
+const DESSIN_SEPARATION = `<svg class="trait-separation-tache" viewBox="0 0 300 22" preserveAspectRatio="none" aria-hidden="true">
+    <path class="trait" d="M6 11 C40 6 80 15 118 11 C128 10 134 8 140 11 M160 11 C166 14 172 12 182 11 C220 7 260 16 294 11"/>
+    <path class="vrille" d="M140 11 C136 4 128 5 129 10 C130 14 136 13 135 9 M160 11 C164 18 172 17 171 12 C170 8 164 9 165 13"/>
+    <path class="losange" d="M150 4 L156 11 L150 18 L144 11 Z"/></svg>`;
+let groupesAffiches = new Set();
 function htmlDroite() {
     const camp = C() && C().lire(), P = R();
     if (!camp || !P) return `<div class="contenu-page page-gestion-droite"></div>`;
@@ -324,10 +330,38 @@ function htmlDroite() {
         return t >= 0 ? t : n + 1; };
     const ids = Object.keys(camp.Membres || {}).sort((a, b) => ordre(a) - ordre(b) || String(nomDe(a, camp)).localeCompare(String(nomDe(b, camp)), "fr"));
     const ici = ids.filter(id => !loin.has(id)).length;
+    // (v532) Nico : « sépare par un dessin les membres selon leurs tâches dans le camp ; fais apparaître / disparaître ce
+    // dessin selon les tâches ». Un trait d'encre et le nom de la tâche avant chaque groupe ; un groupe qui naît se
+    // dessine, un groupe qui se vide s'efface (le narrateur, tout en bas, n'en a pas).
+    const groupe = (id) => { const mb = camp.Membres[id] || {};
+        if (P.estThemes(id, mb)) return "";
+        if (loin.has(id)) return "expedition";
+        return ordreTaches.includes(mb.Tache || "") ? mb.Tache : "repos"; };
+    const rang = (k) => k === "expedition" ? n + 2 : k === "repos" ? n + 1 : ordreTaches.indexOf(k);
+    const titreGroupe = (k) => k === "expedition" ? "En expédition" : k === "repos" ? "Au repos" : (P.TACHES[k] || {}).nom || k;
+    const presents = [...new Set(ids.map(groupe).filter(Boolean))];
+    const partants = [...groupesAffiches].filter(k => !presents.includes(k));
+    const nouveaux = new Set(presents.filter(k => !groupesAffiches.has(k)));
+    groupesAffiches = new Set(presents);
+    if (partants.length) setTimeout(() => maj(true), 700);   // le trait effacé, la liste se resserre
+    const separation = (k, classe) => `<li class="separation-tache${classe ? " " + classe : ""}" data-groupe="${echapper(k)}" aria-hidden="true">
+        <span class="nom-separation-tache">${echapper(titreGroupe(k))}</span>${DESSIN_SEPARATION}</li>`;
+    const lignes = [];
+    let avant = null;
+    const fantomes = partants.slice().sort((a, b) => rang(a) - rang(b));
+    const poserFantomes = (jusque) => { while (fantomes.length && rang(fantomes[0]) < jusque) lignes.push(separation(fantomes.shift(), "disparait")); };
+    ids.forEach(id => {
+        const k = groupe(id);
+        if (k && k !== avant) { poserFantomes(rang(k)); lignes.push(separation(k, nouveaux.has(k) ? "apparait" : "")); }
+        if (!k) poserFantomes(Infinity);
+        avant = k;
+        lignes.push(htmlMembre(id, camp, partis, bloque));
+    });
+    poserFantomes(Infinity);
     return `<div class="contenu-page page-gestion-droite defile-fiche">
         <div class="entete-groupe">${lavis(TEINTE_MEMBRES, "membres-camp-titre")}<span class="titre-page-fiche">Les membres du camp</span></div>${FLEURON}
         <div class="compte-suiveurs">${ids.length} membre${ids.length > 1 ? "s" : ""}${ici !== ids.length ? `, dont ${ici} au camp` : ""}</div>
-        <ul class="liste-membres-gestion">${ids.map(id => htmlMembre(id, camp, partis, bloque)).join("")}</ul>
+        <ul class="liste-membres-gestion">${lignes.join("")}</ul>
       </div>${(window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.FLECHE_DEFILE) || ""}`;
 }
 

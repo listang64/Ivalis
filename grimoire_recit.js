@@ -173,15 +173,11 @@ function herosDeLaPartie() {
     const source = (window.PERSOS_JOUEURS_PARTIE && window.PERSOS_JOUEURS_PARTIE.length ? window.PERSOS_JOUEURS_PARTIE : window.PERSOS_PARTIE) || [];
     return source.filter(p => p && p.idPersonnage && !p.estMonstre && !p.estIllusion);
 }
-// (v530) …et les compagnons du clan qu'il a mis à une place de l'expédition en cours : il écrit aussi pour eux dans le récit.
-function mesPlacesPnj(id) {
-    const e = (window.PARTIE_DATA || {}).Expedition;
-    if (!e || !e.En_Cours) return new Set();
-    return new Set((e.Emplacements || []).filter(x => x && x.Pnj && x.Joueur === id && (e.Membres || []).includes(x.Perso)).map(x => x.Perso));
-}
+// (v532) Nico : « les PNJ placés dans les slots principaux ne peuvent pas être joués par les joueurs dans le récit » :
+// seulement ses héros actifs (plus les compagnons des places, que v530 lui laissait jouer).
 function mesHeros() {
-    const id = moi(), places = mesPlacesPnj(id);
-    return herosDeLaPartie().filter(p => p.statut !== "Mort" && ((p.idJoueur === id && p.actif !== false) || places.has(p.idPersonnage)));
+    const id = moi();
+    return herosDeLaPartie().filter(p => p.idJoueur === id && p.actif !== false && p.statut !== "Mort");
 }
 function monHeros() {
     const liste = mesHeros();

@@ -260,7 +260,8 @@ export async function preparerPersonnages() {
     const persos = (window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || []).filter(h => h && h.idPersonnage && !h.estIllusion && !h.estMonstre && h.statut !== "Mort");
     const choix = (window.PARTIE_DATA || {}).Heros_Principaux || {};
     const principaux = [...new Set(persos.map(h => h.idJoueur).filter(Boolean))].map(j => CP.herosPrincipal(j, persos, choix));
-    const partis = ((window.PARTIE_DATA || {}).Expedition || {}).Membres || [];
+    // (v532) Une expédition montée mais pas partie est encore au camp : ses membres y restent visibles.
+    const exp = (window.PARTIE_DATA || {}).Expedition || {}, partis = exp.En_Cours ? (exp.Membres || []) : [];
     const ids = CP.presentsAuCamp(c, principaux, partis);
     const compagnons = [];
     for (const id of ids) {
@@ -541,5 +542,5 @@ setInterval(() => {
     majBoutons();
 }, 1500);
 
-window.CAMP_SCENE = { ouvrir, fermer, ouvert: () => ouvert, preparerPersonnages, codeDesEncarts, encarts: () => encarts, placement: () => placement,
+window.CAMP_SCENE = { ouvrir, fermer, ouvert: () => ouvert, preparerPersonnages, personnages: () => personnages, codeDesEncarts, encarts: () => encarts, placement: () => placement,
                       entrerEdition, quitterEdition, COUCHES, IMAGE_REFERENCE_ENCART, TYPES_ENCART, lireEncarts, toucherPerso, precharger, prechargerEnFond, urlCamp };

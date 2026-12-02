@@ -269,6 +269,8 @@ await section(async () => {
 titre("5. LES PERSONNAGES DU CAMP, PLACÉS AU HASARD");
 await section(async () => {
   // (v494) Chacun n'a que 50 % de chance d'apparaître : on retire jusqu'à ce que tous les présents soient placés.
+  /* (v532) « parti en expédition » : une expédition en route (montée seulement, ses membres restent au camp). */
+  await p.evaluate(() => { window.PARTIE_DATA.Expedition = { ...window.PARTIE_DATA.Expedition, En_Cours: true }; });
   await p.evaluate(async () => { for (let k = 0; k < 600 && Object.keys(window.CAMP_SCENE.placement()).length < 7; k++) await window.CAMP_SCENE.preparerPersonnages(); });
   const r = await p.evaluate(() => {
     const pl = window.CAMP_SCENE.placement();
@@ -308,6 +310,7 @@ await section(async () => {
   verifier("le héros principal d'un joueur connecté : rien", h2 === "", h2);
 });
 
+await p.evaluate(() => { window.PARTIE_DATA.Expedition = { ...window.PARTIE_DATA.Expedition, En_Cours: false }; });   /* (v532) fin des sections 5-6 */
 titre("7. LES CINQ BOUTONS SUR AQUARELLE, LE HÉROS PRINCIPAL, LE RETOUR AU LIVRE");
 await section(async () => {
   const r = await p.evaluate(() => {

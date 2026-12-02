@@ -164,14 +164,15 @@ await section(async () => {
   await p.mouse.click(600, 700); await p.waitForTimeout(600);
   verifier("un toucher ailleurs le fait remonter", !(await p.evaluate(() => document.getElementById("son-postit").classList.contains("ouvert"))));
   await p.evaluate(() => document.getElementById("grimoire-btn-quitter").click()); await p.waitForTimeout(600);
-  const q = await p.evaluate(() => { const t = document.getElementById("grimoire-papier-quitter"), cs = getComputedStyle(t); return { sorti: t.classList.contains("sorti"), texte: t.textContent.trim(), couleur: cs.color, poids: cs.fontWeight, op: cs.opacity }; });
-  verifier("Quitter : « Quitter le jeu » en grand texte blanc, en gras, au milieu du livre", q.sorti && q.texte === "Quitter le jeu" && q.couleur === "rgb(255, 255, 255)" && Number(q.poids) >= 700, JSON.stringify(q));
+  /* (v532) Les deux choix, tous deux proposés, en blanc gras avec un effet magique (corrections_v532). */
+  const q = await p.evaluate(() => { const t = document.getElementById("grimoire-papier-quitter"), b = t.querySelector("#grimoire-quitter-jeu"), cs = getComputedStyle(b); return { sorti: t.classList.contains("sorti"), texte: [...t.querySelectorAll(".choix-quitter")].map(x => x.textContent.trim()).join("|"), couleur: cs.color, poids: cs.fontWeight, op: getComputedStyle(t).opacity }; });
+  verifier("Quitter : « Quitter le jeu » en grand texte blanc, en gras, au milieu du livre", q.sorti && q.texte === "Quitter la partie|Quitter le jeu" && q.couleur === "rgb(255, 255, 255)" && Number(q.poids) >= 700, JSON.stringify(q));
   await cap("3-quitter");
   await p.mouse.click(300, 760); await p.waitForTimeout(700);
   const q2 = await p.evaluate(() => ({ sorti: document.getElementById("grimoire-papier-quitter").classList.contains("sorti"), quitter: window.__quitter }));
   verifier("…un clic ailleurs l'efface, sans quitter", !q2.sorti && q2.quitter === 0, JSON.stringify(q2));
   await p.evaluate(() => document.getElementById("grimoire-btn-quitter").click()); await p.waitForTimeout(500);
-  await p.evaluate(() => document.getElementById("grimoire-papier-quitter").click()); await p.waitForTimeout(300);
+  await p.evaluate(() => document.getElementById("grimoire-quitter-jeu").click()); await p.waitForTimeout(300);
   verifier("…le texte touché quitte le jeu", (await p.evaluate(() => window.__quitter)) === 1);
 });
 
@@ -193,7 +194,7 @@ await section(async () => {
   const ici = await p.evaluate(() => window.grimoireEtat().page);
   verifier("le marque-page au globe mène à la carte du monde", globe.dessin && /carte du monde/.test(globe.titre) && [5, 6].includes(ici), JSON.stringify(globe) + " page " + ici);
   await p.evaluate(() => document.getElementById("grimoire-btn-quitter").click()); await p.waitForTimeout(400);
-  verifier("en partie, Quitter dit « Quitter la partie »", (await p.evaluate(() => document.getElementById("grimoire-papier-quitter").textContent.trim())) === "Quitter la partie");
+  verifier("en partie, Quitter propose « Quitter la partie » (allumé) et « Quitter le jeu »", (await p.evaluate(() => { const b = document.getElementById("grimoire-quitter-partie"); return !b.disabled && document.getElementById("grimoire-papier-quitter").textContent.includes("Quitter le jeu"); })));
   await p.mouse.click(300, 760); await p.waitForTimeout(500);
 });
 

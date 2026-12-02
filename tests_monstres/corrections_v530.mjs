@@ -194,13 +194,14 @@ await section(async () => {
     return { ctx, mes, place: window.EXPEDITION.estPnjDePlace("PNJ_ARA"), heros: window.EXPEDITION.estPnjDePlace("H1") };
   });
   verifier("le Narrateur sait qui c'est : compagnon d'une place, joué par Ben, son métier, son peuple, sa classe, son allure, sa façon de parler",
-    /Ara \(compagnon du clan à une place de l'expédition, joué par Ben — chasseuse, Elfe, Rôdeur niveau 2 — allure : grande, cheveux nattés — parle : phrases courtes, sèches/.test(r.ctx), r.ctx.slice(0, 600));
+    /Ara \(compagnon du clan à une place de l'expédition, placé par Ben \(personne ne le joue : c'est toi qui le fais vivre\) — chasseuse, Elfe, Rôdeur niveau 2 — allure : grande, cheveux nattés — parle : phrases courtes, sèches/.test(r.ctx), r.ctx.slice(0, 600));
   verifier("…et son caractère (ses fils invisibles : traits, objectif, faille)", /caractère : très prudent[^\n]*objectif : retrouver sa sœur ; faille : la rancune/.test(r.ctx), (r.ctx.match(/caractère :[^\n]*/) || [""])[0]);
   verifier("la consigne : les compagnons des places parlent et agissent à chaque réponse, répondent quand on leur parle ; ce que leur joueur écrit pour eux est leur action",
-    /LES COMPAGNONS DES PLACES[^\n]*à chaque réponse, fais-les parler ou agir au moins une fois[^\n]*ils répondent[^\n]*est LEUR action/.test(r.ctx));
-  verifier("le joueur qui l'a placé écrit aussi pour lui dans le récit (même « au repos »)", r.mes.includes("Thorin") && r.mes.includes("Ara") && r.place && !r.heros, JSON.stringify(r.mes));
+    /LES COMPAGNONS DES PLACES[^\n]*AUCUN JOUEUR NE LES JOUE[^\n]*[àÀ] chaque réponse, fais-les parler ou agir au moins une fois[^\n]*ils répondent/.test(r.ctx));   /* (v532) personne ne les joue */
+  /* (v532) Nico : « les PNJ placés dans les slots principaux ne peuvent pas être joués par les joueurs dans le récit ». */
+  verifier("(v532) le joueur qui l'a placé ne le joue pas dans le récit", r.mes.includes("Thorin") && !r.mes.includes("Ara") && r.place && !r.heros, JSON.stringify(r.mes));
   const src = lire("ia_master.js");
-  verifier("ses actions écrites passent chez l'arbitre des jets et dans la liste des héros du groupe", /PERSOS_JOUEURS_PARTIE \|\| \[\]\)\.filter\(p => dePlace\(p\)/.test(src) && /agitEnJeu\(p\) && p\.prenom/.test(src));
+  verifier("(v532) il est toujours parmi les PNJ présents du récit (il répond aux joueurs)", /async function avecLesPlaces\(e\)/.test(src) && /return avecLesPlaces\(e\);/.test(src));
 });
 verifier("aucune erreur de page", !erreurs.length, erreurs.join(" | ").slice(0, 300));
 

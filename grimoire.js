@@ -487,8 +487,11 @@
             <img class="grimoire-ombre-couverture" id="grimoire-ombre-couverture" src="${IMAGES.couverture}" alt="" draggable="false">
             <img class="grimoire-fond-livre" src="${IMAGES.livre}" alt="" draggable="false">
             <!-- (v515) Quitter : un grand texte blanc, en gras, au milieu du livre ; un toucher ailleurs l'efface. -->
-            <button type="button" class="texte-quitter" id="grimoire-papier-quitter" data-action="quitter-oui" aria-hidden="true" tabindex="-1">
-              <span id="grimoire-question-quitter">Quitter le jeu</span></button>
+            <!-- (v532) Les deux choix, tous deux proposés, avec un effet magique sur le texte blanc. -->
+            <div class="texte-quitter" id="grimoire-papier-quitter" aria-hidden="true">
+              <span class="etincelles-quitter" aria-hidden="true">${"<i></i>".repeat(14)}</span>
+              <button type="button" class="choix-quitter" id="grimoire-quitter-partie" data-action="quitter-partie" tabindex="-1"><span>Quitter la partie</span></button>
+              <button type="button" class="choix-quitter" id="grimoire-quitter-jeu" data-action="quitter-jeu" tabindex="-1"><span>Quitter le jeu</span></button></div>
             <button type="button" class="marque-page inactif" id="grimoire-marque-page" data-action="marque-page"
                     aria-label="Aller à la carte du monde" aria-disabled="true" title="La carte du monde (en partie)">
               <span class="marque-papier">${dessinMarque()}</span></button>
@@ -1174,11 +1177,13 @@
         const el = document.getElementById("grimoire-papier-quitter");
         papierQuitter.sorti = !!sortir;
         if (!el) return;
-        const q = document.getElementById("grimoire-question-quitter");
-        if (q && sortir) q.textContent = enPartie ? "Quitter la partie" : "Quitter le jeu";
+        // (v532) Nico : « je veux que les deux choix soient tous les deux mis et proposés ». Hors d'une partie, il n'y a
+        // pas de partie à quitter : son choix est là, mais éteint.
+        const partie = document.getElementById("grimoire-quitter-partie");
+        if (partie) { partie.disabled = !enPartie; partie.classList.toggle("eteint", !enPartie); }
         el.classList.toggle("sorti", !!sortir);
         el.setAttribute("aria-hidden", sortir ? "false" : "true");
-        el.tabIndex = sortir ? 0 : -1;
+        el.querySelectorAll(".choix-quitter").forEach(b => { b.tabIndex = sortir && !b.disabled ? 0 : -1; });
     }
     papierQuitter.sorti = false;
     document.addEventListener("pointerdown", (ev) => {
@@ -1227,10 +1232,11 @@
         // sort à droite du livre demandant si on veut quitter ». Oui : on quitte la partie
         // (en partie) ou le jeu ; Non (ou un autre geste) : le papier rentre.
         if (action === "quitter") { son(); papierQuitter(!papierQuitter.sorti); return; }
-        if (action === "quitter-oui") {
+        if (action === "quitter-partie" || action === "quitter-jeu" || action === "quitter-oui") {
             son();
             papierQuitter(false);
-            if (enPartie) { if (typeof window.confirmerRetourMenu === "function") window.confirmerRetourMenu(); }
+            const versLeMenu = action === "quitter-partie" || (action === "quitter-oui" && enPartie);
+            if (versLeMenu) { if (enPartie && typeof window.confirmerRetourMenu === "function") window.confirmerRetourMenu(); }
             else if (typeof window.confirmerQuitterJeu === "function") window.confirmerQuitterJeu();
             return;
         }

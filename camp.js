@@ -292,7 +292,7 @@ export function nomsDuClan() {
 export async function pnjsDuRecit() {
     if (!camp) return [];
     const e = (window.PARTIE_DATA || {}).Expedition;
-    const ids = auCamp() ? CP.presentsAuCampSeulement(camp, partis()) : (e && e.En_Cours ? (e.Suiveurs || []) : []);
+    const ids = auCamp() ? CP.presentsAuCampSeulement(camp, partisPourDeBon()) : (e && e.En_Cours ? (e.Suiveurs || []) : []);
     if (!ids.length) return [];
     const infos = await infosMembres();
     return ids.filter(id => !CP.estThemes(id, (camp.Membres || {})[id]) && infos[id] && !infos[id].heros && infos[id].fiche && infos[id].fiche.Nom_PNJ)
@@ -303,7 +303,7 @@ export async function pnjsDuRecit() {
 export function habitantsDuCamp() {
     if (!camp) return "";
     if (!Object.keys(dernieresInfos).length) infosMembres().catch(() => {});   // la prochaine fois, avec leurs métiers
-    const ici = CP.presentsAuCampSeulement(camp, partis());
+    const ici = CP.presentsAuCampSeulement(camp, partisPourDeBon());
     const t = window.CAMP && window.CAMP.regles && window.CAMP.regles.TACHES ? window.CAMP.regles.TACHES : CP.TACHES;
     const lignes = ici.map(id => {
         const mb = camp.Membres[id] || {}, i = dernieresInfos[id] || {}, f = i.fiche || {};
@@ -321,6 +321,9 @@ export function habitantsDuCamp() {
 // ---------------------------------------------------------------------
 // Ceux qui sont partis en expédition (étape 6) ; les autres restent au camp.
 export const partis = () => (((window.PARTIE_DATA || {}).Expedition || {}).Membres || []).slice();
+// (v532) Nico : « si l'expédition est montée mais pas partie (donc toujours au camp), les personnages peuvent encore
+// apparaître dans le camp ». Ceux qui ont VRAIMENT quitté le camp : les membres d'une expédition en route seulement.
+export const partisPourDeBon = () => { const e = (window.PARTIE_DATA || {}).Expedition; return e && e.En_Cours ? (e.Membres || []).slice() : []; };
 // « Pendant qu'une expédition est en cours, hors du camp, on ne peut ni lancer de conseil, ni changer les postes. »
 export const postesBloques = () => !!camp && !auCamp();
 // Ce qu'il faut savoir des membres pour leurs tâches : leurs caracs (les héros : Caracteristiques ; les PNJ :
@@ -588,5 +591,5 @@ export async function renvoyerDuCampDev(id) {
     } catch (e) { console.error("[Camp] Renvoyer :", e); return "La base n'a pas répondu."; }
 }
 window.CAMP = { nomsDuClan, pnjsDuRecit, infoConnue, habitantsDuCamp, nomConnu, regleClanLoyal, ajouterAuCampDev, renvoyerDuCampDev, consignesThemes, echoReputation, contexteReputationMJ, lire: lireCamp, creerCampDev, creerCampAuto, rattraperMembres, estimerJauge, REGION_DEPART, regles: CP, estDev, joueursConnectes, auCamp, contexteMJ,
-                partis, postesBloques, infosMembres, assignerTache, nommerIntendant, changerMoral, journeeDuCamp };
+                partis, partisPourDeBon, postesBloques, infosMembres, assignerTache, nommerIntendant, changerMoral, journeeDuCamp };
 window.journeeDuCamp = journeeDuCamp;

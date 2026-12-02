@@ -28,6 +28,13 @@
 
 /* LE DÉCOR : un contexte d'empilement, où couches et encarts s'intercalent (z-index posés par le script). */
 .decor-camp { position: absolute; z-index: 0; }
+/* (v532) Nico : « active un filtre sur l'image du camp et des avatars, ce n'est toujours pas la même couleur : un filtre ou
+   des réglages de couleur pour harmoniser toutes les teintes ». Un voile de teinte par-dessus tout le décor (couches et
+   avatars) : en mode « color », il donne à tous la même teinte et la même saturation, chacun gardant sa lumière ; les
+   avatars, plus froids et plus pâles, sont d'abord réchauffés et un peu assombris pour rejoindre le décor. */
+.decor-camp::after { content: ""; position: absolute; inset: 0; z-index: 900; pointer-events: none;
+  background: #a7773c; mix-blend-mode: color; opacity: 0.42; }
+.silhouette-camp img { filter: sepia(0.35) saturate(0.85) brightness(0.94) contrast(1.06); }
 .couche-camp { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; pointer-events: none;
   -webkit-user-drag: none; }
 .encarts-camp { position: absolute; inset: 0; pointer-events: none; }

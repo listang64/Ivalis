@@ -134,3 +134,24 @@
 .bouton-choix-gestion, .select-gestion { background: #e6d2a8 !important; }
 .liste-choix-gestion { background: #e9d7b0; }
 .nom-gestion.mien { color: #8a1a10; }
+
+/* (v532) LES SÉPARATIONS PAR TÂCHE : le nom de la tâche à l'encre, sur un trait ondulé ; un groupe qui naît se dessine
+   (le trait se trace, le nom apparaît), un groupe qui se vide s'efface (le trait se retire, la place se referme). */
+.separation-tache { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.2);
+  margin: calc(var(--u) * 0.8) 0 calc(var(--u) * -0.4); max-height: calc(var(--u) * 12); overflow: hidden; }
+.separation-tache:first-child { margin-top: 0; }
+.nom-separation-tache { font-family: 'Cinzel', serif !important; font-size: calc(var(--u) * 2.1); letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgba(70, 42, 18, 0.85); white-space: nowrap; }
+.trait-separation-tache { width: 86%; height: calc(var(--u) * 2.6); overflow: visible; }
+.trait-separation-tache path { fill: none; stroke: rgba(52, 32, 14, 0.78); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.trait-separation-tache .losange { fill: rgba(52, 32, 14, 0.7); stroke-width: 1.1; }
+.separation-tache .trait, .separation-tache .vrille { stroke-dasharray: 320; stroke-dashoffset: 0; }
+.separation-tache.apparait .trait, .separation-tache.apparait .vrille { animation: trait-tache-trace 0.9s ease-out both; }
+.separation-tache.apparait .losange { animation: losange-tache 0.5s ease-out 0.45s both; }
+.separation-tache.apparait .nom-separation-tache { animation: nom-tache-vient 0.6s ease-out 0.2s both; }
+.separation-tache.disparait { animation: separation-tache-part 0.65s ease-in forwards; }
+.separation-tache.disparait .trait, .separation-tache.disparait .vrille { animation: trait-tache-trace 0.55s ease-in reverse both; }
+@keyframes trait-tache-trace { from { stroke-dashoffset: 320; } to { stroke-dashoffset: 0; } }
+@keyframes losange-tache { from { opacity: 0; transform: scale(0.2); transform-origin: 150px 11px; } to { opacity: 1; transform: scale(1); transform-origin: 150px 11px; } }
+@keyframes nom-tache-vient { from { opacity: 0; letter-spacing: 0.4em; filter: blur(2px); } to { opacity: 1; letter-spacing: 0.12em; filter: blur(0); } }
+@keyframes separation-tache-part { 0% { opacity: 1; max-height: calc(var(--u) * 12); } 60% { opacity: 0; } 100% { opacity: 0; max-height: 0; margin: 0; } }
