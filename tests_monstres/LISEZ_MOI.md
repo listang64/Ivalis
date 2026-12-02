@@ -13037,3 +13037,11 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - Nico : « on change toutes les musiques du jeu ; les autres, on ne les garde pas ». `playlist.js` : `THEME_PRINCIPAL` (au lancement), `MUSIQUES_COMBAT` (deux), `MUSIQUES_AMBIANCE` (deux) ; les anciennes sont retirées.
 - `app.js` : au lancement (`entrerDansLeJeu`), le thème principal, une fois ; puis l'ambiance, au hasard et en boucle ; pendant un combat du récit (`combatRPActif` : préparation, combat, narration), les musiques de combat au hasard et en boucle ; le combat fini, l'ambiance revient (`veillerMusique`, toutes les 1,5 s).
 - corrections_v526 le vérifie.
+
+## v527 — Le post-it du son, le vocal, les musiques en boucle
+
+- Nico : « le petit bouton du son ouvre le post-it des réglages à sa droite, son bord haut au-delà du bord de l'écran ; un chiffre en % en petit pour savoir où est la barre ; le bouton Rejoindre du vocal écrit à la verticale (R E J O I N D R E) ; les musiques d'ambiance ne tournent pas en boucle, et celle du combat doit tourner tant qu'on est en combat ».
+- `son_postit.css` : le post-it en ligne (bouton puis feuille), la feuille remontée de 46 px avec plus de marge en haut ; une troisième colonne `.pct-volume`. `index.html` : un `<span class="pct-volume" id="pct-vol-…">` après chaque barre ; `app.js`, `appliquerVolumesAudio`, l'écrit (« 37 % »).
+- `vocal.css` : `.bouton-vocal.rejoindre` en `writing-mode: vertical-rl`, lettres debout, en capitales.
+- `app.js` : la veille de la musique (`veillerMusique`) relance le morceau suivant du même mode quand le morceau est fini ou en erreur sans que l'événement « ended » l'ait fait (onglet en arrière-plan, iPad) ; un autoplay refusé reprend au prochain toucher de l'écran ; la file qui repart ne rejoue pas tout de suite le même morceau.
+- corrections_v527 le vérifie ; corrections_v515 adapté (le bord haut du post-it ouvert est maintenant hors de l'écran).

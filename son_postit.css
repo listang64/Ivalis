@@ -3,7 +3,8 @@
    l'écran, à côté de celui du vocal ; touché, le post-it des réglages du son descend sous lui.
    ========================================================================= */
 .son-postit { position: absolute; top: var(--marge-haute); left: calc(100vw / 6 + min(150px, 17vw) + 14px); z-index: 46; pointer-events: none;
-  display: flex; flex-direction: column; align-items: flex-start; }
+  display: flex; flex-direction: row; align-items: flex-start; }
+/* (v527) Nico : « le post-it des réglages du son s'ouvre à droite du petit bouton, son bord haut au-delà du bord de l'écran ». */
 #ecran-grimoire:not(.visible) .son-postit { display: none; }
 /* (v520) Nico : « réduis un peu le petit bout de papier avec l'icône haut-parleur ». */
 .languette-son { pointer-events: auto; width: 44px; height: 48px; padding: 11px 7px 5px; border: 0; cursor: pointer; transform: rotate(3deg);
@@ -15,7 +16,7 @@
 .languette-son svg { width: 100%; height: 100%; overflow: visible; }
 .languette-son path { fill: none; stroke: #1b1009; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .languette-son path.plein { fill: rgba(27, 16, 9, 0.2); }
-.feuille-son { pointer-events: none; margin-top: -6px; width: min(300px, 70vw); box-sizing: border-box; padding: 22px 20px 18px;
+.feuille-son { pointer-events: none; margin: -46px 0 0 6px; width: min(300px, 60vw); box-sizing: border-box; padding: 62px 20px 18px;
   background: url('images/grimoire/page.webp?v=1') 30% 70% / 340% auto, #dcc394;
   clip-path: polygon(1% 0, 99% 1%, 100% 20%, 98.5% 48%, 100% 78%, 98% 99%, 70% 100%, 40% 98%, 12% 100%, 0 97%, 1.5% 66%, 0 34%);
   box-shadow: inset 0 0 18px rgba(92, 52, 16, 0.7); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
@@ -23,7 +24,8 @@
 .son-postit.ouvert .feuille-son { transform: translateY(0) rotate(-1deg); pointer-events: auto; }
 .feuille-son .reglages-son { margin: 0; padding: 0; max-width: none; border: 0; background: none; display: flex; flex-direction: column; gap: 12px; }
 .feuille-son .titre-reglages-son { margin: 0 0 4px; color: #24150a; text-align: center; }
-.feuille-son .ligne-volume { display: grid; grid-template-columns: 40% 1fr; align-items: center; gap: 14px; margin: 0; }
+.feuille-son .ligne-volume { display: grid; grid-template-columns: 34% 1fr auto; align-items: center; gap: 10px; margin: 0; }
+.feuille-son .pct-volume { min-width: 3.2em; text-align: right; font-size: 12px; color: #5c3a21; }   /* (v527) le % de la barre, en petit */
 .feuille-son .ligne-volume label { min-width: 0; margin: 0; text-align: right; font-size: 15px; font-weight: 400; letter-spacing: 0.04em; color: #3a2210; }
 .feuille-son .ligne-volume input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: #3a2210 !important; }
 @media (prefers-reduced-motion: reduce) { .feuille-son { transition: none; } }

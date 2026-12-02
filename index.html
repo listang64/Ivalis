@@ -41,8 +41,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&family=Homemade+Apple&family=Indie+Flower&family=Kalam:wght@400;700&family=Satisfy&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="discussion_privee.css?v=7">
   <link rel="stylesheet" href="grimoire_parametres.css?v=3">
-  <link rel="stylesheet" href="vocal.css?v=6">
-  <link rel="stylesheet" href="son_postit.css?v=3">
+  <link rel="stylesheet" href="vocal.css?v=7">
+  <link rel="stylesheet" href="son_postit.css?v=4">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
 
  
@@ -1326,15 +1326,15 @@
         <h3 class="titre-reglages-son">Le son</h3>
         <div class="ligne-volume">
              <label>Général</label>
-             <input type="range" id="vol-general" min="0" max="1" step="0.01" oninput="changerVolume('general', this.value)" style="accent-color: #5c3a21;">
+             <input type="range" id="vol-general" min="0" max="1" step="0.01" oninput="changerVolume('general', this.value)" style="accent-color: #5c3a21;"><span class="pct-volume" id="pct-vol-general"></span>
           </div>
           <div class="ligne-volume">
              <label>Musique</label>
-             <input type="range" id="vol-musique" min="0" max="1" step="0.01" oninput="changerVolume('musique', this.value)" style="accent-color: #8c6a45;">
+             <input type="range" id="vol-musique" min="0" max="1" step="0.01" oninput="changerVolume('musique', this.value)" style="accent-color: #8c6a45;"><span class="pct-volume" id="pct-vol-musique"></span>
           </div>
           <div class="ligne-volume">
              <label>Interface</label>
-             <input type="range" id="vol-interface" min="0" max="1" step="0.01" oninput="changerVolume('interface', this.value)" style="accent-color: #8c6a45;">
+             <input type="range" id="vol-interface" min="0" max="1" step="0.01" oninput="changerVolume('interface', this.value)" style="accent-color: #8c6a45;"><span class="pct-volume" id="pct-vol-interface"></span>
         </div>
       </div>
       <h3 class="titre-acces-reserve">Accès Réservé</h3>
@@ -2231,7 +2231,7 @@
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
 <script src="style_gravure.js?v=1"></script>
-<script src="trace_combat.js?v=416"></script>
+<script src="trace_combat.js?v=417"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2305,7 +2305,7 @@
 <script type="module" src="rencontres_recit.js?v=1"></script>
 <script type="module" src="ia_master.js?v=58"></script>
 <script type="module" src="illustrations_recit.js?v=19"></script>
-<script type="module" src="app.js?v=203"></script>
+<script type="module" src="app.js?v=204"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=6"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->

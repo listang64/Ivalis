@@ -97,6 +97,8 @@ window.appliquerVolumesAudio = function() {
     if (inputGen) inputGen.value = window.PARAMETRES_AUDIO.general;
     if (inputMus) inputMus.value = window.PARAMETRES_AUDIO.musique;
     if (inputInt) inputInt.value = window.PARAMETRES_AUDIO.interface;
+    // (v527) Nico : « dans les réglages du son, un chiffre en % pour savoir où il est placé sur la barre, en petit ».
+    ["general", "musique", "interface"].forEach(c => { const p = document.getElementById("pct-vol-" + c); if (p) p.textContent = Math.round((Number(window.PARAMETRES_AUDIO[c]) || 0) * 100) + " %"; });
 };
 
 window.changerVolume = function(canal, valeur) {
@@ -4497,7 +4499,7 @@ function jouerSonClic() {
 
 let fileAttenteMusique = [];
 // (v526) Ce qui joue : le thème au lancement, puis l'ambiance ; le combat pendant un combat du récit (veillerMusique).
-let modeMusique = "theme", fileDuMode = "";
+let modeMusique = "theme", fileDuMode = "", musiqueLancee = false;
 const listeDuMode = (mode) => mode === "theme" ? [THEME_PRINCIPAL] : mode === "combat" ? MUSIQUES_COMBAT : MUSIQUES_AMBIANCE;
 
 function melangerPlaylist(tableau) {
@@ -4543,19 +4545,23 @@ function jouerProchaineMusique() {
       return;
     }
     fileAttenteMusique = melangerPlaylist(playlist);
+    // (v527) Pas deux fois de suite le même morceau quand la file repart.
+    if (fileAttenteMusique.length > 1 && fileAttenteMusique[0] === musique.src) fileAttenteMusique.push(fileAttenteMusique.shift());
   }
 
   const prochainTitre = fileAttenteMusique.shift();
   musique.src = prochainTitre;
   musique.load();
+  musiqueLancee = true;
   musique.play().then(() => {
     echecsMusiqueDAffilee = 0;      // ça joue : le compteur repart de zéro
   }).catch((e) => {
     // L'AUTOPLAY REFUSÉ N'EST PAS UNE PANNE, et surtout ce n'est pas le titre
     // qui est en cause : essayer le suivant ne peut que redonner le même refus.
-    // La musique repartira à la prochaine musique demandée, après un vrai geste.
+    // (v527) La musique repart au prochain toucher de l'écran (un vrai geste).
     if (e && e.name === "NotAllowedError") {
       console.warn("Musique d'ambiance en attente d'un geste du joueur.");
+      document.addEventListener("pointerdown", () => { musique.play().catch(() => {}); }, { once: true, capture: true });
       return;
     }
     console.error("Impossible de lire la musique d'ambiance :", e);
@@ -4571,6 +4577,10 @@ function jouerProchaineMusique() {
 
 // (v526) Un combat du récit commence : les musiques de combat, au hasard, en boucle ; il finit : l'ambiance.
 function veillerMusique() {
+  // (v527) Nico : « les musiques d'ambiance ne tournent pas en boucle ». Un morceau fini (sans que « ended » ait relancé
+  // le suivant : onglet en arrière-plan, lecture interrompue) ou en erreur : le suivant, du même mode.
+  const m = document.getElementById("musique-ambiance");
+  if (m && musiqueLancee && (m.ended || (m.error && m.paused))) { jouerProchaineMusique(); return; }
   const combat = typeof window.combatRPActif === "function" && window.combatRPActif(window.PARTIE_DATA || {});
   const voulu = combat ? "combat" : (modeMusique === "theme" ? "theme" : "ambiance");
   if (voulu === modeMusique) return;

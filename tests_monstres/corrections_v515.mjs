@@ -159,7 +159,7 @@ await section(async () => {
   verifier("un post-it au haut-parleur sur l'écran du livre, les réglages du son dedans", avant.la === "ecran-grimoire" && avant.reglages && !avant.ouvert, JSON.stringify(avant));
   await p.click(".languette-son"); await p.waitForTimeout(700);
   const ouvert = await p.evaluate(() => { const f = document.querySelector(".feuille-son").getBoundingClientRect(); return { ouvert: document.getElementById("son-postit").classList.contains("ouvert"), haut: f.top, bas: f.bottom }; });
-  verifier("touché : le post-it des réglages descend", ouvert.ouvert && ouvert.haut > -20 && ouvert.bas > 80, JSON.stringify(ouvert));
+  verifier("touché : le post-it des réglages descend", ouvert.ouvert && ouvert.haut > -80 && ouvert.bas > 80, JSON.stringify(ouvert));   /* (v527) son bord haut au-delà de l'écran */
   await cap("2-son");
   await p.mouse.click(600, 700); await p.waitForTimeout(600);
   verifier("un toucher ailleurs le fait remonter", !(await p.evaluate(() => document.getElementById("son-postit").classList.contains("ouvert"))));
