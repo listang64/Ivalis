@@ -13008,3 +13008,9 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **« Créer un personnage »** en rouge, en mode DEV seulement ; dessous, **« Recruter un PNJ » (DEV)** (`recrutement.js`, `recruterPnjDev`) : un peuple tiré au hasard parmi ceux qui existent (`DONNEES_RACES`), un nom (MIA, sinon des syllabes), un PNJ au camp (recrue invitée), sa fiche d'aventurier libre pour tous sans caractéristiques ni classe, son âme.
 - **La feuille de la recrue** (`grimoire_fiches.js`, `htmlRecrueAInstaller`) : un personnage du camp sans caractéristiques ou sans classe a, sur sa fiche, une feuille de parchemin : 1. répartir ses caractéristiques, 2. choisir sa classe (la création, puis retour à sa fiche : `grimoire_creation.js`, `pourPnj.retour`). Elle s'en va quand les deux sont faites.
 - corrections_v522 le vérifie ; corrections_v515 adapté (numéro de version, joueurs rangés par joueur).
+
+## v523 — La loupe au point touché ; le narrateur plus court et plus digeste
+
+- **La loupe** (`loupe_cartes.js`) : le dernier toucher de l'écran (moins de 15 s avant, le temps que la carte de la région se prépare) devient le centre visé ; la loupe y glisse, s'y centre, puis plonge de là. Sans toucher récent, le milieu de l'écran comme avant.
+- **Le narrateur** (`ia_master.js`) : une longueur maximale de ses réponses, réglable dans « Réglages du narrateur » (une jauge et son chiffre, 600 à 4000 caractères, 1700 par défaut : `reglagesNarrateur().caracteres`, `ivalis_MJ_CARACTERES`, `index.html`, `app.js`) ; une consigne ajoutée à chaque page quel que soit son cerveau (`consigneLongueurNarrateur`) : au plus N caractères, des phrases courtes et claires, des mots simples, toujours une pointe d'humour ; le cerveau du livre demande 2 à 4 paragraphes courts au lieu de 3 à 6.
+- corrections_v523 le vérifie.

@@ -50,6 +50,8 @@
     const G = () => window.GRIMOIRE || null;
     const $ = (id) => document.getElementById(id);
 
+    let pointVise = null, dernierToucher = null;   // (v523) le centre visé par la loupe ; le dernier toucher de l'écran
+    document.addEventListener("pointerdown", (e) => { dernierToucher = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
     let etat = "repos";             // repos · ouverture · ouverte · fermeture
     let cible = null;               // { type: "monde" } ou { type: "region", numero, page }
     let el = null;                  // les éléments
@@ -163,7 +165,10 @@
         const r = Math.max(52, Math.min(80, l * 0.06));
         return { c: { x: l - r * 0.4, y: h - r * 0.4 }, r, a: -38 };
     }
-    const centre = () => { const { l, h } = ecranTaille(); return { x: l / 2, y: h / 2 }; };
+    // (v523) Nico : « quand on clique à un endroit de la carte, la loupe va et se centre à l'endroit où l'on a cliqué » : le
+    // dernier toucher (s'il a moins de 15 s, le temps que la carte de la région se prépare) devient le centre visé ; la
+    // glisse y mène, la plongée part de là. Sans toucher récent : le centre de l'écran, comme avant.
+    const centre = () => { if (pointVise) return pointVise; const { l, h } = ecranTaille(); return { x: l / 2, y: h / 2 }; };
     const rayonCentre = () => { const { l, h } = ecranTaille(); return Math.min(l, h) * 0.3; };
     const rayonTout = () => { const { l, h } = ecranTaille(); return Math.hypot(l, h) / 2 * 1.06; };
     // Poser l'image de la loupe : le centre de son verre en c, de rayon r, tournée de a degrés.
@@ -451,6 +456,7 @@
         const c = donnee || carteOuverte();
         if (!c || !construire()) return false;
         etat = "ouverture";
+        { const E0 = ecranTaille(); pointVise = dernierToucher && Date.now() - dernierToucher.t < 15000 ? { x: dernierToucher.x - E0.x, y: dernierToucher.y - E0.y } : null; }
         cible = c;
         if (typeof window.jouerSonClic === "function") window.jouerSonClic();
         el.ecran.classList.add("visible");
@@ -520,6 +526,7 @@
     function finir() {
         const etaitRegion = cible && cible.type === "region";
         etat = "repos";
+        pointVise = null;
         cible = null;
         // (v516) La région refermée : sa carte vivante s'en va, le livre reste sur la carte du monde.
         if (etaitRegion && window.GRIMOIRE_REGIONS && window.GRIMOIRE_REGIONS.quitterLaLoupe) window.GRIMOIRE_REGIONS.quitterLaLoupe();

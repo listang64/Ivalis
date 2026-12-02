@@ -5981,6 +5981,8 @@ document.addEventListener("DOMContentLoaded", function () {
       const selModele = document.getElementById("mj-modele"), selReflexion = document.getElementById("mj-reflexion");
       if (selModele) selModele.value = reglages.modele;
       if (selReflexion) selReflexion.value = reglages.reflexion;
+      // (v523) La longueur maximale de ses réponses.
+      ["mj-caracteres-range", "mj-caracteres-input"].forEach(id => { const el = document.getElementById(id); if (el) el.value = reglages.caracteres; });
   }
   // (v395) « Afficher les tokens » a quitté les Paramètres (Nico) ; la case est partie.
   const caseTokens = document.getElementById("toggle-tokens");
@@ -6107,6 +6109,12 @@ window.ouvrirParametres = function() {
 //  OUTILS (Température & Tokens)
 // =========================================================================
 
+// (v523) La jauge et le chiffre de la longueur du narrateur restent d'accord.
+window.syncCaracteresNarrateur = function(source) {
+    const range = document.getElementById("mj-caracteres-range"), input = document.getElementById("mj-caracteres-input");
+    if (!range || !input) return;
+    if (source === "range") input.value = range.value; else range.value = input.value;
+};
 window.syncTemperature = function(source) {
     const range = document.getElementById("temp-range");
     const input = document.getElementById("temp-input");
@@ -6120,6 +6128,9 @@ window.sauvegarderTemperature = function() {
     const selModele = document.getElementById("mj-modele"), selReflexion = document.getElementById("mj-reflexion");
     if (selModele && selModele.value) localStorage.setItem("ivalis_MJ_MODELE", selModele.value);
     if (selReflexion && selReflexion.value) localStorage.setItem("ivalis_MJ_REFLEXION", selReflexion.value);
+    // (v523) La longueur maximale des réponses du narrateur (en caractères).
+    const caracteres = document.getElementById("mj-caracteres-input");
+    if (caracteres && Number(caracteres.value) > 0) localStorage.setItem("ivalis_MJ_CARACTERES", String(Math.round(Number(caracteres.value))));
     naviguerFenetre('etape-ia-parametre', 'etape-menu-outils');
 };
 

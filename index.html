@@ -1521,7 +1521,7 @@
     <!-- NOUVEAU : Paramètre Température -->
     <div id="etape-ia-parametre" class="fenetre-volante-parchemin fondu-interne" style="display: none; opacity: 0;">
       <h2>Réglages du narrateur</h2>
-      <p style="font-size: 14px; margin-top: -10px; color: #5c3a21;">Le modèle du Maître du Jeu, sa réflexion et sa créativité.</p>
+      <p style="font-size: 14px; margin-top: -10px; color: #5c3a21;">Le modèle du Maître du Jeu, sa réflexion, la longueur de ses réponses et sa créativité.</p>
 
       <div class="champ-cle-api" style="margin: 20px 0 10px;">
         <label for="mj-modele" style="display: block; margin-bottom: 8px; font-family: 'Almendra', serif; font-size: 16px;">Modèle du narrateur</label>
@@ -1541,6 +1541,15 @@
         <p style="font-size: 12px; margin: 6px 0 0; color: #5c3a21;">Sans effet sur Flash-Lite, qui ne réfléchit pas.</p>
       </div>
       
+      <!-- (v523) Nico : « une jauge chiffrée pour limiter le nombre de caractères du narrateur, sur une base de 1700 ». -->
+      <div class="champ-cle-api" style="margin: 20px 0 10px;">
+        <label for="mj-caracteres-range" style="display: block; margin-bottom: 10px; font-family: 'Almendra', serif; font-size: 16px;">Longueur maximale des réponses (caractères)</label>
+        <div style="display: flex; align-items: center; gap: 15px;">
+          <input type="range" id="mj-caracteres-range" min="600" max="4000" step="100" value="1700" style="flex-grow: 1; accent-color: #8c6a45;" oninput="syncCaracteresNarrateur('range')">
+          <input type="number" id="mj-caracteres-input" min="600" max="4000" step="100" value="1700" style="width: 72px; text-align: center; padding: 5px; border-radius: 5px;" class="input-texte-parchemin" oninput="syncCaracteresNarrateur('input')">
+        </div>
+      </div>
+
       <div class="champ-cle-api" style="margin: 20px 0 30px;">
         <label for="temp-range" style="display: block; margin-bottom: 10px; font-family: 'Almendra', serif; font-size: 16px;">Température (0.0 = Précis, 2.0 = Créatif)</label>
         <div style="display: flex; align-items: center; gap: 15px;">
@@ -2222,7 +2231,7 @@
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
 <script src="style_gravure.js?v=1"></script>
-<script src="trace_combat.js?v=412"></script>
+<script src="trace_combat.js?v=413"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2233,7 +2242,7 @@
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
 <script src="grimoire.js?v=53"></script>
-<script src="grimoire_parametres.js?v=8"></script>
+<script src="grimoire_parametres.js?v=9"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=4"></script>
 <!-- LA CARTE DES IMPORTS : LE MÊME NUMÉRO DE VERSION POUR TOUT LE MONDE.
@@ -2294,9 +2303,9 @@
 <script type="module" src="groupe.js?v=9"></script>
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
 <script type="module" src="rencontres_recit.js?v=1"></script>
-<script type="module" src="ia_master.js?v=57"></script>
+<script type="module" src="ia_master.js?v=58"></script>
 <script type="module" src="illustrations_recit.js?v=19"></script>
-<script type="module" src="app.js?v=200"></script>
+<script type="module" src="app.js?v=201"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=6"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
@@ -2306,7 +2315,7 @@
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
 <script type="module" src="grimoire_carte.js?v=6"></script>
 <script src="grimoire_regions.js?v=19"></script>
-<script src="loupe_cartes.js?v=8"></script>
+<script src="loupe_cartes.js?v=9"></script>
 <script type="module" src="grimoire_fiches.js?v=35"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->

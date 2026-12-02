@@ -1774,12 +1774,26 @@ window.MODELES_NARRATEUR = [
     { id: "gemini-4-argon", nom: "Gemini 4 Argon (plus beau style, payant, plus lent)", reflexion: true },
     { id: "gemini-flash-lite-latest", nom: "Gemini Flash-Lite (l'ancien, le plus rapide)", reflexion: false }
 ];
+// (v523) Nico : « dans les options du narrateur, une jauge chiffrée pour limiter le nombre de caractères de ses
+// réponses, sur une base de 1700 ». Entre 600 et 4000.
+const CARACTERES_NARRATEUR_DEFAUT = 1700, CARACTERES_NARRATEUR_MIN = 600, CARACTERES_NARRATEUR_MAX = 4000;
+window.CARACTERES_NARRATEUR = { defaut: CARACTERES_NARRATEUR_DEFAUT, min: CARACTERES_NARRATEUR_MIN, max: CARACTERES_NARRATEUR_MAX };
 window.reglagesNarrateur = function () {
-    let modele = "", reflexion = "";
-    try { modele = localStorage.getItem("ivalis_MJ_MODELE") || ""; reflexion = localStorage.getItem("ivalis_MJ_REFLEXION") || ""; } catch (e) {}
+    let modele = "", reflexion = "", caracteres = NaN;
+    try { modele = localStorage.getItem("ivalis_MJ_MODELE") || ""; reflexion = localStorage.getItem("ivalis_MJ_REFLEXION") || ""; caracteres = Number(localStorage.getItem("ivalis_MJ_CARACTERES")); } catch (e) {}
     if (!window.MODELES_NARRATEUR.some(m => m.id === modele)) modele = MODELE_NARRATEUR_DEFAUT;
     if (reflexion !== "low") reflexion = "medium";
-    return { modele, reflexion };
+    caracteres = Number.isFinite(caracteres) && caracteres > 0 ? Math.round(Math.min(CARACTERES_NARRATEUR_MAX, Math.max(CARACTERES_NARRATEUR_MIN, caracteres))) : CARACTERES_NARRATEUR_DEFAUT;
+    return { modele, reflexion, caracteres };
+};
+// (v523) Nico : « rends le narrateur moins verbeux, moins compliqué, plus digeste à lire, en tout cas agréable, et
+// toujours avec humour ». Vaut quel que soit son cerveau (celui de la base comme celui du livre).
+window.consigneLongueurNarrateur = function (caracteres) {
+    const n = Number(caracteres) || CARACTERES_NARRATEUR_DEFAUT;
+    return `LONGUEUR ET LISIBILITÉ (OBLIGATOIRE) :
+- Ta page fait AU PLUS ${n} caractères, espaces compris. Mieux vaut plus court et vivant que long et lourd : dis l'essentiel, puis arrête-toi sur la situation ouverte.
+- Écris simple et digeste : des phrases courtes et claires, des mots de tous les jours ; pas de vocabulaire savant, pas de tournures alambiquées, pas d'accumulation d'adjectifs ni de descriptions à rallonge.
+- Agréable à lire, et toujours une pointe d'humour (une remarque, un détail cocasse, une petite moquerie complice), même quand la scène est grave.`;
 };
 
 // Le corps de la requête pour un modèle : la réflexion n'est demandée qu'aux
@@ -1898,7 +1912,8 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
     const themes = window.CAMP && typeof window.CAMP.consignesThemes === "function" ? window.CAMP.consignesThemes() : "";
     // (v506) La magie est courante à Ivalis (lore_ivalis.js) : quel que soit le cerveau du Narrateur.
     const magie = window.REGLE_MAGIE_IVALIS || "";
-    const promptSysteme = instructionMJ + "\n\n" + CONSIGNES_NARRATEUR_TOUJOURS + (magie ? "\n\n" + magie : "") + (themes ? "\n\n" + themes : "") + "\n\n" + contexteFormate + "\n\nContinue l'histoire en répondant à la dernière action.";
+    const longueur = window.consigneLongueurNarrateur(window.reglagesNarrateur().caracteres);   // (v523)
+    const promptSysteme = instructionMJ + "\n\n" + CONSIGNES_NARRATEUR_TOUJOURS + "\n\n" + longueur + (magie ? "\n\n" + magie : "") + (themes ? "\n\n" + themes : "") + "\n\n" + contexteFormate + "\n\nContinue l'histoire en répondant à la dernière action.";
     const bodyRequete = {
         systemInstruction: { parts: [{ text: promptSysteme }] },
         contents: [{ role: "user", parts: [{ text: historiqueComplet }] }],
@@ -2375,7 +2390,7 @@ Tu es un membre à part entière du groupe d'aventuriers. Tu vis les événement
 - Tu dis « je » pour tes propres perceptions, émotions et gestes ; tu dis « nous » pour ce que le groupe vit ensemble (« Nous restons immobiles », « nous échangeons un regard »).
 - Tout passe par tes sens : ce que tu entends, sens, ressens, pressens. Fais vivre tes émotions intérieures (la peur, la tension, le doute, le soulagement, l'excitation, l'émerveillement) et les sensations physiques (le souffle court, l'écorce rugueuse dans le dos, la sueur, le froid). Un détail concret de l'environnement vaut mieux qu'un adjectif.
 - Observe tes compagnons : leurs gestes, leurs attitudes, leurs réactions visibles. Mais ne raconte jamais leurs pensées, intentions ou sentiments s'ils ne les ont pas montrés ou dits.
-- Écris de façon fluide, naturelle et élégante, comme un bon roman de fantasy. Pas de poésie forcée, pas de dramatisation excessive : une phrase simple et juste vaut mieux qu'une métaphore de plus.
+- Écris de façon simple, fluide et agréable, facile à lire à voix haute : des phrases courtes, des mots de tous les jours. Pas de poésie forcée, pas de dramatisation excessive : une phrase simple et juste vaut mieux qu'une métaphore de plus. (v523)
 - Varie les formulations : n'enchaîne pas les « je vois », « je regarde », « je remarque ». Montre directement la chose (« Une silhouette se détache des arbres » plutôt que « Je vois une silhouette »).
 - Ta personnalité : impliqué (tu as tes propres réactions, tu n'es pas neutre), observateur (tu remarques les petits détails), émotif sans excès, complice (on doit sentir que tu partages la route des héros, que tu les connais, que tu t'inquiètes pour eux ou que tu te moques gentiment d'eux).
 Exemple du ton recherché : « Je plaque mon dos contre le vieux chêne, cherchant à ralentir ma respiration. À côté de moi, les autres restent parfaitement immobiles. Je peux entendre mon propre cœur battre, beaucoup trop fort à mon goût. Pourvu que cette maudite créature ne nous repère pas. »
@@ -2388,7 +2403,7 @@ Exemple du ton recherché : « Je plaque mon dos contre le vieux chêne, chercha
 - Termine sur une situation ouverte qui appelle une réaction (un PNJ qui attend une réponse, un bruit, une porte entrouverte, une menace qui approche). Ne propose jamais de liste de choix.
 
 3. LE TON : VARIE-LE
-Mélange et alterne : de l'humour léger (tes remarques, l'absurde d'une situation, les travers des héros) ; puis, quand il le faut, du sombre et de l'épique (la peur, la violence, la grandeur, la cruauté du monde). Ni farce permanente, ni noirceur sans répit : un bon livre fait rire puis frissonner. Reste cohérent avec tout ce qui a déjà été écrit.
+Mélange et alterne, avec TOUJOURS une pointe d'humour : de l'humour léger (tes remarques, l'absurde d'une situation, les travers des héros) ; puis, quand il le faut, du sombre et de l'épique (la peur, la violence, la grandeur, la cruauté du monde). Ni farce permanente, ni noirceur sans répit : un bon livre fait rire puis frissonner. Reste cohérent avec tout ce qui a déjà été écrit.
 
 4. LE CONTEXTE QUE TU REÇOIS (à la suite de ces consignes) : sers-t'en, ne le recopie pas.
 - La date, le lieu, la région et son lore ; dans la nature, le terrain autour du groupe.
@@ -2413,7 +2428,7 @@ puis le joueur a lancé son dé :
 Le jeu a son propre combat tactique. Si les héros attaquent ou sont attaqués : ne résous pas le combat ; décris la tension, l'instant où les armes sortent, qui se dresse contre nous (combien, à quoi ils ressemblent), ce que tu ressens, puis arrête-toi. Après un combat, le contexte te donne son issue : les joueurs l'ont vécu en jeu, ne l'imagine pas ; reprends simplement à partir de son résultat réel, en le respectant à la lettre. Ne gère jamais les points de vie, l'expérience, l'or ni le butin chiffré.
 
 7. LA FORME (essentiel : ta page s'écrit dans un livre)
-- De la prose, au présent, à la première personne (« je », « nous »), en français. Des paragraphes de 2 à 4 phrases, séparés par un retour à la ligne ; 3 à 6 paragraphes en tout, moins s'il se passe peu de chose.
+- De la prose, au présent, à la première personne (« je », « nous »), en français. Des paragraphes courts, de 2 à 3 phrases, séparés par un retour à la ligne ; 2 à 4 paragraphes en tout, moins s'il se passe peu de chose (v523 : la longueur maximale est donnée plus bas).
 - Les répliques des PNJ restent dans le récit, entre guillemets « », avec le nom exact de celui qui parle dans la phrase (« Pas un pas de plus », gronde Varos).
 - Nomme les héros par leur prénom. Tu peux parfois t'adresser à eux si ça sert le récit.
 - Aucune mise en forme : pas de titres, pas de listes, pas de gras, pas d'astérisques, pas d'emojis.
