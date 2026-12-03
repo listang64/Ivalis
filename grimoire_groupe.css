@@ -192,3 +192,10 @@
 .bouton-aquarelle-camp > .lavis { left: -2%; top: -8%; width: 104%; height: 116%; }
 .bouton-aquarelle-camp > .cadre-main { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .bouton-aquarelle-camp:hover, .bouton-aquarelle-camp:focus-visible { transform: rotate(-0.6deg) scale(1.03); outline: none; }
+
+/* (v538) Le chariot de l'expédition : ce qu'on charge, en petits boutons d'encre. */
+.chariot-expedition { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: calc(var(--u) * 1); }
+.chariot-expedition .bouton-chariot { min-width: calc(var(--u) * 6); padding: calc(var(--u) * 0.3) calc(var(--u) * 1); }
+.chariot-expedition .bouton-chariot:disabled { opacity: 0.4; cursor: default; }
+.chariot-expedition .charge-chariot { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 4.4); color: #3a2210; min-width: calc(var(--u) * 6); text-align: center; }
+.chariot-expedition .sur-chariot { font-size: calc(var(--u) * 2.4); color: #6b5440; margin-right: calc(var(--u) * 1); }

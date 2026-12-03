@@ -112,15 +112,15 @@ await section(async () => {
   verifier("le forgeron : (10 % + 5 % × m) de moins, 5 % au moins ; personne : rien", CP.reductionForgeron(2) === 0.2 && CP.reductionForgeron(-1) === 0.05 && CP.reductionForgeron(null) === 0);
   verifier("l'éclaireur : le risque baisse de (5 + 2 × m) points", CP.reductionEclaireur(2) === 0.09 && CP.reductionEclaireur(0) === 0.05 && CP.reductionEclaireur(null) === 0);
   const camp = { Provisions: 20, Membres: { a: {}, b: {}, c: { Tache: "forger", Moral: 60 }, d: { Tache: "eclaireur", Moral: 60 } }, Deplacement: { En_Cours: true } };
-  const infos = { c: { caracs: { force: 14 } }, d: { caracs: { dex: 14 } } };
-  verifier("2 provisions par membre et par jour, moins le forgeron (4 × 2 × 0,8 → 7)", CP.coutDuDeplacement(camp, infos) === 7 && CP.coutDuDeplacement({ Membres: { a: {}, b: {}, c: {} } }, {}) === 6);
+  const infos = { c: { caracs: { force: 14 } }, d: { caracs: { con: 14 } } };   // (v538) l'éclaireur en Constitution
+  verifier("(v538) 2 ressources par membre et par jour, plus de forgeron (4 × 2 = 8)", CP.coutDuDeplacement(camp, infos) === 8 && CP.coutDuDeplacement({ Membres: { a: {}, b: {}, c: {} } }, {}) === 6);
   verifier("20 % de risque par jour, moins l'éclaireur (20 − 9 = 11 %)", Math.abs(CP.risqueDeLaRoute(camp, infos) - 0.11) < 1e-9 && CP.risqueDeLaRoute({ Membres: {} }, {}) === 0.2);
   verifier("le bouton : seulement après le vote du conseil ; jamais pendant une expédition ni deux fois",
     /conseil doit d'abord voter/.test(CP.peutDeplacer({ Membres: {} }, {})) && CP.peutDeplacer({ Deplacement_Vote: {} }, {}) === "" && /expédition est partie/.test(CP.peutDeplacer({ Deplacement_Vote: {} }, { Expedition: { En_Cours: true } }))
     && /déjà en route/.test(CP.peutDeplacer({ Deplacement_Vote: {}, Deplacement: { En_Cours: true } }, {})));
   const r = CP.journeeDuDeplacement({ camp, infos, position: { Region: 7, x: 0.62, y: 0.41 }, jour: 3 }, () => 0.99);
-  verifier("un jour de route : les provisions baissent (20 − 7), le compteur de jours avance, le camp suit le clan sur la carte",
-    r.camp.Provisions === 13 && r.camp.Deplacement.Jours === 1 && r.camp.Position.x === 0.62 && r.evenements.cout === 7 && /jour 1 du déplacement/.test(r.journal[0]), JSON.stringify(r.camp.Position));
+  verifier("un jour de route : les ressources baissent (20 − 8), le compteur de jours avance, le camp suit le clan sur la carte",
+    r.camp.Provisions === 12 && r.camp.Deplacement.Jours === 1 && r.camp.Position.x === 0.62 && r.evenements.cout === 8 && /jour 1 du déplacement/.test(r.journal[0]), JSON.stringify(r.camp.Position));
   const ev = CP.journeeDuDeplacement({ camp, infos }, suite([0.05, 0.1]));
   verifier("…un événement de la route (ici une embuscade), à jouer en RP", ev.evenements.evenementRoute && ev.evenements.evenementRoute.type === "embuscade" && /embuscade/.test(ev.journal.join(" ")));
   const faim = CP.journeeDuDeplacement({ camp: { ...camp, Provisions: 5, Membres: { PNJ_THEMES_P1: { Narrateur: true, Moral: 60 }, P1: { Moral: 60 }, H1: { Moral: 60 }, H2: { Moral: 60 } } }, infos: {}, principaux: ["H1", "H2"] }, () => 0.99);
@@ -191,8 +191,8 @@ await section(async () => {
   });
   await p.waitForTimeout(300);
   const d = await partie(), msgs = await p.evaluate(() => Object.entries(window.__docs).filter(([k]) => k.startsWith("Messages_Chat/")).map(([, v]) => v));
-  // 3 membres × 2 = 6, moins 15 % (le forgeron, m +2… ici 20 %) : ceil(4,8) = 5.
-  verifier("un jour de route : 2 provisions par membre moins le forgeron (20 → 15), le compteur, le camp avec le clan", r && r.cout === 5 && d.Camp.Provisions === 15 && d.Camp.Deplacement.Jours === 1 && d.Camp.Position.x === 0.6, JSON.stringify(r));
+  // (v538) 3 membres × 2 = 6 (plus de forgeron).
+  verifier("un jour de route : 2 ressources par membre (20 → 14), le compteur, le camp avec le clan", r && r.cout === 6 && d.Camp.Provisions === 14 && d.Camp.Deplacement.Jours === 1 && d.Camp.Position.x === 0.6, JSON.stringify(r));
   verifier("…l'événement de la route s'écrit dans le récit (le Destin), pour le jouer en RP", r.ev === "embuscade" && msgs.some(m => m.Auteur_ID === "DESTIN" && /embuscade/.test(m.Texte)));
   const g = lire("grimoire_gestion.js");
   verifier("la gestion du camp montre la route : les jours, les provisions, ce qu'on mange par jour, le risque", /Le camp est en route depuis/.test(g) && /P\.coutDuDeplacement\(camp, infos\)/.test(g) && /P\.risqueDeLaRoute\(camp, infos\)/.test(g));
@@ -219,7 +219,7 @@ await section(async () => {
   await p.waitForTimeout(600);
   const d = await partie();
   verifier("plus de provisions en route : le camp s'arrête là où il est (le voyage s'arrête aussi)", !d.Camp.Deplacement && !d.Voyage_Groupe && d.Camp.Position.x === 0.75 && d.Camp.Deplacements_Passes.slice(-1)[0].Arret === true, JSON.stringify(d.Camp.Position));
-  verifier("…un conseil extraordinaire doit se réunir", d.Camp.Conseil_Extraordinaire && /plus de provisions/.test(d.Camp.Conseil_Extraordinaire.Raison));
+  verifier("…un conseil extraordinaire doit se réunir", d.Camp.Conseil_Extraordinaire && /plus de ressources/.test(d.Camp.Conseil_Extraordinaire.Raison));
 });
 
 titre("6. LES VERSIONS");

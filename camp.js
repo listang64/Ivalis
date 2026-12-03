@@ -15,7 +15,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, collection, deleteField, runTransaction, increment, addDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=29";
+import * as CP from "./camp_pur.js?v=30";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -241,8 +241,11 @@ async function rattraperMembres() {
     if (!p || !camp || !camp.Membres || document.hidden) return;
     const manquants = herosDeLaPartie().filter(h => !camp.Membres[h.id]);
     const morts = mortsDuClan();
-    if (!manquants.length && !morts.length) return;
+    // (v538) Les tâches retirées (la cueillette rejoint la chasse ; la forge et le commerce n'existent plus).
+    const migrees = CP.tachesMigrees(camp);
+    if (!manquants.length && !morts.length && !Object.keys(migrees).length) return;
     const maj = {}, lot = writeBatch(db), maintenant = Date.now(), idT = CP.idThemesDuCamp(camp);
+    Object.keys(migrees).forEach(id => { if (!morts.includes(id)) { maj["Camp.Membres." + id + ".Tache"] = migrees[id]; maj["Camp.Membres." + id + ".Commerce"] = deleteField(); } });
     if (morts.length) {
         const exp = (window.PARTIE_DATA || {}).Expedition || {};
         morts.forEach(id => { maj["Camp.Membres." + id] = deleteField(); });
@@ -376,16 +379,20 @@ export async function assignerTache(id, tache, o = {}) {
     const p = idPartie();
     if (!p || !camp) return "Pas de camp.";
     const infos = await infosMembres();
-    const refus = CP.peutAssigner(camp, id, tache || null, { bloque: postesBloques(), infos, recrue: o.recrue, commerce: o.commerce });
+    const refus = CP.peutAssigner(camp, id, tache || null, { bloque: postesBloques(), infos, recrue: o.recrue });
     if (refus) return refus;
     const base = "Camp.Membres." + id + ".";
     const maj = { [base + "Tache"]: tache || null, [base + "Recrue"]: tache === "entrainer" ? o.recrue : deleteField(), [base + "Commerce"]: deleteField() };
-    if (tache === "commercer") {
-        const m = CP.mDeTache("commercer", (infos[id] || {}).caracs), q = Math.floor(Number(o.commerce.quantite));
-        // « La transaction est payée immédiatement, au jour 1, et les provisions arrivent au camp au retour de l'expédition. »
-        maj[base + "Commerce"] = { Sens: o.commerce.sens, Quantite: q, Prix: CP.prixCommerce(o.commerce.sens, q, m), Paye: false, Le: Date.now() };
-    }
     try { await updateDoc(refPartie(p), maj); } catch (e) { console.error("[Camp] La tâche :", e); return "La base n'a pas répondu."; }
+    return "";
+}
+// (v538) L'ENTRETIEN : le cran du curseur (1 à 5), choisi dans la gestion du camp.
+export async function choisirEntretien(cran) {
+    const p = idPartie(), c = Math.round(Number(cran));
+    if (!p || !camp) return "Pas de camp.";
+    if (!(c >= 1 && c <= 5)) return "Un cran de 1 à 5.";
+    try { await updateDoc(refPartie(p), { "Camp.Entretien": c }); } catch (e) { return "La base n'a pas répondu."; }
+    camp.Entretien = c;
     return "";
 }
 export async function nommerIntendant(id) {
@@ -592,5 +599,5 @@ export async function renvoyerDuCampDev(id) {
     } catch (e) { console.error("[Camp] Renvoyer :", e); return "La base n'a pas répondu."; }
 }
 window.CAMP = { nomsDuClan, pnjsDuRecit, infoConnue, habitantsDuCamp, nomConnu, regleClanLoyal, ajouterAuCampDev, renvoyerDuCampDev, consignesThemes, echoReputation, contexteReputationMJ, lire: lireCamp, creerCampDev, creerCampAuto, rattraperMembres, estimerJauge, REGION_DEPART, regles: CP, estDev, joueursConnectes, auCamp, contexteMJ,
-                partis, partisPourDeBon, postesBloques, infosMembres, assignerTache, nommerIntendant, changerMoral, journeeDuCamp };
+                partis, partisPourDeBon, postesBloques, infosMembres, assignerTache, choisirEntretien, nommerIntendant, changerMoral, journeeDuCamp };
 window.journeeDuCamp = journeeDuCamp;

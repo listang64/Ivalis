@@ -112,34 +112,35 @@ const campDe = (membres, plus = {}) => ({ Provisions: 28, Caisse: 40, Ressources
 titre("1. UNE JOURNÉE ORDINAIRE : PRODUCTION, CONSOMMATION, USURE (camp_pur.js)");
 // =========================================================================
 await section(async () => {
-  const camp = campDe({ a: { Tache: "chasser", Moral: 60 }, b: { Tache: "chasser", Moral: 60 }, c: { Tache: "cueillir", Moral: 60 }, d: { Tache: "cuisiner", Moral: 60 }, e: { Moral: 60 }, f: { Moral: 60 } });
+  // (v538) Des ressources, plus de nourriture : l'entretien des PNJ en drachmes (corrections_v538).
+  const camp = campDe({ a: { Tache: "chasser", Moral: 60 }, b: { Tache: "chasser", Moral: 60 }, c: { Tache: "chasser", Moral: 60 }, d: { Tache: "cuisiner", Moral: 60 }, e: { Moral: 60 }, f: { Moral: 60 } });
   const infos = { a: { caracs: { dex: 12 } }, b: { caracs: { dex: 13 } }, c: { caracs: { int: 10 } }, d: { caracs: { int: 12 } } };
   const gele = JSON.stringify(camp);
   const r = CP.journeeDuCamp({ camp, infos, partis: [], jour: 1, dateJeu: "Jour 12 de l'an 3" }, calme);
-  verifier("l'exemple du document : +10 produit, 4 mangé (la cuisine en épargne 2) : 28 → 34 provisions", r.camp.Provisions === 34 && r.evenements.production === 10, String(r.camp.Provisions));
-  verifier("la jauge s'use : −1 pour le camp, −1 par chasseur ou cueilleur (90 → 86)", r.camp.Ressources.Jauge === 86);
-  verifier("le moral : +3 pour le repos (ceux sans tâche), +2 pour le repas cuisiné (tous)", r.camp.Membres.e.Moral === 65 && r.camp.Membres.a.Moral === 62
+  verifier("trois chasseurs-cueilleurs : +11 ressources (28 → 39) ; l'entretien de 6 PNJ moins la cuisine : −10 drachmes", r.camp.Provisions === 39 && r.evenements.production === 11 && r.camp.Caisse === 30, `${r.camp.Provisions} / ${r.camp.Caisse}`);
+  verifier("la jauge s'use : −1 pour le camp, −1 par chasseur-cueilleur (90 → 86)", r.camp.Ressources.Jauge === 86);
+  verifier("le moral : +3 pour le repos (ceux sans tâche), +1 pour le repas cuisiné (tous)", r.camp.Membres.e.Moral === 64 && r.camp.Membres.a.Moral === 61
     && r.moraux.find(m => m.id === "e").raison === "le repos, un repas cuisiné");
-  verifier("…chaque variation inscrite dans le camp (pour les fils invisibles)", r.camp.Membres.e.Moral_Historique.slice(-1)[0].Delta === 5 && r.camp.Membres.e.Moral_Historique.slice(-1)[0].Date_Jeu === "Jour 12 de l'an 3");
-  verifier("le journal de la journée est gardé ; le compteur de jours avance", r.camp.Journal.length === 1 && /rapportent 10 provisions/.test(r.camp.Journal[0].Lignes[0]) && r.camp.Jours_Ecoules === 1);
+  verifier("…chaque variation inscrite dans le camp (pour les fils invisibles)", r.camp.Membres.e.Moral_Historique.slice(-1)[0].Delta === 4 && r.camp.Membres.e.Moral_Historique.slice(-1)[0].Date_Jeu === "Jour 12 de l'an 3");
+  verifier("le journal de la journée est gardé ; le compteur de jours avance", r.camp.Journal.length === 1 && /rapportent 11 ressources/.test(r.camp.Journal[0].Lignes[0]) && r.camp.Jours_Ecoules === 1);
   verifier("les données reçues ne sont pas modifiées", JSON.stringify(camp) === gele);
   const seul = CP.journeeDuCamp({ camp: campDe({ d: { Tache: "cuisiner", Moral: 60 }, e: { Moral: 60 } }), infos: { d: { caracs: { int: 8 } } }, partis: [] }, calme);
   verifier("un seul cuisinier à m −1 : le repas ne donne que +1", seul.camp.Membres.e.Moral === 64 && seul.camp.Membres.d.Moral === 61, `${seul.camp.Membres.e.Moral} / ${seul.camp.Membres.d.Moral}`);
 });
 
-titre("2. LE MANQUE : L'ORDRE DE PRIORITÉ ET LA FAIM");
+titre("2. LE MANQUE : L'ORDRE DE PRIORITÉ (la route) ; LE CAMP NE MANGE PLUS (v538)");
 await section(async () => {
   verifier("l'ordre : Thémès, puis les PNJ, les mercenaires, les personnages achetés, les héros principaux",
     CP.rangProvisions("PNJ_THEMES_P1", {}, []) === 0 && CP.rangProvisions("x", { Type: "pnj" }, []) === 1 && CP.rangProvisions("x", { Type: "mercenaire" }, []) === 2
     && CP.rangProvisions("x", { Type: "achete" }, []) === 3 && CP.rangProvisions("H1", { Type: "heros" }, ["H1"]) === 4 && CP.rangProvisions("H9", { Type: "heros" }, ["H1"]) === 1);
   const membres = { PNJ_THEMES_P1: { Narrateur: true, Moral: 60 }, P1: { Type: "pnj", Moral: 60 }, M1: { Type: "mercenaire", Moral: 60 }, A1: { Type: "achete", Moral: 60 }, H1: { Type: "heros", Moral: 60 } };
-  const r = CP.journeeDuCamp({ camp: campDe(membres, { Provisions: 3 }), infos: { H1: { heros: true } }, partis: [], principaux: ["H1"] }, calme);
-  verifier("3 provisions pour 5 : Thémès, le PNJ et le mercenaire mangent ; l'acheté et le héros principal ont faim", JSON.stringify(r.evenements.affames.sort()) === '["A1","H1"]' && r.camp.Provisions === 0, JSON.stringify(r.evenements.affames));
-  verifier("…la faim : −10 de moral (le repos compte quand même : 60 + 3 − 10)", r.camp.Membres.H1.Moral === 53 && r.camp.Membres.A1.Moral === 53 && r.camp.Membres.P1.Moral === 63, `${r.camp.Membres.H1.Moral} ${r.camp.Membres.P1.Moral}`);
-  verifier("le camp à zéro : un conseil extraordinaire doit se réunir (une seule fois)", r.evenements.conseilExtraordinaire && r.camp.Conseil_Extraordinaire && /plus de provisions/.test(r.camp.Conseil_Extraordinaire.Raison)
+  const r = CP.journeeDuCamp({ camp: campDe(membres, { Provisions: 3, Caisse: 0 }), infos: { H1: { heros: true } }, partis: [], principaux: ["H1"] }, calme);
+  verifier("(v538) le camp ne mange plus : personne n'a faim, les ressources restent", !r.evenements.affames.length && r.camp.Provisions === 3, JSON.stringify(r.evenements.affames));
+  verifier("…une caisse vide : l'entretien n'est pas payé, le moral des PNJ chute (60 + 3 − 6)", r.camp.Membres.P1.Moral === 57 && r.camp.Membres.H1.Moral === 63, `${r.camp.Membres.H1.Moral} ${r.camp.Membres.P1.Moral}`);
+  verifier("…un conseil extraordinaire doit se réunir (une seule fois)", r.evenements.conseilExtraordinaire && r.camp.Conseil_Extraordinaire && /entretien/.test(r.camp.Conseil_Extraordinaire.Raison)
     && !CP.journeeDuCamp({ camp: r.camp, infos: {}, partis: [], principaux: ["H1"] }, calme).evenements.conseilExtraordinaire);
-  const dep = CP.journeeDuCamp({ camp: campDe({ P1: { Moral: 60 } }, { Provisions: 0, Deplacement: { En_Cours: true } }), infos: {}, partis: [] }, calme);
-  verifier("…et s'il est en déplacement, il s'arrête là où il est", dep.evenements.arret === true);
+  const dep = CP.journeeDuDeplacement({ camp: campDe({ P1: { Moral: 60 } }, { Provisions: 0, Deplacement: { En_Cours: true, Jours: 0 } }), infos: {} }, calme);
+  verifier("…en déplacement sans ressources, il s'arrête là où il est", dep.evenements.arret === true);
   const ordre = new Set();
   for (let k = 0; k < 40; k++) ordre.add(CP.distribuer(["a", "b", "c"], 2, () => 1).mangent.join());
   verifier("au hasard à l'intérieur d'un même rang", ordre.size > 1, [...ordre].join(" | "));
@@ -150,7 +151,7 @@ await section(async () => {
   // (v514) Nico : « une expédition ne prend plus de ressources et n'en consomme plus. Juste le camp » (corrections_v514).
   const membres = { PNJ_THEMES_P1: { Narrateur: true, Moral: 60 }, H1: { Type: "heros", Moral: 60 }, H2: { Type: "heros", Moral: 60 }, P1: { Moral: 60 } };
   const r = CP.journeeDuCamp({ camp: campDe(membres, { Provisions: 10 }), infos: {}, partis: ["PNJ_THEMES_P1", "H1", "H2"], expedition: { Jours: 0 }, principaux: ["H1", "H2"] }, calme);
-  verifier("le camp nourrit ceux qui restent (1) ; l'expédition ne mange rien, personne n'y a faim", r.camp.Provisions === 9 && r.expedition.Jours === 1 && !r.evenements.affames.length, `${r.camp.Provisions} / ${JSON.stringify(r.expedition)}`);
+  verifier("(v538) le camp entretient ceux qui restent (P1 : −2) ; l'expédition ne coûte rien, personne n'a faim", r.camp.Provisions === 10 && r.camp.Caisse === 38 && r.expedition.Jours === 1 && !r.evenements.affames.length, `${r.camp.Provisions} / ${r.camp.Caisse} / ${JSON.stringify(r.expedition)}`);
 });
 
 titre("4. LA SOLDE DES MERCENAIRES, LE MORAL À ZÉRO");
@@ -180,9 +181,9 @@ await section(async () => {
   r = CP.journeeDuCamp({ camp: r.camp, infos: {}, partis: [] }, calme);
   verifier("…puis il est remis", !r.camp.Membres.C1.Blessure_Chasse && /remis de sa blessure/.test(r.journal.join(" ")));
   const peau = CP.journeeDuCamp({ camp: campDe({ C1: { Tache: "chasser", Moral: 60 } }), infos: { C1: { caracs: { dex: 10 } } }, partis: [] }, suite([0.1, 0.99]));
-  verifier("une chance sur 4 de ramener une peau, vendue 3 drachmes", peau.evenements.peaux === 1 && peau.camp.Caisse === 43);
+  verifier("une chance sur 4 de ramener une peau, vendue 3 drachmes (v538 : moins les 2 de son entretien)", peau.evenements.peaux === 1 && peau.camp.Caisse === 41, String(peau.camp.Caisse));
   verifier("l'éclaireur : 20 % (m −1) à 40 % (m +3)", CP.chanceEclaireur(-1) === 0.2 && CP.chanceEclaireur(0) === 0.25 && CP.chanceEclaireur(1) === 0.3 && CP.chanceEclaireur(3) === 0.4 && CP.chanceEclaireur(5) === 0.4);
-  const ecl = CP.journeeDuCamp({ camp: campDe({ E1: { Tache: "eclaireur", Moral: 60 } }), infos: { E1: { caracs: { dex: 12 } } }, partis: [], jour: 4 }, suite([0.29]));
+  const ecl = CP.journeeDuCamp({ camp: campDe({ E1: { Tache: "eclaireur", Moral: 60 } }), infos: { E1: { caracs: { con: 12 } } }, partis: [], jour: 4 }, suite([0.29]));   // (v538) en Constitution
   verifier("…un lieu repéré : il en parlera au prochain conseil", ecl.evenements.lieuRepere && ecl.camp.Lieux_Reperes[0].Par === "E1" && /prochain conseil/.test(ecl.journal.join(" ")));
   const ent = CP.journeeDuCamp({ camp: campDe({ T1: { Tache: "entrainer", Recrue: "R1", Moral: 60 }, R1: { Moral: 60 } }), infos: { T1: { niveau: 3, caracs: { cha: 14 } }, R1: { niveau: 1 } }, partis: [] }, calme);
   verifier("l'entraîneur : +(20 + 10 × m) XP à sa recrue (m +2 : 40)", ent.xp.length === 1 && ent.xp[0].id === "R1" && ent.xp[0].xp === 40, JSON.stringify(ent.xp));
@@ -190,7 +191,7 @@ await section(async () => {
 
 titre("6. LA GUÉRISON : LE TEMPS, LE REPOS, LE SOIGNEUR");
 await section(async () => {
-  const membres = { S1: { Tache: "soigner", Moral: 60 }, H1: { Tache: "chasser", Moral: 60 }, H2: { Tache: "cueillir", Moral: 60 }, H3: { Moral: 60 } };
+  const membres = { S1: { Tache: "soigner", Moral: 60 }, H1: { Tache: "chasser", Moral: 60 }, H2: { Tache: "chasser", Moral: 60 }, H3: { Moral: 60 } };   // (v538) la cueillette rejoint la chasse
   const infos = { S1: { caracs: { sag: 12 } }, H1: { heros: true, convalescence: 10 }, H2: { heros: true, convalescence: 3 }, H3: { heros: true, convalescence: 5 } };
   const r = CP.journeeDuCamp({ camp: campDe(membres), infos, partis: [] }, calme);
   verifier("le soigneur (m +1) soigne 1 patient, celui qui a le plus de jours de convalescence", /soigne H1\./.test(r.journal.join(" ")), r.journal.join(" "));
@@ -199,14 +200,11 @@ await section(async () => {
   verifier("un soigneur à m 0 ne soigne pas", nul.soinsHeros.H1 === 1 && !/soigne/.test(nul.journal.join(" ")));
 });
 
-titre("7. LE COMMERCE : PAYÉ AU PREMIER JOUR, UNE SEULE FOIS");
+titre("7. LE COMMERCE N'EXISTE PLUS (v538)");
 await section(async () => {
-  const camp = campDe({ C1: { Tache: "commercer", Moral: 60, Commerce: { Sens: "achat", Quantite: 5, Prix: 12, Paye: false } }, V1: { Tache: "commercer", Moral: 60, Commerce: { Sens: "vente", Quantite: 4, Prix: 5, Paye: false } } });
-  let r = CP.journeeDuCamp({ camp, infos: {}, partis: [] }, calme);
-  verifier("l'achat : payé tout de suite (−12), les provisions arriveront au retour de l'expédition", r.camp.Membres.C1.Commerce.Paye && r.camp.Membres.C1.Commerce.A_Livrer === 5 && /arriveront au camp au retour/.test(r.journal.join(" ")));
-  verifier("la vente : les provisions partent, les drachmes rentrent (40 − 12 + 5 = 33 ; 28 − 4 − 2 mangées = 22)", r.camp.Caisse === 33 && r.camp.Provisions === 22 && r.camp.Membres.V1.Commerce.Paye, `${r.camp.Caisse} / ${r.camp.Provisions}`);
-  r = CP.journeeDuCamp({ camp: r.camp, infos: {}, partis: [] }, calme);
-  verifier("le lendemain : rien de plus (une fois, jusqu'au prochain conseil)", r.camp.Caisse === 33 && r.camp.Provisions === 20);
+  const camp = campDe({ C1: { Tache: "commercer", Moral: 60, Commerce: { Sens: "achat", Quantite: 5, Prix: 12, Paye: false } }, V1: { Tache: "commercer", Moral: 60 } });
+  const r = CP.journeeDuCamp({ camp, infos: {}, partis: [] }, calme);
+  verifier("une ancienne tâche « commercer » ne fait plus rien (seul l'entretien : 40 − 4 ; les ressources restent 28)", r.camp.Caisse === 36 && r.camp.Provisions === 28 && !/arriveront/.test(r.journal.join(" ")), `${r.camp.Caisse} / ${r.camp.Provisions}`);
 });
 
 // =========================================================================
@@ -247,11 +245,10 @@ await section(async () => {
   const c = r.partie.Camp;
   verifier("la journée est écrite dans la partie (le camp, son journal, la date en jeu), une seule fois par jour de voyage",
     r.res && r.deux === null && c.Derniere_Journee === "V1:2" && c.Jours_Ecoules === 1 && c.Journal[0].Date_Jeu === "Jour 12 de l'an 3", JSON.stringify(c).slice(0, 200));
-  verifier("1 provision pour 3 : le héros principal a faim, il ne mange qu'après les PNJ", r.res && r.res.affames.length === 2 && r.res.affames.includes("H1") && c.Provisions === 0, JSON.stringify(r.res && r.res.affames));
-  verifier("…la faim dans ses fils invisibles : un souvenir et une humeur triste", r.souvenirs.some(s => s.ame === "H1" && /faim/.test(s.texte)) && r.ame.humeur && r.ame.humeur.emotion === "tristesse");
+  verifier("(v538) le camp ne mange plus : personne n'a faim, la ressource reste ; l'entretien des deux PNJ (10 − 4)", r.res && !r.res.affames.length && c.Provisions === 1 && c.Caisse === 6, JSON.stringify([r.res && r.res.affames, c.Provisions, c.Caisse]));
   verifier("l'entraînement : l'XP de la recrue (Tara, m +2 : +40)", r.h1.XP === 40, JSON.stringify(r.h1));
   verifier("la guérison du héros : sa blessure « jours » décomptée (10 → 8 : le temps et le repos)", r.h1.Blessures && r.h1.Blessures[0].jours === 8, JSON.stringify(r.h1.Blessures));
-  verifier("le camp à zéro : le conseil extraordinaire est noté", c.Conseil_Extraordinaire && /plus de provisions/.test(c.Conseil_Extraordinaire.Raison));
+  verifier("(v538) la caisse paie : pas de conseil extraordinaire", !c.Conseil_Extraordinaire);
   const v = lire("voyage_groupe.js");
   verifier("chaque jour de voyage appelle la journée du camp (voyage_groupe.js, le poste qui a fait passer le jour)", /r\.jourSuivant && typeof window\.journeeDuCamp === "function"/.test(v) && /journeeDuCamp\(\{ cle: `\$\{id\}:\$\{r\.jour\}` \}\)/.test(v));
 });

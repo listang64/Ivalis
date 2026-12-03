@@ -249,17 +249,104 @@ export function pionSurLeCamp(camp, position, rayon = 0.06) {
 // (v490) Les blessures d'une fiche d'aventurier (un héros, ou un personnage du camp qu'un joueur a incarné) guérissent au camp.
 const soigneCommeHeros = (i) => !!(i && (i.heros || i.incarne));
 export const modificateur = (v) => Math.floor(((Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : 10) - 10) / 2);
+// (v538) Nico : « on va changer un peu la mécanique des provisions » : les provisions deviennent les RESSOURCES du camp
+// (le même stock, Camp.Provisions) ; le camp ne les mange plus : il paie l'ENTRETIEN de ses PNJ en drachmes (cinq crans,
+// le moral suit) ; les ressources se rapportent, se transportent en chariot pour être vendues, et paient le déplacement.
+// « Cuisinier (2 max) : baisse le coût de l'entretien et augmente un tout petit peu le moral. Chasser : rapporte des
+// ressources, plus des provisions ; renommé Chasseur / Cueilleur, en Dextérité et Force. Forger, réparer : retiré.
+// Commercer : retiré. Entraîner : en Charisme seulement. Éclaireur : en Constitution à la place de la Dextérité. »
 export const TACHES = {
-    cuisiner: { nom: "Cuisiner", caracs: ["int"], max: 2, resume: "fait manger moins le camp et remonte le moral par ses repas", aide: "Chaque cuisinier fait manger le camp (1 + m) provisions de moins par jour (jamais moins de 1 en tout) ; repas : +2 de moral par jour à tous." },
-    chasser: { nom: "Chasser", caracs: ["dex"], max: null, resume: "rapporte des provisions et parfois des peaux, au risque d'une blessure", aide: "+(3 + m) provisions par jour (1 au moins), selon la jauge ; parfois une peau (3 drachmes) ; un petit risque de blessure." },
-    cueillir: { nom: "Cueillir", caracs: ["int", "force"], max: null, resume: "rapporte des provisions, sans risque", aide: "+(2 + m) provisions par jour (1 au moins), selon la jauge ; sans risque." },
+    cuisiner: { nom: "Cuisiner", caracs: ["int"], max: 2, resume: "rend l'entretien du camp moins cher et remonte un peu le moral", aide: "Chaque cuisinier fait économiser (1 + m) drachmes d'entretien par jour (l'entretien ne descend jamais sous 0) ; ses repas : +1 de moral par jour à tous." },
+    chasser: { nom: "Chasseur / Cueilleur", caracs: ["dex", "force"], max: null, resume: "rapporte des ressources et parfois une peau, au risque d'une blessure", aide: "+(3 + m) ressources par jour (1 au moins), selon les ressources naturelles alentour ; parfois une peau (3 drachmes) ; un petit risque de blessure." },
     soigner: { nom: "Soigner", caracs: ["sag"], max: 1, resume: "fait guérir les blessés plus vite", aide: "Si m vaut 1 ou plus : m blessés guérissent deux fois plus vite." },
-    forger: { nom: "Forger, réparer", caracs: ["force"], max: 1, resume: "rend le déplacement du camp moins coûteux", aide: "Le déplacement du camp coûte (10 % + 5 % × m) de moins (5 % au moins)." },
-    eclaireur: { nom: "Éclaireur", caracs: ["dex"], max: 1, resume: "repère parfois un lieu intéressant près du camp", aide: "Chaque jour, une chance (20 % à 40 %) de repérer un lieu intéressant près du camp, à raconter au conseil." },
-    commercer: { nom: "Commercer", caracs: ["cha"], max: null, resume: "achète ou vend des provisions au village le plus proche", aide: "Achète (3 drachmes) ou vend (1 drachme) des provisions au village le plus proche, ±10 % par point de m ; une fois, jusqu'au prochain conseil." },
-    entrainer: { nom: "Entraîner", caracs: ["cha", "sag"], max: 2, resume: "fait gagner de l'XP chaque jour à une recrue de niveau inférieur", aide: "+(20 + 10 × m) XP par jour (10 au moins) à une recrue de niveau inférieur." }
+    eclaireur: { nom: "Éclaireur", caracs: ["con"], max: 1, resume: "repère parfois un lieu intéressant près du camp", aide: "Chaque jour, une chance (20 % à 40 %) de repérer un lieu intéressant près du camp, à raconter au conseil." },
+    entrainer: { nom: "Entraîner", caracs: ["cha"], max: 2, resume: "fait gagner de l'XP chaque jour à une recrue de niveau inférieur", aide: "+(20 + 10 × m) XP par jour (10 au moins) à une recrue de niveau inférieur." }
 };
-export const PLURIEL_TACHES = { cuisiner: "cuisiniers", soigner: "soigneur", forger: "forgeron", eclaireur: "éclaireur", entrainer: "entraîneurs" };
+export const PLURIEL_TACHES = { cuisiner: "cuisiniers", soigner: "soigneur", eclaireur: "éclaireur", entrainer: "entraîneurs" };
+// (v538) Les anciennes tâches : la cueillette rejoint la chasse ; la forge et le commerce n'existent plus.
+export const ANCIENNES_TACHES = { cueillir: "chasser", forger: null, commercer: null };
+export function tachesMigrees(camp) {
+    const maj = {};
+    Object.keys((camp && camp.Membres) || {}).forEach(id => { const t = camp.Membres[id] && camp.Membres[id].Tache; if (t && Object.prototype.hasOwnProperty.call(ANCIENNES_TACHES, t)) maj[id] = ANCIENNES_TACHES[t]; });
+    return maj;
+}
+
+// (v538) L'ENTRETIEN : « un curseur à 5 étapes : 1, grosse baisse de moral ; 2, légère baisse par jour ; 3, pas de baisse ;
+// 4, légère augmentation par jour ; 5, augmentation élevée par jour. Le narrateur ne compte pas dans les PNJ, ni les
+// personnages des joueurs, ni ceux partis en expédition. » Le coût, par PNJ et par jour, croît avec le cran.
+export const ENTRETIEN = {
+    1: { cout: 0, moral: -6, texte: "grosse baisse de moral" },
+    2: { cout: 1, moral: -2, texte: "légère baisse de moral par jour" },
+    3: { cout: 2, moral: 0, texte: "pas de baisse de moral" },
+    4: { cout: 3, moral: 2, texte: "légère augmentation du moral par jour" },
+    5: { cout: 5, moral: 5, texte: "augmentation élevée du moral par jour" }
+};
+export const ENTRETIEN_DEFAUT = 3;
+export const cranEntretien = (camp) => { const c = Math.round(Number(camp && camp.Entretien)); return c >= 1 && c <= 5 ? c : ENTRETIEN_DEFAUT; };
+// Les PNJ entretenus : au camp (pas en expédition), ni Thémès, ni les héros des joueurs, ni les mercenaires (ils ont leur
+// solde).
+export const pnjEntretenus = (camp, infos, partis) => presentsAuCampSeulementBrut(camp, partis).filter(id => !estThemes(id, camp.Membres[id]) && !((infos || {})[id] || {}).heros
+    && !["heros", "mercenaire"].includes((camp.Membres[id] || {}).Type));
+// Le coût du jour : { pnj, parPnj, brut, economie (les cuisiniers), total }. `m` : le m de chaque cuisinier au travail.
+export function coutEntretien(camp, infos, partis, cran = cranEntretien(camp), mCuisiniers = []) {
+    const pnj = pnjEntretenus(camp, infos, partis).length, parPnj = ENTRETIEN[cran].cout, brut = pnj * parPnj;
+    const economie = Math.min(brut, mCuisiniers.reduce((t, m) => t + Math.max(0, 1 + m), 0));
+    return { pnj, parPnj, brut, economie, total: brut - economie, cran, moral: ENTRETIEN[cran].moral };
+}
+// (v538) LES RESSOURCES : ce que vaut une ressource quand on la vend (le narrateur le sait), et ce qu'on perd du chariot
+// à la défaite : une part qui grandit avec les ennemis encore debout, modulée par la gravité de la scène (0,5 à 1,5).
+export const VALEUR_RESSOURCE = { min: 2, max: 4 };
+// Le chariot, dit au Narrateur : ce qu'il emporte, ce que vaut une ressource, comment raconter une vente.
+export function contexteChariotMJ(exp) {
+    const n = Math.max(0, Math.floor(Number(exp && exp.Chariot) || 0));
+    if (!n) return "";
+    return `LE CHARIOT DE L'EXPÉDITION : il emporte ${n} ressource${n > 1 ? "s" : ""} du camp (gibier séché, peaux, bois, herbes, cuir…) à vendre. UNE RESSOURCE SE VEND ENTRE ${VALEUR_RESSOURCE.min} ET ${VALEUR_RESSOURCE.max} DRACHMES selon l'acheteur, le marchandage et le lieu (un village, une ville, un marchand ou une caravane ; personne n'achète en pleine nature). Quand les héros vendent, dis clairement combien de ressources partent et pour combien de drachmes en tout (jamais plus que le chariot n'en porte) ; l'argent revient à la caisse du camp.`;
+}
+// La vente racontée : un premier tri par les mots, puis l'IA lit la scène et rend { vente, quantite, drachmes }.
+export const PEUT_ETRE_VENTE = /vend|achet|marchand|n[ée]goci|troc|drachme|commer[cç]|acheteu|prix|chariot/i;
+export function promptVenteChariot(texteMJ, texteJoueurs, chariot) {
+    return `Tu lis une scène d'un jeu de rôle. Le groupe a un chariot de ${chariot} ressource(s) à vendre (une ressource vaut ${VALEUR_RESSOURCE.min} à ${VALEUR_RESSOURCE.max} drachmes).
+Dans CETTE scène seulement, le groupe a-t-il CONCLU la vente de ressources du chariot (le marché est fait, l'argent est remis) ? Une simple proposition, un marchandage pas encore conclu, ou un achat fait par le groupe ne comptent pas.
+Ce qu'ont écrit les joueurs :
+${String(texteJoueurs || "").slice(0, 2500)}
+La réponse du narrateur :
+${String(texteMJ || "").slice(0, 5000)}
+Réponds en JSON : {"vente": true|false, "quantite": nombre de ressources vendues, "drachmes": total reçu en drachmes}.`;
+}
+// Rend { quantite, drachmes } ou null ; la quantité ne dépasse jamais le chariot, le prix reste dans la fourchette.
+export function lireVente(j, chariot) {
+    const c = Math.max(0, Math.floor(Number(chariot) || 0));
+    if (!j || j.vente !== true || !c) return null;
+    const q = Math.max(0, Math.min(c, Math.floor(Number(j.quantite) || 0)));
+    if (!q) return null;
+    const d = Math.round(Number(j.drachmes));
+    const drachmes = Number.isFinite(d) && d > 0 ? Math.max(q * VALEUR_RESSOURCE.min, Math.min(q * VALEUR_RESSOURCE.max, d)) : q * Math.round((VALEUR_RESSOURCE.min + VALEUR_RESSOURCE.max) / 2);
+    return { quantite: q, drachmes };
+}
+// (v538) LA DÉFAITE : « selon la situation et le RP, une IA et un algorithme : en fonction du nombre de monstres vivants
+// et du RP, on perd plus ou moins de ressources du chariot ». L'IA rend la gravité de la scène (0,5 : des bêtes qui
+// renversent le chariot et s'en vont ; 1,5 : des pillards qui le vident), l'algorithme fait le compte (perteDuChariot).
+export function promptGraviteDefaite(resume, chariot, vivants) {
+    return `Les héros d'un jeu de rôle viennent de PERDRE un combat ; leur chariot porte ${chariot} ressource(s) (vivres séchés, peaux, bois, herbes) destinées à la vente. ${vivants} adversaire(s) sont encore debout.
+Le combat et sa situation :
+${String(resume || "").slice(0, 4000)}
+D'après la nature des adversaires et la scène, à quel point le chariot est-il pillé ou détruit ? Des bêtes sauvages bousculent le chariot puis s'en vont (gravité faible, 0.5) ; des brigands, des pillards ou une armée le vident (gravité forte, 1.5) ; entre les deux, 1.
+Réponds en JSON : {"gravite": nombre entre 0.5 et 1.5, "pourquoi": "une phrase courte, ce qui arrive au chariot"}.`;
+}
+export function lireGravite(j) {
+    const g = Number(j && j.gravite);
+    return { gravite: Number.isFinite(g) ? Math.max(0.5, Math.min(1.5, g)) : 1, pourquoi: String((j && j.pourquoi) || "").replace(/\s+/g, " ").trim().slice(0, 240) };
+}
+export const lignePerteChariotMJ = (perte, reste, pourquoi) => perte
+    ? `- LE CHARIOT DE L'EXPÉDITION : ${perte} ressource${perte > 1 ? "s" : ""} perdue${perte > 1 ? "s" : ""} dans la défaite (pillées, gâchées ou renversées)${pourquoi ? ` — ${pourquoi}` : ""} ; il en reste ${reste}. Raconte-le, sans chiffre.`
+    : "";
+export function perteDuChariot(chariot, monstresVivants, gravite = 1) {
+    const c = Math.max(0, Math.floor(Number(chariot) || 0));
+    if (!c) return 0;
+    const g = Math.max(0.5, Math.min(1.5, Number(gravite) || 1));
+    const part = Math.min(1, (0.2 + 0.15 * Math.max(0, Math.floor(Number(monstresVivants) || 0))) * g);
+    return Math.max(1, Math.min(c, Math.round(c * part)));
+}
 export const mDeTache = (tache, caracs) => {
     const t = TACHES[tache];
     if (!t) return 0;
@@ -278,6 +365,7 @@ export function rendementJauge(jauge) {
     const j = Number(jauge) || 0;
     return j >= 60 ? 1 : j >= 30 ? 0.5 : j >= 1 ? 0.25 : 0;
 }
+const presentsAuCampSeulementBrut = (camp, partis) => Object.keys((camp && camp.Membres) || {}).filter(id => !(partis || []).includes(id));
 export const estThemes = (id, membre) => !!((membre && membre.Narrateur) || String(id || "").startsWith("PNJ_THEMES_"));
 // Les membres restés au camp (pas en expédition).
 export const presentsAuCampSeulement = (camp, partis) => Object.keys((camp && camp.Membres) || {}).filter(id => !(partis || []).includes(id));
@@ -286,23 +374,39 @@ export const presentsAuCampSeulement = (camp, partis) => Object.keys((camp && ca
 // `infos` : { id: { caracs, indisponible: { chasser: true… } } }. « Rester au camp : 1 provision par membre et
 // par jour » ; les cuisiniers la font baisser, jamais sous 1. La production : (chasse + cueillette) × le
 // rendement de la jauge, arrondie vers le bas.
+// (v538) Nico : « le bilan du jour (bilan par jour) : on vire tout, on met combien de personnes dans chaque corps de tâches,
+// et la production que ça va générer ». Rend { presents, ouvriers, rendement, parTache: { tache: { n, production } },
+// ressources (par jour), peaux (drachmes espérées), entretien (le coût du jour), moral (le cran, plus les repas), … }.
 export function bilanDuJour(camp, infos, partis) {
     const ici = presentsAuCampSeulement(camp, partis);
     const rendement = rendementJauge(((camp && camp.Ressources) || {}).Jauge);
-    let chasse = 0, cueillette = 0, cuisine = 0, ouvriers = 0;
+    const parTache = {}, mCuisiniers = [];
+    let chasse = 0, ouvriers = 0, repos = 0;
     ici.forEach(id => {
         const mb = camp.Membres[id] || {}, t = mb.Tache, i = (infos || {})[id] || {};
-        if (!t || !TACHES[t] || (i.indisponible && i.indisponible[t])) return;
+        if (estThemes(id, mb)) return;
+        if (!t || !TACHES[t] || (i.indisponible && i.indisponible[t])) { repos++; return; }
         const m = mAvecMoral(mDeTache(t, i.caracs), mb.Moral);
+        const p = parTache[t] = parTache[t] || { n: 0, production: 0, m: [] };
+        p.n++;
         if (m === null) return;
         ouvriers++;
+        p.m.push(m);
         if (t === "chasser") chasse += Math.max(1, 3 + m);
-        if (t === "cueillir") cueillette += Math.max(1, 2 + m);
-        if (t === "cuisiner") cuisine += Math.max(0, 1 + m);
+        if (t === "cuisiner") mCuisiniers.push(m);
     });
-    const production = Math.floor((chasse + cueillette) * rendement);
-    const consommation = ici.length ? Math.max(1, ici.length - cuisine) : 0;
-    return { presents: ici.length, ouvriers, rendement, chasse, cueillette, production, cuisine: ici.length ? ici.length - consommation : 0, consommation, net: production - consommation };
+    const ressources = Math.floor(chasse * rendement);
+    if (parTache.chasser) parTache.chasser.production = ressources;
+    const nChasse = (parTache.chasser || { m: [] }).m.length;
+    const ent = coutEntretien(camp, infos, partis, cranEntretien(camp), mCuisiniers);
+    if (parTache.cuisiner) parTache.cuisiner.production = ent.economie;
+    const soigneur = (parTache.soigner || { m: [] }).m[0];
+    if (parTache.soigner) parTache.soigner.production = soigneur >= 1 ? soigneur : 0;
+    const eclaireur = (parTache.eclaireur || { m: [] }).m[0];
+    if (parTache.eclaireur) parTache.eclaireur.production = eclaireur === undefined ? 0 : Math.round(chanceEclaireur(eclaireur) * 100);
+    if (parTache.entrainer) parTache.entrainer.production = parTache.entrainer.m.reduce((t, m) => t + Math.max(10, 20 + 10 * m), 0);
+    return { presents: ici.length, ouvriers, repos, rendement, parTache, ressources, chasse, peaux: Math.round(nChasse * CHANCE_PEAU * PRIX_PEAU * 10) / 10,
+             entretien: ent, repas: mCuisiniers.length ? MORAL_JOUR.repas : 0, production: ressources, net: ressources };
 }
 
 // LE COMMERCE : « achat d'1 provision : 3 drachmes, vente : 1 drachme ; ±10 % par point de m, appliqué au total
@@ -332,15 +436,6 @@ export function peutAssigner(camp, id, tache, o = {}) {
         if (estThemes(r, membres[r])) return "Thémès n'a pas besoin d'entraînement.";
         const nE = Number((infos[id] || {}).niveau) || 1, nR = Number((infos[r] || {}).niveau) || 1;
         if (nR >= nE) return "La recrue doit être d'un niveau inférieur à celui de l'entraîneur.";
-    }
-    if (tache === "commercer") {
-        const c = o.commerce || {}, q = Math.floor(Number(c.quantite) || 0), m = mDeTache("commercer", (infos[id] || {}).caracs);
-        if (!["achat", "vente"].includes(c.sens)) return "Achat ou vente ?";
-        if (q < 1) return "Combien de provisions ?";
-        if (q > maxCommerce(m)) return `Il ne peut pas échanger plus de ${maxCommerce(m)} provisions.`;
-        const prix = prixCommerce(c.sens, q, m);
-        if (c.sens === "achat" && prix > (Number(camp.Caisse) || 0)) return `Pas assez de drachmes dans la caisse (${prix} pour ${q} provisions).`;
-        if (c.sens === "vente" && q > (Number(camp.Provisions) || 0)) return "Le camp n'a pas autant de provisions à vendre.";
     }
     return "";
 }
@@ -388,7 +483,7 @@ export const blessureChasse = (d10) => BLESSURES_CHASSE.find(b => d10 >= b.min &
 // L'éclaireur : 20 % (m −1), 25 % (m 0), 30 % (m +1), 35 % (m +2), 40 % (m +3).
 export const chanceEclaireur = (m) => [20, 25, 30, 35, 40][Math.max(-1, Math.min(3, Math.round(Number(m) || 0))) + 1] / 100;
 export const SOLDE_MERCENAIRE = 3, JOURS_SANS_SOLDE_MAX = 5, JOURS_MORAL_ZERO_MAX = 8, PRIX_PEAU = 3, CHANCE_PEAU = 0.25, JOURNAL_JOURS = 60;
-export const MORAL_JOUR = { repos: 3, repas: 2, repasMauvais: 1, faim: -10, sansSolde: -5 };
+export const MORAL_JOUR = { repos: 3, repas: 1, repasMauvais: 1, faim: -10, sansSolde: -5 };   // (v538) les repas : +1 (un tout petit peu)
 
 // « Quand il n'y a pas assez de provisions pour tout le monde, on les distribue dans cet ordre de priorité (au
 // hasard à l'intérieur d'un même rang) : Thémès > PNJ > mercenaires > personnages achetés par les joueurs >
@@ -446,56 +541,41 @@ export function journeeDuCamp(e, alea = Math.random) {
     const choisis = new Set(e.choisis || []);
     const auRepos = (id) => { const mb = membres[id], b = mb.Blessure_Chasse; return !choisis.has(id) && (!mb.Tache || !TACHES[mb.Tache] || !!(b && b.Jours > 0 && b.Interdit === "tout")); };
 
-    // 1. LA PRODUCTION DES TÂCHES.
-    let chasse = 0, cueillette = 0;
+    // 1. LA PRODUCTION DES TÂCHES : les chasseurs et cueilleurs rapportent des ressources.
+    let chasse = 0;
     qui("chasser").forEach(id => { chasse += Math.max(1, 3 + travail[id].m); });
-    qui("cueillir").forEach(id => { cueillette += Math.max(1, 2 + travail[id].m); });
-    ev.production = Math.floor((chasse + cueillette) * rendement);
+    ev.production = Math.floor(chasse * rendement);
     camp.Provisions += ev.production;
-    if (ev.production) journal.push(`La chasse et la cueillette rapportent ${ev.production} provision${ev.production > 1 ? "s" : ""}.`);
-    else if (chasse + cueillette) journal.push("Les alentours sont épuisés : la chasse et la cueillette ne rapportent plus rien.");
-    // Le commerce : une fois, payé au premier jour ; les achats arrivent au retour de l'expédition.
-    qui("commercer").forEach(id => {
-        const c = membres[id].Commerce;
-        if (!c || c.Paye) return;
-        const q = Math.max(0, Math.floor(Number(c.Quantite) || 0)), prix = Math.max(0, Math.round(Number(c.Prix) || 0));
-        c.Paye = true;
-        if (c.Sens === "vente") {
-            const vendu = Math.min(q, camp.Provisions), gain = q ? Math.round(prix * vendu / q) : 0;
-            camp.Provisions -= vendu; camp.Caisse += gain; c.Quantite = vendu; c.Prix = gain;
-            journal.push(`${nom(id)} vend ${vendu} provision${vendu > 1 ? "s" : ""} au village : +${gain} drachmes.`);
-        } else if (camp.Caisse >= prix) {
-            camp.Caisse -= prix; c.A_Livrer = q;
-            journal.push(`${nom(id)} achète ${q} provision${q > 1 ? "s" : ""} au village (−${prix} drachmes) : elles arriveront au camp au retour de l'expédition.`);
-        } else {
-            c.Echec = true;
-            journal.push(`${nom(id)} n'a pas pu payer ses achats au village : la caisse est vide.`);
-        }
-        ev.commerce.push(id);
-    });
+    if (ev.production) journal.push(`Les chasseurs et cueilleurs rapportent ${ev.production} ressource${ev.production > 1 ? "s" : ""}.`);
+    else if (chasse) journal.push("Les alentours sont épuisés : la chasse et la cueillette ne rapportent plus rien.");
     const cuisiniers = qui("cuisiner");
-    const cuisine = cuisiniers.reduce((s, id) => s + Math.max(0, 1 + travail[id].m), 0);
 
-    // 2. LA CONSOMMATION : le camp, puis l'expédition sur ses propres provisions.
+    // 2. (v538) L'ENTRETIEN : le camp ne mange plus ses ressources ; il paie ses PNJ en drachmes, selon le cran choisi
+    // (les cuisiniers en font économiser) ; leur moral suit le cran. Une caisse qui ne peut pas payer : personne n'est
+    // payé, le moral chute comme au premier cran.
     const affames = new Set();
-    if (ici.length) {
-        const besoin = Math.max(1, ici.length - cuisine);
-        if (camp.Provisions >= besoin) camp.Provisions -= besoin;
-        else {
-            const manque = besoin - camp.Provisions;
-            camp.Provisions = 0;
-            const r = distribuer(ici, ici.length - manque, (id) => rangProvisions(id, membres[id], principaux), alea);
-            r.affames.forEach(id => affames.add(id));
-            if (r.affames.length) journal.push(`Il n'y a pas assez à manger au camp : ${liste(r.affames)} ${r.affames.length > 1 ? "ont" : "a"} faim.`);
+    const ent = coutEntretien(camp, infos, partis, cranEntretien(camp), cuisiniers.map(id => travail[id].m));
+    ev.entretien = { ...ent, paye: true };
+    const entretenus = pnjEntretenus(camp, infos, partis);
+    if (entretenus.length) {
+        let moral = ent.moral;
+        if (ent.total > camp.Caisse) {
+            ev.entretien.paye = false;
+            moral = ENTRETIEN[1].moral;
+            journal.push(`La caisse ne peut pas payer l'entretien du clan (${ent.total} drachmes) : personne n'est payé aujourd'hui.`);
+        } else if (ent.total > 0) {
+            camp.Caisse -= ent.total;
+            journal.push(`L'entretien du clan : −${ent.total} drachmes (${ent.pnj} PNJ × ${ent.parPnj}${ent.economie ? `, la cuisine en épargne ${ent.economie}` : ""}).`);
         }
+        if (moral) entretenus.forEach(id => bouger(id, moral, ev.entretien.paye ? `l'entretien (${ENTRETIEN[ent.cran].texte})` : "l'entretien impayé"));
     }
     // (v514) Nico : « une expédition ne prend plus de ressources et n'en consomme plus. Juste le camp. »
     if (exp && partis.length) exp.Jours = (Number(exp.Jours) || 0) + 1;
     ev.affames = [...affames];
 
-    // 3. L'USURE DE LA JAUGE : −1 pour le camp, −1 par chasseur ou cueilleur.
+    // 3. L'USURE DE LA JAUGE : −1 pour le camp, −1 par chasseur-cueilleur.
     if (camp.Ressources) {
-        const usure = 1 + qui("chasser").length + qui("cueillir").length;
+        const usure = 1 + qui("chasser").length;
         camp.Ressources.Jauge = Math.max(0, (Number(camp.Ressources.Jauge) || 0) - usure);
     }
 
@@ -594,14 +674,11 @@ export function journeeDuCamp(e, alea = Math.random) {
         if (camp.Intendant === d.id) camp.Intendant = null;
     });
 
-    // 8. LE CAMP À ZÉRO : un conseil extraordinaire, et l'arrêt s'il est en déplacement.
-    if (ici.length && camp.Provisions === 0) {
-        if (camp.Deplacement && camp.Deplacement.En_Cours) { ev.arret = true; journal.push("Le camp n'a plus de provisions : il s'arrête là où il est."); }
-        if (!camp.Conseil_Extraordinaire) {
-            camp.Conseil_Extraordinaire = { Raison: "Le camp n'a plus de provisions.", Jour: e.jour || 0, Date_Jeu: e.dateJeu || "" };
-            ev.conseilExtraordinaire = true;
-            journal.push("Le camp n'a plus de provisions : un conseil extraordinaire doit se réunir.");
-        }
+    // 8. (v538) LA CAISSE VIDE : l'entretien impayé réunit un conseil extraordinaire.
+    if (entretenus.length && !ev.entretien.paye && !camp.Conseil_Extraordinaire) {
+        camp.Conseil_Extraordinaire = { Raison: "La caisse ne peut plus payer l'entretien du clan.", Jour: e.jour || 0, Date_Jeu: e.dateJeu || "" };
+        ev.conseilExtraordinaire = true;
+        journal.push("La caisse ne peut plus payer l'entretien du clan : un conseil extraordinaire doit se réunir.");
     }
 
     // 9. LE JOURNAL de la journée (le rapport de l'intendant, les petits récits).
@@ -749,7 +826,11 @@ export function departExpedition(d, o = {}) {
     });
     if (c2.Intendant && membres.includes(c2.Intendant)) c2.Intendant = null;
     const b = bonusExpedition(exp.Suiveurs, o.caracsDe);
-    const e2 = { ...JSON.parse(JSON.stringify(exp)), En_Cours: true, Membres: membres, Bonus: b, Camp_Au_Depart: { Provisions: Number(c2.Provisions) || 0, Caisse: Number(c2.Caisse) || 0 },
+    const auDepart = { Provisions: Number(c2.Provisions) || 0, Caisse: Number(c2.Caisse) || 0 };
+    // (v538) Le chariot : la part des ressources du camp chargée pour être vendue en route (jamais plus que le camp n'en a).
+    const chariot = Math.max(0, Math.min(Math.floor(Number(exp.Chariot) || 0), Number(c2.Provisions) || 0));
+    c2.Provisions = (Number(c2.Provisions) || 0) - chariot;
+    const e2 = { ...JSON.parse(JSON.stringify(exp)), En_Cours: true, Membres: membres, Bonus: b, Camp_Au_Depart: auDepart, Chariot: chariot, Chariot_Depart: chariot,
                  Debut: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" }, Jours: 0 };
     return { Camp: c2, Expedition: e2 };
 }
@@ -760,7 +841,8 @@ export function retourExpedition(d, o = {}) {
     const exp = d && d.Expedition, camp = d && d.Camp;
     if (!exp || !exp.En_Cours || !camp) return null;
     const c2 = JSON.parse(JSON.stringify(camp));
-    const rendues = Math.max(0, Math.floor(Number(exp.Provisions) || 0));
+    // (v538) Les ressources qui restent dans le chariot rentrent au camp.
+    const rendues = Math.max(0, Math.floor(Number(exp.Provisions) || 0)) + Math.max(0, Math.floor(Number(exp.Chariot) || 0));
     c2.Provisions = (Number(c2.Provisions) || 0) + rendues;
     const livrees = [];
     Object.keys(c2.Membres || {}).forEach(id => {
@@ -773,6 +855,7 @@ export function retourExpedition(d, o = {}) {
     const faits = !jours ? [] : [...new Set((Array.isArray(c2.Journal) ? c2.Journal : []).slice(-jours).flatMap(j => j.Lignes || []))]
         .filter(l => !/^Une journée (calme|ordinaire) au camp\.$/.test(l)).slice(-12);
     const resume = { Numero: Number(exp.Numero) || 1, Jours: jours, Membres: (exp.Membres || []).slice(), Provisions_Rendues: rendues, Livraisons: livrees,
+                     Chariot: { Depart: Math.floor(Number(exp.Chariot_Depart) || 0), Rendu: Math.floor(Number(exp.Chariot) || 0), Vendu: Math.floor(Number(exp.Chariot_Vendu) || 0), Gain: Math.floor(Number(exp.Chariot_Gain) || 0), Perdu: Math.floor(Number(exp.Chariot_Perdu) || 0) },
                      Debut: exp.Debut || null, Retour: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" },
                      Avant: exp.Camp_Au_Depart || null, Apres: { Provisions: Number(c2.Provisions) || 0, Caisse: Number(c2.Caisse) || 0 }, Faits: faits };
     c2.Expeditions_Passees = (Array.isArray(c2.Expeditions_Passees) ? c2.Expeditions_Passees : []).concat([resume]).slice(-50);
@@ -788,11 +871,14 @@ export function rapportDuCamp(r) {
     const ecart = (a, b, mot) => { const d = b - a; return `${mot} : ${a} → ${b} (${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)})`; };
     const lignes = [`Expédition ${Number(r.Numero) || 1} : ${Number(r.Jours) || 0} jour${(Number(r.Jours) || 0) > 1 ? "s" : ""} hors du camp${(r.Membres || []).length ? `, ${(r.Membres || []).length} partis` : ""}.`];
     if (r.Avant && r.Apres) {
-        lignes.push(ecart(Number(r.Avant.Provisions) || 0, Number(r.Apres.Provisions) || 0, "Provisions du camp"));
+        lignes.push(ecart(Number(r.Avant.Provisions) || 0, Number(r.Apres.Provisions) || 0, "Ressources du camp"));
         lignes.push(ecart(Number(r.Avant.Caisse) || 0, Number(r.Apres.Caisse) || 0, "Drachmes du camp"));
     }
     const livre = (r.Livraisons || []).reduce((t, l) => t + (Number(l.quantite) || 0), 0);
     if (livre) lignes.push(`Le commerce a livré ${livre} provision${livre > 1 ? "s" : ""} au retour.`);
+    // (v538) Le chariot : ce qui a été vendu, perdu, et ce qui est rentré.
+    const ch = r.Chariot || {};
+    if (ch.Depart) lignes.push(`Le chariot : ${ch.Depart} ressources chargées${ch.Vendu ? `, ${ch.Vendu} vendues pour ${ch.Gain || 0} drachmes` : ""}${ch.Perdu ? `, ${ch.Perdu} perdues au combat` : ""}${ch.Rendu ? `, ${ch.Rendu} rentrées au camp` : ""}.`);
     (r.Faits || []).forEach(f => lignes.push(f));
     return { date: (r.Retour && r.Retour.Date_Jeu) || "", lignes };
 }
@@ -889,7 +975,7 @@ export function evenementsDuCamp(jours, presents, alea = Math.random, noms = {})
     for (let k = 0; k < Math.floor((Number(jours) || 0) / 3); k++) {
         if (alea() >= CHANCE_EVENEMENT) continue;
         const t = Math.floor(alea() * 4) % 4;
-        if (t === 0) { const perte = 2 + Math.floor(alea() * 4); out.push({ type: "tempete", texte: `Une tempête a gâché ${perte} provisions.`, provisions: -perte, moral: [] }); }
+        if (t === 0) { const perte = 2 + Math.floor(alea() * 4); out.push({ type: "tempete", texte: `Une tempête a gâché ${perte} ressources.`, provisions: -perte, moral: [] }); }
         else if (t === 1) { const id = un(); out.push({ type: "maladie", texte: `Une fièvre a cloué ${nom(id)} au lit quelques jours.`, provisions: 0, moral: [{ id, delta: -5, raison: "une fièvre" }] }); }
         else if (t === 2) out.push({ type: "bete", texte: "Une bête a rôdé autour du camp plusieurs nuits, sans oser approcher.", provisions: 0, moral: ids.map(id => ({ id, delta: -2, raison: "une bête qui rôde" })) });
         else out.push({ type: "voyageur", texte: "Un voyageur s'est présenté au camp et demande à rejoindre le clan : le conseil en décidera.", provisions: 0, moral: [], conseil: true });
@@ -906,7 +992,7 @@ export function motMoral(v) {
 }
 export function motProvisions(provisions, bouches) {
     const p = Math.max(0, Number(provisions) || 0), j = p / Math.max(1, Number(bouches) || 1);
-    return !p ? "il ne reste plus rien à manger" : j < 3 ? "les vivres sont presque épuisés" : j < 8 ? "de quoi tenir quelques jours" : j < 20 ? "des réserves correctes" : "des réserves abondantes";
+    return !p ? "il ne reste plus aucune ressource au camp" : j < 3 ? "les réserves du camp sont presque vides" : j < 8 ? "quelques réserves au camp" : j < 20 ? "des réserves correctes" : "des réserves abondantes";
 }
 export function motCaisse(caisse) {
     const c = Math.max(0, Number(caisse) || 0);
@@ -939,7 +1025,7 @@ export function promptRapportIntendant(o) {
         `QUI ÉTAIT AU CAMP : seuls ${(o.presents || []).join(", ") || "personne"} y sont restés pendant l'expédition. ${(o.partis || []).length ? `Partis en expédition (ils n'étaient PAS au camp : ne les fais ni parler, ni agir au camp, ne raconte rien d'eux pendant ces jours) : ${o.partis.join(", ")}. ` : ""}Ne parle d'aucun autre membre du clan : ceux qui ne sont pas nommés ici ne font plus partie du camp.`,
         o.scenes ? `Glisse ${o.scenes} petite${o.scenes > 1 ? "s" : ""} scène${o.scenes > 1 ? "s" : ""} de la vie du camp racontée${o.scenes > 1 ? "s" : ""} par l'intendant (une dispute en cuisine, une amitié née à la chasse, une confidence au coin du feu…), avec les membres restés au camp : ${(o.presents || []).join(", ")}.` : "",
         regleMagie(),
-        "Pas de combat : le camp n'a pas été attaqué. AUCUN CHIFFRE de jeu : ni moral, ni nombre de provisions, ni drachmes, ni pourcentages, ni « sur 100 » ; dis-le avec des mots, comme un homme du camp le dirait (« on a mangé maigre », « la caisse sonne creux », « Ara a retrouvé le sourire »). 3 à 6 paragraphes, en prose, au présent, sans titre ni liste ni mise en forme."
+        "Pas de combat : le camp n'a pas été attaqué. AUCUN CHIFFRE de jeu : ni moral, ni nombre de ressources, ni drachmes, ni pourcentages, ni « sur 100 » ; dis-le avec des mots, comme un homme du camp le dirait (« on a mangé maigre », « la caisse sonne creux », « Ara a retrouvé le sourire »). 3 à 6 paragraphes, en prose, au présent, sans titre ni liste ni mise en forme."
     ].filter(Boolean).join("\n\n");
 }
 
@@ -1063,7 +1149,7 @@ export function recompenseTache(difficulte, type, alea = Math.random) {
 }
 export function texteRecompense(r) {
     if (!r) return [];
-    return [r.Drachmes ? `${r.Drachmes} drachmes pour la caisse du groupe` : "", r.Provisions ? `${r.Provisions} provisions pour le camp` : "",
+    return [r.Drachmes ? `${r.Drachmes} drachmes pour la caisse du groupe` : "", r.Provisions ? `${r.Provisions} ressources pour le camp` : "",
             r.Xp ? `${r.Xp} XP pour chaque héros` : "", r.Moral ? `+${r.Moral} de moral pour tout le clan` : ""].filter(Boolean);
 }
 // Les décisions du conseil qui ne deviennent pas une tâche à jouer en RP : elles passent par leur bouton.
@@ -1137,9 +1223,11 @@ export function mDuPoste(camp, infos, tache) {
     if (!id) return null;
     return mAvecMoral(mDeTache(tache, ((infos || {})[id] || {}).caracs), camp.Membres[id].Moral);
 }
-export const coutDuDeplacement = (camp, infos) => {
+// (v538) Nico : « pour déplacer le camp, ça coûtera maintenant des ressources » : 2 ressources par membre et par jour de
+// marche (la forge n'existe plus).
+export const coutDuDeplacement = (camp) => {
     const n = Object.keys((camp && camp.Membres) || {}).length;
-    return n ? Math.ceil(COUT_DEPLACEMENT * n * (1 - reductionForgeron(mDuPoste(camp, infos, "forger")))) : 0;
+    return n ? COUT_DEPLACEMENT * n : 0;
 };
 export const risqueDeLaRoute = (camp, infos) => Math.max(0, RISQUE_ROUTE - reductionEclaireur(mDuPoste(camp, infos, "eclaireur")));
 export const EVENEMENTS_ROUTE = [
@@ -1172,9 +1260,9 @@ export function journeeDuDeplacement(e, alea = Math.random) {
         camp.Provisions = 0;
         const r = distribuer(ids, ids.length - Math.ceil(manque / COUT_DEPLACEMENT), (id) => rangProvisions(id, membres[id], e.principaux || []), alea);
         ev.affames = r.affames;
-        if (r.affames.length) journal.push(`Il n'y a plus assez à manger sur la route : ${r.affames.map(nom).join(", ")} ${r.affames.length > 1 ? "ont" : "a"} faim.`);
+        if (r.affames.length) journal.push(`Il n'y a plus assez de ressources pour la route : ${r.affames.map(nom).join(", ")} ${r.affames.length > 1 ? "souffrent" : "souffre"} de la marche.`);
     }
-    journal.unshift(`Le clan marche (jour ${camp.Deplacement.Jours} du déplacement) : ${ev.cout} provisions mangées.`);
+    journal.unshift(`Le clan marche (jour ${camp.Deplacement.Jours} du déplacement) : ${ev.cout} ressources dépensées.`);
     // La solde des mercenaires court toujours.
     Object.keys(membres).filter(id => membres[id].Type === "mercenaire").forEach(id => {
         if (camp.Caisse >= SOLDE_MERCENAIRE) { camp.Caisse -= SOLDE_MERCENAIRE; membres[id].Jours_Sans_Solde = 0; }
@@ -1199,8 +1287,8 @@ export function journeeDuDeplacement(e, alea = Math.random) {
     });
     if (camp.Provisions === 0) {
         ev.arret = true;
-        journal.push("Le camp n'a plus de provisions : il s'arrête là où il est.");
-        if (!camp.Conseil_Extraordinaire) { camp.Conseil_Extraordinaire = { Raison: "Le camp n'a plus de provisions.", Jour: e.jour || 0, Date_Jeu: e.dateJeu || "" }; ev.conseilExtraordinaire = true; }
+        journal.push("Le camp n'a plus de ressources : il s'arrête là où il est.");
+        if (!camp.Conseil_Extraordinaire) { camp.Conseil_Extraordinaire = { Raison: "Le camp n'a plus de ressources pour marcher.", Jour: e.jour || 0, Date_Jeu: e.dateJeu || "" }; ev.conseilExtraordinaire = true; }
     }
     camp.Journal = (Array.isArray(camp.Journal) ? camp.Journal : []).concat([{ Jour: e.jour || 0, Date_Jeu: e.dateJeu || "", Lignes: journal.slice() }]).slice(-JOURNAL_JOURS);
     camp.Jours_Ecoules = (Number(camp.Jours_Ecoules) || 0) + 1;

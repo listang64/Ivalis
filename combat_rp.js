@@ -1291,6 +1291,27 @@ window.resumeCombatPourMJ = function(c, fin) {
     return lignes.join("\n");
 };
 
+// (v538) LE CHARIOT DANS LA DÉFAITE. Nico : « en cas de défaite au combat, selon la situation et le RP, une IA et un
+// algorithme : en fonction du nombre de monstres vivants et du RP, on perd plus ou moins de ressources du chariot ».
+// L'IA lit la scène (qui a gagné, où, comment) et rend une gravité ; l'algorithme (camp_pur.js, perteDuChariot) compte
+// la perte selon les adversaires encore debout. Rend la ligne ajoutée au résumé du Narrateur.
+async function perteDuChariotALaDefaite(c, fin, resume) {
+    const X = window.EXPEDITION, CP = X && X.regles, e = X && X.expedition && X.expedition();
+    const chariot = Math.floor(Number(e && e.Chariot) || 0);
+    if (!CP || !e || !e.En_Cours || chariot <= 0) return "";
+    const ennemis = (fin && fin.bilan && Array.isArray(fin.bilan.ennemis)) ? fin.bilan.ennemis : null;
+    const tirage = (c && c.Ennemis && c.Ennemis.Tirage) || {};
+    const vivants = ennemis ? ennemis.filter(x => !x.tombe).length : [...(tirage.depart || []), ...(tirage.renforts || [])].length;
+    let g = { gravite: 1, pourquoi: "" };
+    try { g = CP.lireGravite(await demanderJSON({ systeme: "Tu arbitres les conséquences d'une défaite dans un jeu de rôle. Réponds seulement en JSON.", texte: CP.promptGraviteDefaite(resume, chariot, vivants), temperature: 0.2 })); }
+    catch (err) { console.warn("[Chariot] La gravité de la défaite (sans IA, gravité moyenne) :", err); }
+    const perte = CP.perteDuChariot(chariot, vivants, g.gravite);
+    const refus = await X.perdreDuChariot(perte);
+    if (refus) return "";
+    console.log(`📦 [Chariot] Défaite : ${perte} ressource(s) perdue(s) sur ${chariot} (${vivants} adversaire(s) debout, gravité ${g.gravite}).`);
+    return CP.lignePerteChariotMJ(perte, chariot - perte, g.pourquoi);
+}
+
 const narrationsVues = new Set();
 async function raconterLaFin(c, fin) {
     if (narrationsVues.has(c.Id)) return;
@@ -1310,7 +1331,8 @@ async function raconterLaFin(c, fin) {
         try { await fermerFenetreButinAvant(); } catch (e) { console.error("Butin refermé :", e); }
     }
     await attendre((R.narrationApresMs || {})[fin.issue === "defaite" ? "defaite" : "victoire"] || 1500);
-    const resume = window.resumeCombatPourMJ(c, fin);
+    let resume = window.resumeCombatPourMJ(c, fin);
+    if (fin.issue === "defaite") { try { const l = await perteDuChariotALaDefaite(c, fin, resume); if (l) resume += "\n" + l; } catch (e) { console.error("[Chariot] La défaite :", e); } }
     console.log("📜 [Combat du récit] Le MJ reprend :\n" + resume);
     try {
         const date = window.DATE_EN_JEU_ACTUELLE || {};

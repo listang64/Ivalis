@@ -120,7 +120,7 @@ await section(async () => {
   verifier("au retour : l'état du camp avant et après, ce qui s'est passé au camp (sans les journées calmes)",
     ret.resume.Avant.Provisions === 30 && ret.resume.Apres.Provisions === 26 && ret.resume.Faits.join() === "Ara a ramené du gibier.", JSON.stringify(ret.resume));
   verifier("le rapport du camp : la date en haut, les provisions et les drachmes gagnées ou perdues, les faits",
-    rap.date === "3 Hécatombéon" && rap.lignes.includes("Provisions du camp : 30 → 26 (−4)") && rap.lignes.includes("Drachmes du camp : 100 → 103 (+3)") && rap.lignes.includes("Ara a ramené du gibier."), JSON.stringify(rap));
+    rap.date === "3 Hécatombéon" && rap.lignes.includes("Ressources du camp : 30 → 26 (−4)" /* (v538) */) && rap.lignes.includes("Drachmes du camp : 100 → 103 (+3)") && rap.lignes.includes("Ara a ramené du gibier."), JSON.stringify(rap));
   verifier("le résumé de chaque rôle, après sa carac", Object.keys(CP.TACHES).every(t => CP.TACHES[t].resume && CP.detailDeTache(t) === `${CP.caracsDeTache(t)} — ${CP.TACHES[t].resume}`), CP.detailDeTache("chasser"));
   verifier("le suiveur de Dextérité n'économise plus de provisions (+1 aux tests de Dextérité)", CP.bonusSuiveur({ dex: 18 }).texte === "+1 aux tests de Dextérité du groupe" && !("economie" in CP.bonusExpedition(["X"], () => ({ dex: 18 }))));
   verifier("partir : il faut un intendant, choisi dans la page Expédition", /intendant au camp avant de partir \(page Expédition\)/.test(lire("camp_pur.js")));

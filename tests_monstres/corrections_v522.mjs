@@ -165,7 +165,7 @@ await section(async () => {
       creer: creer && { rouge: getComputedStyle(creer).color, texte: creer.textContent.trim() }, recruter: recruter && { rouge: getComputedStyle(recruter).color, apres: !!(creer && creer.compareDocumentPosition(recruter) & Node.DOCUMENT_POSITION_FOLLOWING) } };
   });
   verifier("les personnages des joueurs : une petite séparation par joueur (Ben : Aldo, Thorin ; Nico : Lyra)", m.gauche.join("|") === "[Ben]|Aldo|Thorin|[Nico]|Lyra", JSON.stringify(m.gauche));
-  verifier("les PNJ : une petite séparation par tâche, dans l'ordre des tâches, le repos en dernier", m.droite.join("|") === "[Cuisiner]|Ara|[Chasser]|Bob|Zoé|[Au repos]|Kai", JSON.stringify(m.droite));
+  verifier("les PNJ : une petite séparation par tâche, dans l'ordre des tâches, le repos en dernier", m.droite.join("|") === "[Cuisiner]|Ara|[Chasseur / Cueilleur]|Bob|Zoé|[Au repos]|Kai", JSON.stringify(m.droite));
   verifier("« Créer un personnage » en rouge (DEV) ; dessous, « Recruter un PNJ » (DEV), en rouge", m.creer && m.creer.rouge === "rgb(160, 18, 18)" && /DEV/.test(m.creer.texte) && m.recruter && m.recruter.rouge === "rgb(160, 18, 18)" && m.recruter.apres, JSON.stringify(m));
   const sansDev = await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); window.GRIMOIRE_MEMBRES.maj(); const g = document.getElementById("grimoire-membres-g"); const r = { creer: !!g.querySelector('[data-mb="creer"]'), recruter: !!g.querySelector('[data-mb="recruter-dev"]') }; localStorage.setItem("ivalis_DEV_MODE", "on"); window.GRIMOIRE_MEMBRES.maj(); return r; });
   verifier("hors mode DEV : ni l'un ni l'autre", !sansDev.creer && !sansDev.recruter, JSON.stringify(sansDev));

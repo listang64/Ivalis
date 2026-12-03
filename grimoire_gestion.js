@@ -88,40 +88,36 @@ function htmlGauche() {
     const partis = C().partis(), b = P.bilanDuJour(camp, infos, partis);
     const jauge = Number((camp.Ressources || {}).Jauge), terrain = (camp.Ressources || {}).Terrain || "";
     const prov = Number(camp.Provisions) || 0;
-    const tiendra = b.net < 0 && prov > 0 ? Math.floor(prov / -b.net) : null;
     const bloque = C().postesBloques();
-    // (v514) Nico : « sépare la box des drachmes : le camp au-dessus, le joueur en dessous » (la bourse est celle du joueur,
-    // Bourses_Joueurs[joueur], pas celle d'un personnage).
+    // (v514) La bourse est celle du joueur (Bourses_Joueurs[joueur]), pas celle d'un personnage.
     const bourse = Number(((window.PARTIE_DATA || {}).Bourses_Joueurs || {})[moi()]) || 0;
+    // (v538) Nico : « deux petits encarts pour les Drachmes du joueur et celles du camp » ; « un double encart aussi pour
+    // les ressources : celles du camp et celles de l'expédition, dans le même ordre que les Drachmes » : le joueur et
+    // l'expédition à gauche, le camp à droite. Les ressources de l'expédition : son chariot.
+    const chariot = Math.max(0, Math.floor(Number(((window.PARTIE_DATA || {}).Expedition || {}).Chariot) || 0));
     return `<div class="contenu-page page-gestion-gauche defile-fiche">
         <div class="entete-groupe">${lavis(TEINTE_GESTION, "gestion-titre")}<span class="titre-page-fiche">Gestion du camp</span></div>${FLEURON}
         ${retour}
-        ${camp.Deplacement && camp.Deplacement.En_Cours ? `<p class="avis-gestion route-gestion">Le camp est en route depuis ${Number(camp.Deplacement.Jours) || 0} jour${(Number(camp.Deplacement.Jours) || 0) > 1 ? "s" : ""} : ${Number(camp.Provisions) || 0} provisions, −${P.coutDuDeplacement(camp, infos)} par jour ; ${Math.round(P.risqueDeLaRoute(camp, infos) * 100)} % de risque d'un événement chaque jour.</p>`
+        ${camp.Deplacement && camp.Deplacement.En_Cours ? `<p class="avis-gestion route-gestion">Le camp est en route depuis ${Number(camp.Deplacement.Jours) || 0} jour${(Number(camp.Deplacement.Jours) || 0) > 1 ? "s" : ""} : ${prov} ressources, −${P.coutDuDeplacement(camp, infos)} par jour ; ${Math.round(P.risqueDeLaRoute(camp, infos) * 100)} % de risque d'un événement chaque jour.</p>`
           : bloque ? `<p class="avis-gestion">Une expédition est en cours : les postes du camp ne changent pas avant son retour.</p>` : ""}
         <div class="tresor-gestion">
-          <div class="case-gestion case-drachmes-gestion"><b data-gestion="caisse">${Number(camp.Caisse) || 0}</b><span>drachmes du camp</span>
-            <i class="separation-drachmes" aria-hidden="true"></i><b data-gestion="bourse">${bourse}</b><span>tes drachmes</span></div>
-          <div class="case-gestion"><b data-gestion="provisions">${prov}</b><span>provisions</span></div>
+          <div class="case-gestion"><b data-gestion="bourse">${bourse}</b><span>Drachmes du joueur</span></div>
+          <div class="case-gestion"><b data-gestion="caisse">${Number(camp.Caisse) || 0}</b><span>Drachmes du camp</span></div>
         </div>
+        <div class="tresor-gestion">
+          <div class="case-gestion"><b data-gestion="chariot">${chariot}</b><span>Ressources de l'expédition</span></div>
+          <div class="case-gestion"><b data-gestion="provisions">${prov}</b><span>Ressources du camp</span></div>
+        </div>
+        ${htmlEntretien(camp, b)}
         <div class="encart-fiche encart-gestion">${cadre("ressources-gestion")}
-        <div class="sous-titre-groupe">Les ressources alentour</div>
+        <div class="sous-titre-groupe">Les ressources naturelles alentour</div>
         <div class="jauge-gestion" title="La jauge des ressources naturelles autour du camp">
           <span class="barre-jauge-gestion"><i style="width:${Number.isFinite(jauge) ? Math.max(0, Math.min(100, jauge)) : 0}%"></i></span>
           <b data-gestion="jauge">${Number.isFinite(jauge) ? jauge : "?"}</b>/100
         </div>
         <p class="ligne-gestion">${terrain ? `${echapper(terrain)} · ` : ""}la chasse et la cueillette rendent <b data-gestion="rendement">${Math.round(b.rendement * 100)} %</b></p>
         </div>
-        <div class="encart-fiche encart-gestion">${cadre("bilan-gestion")}
-        <div class="sous-titre-groupe">Le bilan du jour</div>
-        <ul class="bilan-gestion">
-          <li><span>Production</span><b data-gestion="production">${signe(b.production)}</b>
-            <small>${b.chasse || b.cueillette ? `chasse ${b.chasse}, cueillette ${b.cueillette}${b.rendement < 1 ? ` × ${Math.round(b.rendement * 100)} %` : ""}` : "personne ne chasse ni ne cueille"}</small></li>
-          <li><span>Consommation</span><b data-gestion="consommation">${signe(-b.consommation)}</b>
-            <small>${b.presents} au camp${b.cuisine ? `, la cuisine en épargne ${b.cuisine}` : ""}</small></li>
-          <li class="net-gestion${b.net < 0 ? " deficit" : ""}"><span>Bilan</span><b data-gestion="net">${signe(b.net)}</b><small>provisions par jour</small></li>
-        </ul>
-        ${tiendra !== null ? `<p class="avis-gestion">À ce rythme, les provisions dureront ${tiendra} jour${tiendra > 1 ? "s" : ""}.</p>` : ""}
-        </div>
+        ${htmlBilan(b)}
         <!-- (v514) L'intendant se choisit dans les pages de l'expédition (grimoire_groupe.js). -->
         ${camp.Conseil_Extraordinaire ? `<p class="avis-gestion">Un conseil extraordinaire doit se réunir : ${echapper(camp.Conseil_Extraordinaire.Raison || "")}</p>` : ""}
         ${(camp.Sujets_Conseil || []).length ? `<p class="avis-gestion">Le prochain conseil devra en parler : ${(camp.Sujets_Conseil || []).map(x => echapper(x.Texte || "")).join(" ")}</p>` : ""}
@@ -130,6 +126,44 @@ function htmlGauche() {
         ${htmlJournal(camp)}
         ${htmlOutilsDev(camp)}
         <p class="note-gestion${note.texte && Date.now() - note.le < 4000 ? " visible" : ""}" aria-live="polite">${echapper(note.texte)}</p>
+      </div>`;
+}
+// (v538) L'ENTRETIEN : « un curseur comme dessiné à la main, avec 5 étapes ». Un trait d'encre tremblé, cinq crans
+// (des ronds d'encre), le cran choisi noirci ; dessous, ce qu'il coûte et ce qu'il fait au moral.
+const TRAIT_ENTRETIEN = "M14 31 C40 28 62 34 92 30 C120 27 140 33 170 31 C200 29 222 34 250 30 C276 27 296 33 326 31 C350 29 370 33 386 30";
+const ROND_ENCRE = (x, y, r) => `M${x - r} ${y} C${x - r} ${y - r * 0.9} ${x + r * 0.8} ${y - r * 1.1} ${x + r} ${y - 0.2} C${x + r * 1.05} ${y + r * 0.9} ${x - r * 0.6} ${y + r * 1.15} ${x - r * 0.95} ${y + r * 0.2}`;
+function htmlEntretien(camp, b) {
+    const P = R(), E = P.ENTRETIEN || {}, cran = P.cranEntretien ? P.cranEntretien(camp) : 3, e = b.entretien || {};
+    const xs = [30, 112, 200, 288, 370];
+    const crans = [1, 2, 3, 4, 5].map((c, k) => `<g class="cran-entretien${c === cran ? " choisi" : ""}"><path d="${ROND_ENCRE(xs[k], 31, c === cran ? 11 : 7)}"/>
+        <text x="${xs[k]}" y="62">${(E[c] || {}).cout ?? "?"}</text></g>`).join("");
+    const boutons = [1, 2, 3, 4, 5].map((c, k) => `<button type="button" class="bouton-cran-entretien${c === cran ? " choisi" : ""}" style="left:${(xs[k] / 400 * 100).toFixed(2)}%" data-action="gestion" data-gc="entretien" data-cran="${c}"
+        title="Étape ${c} : ${(E[c] || {}).cout ?? "?"} drachme${((E[c] || {}).cout || 0) > 1 ? "s" : ""} par PNJ et par jour — ${echapper((E[c] || {}).texte || "")}" aria-label="Étape ${c} de l'entretien"></button>`).join("");
+    const moral = (E[cran] || {}).moral || 0;
+    return `<div class="encart-fiche encart-gestion encart-entretien">${cadre("entretien-gestion")}
+        <div class="sous-titre-groupe">Entretien</div>
+        <div class="curseur-entretien" data-cran="${cran}">
+          <svg viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true"><path class="trait-entretien" d="${TRAIT_ENTRETIEN}"/>${crans}</svg>
+          ${boutons}
+        </div>
+        <p class="ligne-gestion">Étape ${cran} : <b data-gestion="entretien-pnj">${(E[cran] || {}).cout ?? "?"}</b> drachme${((E[cran] || {}).cout || 0) > 1 ? "s" : ""} par PNJ et par jour — <span class="${moral < 0 ? "moral-baisse" : moral > 0 ? "moral-hausse" : ""}">${echapper((E[cran] || {}).texte || "")}${moral ? ` (${signe(moral)})` : ""}</span></p>
+        <p class="ligne-gestion petite">${e.pnj || 0} PNJ entretenu${(e.pnj || 0) > 1 ? "s" : ""} (ni le narrateur, ni vos personnages, ni ceux en expédition) : <b data-gestion="entretien">−${e.total || 0}</b> drachme${(e.total || 0) > 1 ? "s" : ""} par jour${e.economie ? ` (la cuisine en épargne ${e.economie})` : ""}.</p>
+      </div>`;
+}
+// (v538) Nico : « le bilan du jour : on vire tout et on met combien de personnes dans chaque corps de tâches, et la
+// production que ça va générer ».
+function htmlBilan(b) {
+    const P = R(), pt = b.parTache || {};
+    const effet = { chasser: (p) => `+${p.production} ressource${p.production > 1 ? "s" : ""} par jour${b.peaux ? `, parfois une peau` : ""}`,
+        cuisiner: (p) => `−${p.production} drachme${p.production > 1 ? "s" : ""} d'entretien, +${b.repas} de moral à tous`,
+        soigner: (p) => p.production ? `${p.production} blessé${p.production > 1 ? "s" : ""} guéri${p.production > 1 ? "ssent" : "t"} deux fois plus vite` : "trop peu doué pour aider",
+        eclaireur: (p) => `${p.production} % de chance par jour de repérer un lieu`,
+        entrainer: (p) => `+${p.production} XP par jour aux recrues` };
+    const lignes = Object.keys(P.TACHES).filter(t => pt[t] && pt[t].n).map(t => `<li><span>${echapper(P.TACHES[t].nom)}</span><b data-bilan="${t}">${pt[t].n}</b><small>${echapper(effet[t] ? effet[t](pt[t]) : "")}</small></li>`);
+    if (b.repos) lignes.push(`<li><span>Au repos</span><b data-bilan="repos">${b.repos}</b><small>+${(P.MORAL_JOUR || {}).repos || 3} de moral par jour</small></li>`);
+    return `<div class="encart-fiche encart-gestion">${cadre("bilan-gestion")}
+        <div class="sous-titre-groupe">Le bilan du jour</div>
+        ${lignes.length ? `<ul class="bilan-gestion">${lignes.join("")}</ul>` : `<p class="ligne-gestion petite">Personne n'est au camp.</p>`}
       </div>`;
 }
 const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
@@ -161,7 +195,7 @@ function htmlOutilsDev(camp) {
     return `<div class="outils-dev-gestion">
         <div class="separation-dev-gestion"><span>DEV</span></div>
         <button type="button" class="lien-dev jour-dev-gestion" data-action="gestion" data-gc="jour-dev">Faire passer un jour au camp</button>
-        <button type="button" class="lien-dev" data-action="gestion" data-gc="provisions-dev">+20 provisions au camp</button>
+        <button type="button" class="lien-dev" data-action="gestion" data-gc="provisions-dev">+20 ressources au camp</button>
         <button type="button" class="lien-dev" data-action="gestion" data-gc="caisse-dev">+100 drachmes dans la caisse du camp</button>
         <button type="button" class="lien-dev" data-action="gestion" data-gc="bourse-dev">+${prix} drachmes dans ma bourse</button>
         ${htmlRecrueDev()}
@@ -240,7 +274,8 @@ function htmlMembre(id, camp, partis, bloque) {
     const principal = estPrincipal(id);
     const casePrincipal = i.heros && i.joueur && i.joueur === moi()
         ? `<label class="principal-gestion"><input type="checkbox" data-gc="principal" data-id="${echapper(id)}"${principal ? " checked disabled" : ""}> Personnage principal</label>` : "";
-    const voulu = (brouillons[id] && brouillons[id].tache) !== undefined ? brouillons[id].tache : (mb.Tache || "");
+    const vouluBrut = (brouillons[id] && brouillons[id].tache) !== undefined ? brouillons[id].tache : (mb.Tache || "");
+    const voulu = P.TACHES[vouluBrut] ? vouluBrut : "";   // (v538) une tâche retirée (cueillir, forger, commercer) : le repos
     let controle;
     if (themes) controle = `<span class="tache-fixe">Part avec chaque expédition</span>`;
     else if (parti) controle = "";
@@ -253,7 +288,6 @@ function htmlMembre(id, camp, partis, bloque) {
         const libelle = voulu ? `${echapper(P.TACHES[voulu].nom)} ${signesTache(P.mDeTache(voulu, i.caracs))}` : "Repos";
         controle = htmlChoix("tache", id, libelle, bloque, options, voulu);
         if (voulu === "entrainer") controle += htmlRecrue(id, camp, partis, bloque, mb);
-        if (voulu === "commercer") controle += htmlCommerce(id, camp, bloque, mb);
     }
     const histo = (Array.isArray(mb.Moral_Historique) ? mb.Moral_Historique : []).slice(-1)[0];
     // (v500) Parler en privé (un PNJ du camp, resté au camp) ; DEV : le renvoyer du camp.
@@ -295,19 +329,6 @@ function htmlRecrue(id, camp, partis, bloque, mb) {
     if (!possibles.length) return `<span class="avis-gestion petit">Personne au camp n'a un niveau inférieur au sien.</span>`;
     return `<select class="select-gestion select-recrue" data-gc="recrue" data-id="${echapper(id)}"${bloque ? " disabled" : ""}>
         <option value="">— sa recrue —</option>${possibles.map(r => `<option value="${echapper(r)}"${choisie === r ? " selected" : ""}>${echapper(nomDe(r, camp))} (niv. ${Number((infos[r] || {}).niveau) || 1})</option>`).join("")}</select>`;
-}
-function htmlCommerce(id, camp, bloque, mb) {
-    const P = R(), m = P.mDeTache("commercer", (infos[id] || {}).caracs), max = P.maxCommerce(m);
-    const b = brouillons[id] || {}, c = mb.Commerce || {};
-    const sens = b.sens || c.Sens || "achat", q = b.quantite != null ? b.quantite : (c.Quantite || Math.min(max, 5));
-    const prix = P.prixCommerce(sens, q, m);
-    const fait = mb.Tache === "commercer" && c.Sens === sens && Number(c.Quantite) === Number(q) && !brouillons[id];
-    return `<div class="commerce-gestion" data-id="${echapper(id)}">
-        <select class="select-gestion" data-gc="sens" data-id="${echapper(id)}"${bloque ? " disabled" : ""}><option value="achat"${sens === "achat" ? " selected" : ""}>acheter</option><option value="vente"${sens === "vente" ? " selected" : ""}>vendre</option></select>
-        <input type="number" class="quantite-gestion" data-gc="quantite" data-id="${echapper(id)}" min="1" max="${max}" step="1" value="${Number(q) || 1}"${bloque ? " disabled" : ""}>
-        <span class="prix-gestion">provisions, pour <b>${prix}</b> drachmes (${max} au plus)</span>
-        ${fait ? `<span class="badge-intendant">${c.Paye ? "payé" : "prévu"}</span>` : `<button type="button" class="lien-fiche valider-commerce" data-action="gestion" data-gc="commerce" data-id="${echapper(id)}"${bloque ? " disabled" : ""}>Valider</button>`}
-      </div>`;
 }
 // (v532) Le trait d'encre qui sépare deux tâches : une ligne ondulée, un losange au milieu, deux vrilles.
 const DESSIN_SEPARATION = `<svg class="trait-separation-tache" viewBox="0 0 300 22" preserveAspectRatio="none" aria-hidden="true">
@@ -438,7 +459,13 @@ async function agir(cible) {
     if (gc === "provisions-dev" || gc === "caisse-dev") {
         son();
         const refus = C().ajouterAuCampDev ? await C().ajouterAuCampDev(gc === "provisions-dev" ? { provisions: 20 } : { caisse: 100 }) : "Indisponible.";
-        return noter(refus || (gc === "provisions-dev" ? "+20 provisions au camp (DEV)." : "+100 drachmes dans la caisse (DEV)."));
+        return noter(refus || (gc === "provisions-dev" ? "+20 ressources au camp (DEV)." : "+100 drachmes dans la caisse (DEV)."));
+    }
+    if (gc === "entretien") {
+        son();
+        const c = Number(cible.dataset.cran), E = (R() || {}).ENTRETIEN || {};
+        const refus = C().choisirEntretien ? await C().choisirEntretien(c) : "Indisponible.";
+        return noter(refus || `Entretien, étape ${c} : ${(E[c] || {}).texte || ""}.`);
     }
     if (gc === "camp") { son(); if (window.CAMP_SCENE) window.CAMP_SCENE.ouvrir(); return; }
     if (gc === "recruter-dev") {
@@ -489,16 +516,6 @@ async function agir(cible) {
         const r = await C().journeeDuCamp({ cle: "dev_" + Date.now() });
         return noter(r ? r.journal.join(" ") : "La journée n'a pas pu passer.");
     }
-    if (gc === "commerce") {
-        son();
-        const b = brouillons[id] || {}, mb = (C().lire().Membres || {})[id] || {}, c = mb.Commerce || {};
-        const champ = pages.d.querySelector(`.quantite-gestion[data-id="${CSS.escape(id)}"]`);
-        const commerce = { sens: b.sens || c.Sens || "achat", quantite: champ ? Number(champ.value) : (b.quantite || c.Quantite) };
-        const refus = await C().assignerTache(id, "commercer", { commerce });
-        if (refus) return noter(refus);
-        delete brouillons[id];
-        noter(`${nomDe(id, C().lire())} ira ${commerce.sens === "vente" ? "vendre" : "acheter"} ${Math.floor(commerce.quantite)} provisions.`);
-    }
 }
 async function surChangement(el) {
     const gc = el.dataset.gc, id = el.dataset.id;
@@ -513,8 +530,8 @@ async function surChangement(el) {
     if (gc === "tache") {
         son();
         const t = el.value || "";
-        // Entraîner et commercer demandent un détail (la recrue, la quantité) avant d'être donnés.
-        if (t === "entrainer" || t === "commercer") { brouillons[id] = { tache: t }; return maj(true); }
+        // Entraîner demande un détail (la recrue) avant d'être donné.
+        if (t === "entrainer") { brouillons[id] = { tache: t }; return maj(true); }
         delete brouillons[id];
         const refus = await C().assignerTache(id, t || null);
         if (refus) { noter(refus); return maj(true); }
@@ -527,11 +544,6 @@ async function surChangement(el) {
         if (refus) return noter(refus);
         delete brouillons[id];
         return noter(`${nomDe(id, C().lire())} entraîne ${nomDe(el.value, C().lire())}.`);
-    }
-    if (gc === "sens" || gc === "quantite") {
-        const b = brouillons[id] = brouillons[id] || { tache: "commercer" };
-        if (gc === "sens") b.sens = el.value; else b.quantite = Math.max(1, Math.floor(Number(el.value) || 1));
-        return maj(true);
     }
 }
 document.addEventListener("change", (ev) => {

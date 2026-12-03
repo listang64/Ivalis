@@ -117,7 +117,7 @@ await section(async () => {
   verifier("une tâche difficile : 100 à 200 drachmes, 20 à 40 provisions", d.every(r => r.Drachmes >= 100 && r.Drachmes <= 200 && r.Provisions >= 20 && r.Provisions <= 40));
   const f = CP.recompenseTache("normale", "fete");
   verifier("une fête : de l'XP et +10 de moral pour le groupe", f.Xp > 0 && f.Moral === 10 && !f.Drachmes);
-  verifier("les récompenses dites en clair", CP.texteRecompense({ Drachmes: 60, Provisions: 15 }).join(" ; ") === "60 drachmes pour la caisse du groupe ; 15 provisions pour le camp");
+  verifier("les récompenses dites en clair (v538 : des ressources)", CP.texteRecompense({ Drachmes: 60, Provisions: 15 }).join(" ; ") === "60 drachmes pour la caisse du groupe ; 15 ressources pour le camp");
   const t = CP.tacheDuSujet({ Titre: "Organiser une fête", Resume: "Le clan a besoin de souffler.", Type: "fete" }, { maintenant: 5, region: 7, regionNom: "Forêt" });
   verifier("une tâche tirée d'un sujet du conseil : commanditée par le conseil ; la fête, en étapes à accomplir en RP, au camp",
     t.Commanditaire === "Le conseil du clan" && /de quoi décorer/.test(t.Objectif) && /un prêtre/.test(t.Objectif) && t.Lieu.Type === "camp" && t.Type_Tache === "fete" && t.Region === 7);

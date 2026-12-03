@@ -113,36 +113,34 @@ titre("1. LES TÂCHES ET LEURS CHIFFRES (camp_pur.js)");
 await section(async () => {
   verifier("m = (carac − 10) ÷ 2, arrondi vers le bas (8 → −1, 10 → 0, 13 → +1, 16 → +3)",
     CP.modificateur(8) === -1 && CP.modificateur(10) === 0 && CP.modificateur(13) === 1 && CP.modificateur(16) === 3 && CP.modificateur(9) === -1 && CP.modificateur(undefined) === 0);
-  verifier("une tâche à deux caracs prend la meilleure (cueillir : Intelligence ou Force ; entraîner : Charisme ou Sagesse)",
-    CP.mDeTache("cueillir", { int: 8, force: 14 }) === 2 && CP.mDeTache("entrainer", { cha: 12, sag: 16 }) === 3 && CP.mDeTache("chasser", { dex: 15 }) === 2);
+  // (v538) Chasseur / Cueilleur en Dextérité ou Force ; Entraîner en Charisme seulement (corrections_v538).
+  verifier("une tâche à deux caracs prend la meilleure (v538 : chasseur / cueilleur, Dextérité ou Force)",
+    CP.mDeTache("chasser", { dex: 8, force: 14 }) === 2 && CP.mDeTache("entrainer", { cha: 12, sag: 16 }) === 1 && CP.mDeTache("chasser", { dex: 15 }) === 2);
   verifier("le moral : 80 ou plus +1 au m, 10 à 29 −1, moins de 10 ne travaille plus",
     CP.mAvecMoral(1, 80) === 2 && CP.mAvecMoral(1, 79) === 1 && CP.mAvecMoral(1, 30) === 1 && CP.mAvecMoral(1, 29) === 0 && CP.mAvecMoral(1, 10) === 0 && CP.mAvecMoral(1, 9) === null);
   verifier("le rendement selon la jauge : 60+ 100 %, 30-59 50 %, 1-29 25 %, 0 rien",
     CP.rendementJauge(60) === 1 && CP.rendementJauge(59) === 0.5 && CP.rendementJauge(30) === 0.5 && CP.rendementJauge(29) === 0.25 && CP.rendementJauge(1) === 0.25 && CP.rendementJauge(0) === 0);
-  verifier("les limites : 2 cuisiniers, 1 soigneur, 1 forgeron, 1 éclaireur, 2 entraîneurs",
-    CP.TACHES.cuisiner.max === 2 && CP.TACHES.soigner.max === 1 && CP.TACHES.forger.max === 1 && CP.TACHES.eclaireur.max === 1 && CP.TACHES.entrainer.max === 2 && !CP.TACHES.chasser.max);
+  verifier("les limites : 2 cuisiniers, 1 soigneur, 1 éclaireur, 2 entraîneurs (v538 : plus de forgeron)",
+    CP.TACHES.cuisiner.max === 2 && CP.TACHES.soigner.max === 1 && !CP.TACHES.forger && CP.TACHES.eclaireur.max === 1 && CP.TACHES.entrainer.max === 2 && !CP.TACHES.chasser.max);
 });
 
-titre("2. LE BILAN DU JOUR : L'EXEMPLE DU DOCUMENT");
+titre("2. LE BILAN DU JOUR (v538 : des ressources, plus de consommation — corrections_v538)");
 await section(async () => {
-  // « Un camp de 6 membres en forêt (jauge 90), avec 2 chasseurs à m +1, 1 cueilleur à m 0 et 1 cuisinier à m +1,
-  // gagne +6 provisions par jour. Après 8 jours, la jauge passe sous 60 et le bilan tombe à +1. Vers 15 jours, elle
-  // passe sous 30 et le camp est en déficit. »
-  const camp = { Membres: { a: { Tache: "chasser", Moral: 60 }, b: { Tache: "chasser", Moral: 60 }, c: { Tache: "cueillir", Moral: 60 }, d: { Tache: "cuisiner", Moral: 60 }, e: { Moral: 60 }, f: { Moral: 60 } }, Ressources: { Jauge: 90 } };
+  const camp = { Membres: { a: { Tache: "chasser", Moral: 60 }, b: { Tache: "chasser", Moral: 60 }, c: { Tache: "chasser", Moral: 60 }, d: { Tache: "cuisiner", Moral: 60 }, e: { Moral: 60 }, f: { Moral: 60 } }, Ressources: { Jauge: 90 } };
   const infos = { a: { caracs: { dex: 12 } }, b: { caracs: { dex: 13 } }, c: { caracs: { int: 10, force: 9 } }, d: { caracs: { int: 12 } } };
   const b = CP.bilanDuJour(camp, infos, []);
-  verifier("jauge 90 : chasse 8, cueillette 2, consommation 6 − 2 (la cuisine) = 4 : +6 par jour", b.production === 10 && b.consommation === 4 && b.net === 6 && b.chasse === 8 && b.cueillette === 2, JSON.stringify(b));
-  const usure = 1 + 3;   // −1 pour le camp, −1 par chasseur ou cueilleur
+  verifier("jauge 90 : trois chasseurs-cueilleurs (4 + 4 + 3) : +11 ressources par jour", b.ressources === 11 && b.parTache.chasser.n === 3, JSON.stringify(b.parTache));
+  const usure = 1 + 3;   // −1 pour le camp, −1 par chasseur-cueilleur
   let j = 90, jour = 0; while (j >= 60) { j -= usure; jour++; }
-  verifier("après 8 jours (−4 par jour), la jauge passe sous 60 : +1 par jour", jour === 8 && CP.bilanDuJour({ ...camp, Ressources: { Jauge: j } }, infos, []).net === 1, `${jour} jours, jauge ${j}`);
+  verifier("après 8 jours (−4 par jour), la jauge passe sous 60 : la moitié (+5)", jour === 8 && CP.bilanDuJour({ ...camp, Ressources: { Jauge: j } }, infos, []).ressources === 5, `${jour} jours, jauge ${j}`);
   while (j >= 30) { j -= usure; jour++; }
-  verifier("vers 15 jours, sous 30 : le camp est en déficit", jour >= 15 && jour <= 16 && CP.bilanDuJour({ ...camp, Ressources: { Jauge: j } }, infos, []).net < 0, `${jour} jours`);
+  verifier("vers 15 jours, sous 30 : le quart (+2)", jour >= 15 && jour <= 16 && CP.bilanDuJour({ ...camp, Ressources: { Jauge: j } }, infos, []).ressources === 2, `${jour} jours`);
   const seul = CP.bilanDuJour({ Membres: { a: { Tache: "cuisiner" }, b: { Tache: "cuisiner" } }, Ressources: { Jauge: 90 } }, { a: { caracs: { int: 16 } }, b: { caracs: { int: 16 } } }, []);
-  verifier("la consommation du camp ne descend jamais sous 1 par jour", seul.consommation === 1, JSON.stringify(seul));
+  verifier("l'entretien ne descend jamais sous 0 (les cuisiniers)", seul.entretien.total === 0, JSON.stringify(seul.entretien));
   const parti = CP.bilanDuJour(camp, infos, ["a", "e"]);
-  verifier("les membres en expédition ne mangent pas au camp et n'y travaillent pas", parti.presents === 4 && parti.chasse === 4 && parti.consommation === 2, JSON.stringify(parti));
+  verifier("les membres en expédition ne travaillent pas au camp et n'y sont pas entretenus", parti.presents === 4 && parti.chasse === 7 && parti.entretien.pnj === 4, JSON.stringify(parti));
   const triste = CP.bilanDuJour({ ...camp, Membres: { ...camp.Membres, a: { Tache: "chasser", Moral: 5 } } }, infos, []);
-  verifier("un chasseur au moral sous 10 ne chasse plus", triste.chasse === 4, JSON.stringify(triste));
+  verifier("un chasseur au moral sous 10 ne chasse plus", triste.chasse === 7, JSON.stringify(triste));
 });
 
 titre("3. QUI PEUT PRENDRE QUELLE TÂCHE");
@@ -155,14 +153,7 @@ await section(async () => {
   verifier("pendant une expédition hors du camp : rien ne change", /expédition est en cours/.test(CP.peutAssigner(camp, "d", "chasser", { infos, bloque: true })));
   verifier("entraîner : une recrue choisie, de niveau inférieur", /recrue/.test(CP.peutAssigner(camp, "e", "entrainer", { infos })) && /niveau inférieur/.test(CP.peutAssigner(camp, "d", "entrainer", { infos, recrue: "e" }))
     && CP.peutAssigner(camp, "e", "entrainer", { infos, recrue: "d" }) === "", CP.peutAssigner(camp, "e", "entrainer", { infos, recrue: "d" }));
-  const m = CP.mDeTache("commercer", infos.e.caracs);
-  verifier("commercer : jusqu'à (5 + 2 × m) provisions (3 au moins)", CP.maxCommerce(-1) === 3 && CP.maxCommerce(0) === 5 && CP.maxCommerce(2) === 9
-    && /pas échanger plus de 9/.test(CP.peutAssigner(camp, "e", "commercer", { infos, commerce: { sens: "vente", quantite: 10 } })));
-  verifier("…le prix : 3 drachmes l'achat, 1 la vente, ±10 % par point de m sur le total, arrondi",
-    CP.prixCommerce("achat", 5, 0) === 15 && CP.prixCommerce("achat", 5, 2) === 12 && CP.prixCommerce("achat", 5, -1) === 17 && CP.prixCommerce("vente", 5, 2) === 6 && CP.prixCommerce("vente", 4, -1) === 4);
-  verifier("…pas plus que ce que la caisse peut payer ; pas plus de provisions qu'on n'en a à vendre",
-    /Pas assez de drachmes/.test(CP.peutAssigner(camp, "e", "commercer", { infos, commerce: { sens: "achat", quantite: 9 } })) && /pas autant de provisions/.test(CP.peutAssigner(camp, "e", "commercer", { infos, commerce: { sens: "vente", quantite: 7 } }))
-    && CP.peutAssigner(camp, "e", "commercer", { infos, commerce: { sens: "achat", quantite: 7 } }) === "");
+  verifier("(v538) le commerce n'existe plus", !CP.TACHES.commercer && /inconnue|existe|Tâche/i.test(CP.peutAssigner(camp, "e", "commercer", { infos }) || "Tâche inconnue"));
   verifier("l'intendant : jamais Thémès ; il en faut un dès qu'un personnage reste au camp", /Thémès/.test(CP.peutEtreIntendant(camp, "PNJ_THEMES_P1", [])) && CP.peutEtreIntendant(camp, "d", []) === ""
     && CP.intendantManquant(camp, []) && !CP.intendantManquant({ ...camp, Intendant: "d" }, []) && !CP.intendantManquant({ Membres: { PNJ_THEMES_P1: { Narrateur: true }, a: {} } }, ["a"]));
   verifier("le moral : borné entre 0 et 100 ; une variation de 5 ou plus touche l'humeur (joyeux, triste)", CP.moralBorne(130) === 100 && CP.moralBorne(-4) === 0
@@ -239,7 +230,9 @@ await section(async () => {
 });
 
 const lireG = () => p.evaluate(() => { const v = (k) => (document.querySelector(`[data-gestion="${k}"]`) || {}).textContent;
-  return { caisse: v("caisse"), provisions: v("provisions"), jauge: v("jauge"), rendement: v("rendement"), production: v("production"), consommation: v("consommation"), net: v("net") }; });
+  return { caisse: v("caisse"), provisions: v("provisions"), jauge: v("jauge"), rendement: v("rendement"), entretien: v("entretien"),
+    chasse: (document.querySelector('[data-bilan="chasser"]') || {}).textContent, repos: (document.querySelector('[data-bilan="repos"]') || {}).textContent,
+    production: ((document.querySelector('[data-bilan="chasser"]') || {}).nextElementSibling || {}).textContent }; });
 const camp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"].Camp)));
 // (v500) Le rôle et l'intendant : une liste de choix (beige) ; la recrue : un menu.
 const choisir = async (id, valeur, gc = "tache") => { await p.evaluate(async ([id, valeur, gc]) => {
@@ -254,10 +247,9 @@ titre("5. LA PAGE DE GAUCHE : LA CAISSE, LES PROVISIONS, LA JAUGE, LE BILAN");
 await section(async () => {
   const g = await lireG();
   verifier("la caisse du groupe (40 drachmes), les provisions (28), la jauge (90, rendement 100 %)", g.caisse === "40" && g.provisions === "28" && g.jauge === "90" && g.rendement === "100 %", JSON.stringify(g));
-  verifier("le bilan du jour sans tâche : 5 au camp, 5 provisions mangées, rien de produit (−5)", g.production === "±0" && g.consommation === "−5" && g.net === "−5", JSON.stringify(g));
-  const avis = await p.evaluate(() => [...document.querySelectorAll(".page-gestion-gauche .avis-gestion")].map(x => x.textContent).join(" | "));
-  // (v514) L'intendant se choisit dans la page de l'expédition (corrections_v514) : plus d'avis ici.
-  verifier("…les provisions dureront 5 jours", /dureront 5 jours/.test(avis), avis);
+  // (v538) Le bilan : le nombre par tâche ; l'entretien des PNJ (ni Thémès, ni les héros) remplace la nourriture.
+  verifier("le bilan du jour sans tâche : 4 au repos (pas le narrateur)", g.repos === "4" && !g.chasse, JSON.stringify(g));
+  verifier("…l'entretien des deux PNJ : −4 drachmes par jour", g.entretien === "−4", JSON.stringify(g));
 });
 
 titre("6. LES MEMBRES ET LEURS TÂCHES");
@@ -268,11 +260,11 @@ await section(async () => {
   verifier("tous les membres : au repos (alphabétique), le narrateur tout en bas (« part avec chaque expédition »)", l.map(x => x.id).join() === "PNJ_ARA,PNJ_BORS,H2,H1,PNJ_THEMES_P1"
     && /chaque expédition/.test(l[4].fixe) && l.slice(0, 4).every(x => x.select), JSON.stringify(l));
   verifier("…le moral de chacun", l.find(x => x.id === "PNJ_BORS").moral === "85" && l.find(x => x.id === "H1").moral === "60");
-  await choisir("PNJ_BORS", "chasser"); await choisir("PNJ_ARA", "cueillir"); await choisir("H1", "cuisiner");
+  await choisir("PNJ_BORS", "chasser"); await choisir("PNJ_ARA", "chasser"); await choisir("H1", "cuisiner");
   const c = await camp(), g = await lireG();
-  verifier("donner une tâche : elle est écrite dans le camp", c.Membres.PNJ_BORS.Tache === "chasser" && c.Membres.PNJ_ARA.Tache === "cueillir" && c.Membres.H1.Tache === "cuisiner", JSON.stringify(c.Membres));
+  verifier("donner une tâche : elle est écrite dans le camp", c.Membres.PNJ_BORS.Tache === "chasser" && c.Membres.PNJ_ARA.Tache === "chasser" && c.Membres.H1.Tache === "cuisiner", JSON.stringify(c.Membres));
   // Bors : dex 14 → m +2, moral 85 → +3 : chasse 6 ; Ara : int 13 → m +1 : cueillette 3 ; Thorin int 12 → m +1 : la cuisine épargne 2.
-  verifier("…et le bilan suit : chasse 6 (m +2, +1 de moral), cueillette 3, consommation 5 − 2 : +6", g.production === "+9" && g.consommation === "−3" && g.net === "+6", JSON.stringify(g));
+  verifier("…et le bilan suit : 2 chasseurs-cueilleurs, +9 ressources (Bors 6 : m +2, +1 de moral ; Ara 3)", g.chasse === "2" && /\+9 ressources/.test(g.production || ""), JSON.stringify(g));
   await choisir("H2", "cuisiner");
   const plein = await p.evaluate(async () => { window.GESTION_CAMP.agir(document.querySelector('.page-gestion [data-gc="ouvrir-choix"][data-id="PNJ_ARA"]')); await new Promise(r => setTimeout(r, 50));
     const o = document.querySelector('.page-gestion .liste-choix-gestion [data-valeur="cuisiner"]'); const r = { dis: o.disabled, t: o.textContent };
@@ -281,7 +273,7 @@ await section(async () => {
   await choisir("H2", "soigner");
   await choisir("PNJ_ARA", "soigner");
   const refus = await note(), c2 = await camp();
-  verifier("un second soigneur est refusé, un mot le dit", c2.Membres.H2.Tache === "soigner" && c2.Membres.PNJ_ARA.Tache === "cueillir" && /soigneur/.test(refus), refus);
+  verifier("un second soigneur est refusé, un mot le dit", c2.Membres.H2.Tache === "soigner" && c2.Membres.PNJ_ARA.Tache === "chasser" && /soigneur/.test(refus), refus);
   await choisir("H2", "");
   verifier("« Repos » : la tâche est retirée", (await camp()).Membres.H2.Tache === null);
 });
@@ -294,15 +286,11 @@ await section(async () => {
   await choisir("H1", "PNJ_ARA", "recrue");
   let c = await camp();
   verifier("…la recrue choisie : la tâche est donnée", c.Membres.H1.Tache === "entrainer" && c.Membres.H1.Recrue === "PNJ_ARA", JSON.stringify(c.Membres.H1));
-  await choisir("H2", "commercer");
-  const form = await p.evaluate(() => { const f = document.querySelector('.commerce-gestion[data-id="H2"]'); return f ? { max: f.querySelector("input").max, prix: f.querySelector(".prix-gestion").textContent } : null; });
-  verifier("commercer : acheter ou vendre, combien (5 + 2 × m au plus), et le prix", form && form.max === "5" && /15/.test(form.prix), JSON.stringify(form));
-  await p.evaluate(() => { const i = document.querySelector('.quantite-gestion[data-id="H2"]'); i.value = "4"; i.dispatchEvent(new Event("change", { bubbles: true })); });
-  await p.waitForTimeout(200);
-  await p.evaluate(() => document.querySelector('.valider-commerce[data-id="H2"]').click()); await p.waitForTimeout(400);
-  c = await camp();
-  verifier("…validé : la tâche, la quantité, le prix (12 drachmes), à payer au premier jour", c.Membres.H2.Tache === "commercer" && c.Membres.H2.Commerce.Sens === "achat" && c.Membres.H2.Commerce.Quantite === 4
-    && c.Membres.H2.Commerce.Prix === 12 && c.Membres.H2.Commerce.Paye === false, JSON.stringify(c.Membres.H2));
+  // (v538) Le commerce n'existe plus : il n'est pas dans la liste des rôles.
+  const roles = await p.evaluate(async () => { window.GESTION_CAMP.agir(document.querySelector('.page-gestion [data-gc="ouvrir-choix"][data-id="H2"]')); await new Promise(r => setTimeout(r, 50));
+    const v = [...document.querySelectorAll('.page-gestion .liste-choix-gestion [data-valeur]')].map(o => o.dataset.valeur);
+    window.GESTION_CAMP.agir(document.querySelector('.page-gestion [data-gc="ouvrir-choix"][data-id="H2"]')); return v; });
+  verifier("commercer n'est plus un rôle (v538)", !roles.includes("commercer") && roles.includes("chasser"), roles.join());
 });
 
 titre("8. L'INTENDANT");
@@ -313,7 +301,7 @@ await section(async () => {
   verifier("au choix : tous les membres sauf Thémès ; plus de choix dans la gestion", options.sort().join() === "H1,H2,PNJ_ARA,PNJ_BORS" && !dansGestion, options.join());
   await p.evaluate(() => window.CAMP.nommerIntendant("PNJ_ARA")); await p.waitForTimeout(400);
   const c = await camp(), avis = await p.evaluate(() => [...document.querySelectorAll(".page-gestion-gauche .avis-gestion")].map(x => x.textContent).join(" | "));
-  verifier("nommé : il garde sa tâche ; plus d'avis « il faut un intendant »", c.Intendant === "PNJ_ARA" && c.Membres.PNJ_ARA.Tache === "cueillir" && !/intendant/.test(avis), avis);
+  verifier("nommé : il garde sa tâche ; plus d'avis « il faut un intendant »", c.Intendant === "PNJ_ARA" && c.Membres.PNJ_ARA.Tache === "chasser" && !/intendant/.test(avis), avis);
 });
 
 titre("9. PENDANT UNE EXPÉDITION, LES POSTES NE CHANGENT PAS");

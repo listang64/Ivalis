@@ -109,7 +109,7 @@ await section(async () => {
     moraux: [`Bors est ${CP.motMoral(75)}`], scenes: 1, presents: ["Ara", "Bors"] });
   verifier("le rapport de l'intendant : des mots (« de bonne humeur », « la caisse est vide »), aucun chiffre de jeu", /Bors est de bonne humeur/.test(pr) && /la caisse est vide/.test(pr) && /presque épuisés/.test(pr) && /AUCUN CHIFFRE/.test(pr)
     && !/75|\/100|drachmes dans la caisse|0 drachmes|3 provisions/.test(pr), pr.slice(pr.indexOf("L'état"), pr.indexOf("L'état") + 140));
-  verifier("…les mots du moral, des vivres, de la caisse, des alentours", CP.motMoral(85) === "le cœur léger, joyeux" && CP.motMoral(5) === "au plus bas, à bout" && CP.motProvisions(0, 3) === "il ne reste plus rien à manger"
+  verifier("…les mots du moral, des vivres, de la caisse, des alentours", CP.motMoral(85) === "le cœur léger, joyeux" && CP.motMoral(5) === "au plus bas, à bout" && CP.motProvisions(0, 3) === "il ne reste plus aucune ressource au camp" /* (v538) */
     && CP.motProvisions(100, 3) === "des réserves abondantes" && CP.motCaisse(500) === "la caisse est bien garnie" && /épuisés/.test(CP.motAlentours(20)));
   const r = CP.REGLE_CLAN_LOYAL(["Ara", "Thalia"]);
   verifier("le clan est du côté des héros : jamais un traître, un complice, un menteur (ni le conseil du clan)", /Ara, Thalia/.test(r) && /traître, un complice, un menteur/.test(r) && /ni du conseil du clan/.test(r) && /Les antagonistes viennent d'ailleurs/.test(r));

@@ -113,7 +113,8 @@ await section(async () => {
   verifier("un personnage qui a un encart libre : 50 % de chance d'apparaître", Math.abs(part - 0.5) < 0.03, (part * 100).toFixed(1) + " %");
   let c = 0; for (let k = 0; k < N; k++) c += Object.keys(CP.placerAuCamp({ 1: { type: "compagnon_gros" } }, [], [{ id: "C", gabarit: "sol_gros", image: "x" }])).length;
   verifier("…le compagnon aussi", Math.abs(c / N - 0.5) < 0.04, (100 * c / N).toFixed(1) + " %");
-  verifier("la carac déterminante d'un rôle (au lieu de m)", CP.caracsDeTache("chasser") === "Dextérité" && CP.caracsDeTache("cueillir") === "Intelligence ou Force" && CP.caracsDeTache("entrainer") === "Charisme ou Sagesse");
+  // (v538) Chasseur / Cueilleur en Dextérité ou Force ; Entraîner en Charisme (corrections_v538).
+  verifier("la carac déterminante d'un rôle (au lieu de m)", CP.caracsDeTache("chasser") === "Dextérité ou Force" && CP.caracsDeTache("eclaireur") === "Constitution" && CP.caracsDeTache("entrainer") === "Charisme");
 });
 
 const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -221,7 +222,7 @@ await section(async () => {
   verifier("la case « Personnage principal » : sur ses héros seulement", r.caseH1 && !r.caseH2 && !r.caseAra && r.cocheH1);
   verifier("le cadre doré autour des personnages principaux des joueurs (pas des PNJ)", r.dorH1 && r.dorH2 && !r.dorAra, JSON.stringify({ h1: r.dorH1, h2: r.dorH2, ara: r.dorAra }));
   // (v514) suivie du résumé du rôle (corrections_v514).
-  verifier("le rôle dit sa carac déterminante (plus de « m +0 »)", r.options.some(o => /^Chasser \(Dextérité( — [^)]*)?\)/.test(o)) && r.options.some(o => /^Cueillir \(Intelligence ou Force( — [^)]*)?\)/.test(o)) && !r.options.some(o => /\(m /.test(o)), r.options.slice(1, 4).join(" | "));
+  verifier("le rôle dit sa carac déterminante (plus de « m +0 »)", r.options.some(o => /^Chasseur \/ Cueilleur \(Dextérité ou Force( — [^)]*)?\)/.test(o)) && r.options.some(o => /^Cuisiner \(Intelligence( — [^)]*)?\)/.test(o)) && !r.options.some(o => /\(m /.test(o)), r.options.slice(1, 4).join(" | "));
   verifier("en tout dernier sur la page de gauche (DEV) : recruter un PNJ pour le camp, gratuitement, en rouge", /Recruter un PNJ pour le camp, gratuitement/.test(r.dev) && r.dernier === "outils-dev-gestion", r.dernier);
   const lire_ = (s) => lire(s);
   verifier("le style : cadre doré, titre rouge", /\.portrait-gestion\.principal \{ border: [^}]*#c9a227/.test(lire_("grimoire_gestion.css")) && /\.dev-rouge \{ color: #8a1a10/.test(lire_("grimoire_gestion.css")));

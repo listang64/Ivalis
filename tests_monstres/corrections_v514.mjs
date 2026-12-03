@@ -122,7 +122,7 @@ await section(async () => {
   verifier("au retour : l'état du camp avant et après, ce qui s'est passé au camp (sans les journées calmes)",
     ret.resume.Avant.Provisions === 30 && ret.resume.Apres.Provisions === 26 && ret.resume.Faits.join() === "Ara a ramené du gibier.", JSON.stringify(ret.resume));
   verifier("le rapport du camp : la date en haut, les provisions et les drachmes gagnées ou perdues, les faits",
-    rap.date === "3 Hécatombéon" && rap.lignes.includes("Provisions du camp : 30 → 26 (−4)") && rap.lignes.includes("Drachmes du camp : 100 → 103 (+3)") && rap.lignes.includes("Ara a ramené du gibier."), JSON.stringify(rap));
+    rap.date === "3 Hécatombéon" && rap.lignes.includes("Ressources du camp : 30 → 26 (−4)" /* (v538) */) && rap.lignes.includes("Drachmes du camp : 100 → 103 (+3)") && rap.lignes.includes("Ara a ramené du gibier."), JSON.stringify(rap));
   verifier("le résumé de chaque rôle, après sa carac", Object.keys(CP.TACHES).every(t => CP.TACHES[t].resume && CP.detailDeTache(t) === `${CP.caracsDeTache(t)} — ${CP.TACHES[t].resume}`), CP.detailDeTache("chasser"));
   verifier("le suiveur de Dextérité n'économise plus de provisions (+1 aux tests de Dextérité)", CP.bonusSuiveur({ dex: 18 }).texte === "+1 aux tests de Dextérité du groupe" && !("economie" in CP.bonusExpedition(["X"], () => ({ dex: 18 }))));
   verifier("partir : il faut un intendant, choisi dans la page Expédition", /intendant au camp avant de partir \(page Expédition\)/.test(lire("camp_pur.js")));
@@ -171,7 +171,7 @@ await section(async () => {
   await p.waitForTimeout(500);
   const r = await p.evaluate(() => {
     const f = document.getElementById("feuilles-camp"), g = f.querySelector(".page-feuille-camp.gauche"), d = f.querySelector(".page-feuille-camp.droite");
-    const box = g.querySelector(".case-drachmes-gestion");
+    const box = g;   // (v538) deux petits encarts : Drachmes du joueur, Drachmes du camp (corrections_v538)
     const ordre = [...d.querySelectorAll(".membre-gestion[data-membre]")].map(li => li.dataset.membre);
     const li = (id) => d.querySelector(`.membre-gestion[data-membre="${id}"]`);
     const badge = li("PNJ_BEK") && li("PNJ_BEK").querySelector(".badge-intendant");
@@ -183,10 +183,10 @@ await section(async () => {
       rapport: (g.querySelector(".rapport-camp-gestion") || {}).textContent || "",
       choix: li("PNJ_CAL") && getComputedStyle(li("PNJ_CAL").querySelector(".bouton-choix-gestion")).backgroundColor };
   });
-  verifier("la box des drachmes : le camp au-dessus (120), le joueur en dessous (sa bourse : 340)", r.caisse === "120" && r.bourse === "340", `${r.caisse} / ${r.bourse}`);
+  verifier("les drachmes : celles du camp (120), celles du joueur (sa bourse : 340) — v538 : deux petits encarts", r.caisse === "120" && r.bourse === "340", `${r.caisse} / ${r.bourse}`);
   verifier("plus de titres « Recruter », « Ta bourse », ni « L'intendant » dans la gestion", !r.titres.includes("Recruter") && !/Ta bourse/.test(r.textes) && !r.titres.includes("L'intendant") && !r.intendantChoix, r.titres.join(" | "));
   verifier("(v524) plus de « Recruter un mercenaire » (on n'a plus qu'un personnage créé à soi)", !r.bouton, r.bouton);
-  verifier("« Rapport du camp » : la date en haut, les provisions et drachmes, les faits", r.titres.includes("Rapport du camp") && /^12 Thargélion/.test(r.rapport.trim()) && /Provisions du camp : 34 → 28 \(−6\)/.test(r.rapport) && /Bek a été blessé/.test(r.rapport), r.rapport.slice(0, 120));
+  verifier("« Rapport du camp » : la date en haut, les provisions et drachmes, les faits", r.titres.includes("Rapport du camp") && /^12 Thargélion/.test(r.rapport.trim()) && /Ressources du camp : 34 → 28 \(−6\)/.test(r.rapport) && /Bek a été blessé/.test(r.rapport), r.rapport.slice(0, 120));
   verifier("les membres par tâche (ordre de la liste), alphabétiques ; le repos, l'expédition, puis le narrateur tout en bas",
     // (v524) L'expédition montée : le héros principal de Ben (connecté) y prend sa place tout seul (avec l'expédition).
     r.ordre.join() === "PNJ_ARA,PNJ_BEK,PNJ_ZOE,PNJ_CAL,PNJ_LOIN,H2,H1,PNJ_THEMES_P1", r.ordre.join());
@@ -197,7 +197,7 @@ await section(async () => {
   await p.evaluate(() => document.querySelector('#feuilles-camp .membre-gestion[data-membre="PNJ_CAL"] .bouton-choix-gestion').click());
   await p.waitForTimeout(300);
   const detail = await p.evaluate(() => [...document.querySelectorAll("#feuilles-camp .option-choix-gestion small")].map(x => x.textContent));
-  verifier("la liste des rôles : la carac courte, puis ce que fait le rôle", detail.some(t => /— rapporte des provisions et parfois des peaux/.test(t)), detail.slice(0, 3).join(" | "));
+  verifier("la liste des rôles : la carac courte, puis ce que fait le rôle", detail.some(t => /— rapporte des ressources et parfois une peau/.test(t)), detail.slice(0, 3).join(" | "));
   await p.evaluate(() => document.querySelector('#feuilles-camp .option-choix-gestion[data-valeur="cuisiner"]').click());
   await p.waitForTimeout(250);
   const glisse = await p.evaluate(() => { const li = document.querySelector('#feuilles-camp .membre-gestion[data-membre="PNJ_CAL"]'); return { anim: li ? li.getAnimations().length : -1, ordre: [...document.querySelectorAll("#feuilles-camp .membre-gestion[data-membre]")].map(x => x.dataset.membre).slice(0, 3).join() }; });

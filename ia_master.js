@@ -2932,6 +2932,10 @@ window.declencherTourIA = async function(options) {
                     if (window.TACHE_EN_COURS && typeof window.TACHE_EN_COURS.detecter === "function") {
                         Promise.resolve(window.TACHE_EN_COURS.detecter(reponseTexte, historiqueReduit)).catch(e => console.error("[MIA_TACHE] :", e));
                     }
+                    // (v538) Le chariot de l'expédition : une vente conclue dans la scène remplit la caisse du camp (expedition.js).
+                    if (window.EXPEDITION && typeof window.EXPEDITION.detecterVente === "function") {
+                        Promise.resolve(window.EXPEDITION.detecterVente(reponseTexte, rpDesJoueurs, idMessage)).catch(e => console.error("[Chariot] :", e));
+                    }
                     {
                         // (v411) LES FILS INVISIBLES : les âmes de la scène (ceux qui y étaient au
                         // début, ceux qui y sont à la fin, et chaque héros). (v418) Aussi en pleine

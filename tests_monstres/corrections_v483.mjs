@@ -180,7 +180,7 @@ await p.evaluate(() => {
   window.__docs["Systeme_Parties/P1"] = { Position_Groupe: { Region: 7, x: 0.5, y: 0.5 }, Heros_Principaux: { J1: "H1" },
     Camp: { Position: { Region: 7, x: 0.5, y: 0.5 }, Caisse: 40, Provisions: 30, Ressources: { Jauge: 90 }, Intendant: null, Prochaine_Expedition: 1,
       Membres: { PNJ_THEMES_P1: { Type: "pnj", Nom: "Thémès", Narrateur: true, Moral: 60 }, H1: { Type: "heros", Joueur: "J1", Moral: 60 }, H1B: { Type: "heros", Joueur: "J1", Moral: 60 },
-                 H2: { Type: "heros", Joueur: "J2", Moral: 60 }, PNJ_DEX: { Type: "pnj", Tache: "chasser", Moral: 60 }, PNJ_SAG: { Type: "pnj", Tache: "cueillir", Moral: 60 }, PNJ_ARA: { Type: "pnj", Tache: "cueillir", Moral: 60 } } } };
+                 H2: { Type: "heros", Joueur: "J2", Moral: 60 }, PNJ_DEX: { Type: "pnj", Tache: "chasser", Moral: 60 }, PNJ_SAG: { Type: "pnj", Tache: "chasser", Moral: 60 }, PNJ_ARA: { Type: "pnj", Tache: "chasser", Moral: 60 } } } };   // (v538) la cueillette rejoint la chasse
   window.PORTES_GRIMOIRE = { verifierCle: async () => true, creerPartie: async () => "P_NEUVE", verifierMdpPartie: async (id, m) => ({ ok: m === "sel" }),
     entrerDansPartie: (id) => { window.ID_PARTIE_COURANTE = id; document.getElementById("ecran-jeu").style.display = "block"; } };
   // L'écoute de la partie (app.js) : ici le camp et l'expédition seulement (pas le dessin du voyage).
@@ -267,15 +267,15 @@ await section(async () => {
   const d = await partie();
   verifier("le voyage part : l'expédition commence (en cours, ses membres ; rien n'est pris au camp : 30)", d.Expedition.En_Cours && d.Expedition.Membres.join() === "H1,PNJ_THEMES_P1,PNJ_DEX,PNJ_SAG" /* (v524) son héros principal */
     && !("Provisions" in d.Expedition) && d.Camp.Provisions === 30, JSON.stringify(d.Expedition).slice(0, 220));
-  verifier("…les suiveurs ont quitté leur tâche ; l'intendant reste", d.Camp.Membres.PNJ_DEX.Tache === null && d.Camp.Membres.PNJ_SAG.Tache === null && d.Camp.Intendant === "PNJ_ARA" && d.Camp.Membres.PNJ_ARA.Tache === "cueillir");
+  verifier("…les suiveurs ont quitté leur tâche ; l'intendant reste", d.Camp.Membres.PNJ_DEX.Tache === null && d.Camp.Membres.PNJ_SAG.Tache === null && d.Camp.Intendant === "PNJ_ARA" && d.Camp.Membres.PNJ_ARA.Tache === "chasser");
   const at = await p.evaluate(() => { const h = window.PERSOS_JOUEURS_PARTIE.find(x => x.idPersonnage === "H1"); /* (v524) son héros principal part */ const a = window.atoutRace(h) || {}; const e = window.atoutExpedition(h); return { tests: (a.testsCarac || {}), e }; });
   verifier("le suiveur de Sagesse : +1 aux tests de Sagesse des héros de l'expédition", at.e.testsCarac && at.e.testsCarac.sag === 1 && at.tests.sag >= 1, JSON.stringify(at));
   const bloque = await p.evaluate(() => ({ postes: window.CAMP.postesBloques(), auCamp: window.CAMP.auCamp() }));
   verifier("pendant l'expédition : plus « au camp », les postes sont figés", bloque.postes && !bloque.auCamp);
   await p.evaluate(async () => { await window.journeeDuCamp({ cle: "V1:2" }); }); await relayer(); await p.waitForTimeout(1300);
   const j = await partie();
-  verifier("un jour de voyage : l'expédition ne mange rien, son compteur avance ; le camp les siennes (Ara cueille 3, les 3 restés en mangent 3)",
-    !("Provisions" in j.Expedition) && j.Expedition.Jours === 1 && j.Camp.Provisions === 30 && /3 provisions/.test(j.Camp.Journal.slice(-1)[0].Lignes.join(" ")), `${j.Expedition.Provisions} / ${j.Expedition.Jours} / ${j.Camp.Provisions}`);
+  verifier("un jour de voyage : l'expédition ne coûte rien, son compteur avance ; (v538) Ara rapporte 3 ressources au camp, qui ne mange plus",
+    !("Provisions" in j.Expedition) && j.Expedition.Jours === 1 && j.Camp.Provisions === 33 && /3 ressources/.test(j.Camp.Journal.slice(-1)[0].Lignes.join(" ")), `${j.Expedition.Provisions} / ${j.Expedition.Jours} / ${j.Camp.Provisions}`);
   const vue = await p.evaluate(() => (document.querySelector('[data-exp="etat"]') || {}).textContent);
   verifier("…la fiche de l'expédition : en route depuis 1 jour", /En route depuis 1 jour/.test(vue || ""), vue);
 });

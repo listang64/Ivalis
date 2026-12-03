@@ -19,7 +19,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, onSnapshot, runTransaction, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=29";
+import * as CP from "./camp_pur.js?v=30";
 
 const PARTIES = "Systeme_Parties";
 export const ATTENTE_IA_MS = 6000;
@@ -98,7 +98,7 @@ export async function creerConseil(o = {}) {
         const c = CP.conseilVide("C" + Date.now().toString(36), { extraordinaire: extra, raison: extra ? ((d.Camp.Conseil_Extraordinaire || {}).Raison || o.raison || "") : "", maintenant: Date.now(), dateJeu });
         const idT = CP.idThemesDuCamp(d.Camp);
         const ajouter = (sujet) => { if (!CP.peutProposer(c, { ...sujet.par, force: true })) c.Sujets.push(CP.nouveauSujet(c, { ...sujet, le: Date.now() })); };
-        if (extra) ajouter({ titre: "Le manque cruel de vivres", resume: "Le camp n'a plus de provisions : comment nourrir le clan ?", type: "vivres", par: { id: idT || "THEMES", nom: "Thémès", type: "pnj" } });
+        if (extra) ajouter({ titre: "Le camp dans la gêne", resume: `${(d.Camp.Conseil_Extraordinaire || {}).Raison || "Le camp est dans la gêne."} Que faire ?`, type: "vivres", par: { id: idT || "THEMES", nom: "Thémès", type: "pnj" } });
         const lieu = (d.Camp.Lieux_Reperes || [])[0];
         if (lieu) ajouter({ titre: "Aller voir le lieu repéré", resume: `${nomMembre(lieu.Par)} a repéré un lieu intéressant près du camp.`, type: "lieu", par: { id: lieu.Par, nom: nomMembre(lieu.Par), type: "pnj" }, lieu });
         (d.Camp.Sujets_Conseil || []).forEach(x => ajouter({ titre: x.Type === "voyageur" ? "Accueillir le voyageur" : "Une affaire du camp", resume: x.Texte || "", type: "autre", par: { id: idT || "THEMES", nom: "Thémès", type: "pnj" } }));
@@ -302,7 +302,7 @@ export async function repondre(o = {}) {
                                   tache: CP.TACHES[(cmp.Membres[p.id] || {}).Tache] ? CP.TACHES[(cmp.Membres[p.id] || {}).Tache].nom.toLowerCase() : "" })),
             heros: [...new Set(msgs.filter(m => m.Type === "joueur").map(m => m.Auteur_Nom))], sujets: c.Sujets, memoire: await memoire(), relance: !!o.relance,
             avis: pnjs.map(p => ({ nom: p.nom, sujet: ((c.Sujets || []).find(s => s.Id === (c.Avis_PNJ || {})[p.id]) || {}).Titre || "" })),
-            camp: `${Number(cmp.Provisions) || 0} provisions, ${Number(cmp.Caisse) || 0} drachmes dans la caisse, les alentours à ${((cmp.Ressources || {}).Jauge) ?? "?"}/100`
+            camp: `${Number(cmp.Provisions) || 0} ressources, ${Number(cmp.Caisse) || 0} drachmes dans la caisse, les alentours à ${((cmp.Ressources || {}).Jauge) ?? "?"}/100`
         });
         const historique = msgs.slice(-30).map(m => `${m.Auteur_Nom || "?"} : ${m.Texte}`).join("\n");
         let texte = "";

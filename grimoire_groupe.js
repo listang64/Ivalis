@@ -311,6 +311,29 @@ function htmlIntendant(camp, e) {
         </select>
         ${P.intendantManquant(camp, partent) ? `<p class="avis-gestion">Il faut un intendant dès qu'un personnage reste au camp.</p>` : ""}`;
 }
+// (v538) LE CHARIOT : Nico : « rajouter à droite la possibilité de prendre un chariot pour transporter les ressources (ou
+// une partie) du camp, pour ensuite pouvoir aller les vendre ». Avant le départ : combien on charge ; partie : ce qu'il
+// porte encore, ce qui a été vendu et perdu.
+function htmlChariot(camp, e) {
+    const P = EXP_().regles, V = P.VALEUR_RESSOURCE || { min: 2, max: 4 };
+    const n = Math.max(0, Math.floor(Number(e.Chariot) || 0)), stock = Math.max(0, Math.floor(Number(camp.Provisions) || 0));
+    const pl = (x, mot) => `${x} ${mot}${x > 1 ? "s" : ""}`;
+    if (e.En_Cours) {
+        const vendu = Math.floor(Number(e.Chariot_Vendu) || 0), gain = Math.floor(Number(e.Chariot_Gain) || 0), perdu = Math.floor(Number(e.Chariot_Perdu) || 0);
+        if (!n && !vendu && !perdu) return "";
+        return `<div class="sous-titre-groupe">Le chariot</div>
+          <p class="ligne-expedition">Il porte <b data-chariot="porte">${pl(n, "ressource")}</b>${vendu ? ` ; ${pl(vendu, "vendue")} pour ${gain} drachmes` : ""}${perdu ? ` ; ${pl(perdu, "perdue")} au combat` : ""}.</p>`;
+    }
+    const bouton = (gp, val, texte, off) => `<button type="button" class="lien-fiche bouton-chariot" data-action="groupe" data-gp="chariot" data-n="${val}"${off ? " disabled" : ""}>${texte}</button>`;
+    return `<div class="sous-titre-groupe">Le chariot</div>
+        <p class="ligne-expedition petite">Emporter des ressources du camp pour les vendre en route (de ${V.min} à ${V.max} drachmes chacune, pour la caisse du camp). Ce qui reste rentre au camp au retour ; une défaite peut en faire perdre.</p>
+        <div class="chariot-expedition">
+          ${bouton("chariot", Math.max(0, n - 5), "−5", n <= 0)}${bouton("chariot", Math.max(0, n - 1), "−1", n <= 0)}
+          <b class="charge-chariot" data-chariot="charge">${n}</b><span class="sur-chariot">/ ${stock}</span>
+          ${bouton("chariot", Math.min(stock, n + 1), "+1", n >= stock)}${bouton("chariot", Math.min(stock, n + 5), "+5", n >= stock)}
+          ${bouton("chariot", stock, "Tout", n >= stock)}
+        </div>`;
+}
 function htmlDroiteExpedition() {
     const camp = CAMP_(), e = EXP_().expedition(), P = EXP_().regles;
     const caracsDe = (id) => (infosCamp[id] || {}).caracs || (window.CARACS_PARTIE || {})[id] || {};
@@ -333,6 +356,7 @@ function htmlDroiteExpedition() {
           ${suiveurs.length ? `<ul class="liste-expedition">${suiveurs.map(id => ligneSuiveur(id, !e.En_Cours)).join("")}</ul>` : `<p class="fiche-attente petite">Aucun suiveur. Au plus trois PNJ partent, suiveurs et places comprises : ils quittent leur tâche et donnent leur bonus au groupe.</p>`}
           ${!e.En_Cours && P.pnjEnExpedition(e) < P.PNJ_MAX_EXPEDITION ? `<button type="button" class="lien-fiche" data-action="groupe" data-gp="ouvrir-suiveurs">+ Emmener un suiveur</button>` : ""}
           ${bonus.length ? `<p class="ligne-expedition"><b>Le bonus du groupe :</b> ${bonus.map(echapper).join(" ; ")}</p>` : ""}
+          ${htmlChariot(camp, e)}
           ${htmlIntendant(camp, e)}`;
     }
     return `<div class="contenu-page page-groupe-droite page-expedition-droite defile-fiche">
@@ -439,6 +463,7 @@ async function agir(cible) {
         if (gp === "fermer-suiveurs") { son(); choixSuiveur = false; return maj(true); }
         if (gp === "emmener") { son(); choixSuiveur = false; return faire(X.emmener(id), `${nomMembre(id)} suivra l'expédition.`); }
         if (gp === "laisser") { son(); return faire(X.laisser(id), `${nomMembre(id)} reste au camp.`); }
+        if (gp === "chariot") { son(); const n = Number(cible.dataset.n) || 0; return faire(X.charger(n), n ? `Le chariot emportera ${n} ressource${n > 1 ? "s" : ""}.` : "Le chariot reste vide."); }
     }
     if (gp === "camp") { son(); if (window.CAMP_SCENE) window.CAMP_SCENE.ouvrir(); return; }
     if (gp === "heros") { son(); if (window.GRIMOIRE_FICHES) window.GRIMOIRE_FICHES.ouvrir(cible.dataset.id); return; }

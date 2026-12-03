@@ -244,14 +244,14 @@ titre("5. LE CONSEIL EXTRAORDINAIRE");
 await section(async () => {
   // (v502) Le conseil extraordinaire se réunit une fois que le joueur est dans la page du camp.
   await p.evaluate(() => { window.CAMP_SCENE.ouvert = () => true; });
-  await p.evaluate(() => { window.CONSEIL.fermerVue(); const d = window.__docs["Systeme_Parties/P1"]; d.Camp.Conseil_Extraordinaire = { Raison: "Le camp n'a plus de provisions." }; d.Camp.Provisions = 0;
+  await p.evaluate(() => { window.CONSEIL.fermerVue(); const d = window.__docs["Systeme_Parties/P1"]; d.Camp.Conseil_Extraordinaire = { Raison: "La caisse ne peut plus payer l'entretien du clan." }; d.Camp.Caisse = 0;   // (v538) l'entretien impayé
     window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d))); });
   await p.waitForTimeout(1200);
   await p.evaluate(() => window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))));
   await p.waitForTimeout(800);
   const d = await partie();
   const ouverte = await p.evaluate(() => window.CONSEIL.ouverte());
-  verifier("le camp n'a plus de provisions : un conseil extraordinaire s'ouvre tout seul, sa page aussi", d.Conseil.Ouvert && d.Conseil.Extraordinaire && d.Conseil.Sujets[0].Titre === "Le manque cruel de vivres" && ouverte, JSON.stringify(d.Conseil.Sujets.map(s => s.Titre)));
+  verifier("(v538) la caisse ne paie plus l'entretien : un conseil extraordinaire s'ouvre tout seul, sa page aussi", d.Conseil.Ouvert && d.Conseil.Extraordinaire && d.Conseil.Sujets[0].Titre === "Le camp dans la gêne" && /entretien/.test(d.Conseil.Sujets[0].Resume) && ouverte, JSON.stringify(d.Conseil.Sujets.map(s => s.Titre)));
   await p.evaluate(() => document.querySelector('[data-cs="quitter"]').click());
   await p.evaluate(() => window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))));
   await p.waitForTimeout(600);
