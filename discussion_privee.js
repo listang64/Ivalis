@@ -86,6 +86,14 @@ async function connaissances(d) {
     } catch (e) { console.warn("[Discussion] Ce que sait le PNJ :", e); }
     return o;
 }
+// (v537) Nico : « dans le RP privé, il y a eu une escalade de violence avec un PNJ du clan. Fais en sorte qu'on ne puisse
+// pas faire monter la violence, et que les PNJ fuient avant que ça aille trop loin, quitte à fermer le RP privé ». Un
+// geste ou une parole violente du héros (frapper, menacer, sortir une arme…) : le PNJ ne répond jamais par la violence,
+// il recule et met en garde ; au deuxième, il s'en va (la discussion se ferme).
+const MOTS_VIOLENTS = /(frapp|cogn|gifl|tabass|coups? de (poing|pied|t[êe]te|couteau|lame|[ée]p[ée]e|dague)|poignard|[ée]gorg|[ée]trangl|[ée]touff|\btu(e|er|erai|eras)\b|menac|brutalis|bless|attaqu|d[ée]gain|sor[st]\w* (son|mon|ma|sa) ([ée]p[ée]e|dague|lame|couteau|arme|hache)|pointe (son|mon|ma|sa) ([ée]p[ée]e|dague|lame|couteau|arme)|plaqu\w* contre|(prend|saisi)\w* .{0,20}gorge|cass\w* la (gueule|figure)|crach\w* (sur|au visage))/i;
+export const estViolent = (texte) => MOTS_VIOLENTS.test(String(texte || ""));
+export const violencesDuHeros = (lignes) => (lignes || []).filter(l => l && l.qui === "pj" && estViolent(l.texte)).length;
+export const REGLE_SANS_ESCALADE = `PAS D'ESCALADE DE VIOLENCE (RÈGLE ABSOLUE) : tu ne réponds JAMAIS par la violence (ni coup, ni arme, ni menace de mort). Si l'autre devient violent (menace, coup, arme sortie), tu recules, tu désamorces ou tu mets en garde ; si ça continue, tu t'en vas — tu fuis plutôt que de laisser la scène dégénérer. Jamais de bagarre entre membres du clan.`;
 export function promptPnj(d, k) {
     const s = S(), f = d.fiche || {}, h = d.heros;
     const ps = k.ame && s.psycheValide ? s.psycheValide(k.ame.psyche) : null;
@@ -102,7 +110,8 @@ COMMENT TU PARLES :
 - Seulement ce que tu dis à voix haute, à la première personne, une à trois phrases courtes. Tu tutoies ou vouvoies selon ton caractère et votre relation.
 - Aucune narration, aucune description de ce que tu fais ou ressens. Seul un geste VISIBLE et bref peut se glisser entre astérisques : *rigole*, *se crispe*, *détourne les yeux*.
 - Tu restes toi-même : ton caractère, ton humeur, ce que tu penses de ${h.prenom || nomHeros(h)} et ce que tu as vécu. Tu ne sais que ce que tu as vécu ou vu. Tu peux refuser de répondre, mentir, te taire, te fâcher ou t'ouvrir, selon toi.
-- Tu peux METTRE FIN à la discussion si tu n'as plus envie de parler (vexé, lassé, mal à l'aise, pressé, ou parce que tout a été dit) : "partir": true, et ta réplique est ta dernière phrase.`;
+- Tu peux METTRE FIN à la discussion si tu n'as plus envie de parler (vexé, lassé, mal à l'aise, pressé, ou parce que tout a été dit) : "partir": true, et ta réplique est ta dernière phrase.
+- ${REGLE_SANS_ESCALADE}`;
     if (f.Description_Physique) t += `\n\nTON ALLURE : ${sansHtml(f.Description_Physique).slice(0, 300)}`;
     if (ps) {
         t += `\n\nTON CARACTÈRE : ${s.caractere ? s.caractere(ps) : ""}.`;
@@ -133,7 +142,12 @@ COMMENT TU PARLES :
 // La réplique du PNJ (le modèle du Narrateur ; Flash-Lite s'il est refusé).
 async function demanderReplique(d, k) {
     const n = echanges(d.lignes);
-    const fin = n >= MAX_ECHANGES ? `\n\n(La discussion a assez duré : c'est ta dernière réplique, "partir": true.)`
+    // (v537) La violence du héros : à la première, il recule et met en garde ; à la deuxième, il fuit (fin de la discussion).
+    const violences = violencesDuHeros(d.lignes), derniereViolente = estViolent((d.lignes[d.lignes.length - 1] || {}).texte);
+    const fuite = violences >= 2 && derniereViolente;
+    const fin = fuite ? `\n\n(${d.heros.prenom || nomHeros(d.heros)} devient violent une fois de plus : tu ne te bats pas, tu t'en vas sur-le-champ — c'est ta dernière réplique, "partir": true.)`
+        : derniereViolente ? `\n\n(${d.heros.prenom || nomHeros(d.heros)} devient violent : tu ne réponds pas par la violence, tu recules et tu le mets en garde.)`
+        : n >= MAX_ECHANGES ? `\n\n(La discussion a assez duré : c'est ta dernière réplique, "partir": true.)`
         : n >= LASSITUDE ? `\n\n(La discussion dure depuis un moment : tu peux y mettre fin si tu veux.)` : "";
     const texte = `--- LA DISCUSSION ---\n${transcription(d.lignes, d.heros.prenom || nomHeros(d.heros), d.nomPnj)}${fin}\n\nÀ toi, ${d.nomPnj}.`;
     const appel = async (modele) => {
@@ -150,7 +164,7 @@ async function demanderReplique(d, k) {
     const brut = ((data.candidates?.[0]?.content?.parts) || []).filter(x => typeof x.text === "string" && !x.thought).map(x => x.text).join("");
     const r = lireReponse(brut, d.nomPnj);
     if (!r.replique) throw new Error("réplique vide");
-    if (n >= MAX_ECHANGES) r.partir = true;
+    if (n >= MAX_ECHANGES || fuite) r.partir = true;
     return r;
 }
 
@@ -243,6 +257,7 @@ function construire() {
       <form class="encart-dp pj" autocomplete="off">
         <div class="nom-dp">${echapper(h.prenom || nomHeros(h))}</div>
         <textarea class="saisie-dp" rows="3" maxlength="600" placeholder="Ce que tu lui dis…"></textarea>
+        <button type="button" class="dicter-dp" title="Parler (dicter à voix haute)" aria-label="Parler">${(window.DICTEE_PLUME && window.DICTEE_PLUME.SVG_DICTEE) || "🎙"}</button>
         <button type="submit" class="envoyer-dp" title="Dire (Entrée)" aria-label="Dire">➤</button>
       </form>
       <div class="rappel-dp" hidden></div>
@@ -261,6 +276,8 @@ function construire() {
         window.RP_PRIVE.commencer(x);
     });
     $(".encart-dp.pj").addEventListener("submit", (e) => { e.preventDefault(); envoyer(); });
+    // (v537) Nico : « un bouton pour parler et dicter le RP du joueur dans son encart, quand on parle à un PNJ en privé ».
+    $(".dicter-dp").addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); if (window.DICTEE_PLUME) window.DICTEE_PLUME.basculer($(".saisie-dp"), e.currentTarget); });
     $(".saisie-dp").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } });
     // (v428) Nico : « les paroles du PNJ disparaissent et vont en bas seulement quand le joueur a
     // cliqué quelque part sur l'écran ». Un toucher n'importe où (sauf « Quitter ») : à lui de
@@ -306,6 +323,7 @@ function tourDuJoueur() {
 }
 async function envoyer() {
     if (!d || d.attente || d.fini) return;
+    if (window.DICTEE_PLUME) window.DICTEE_PLUME.arreter();
     const s = $(".saisie-dp");
     const texte = String(s.value || "").replace(/\s+/g, " ").trim();
     if (!texte) return;
@@ -339,6 +357,7 @@ async function envoyer() {
 // Fermer : la fenêtre s'en va tout de suite ; MIA_SOCIAL lit la discussion derrière.
 export async function fermer(qui) {
     if (!d) return null;
+    if (window.DICTEE_PLUME) window.DICTEE_PLUME.arreter();
     const x = d;
     d = null;
     if (fenetre) { fenetre.remove(); fenetre = null; }
@@ -528,6 +547,6 @@ export async function finirRoute(qui) {
     return analyser(p, x.Id, { idPnj: x.idPnj, nomPnj: x.nomPnj, idHeros: x.idHeros, nomHeros: x.nomHeros, lignes: x.lignes || [], dateJeu: x.dateJeu, public: true });
 }
 
-window.DISCUSSION = { connaissances, ouvrir, fermer, peutParler, analyser, htmlReplique, lireReponse, transcription, promptPnj, LASSITUDE, MAX_ECHANGES,
+window.DISCUSSION = { connaissances, ouvrir, fermer, peutParler, analyser, htmlReplique, lireReponse, transcription, promptPnj, LASSITUDE, MAX_ECHANGES, estViolent, violencesDuHeros, REGLE_SANS_ESCALADE,
                       ouverte: () => !!d, etat: () => d,
                       ouvrirSurLaRoute, appliquerRoute, finirRoute, route: () => route };

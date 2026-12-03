@@ -85,3 +85,13 @@
 .inviter-dp { position: absolute; top: calc(2.5vh + var(--marge-haute)); left: 50%; transform: translateX(-50%); padding: 0.5em 1.2em; border-radius: 999px; border: 1px solid rgba(240, 201, 94, 0.7);
   background: rgba(60, 30, 8, 0.75); color: #f6dc8c; font-family: 'Cinzel', serif; font-size: clamp(13px, 1.2vw, 16px); letter-spacing: 0.05em; cursor: pointer; z-index: 3; }
 .inviter-dp:hover { background: rgba(110, 60, 16, 0.85); }
+
+/* (v537) Le bouton de la dictée, à côté de « Dire » : une tête qui parle ; elle écoute, il s'allume. */
+.dicter-dp { flex: none; width: 2.2em; height: 2.2em; padding: 0.35em; border-radius: 50%; border: 1px solid rgba(243, 233, 214, 0.4); background: rgba(243, 233, 214, 0.1); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background 0.2s ease, box-shadow 0.2s ease; }
+.dicter-dp:hover { background: rgba(243, 233, 214, 0.22); }
+.dicter-dp svg { width: 100%; height: 100%; overflow: visible; }
+.dicter-dp path { fill: none; stroke: #f3e9d6; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.dicter-dp path.plein { fill: rgba(243, 233, 214, 0.18); }
+.dicter-dp.ecoute { background: rgba(196, 64, 48, 0.55); box-shadow: 0 0 0 3px rgba(196, 64, 48, 0.35); animation: dicter-pulse 1.2s ease-in-out infinite; }
+@keyframes dicter-pulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(196, 64, 48, 0.35); } 50% { box-shadow: 0 0 0 7px rgba(196, 64, 48, 0.12); } }

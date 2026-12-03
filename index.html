@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="grimoire_combats.css?v=3">
   <link rel="stylesheet" href="grimoire_liens.css?v=8">
   <link rel="stylesheet" href="liens_forts.css?v=1">
-  <link rel="stylesheet" href="rp_prive.css?v=3">
+  <link rel="stylesheet" href="rp_prive.css?v=4">
   <link rel="stylesheet" href="grimoire_groupe.css?v=14">
   <link rel="stylesheet" href="camp_scene.css?v=10">
   <link rel="stylesheet" href="grimoire_gestion.css?v=9">
@@ -39,7 +39,7 @@
 <link rel="stylesheet" href="missions_guilde.css?v=8">
 <link rel="stylesheet" href="grimoire_mission.css?v=8">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&family=Homemade+Apple&family=Indie+Flower&family=Kalam:wght@400;700&family=Satisfy&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="discussion_privee.css?v=7">
+  <link rel="stylesheet" href="discussion_privee.css?v=8">
   <link rel="stylesheet" href="grimoire_parametres.css?v=3">
   <link rel="stylesheet" href="vocal.css?v=11">
   <link rel="stylesheet" href="son_postit.css?v=7">
@@ -2234,7 +2234,7 @@
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
 <script src="style_gravure.js?v=1"></script>
-<script src="trace_combat.js?v=426"></script>
+<script src="trace_combat.js?v=427"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2314,7 +2314,7 @@
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
 <script type="module" src="grimoire_recit.js?v=45"></script>
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
-<script type="module" src="vocal.js?v=8"></script>
+<script type="module" src="vocal.js?v=9"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
 <script type="module" src="grimoire_carte.js?v=6"></script>
 <script src="grimoire_regions.js?v=19"></script>
@@ -2333,14 +2333,15 @@
 <script type="module" src="grimoire_liens.js?v=16"></script>
 <!-- (v497) Les liens forts : l'amitié profonde et l'amour (post-its du joueur, marques des listes). -->
 <script type="module" src="liens_forts.js?v=2"></script>
-<script type="module" src="rp_prive.js?v=2"></script>
+<script type="module" src="dictee_plume.js?v=1"></script>
+<script type="module" src="rp_prive.js?v=3"></script>
 <!-- LE GROUPE (v418) : la double page de la compagnie ; les Aventuriers en sont les sous-pages. -->
 <script type="module" src="grimoire_groupe.js?v=20"></script>
 <!-- LES MISSIONS (v442) : (v477) le créateur d'une mission et la mission en cours ; sa double page. -->
 <script type="module" src="missions_guilde.js?v=15"></script>
 <script type="module" src="grimoire_mission.js?v=7"></script>
 <!-- LA DISCUSSION PRIVÉE (v422) : parler en tête-à-tête avec un suiveur, depuis la page du Groupe. -->
-<script type="module" src="discussion_privee.js?v=7"></script>
+<script type="module" src="discussion_privee.js?v=8"></script>
 <!-- Les régions de la carte du monde (v257) : les boîtes cliquables et leur éditeur DEV. -->
 <script type="module" src="regions_carte.js?v=4"></script>
 <!-- Les cartes régionales (v272) : la traversée des nuages, la carte de chaque région et son titre (plus de nuages dessus, v286). -->

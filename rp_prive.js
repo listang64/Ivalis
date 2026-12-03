@@ -38,15 +38,36 @@ let pages = null;
 // ---------------------------------------------------------------------
 //  LE MJ : il raconte, et joue le PNJ
 // ---------------------------------------------------------------------
+// (v537) Nico : « dans un moment à part, le narrateur qui répond n'a pas l'air de savoir qui se trouve là et qu'on est dans
+// le camp ». Qui est là (le héros : son genre pour l'accorder, son peuple, sa classe, son caractère ; le PNJ) et où : le
+// camp du clan, en sécurité, les autres membres au loin ; la fin du récit n'est qu'un souvenir de ce qui s'est passé.
+function quiEtOu(s) {
+    const h = s.heros || {}, f = s.fiche || {};
+    const fem = typeof window.estGenreFeminin === "function" ? window.estGenreFeminin(h.genre) : /^f/i.test(String(h.genre || ""));
+    const classe = h.classe ? (typeof window.nomClasseGenre === "function" ? window.nomClasseGenre(h.classe, h.genre) : h.classe) : "";
+    const psy = window.SOCIAL && typeof window.SOCIAL.psychologieDuHeros === "function" ? window.SOCIAL.psychologieDuHeros(h) : "";
+    const campLu = window.CAMP && window.CAMP.lire ? window.CAMP.lire() : null;
+    const num = campLu && campLu.Position ? campLu.Position.Region : null;
+    const region = num ? (((window.CARTES_REGIONALES || {})[num] || (window.CARTES_REGIONALES_DEFAUT || {})[num] || {}).nom || "") : "";
+    const autour = window.CAMP && typeof window.CAMP.habitantsDuCamp === "function" ? String(window.CAMP.habitantsDuCamp() || "").replace(/^\n/, "") : "";
+    return `QUI EST LÀ : SEULEMENT DEUX PERSONNES, à l'écart des autres.
+- ${nomHeros(h)} : ${h.genre ? (fem ? "une femme (accorde au féminin : elle)" : "un homme (il)") : "genre non précisé"}${h.race ? `, ${h.race}` : ""}${classe ? `, ${classe}` : ""} — un héros du clan, joué par le joueur.${psy ? ` ${psy}.` : ""}
+- ${s.nomPnj}${f.Occupation ? `, ${f.Occupation}` : ""}${f.Race ? ` (${f.Race})` : ""} — un membre du clan, que tu joues.
+OÙ : DANS LE CAMP DU CLAN NOMADE${region ? ` (${region})` : ""}, EN SÉCURITÉ, à l'écart des tentes (au bord du camp, près d'un feu à part, sous un arbre, au bord de l'eau…). Le reste du clan vaque à ses occupations au loin ; personne ne vient les déranger, aucun danger.${autour ? `\n(Pour mémoire, ${autour.replace(/^LES MEMBRES DU CLAN AU CAMP \([^)]*\) :\n?/, "les membres du clan au camp : ").replace(/\n/g, " ")})` : ""}
+CE QUI S'EST PASSÉ AVANT (la fin du récit, plus bas) est du passé : maintenant, ils sont au camp.`;
+}
 export function promptMJ(s, k) {
     const h = s.heros, f = s.fiche || {};
     const pnj = window.DISCUSSION && window.DISCUSSION.promptPnj ? String(window.DISCUSSION.promptPnj({ ...s, lignes: [] }, k || {})).replace(/\n\nRéponds en JSON seul[\s\S]*$/, "") : "";
     return `Tu es le Maître du Jeu d'Ivalis (un jeu de rôle antique fantastique). Tu mènes une scène PRIVÉE : ${nomHeros(h)} a invité ${s.nomPnj}${f.Occupation ? `, ${f.Occupation}` : ""}, à l'écart, quelque part dans le camp du clan nomade (au bord du camp, près d'un feu à part, sous un arbre, au bord de l'eau…). Personne d'autre n'est là.
+${quiEtOu(s)}
 COMMENT TU ÉCRIS :
 - Un RP traditionnel : tu racontes la scène et tu fais parler et agir ${s.nomPnj} (ses répliques entre guillemets « »), en prose, au présent, 1 à 3 courts paragraphes.
 - Tu ne décides JAMAIS à la place de ${nomHeros(h)} : ni ses paroles, ni ses gestes, ni ce qu'il ressent ; tu t'arrêtes quand c'est à lui d'agir.
 - Pas de combat, pas d'ennemi, pas de danger : c'est un moment à part, au camp.
 - ${s.nomPnj} reste lui-même (ce qui suit) : il peut s'ouvrir, se confier, refuser, se fâcher, partir, selon son caractère et ce qu'il pense de ${h.prenom || nomHeros(h)}.
+- (v537) PAS D'ESCALADE DE VIOLENCE : ${s.nomPnj} ne répond jamais par la violence ; si ${h.prenom || nomHeros(h)} devient violent, il recule, désamorce ou met en garde, et si ça continue il s'enfuit plutôt que de laisser la scène dégénérer.
+- Si ${s.nomPnj} s'en va (il part, il fuit, tout est dit), raconte son départ et termine ton texte par [FIN] : la scène s'arrête là.
 ${window.CAMP && window.CAMP.regleClanLoyal ? `- ${window.CAMP.regleClanLoyal()}` : ""}
 ${window.REGLE_MAGIE_IVALIS ? `- ${window.REGLE_MAGIE_IVALIS}` : ""}
 
@@ -83,11 +104,11 @@ export async function commencer(o) {
     const p = idPartie();
     if (!p || !o || !o.idPnj || !o.heros) return "Pas de partie.";
     const j = moi();
-    let id = null, messages = [];
+    let id = null, messages = [], analyseJusqua = 0;
     // Une scène encore ouverte avec lui : on la reprend.
     try {
         const snap = await getDocs(query(colScenes(p), where("Joueur", "==", j)));
-        snap.forEach(d => { const x = d.data(); if (x.Ouvert && x.Pnj === o.idPnj && x.Heros === o.heros.idPersonnage) id = d.id; });
+        snap.forEach(d => { const x = d.data(); if (x.Ouvert && x.Pnj === o.idPnj && x.Heros === o.heros.idPersonnage) { id = d.id; analyseJusqua = Number(x.Analyse_Jusqua) || 0; } });
         if (id) { const ms = await getDocs(colMessages(p, id)); ms.forEach(d => { const x = d.data(); messages.push({ qui: x.Qui, texte: x.Texte, le: x.Timestamp }); }); messages.sort((a, b) => a.le - b.le); }
     } catch (e) {}
     if (!id) {
@@ -95,7 +116,8 @@ export async function commencer(o) {
         try { await setDoc(doc(db, PARTIES, p, "RP_Prives", id), { Joueur: j, Heros: o.heros.idPersonnage, Pnj: o.idPnj, Nom_Pnj: o.nomPnj, Ouvert: true, Debut: Date.now(), Date_Jeu: dateJeu() }); }
         catch (e) { console.warn("[Moment à part] La scène :", e); }
     }
-    scene = { id, p, idPnj: o.idPnj, nomPnj: o.nomPnj, fiche: o.fiche || {}, heros: o.heros, messages, attente: false, avant: (o.lignes || []).slice(-6) };
+    scene = { id, p, idPnj: o.idPnj, nomPnj: o.nomPnj, fiche: o.fiche || {}, heros: o.heros, messages, attente: false, avant: (o.lignes || []).slice(-6), analyseJusqua, violences: 0, fini: false };
+    clorePerdues(p, j, id);   // (v537) les autres scènes de ce joueur restées ouvertes : lues et closes
     scene.k = window.DISCUSSION && window.DISCUSSION.connaissances ? window.DISCUSSION.connaissances({ p, idPnj: o.idPnj, heros: o.heros }).catch(() => ({})) : Promise.resolve({});
     // Le livre : la page du camp se ferme, la double page s'ouvre.
     const montrer = () => ouvrirPages();
@@ -110,26 +132,70 @@ export async function commencer(o) {
     }
     return "";
 }
+// (v537) La violence du héros : à la première, le PNJ recule et met en garde ; à la deuxième, il s'enfuit et la scène se
+// ferme (le texte du MJ finit par [FIN], ou le jeu la ferme de lui-même).
+const D_ = () => window.DISCUSSION || {};
+const violent = (t) => (typeof D_().estViolent === "function" ? D_().estViolent(t) : false);
 export async function envoyer(texte) {
     const s = scene, t = String(texte || "").replace(/\s+/g, " ").trim();
-    if (!s || s.attente || !t) return "";
+    if (!s || s.attente || s.fini || !t) return "";
+    if (window.DICTEE_PLUME) window.DICTEE_PLUME.arreter();
     await ecrire(s, "pj", t);
     s.attente = true; maj();
-    try { const r = await appelMJ(s, `À toi, Maître du Jeu : raconte la suite, ${s.nomPnj} réagit à ce que ${nomHeros(s.heros)} vient de faire ou de dire.`); if (r && scene === s) await ecrire(s, "mj", r); }
+    if (violent(t)) s.violences = (s.violences || 0) + 1;
+    const fuite = violent(t) && s.violences >= 2;
+    const consigne = fuite ? `${nomHeros(s.heros)} devient violent une fois de plus : ${s.nomPnj} refuse d'aller plus loin et s'enfuit, sans se battre. Raconte sa fuite en un court paragraphe et termine par [FIN].`
+        : violent(t) ? `${nomHeros(s.heros)} devient violent : ${s.nomPnj} ne répond pas par la violence ; il recule, désamorce ou le met en garde. Raconte la suite.`
+        : `À toi, Maître du Jeu : raconte la suite, ${s.nomPnj} réagit à ce que ${nomHeros(s.heros)} vient de faire ou de dire.`;
+    try {
+        const r = await appelMJ(s, consigne);
+        if (r && scene === s) {
+            const fin = /\[FIN\]/i.test(r) || fuite;
+            await ecrire(s, "mj", r.replace(/\s*\[FIN\]\s*/gi, " ").trim());
+            if (fin) s.fini = true;
+        }
+    }
     catch (e) { console.warn("[Moment à part] Le MJ :", e); if (scene === s) await ecrire(s, "mj", "(Le MJ n'a pas répondu : réessaie.)"); }
-    if (scene === s) { s.attente = false; maj(); }
+    if (scene === s) { s.attente = false; maj(); analyserEnRoute(s); }
     return "";
+}
+// (v537) Nico : « à la fin d'un moment à part, veille bien à faire évoluer les fils invisibles et les souvenirs du PNJ ».
+// MIA_SOCIAL lit la scène par morceaux, pendant (toutes les 6 répliques du héros) et à la fin (le reste) : rien ne se
+// perd si la page est quittée sans « Revenir au camp » ; une scène restée ouverte est lue et close à la prochaine.
+const PAS_ANALYSE = 6;
+function analyserMorceau(s, jusqua) {
+    const debut = s.analyseJusqua || 0, morceau = s.messages.slice(debut, jusqua);
+    if (!morceau.some(m => m.qui === "pj") || !D_().analyser) return Promise.resolve(null);
+    s.analyseJusqua = jusqua;
+    try { updateDoc(doc(db, PARTIES, s.p, "RP_Prives", s.id), { Analyse_Jusqua: jusqua }).catch(() => {}); } catch (e) {}
+    return Promise.resolve(D_().analyser(s.p, `prive_${s.id}_${jusqua}`, { idPnj: s.idPnj, nomPnj: s.nomPnj, idHeros: s.heros.idPersonnage, nomHeros: s.heros.prenom || nomHeros(s.heros),
+        lignes: morceau.map(m => ({ qui: m.qui === "pj" ? "pj" : "pnj", texte: m.texte })), dateJeu: dateJeu(), fiche: s.fiche })).catch(e => { console.warn("[Moment à part] Les fils invisibles :", e); return null; });
+}
+function analyserEnRoute(s) {
+    const pj = s.messages.slice(s.analyseJusqua || 0).filter(m => m.qui === "pj").length;
+    if (pj >= PAS_ANALYSE) analyserMorceau(s, s.messages.length);
+}
+async function clorePerdues(p, j, sauf) {
+    try {
+        const snap = await getDocs(query(colScenes(p), where("Joueur", "==", j)));
+        const vieilles = []; snap.forEach(d => { const x = d.data(); if (x.Ouvert && d.id !== sauf) vieilles.push([d.id, x]); });
+        for (const [id, x] of vieilles) {
+            const ms = []; (await getDocs(colMessages(p, id))).forEach(d => { const m = d.data(); ms.push({ qui: m.Qui, texte: m.Texte, le: m.Timestamp }); });
+            ms.sort((a, b) => a.le - b.le);
+            const heros = ((window.PERSOS_JOUEURS_PARTIE || []).find(h => h && h.idPersonnage === x.Heros)) || { idPersonnage: x.Heros, prenom: "" };
+            await analyserMorceau({ id, p, idPnj: x.Pnj, nomPnj: x.Nom_Pnj || "", heros, fiche: {}, messages: ms, analyseJusqua: Number(x.Analyse_Jusqua) || 0 }, ms.length);
+            await updateDoc(doc(db, PARTIES, p, "RP_Prives", id), { Ouvert: false, Fin: Date.now(), Fin_Par: "reprise" }).catch(() => {});
+        }
+    } catch (e) { console.warn("[Moment à part] Les scènes restées ouvertes :", e); }
 }
 export async function finir() {
     const s = scene;
     if (!s) return;
     scene = null;
     try { await updateDoc(doc(db, PARTIES, s.p, "RP_Prives", s.id), { Ouvert: false, Fin: Date.now() }); } catch (e) {}
-    // Les fils invisibles : MIA_SOCIAL lit la scène (comme une discussion privée).
-    if (window.DISCUSSION && window.DISCUSSION.analyser && s.messages.length > 1) {
-        Promise.resolve(window.DISCUSSION.analyser(s.p, "prive_" + s.id, { idPnj: s.idPnj, nomPnj: s.nomPnj, idHeros: s.heros.idPersonnage, nomHeros: s.heros.prenom || nomHeros(s.heros),
-            lignes: s.messages.map(m => ({ qui: m.qui === "pj" ? "pj" : "pnj", texte: m.texte })), dateJeu: dateJeu(), fiche: s.fiche })).catch(e => console.warn("[Moment à part] Les fils invisibles :", e));
-    }
+    if (window.DICTEE_PLUME) window.DICTEE_PLUME.arreter();
+    // Les fils invisibles : MIA_SOCIAL lit ce qui ne l'a pas encore été (comme une discussion privée).
+    if (s.messages.length > 1) analyserMorceau(s, s.messages.length);
     const g = G();
     if (g && g.definirPrive) g.definirPrive([]);
     pages = null;
@@ -146,6 +212,8 @@ function creer() {
     pages.d.addEventListener("submit", (e) => { if (!e.target.closest(".saisie-prive")) return; e.preventDefault(); const t = pages.d.querySelector(".texte-prive"); const v = t.value; t.value = ""; son(); envoyer(v); });
     pages.d.addEventListener("keydown", (e) => { if (e.target.classList.contains("texte-prive") && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); } });
     [pages.g, pages.d].forEach(pg => pg.addEventListener("click", (e) => { if (e.target.closest("[data-prive='camp']")) { son(); finir(); } }));
+    // (v537) Nico : « un bouton pour parler et dicter le RP du joueur dans son encart ».
+    pages.d.addEventListener("click", (e) => { const b = e.target.closest(".dicter-prive"); if (!b || b.disabled) return; e.preventDefault(); if (window.DICTEE_PLUME) window.DICTEE_PLUME.basculer(pages.d.querySelector(".texte-prive"), b); });
     return pages;
 }
 function ouvrirPages() {
@@ -162,7 +230,7 @@ const htmlTexte = (t) => echapper(t).replace(/\*([^*]+)\*/g, "<i>$1</i>").split(
 let signature = "";
 function maj(force) {
     if (!pages || !scene) return;
-    const s = scene, sig = JSON.stringify([s.id, s.messages.length, s.attente]);
+    const s = scene, sig = JSON.stringify([s.id, s.messages.length, s.attente, s.fini]);
     if (!force && sig === signature) return;
     signature = sig;
     const url = (s.fiche || {}).URL_Cloudinary || "";
@@ -178,14 +246,18 @@ function maj(force) {
     pages.d.innerHTML = `<div class="contenu-page page-prive-droite">
         <div class="recit-prive defile-fiche">${s.messages.map(m => `<div class="ligne-prive ${m.qui}">${m.qui === "pj" ? `<b>${echapper(s.heros.prenom || nomHeros(s.heros))}</b> ` : ""}${htmlTexte(m.texte)}</div>`).join("")}
           ${s.attente ? `<div class="ligne-prive mj attente-prive"><span></span><span></span><span></span></div>` : ""}</div>
+        ${s.fini ? `<p class="fin-prive">${echapper(s.nomPnj)} est parti. Le moment est terminé : reviens au camp.</p>` : ""}
         <form class="saisie-prive" autocomplete="off">
-          <textarea class="texte-prive" rows="3" maxlength="1500" placeholder="Ce que fait et dit ${echapper(s.heros.prenom || nomHeros(s.heros))}…"${s.attente ? " disabled" : ""}></textarea>
-          <button type="submit" class="ecrire-prive"${s.attente ? " disabled" : ""}>Écrire</button>
+          <textarea class="texte-prive" rows="3" maxlength="1500" placeholder="${s.fini ? "Le moment est terminé." : `Ce que fait et dit ${echapper(s.heros.prenom || nomHeros(s.heros))}…`}"${s.attente || s.fini ? " disabled" : ""}></textarea>
+          <button type="button" class="dicter-prive" title="Parler (dicter à voix haute)" aria-label="Parler"${s.attente || s.fini ? " disabled" : ""}>${(window.DICTEE_PLUME && window.DICTEE_PLUME.SVG_DICTEE) || "🎙"}</button>
+          <button type="submit" class="ecrire-prive"${s.attente || s.fini ? " disabled" : ""}>Écrire</button>
         </form>
       </div>`;
     const r = pages.d.querySelector(".recit-prive");
     if (r) r.scrollTop = r.scrollHeight;
     if (enCours !== null) { const t = pages.d.querySelector(".texte-prive"); if (t) { t.value = enCours; try { t.focus(); } catch (e) {} } }
+    // (v537) La dictée en cours continue dans le champ redessiné.
+    if (window.DICTEE_PLUME && window.DICTEE_PLUME.enCours()) window.DICTEE_PLUME.suivre(pages.d.querySelector(".texte-prive"), pages.d.querySelector(".dicter-prive"));
 }
 
-window.RP_PRIVE = { commencer, envoyer, finir, promptMJ, scene: () => (scene ? { ...scene, messages: scene.messages.slice() } : null), pages: () => (pages ? [pages.g, pages.d] : []) };
+window.RP_PRIVE = { commencer, envoyer, finir, promptMJ, quiEtOu, scene: () => (scene ? { ...scene, messages: scene.messages.slice() } : null), pages: () => (pages ? [pages.g, pages.d] : []) };

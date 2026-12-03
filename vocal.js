@@ -593,11 +593,27 @@ async function verifierPairs() {
         // Jamais établie au bout de 25 s : on recommence.
         if (e !== "connected" && t - pair.cree > 25000) { refaire(id, pair, "jamais établie"); continue; }
         if (e !== "connected" || typeof pair.pc.getStats !== "function") continue;
+        // (v537) Nico : « au bout d'un moment je n'entendais plus mon frère, j'ai dû quitter et rejoindre ». Une voix qui
+        // arrive (des octets, de l'énergie sonore dans les statistiques) mais que la page ne fait plus entendre (l'élément
+        // audio en pause, le son coupé par l'iPad, un nœud Web Audio mort) : la lecture relancée, puis le son rebranché,
+        // puis, si rien n'y fait, la liaison refaite.
+        if (pair.audio && pair.audio.paused) pair.audio.play().catch(() => {});
+        const piste = pair.audio && pair.audio.srcObject && pair.audio.srcObject.getAudioTracks && pair.audio.srcObject.getAudioTracks()[0];
+        if (piste && piste.readyState === "ended") { refaire(id, pair, "la piste de sa voix s'est arrêtée"); continue; }
         // Plus rien ne vient d'un joueur dont le micro est ouvert : la liaison est muette, on la refait.
         try {
-            let octets = 0;
-            (await pair.pc.getStats()).forEach(r => { if (r.type === "inbound-rtp" && (r.kind === "audio" || r.mediaType === "audio")) octets += Number(r.bytesReceived) || 0; });
+            let octets = 0, energie = 0;
+            (await pair.pc.getStats()).forEach(r => { if (r.type === "inbound-rtp" && (r.kind === "audio" || r.mediaType === "audio")) { octets += Number(r.bytesReceived) || 0; energie += Number(r.totalAudioEnergy) || 0; } });
             if (v.pairs.get(id) !== pair) continue;
+            const entendu = pair.niveauMax || 0;
+            pair.niveauMax = 0;
+            const sonore = pair.energie !== undefined && energie - pair.energie > 0.002;
+            pair.energie = energie;
+            if (sonore && v.ctx && !v.sourdine && !v.muets.has(id) && entendu < 0.0005) {
+                pair.sourds = (pair.sourds || 0) + 1;
+                if (pair.sourds >= 2 && pair.rebrancheLe && t - pair.rebrancheLe < 30000) { pair.sourds = 0; refaire(id, pair, "sa voix arrive mais ne s'entend plus, même rebranchée"); continue; }
+                if (pair.sourds >= 2) { pair.sourds = 0; rebrancherSon(pair, "sa voix arrive mais ne s'entend plus"); }
+            } else if (entendu >= 0.0005) pair.sourds = 0;
             if (octets !== pair.octets) { pair.octets = octets; pair.octetsLe = t; continue; }
             const p = v.presents[id];
             if (p && p.Etat === "ok" && t - pair.octetsLe > SILENCE_MS) refaire(id, pair, "plus de son depuis " + Math.round((t - pair.octetsLe) / 1000) + " s");
@@ -619,6 +635,19 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // ---------------------------------------------------------------------
 //  LE SON DES AUTRES : un volume par joueur, et l'écoute de leur niveau
 // ---------------------------------------------------------------------
+// (v537) Le son d'un joueur rebranché à neuf (l'élément audio et ses nœuds Web Audio), sur le même flux.
+function rebrancherSon(pair, pourquoi) {
+    const flux = pair.audio && pair.audio.srcObject;
+    if (!flux) return false;
+    if (pair.source) { try { pair.source.disconnect(); } catch (e) {} }
+    if (pair.gain) { try { pair.gain.disconnect(); } catch (e) {} }
+    try { pair.audio.srcObject = null; pair.audio.remove(); } catch (e) {}
+    pair.audio = pair.source = pair.gain = pair.analyseur = null;
+    brancherSon(pair, flux);
+    pair.rebrancheLe = Date.now();
+    if (typeof window.tracerCombat === "function") { try { window.tracerCombat("🎙️", `vocal : son de ${pair.id} rebranché`, pourquoi || ""); } catch (e) {} }
+    return true;
+}
 function brancherSon(pair, flux) {
     if (pair.audio) return;
     // (Chrome) un flux distant ne s'entend dans Web Audio que s'il est aussi
@@ -671,7 +700,9 @@ function ecouterNiveaux() {
     const parleMoi = ouvert && t < v.parleMoiJusqua;
     if (parleMoi !== v.parleMoi) { v.parleMoi = parleMoi; change = true; }
     v.pairs.forEach(pair => {
-        if (pair.analyseur && niveau(pair.analyseur) > SEUIL_PAROLE) pair.jusqua = t + TENUE_PAROLE_MS;
+        const n = pair.analyseur ? niveau(pair.analyseur) : 0;
+        pair.niveauMax = Math.max(pair.niveauMax || 0, n);   // (v537) ce que la page a vraiment entendu, depuis la dernière vérification
+        if (n > SEUIL_PAROLE) pair.jusqua = t + TENUE_PAROLE_MS;
         const p = t < pair.jusqua;
         if (p !== pair.parle) { pair.parle = p; change = true; }
     });
@@ -714,6 +745,7 @@ window.GRIMOIRE_VOCAL = {
     // (bancs) une liaison coupée net, de ce côté seulement, sans prévenir
     __couper: (id) => { const p = v.pairs.get(id); if (p) { try { p.pc.close(); } catch (e) {} } },
     entrer, sortir, rejoindre, quitter, couperMicro, basculerSourdine, basculerMuet, basculerReglage, poser,
+    __rebrancher: (id) => { const p = v.pairs.get(id); return p ? rebrancherSon(p, "banc") : false; },
     etat: () => ({ partie: v.partie, rejoint: v.rejoint, micro: v.micro, coupe: v.coupe, sourdine: v.sourdine, dictee: v.dictee,
                    lecture: v.lecture, parleMoi: v.parleMoi, muets: [...v.muets], session: v.session, volumesVoix: { ...v.volumesVoix }, reglageOuvert: v.reglageOuvert,
                    pairs: [...v.pairs.values()].map(p => ({ id: p.id, etat: p.pc.connectionState, parle: p.parle, volume: volumeDe(p.id), appel: p.appel,

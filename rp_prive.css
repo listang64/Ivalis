@@ -33,3 +33,14 @@
    portrait centré par ses marges (il ne dépend plus de la mise en page de la page). */
 .page-prive-gauche { display: flex; flex-direction: column; align-items: center; }
 .portrait-prive { flex: none; margin-left: auto; margin-right: auto; align-self: center; }
+
+/* (v537) La dictée, entre le champ et « Écrire » ; la fin d'un moment (le PNJ est parti). */
+.dicter-prive { flex: none; width: calc(var(--u) * 7); padding: calc(var(--u) * 1); border-radius: calc(var(--u) * 1); border: 1px solid #5e2c55; background: rgba(94, 44, 85, 0.12); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.dicter-prive svg { width: 100%; height: 100%; overflow: visible; }
+.dicter-prive path { fill: none; stroke: #3d1d38; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.dicter-prive path.plein { fill: rgba(94, 44, 85, 0.18); }
+.dicter-prive.ecoute { background: rgba(160, 40, 30, 0.35); border-color: #8a1a10; animation: dicter-pulse-prive 1.2s ease-in-out infinite; }
+.dicter-prive:disabled { opacity: 0.5; cursor: default; }
+@keyframes dicter-pulse-prive { 0%, 100% { box-shadow: 0 0 0 1px rgba(160, 40, 30, 0.3); } 50% { box-shadow: 0 0 0 calc(var(--u) * 1) rgba(160, 40, 30, 0.1); } }
+.fin-prive { margin: calc(var(--u) * 1) 0 0; font-style: italic; text-align: center; font-size: calc(var(--u) * 2.8); color: #5e2c55; }
