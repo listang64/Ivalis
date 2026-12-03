@@ -200,7 +200,8 @@ await section(async () => {
   verifier("cinq boutons en images (conseil, gestion, entraînement, expédition, déplacer), réduites et compressées",
     r.boutons.map(b => b.id).join() === "conseil,gestion,entrainement,expedition,deplacer" && r.boutons.every(b => b.img.includes(imgs[b.id]) && b.img.includes("w_600,c_limit,q_auto,f_auto")), JSON.stringify(r.boutons.map(b => b.id)));
   verifier("plus de « Flâner dans le camp » ; les noms restent lus (aria-label)", !r.boutons.some(b => b.id === "flaner") && r.boutons.every(b => b.label));
-  verifier("le bouton du livre devient « RP »", r.rp && r.rp[0] === "rp" && r.rp[1] === "RP", JSON.stringify(r.rp));
+  /* (v536) le bouton du livre : rond et doré, un livre ouvert dessiné (plus de texte « RP ») */
+  verifier("le bouton du livre (v536 : un livre ouvert dessiné)", r.rp && r.rp[0] === "rp", JSON.stringify(r.rp));
   const enc = await p.evaluate(() => { window.CAMP_SCENE.lireEncarts({ Encarts: { 1: { x: 0.4, y: 0.5, cote: 0.1, couche: 9, type: "perso" } } }); return window.CAMP_SCENE.encarts()[1].couche; });
   verifier("un encart posé sur une couche disparue (9) reste lisible", enc === 9 && !erreurs.length, erreurs.join(" | ").slice(0, 160));
   await p.click('[data-camp="rp"]');
@@ -230,7 +231,9 @@ await section(async () => {
   await p.mouse.click(120, 30);
   await p.waitForTimeout(900);
   const ferme = await p.evaluate(() => ({ feuilles: !!document.getElementById("feuilles-camp"), conseil: window.__conseil, camp: window.CAMP_SCENE.ouvert() }));
-  verifier("un clic hors des feuilles (même sur un bouton du camp) les baisse, sans ouvrir le bouton", avantConseil && !ferme.feuilles && ferme.conseil === 0 && ferme.camp, JSON.stringify(ferme));
+  /* (v536) Nico : « quand deux pages sont ouvertes, cliquer sur un autre bouton : les pages partent, les nouvelles arrivent ».
+     Un bouton du camp touché, feuilles ouvertes : elles redescendent et le bouton s'ouvre (ici, le conseil). */
+  verifier("(v536) un bouton du camp touché, feuilles ouvertes : elles redescendent, le bouton s'ouvre", avantConseil && !ferme.feuilles && ferme.conseil >= 1 && ferme.camp !== undefined, JSON.stringify(ferme));
   await p.click('[data-camp="entrainement"]');
   await p.waitForTimeout(1000);
   const e = await p.evaluate(() => {

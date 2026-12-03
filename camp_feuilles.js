@@ -25,14 +25,25 @@ export const ouvertes = () => !!etat;
 
 // (v520) Nico : « sur un écran large 4K, les feuilles un peu plus grosses ». Plafond de 640 px jusqu'à un écran de
 // 1280 px de haut ; au-delà, la moitié de la hauteur (1080 px sur un 4K à 100 %). iPad et PC 1080p : inchangés.
+// (v536) Nico : « dans le camp, baisse légèrement les pages, pour qu'elles ne soient pas au-dessus des boutons ». Les
+// feuilles tiennent entre le bas des boutons du camp et le bas de l'écran (calées en bas, camp_scene.css).
 function largeurFeuille() {
-    const l = Math.min(window.innerWidth * 0.46, window.innerHeight * 0.86 * 0.76, Math.max(640, window.innerHeight * 0.5));
+    const barre = document.querySelector("#ecran-camp .barre-camp"), rb = barre && barre.getBoundingClientRect();
+    const haut = rb && rb.height ? rb.bottom + 14 : 0;
+    const dispo = window.innerHeight * 0.98 - haut;
+    const l = Math.min(window.innerWidth * 0.46, window.innerHeight * 0.86 * 0.76, Math.max(640, window.innerHeight * 0.5), dispo * 0.769);
     return Math.max(280, Math.round(l));
 }
 export function ouvrir(quoi) {
     const m = MODULES[quoi] && MODULES[quoi]();
     if (!m || typeof m.surFeuilles !== "function") return false;
-    if (etat) fermer(true);
+    // (v536) Nico : « quand deux pages sont ouvertes, cliquer sur un autre bouton : les pages partent et les nouvelles
+    // arrivent à leur place ». Les feuilles ouvertes redescendent ; puis (un autre bouton) les nouvelles montent.
+    if (etat) {
+        const avant = etat.quoi;
+        fermer().then(() => { if (avant !== quoi && !etat) ouvrir(quoi); });
+        return true;
+    }
     const camp = document.getElementById("ecran-camp") || document.body;
     const el = document.createElement("div");
     el.className = "feuilles-camp";

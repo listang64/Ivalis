@@ -78,8 +78,8 @@ let unsubscribeDate = null;
 // =========================================================================
 window.PARAMETRES_AUDIO = {
     general: parseFloat(localStorage.getItem("ivalis_vol_general") !== null ? localStorage.getItem("ivalis_vol_general") : "1.0"),
-    musique: parseFloat(localStorage.getItem("ivalis_vol_musique") !== null ? localStorage.getItem("ivalis_vol_musique") : "0.30"),
-    interface: parseFloat(localStorage.getItem("ivalis_vol_interface") !== null ? localStorage.getItem("ivalis_vol_interface") : "0.80")
+    musique: parseFloat(localStorage.getItem("ivalis_vol_musique") !== null ? localStorage.getItem("ivalis_vol_musique") : "0.05"),   // (v536) Nico : « par défaut : général 100 %, musique 5 %, interface 40 % »
+    interface: parseFloat(localStorage.getItem("ivalis_vol_interface") !== null ? localStorage.getItem("ivalis_vol_interface") : "0.40")
 };
 
 window.appliquerVolumesAudio = function() {

@@ -275,7 +275,8 @@ function htmlGaucheExpedition() {
         }
         // (v524) Une place libre : le héros principal de chaque joueur connecté s'y met tout seul ; seul connecté, le +
         // y met un PNJ du camp (au plus 3 PNJ dans l'expédition).
-        const seul = !!(EXP_().estSeul && EXP_().estSeul()), plein = (EXP_().regles.pnjEnExpedition(e) >= EXP_().regles.PNJ_MAX_EXPEDITION);
+        // (v536) le + dès qu'il manque des joueurs connectés pour remplir les places (pas seulement seul)
+        const seul = !!(EXP_().placePourUnPnj ? EXP_().placePourUnPnj(e) : (EXP_().estSeul && EXP_().estSeul())), plein = (EXP_().regles.pnjEnExpedition(e) >= EXP_().regles.PNJ_MAX_EXPEDITION);
         return `<div class="heros-groupe place-expedition vide">
             <button type="button" class="place-vide${choixPlace === i ? " choisie" : ""}" data-action="groupe" data-gp="place" data-i="${i}"${e.En_Cours || !seul || plein ? " disabled" : ""}>
               <span class="plus-place">+</span><span>${e.En_Cours ? "Place libre" : !seul ? "Pour le héros d'un joueur connecté" : plein ? "Déjà 3 PNJ dans l'expédition" : "Un PNJ du camp"}</span></button></div>`;
@@ -384,7 +385,8 @@ function ouvrirBulles(o) {
 async function bullesPlace(i) {
     const e = EXP_().expedition();
     if (!e || e.En_Cours) return;
-    if (EXP_().relireSeul && !(await EXP_().relireSeul())) { choixPlace = null; return noterExp("Chacun joue son héros principal : seul un joueur seul connecté met un PNJ à une place."); }
+    const libre = EXP_().relirePlacePnj ? await EXP_().relirePlacePnj() : (EXP_().relireSeul && await EXP_().relireSeul());
+    if (!libre) { choixPlace = null; return noterExp("Chaque joueur connecté a sa place pour son héros principal : un PNJ du camp ne prend qu'une place que personne n'occupera."); }
     ouvrirBulles({ titre: "Quel PNJ du camp part à cette place ?", geste: "choisir-perso", groupes: [
         { titre: "Les personnages du camp", aide: "Tu les joues tous pendant l'expédition, en combat aussi.", classe: "camp-place", ids: EXP_().pnjsPourUnePlace(), vide: "Aucun PNJ du camp ne peut partir." }] });
 }
@@ -404,7 +406,7 @@ function maj(force) {
     if (avecCamp()) {
         const actif = document.activeElement;
         if (!force && actif && pages.d.contains(actif) && actif.matches("input")) return;
-        const base = JSON.stringify([CAMP_(), EXP_().expedition(), infosCamp, choixPlace, choixSuiveur, donnees.lieu, (EXP_() && EXP_().estSeul ? EXP_().estSeul() : false), (window.PERSOS_JOUEURS_PARTIE || []).map(h => [h.idPersonnage, h.prenom, h.urlCloudinary])]);
+        const base = JSON.stringify([CAMP_(), EXP_().expedition(), infosCamp, choixPlace, choixSuiveur, donnees.lieu, (EXP_() && EXP_().estSeul ? EXP_().estSeul() : false), (EXP_() && EXP_().placePourUnPnj ? EXP_().placePourUnPnj() : false), (window.PERSOS_JOUEURS_PARTIE || []).map(h => [h.idPersonnage, h.prenom, h.urlCloudinary])]);
         const sg = base + noteExp.texte + (Date.now() - noteExp.le < 4000);
         if (force || sg !== sig.g) { sig.g = sg; pages.g.innerHTML = htmlGaucheExpedition(); }
         if (force || base !== sig.d) { sig.d = base; pages.d.innerHTML = htmlDroiteExpedition(); }

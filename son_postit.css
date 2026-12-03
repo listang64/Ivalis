@@ -73,3 +73,12 @@
   .bandeau-son .ligne-volume { grid-template-columns: 22px 30% minmax(0, 1fr) 46px; }
 }
 @media (prefers-reduced-motion: reduce) { .bandeau-son, .bandeau-son.ouvert { transition-duration: 0.35s; } }
+
+/* (v536) Nico : « réduis un peu la taille du bandeau son » : environ un cinquième de moins (marges, cadre, textes). */
+.bandeau-son { padding: calc(var(--marge-haute) + 0.8vw) 1.3vw 2.8vw 2.6vw; gap: 1.8vw; }
+.bandeau-son-reglages { width: min(27vw, 500px); }
+.bandeau-son .reglages-son { padding: 0.8vw 1.3vw; gap: 0.4vw; }
+.bandeau-son .ligne-volume { grid-template-columns: clamp(17px, 1.8vw, 32px) minmax(0, 8vw) minmax(0, 1fr) clamp(32px, 3vw, 54px); gap: 0.75vw; }
+.bandeau-son .ligne-volume label { font-size: clamp(12px, 1.15vw, 21px); }
+.bandeau-son .pct-volume { font-size: clamp(11px, 1.05vw, 19px); }
+.bandeau-son input[type=range] { height: clamp(16px, 1.4vw, 26px); }

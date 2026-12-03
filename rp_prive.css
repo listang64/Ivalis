@@ -29,3 +29,7 @@
 .ecrire-prive:disabled, .texte-prive:disabled { opacity: 0.55; cursor: default; }
 /* Revenir au camp : le même bouton à l'aquarelle que la page de l'expédition (grimoire_groupe.css). */
 .page-prive .bouton-aquarelle-camp { margin-top: auto; }
+/* (v536) Nico : « dans un moment à part, centre l'avatar horizontalement sur la page ». La page en colonne centrée, et le
+   portrait centré par ses marges (il ne dépend plus de la mise en page de la page). */
+.page-prive-gauche { display: flex; flex-direction: column; align-items: center; }
+.portrait-prive { flex: none; margin-left: auto; margin-right: auto; align-self: center; }

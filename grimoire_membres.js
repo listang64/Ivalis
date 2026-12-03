@@ -79,7 +79,7 @@ function ligne(id, camp) {
     const nom = i.nom || mb.Nom || id;
     const portrait = i.portrait ? `<img src="${echapper(i.portrait)}" alt="" draggable="false">` : `<span>${echapper(String(nom).slice(0, 1).toUpperCase())}</span>`;
     return `<li class="membre-clan">
-        <button type="button" class="portrait-gestion portrait-clan" data-action="membres" data-mb="fiche" data-id="${echapper(id)}" title="Sa fiche">${portrait}</button>
+        <button type="button" class="portrait-gestion portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}" title="Ses fils invisibles">${portrait}</button>
         <button type="button" class="ligne-clan" data-action="membres" data-mb="fiche" data-id="${echapper(id)}"><b>${echapper(nom)}</b> — ${echapper(i.classe || "sans classe")} — niv. ${Number(i.niveau) || 1}</button></li>`;
 }
 function htmlGauche(camp, gr) {
@@ -133,6 +133,12 @@ export async function agir(cible) {
         if (typeof window.confirm === "function" && !window.confirm("Créer un nouveau personnage ? Une fois créé, ton personnage actuel sera effacé (fiche, images, place au camp).")) return;
         if (window.GRIMOIRE_CREATION && window.GRIMOIRE_CREATION.commencer && window.GRIMOIRE_CREATION.commencer()) return;
         if (typeof window.ouvrirCreationHero === "function") window.ouvrirCreationHero();
+        return;
+    }
+    // (v536) Nico : « dans la liste des membres, cliquer sur l'avatar rond d'un PNJ ou d'un joueur ouvre ses fils invisibles ».
+    if (mb === "liens" && id) {
+        son();
+        if (window.GRIMOIRE_LIENS && typeof window.GRIMOIRE_LIENS.ouvrir === "function") window.GRIMOIRE_LIENS.ouvrir({ id, nom: cible.dataset.nom || "", exact: true });
         return;
     }
     if (mb !== "fiche" || !id) return;

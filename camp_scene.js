@@ -102,7 +102,12 @@ function construire() {
         <div class="encarts-camp" id="encarts-camp"></div>
       </div>
       <div class="barre-camp">${BOUTONS.map(([id, t, img]) => `<button type="button" class="bouton-camp image-bouton-camp" data-camp="${id}" aria-label="${t}" title="${t}"><img src="${img}" alt="${t}" draggable="false"></button>`).join("")}</div>
-      <button type="button" class="retour-livre-camp" data-camp="rp" title="Le récit en cours">RP</button>
+      <!-- (v536) Nico : « le bouton livre dans le camp : dans le coin bas droite, un livre ouvert doré, du même style que le
+           bouton pour aller au camp ». -->
+      <button type="button" class="retour-livre-camp" data-camp="rp" title="Le livre (le récit en cours)" aria-label="Le livre"><svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M20 11 C15.5 8 9.5 7.5 4 9 L4 31 C9.5 29.5 15.5 30 20 33 C24.5 30 30.5 29.5 36 31 L36 9 C30.5 7.5 24.5 8 20 11 Z"/>
+        <path d="M20 11 L20 33"/><path d="M8 14 C11 13.4 14 13.6 16.5 14.6 M8 19 C11 18.4 14 18.6 16.5 19.6 M8 24 C11 23.4 14 23.6 16.5 24.6
+          M32 14 C29 13.4 26 13.6 23.5 14.6 M32 19 C29 18.4 26 18.6 23.5 19.6 M32 24 C29 23.4 26 23.6 23.5 24.6"/></svg></button>
       <p class="note-camp" id="note-camp" aria-live="polite"></p>
       <!-- (v533) Nico : « le bouton Encarts DEV dans le camp : juste un petit rond, avec un engrenage rouge dedans ». -->
       <button type="button" class="dev-encarts-camp" data-camp="dev" aria-label="Encarts (DEV)" title="Encarts (DEV)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6c.7.2 1.3.5 1.9.9l2.3-1.3 2.4 2.4-1.3 2.3c.4.6.7 1.2.9 1.9l2.6.5v3.4l-2.6.5c-.2.7-.5 1.3-.9 1.9l1.3 2.3-2.4 2.4-2.3-1.3c-.6.4-1.2.7-1.9.9l-.5 2.6h-3.4l-.5-2.6c-.7-.2-1.3-.5-1.9-.9l-2.3 1.3-2.4-2.4 1.3-2.3c-.4-.6-.7-1.2-.9-1.9L2 13.7v-3.4l2.6-.5c.2-.7.5-1.3.9-1.9L4.2 5.6l2.4-2.4 2.3 1.3c.6-.4 1.2-.7 1.9-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>
@@ -370,6 +375,8 @@ async function surClic(ev) {
     if (b.dataset.perso) return parlerA(b.dataset.perso);
     if (b.dataset.outil) return outil(b.dataset.outil);
     const quoi = b.dataset.camp;
+    // (v536) Les feuilles ouvertes et un bouton qui n'en a pas (le conseil, le déplacement) : elles redescendent.
+    if ((quoi === "conseil" || quoi === "deplacer") && window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvertes && window.CAMP_FEUILLES.ouvertes()) window.CAMP_FEUILLES.fermer();
     // (v513) Nico : « le bouton Livre devient RP : il ouvre le récit en cours » (ce que faisait Flâner dans le camp).
     if (quoi === "rp" || quoi === "livre") { son(); return fermer(() => { if (window.GRIMOIRE_RECIT) (window.GRIMOIRE_RECIT.allerAuRecit || window.GRIMOIRE_RECIT.marqueDuRecit)(); }); }
     if (quoi === "dev") { son(); return edition ? quitterEdition() : entrerEdition(); }

@@ -260,7 +260,7 @@ await section(async () => {
     r.droite === r.devant && r.gauche === (r.devant === "PNJ_ARA" ? r.derriere : r.devant) && r.devant !== r.derriere && r.dehors === null && [r.devant, r.derriere].includes("PNJ_ARA"), JSON.stringify(r).slice(0, 220));
   const css = lire("camp_scene.css");
   verifier("ni halo ni grossissement au survol", !/\.perso-camp:hover|silhouette-camp[^{]*:hover|perso-camp[^{]*:hover/.test(css) && !/\.perso-camp[^}]*scale\(/.test(css) && !/drop-shadow|blur/.test(r.filtre), r.filtre);   /* (v532) seul le réglage de teinte (sepia…) */
-  verifier("une ombre légère au pied (un dégradé, pas de filtre)", /radial-gradient/.test(r.ombre.fond) && r.ombre.contenu === '""', JSON.stringify(r.ombre).slice(0, 120));
+  verifier("une ombre légère au pied (v536 : des hachures d'encre, pas de filtre)", /repeating-linear-gradient/.test(r.ombre.fond) && r.ombre.contenu === '""', JSON.stringify(r.ombre).slice(0, 120));
   verifier("toute image du camp passe compressée (q_auto,f_auto), les anciennes comprises", r.urls === "https://res.cloudinary.com/x/image/upload/q_auto,f_auto/v1/a.png | https://res.cloudinary.com/x/image/upload/q_auto,f_auto/v1/a.png", r.urls);
   verifier("les boutons du haut s'espacent sur toute la largeur de l'écran", r.barre === "space-evenly" && r.etendue > r.largeur * 0.6, `${r.barre} ${Math.round(r.etendue)}/${r.largeur}`);
   const clic = await p.evaluate(async (id) => { window.__discussions = []; const b = document.querySelector(`.perso-camp[data-perso="${id}"] img`).getBoundingClientRect();

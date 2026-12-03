@@ -156,7 +156,10 @@ await section(async () => {
   let e = await exp();
   verifier("connecté, son héros principal prend sa place tout seul", e.Emplacements[0] && e.Emplacements[0].Perso === "H1" && !e.Emplacements[0].Pnj, JSON.stringify(e.Emplacements));
   const refus = await p.evaluate(() => window.EXPEDITION.prendrePlace(1, "PNJ_A"));
-  verifier("à deux joueurs connectés, pas de PNJ à une place", /seul/.test(refus), refus);
+  /* (v536) Nico : « connecté avec mon frère, il reste un slot de dispo, je ne peux pas rajouter de PNJ » : à deux, la place
+     que personne n'occupera peut prendre un PNJ du camp (corrections_v536). */
+  verifier("(v536) à deux joueurs connectés, un PNJ du camp peut prendre la place qui restera libre", !/seul/.test(refus), refus);
+  await p.evaluate(() => window.EXPEDITION.quitterPlace && window.EXPEDITION.quitterPlace(1));
   const laisser = await p.evaluate(() => window.EXPEDITION.quitterPlace(0));
   verifier("son héros principal part d'office (pas de « laisser la place »)", /d'office/.test(laisser), laisser);
   await preparer(["J1"]);

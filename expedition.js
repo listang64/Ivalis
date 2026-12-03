@@ -102,12 +102,23 @@ export const annuler = () => modifier((d) => {
 // camp ; au plus 3 PNJ dans l'expédition (hors narrateur) ». Le héros d'un compagnon absent ne se prend plus (v505).
 const principalDe = (j = moi()) => CP.herosPrincipal(j, persos(), partie().Heros_Principaux || {}) || "";   // (son identifiant)
 // Seul connecté ? Lu toutes les 10 s (camp.js, joueursConnectes), pour que le départ (synchrone) le sache.
-let seul = false;
+let seul = false, connectes = 1;
 async function relireSeul() {
-    try { const c = window.CAMP && window.CAMP.joueursConnectes ? await window.CAMP.joueursConnectes() : null; if (c) seul = [...c].filter(Boolean).length <= 1; } catch (e) {}
+    try { const c = window.CAMP && window.CAMP.joueursConnectes ? await window.CAMP.joueursConnectes() : null; if (c) { connectes = Math.max(1, [...c].filter(Boolean).length); seul = connectes <= 1; } } catch (e) {}
     return seul;
 }
 export const estSeul = () => seul;
+// (v536) Nico : « je suis connecté avec mon frère, il reste un slot de dispo dans l'expédition, pourtant je ne peux pas
+// rajouter de PNJ dans le troisième ». Un PNJ du camp peut prendre une place dès qu'il manque des joueurs connectés pour
+// les remplir (pas seulement un joueur seul), en laissant une place à chaque joueur connecté. (Seul connecté, les trois
+// places doivent être remplies avant de partir : refusDepart.)
+export function placePourUnPnj(e = expedition()) {
+    const places = CP.PLACES_EXPEDITION;
+    if (connectes >= places) return false;
+    const pnjEnPlace = ((e && e.Emplacements) || []).filter(x => x && x.Pnj).length;
+    return pnjEnPlace < places - connectes;
+}
+export async function relirePlacePnj() { await relireSeul(); return placePourUnPnj(); }
 setInterval(() => { if (!document.hidden && idPartie()) relireSeul(); }, 10000);
 // Les PNJ du camp qu'un joueur seul peut mettre à une place (libres, vivants, pas déjà partis).
 export function pnjsPourUnePlace() {
@@ -120,10 +131,10 @@ export async function prendrePlace(i, perso) {
     // Un PNJ du camp : un joueur seul ; sa fiche d'aventurier passe à ce joueur (il le joue, en combat aussi).
     if (perso !== principal) {
         await relireSeul();
-        const r = CP.peutPlacerPnj(expedition(), camp(), i, perso, seul) || await incarner(perso);
+        const r = CP.peutPlacerPnj(expedition(), camp(), i, perso, placePourUnPnj()) || await incarner(perso);
         if (r) return r;
         return modifier((d) => {
-            const r2 = CP.peutPlacerPnj(d.Expedition, d.Camp, i, perso, seul);
+            const r2 = CP.peutPlacerPnj(d.Expedition, d.Camp, i, perso, placePourUnPnj(d.Expedition));
             if (r2) return { refus: r2 };
             const pl = (d.Expedition.Emplacements || [null, null, null]).slice(0, CP.PLACES_EXPEDITION);
             while (pl.length < CP.PLACES_EXPEDITION) pl.push(null);
@@ -383,5 +394,5 @@ export async function choisirPourArene(perso, coche = true) {
     });
 }
 
-window.EXPEDITION = { estPnjDePlace, estSeul, relireSeul, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
+window.EXPEDITION = { estPnjDePlace, estSeul, relireSeul, placePourUnPnj, relirePlacePnj, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
                       choixArene, areneActive, choisirPourArene, regles: CP };

@@ -90,3 +90,14 @@ button.nom-vocal { border: 0; background: none; padding: 0; margin: 0; cursor: p
 .vocal-note:empty { display: none; }
 
 @media (prefers-reduced-motion: reduce) { .point-magique { animation: none; } .reglage-voix { transition: opacity 0.2s ease; } }
+
+/* (v536) Le bandeau un peu plus petit : les icônes, les noms, les traits et le filet, environ un cinquième de moins. */
+.icone-vocal { width: clamp(26px, 3.1vw, 56px); height: clamp(26px, 3.1vw, 56px); }
+.separateur-vocal, .vocal-joueur + .vocal-joueur::before { height: clamp(22px, 3vw, 54px); }
+.vocal-actions { gap: 1.4vw; padding-right: 1.4vw; }
+.vocal-joueur { gap: 0.8vw; padding: 0 1.7vw; }
+.nom-vocal { font-size: clamp(16px, 2.1vw, 38px); }
+.reglage-voix-bouton { width: clamp(20px, 2.3vw, 42px); height: clamp(20px, 2.3vw, 42px); }
+.vocal-ornement { width: min(100%, 56vw); height: clamp(18px, 2.3vw, 42px); }
+.vocal-pied { width: min(100%, 56vw); }
+.bouton-vocal.rejoindre { font-size: clamp(14px, 1.6vw, 28px); }
