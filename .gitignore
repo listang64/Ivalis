@@ -15,3 +15,8 @@ tests_monstres/*.json
 # (il vient de ses .xlsx, absents du dépôt) mais la RÉFÉRENCE à laquelle
 # objets_tableau.mjs confronte le catalogue. Sans lui, le banc ne tourne plus.
 !tests_monstres/tableau_objets.json
+
+# Outil d'export Firestore (outils/export-firestore) : les exports contiennent des
+# données de la base, même anonymisées. Ils ne se publient JAMAIS sur GitHub.
+outils/export-firestore/exports/
+outils/export-firestore/node_modules/

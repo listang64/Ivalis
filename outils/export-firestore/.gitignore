@@ -1,0 +1,3 @@
+# Les exports (données de la base, même anonymisées) ne se publient jamais.
+exports/
+node_modules/

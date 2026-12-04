@@ -1,0 +1,15 @@
+{
+  "name": "ivalis-export-firestore",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Export anonymisé de la base Firestore d'Ivalis, en lecture seule (Firebase Admin SDK, Application Default Credentials).",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "export": "node exporter.mjs",
+    "aide": "node exporter.mjs --aide"
+  },
+  "dependencies": {
+    "firebase-admin": "13.9.0"
+  }
+}
