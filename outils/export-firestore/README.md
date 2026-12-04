@@ -7,6 +7,8 @@ Cet outil lit la base Firestore d'Ivalis et écrit, **sur votre ordinateur seule
 - **Indépendant du jeu.** L'outil n'est pas chargé par le jeu et n'en change pas le fonctionnement.
 - **Les exports ne vont jamais sur GitHub** : le dossier `exports/` est ignoré par git (`.gitignore` du dépôt et de l'outil).
 
+> **Sans rien installer (depuis v540) :** le même export se fait dans le jeu, *Paramètres › L'atelier › Exporter la base (anonymisée)*, avec un compte administrateur. Il lit la base avec la connexion du jeu (lecture seule), puis télécharge un ZIP qui contient les mêmes fichiers. Seule différence : le jeu ne sait pas lister les collections et sous-collections qui ne sont pas demandées, donc cet inventaire reste vide dans le ZIP. L'outil Windows ci-dessous reste utile pour un export à part, avec un compte limité à la lecture.
+
 ---
 
 ## 1. Ce qui est exporté
@@ -173,6 +175,8 @@ Pour voir l'erreur complète : `set IVALIS_DEBUG=1` (invite de commandes) ou `$e
 | `lib/anonymisation.mjs` | les remplacements cohérents, les champs écartés, la vérification finale |
 | `lib/analyse.mjs` | le schéma, les champs absents, les structures, les champs hérités, les anomalies |
 | `lib/rapports.mjs` | `SCHEMA_FIRESTORE.md` |
-| `lib/export.mjs` | l'enchaînement complet, testable sans Firebase |
+| `lib/construction.mjs` | l'enchaînement complet en mémoire (lire, anonymiser, analyser), testable sans Firebase |
+| `lib/export.mjs` | l'écriture des fichiers sur le disque (outil Windows) |
+| `lib/navigateur.mjs`, `lib/zip.mjs` | l'export fait dans le jeu (SDK web, ZIP) — appelé par `export_firestore.js` à la racine du jeu |
 
-Le banc `tests_monstres/corrections_v539.mjs` fait tourner l'outil sur une **fausse base en mémoire**, sans réseau. Il vérifie la lecture seule, l'anonymisation, les types, les références, les statistiques et la limite.
+Le banc `tests_monstres/corrections_v539.mjs` fait tourner l'outil sur une **fausse base en mémoire**, sans réseau. Il vérifie la lecture seule, l'anonymisation, les types, les références, les statistiques et la limite. Le banc `corrections_v540.mjs` vérifie l'export fait dans le jeu (la page des Paramètres et le ZIP téléchargé dans Chromium).

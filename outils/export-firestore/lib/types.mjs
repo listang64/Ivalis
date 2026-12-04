@@ -37,10 +37,13 @@ export function typeDuProto(proto) {
 const nomConstructeur = (v) => (v && v.constructor && v.constructor.name) || "";
 const estTimestamp = (v) => v && typeof v === "object" && typeof v.toDate === "function"
     && (typeof v.seconds === "number" || typeof v._seconds === "number");
-const estGeoPoint = (v) => nomConstructeur(v) === "GeoPoint" && typeof v.latitude === "number" && typeof v.longitude === "number";
-const estReference = (v) => v && typeof v === "object" && typeof v.path === "string" && typeof v.collection === "function";
-const estOctets = (v) => (typeof Buffer !== "undefined" && Buffer.isBuffer(v)) || v instanceof Uint8Array;
-const estVecteur = (v) => nomConstructeur(v) === "VectorValue" && typeof v.toArray === "function";
+// (Le SDK web du jeu, minifié, renomme ses classes : on y reconnaît aussi les objets à leurs méthodes.)
+const nonSimple = (v) => v && typeof v === "object" && Object.getPrototypeOf(v) !== Object.prototype && Object.getPrototypeOf(v) !== null;
+const estGeoPoint = (v) => (nomConstructeur(v) === "GeoPoint" || (nonSimple(v) && typeof v.isEqual === "function" && typeof v.toJSON === "function"))
+    && typeof v.latitude === "number" && typeof v.longitude === "number";
+const estReference = (v) => v && typeof v === "object" && typeof v.path === "string" && (typeof v.collection === "function" || (nonSimple(v) && v.type === "document"));
+const estOctets = (v) => (typeof Buffer !== "undefined" && Buffer.isBuffer(v)) || v instanceof Uint8Array || (nonSimple(v) && typeof v.toUint8Array === "function");
+const estVecteur = (v) => (nomConstructeur(v) === "VectorValue" || nonSimple(v)) && typeof v.toArray === "function";
 
 // Le type Firestore d'une valeur JavaScript (sans proto).
 export function typeDeLaValeur(v) {
@@ -118,7 +121,10 @@ export function convertir(valeur, proto, chemin, types, anon) {
             const p = valeur && typeof valeur.path === "string" ? valeur.path : String((proto && proto.referenceValue) || "").replace(/^projects\/[^/]+\/databases\/[^/]+\/documents\//, "");
             return { __type: "reference", chemin: anon ? anon.chemin(p) : p };
         }
-        case "bytes": return { __type: "bytes", octets: (valeur && (valeur.length ?? valeur.byteLength)) || 0 };
+        case "bytes": {
+            const o = valeur && typeof valeur.toUint8Array === "function" ? valeur.toUint8Array() : valeur;
+            return { __type: "bytes", octets: (o && (o.length ?? o.byteLength)) || 0 };
+        }
         case "vector": return { __type: "vecteur", valeurs: estVecteur(valeur) ? valeur.toArray() : [] };
         default: return anon ? anon.texte(String(valeur)) : String(valeur);
     }

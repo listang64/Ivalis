@@ -78,3 +78,8 @@
 /* (v424) Les sous-pages des Paramètres (tableaux, fenêtres sur la double page) : pas d'ombre
    de pliure au milieu du livre, comme le village (grimoire.css, v400). Le cadenas et le menu la gardent. */
 .page-parametres.sans-pliure.page-papier::after { display: none; }
+
+/* (v540) L'export anonymisé de la base : le journal de la lecture, une alerte. */
+.journal-export { margin: calc(var(--u) * 2) 0 0; padding-left: calc(var(--u) * 3); font-size: calc(var(--u) * 2.6); color: #4a2e1b; display: flex; flex-direction: column; gap: calc(var(--u) * 0.6); }
+.journal-export:empty { display: none; }
+.texte-parametres.alerte-export { color: #7a1c12; font-style: italic; }

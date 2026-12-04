@@ -60,7 +60,10 @@
           texte: "Les outils de ceux qui construisent Ivalis.",
           entrees: [
               // (v477) « Les clans » (la réinitialisation d'un clan) a disparu avec les clans (CLAN_NOMADE.md).
-              ["studio", "Studio d'animation", () => window.ouvrirStudioAnimation && window.ouvrirStudioAnimation()]
+              ["studio", "Studio d'animation", () => window.ouvrirStudioAnimation && window.ouvrirStudioAnimation()],
+              // (v540) Nico : « fais-moi cet export directement dans mon jeu, dans paramètres,
+              // que je n'aie rien à installer » (export_firestore.js).
+              ["export", "Exporter la base (anonymisée)", () => montrer("export")]
           ] }
     ];
     // LES PAGES DÉDIÉES : chaque fenêtre de sous-menu (index.html), son titre, sa
@@ -202,8 +205,71 @@
         try { rencontres = await window.RENCONTRES.lire(window.ID_PARTIE_COURANTE); } catch (e) { console.warn("Paramètres : les rencontres", e); rencontres = []; }
         if (vue === "rencontres" && actif()) montrer("rencontres");
     }
+    // (v540) L'EXPORT ANONYMISÉ DE LA BASE (export_firestore.js, chargé seulement ici).
+    // Lecture seule ; un ZIP téléchargé : un JSON par collection, le schéma, les statistiques.
+    const exportation = { enCours: false, lignes: [], resultat: null, erreur: "" };
+    const estAdmin = () => !!(window.COMPTE_JOUEUR && window.COMPTE_JOUEUR.admin);
+    function htmlExport() {
+        const e = exportation, r = e.resultat;
+        const v = r && r.stats.verification_finale;
+        const total = r ? Object.values(r.stats.collections).reduce((n, c) => n + c.documents, 0) : 0;
+        const bilan = r ? `<div class="sous-titre-rencontres">Export prêt</div>
+               <p class="texte-parametres">${echapper(r.nom)} — ${total} document(s), ${Math.ceil(r.octets / 1024)} Ko${r.stats.export_complet ? "" : ` (au plus ${echapper(r.stats.limite)} par collection)`}.</p>
+               <p class="texte-parametres${v && (v.identifiants || v.noms || v.secrets) ? " alerte-export" : " discret"}">${v && (v.identifiants || v.noms || v.secrets)
+                   ? `Vérification finale : il reste ${v.identifiants} identifiant(s), ${v.noms} nom(s), ${v.secrets} secret(s). Regarde SCHEMA_FIRESTORE.md avant de transmettre.`
+                   : "Vérification finale : aucun identifiant, nom ni secret restant."}</p>
+               ${bouton("grimoire-export-telecharger", "Télécharger le ZIP", "param-export-telecharger")}` : "";
+        const formulaire = !estAdmin()
+            ? `<p class="texte-parametres alerte-export">Réservé à un compte administrateur : il faut pouvoir lire les comptes pour bien anonymiser.</p>`
+            : `<form id="grimoire-form-export" class="form-grimoire form-parametres" novalidate>
+                 <label class="champ-grimoire">Documents par collection (vide : tout)
+                   <input type="number" id="grimoire-export-limite" min="1" step="1" inputmode="numeric" placeholder="tout" ${e.enCours ? "disabled" : ""}></label>
+                 ${e.enCours ? `<p class="texte-parametres discret">Lecture en cours…</p>` : bouton("grimoire-export-lancer", "Lancer l'export", "param-export-lancer")}
+               </form>`;
+        return [
+            `<div class="contenu-page page-parametres-g">
+               <div class="sur-titre-parametres">L'atelier</div>
+               <div class="titre-page-fiche titre-parametres">Exporter la base</div>
+               ${FLEURON}
+               <p class="texte-parametres">Lit les collections du monde (lieux, bâtiments, PNJ, races, cartes, parties et leurs âmes, liens, souvenirs, vie sociale, personnages, classes, caractéristiques, cerveau de l'IA) et télécharge un ZIP : un fichier par collection, SCHEMA_FIRESTORE.md et STATISTIQUES_FIRESTORE.json.</p>
+               <p class="texte-parametres discret">Lecture seule : rien n'est écrit ni effacé. Les joueurs, comptes, e-mails, clés et jetons sont masqués ; les discussions et RP privés ne sont jamais lus. Les fichiers restent sur cet appareil.</p>
+               <button type="button" class="lien-fiche revenir-parametres" data-action="param-menu">← Retour aux paramètres</button>
+             </div>`,
+            `<div class="contenu-page page-parametres-d defile-fiche">
+               ${formulaire}
+               ${e.erreur ? `<p class="texte-parametres alerte-export">${echapper(e.erreur)}</p>` : ""}
+               ${bilan}
+               <ul class="journal-export" id="grimoire-export-journal">${e.lignes.map(l => `<li>${echapper(l)}</li>`).join("")}</ul>
+             </div>`
+        ];
+    }
+    function noterExport(texte) {
+        exportation.lignes.push(String(texte));
+        if (exportation.lignes.length > 200) exportation.lignes.shift();
+        const ul = document.getElementById("grimoire-export-journal");
+        if (ul) { const li = document.createElement("li"); li.textContent = String(texte); ul.appendChild(li); li.scrollIntoView({ block: "nearest" }); }
+    }
+    async function lancerExport() {
+        if (exportation.enCours || !estAdmin()) return;
+        const champ = document.getElementById("grimoire-export-limite");
+        const brut = champ ? String(champ.value || "").trim() : "";
+        const limite = brut === "" ? null : Number(brut);
+        if (limite !== null && !(Number.isInteger(limite) && limite > 0)) { exportation.erreur = "Le nombre de documents doit être un entier positif (ou vide pour tout)."; montrer("export"); return; }
+        Object.assign(exportation, { enCours: true, lignes: [], resultat: null, erreur: "" });
+        montrer("export");
+        try {
+            const m = await import("./export_firestore.js?v=1");
+            exportation.resultat = await m.lancer({ limite, journal: noterExport });
+        } catch (e) {
+            console.error("Paramètres : l'export", e);
+            exportation.erreur = "L'export a échoué : " + ((e && e.message) || e);
+        }
+        exportation.enCours = false;
+        if (vue === "export" && actif()) montrer("export");
+    }
     function html() {
         if (vue === "verrou") return htmlVerrou();
+        if (vue === "export") return htmlExport();
         if (vue === "menu") return htmlMenu();
         if (vue === "rencontres") return htmlRencontres();
         return SOUS_PAGES[vue] ? htmlSousPage(vue) : htmlMenu();
@@ -345,6 +411,8 @@
             montrer("menu");
             return;
         }
+        if (a === "param-export-lancer") { son(); lancerExport(); return; }
+        if (a === "param-export-telecharger") { son(); if (exportation.resultat) exportation.resultat.telecharger(); return; }
         if (a === "param-ouvrir") {
             son();
             const entree = CATEGORIES.flatMap(c => c.entrees).find(e => e[0] === cible.dataset.cle);

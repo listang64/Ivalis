@@ -79,7 +79,8 @@ export async function parcourir(dbBrute, o) {
     const journal = o.journal || (() => {});
     const lus = {}, sousCollectionsVues = {};
     let racine = [];
-    try { racine = (await db.listCollections()).map(c => c.id).sort(); }
+    // (Le SDK web du jeu ne sait pas lister les collections : la liste reste vide.)
+    if (typeof db.listCollections === "function") try { racine = (await db.listCollections()).map(c => c.id).sort(); }
     catch (e) { journal(`(liste des collections racine indisponible : ${e.message})`); }
 
     for (const nom of o.collections) {
