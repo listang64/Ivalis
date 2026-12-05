@@ -384,9 +384,9 @@ window.creerMonstreDepuisGabarit = async function(idMonstre, gabarit, donneesSup
     if (!gabarit) return null;
 
     // LA TRICHE SELON LE NIVEAU DU GROUPE (v263) : des PV en plus — (v406) la
-    // valeur fixe saisie pour ce niveau, indépendante du % de dégâts. Un leader
-    // y ajoute les siens (champsLeader).
-    const pvTriche = window.tricheActuelle().pv;
+    // valeur fixe saisie pour ce niveau, indépendante du % de dégâts ; (v547) et
+    // leur %, sur ses PV de base (pvAvecTriche). Un leader y ajoute les siens (champsLeader).
+    const pvCreature = window.pvAvecTriche(gabarit);
     // SES RÉSISTANCES, SELON LE NIVEAU DU GROUPE ET SA STATURE (v263). Celle qui
     // se relèvera en leader (Apparition 1) tire déjà celles de son futur rang :
     // les premières sont les siennes, les suivantes viennent avec la relève.
@@ -407,8 +407,8 @@ window.creerMonstreDepuisGabarit = async function(idMonstre, gabarit, donneesSup
         Gabarit: gabarit.Cle,
         Archetype: gabarit.Archetype,
         Palier: gabarit.Palier,
-        PV_Max: (Number(gabarit.PV) || 0) + pvTriche,
-        PV_Actuels: (Number(gabarit.PV) || 0) + pvTriche,
+        PV_Max: pvCreature,
+        PV_Actuels: pvCreature,
         Fatigue_Max: gabarit.Fatigue_Max,
         Fatigue_Actuelle: gabarit.Fatigue_Max,
         Def_Physique: gabarit.Res_Physique,
@@ -494,7 +494,13 @@ window.REGLAGES_MONSTRES_DEFAUT = Object.freeze({
     // pas d'équivalent fixe : Nico les saisit).
     tricheDegats: Object.freeze([8, 9, 10, 11, 15, 17, 19, 21, 23, 25]),
     trichePV: Object.freeze([8, 9, 10, 11, 15, 17, 19, 21, 23, 25]),
+    // (v547) Nico : « une ligne en plus sous Points de vie en plus : pourcentage de points de vie en plus ;
+    // que Soins en plus deviennent pourcentage de soins en plus ; pour les chances d'état en pourcentage en
+    // plus, de la même manière une case réglable par niveau ». Les PV et les soins en % partent de 0 ;
+    // les chances d'état, des 20 % d'avant (le chiffre unique des sorts, v241).
+    tricheVieSupPct: Object.freeze([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     tricheSoins: Object.freeze([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    tricheEtats: Object.freeze([20, 20, 20, 20, 20, 20, 20, 20, 20, 20]),
     bonusSortsPct: 20,
     deplacement: { ...(noyauIA().PAS_PAR_PALIER_DEFAUT || { "Petit": 6, "Normal": 5, "Élite": 4, "Boss": 4 }) },
     leader: { ...(noyauMoteur().LEADER_DEFAUT || { degats: 15, resistances: 15, pv: 15 }) },
@@ -526,8 +532,14 @@ const LIGNES_TRICHE = [
       aide: "En pour cent du brut de chaque attaque des créatures (pas de leurs soins)" },
     { cle: "trichePV", sorte: "pv", champ: "Triche_PV_Par_Niveau", borne: "tricheFixe", titre: "Points de vie en plus",
       aide: "Ajoutés aux PV de chaque créature créée" },
-    { cle: "tricheSoins", sorte: "soins", champ: "Triche_Soins_Par_Niveau", borne: "tricheFixe", titre: "Soins en plus",
-      aide: "Ajoutés à chaque soin lancé par une créature" }
+    // (v547) Les PV en %, les soins en % (un champ neuf : les anciennes valeurs fixes des soins ne se lisent
+    // plus comme des %), les chances d'état par niveau (au lieu du chiffre unique des sorts).
+    { cle: "tricheVieSupPct", sorte: "pvPct", champ: "Triche_PV_Pct_Par_Niveau", borne: "tricheValeur", titre: "Points de vie en plus (%)",
+      aide: "En pour cent des PV de base de chaque créature créée, avant les PV en plus ci-dessus" },
+    { cle: "tricheSoins", sorte: "soins", champ: "Triche_Soins_Pct_Par_Niveau", borne: "tricheValeur", titre: "Soins en plus (%)",
+      aide: "En pour cent du brut de chaque soin lancé par une créature" },
+    { cle: "tricheEtats", sorte: "etats", champ: "Triche_Etats_Par_Niveau", borne: "bonusSortsPct", titre: "Chances d'état en plus (%)",
+      aide: "En pour cent des chances d'état de leurs sorts (Glacé, Peur, Étourdi…) — ni les dégâts ni les soins" }
 ];
 // L'ALÉA DES CRÉATURES (v416). Nico : « retire la valeur aléatoire qui s'applique
 // aux monstres. Remplace-la par la possibilité, dans "Monstres", de définir la
@@ -555,7 +567,7 @@ window.tricheDuNiveau = function(niveau, t) {
     const r = t || (window.REGLAGES_MONSTRES || window.REGLAGES_MONSTRES_DEFAUT).tricheDegats;
     return r[niveauTriche(niveau) - 1];
 };
-// (v406) Les trois triches d'un niveau : { degats (%), pv, soins (valeurs fixes) }.
+// (v406) Les triches d'un niveau : { degats (%), pv (fixe) } ; (v547) + pvPct, soins, etats (%).
 window.tricheDeNiveau = function(niveau) {
     const r = window.REGLAGES_MONSTRES || window.REGLAGES_MONSTRES_DEFAUT, n = niveauTriche(niveau);
     return Object.fromEntries(LIGNES_TRICHE.map(l => [l.sorte, r[l.cle][n - 1]]));
@@ -573,8 +585,14 @@ const tricheDesFormules = (f) => {
 // d'une mission : le tableau des missions a disparu (CLAN_NOMADE.md, étape 1).
 window.niveauDesCreatures = () => Math.max(1, window.NIVEAU_GROUPE || 1);
 window.tricheMonstresActuelle = () => window.tricheDuNiveau(window.niveauDesCreatures());
-// (v406) Les trois, au niveau du groupe d'aujourd'hui : { degats, pv, soins }.
+// (v406) Les triches, au niveau du groupe d'aujourd'hui : { degats, pv, pvPct, soins, etats }.
 window.tricheActuelle = () => window.tricheDeNiveau(window.niveauDesCreatures());
+// (v547) Les PV d'une créature créée, triche du niveau du groupe comprise : ses PV de base, plus leur %
+// (arrondi à l'unité), plus la valeur fixe. Le leader y ajoute les siens (champsLeader).
+window.pvAvecTriche = function(gabarit) {
+    const t = window.tricheActuelle(), base = Number(gabarit && gabarit.PV) || 0;
+    return Math.max(1, Math.round(base * (1 + (Number(t.pvPct) || 0) / 100)) + (Number(t.pv) || 0));
+};
 
 const borner = (famille, v, defaut) => {
     // Une case vidée (ou un champ absent) garde la valeur d'avant.
@@ -605,8 +623,10 @@ window.normaliserReglagesMonstres = function(brut) {
     LIGNES_TRICHE.forEach(l => {
         const saisies = src[l.champ] || {};
         triche[l.cle] = Array.from({ length: NIVEAUX_TRICHE }, (_, i) => {
-            const repli = l.sorte === "soins" ? d[l.cle][i]
-                : borner(l.borne, unique[String(i + 1)], borner(l.borne, formules[i], d[l.cle][i]));
+            // (v547) Les chances d'état : le chiffre unique d'avant (Bonus_Sorts_Pct) vaut pour chaque niveau.
+            const repli = l.sorte === "etats" ? borner(l.borne, src.Bonus_Sorts_Pct, d[l.cle][i])
+                : (l.sorte === "degats" || l.sorte === "pv") ? borner(l.borne, unique[String(i + 1)], borner(l.borne, formules[i], d[l.cle][i]))
+                : d[l.cle][i];
             return borner(l.borne, saisies[String(i + 1)], repli);
         });
     });
@@ -620,12 +640,14 @@ window.normaliserReglagesMonstres = function(brut) {
     // La triche par stature d'avant (Bonus_Degats_Pct, v255) ne se lit plus :
     // c'est le niveau du groupe qui la donne, la même pour toutes les statures.
     const pct = window.tricheDuNiveau(window.niveauDesCreatures(), triche.tricheDegats);
+    const ici = niveauTriche(window.niveauDesCreatures()) - 1;
     return {
         bonusDegats: Object.fromEntries(PALIERS_TENUS.map(p => [p, pct])),
-        // (v406) La valeur fixe ajoutée aux soins des créatures, à ce niveau.
-        soinsFixes: triche.tricheSoins[niveauTriche(window.niveauDesCreatures()) - 1],
+        // (v547) Le % ajouté aux soins des créatures, à ce niveau (v406 : une valeur fixe).
+        soinsPct: triche.tricheSoins[ici],
         ...triche,
-        bonusSortsPct: borner("bonusSortsPct", src.Bonus_Sorts_Pct, d.bonusSortsPct),
+        // (v547) Le % des chances d'état de leurs sorts : celui du niveau du groupe.
+        bonusSortsPct: triche.tricheEtats[ici],
         deplacement: parPalier("deplacement", "Deplacement"),
         leader,
         alea
@@ -661,7 +683,7 @@ window.appliquerReglagesMonstres = function(brut) {
     window.REGLAGES_MONSTRES = r;
     window.REGLAGES_MONSTRES_BRUTS = brut || null;
     if (typeof noyauMoteur().reglerBonusMonstres === "function") noyauMoteur().reglerBonusMonstres(r.bonusDegats);
-    if (typeof noyauMoteur().reglerSoinsMonstres === "function") noyauMoteur().reglerSoinsMonstres(r.soinsFixes);
+    if (typeof noyauMoteur().reglerSoinsMonstres === "function") noyauMoteur().reglerSoinsMonstres(r.soinsPct);
     if (typeof noyauIA().reglerPasMonstres === "function") noyauIA().reglerPasMonstres(r.deplacement);
     if (typeof noyauMoteur().reglerLeader === "function") noyauMoteur().reglerLeader(r.leader);
     window.MULTIPLICATEUR_SORTS_MONSTRE = 1 + r.bonusSortsPct / 100;
@@ -743,7 +765,7 @@ window.actualiserNiveauGroupe = function() {
 // Partout où il s'affiche : la fenêtre 💀, l'encart de la triche.
 window.afficherNiveauGroupe = function() {
     const n = window.NIVEAU_GROUPE || 1, t = window.tricheActuelle();
-    const texte = `Niveau du groupe : ${n}${window.NIVEAU_GROUPE_HEROS ? ` (${window.NIVEAU_GROUPE_HEROS})` : ""} — créatures +${t.degats} % de dégâts, +${t.pv} PV, +${t.soins} aux soins`;
+    const texte = `Niveau du groupe : ${n}${window.NIVEAU_GROUPE_HEROS ? ` (${window.NIVEAU_GROUPE_HEROS})` : ""} — créatures +${t.degats} % de dégâts, +${t.pvPct} % et +${t.pv} PV, +${t.soins} % de soins, +${t.etats} % de chances d'état`;
     document.querySelectorAll(".niveau-groupe-texte").forEach(el => { el.textContent = texte; });
 };
 
@@ -751,7 +773,6 @@ window.afficherNiveauGroupe = function() {
 // groupe, le % des sorts, le leader.
 window.dessinerReglagesMonstres = function() {
     const corps = document.getElementById("tbody-reglages-monstres");
-    const sorts = document.getElementById("reglage-bonus-sorts");
     const r = window.REGLAGES_MONSTRES;
     if (!corps || !r) return;
     // Pas pendant qu'on tape : la valeur reviendrait sous les doigts.
@@ -763,11 +784,10 @@ window.dessinerReglagesMonstres = function() {
               min="${BORNES_REGLAGES[famille][0]}" max="${BORNES_REGLAGES[famille][1]}"
               onchange="window.modifierReglageMonstre('${famille}', '${p}', this)"></td>`).join("") + `</tr>`;
     corps.innerHTML = ligne("Déplacement (cases)", "deplacement", "Cases que la créature peut marcher à son tour");
-    if (sorts) sorts.value = r.bonusSortsPct;
     const triche = document.getElementById("corps-triche-niveau");
     if (triche) {
         // (v402) Plus de formules : une case par niveau, saisie à la main (la dernière : 10 et plus).
-        // (v406) Trois lignes indépendantes : dégâts (%), PV, soins (valeurs fixes).
+        // (v406) Des lignes indépendantes : dégâts (%), PV ; (v547) PV (%), soins (%), chances d'état (%).
         const niveaux = Array.from({ length: NIVEAUX_TRICHE }, (_, i) => i + 1);
         const actuel = Math.min(NIVEAUX_TRICHE, window.NIVEAU_GROUPE || 1);
         const classe = (n) => (n === actuel ? "niveau-actuel" : "");
@@ -805,7 +825,7 @@ window.dessinerReglagesMonstres = function() {
 window.modifierReglageMonstre = async function(famille, palier, input) {
     const actuels = window.REGLAGES_MONSTRES || window.normaliserReglagesMonstres(null);
     const champLeader = famille === "leader" ? CHAMPS_LEADER.find(c => c.cle === palier) : null;
-    // (v406) la triche : `palier` est « ligne:niveau » (degats, pv ou soins ; 1 à 10)
+    // (v406) la triche : `palier` est « ligne:niveau » (degats, pv, pvPct, soins ou etats ; 1 à 10)
     const [sorteTriche, nivTexte] = famille === "triche" ? String(palier).split(":") : [];
     const ligneTriche = famille === "triche" ? LIGNES_TRICHE.find(l => l.sorte === sorteTriche) : null;
     const nivTriche = ligneTriche ? Number(nivTexte) : 0;
@@ -815,9 +835,7 @@ window.modifierReglageMonstre = async function(famille, palier, input) {
     const ligneAlea = famille === "alea" && (borneAlea === "min" || borneAlea === "max") ? LIGNES_ALEA.find(l => l.cle === cleAlea) : null;
     if (famille === "alea" && !ligneAlea) return;
     if ((famille === "leader" && !champLeader) || (famille === "triche" && !champTriche)) return;
-    const valeur = famille === "bonusSortsPct"
-        ? borner(famille, input && input.value, actuels.bonusSortsPct)
-        : champLeader ? borner(champLeader.borne, input && input.value, actuels.leader[palier])
+    const valeur = champLeader ? borner(champLeader.borne, input && input.value, actuels.leader[palier])
         : champTriche ? borner(ligneTriche.borne, input && input.value, actuels[ligneTriche.cle][nivTriche - 1])
         : ligneAlea ? borner("alea", input && input.value, actuels.alea[cleAlea][borneAlea])
         : borner(famille, input && input.value, actuels[famille][palier]);
@@ -830,14 +848,13 @@ window.modifierReglageMonstre = async function(famille, palier, input) {
         document.querySelectorAll(`input[data-famille="alea"][data-ligne="${cleAlea}"]`).forEach(c => { c.value = plage[c.dataset.borne]; });
     }
     const etat = document.getElementById("reglages-monstres-etat");
-    const maj = famille === "bonusSortsPct" ? { Bonus_Sorts_Pct: valeur }
-        : champLeader ? { Leader: leaderVersBase({ ...actuels.leader, [palier]: valeur }) }
+    const maj = champLeader ? { Leader: leaderVersBase({ ...actuels.leader, [palier]: valeur }) }
         : champTriche ? { [ligneTriche.champ]: tricheVersBase(actuels[ligneTriche.cle].map((v, i) => (i === nivTriche - 1 ? valeur : v))) }
         : ligneAlea ? { [ligneAlea.champ + "_Min"]: plage.min, [ligneAlea.champ + "_Max"]: plage.max }
         : { Deplacement: { ...actuels[famille], [palier]: valeur } };
     // Tout de suite sur ce poste ; la base le porte aux autres.
     const brut = {
-        Bonus_Sorts_Pct: actuels.bonusSortsPct, Deplacement: actuels.deplacement,
+        Deplacement: actuels.deplacement,
         Leader: leaderVersBase(actuels.leader),
         ...Object.fromEntries(LIGNES_TRICHE.map(l => [l.champ, tricheVersBase(actuels[l.cle])])),
         ...aleaVersBase(actuels.alea), ...maj
@@ -1387,7 +1404,7 @@ window.poserCompagnonSurTerrain = async function(heros, tokensData) {
 window.champsLeader = function(gabarit) {
     const l = (window.REGLAGES_MONSTRES || window.normaliserReglagesMonstres(null)).leader;
     // Sur la triche du niveau du groupe (v263 ; v406 : sa ligne de PV).
-    const pv = (Number(gabarit.PV) || 0) + window.tricheActuelle().pv + l.pv;
+    const pv = window.pvAvecTriche(gabarit) + l.pv;
     return {
         Leader: true,
         PV_Max: pv, PV_Actuels: pv,

@@ -520,6 +520,8 @@ console.log("\n14. LA TRICHE DES CRÉATURES : UN BONUS SELON LA STATURE");
 //  endroit à toucher s'il change.
 //  (v406) Le % ne vaut plus que pour les DÉGÂTS ; un soin de créature reçoit
 //  une valeur FIXE (reglerSoinsMonstres, 0 à l'origine).
+//  (v547) Nico : « que soins en plus deviennent pourcentage de soins en plus » :
+//  reglerSoinsMonstres règle un % du brut de chaque soin de créature.
 {
     verifier("un héros n'a droit à rien", bonusMonstreDe({ estMonstre: false, palier: "Boss" }) === 0);
     verifier("une créature sans palier connu non plus",
@@ -556,10 +558,10 @@ console.log("\n14. LA TRICHE DES CRÉATURES : UN BONUS SELON LA STATURE");
     const soigneuse = resoudreCarte(etat, carteSoin);
     verifier("le soin d'une créature ne prend plus le % des dégâts (v406)",
              soigneuse.etat.combattants.M1.pv === 50, `(${soigneuse.etat.combattants.M1.pv})`);
-    reglerSoinsMonstres(3);
+    reglerSoinsMonstres(30);
     const soigneuseFixe = resoudreCarte(etat, carteSoin);
     reglerSoinsMonstres(0);
-    verifier("…mais la valeur fixe de soins : 10 + 3",
+    verifier("…mais le % de soins du niveau (v547) : 10 × 1,3 = 13",
              soigneuseFixe.etat.combattants.M1.pv === 53, `(${soigneuseFixe.etat.combattants.M1.pv})`);
 
     // BOUCLIER : ni dégât ni soin — pas de triche dessus.

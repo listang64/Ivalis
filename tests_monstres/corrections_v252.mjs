@@ -254,7 +254,8 @@ console.log("\n1b. EN HAUT DU TABLEAU DES MONSTRES : LA TRICHE ET LA MARCHE, À 
     const champs = [...document.querySelectorAll("#tbody-reglages-monstres input")];
     const lire = (famille) => [...document.querySelectorAll("#tbody-reglages-monstres input")]
       .filter(i => i.dataset.famille === famille).map(i => i.value).join("/");
-    const sorts = document.getElementById("reglage-bonus-sorts");
+    // (v547) Plus de case unique : les chances d'état se règlent par niveau ; on lit celle du niveau 1.
+    const sorts = document.querySelector('#corps-triche-niveau input[data-ligne="etats"][data-niveau="1"]');
     const bloc = document.getElementById("reglages-monstres"), table = document.getElementById("conteneur-table-monstres");
     const auDessus = !!(bloc && table && (bloc.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING));
     // v263 : la triche ne se règle plus par stature, mais selon le niveau du

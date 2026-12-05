@@ -6486,8 +6486,8 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
     // créature selon le niveau du groupe, leader compris (bonusMonstreDe,
     // moteur_pur.js). Les cartes des créatures ne sont pas forgées : jamais de
     // surpuissance pour elles. La surpuissance se dit d'un mot, en or.
-    // (v406) Le % de triche ne vaut que pour les DÉGÂTS ; un SOIN reçoit le %
-    // du leader puis la valeur fixe du niveau du groupe (appliquerSoinMonstre).
+    // (v406) Le % de triche ne vaut que pour les DÉGÂTS ; un SOIN reçoit (v547) le %
+    // de soins du niveau du groupe et celui du leader (appliquerSoinMonstre).
     const estCreature = !!(lanceur && (lanceur.estMonstre
         || (typeof window.estMonstre === "function" && window.estMonstre(lanceur.idPersonnage))));
     const multiplicateurSurpuissance = (lanceur && !estCreature && typeof window.multiplicateurSurpuissance === "function")
@@ -6503,7 +6503,7 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
         ? Number(noyau.bonusMonstreDe(commeLeNoyau)) || 0
         : 0;
     const soinCreature = estCreature && typeof noyau.appliquerSoinMonstre === "function"
-        && !!(Number(noyau.bonusSoinMonstreDe(commeLeNoyau)) || Number(noyau.soinFixeMonstreDe(commeLeNoyau)));
+        && !!Number(noyau.bonusSoinMonstreDe(commeLeNoyau));
     const montantReel = (texte, nature) => {
         const estSoin = nature === "soin";
         if (!surpuissance && !(estSoin ? soinCreature : triche)) return texte;

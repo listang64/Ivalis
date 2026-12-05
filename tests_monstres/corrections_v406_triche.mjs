@@ -305,7 +305,8 @@ await section(async () => {
   });
   verifier("la valeur unique de la v402 (Triche_Par_Niveau) donne les dégâts ET les PV ; soins à 0", r.v402.d === "3/4/5/6/7/8/9/10/11/30" && r.v402.pv === r.v402.d && r.v402.s === "0/0/0/0/0/0/0/0/0/0", JSON.stringify(r.v402));
   verifier("les anciennes formules (Triche_Niveau) aussi", r.formules.d === "5/7/9/11/15/18/21/24/27/30" && r.formules.pv === r.formules.d && r.formules.s === "0/0/0/0/0/0/0/0/0/0", JSON.stringify(r.formules));
-  verifier("une ligne saisie l'emporte, case par case, sur l'ancienne valeur", r.melange.d === "3/4/5/6/7/8/9/10/11/30" && r.melange.pv === "50/4/5/6/7/8/9/10/11/30" && r.melange.s === "0/7/0/0/0/0/0/0/0/0", JSON.stringify(r.melange));
+  // (v547) Les soins sont devenus un % (Triche_Soins_Pct_Par_Niveau) : les anciennes valeurs fixes ne se lisent plus.
+  verifier("une ligne saisie l'emporte, case par case, sur l'ancienne valeur", r.melange.d === "3/4/5/6/7/8/9/10/11/30" && r.melange.pv === "50/4/5/6/7/8/9/10/11/30" && r.melange.s === "0/0/0/0/0/0/0/0/0/0", JSON.stringify(r.melange));
   verifier("rien en base : 8 … 25, 8 … 25, et des 0", r.rien.d === "8/9/10/11/15/17/19/21/23/25" && r.rien.pv === r.rien.d && r.rien.s === "0/0/0/0/0/0/0/0/0/0", JSON.stringify(r.rien));
 });
 

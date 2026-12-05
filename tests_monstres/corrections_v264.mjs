@@ -148,7 +148,8 @@ titre("2. UNE CRÉATURE : SA TRICHE SELON LE NIVEAU DU GROUPE");
     res.chef = window.__lire(80, { ...normal, leader: true });
     res.attenduChef = attendu({ estMonstre: true, palier: "Normal", leader: true });
     // (v406) Les soins fixes du niveau 1 saisis à 4 : 6 soins → 10 (le leader : 6 × 1,15 + 4 → 11).
-    window.__ou(() => window.appliquerReglagesMonstres({ Triche_Soins_Par_Niveau: { "1": 4 } }), null);
+    // (v547) Les soins en plus sont un % : 50 % au niveau 1 → 6 × 1,5 = 9 (le leader : 6 × 1,65 = 9,9 → 10).
+    window.__ou(() => window.appliquerReglagesMonstres({ Triche_Soins_Pct_Par_Niveau: { "1": 50 } }), null);
     res.soinFixe = window.__lire(80, normal);
     res.attenduSoinFixe = attendu({ estMonstre: true, palier: "Normal" });
     res.chefSoinFixe = window.__lire(80, { ...normal, leader: true });
@@ -163,8 +164,8 @@ titre("2. UNE CRÉATURE : SA TRICHE SELON LE NIVEAU DU GROUPE");
            `${r.n1.chiffres} (moteur : ${r.attendu1})`);
   verifier("une créature n'a jamais de surpuissance (80 de fatigue ou pas)", r.n1.surp === "|||" && !/Surpuissance/.test(r.n1.texte), r.n1.surp);
   verifier("un leader (+8 + 15 = 23 % aux dégâts, ses 15 % au soin) : 15, 11, 6, 7", r.chef.chiffres === "15 11 6 7" && r.chef.chiffres === r.attenduChef, `${r.chef.chiffres} (moteur : ${r.attenduChef})`);
-  verifier("(v406) soins fixes du niveau à 4 : le soin passe à 10, les dégâts ne bougent pas", r.soinFixe.chiffres === "13 10 5 10" && r.soinFixe.chiffres === r.attenduSoinFixe, `${r.soinFixe.chiffres} (moteur : ${r.attenduSoinFixe})`);
-  verifier("…un leader : 6 × 1,15 + 4 → 11", r.chefSoinFixe.chiffres === "15 11 6 11", r.chefSoinFixe.chiffres);
+  verifier("(v547) soins du niveau à 50 % : le soin passe à 9, les dégâts ne bougent pas", r.soinFixe.chiffres === "13 10 5 9" && r.soinFixe.chiffres === r.attenduSoinFixe, `${r.soinFixe.chiffres} (moteur : ${r.attenduSoinFixe})`);
+  verifier("…un leader : 6 × (1 + 0,50 + 0,15) = 9,9 → 10", r.chefSoinFixe.chiffres === "15 11 6 10", r.chefSoinFixe.chiffres);
   verifier("groupe niveau 5 (+15 % sur les dégâts) : 14, 10, 6, 6", r.niveau5 === 5 && r.n5.chiffres === "14 10 6 6", `${r.n5.chiffres}`);
   verifier("un zombie (sans stature) : les chiffres de la carte", r.zombie.chiffres === "12 9 5 6", r.zombie.chiffres);
 }
