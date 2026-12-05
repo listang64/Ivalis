@@ -127,19 +127,20 @@
 .page-papier.page-carte.gauche::before { transform: scaleX(-1); }
 /* LA PLIURE (v298). Nico : « il n'y a pas d'ombrage au centre du livre au
    niveau de la pliure ». Chaque page s'assombrit en approchant du dos — un
-   creux, puis la lumière revient — et l'ombre tourne avec la page. */
+   creux, puis la lumière revient — et l'ombre tourne avec la page.
+   (v545) Nico : « assombris aussi légèrement la fente au milieu du livre » : chaque palier un peu plus dense. */
 .page-papier::after {
   content: ""; position: absolute; top: 0; bottom: 0; width: 40%; pointer-events: none; z-index: 2;
 }
 .page-papier.gauche::after {
   right: 0;
-  background: linear-gradient(to left, rgba(36, 18, 3, 0.72) 0%, rgba(44, 22, 5, 0.52) 4%, rgba(54, 28, 7, 0.34) 12%,
-                                       rgba(64, 36, 10, 0.2) 25%, rgba(70, 40, 12, 0.08) 50%, rgba(70, 40, 12, 0) 100%);
+  background: linear-gradient(to left, rgba(36, 18, 3, 0.84) 0%, rgba(44, 22, 5, 0.62) 4%, rgba(54, 28, 7, 0.42) 12%,
+                                       rgba(64, 36, 10, 0.25) 25%, rgba(70, 40, 12, 0.1) 50%, rgba(70, 40, 12, 0) 100%);
 }
 .page-papier.droite::after {
   left: 0;
-  background: linear-gradient(to right, rgba(36, 18, 3, 0.72) 0%, rgba(44, 22, 5, 0.52) 4%, rgba(54, 28, 7, 0.34) 12%,
-                                        rgba(64, 36, 10, 0.2) 25%, rgba(70, 40, 12, 0.08) 50%, rgba(70, 40, 12, 0) 100%);
+  background: linear-gradient(to right, rgba(36, 18, 3, 0.84) 0%, rgba(44, 22, 5, 0.62) 4%, rgba(54, 28, 7, 0.42) 12%,
+                                        rgba(64, 36, 10, 0.25) 25%, rgba(70, 40, 12, 0.1) 50%, rgba(70, 40, 12, 0) 100%);
 }
 
 .contenu-page {

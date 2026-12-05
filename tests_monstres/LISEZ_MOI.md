@@ -13154,6 +13154,13 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v545 — La pliure du livre un peu plus sombre
+
+- Nico : « sous les pages actives, j'ai l'impression d'avoir encore en trompe-l'œil des vieilles pages jaunes de l'ancien skin : tu confirmes, ou c'est l'image du livre du dessous ? » ; « assombris aussi légèrement la fente au milieu du livre ».
+- Vérifié (captures avec et sans les textures de page) : ce sont les pages peintes dans l'image du livre (`images/grimoire/livre_ouvert.webp`), plus jaunes et un peu plus grandes que les nouvelles textures, qui dépassent en fin liseré sur les bords et font la tranche des feuillets. L'ancienne texture n'est plus posée que sur la carte du monde (v544).
+- **`grimoire.css`** (`.page-papier::after`, la pliure de v298) : chaque palier un peu plus dense — 0,84 / 0,62 / 0,42 / 0,25 / 0,1 (au lieu de 0,72 / 0,52 / 0,34 / 0,2 / 0,08). Dans le vrai livre : le creux passe de 51 à 39 de luminosité, 20 px plus loin de 127 à 115 ; le milieu de la page ne bouge pas (208).
+- Banc : `corrections_v545.mjs`.
+
 ## v544 — La double page de la carte du monde garde l'ancienne texture
 
 - Nico : « les anciennes images de fond de page, remets-les uniquement pour la double page map global ».
