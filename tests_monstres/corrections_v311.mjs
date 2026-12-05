@@ -171,7 +171,7 @@ const vueDuLivre = () => p.evaluate(() => {
 const pixel = async (x, y) => { const png = await p.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
   return p.evaluate(async (b64) => { const im = new Image(); im.src = "data:image/png;base64," + b64; await im.decode(); const c = document.createElement("canvas"); c.width = c.height = 1;
     const x = c.getContext("2d"); x.drawImage(im, 0, 0); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); }, png.toString("base64")); };
-const allerRecit = async () => { await p.evaluate(() => document.getElementById("grimoire-marque-recit").click()); await attendreQue(() => p.evaluate(() => !window.GRIMOIRE.defileEnCours()), 8000); await pose(); await p.waitForTimeout(400); };
+const allerRecit = async () => { await p.evaluate(() => (document.getElementById("grimoire-marque-recit") || document.querySelector('.onglet-livre[data-onglet="recit"]')).click()); await attendreQue(() => p.evaluate(() => !window.GRIMOIRE.defileEnCours()), 8000); await pose(); await p.waitForTimeout(400); };
 
 // =========================================================================
 titre("1. L'ARRIVÉE AU POI (ET LE FEU DE CAMP) : LE RÉCIT DU LIVRE, PLUS L'ANCIEN CHAT");

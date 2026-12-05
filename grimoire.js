@@ -377,8 +377,9 @@
         let s = Math.min(vw * (1 - 2 * MARGE_COTE) / LIVRE.w, vh * (1 - MARGE_HAUT - mb) / LIVRE.h);
         // Le marque-page dépasse au-dessus du livre : sur un écran très large,
         // le livre perd juste ce qu'il faut pour qu'il reste visible.
-        const place = vh * (1 - mb) - 4 - basDuMenu();   // (v546) sous le bandeau du menu
+        const place = vh * (1 - mb) - 4;
         if (place - LIVRE.h * s < HAUT_DES_MARQUES * s) s = place / (LIVRE.h + HAUT_DES_MARQUES);
+        s = Math.min(s, (place - basDuMenu()) / LIVRE.h);   // (v546) le bandeau du menu tient dans la place du haut ; le livre, toujours dessous
         const gauche = (vw - LIVRE.w * s) / 2, haut = vh * (1 - mb) - LIVRE.h * s;
         // La table, fermée : elle couvre l'écran ; recadrée autour du livre, sans
         // jamais découvrir son bord (un écran extrême : le livre tient d'abord,

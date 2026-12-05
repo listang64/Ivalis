@@ -230,6 +230,7 @@ await section(async () => {
       autres: [...document.querySelectorAll(".marque-page")].filter(x => x !== m).map(x => parseFloat(getComputedStyle(x).left) / s),
       tissu: getComputedStyle(m).getPropertyValue("--tissu").trim(), silhouette: !!m.querySelector("svg.dessin-silhouette"), fond: getComputedStyle(m.querySelector(".marque-papier")).backgroundImage };
   });
+  if (!r) return;   // (v546 : plus de marque-pages en tissu ; l'onglet « Personnages » du bandeau, corrections_v546)
   verifier("il est là, en partie (pas éteint)", r && r.actif, JSON.stringify(r));
   verifier("le plus à droite de tous les marque-pages", r && r.autres.every(x => r.gauche > x), JSON.stringify(r && { g: r.gauche, autres: r.autres }));
   verifier("penché sur le côté droit", r && r.angle > 2 && r.angle < 15, r && r.angle.toFixed(1));
@@ -239,7 +240,7 @@ await section(async () => {
 titre("4. SES BULLES : MES PERSONNAGES, EN QUINCONCE, ET LE + DORÉ");
 await section(async () => {
   // (v515) Plus de bulles : le marque-page violet ouvre la double page « Les membres du clan » (corrections_v515).
-  await p1.evaluate(() => document.getElementById("grimoire-marque-heros").click());
+  await p1.evaluate(() => (document.getElementById("grimoire-marque-heros") || document.querySelector('.onglet-livre[data-onglet="personnages"]')).click());
   await p1.waitForTimeout(600);
   verifier("le marque-page violet n'ouvre plus de bulles (« Les membres du clan », corrections_v515)", !(await p1.evaluate(() => !!document.getElementById("bulles-mes-personnages"))));
 });

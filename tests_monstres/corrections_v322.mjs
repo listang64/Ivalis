@@ -202,7 +202,7 @@ const juger = (nom, o) => {
   verifier(`${nom} : les pages du récit restent à gauche et à droite où il faut`, o.parite);
 };
 const longue = (n, mot) => Array.from({ length: n }, (_, i) => `Le paragraphe ${i + 1} : ${mot}, et nous marchons longtemps sous un ciel de cuivre, les sandales pleines de poussière, sans croiser âme qui vive.`).join("\n");
-const allerRecit = async () => { await p.evaluate(() => document.getElementById("grimoire-marque-recit").click()); await attendreQue(() => p.evaluate(() => !window.GRIMOIRE.defileEnCours()), 8000); await pose(); await p.waitForTimeout(400); };
+const allerRecit = async () => { await p.evaluate(() => (document.getElementById("grimoire-marque-recit") || document.querySelector('.onglet-livre[data-onglet="recit"]')).click()); await attendreQue(() => p.evaluate(() => !window.GRIMOIRE.defileEnCours()), 8000); await pose(); await p.waitForTimeout(400); };
 
 // =========================================================================
 titre("1. LE RÉCIT À LA FIN DU LIVRE, SIX PAGES VIERGES APRÈS");

@@ -154,7 +154,7 @@ titre("2. LES MARQUE-PAGES ÉTEINTS : RANGÉS DANS LE LIVRE, ILS RESSORTENT EN P
 // =========================================================================
 const marques = () => p.evaluate(() => {
   const f = document.querySelector(".grimoire-fond-livre").getBoundingClientRect(), pages = f.top + 62 * f.width / 2000;
-  return ["grimoire-marque-page", "grimoire-marque-recit"].map(id => { const m = document.getElementById(id); return { id, inactif: m.classList.contains("inactif"), cache: m.getBoundingClientRect().top > pages }; });
+  return ["grimoire-marque-page", "grimoire-marque-recit"].filter(id => document.getElementById(id)).map(id =>   // (v546 : plus de marque-pages en tissu) { const m = document.getElementById(id); return { id, inactif: m.classList.contains("inactif"), cache: m.getBoundingClientRect().top > pages }; });
 });
 await section(async () => {
   const hors = await marques();
@@ -189,7 +189,7 @@ await section(async () => {
     window.GRIMOIRE_PAGEFLIP.on("changeState", (e) => { window.__etats.push(String(e.data)); window.__durees.push(window.GRIMOIRE_PAGEFLIP.getSettings().flippingTime); }); });
   const n0 = await p.evaluate(() => window.grimoireEtat().nbPages);
   const d = await p.evaluate(() => {
-    document.getElementById("grimoire-marque-recit").click();
+    (document.getElementById("grimoire-marque-recit") || document.querySelector('.onglet-livre[data-onglet="recit"]')).click();
     const l = document.getElementById("grimoire-livre"), f = [...l.querySelectorAll(".page-manuscrite")];
     return { n: f.length, ecrites: f.every(x => x.querySelectorAll("p").length >= 3 && x.textContent.trim().length > 300), differentes: new Set(f.map(x => x.textContent.slice(0, 80))).size === f.length,
              papier: f.every(x => x.classList.contains("page-papier") && x.classList.contains("page-grimoire")), dansLeLivre: f.every(x => l.contains(x)) };
@@ -206,12 +206,12 @@ await section(async () => {
   verifier("arrivé au récit : les vraies pages sont revenues, les feuillets repartis", r.page === (await P0()) + 2 && r.reste === 0 && r.n === n0, JSON.stringify({ page: r.page, reste: r.reste, n: r.n, n0 }));
   verifier("un seul bruit (les pages qui défilent), pas de clic", r.sons.join(",") === "pages-defilent" && r.clics === 0, r.sons.join(","));
   // En arrière : le marque-page de l'index.
-  await p.evaluate(() => document.getElementById("grimoire-marque-page").click());
+  await p.evaluate(() => (document.getElementById("grimoire-marque-page") || document.querySelector('.onglet-livre[data-onglet="carte"]')).click());
   await attendreQue(() => p.evaluate(() => !window.GRIMOIRE.defileEnCours()), 6000);
   await p.waitForTimeout(300);
   verifier("en arrière jusqu'à l'index, pareil", (await page()) === 3 && (await p.evaluate(() => document.querySelectorAll(".page-manuscrite").length)) === 0);
   if (CAPTURES) {
-    await p.evaluate(() => document.getElementById("grimoire-marque-recit").click());
+    await p.evaluate(() => (document.getElementById("grimoire-marque-recit") || document.querySelector('.onglet-livre[data-onglet="recit"]')).click());
     await p.waitForTimeout(260);
     await p.screenshot({ path: CAPTURES + "/v306_pages_defilent.png" });
     await attendreQue(() => p.evaluate(() => !window.GRIMOIRE.defileEnCours()), 6000);

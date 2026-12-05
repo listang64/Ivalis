@@ -328,11 +328,11 @@ await section(async () => {
 titre("5. LES MARQUE-PAGES, LES PAPIERS, LES IMAGES, LA LOUPE");
 // =========================================================================
 await section(async () => {
-  const m = await p.evaluate(() => ["grimoire-marque-menu", "grimoire-marque-page", "grimoire-marque-recit"].map(id => {
+  const m = await p.evaluate(() => ["grimoire-marque-menu", "grimoire-marque-page", "grimoire-marque-recit"].filter(id => document.getElementById(id)).map(id => {   // (v546 : plus de marque-pages en tissu)
     const pap = document.querySelector("#" + id + " .marque-papier"), cs = getComputedStyle(pap), av = getComputedStyle(pap, "::before"), tr = document.querySelector("#" + id + " .dessin-marque path");
     return { trame: (cs.backgroundImage.match(/repeating-linear-gradient/g) || []).length, fond: cs.backgroundImage.match(/rgb\(\d+, \d+, \d+\)/g).slice(-1)[0], couture: av.borderLeftStyle, fil: getComputedStyle(tr).stroke };
   }));
-  verifier("les trois marque-pages de gauche : une trame de tissu, des coutures, chacun sa couleur, le logo brodé", m.every(x => x.trame >= 2 && x.couture === "dashed" && x.fil !== "rgb(18, 11, 6)") && new Set(m.map(x => x.fond)).size === 3, JSON.stringify(m));
+  if (m.length) verifier("les trois marque-pages de gauche : une trame de tissu, des coutures, chacun sa couleur, le logo brodé", m.every(x => x.trame >= 2 && x.couture === "dashed" && x.fil !== "rgb(18, 11, 6)") && new Set(m.map(x => x.fond)).size === 3, JSON.stringify(m));
   const pa = await p.evaluate(() => { const cs = getComputedStyle(document.querySelector("#recit-avatar .papier-usure")); return { points: (cs.clipPath.match(/%/g) || []).length / 2, fibres: /feTurbulence/.test(cs.backgroundImage), coin: getComputedStyle(document.querySelector("#recit-avatar .papier-usure"), "::before").content }; });
   verifier("les papiers des avatars : un bord déchiré plus fin, des fibres, un coin relevé", pa.points > 50 && pa.fibres && pa.coin !== "none", JSON.stringify(pa));
   const css = lire("grimoire_recit.css"), cc = lire("grimoire_creation.css");

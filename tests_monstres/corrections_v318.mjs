@@ -302,14 +302,15 @@ await section(async () => {
   const r = await p.evaluate(() => {
     const para = document.querySelector(".page-recit .para-recit"), nom = document.querySelector(".page-recit .para-recit b, .page-recit .para-recit .nom-heros");
     const mp = document.getElementById("grimoire-marque-recit"), autre = document.getElementById("grimoire-marque-page");
+    if (!mp) return { police: para ? getComputedStyle(para).fontFamily : "", sansMarque: true };   // (v546 : plus de marque-pages en tissu)
     const plumeLivre = [...mp.querySelectorAll("svg path")].map(x => x.getAttribute("d")).join("|");
     const plumePapier = [...document.querySelectorAll("#recit-envoyer svg path")].map(x => x.getAttribute("d")).join("|");
     return { police: para ? getComputedStyle(para).fontFamily : "", nom: nom ? getComputedStyle(nom).fontFamily : "(pas de nom)", plumeLivre, plumePapier,
              largeur: [mp.offsetWidth, autre.offsetWidth], hauteur: [mp.offsetHeight, autre.offsetHeight] };
   });
   verifier("le récit s'écrit en Palatino", /^"?Palatino/.test(r.police), r.police);
-  verifier("le marque-page du récit porte exactement la plume du papier où l'on écrit", r.plumeLivre && r.plumeLivre === r.plumePapier, r.plumeLivre.slice(0, 60));
-  verifier("… et il est plus petit que les autres", r.largeur[0] < r.largeur[1] && r.hauteur[0] < r.hauteur[1], JSON.stringify(r));
+  if (!r.sansMarque) verifier("le marque-page du récit porte exactement la plume du papier où l'on écrit", r.plumeLivre && r.plumeLivre === r.plumePapier, r.plumeLivre.slice(0, 60));
+  if (!r.sansMarque) verifier("… et il est plus petit que les autres", r.largeur[0] < r.largeur[1] && r.hauteur[0] < r.hauteur[1], JSON.stringify(r));
   const mp = await centre("#grimoire-marque-recit");
   if (CAPTURES && mp) await p.screenshot({ path: CAPTURES + "/v318_marques.png", clip: { x: mp.x - 200, y: Math.max(0, mp.y - mp.h / 2 - 20), width: 300, height: mp.h + 40 } });
   await cap("v318_recit");

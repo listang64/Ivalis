@@ -389,6 +389,7 @@ await section(async () => {
   const r = await G(() => { const m = document.getElementById("grimoire-marque-mission"), p = document.getElementById("grimoire-marque-recit"); if (!m) return null;
     const a = m.getBoundingClientRect(), b = p.getBoundingClientRect(), cs = getComputedStyle(m);
     return { inactif: m.classList.contains("inactif"), tissu: cs.getPropertyValue("--tissu").trim(), rouleau: !!m.querySelector("svg.dessin-rouleau"), aDroite: a.left > b.right - 4 && a.left - b.right < 60, haut: Math.abs(a.top - b.top) < 40 }; });
+  if (!r) return;   // (v546 : plus de marque-pages en tissu ; l'onglet « Tâches » du bandeau, corrections_v546)
   verifier("en partie, il est là, actif, en tissu ambre, brodé d'un parchemin roulé", r && !r.inactif && r.tissu === "#7a4a12" && r.rouleau, JSON.stringify(r));
   verifier("…juste à droite du marque-page du récit", r && r.aDroite && r.haut, JSON.stringify(r));
   // (v449) « Réduis un peu la taille du logo dans le marque-page mission. »
@@ -402,7 +403,7 @@ await section(async () => {
 
 titre("2. SANS MISSION : « AUCUNE MISSION EN COURS »");
 await section(async () => {
-  await cliquer("#grimoire-marque-mission");
+  await cliquer('#grimoire-marque-mission, .onglet-livre[data-onglet="taches"]');
   verifier("le marque-page ouvre la double page « Mission en cours »", await attendreQue(surMission, 8000)); await pose();
   const g = await gauche(), d = await droite();
   verifier("« Aucune tâche en cours » ; les notes fermées", /Aucune tâche en cours/.test(g) && d && d.eteint, g.slice(0, 120));

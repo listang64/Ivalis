@@ -170,7 +170,7 @@ await section(async () => {
 
 titre("2. LE SON SOUS LE TITRE DE LA PREMIÈRE PAGE");
 await section(async () => {
-  await cliquer("#grimoire-marque-menu"); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(400);
+  await cliquer('#grimoire-marque-menu, .onglet-livre[data-onglet="sommaire"]'); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(400);
   const r = await p.evaluate(() => ({ dans: !!document.querySelector("#grimoire-page-1 .place-son #reglages-son"),
     curseurs: document.querySelectorAll("#grimoire-page-1 input[type=range]").length,
     plusDansLesParametres: !document.querySelector("#etape-mdp-parametres #reglages-son") }));
@@ -253,17 +253,17 @@ await section(async () => {
 titre("6. PAS DE PAGES DES PARAMÈTRES SANS LE MOT DE PASSE");
 await section(async () => {
   await cliquer("#grimoire-param-cles"); await p.waitForTimeout(300);
-  await cliquer("#grimoire-marque-menu"); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(400);
+  await cliquer('#grimoire-marque-menu, .onglet-livre[data-onglet="sommaire"]'); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(400);
   verifier("quitter la double page : le cadenas revient", (await vueParam()) === "verrou");
   verifier("la fenêtre est rangée", await p.evaluate(() => document.getElementById("etape-cles-api").parentNode.id === "conteneur-parametres"));
   verifier("en partie, le sommaire reprend sa place", (await etat()).chapitre === "index");
   await p.evaluate(() => window.GRIMOIRE_PAGEFLIP.flip(3, "top")); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(300);
   verifier("en tournant la page : le sommaire, pas les paramètres", (await etat()).chapitre === "index" && !(await p.evaluate(() => !!document.querySelector(".encart-parametres, #grimoire-mdp-param"))));
   // Rouverts : sous cadenas.
-  await cliquer("#grimoire-marque-menu"); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(300);
+  await cliquer('#grimoire-marque-menu, .onglet-livre[data-onglet="sommaire"]'); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(300);
   await cliquer("#grimoire-btn-parametres"); await p.waitForTimeout(500); await pose(); await p.waitForTimeout(400);
   verifier("rouverts : de nouveau sous cadenas", (await vueParam()) === "verrou" && await visible("#grimoire-mdp-param"));
-  await cliquer("#grimoire-marque-menu"); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(300);
+  await cliquer('#grimoire-marque-menu, .onglet-livre[data-onglet="sommaire"]'); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(300);
 });
 
 titre("7. LE PAPIER « QUITTER » SORT À DROITE DU LIVRE");
@@ -296,7 +296,7 @@ await section(async () => {
   verifier("Charger : la partie est quittée d'elle-même", await p.evaluate(() => window.__appels.includes("retour-menu")));
   verifier("…et la liste des parties s'ouvre", e.chapitre === "charger" && [3, 4].includes(e.page), JSON.stringify(e));
   verifier("sans la question du retour au menu", await p.evaluate(() => getComputedStyle(document.getElementById("modale-retour-menu")).display === "none"));
-  await cliquer("#grimoire-marque-menu"); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(300);
+  await cliquer('#grimoire-marque-menu, .onglet-livre[data-onglet="sommaire"]'); await p.waitForTimeout(400); await pose(); await p.waitForTimeout(300);
   await p.evaluate(() => { window.__appels.length = 0; });
   await cliquer("#grimoire-btn-nouvelle"); await p.waitForTimeout(500); await pose(); await p.waitForTimeout(300);
   verifier("Nouvelle partie : pareil", await p.evaluate(() => window.__appels.includes("retour-menu")) && (await etat()).chapitre === "nouvelle");

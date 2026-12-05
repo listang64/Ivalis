@@ -143,12 +143,12 @@ await section(async () => {
     const nav = document.getElementById("menu-navigation-bas"), rn = nav.getBoundingClientRect();
     const m = document.getElementById("grimoire-marque-page"), k = document.querySelector(".grimoire-fond-livre").getBoundingClientRect().width / 2000;
     return { texte: e.innerText.trim(), surligne: !!document.querySelector(".journal-entete .surligneur, .nom-surligne"), taille: parseFloat(getComputedStyle(e).fontSize) / u,
-             nav: nav.parentNode.id, haut: rn.top, droite: innerWidth - rn.right, largeurMarque: m.getBoundingClientRect().width, k, mw: parseFloat(getComputedStyle(m).width) / k };
+             nav: nav.parentNode.id, haut: rn.top, droite: innerWidth - rn.right, largeurMarque: m ? m.getBoundingClientRect().width : 0, k, mw: m ? parseFloat(getComputedStyle(m).width) / k : NaN };
   });
   verifier("« Journal d'un aventurier », sans surlignage", r.texte === "Journal d'un aventurier" && !r.surligne, r.texte);
   verifier("… un peu plus gros (6,6 % de la page au lieu de 5)", r.taille > 5 && r.taille < 8, r.taille.toFixed(2));   // (v313 : la taille suit l'écriture choisie)
   verifier("les petits boutons, en haut à droite (dans le livre)", r.nav === "ecran-grimoire" && r.haut < 30 && r.droite < 30, `haut ${r.haut.toFixed(0)}, droite ${r.droite.toFixed(0)}`);
-  verifier("le marque-page de l'index, plus petit (66 au lieu de 92, en unités du livre)", Math.abs(r.mw - 66) < 2, r.mw.toFixed(1));
+  if (!isNaN(r.mw)) verifier("le marque-page de l'index, plus petit (66 au lieu de 92, en unités du livre)", Math.abs(r.mw - 66) < 2, r.mw.toFixed(1));   // (v546 : plus de marque-pages en tissu)
   // La marge du haut : sur un écran de PC, le livre la laisse ; sur iPad, elle y était déjà.
   for (const [w, h] of [[1920, 1080], [1440, 900], [1194, 834]]) {
     await p.setViewportSize({ width: w, height: h });
@@ -212,13 +212,14 @@ const M = [
 await section(async () => {
   await relayer(M, true);
   const m = await p.evaluate(() => {
+    if (!document.getElementById("grimoire-marque-recit")) return null;   // (v546 : l'onglet « Récit » du bandeau, corrections_v546)
     const a = document.getElementById("grimoire-marque-page").getBoundingClientRect(), b = document.getElementById("grimoire-marque-recit");
     const rb = b.getBoundingClientRect();
     return { existe: !!b, actif: !b.classList.contains("inactif"), decale: rb.left - a.left, angleA: getComputedStyle(document.getElementById("grimoire-marque-page")).transform, angleB: getComputedStyle(b).transform,
              plume: !!b.querySelector("svg.dessin-marque path.feuille, svg.dessin-marque path.plein"), haut: rb.top };   // (v318 : la plume du papier d'écriture)
   });
-  verifier("un second marque-page, à la plume, un peu décalé du premier", m.existe && m.plume && m.decale > 20 && m.decale < 120, `${m.decale.toFixed(0)} px plus loin`);
-  verifier("… penché de l'autre côté, allumé en partie", angleDe(m.angleB) > 2 && angleDe(m.angleA) < -2 && m.actif, `${angleDe(m.angleB).toFixed(1)}°`);
+  if (m) verifier("un second marque-page, à la plume, un peu décalé du premier", m.existe && m.plume && m.decale > 20 && m.decale < 120, `${m.decale.toFixed(0)} px plus loin`);
+  if (m) verifier("… penché de l'autre côté, allumé en partie", angleDe(m.angleB) > 2 && angleDe(m.angleA) < -2 && m.actif, `${angleDe(m.angleB).toFixed(1)}°`);
   await cliquer("#grimoire-index-recit");
   await p.waitForTimeout(1000);
   const r = await p.evaluate(() => ({ page: window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), n: window.grimoireEtat().nbPages,
@@ -228,7 +229,7 @@ await section(async () => {
   await p.evaluate(() => window.GRIMOIRE_RECIT.allerAuRecit()); await p.waitForTimeout(1500);
   await p.evaluate(() => window.grimoireAllerIndex());
   await p.waitForTimeout(900);
-  const mp = await centre("#grimoire-marque-recit");
+  const mp = await centre("#grimoire-marque-recit") || await centre('.onglet-livre[data-onglet="recit"]');   // (v546)
   await p.mouse.click(mp.x, mp.y - mp.h * 0.3);
   await p.waitForTimeout(1000);
   verifier("le marque-page à la plume y va aussi", (await page()) === (await P0()) + 2, String(await page()));
@@ -472,7 +473,7 @@ await section(async () => {
   if (CAPTURES) await p.screenshot({ path: CAPTURES + "/v300_portrait.png" });
   const v = await p.evaluate(() => ({ sil: !!document.querySelector("#recit-portrait .silhouette"), nom: document.getElementById("recit-portrait-nom").textContent }));
   verifier("un PNJ sans portrait (les portraits sont en pause) : une silhouette à la plume", v.sil && v.nom === "Varos", JSON.stringify(v));
-  await p.mouse.click(600, 20);
+  await p.mouse.click(600, 110);   // (v546 : sous le bandeau du menu)
   await p.waitForTimeout(600);
   verifier("un toucher ailleurs : son papier rentre dans le livre", !(await p.evaluate(() => document.getElementById("recit-portrait").classList.contains("sortie"))));
 });
@@ -577,7 +578,7 @@ await section(async () => {
   // Retour au menu : le livre perd les pages du récit.
   await p.evaluate(() => window.confirmerRetourMenu());
   await p.waitForTimeout(1300);
-  const s = await p.evaluate(() => ({ etatPf: window.GRIMOIRE_PAGEFLIP.getState(), n: window.grimoireEtat().nbPages, actif: window.GRIMOIRE_RECIT.etat().actif, ecriture: !!document.getElementById("recit-ecriture"), plume: document.getElementById("grimoire-marque-recit").classList.contains("inactif") }));
+  const s = await p.evaluate(() => ({ etatPf: window.GRIMOIRE_PAGEFLIP.getState(), n: window.grimoireEtat().nbPages, actif: window.GRIMOIRE_RECIT.etat().actif, ecriture: !!document.getElementById("recit-ecriture"), plume: (document.getElementById("grimoire-marque-recit") || document.querySelector('.onglet-livre[data-onglet="recit"]')).matches(".inactif, :disabled") }));   // (v546 : l'onglet Récit)
   verifier("retour au menu : le livre perd le récit, le marque-page à la plume s'éteint", s.n === 12 && !s.actif && !s.ecriture && s.plume, JSON.stringify(s));
 });
 

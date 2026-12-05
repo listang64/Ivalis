@@ -153,7 +153,7 @@ await section(async () => {
   await p.waitForTimeout(500);
   const par = await p.evaluate(() => ({ chapitre: window.grimoireEtat().chapitre, cadenas: !!document.getElementById("grimoire-mdp-param") }));
   verifier("(v395) « Paramètres » ouvre leur chapitre du livre, sous cadenas (même hors partie)", par.chapitre === "parametres" && par.cadenas, JSON.stringify(par));
-  await p.evaluate(() => document.getElementById("grimoire-marque-menu").click());
+  await p.evaluate(() => (document.getElementById("grimoire-marque-menu") || document.querySelector('.onglet-livre[data-onglet="sommaire"]')).click());
   await p.waitForTimeout(1200);
   await cliquer("#grimoire-btn-quitter");
   await p.waitForTimeout(700);
@@ -175,13 +175,14 @@ await section(async () => {
   await p.mouse.move(l.x, l.y); await p.mouse.down(); await p.mouse.move(l.x + 300, l.y, { steps: 8 }); await p.mouse.up();
   await p.waitForTimeout(1200);
   verifier("le bord gauche de la première double page ne se prend plus", (await page()) === 1 && (await p.evaluate(() => window.grimoireEtat().ouvert)));
-  const m = await p.evaluate(() => { const m = document.getElementById("grimoire-marque-menu"), i = document.getElementById("grimoire-marque-page"), r = m.getBoundingClientRect();
+  const m = await p.evaluate(() => { if (!document.getElementById("grimoire-marque-menu")) return null;   // (v546 : l'onglet « Sommaire » du bandeau)
+    const m = document.getElementById("grimoire-marque-menu"), i = document.getElementById("grimoire-marque-page"), r = m.getBoundingClientRect();
     return { existe: !!m, gauche: r.left < i.getBoundingClientRect().left, traits: m.querySelectorAll("svg .trait-menu").length, actif: !m.classList.contains("inactif"), carte: !!document.getElementById("grimoire-marque-carte") }; });
-  verifier("un marque-page ≡ (trois traits), le plus à gauche ; plus de marque-page de la carte", m.existe && m.gauche && m.traits === 3 && m.actif && !m.carte, JSON.stringify(m));
+  if (m) verifier("un marque-page ≡ (trois traits), le plus à gauche ; plus de marque-page de la carte", m.existe && m.gauche && m.traits === 3 && m.actif && !m.carte, JSON.stringify(m));
   await cliquer("#grimoire-btn-compte");
   await attendreQue(async () => (await page()) === 3, 3000);
   await p.waitForTimeout(400);
-  const c = await centre("#grimoire-marque-menu");
+  const c = await centre("#grimoire-marque-menu") || await centre('.onglet-livre[data-onglet="sommaire"]');
   await p.mouse.click(c.x, c.y - c.h * 0.3);
   await attendreQue(async () => (await page()) === 1, 3000);
   verifier("le marque-page ≡ ramène à la page principale (le journal)", (await page()) === 1);
@@ -202,7 +203,7 @@ await p.waitForTimeout(2500); await pose();
 titre("3. LE SOMMAIRE : SON NOM, LE TITRE DE LA PARTIE, LES CHIFFRES ROMAINS, LE FOND, LA POLICE ; LES MARQUE-PAGES");
 // =========================================================================
 await section(async () => {
-  await p.evaluate(() => document.getElementById("grimoire-marque-page").click());
+  await p.evaluate(() => (document.getElementById("grimoire-marque-page") || document.querySelector('.onglet-livre[data-onglet="carte"]')).click());
   await attendreQue(async () => (await page()) === 3, 6000); await pose(); await p.waitForTimeout(500);
   const r = await p.evaluate(() => {
     const t = (sel) => [...document.querySelectorAll(sel)].map(e => e.innerText.trim());
@@ -219,9 +220,9 @@ await section(async () => {
   verifier("le fond du sommaire : (v397) la nouvelle image de Nico, à 30 %, étirée sur la double page (une moitié par page)",
            r.fonds.length === 2 && r.fonds.every(f => /bxp3xw\.png/.test(f.img) && f.op === "0.3" && f.taille === "200% 100%") && r.fonds[0].pos !== r.fonds[1].pos, JSON.stringify(r.fonds.map(f => [f.op, f.taille, f.pos])));
   verifier("une écriture manuscrite (v313 : celle choisie dans Paramètres, Shadows Into Light par défaut depuis v340)", /Shadows Into Light/.test(r.police) && /Shadows Into Light/.test(r.policeEntree), `${r.police}`);
-  verifier("le marque-page du sommaire : une étoile ; celui du récit : une plume redessinée", r.etoile && r.plume);
+  if (lire("grimoire.js").includes('id="grimoire-marque-page"')) verifier("le marque-page du sommaire : une étoile ; celui du récit : une plume redessinée", r.etoile && r.plume);   // (v546 : plus de marque-pages en tissu)
   if (CAPTURES) await p.screenshot({ path: CAPTURES + "/v312_sommaire.png" });
-  await p.evaluate(() => document.getElementById("grimoire-marque-menu").click());
+  await p.evaluate(() => (document.getElementById("grimoire-marque-menu") || document.querySelector('.onglet-livre[data-onglet="sommaire"]')).click());
   await attendreQue(async () => (await page()) === 1, 6000); await pose(); await p.waitForTimeout(300);
   verifier("en partie, le dernier bouton : « Quitter la partie »", await p.evaluate(() => document.querySelector("#grimoire-btn-quitter span").textContent === "Quitter la partie"));
 });
