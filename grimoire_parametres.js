@@ -51,6 +51,9 @@
           texte: "Les effets, les peuples, les créatures et ce qu'elles laissent.",
           entrees: [
               ["effets", "Effets de combat", () => window.ouvrirGestionEffets && window.ouvrirGestionEffets()],
+              // (v541) Nico : « dans les paramètres, un bouton pour accéder au grimoire » : les
+              // techniques toutes faites, pour les joueurs et les créatures (grimoire_techniques.js).
+              ["grimoire", "Grimoire des techniques", () => window.GRIMOIRE_TECHNIQUES && window.GRIMOIRE_TECHNIQUES.ouvrir({ mode: "atelier" })],
               ["races", "Races de l'univers", () => window.ouvrirGestionRaces && window.ouvrirGestionRaces()],
               ["monstres", "Monstres", () => window.ouvrirGestionMonstres && window.ouvrirGestionMonstres()],
               ["apparitions", "Apparitions", () => window.ouvrirTableRencontres && window.ouvrirTableRencontres()],

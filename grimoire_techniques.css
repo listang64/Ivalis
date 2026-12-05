@@ -1,0 +1,69 @@
+/* =========================================================================
+   IVALIS — LE GRIMOIRE DES TECHNIQUES (v541, grimoire_techniques.js)
+   Le parchemin des fenêtres de la Forge (forge-grimoire-entete, style.css).
+   Ouvert des Paramètres : sous la Forge (qui s'ouvre par-dessus pour créer) ;
+   ouvert de la Forge : au-dessus d'elle.
+   ========================================================================= */
+#modale-grimoire-techniques.grimoire-techniques {
+  width: 760px; max-width: 94vw; max-height: 88vh; max-height: calc(var(--app-h, 100vh) * 0.88);
+  padding: 0; text-align: left; overflow: hidden; flex-direction: column;
+  background: #e8d5a5; border: 3px solid #1a1a1a; border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0,0,0,0.9), inset 0 0 0 2px rgba(168,132,31,0.55);
+  z-index: 205;
+}
+#modale-grimoire-techniques.depuis-forge { z-index: 235; }
+
+.gt-onglets { display: flex; gap: 6px; padding: 10px 18px 0; border-bottom: 2px solid rgba(92,58,33,0.35); }
+.gt-onglet {
+  font-family: inherit; font-size: 15px; font-weight: bold; letter-spacing: 1px; color: #6b5236; cursor: pointer;
+  padding: 8px 16px; border: 2px solid rgba(92,58,33,0.35); border-bottom: none; border-radius: 10px 10px 0 0;
+  background: rgba(246,234,208,0.5); margin-bottom: -2px;
+}
+.gt-onglet.actif { background: #f6ead0; color: #2c1e16; border-color: #a8841f; }
+
+.gt-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 18px 18px; }
+#modale-grimoire-techniques .gt-intro { margin: 0 0 10px; font-size: 15px; line-height: 1.4; color: #5c3a21; }
+.gt-nouvelle { margin: 0 0 12px; padding: 7px 16px; font-size: 15px; background: linear-gradient(180deg, #24804a 0%, #145a31 100%); border-color: #0f4021; color: #fff; }
+
+.gt-filtres { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin-bottom: 8px;
+  background: rgba(246,234,208,0.7); border: 1px solid rgba(168,132,31,0.6); border-radius: 10px; }
+.gt-filtres-groupe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gt-filtres-titre { min-width: 72px; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: #6b5236; }
+.gt-filtre {
+  font-family: inherit; font-size: 13px; color: #4a2e1b; cursor: pointer; padding: 4px 10px; border-radius: 999px;
+  background: #f6ead0; border: 1px solid rgba(92,58,33,0.45);
+}
+.gt-filtre.actif { background: #5c3a21; color: #f3dfa6; border-color: #2c1e16; }
+.gt-lien { font-family: inherit; font-size: 13px; color: #5c3a21; background: none; border: none; text-decoration: underline; cursor: pointer; padding: 4px 6px; align-self: flex-start; }
+.gt-lien.gt-rouge { color: #9b2c2c; }
+.gt-total { margin: 4px 0 8px; font-size: 13px; font-style: italic; color: #6b5236; }
+
+.gt-section { margin-top: 14px; }
+.gt-section h4 { margin: 0 0 8px; font-size: 18px; letter-spacing: 1px; color: #2c1e16; border-bottom: 2px solid rgba(92,58,33,0.35); padding-bottom: 3px; }
+.gt-sous-section { margin: 8px 0 0 10px; }
+.gt-sous-section h5 { margin: 0 0 6px; font-size: 15px; color: #5c3a21; }
+.gt-compte { font-size: 12px; font-weight: normal; color: #8a7358; }
+
+.gt-technique {
+  margin-bottom: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid #a8841f;
+  background: linear-gradient(180deg, #f6ead0 0%, #efdfb8 100%); box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+}
+.gt-technique-entete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gt-technique-nom { font-size: 16px; font-weight: bold; color: #2c1e16; }
+.gt-element { font-size: 15px; }
+.gt-couts { margin-left: auto; display: flex; gap: 10px; font-size: 13px; font-weight: bold; color: #a14a06; }
+.gt-effets { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: #4a2e1b; }
+.gt-effets li { margin: 1px 0; }
+.gt-effets li.gt-sous-effet { list-style: circle; color: #6b5236; }
+.gt-gestes { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 8px; }
+.gt-gestes .btn-parametres { margin: 0; padding: 5px 14px; font-size: 14px; }
+.gt-gestes .gt-choisir { background: linear-gradient(180deg, #24804a 0%, #145a31 100%); border-color: #0f4021; color: #fff; }
+.gt-gestes .gt-effacer { background: #9b2c2c; border-color: #5c1414; color: #fff; }
+.gt-alerte { font-size: 13px; font-weight: bold; color: #9b2c2c; }
+#modale-grimoire-techniques .gt-vide { margin: 18px 0; font-size: 15px; font-style: italic; color: #6b5236; text-align: center; }
+
+@media (max-width: 620px) {
+  .gt-corps { padding: 10px 12px 14px; }
+  .gt-filtres-titre { min-width: 0; width: 100%; }
+  .gt-couts { margin-left: 0; width: 100%; }
+}

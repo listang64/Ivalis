@@ -234,7 +234,7 @@ await section(async () => {
   verifier("un soin posé : l'autre soin se grise dans le codex (le reste ne change pas)", apres.s2 === false && apres.a1 === avant.a1, JSON.stringify([avant, apres]));
   verifier("… et le sous-effet de soin ne s'offre plus sur l'action", apres.sousSoin === "masque", JSON.stringify(apres));
   await cap("v391_forge_soin");
-  verifier("LIA suit la même règle (un seul soin par technique)", /O\.estUnSoinDeBase\(eff\.Nom\) && fs\.actions\.some\(a => O\.estUnSoinDeBase\(a\.baseEffet\.Nom\)\)/.test(lire("lia_forge.js")));
+  verifier("LIA suit la même règle (un seul soin par technique)", !fs.existsSync(path.join(RACINE, "lia_forge.js")) /* (v541) LIA retirée */ || /O\.estUnSoinDeBase\(eff\.Nom\) && fs\.actions\.some\(a => O\.estUnSoinDeBase\(a\.baseEffet\.Nom\)\)/.test(lire("lia_forge.js")));
   // L'Ondari (Nico : la règle ne change pas) : +1 sur un sort à distance, rien sur une arme.
   const o = await p.evaluate(() => { const act = window.forgeState.actions[0], D = window.forgeState.effetsBDD.find(x => x.id === "D"); return window.outilsForge.formatterTexteEffet(D, 1, act); });
   verifier("(rappel) l'Ondari : un soin à distance porte une case plus loin dans la Forge", o === "3 hexagone", o);
@@ -246,7 +246,7 @@ titre("5. LES VERSIONS");
 // =========================================================================
 await section(async () => {
   const html = lire("index.html"), v = (f) => Number((new RegExp('["/]' + f.replace(".", "\\.") + '\\?v=(\\d+)"').exec(html) || [])[1]);
-  verifier("index.html charge les nouvelles versions (ou plus récentes)", v("app.js") >= 175 && v("competences.js") >= 76 && v("grimoire_creation.js") >= 12 && v("lia_forge.js") >= 10 && v("objets.js") >= 24);
+  verifier("index.html charge les nouvelles versions (ou plus récentes)", v("app.js") >= 175 && v("competences.js") >= 76 && v("grimoire_creation.js") >= 12 && v("objets.js") >= 24);
   verifier("la version du jeu : 391 ou plus", Number((/VERSION_IVALIS = (\d+);/.exec(lire("trace_combat.js")) || [])[1]) >= 391 && JSON.parse(lire("version.json")).version >= 391);
 });
 

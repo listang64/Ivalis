@@ -97,7 +97,7 @@ console.log("\n1. LA DISTORSION MENTALE : BRUTE, NI ESQUIVE NI PARADE");
     verifier("le Bouclier anti-magie ne la renvoie pas", !(ra.etapes || []).some(x => x.texte === "🔮 Renvoyé !")
              && ((ra.etapes || []).find(x => x.type === "degats") || {}).cible === "M1");
     // L'extraction la marque ; l'état du charisme a disparu de partout.
-    const me = lire('moteur_effets.js'), co = lire('competences.js'), li = lire('lia_forge.js'), mc = lire('monstres_competences.js'), ap = lire('app.js');
+    const me = lire('moteur_effets.js'), co = lire('competences.js'), li = fs.existsSync('/home/user/Ivalis/lia_forge.js') ? lire('lia_forge.js') : ''   /* (v541) LIA retirée */, mc = lire('monstres_competences.js'), ap = lire('app.js');
     verifier("l'extraction marque la Distorsion : distorsion + brut", /estDistorsionNom\(effBase\.Nom\) && !isHeal \? \{ distorsion: true, brut: true \}/.test(me));
     verifier("l'extraction n'offre plus d'état du charisme (lienAct = l'élément seul)", /const lienAct = elementAct;/.test(me) && !/etatMentalAct/.test(me));
     verifier("la Forge ne demande plus d'état à la pose de la Distorsion", !/ouvrirChoixEtatMental/.test(co) && !/etatMentalDeLAction/.test(co));

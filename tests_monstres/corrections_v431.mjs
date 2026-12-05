@@ -226,9 +226,9 @@ console.log("\n3 bis. (v468) CONTRE ET ABSORPTION NE SE METTENT PLUS EN ZONE");
   verifier("(v468) une action Contre ou Absorption : la Zone est grisée (incompatible)", r.zoneSurContre === "incompatible" && r.zoneSurAbsorption === "incompatible" && r.zoneSurSoinAbsorbant === "incompatible", JSON.stringify(r));
   verifier("(v468) …et une action déjà en Zone ne prend ni Contre ni Absorption", r.absorptionSurSoinEnZone === "incompatible" && r.contreSurSoinEnZone === "incompatible", JSON.stringify(r));
   verifier("(v468) …le reste ne change pas (un soin en Zone, un soin avec Absorption)", r.zoneSurSoin === "ok" && r.absorptionSurSoin === "ok", JSON.stringify(r));
-  const lia = fs.readFileSync(path.join(RACINE, "lia_forge.js"), "utf-8"), mc = fs.readFileSync(path.join(RACINE, "monstres_competences.js"), "utf-8");
+  const lia = fs.existsSync(path.join(RACINE, "lia_forge.js")) ? fs.readFileSync(path.join(RACINE, "lia_forge.js"), "utf-8") : null /* (v541) LIA retirée */, mc = fs.readFileSync(path.join(RACINE, "monstres_competences.js"), "utf-8");
   verifier("(v468) LIA le sait (sa consigne, et elle passe par la même règle) ; la forge des ennemis aussi",
-           /Sur une action qui porte Contre ou Absorption : pas de Zone/.test(lia) && /O\.etatSousEffet\(mod, act/.test(lia) && /nom\.trim\(\) === "zone" && \(estCA/.test(mc));
+           (!lia || (/Sur une action qui porte Contre ou Absorption : pas de Zone/.test(lia) && /O\.etatSousEffet\(mod, act/.test(lia))) && /nom\.trim\(\) === "zone" && \(estCA/.test(mc));
 }
 
 console.log("\n3 ter. (v474) LES 5 % DE L'ÉLÉMENT D'UNE ATTAQUE MAGIQUE : UNE AUGMENTATION MAX");

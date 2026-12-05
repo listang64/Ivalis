@@ -256,11 +256,14 @@ console.log("\n5. LES CRÉATURES, LIA");
            /attaque:\s+\["attaque", "distorsion"/.test(mc) && /estDistorsionMonstre\(nom\) \|\| legere/.test(mc));
   const ia = fs.readFileSync('/home/user/Ivalis/monstres_ia.js', 'utf-8');
   verifier("l'IA des créatures compte ses dégâts sous le nouveau nom", /nomBase\.includes\("distorsion"\)/.test(ia));
+  // (v541) LIA est retirée (le Grimoire des techniques la remplace) : ses vérifications aussi.
+  if (fs.existsSync('/home/user/Ivalis/lia_forge.js')) {
   const lia = fs.readFileSync('/home/user/Ivalis/lia_forge.js', 'utf-8');
   verifier("LIA : « Distorsion mentale » dans ses attaques ; v260 : plus d'état dans le schéma",
            /"Attaque Magique", "Distorsion mentale"/.test(lia) && !/etat_mental/.test(lia));
   verifier("LIA ne pose plus d'état ; elle sait la Distorsion brute, sans esquive ni parade",
            !/etatMentalPourLIA/.test(lia) && /ni élément ni état lié : ce sont des dégâts bruts mentaux/.test(lia));
+  }
 }
 
 verifier("aucune erreur de page", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));

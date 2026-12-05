@@ -1735,6 +1735,8 @@ window.GRIMOIRE_FICHES = { typesDeCompetence, aquarelleBanniere, corpsDeCarte,  
     htmlChoixHeros, signatureChoixHeros, herosPrincipalDe, definirHerosPrincipal,
     jouer: choisirHerosActif,   // (v490) jouer un personnage du camp sans en faire son héros principal (expedition.js)
     herosAffiche: () => heros,
+    // (v541) La Forge du Grimoire des techniques s'ouvre en fenêtre : celle du livre se range d'abord.
+    rangerLaForge: () => { if (forgeDansLeLivre) fermerForge(false); },
     pages: () => ({ ...pagesFiche }),
     majPlus: () => majPlus(true),
     // pour les bancs : les dessins ; (v319) pour la création : le lavis, le cadre, la pose des pages

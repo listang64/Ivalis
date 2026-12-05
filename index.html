@@ -18,7 +18,7 @@
        favicon.ico qui n'existe pas et salit la console d'un 404 à chaque ouverture. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1512'/%3E%3Cpath d='M16 5l9 4v7c0 6-4 9.5-9 11-5-1.5-9-5-9-11V9z' fill='none' stroke='%23c2a878' stroke-width='2'/%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=Cinzel:wght@400;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=166">
+  <link rel="stylesheet" href="style.css?v=167">
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
   <link rel="stylesheet" href="grimoire.css?v=37">
@@ -41,6 +41,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&family=Homemade+Apple&family=Indie+Flower&family=Kalam:wght@400;700&family=Satisfy&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="discussion_privee.css?v=8">
   <link rel="stylesheet" href="grimoire_parametres.css?v=4">
+  <link rel="stylesheet" href="grimoire_techniques.css?v=1">
   <link rel="stylesheet" href="vocal.css?v=11">
   <link rel="stylesheet" href="son_postit.css?v=7">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
@@ -2245,7 +2246,7 @@
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
 <script src="grimoire.js?v=54"></script>
-<script src="grimoire_parametres.js?v=10"></script>
+<script src="grimoire_parametres.js?v=11"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=4"></script>
 <!-- LA CARTE DES IMPORTS : LE MÊME NUMÉRO DE VERSION POUR TOUT LE MONDE.
@@ -2319,7 +2320,7 @@
 <script type="module" src="grimoire_carte.js?v=6"></script>
 <script src="grimoire_regions.js?v=19"></script>
 <script src="loupe_cartes.js?v=10"></script>
-<script type="module" src="grimoire_fiches.js?v=36"></script>
+<script type="module" src="grimoire_fiches.js?v=37"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->
 <script type="module" src="grimoire_membres.js?v=4"></script>
@@ -2399,14 +2400,14 @@
 <script src="blessures.js?v=5"></script>
 <script type="module" src="creation_personnage.js?v=31"></script>
 <script type="module" src="classes.js?v=52"></script>
-<script type="module" src="competences.js?v=91"></script>
+<script type="module" src="competences.js?v=92"></script>
 <script type="module" src="talents_ui.js?v=2"></script>
 <script type="module" src="blessures_ui.js?v=9"></script>
 <!-- Les zones procédurales : le givre (v243), le brasier (v244), le poison et la foudre (v245), au Studio puis en jeu (v246) ; les gravats (v247) et les chausse-trappes (v248), au Studio puis en jeu (v249) ; la lumière du soin (v250), au Studio. -->
 <script src="zones_procedurales.js?v=7"></script>
 <script type="module" src="studio_animation.js?v=13"></script>
-<!-- LIA, l'aide à la création de la Forge -->
-<script type="module" src="lia_forge.js?v=11"></script>
+<!-- (v541) Le Grimoire des techniques : Paramètres et Forge -->
+<script type="module" src="grimoire_techniques.js?v=1"></script>
 <!-- L'illustration des compétences (prompt IA + image IA, en file) -->
 <script type="module" src="illustration_competence.js?v=10"></script>
 <!-- Le plateau porte désormais son ?v= comme les autres : sans lui, un iPad
@@ -2852,10 +2853,10 @@
                 <div class="forge-medaillon-valeur">⏱ <span id="forge-initiative-val">100</span></div>
                 <div class="forge-medaillon-libelle">Initiative</div>
             </div>
-            <!-- LIA, l'aide à la création (lia_forge.js) -->
-            <button id="btn-aide-forge" class="forge-btn-aide" title="Raconte ta technique, LIA la forge" onclick="jouerSonClic(); window.ouvrirAideForge()">
-                <span class="forge-btn-aide-icone">🔨</span>
-                <span class="forge-btn-aide-texte">Aide à la création</span>
+            <!-- (v541) Le Grimoire des techniques (grimoire_techniques.js), à la place de LIA -->
+            <button id="btn-grimoire-forge" class="forge-btn-aide" title="Choisir une technique du Grimoire" onclick="jouerSonClic(); window.ouvrirGrimoireForge()">
+                <span class="forge-btn-aide-icone">📖</span>
+                <span class="forge-btn-aide-texte">Grimoire</span>
             </button>
         </div>
         <div class="forge-bandeau-droite">
@@ -2891,46 +2892,6 @@
     <div class="forge-pied">
         <button id="btn-valider-forge" class="btn-parametres forge-valider" onclick="jouerSonClic(); window.sauvegarderCompetence()">✔️ Forger cette compétence</button>
     </div>
-  </div>
-
-  <!-- ======================================================= -->
-  <!-- 1 bis. LIA : L'AIDE À LA CRÉATION (lia_forge.js)        -->
-  <!-- ======================================================= -->
-  <div id="modale-aide-forge" class="modale-parchemin-jeu aide-forge" style="display: none; z-index: 240;">
-      <div class="forge-grimoire-entete">
-          <h3>🔨 Aide à la création</h3>
-      </div>
-      <div class="aide-forge-corps">
-          <p class="aide-forge-intro">Raconte ta technique comme en jeu. LIA choisira ses effets et remplira la Forge ; tu pourras tout retoucher avant de valider.</p>
-          <label class="forge-libelle" for="aide-forge-recit">Le récit</label>
-          <textarea id="aide-forge-recit" class="aide-forge-recit" rows="6" maxlength="1500"
-                    placeholder="Le geste, l'élément, ce que la technique fait à l'ennemi… Ex. : « Je plante ma lame dans le sol, une onde de givre jaillit et fige les ennemis autour de moi. »"></textarea>
-          <div class="aide-forge-jauge">
-              <div class="aide-forge-jauge-titre">⚡ Coût en Fatigue / puissance</div>
-              <input type="range" id="aide-forge-puissance" class="aide-forge-curseur" min="0" max="3" step="1" value="0" oninput="window.majJaugeAideForge(this)">
-              <div class="aide-forge-crans"><span class="actif">Auto</span><span>Faible</span><span>Modéré</span><span>Forte</span></div>
-          </div>
-          <div class="aide-forge-jauge">
-              <div class="aide-forge-jauge-titre">⏱ Rapidité</div>
-              <input type="range" id="aide-forge-rapidite" class="aide-forge-curseur" min="0" max="3" step="1" value="0" oninput="window.majJaugeAideForge(this)">
-              <div class="aide-forge-crans"><span class="actif">Auto</span><span>Faible</span><span>Modéré</span><span>Forte</span></div>
-          </div>
-          <div id="aide-forge-statut" class="aide-forge-statut"></div>
-      </div>
-      <div class="aide-forge-pied">
-          <button id="aide-forge-annuler" class="btn-parametres" onclick="jouerSonClic(); window.fermerAideForge()">Annuler</button>
-          <button id="aide-forge-creer" class="btn-parametres aide-forge-creer" onclick="jouerSonClic(); window.creerAvecLIA()">🔨 Créer</button>
-      </div>
-  </div>
-
-  <!-- La Forge a déjà des effets : LIA les remplacerait -->
-  <div id="modale-aide-forge-confirmer" class="modale-parchemin-jeu aide-forge-confirmer" style="display: none; z-index: 250;">
-      <h3>Remplacer la Forge ?</h3>
-      <p>La Forge contient déjà des effets. LIA va les remplacer par sa création.</p>
-      <div class="aide-forge-pied">
-          <button class="btn-parametres" onclick="jouerSonClic(); window.confirmerRemplacementLIA(false)">Garder</button>
-          <button id="aide-forge-remplacer" class="btn-parametres aide-forge-creer" onclick="jouerSonClic(); window.confirmerRemplacementLIA(true)">Remplacer</button>
-      </div>
   </div>
 
   <!-- ======================================================= -->

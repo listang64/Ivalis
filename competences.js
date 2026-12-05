@@ -1669,6 +1669,19 @@ function purgeDisconnectedZoneHexes(hexes, hasDistance) {
     return connected;
 }
 
+// Les effets du grimoire que la Forge propose (`garder(id)` : ceux-là seulement).
+function effetsDeLaForge(garder) {
+    return Object.keys(window.EFFETS_BDD_CACHE || {}).filter(garder).map(id => {
+        const data = window.EFFETS_BDD_CACHE[id];
+        return {
+            id: id,
+            ...data,
+            Type_Mecanique: normalizeForgeType(data.Type_Mecanique, "Action/Global"),
+            Type_Mecanique_2: data.Type_Mecanique_2 ? normalizeForgeType(data.Type_Mecanique_2) : "Aucun"
+        };
+    });
+}
+
 // =========================================================================
 
 window.ouvrirCreationCompetence = async function() {
@@ -1707,9 +1720,8 @@ window.ouvrirCreationCompetence = async function() {
         window.forgeState.actions = [];
         window.forgeState.isCapReached = false;
         window.forgeState.armePrincipale = null;
-        // Le récit RP d'une technique forgée avec LIA (lia_forge.js) : il part
-        // avec la compétence, pour en dessiner l'image plus tard.
-        window.forgeState.recitRP = "";
+        // (v541) La Forge d'un héros, pas celle du Grimoire des techniques.
+        window.forgeState.modeGrimoire = null;
         // Une Forge neuve : le bouton dit ce qu'il fera, pas ce qu'il faisait.
         const btnValiderForge = document.getElementById("btn-valider-forge");
         if (btnValiderForge) btnValiderForge.innerText = LIBELLE_VALIDER_FORGE;
@@ -1737,18 +1749,8 @@ window.ouvrirCreationCompetence = async function() {
         window.forgeState.caracs = snapCaracs.exists() ? snapCaracs.data() : {};
 
         // Un effet de classe (Ténèbres) n'apparaît qu'au héros qui y a droit.
-        window.forgeState.effetsBDD = Object.keys(window.EFFETS_BDD_CACHE || {})
-            .filter(id => typeof window.effetAccessible !== "function"
-                || window.effetAccessible(id, window.EFFETS_BDD_CACHE[id], window.forgeState.statsPerso))
-            .map(id => {
-            const data = window.EFFETS_BDD_CACHE[id];
-            return {
-                id: id,
-                ...data,
-                Type_Mecanique: normalizeForgeType(data.Type_Mecanique, "Action/Global"),
-                Type_Mecanique_2: data.Type_Mecanique_2 ? normalizeForgeType(data.Type_Mecanique_2) : "Aucun"
-            };
-        });
+        window.forgeState.effetsBDD = effetsDeLaForge(id => typeof window.effetAccessible !== "function"
+                || window.effetAccessible(id, window.EFFETS_BDD_CACHE[id], window.forgeState.statsPerso));
 
         document.getElementById("overlay-jeu-modale").style.display = "block";
         document.getElementById("modale-creation-competence").style.display = "block";
@@ -1792,6 +1794,8 @@ const BOUTONS_TYPE_ARME = {
 // bloquer tout net la création d'une technique de corps à corps ou de tir —
 // même principe que window.peutEquiper (objets.js).
 function typesArmesEquipeesPourForge() {
+    // (v541) Le Grimoire des techniques n'a pas de héros : toutes les armes.
+    if (window.forgeState.modeGrimoire) return null;
     const brut = window.forgeState.statsPerso;
     if (!brut || typeof window.persoDocVersFront !== "function" || typeof window.armesEnMain !== "function") {
         return null;
@@ -2394,9 +2398,9 @@ window.basculerMenuSousEffets = function(bouton) {
     });
 })();
 
-function getActiveTags() {
+function getActiveTags(actions = window.forgeState.actions) {
     let tags = new Set();
-    window.forgeState.actions.forEach(a => {
+    actions.forEach(a => {
         if (a.baseEffet.Modificateur && a.baseEffet.Modificateur !== "AUCUN") tags.add(a.baseEffet.Modificateur.toUpperCase());
         Object.keys(a.mods).forEach(modId => {
             const eff = window.forgeState.effetsBDD.find(e => e.id === modId);
@@ -2952,12 +2956,14 @@ window.fatigueDeSurpuissance = function(carte, perso) {
     return Math.max(fatigue, Math.floor(fatigue * plein / cout));
 };
 
-window.rafraichirForge = function() {
-    // La carte se redessine : la liste ouverte d'un menu d'avant n'a plus de sens.
-    if (typeof window.fermerMenusSousEffets === "function") window.fermerMenusSousEffets();
+// (v541) LE BILAN CHIFFRÉ D'UNE CARTE (coût, fatigue, cap, initiative), sans
+// rien dessiner : la Forge le lit à chaque retouche, et le Grimoire des
+// techniques (grimoire_techniques.js) le lit pour chaque technique, avec le
+// héros ouvert dans la Forge, pour cacher celles qui dépassent son cap.
+function bilanDesActions(actions) {
     let totalPC = 0;
     let initBonusNet = 0;
-    const activeTags = getActiveTags();
+    const activeTags = getActiveTags(actions);
 
     // Récupération dynamique de la BDD pour Durée+
     const effetDureePlus = window.forgeState.effetsBDD.find(e => e.Nom === "Durée +");
@@ -2967,7 +2973,7 @@ window.rafraichirForge = function() {
     // La puissance de la carte : son coût sans la ristourne de l'étalement.
     let totalPCPlein = 0;
     let pourcentPersistance = 0;
-    window.forgeState.actions.forEach(act => {
+    actions.forEach(act => {
         const c = coutDUneAction(act, window.forgeState.effetsBDD, window.forgeState && window.forgeState.statsPerso, coutDureePlus);
         totalPC += c.cout;
         totalPCPlein += c.plein;
@@ -2998,15 +3004,22 @@ window.rafraichirForge = function() {
     const fatigueConsommee = Math.floor(totalPC * 5);
     const initiative = Math.max(0, 100 - fatigueConsommee) + initBonusNet;
 
-    const capDepasse = fatigueConsommee >= capFatigue;
-    const capErreur = fatigueConsommee > capFatigue;
-    window.forgeState.isCapReached = capDepasse;
-    // Le bilan chiffré de la carte, pour qui doit le relire sans passer par
-    // l'affichage : LIA rabote ses crans jusqu'à tenir sous le cap.
     // LA PUISSANCE DE LA CARTE (v241) : sa fatigue sans la ristourne de
     // l'étalement. C'est elle qui donne la surpuissance (fatigueDeSurpuissance).
     // v267 : la surpuissance se juge sur la fatigue payée, après l'étalement.
     const fatigueSurpuissance = window.SURPUISSANCE_APRES_ETALEMENT ? fatigueConsommee : Math.max(fatigueConsommee, Math.floor(totalPCPlein * 5));
+    return { totalPC, activeTags, coutDureePlus, maxDureeStacks, fatigueConsommee, capFatigue, initiative, fatigueSurpuissance,
+             capDepasse: fatigueConsommee >= capFatigue, capErreur: fatigueConsommee > capFatigue };
+}
+
+window.rafraichirForge = function() {
+    // La carte se redessine : la liste ouverte d'un menu d'avant n'a plus de sens.
+    if (typeof window.fermerMenusSousEffets === "function") window.fermerMenusSousEffets();
+    const { totalPC, activeTags, coutDureePlus, maxDureeStacks, fatigueConsommee, capFatigue, initiative, fatigueSurpuissance,
+            capDepasse, capErreur } = bilanDesActions(window.forgeState.actions);
+    window.forgeState.isCapReached = capDepasse;
+    // Le bilan chiffré de la carte, pour qui doit le relire sans passer par
+    // l'affichage.
     window.forgeState.bilan = { totalPC, fatigue: fatigueConsommee, cap: capFatigue, initiative, fatigueSurpuissance };
 
     const armeContainer = document.getElementById("forge-weapon-tag-container");
@@ -3258,18 +3271,105 @@ window.rafraichirForge = function() {
     btnValider.disabled = capErreur || fatigueConsommee === 0 || nomSaisi === "" || !window.forgeState.armePrincipale || sansElement;
 };
 
-// LES OUTILS DE LA FORGE, pour LIA (lia_forge.js) : elle pose ses effets avec
-// exactement les mêmes règles que le joueur, jamais avec une copie.
+// LES OUTILS DE LA FORGE, pour ceux qui la lisent sans la dessiner (le livre,
+// grimoire_fiches.js) : exactement les mêmes règles, jamais une copie.
 window.outilsForge = {
     getMaxStacks, etatSousEffet, estIncompatibleAvecArme, estUneAttaqueDeBase, estUnSoinDeBase,
     typesArmesEquipeesPourForge, purgerIncompatibilitesArme, getActiveTags, actionHasDistance,
     parseFrenchFloat, nettoyerNomEffet, formatterTexteEffet, normalizeForgeType, estDistorsion
 };
 
+// =========================================================================
+//  (v541) LE GRIMOIRE DES TECHNIQUES ET LA FORGE (grimoire_techniques.js)
+// =========================================================================
+//  Nico : « Grimoire va être une fenêtre où le développeur va créer plein de
+//  techniques, que les joueurs pourront utiliser pour leurs personnages s'ils
+//  n'ont pas envie de les créer eux-mêmes » ; « dans la forge, remplace la
+//  génération de techniques par IA par Grimoire : ça ouvre le grimoire pour
+//  choisir une compétence. Les compétences que le personnage ne peut pas
+//  équiper à cause des caps des caracs ne sont pas affichées. »
+//
+//  Une technique du Grimoire est une carte de la Forge (Composants.actions) :
+//  choisie, elle remplit la Forge, recalculée pour CE héros (sa race, ses
+//  caracs), et le joueur la forge comme les siennes.
+
+// Le développeur forge sans héros : chaque carac à 16, le haut de la table du
+// cap (TABLE_CAP_FATIGUE), et aucun atout de peuple.
+const CARACS_GRIMOIRE = { force: 16, dex: 16, con: 16, int: 16, sag: 16, cha: 16 };
+
+// Les actions de la Forge d'une technique enregistrée, avec les effets que la
+// Forge ouverte propose ; null s'il en manque un (retiré, ou réservé à une
+// classe que ce héros n'a pas).
+function actionsDeLaTechnique(tech) {
+    const bdd = (window.forgeState && window.forgeState.effetsBDD) || [];
+    const brutes = (tech && tech.Composants && Array.isArray(tech.Composants.actions)) ? tech.Composants.actions : [];
+    if (!brutes.length) return null;
+    const actions = [];
+    for (const a of brutes) {
+        const baseEffet = bdd.find(e => e.id === a.baseEffetId);
+        const mods = { ...(a.mods || {}) };
+        if (!baseEffet || Object.keys(mods).some(id => !bdd.some(e => e.id === id))) return null;
+        actions.push({
+            idInst: a.idInst || ("ACT_" + Math.random().toString(36).substring(2, 9)),
+            baseEffet, count: a.count || 1, mods,
+            zoneHexes: (a.zoneHexes || []).map(h => ({ ...h })),
+            baseDuree: a.baseDuree || 0, modsDuree: { ...(a.modsDuree || {}) },
+            ...(a.element ? { element: a.element } : {})
+        });
+    }
+    return actions;
+}
+
+// Ce que coûterait cette technique au héros de la Forge ouverte :
+// { ok, raison ("effet" | "cap"), fatigue, cap, initiative }.
+window.techniquePourLaForge = function(tech) {
+    const actions = actionsDeLaTechnique(tech);
+    if (!actions) return { ok: false, raison: "effet" };
+    const b = bilanDesActions(actions);
+    return { ok: !b.capErreur, raison: b.capErreur ? "cap" : "", fatigue: b.fatigueConsommee, cap: b.capFatigue, initiative: b.initiative };
+};
+
+// Remplit la Forge ouverte avec cette technique (son nom, son arme, ses
+// effets) : le joueur peut encore tout retoucher avant de la forger.
+window.chargerTechniqueDansLaForge = function(tech) {
+    const actions = actionsDeLaTechnique(tech);
+    if (!actions) return false;
+    window.forgeState.actions = actions;
+    window.forgeState.armePrincipale = tech.Arme || null;
+    const nom = document.getElementById("forge-nom");
+    if (nom) nom.value = tech.Nom || "";
+    window.rafraichirForge();
+    return true;
+};
+
+// La Forge du développeur, ouverte depuis le Grimoire : sans héros, pour
+// l'onglet donné ("joueurs" ou "creatures") ; `technique` : celle qu'on retouche.
+window.ouvrirForgeGrimoire = async function({ onglet = "joueurs", technique = null } = {}) {
+    // Une Forge restée ouverte dans le livre : ses champs retournent à leur fenêtre.
+    if (window.GRIMOIRE_FICHES && typeof window.GRIMOIRE_FICHES.rangerLaForge === "function") window.GRIMOIRE_FICHES.rangerLaForge();
+    if (!window.EFFETS_BDD_CACHE || Object.keys(window.EFFETS_BDD_CACHE).length === 0) {
+        if (typeof window.chargerCacheEffetsBDD === "function") await window.chargerCacheEffetsBDD();
+    }
+    const fs = window.forgeState;
+    Object.assign(fs, {
+        idPersonnage: null, statsPerso: {}, caracs: { ...CARACS_GRIMOIRE }, actions: [], isCapReached: false, armePrincipale: null,
+        modeGrimoire: { onglet, id: technique ? technique.id : null, dateCreation: technique ? technique.Date_Creation : null },
+        // Tous les effets, ceux des classes compris : le Grimoire les montre au héros qui y a droit.
+        effetsBDD: effetsDeLaForge(id => !(typeof window.effetRetire === "function" && window.effetRetire(id, window.EFFETS_BDD_CACHE[id])))
+    });
+    document.getElementById("forge-nom").value = "";
+    const btn = document.getElementById("btn-valider-forge");
+    if (btn) btn.innerText = LIBELLE_GRIMOIRE_FORGE;
+    document.getElementById("overlay-jeu-modale").style.display = "block";
+    document.getElementById("modale-creation-competence").style.display = "block";
+    if (!(technique && window.chargerTechniqueDansLaForge(technique))) window.rafraichirForge();
+};
+
 // Le libellé du bouton de la Forge, au repos. Il restait sur « Forge en
 // cours... » après une forge réussie : à la réouverture, le bouton parlait
 // encore de la technique d'avant.
 const LIBELLE_VALIDER_FORGE = "✔️ Forger cette compétence";
+const LIBELLE_GRIMOIRE_FORGE = "📖 Inscrire au Grimoire";
 
 // LA TECHNIQUE EN COURS, telle qu'elle serait forgée (v316) : l'aperçu de
 // l'encart dans la Forge du livre la lit à chaque retouche. Rien n'est écrit.
@@ -3332,8 +3432,28 @@ window.sauvegarderCompetence = async function() {
         Composants: composantsSerialises,
         Date_Creation: new Date().toISOString()
     };
-    // Forgée avec LIA : le récit du joueur reste avec la technique.
-    if (window.forgeState.recitRP) dataCompetence.Recit_RP = window.forgeState.recitRP;
+
+    // (v541) LE GRIMOIRE DES TECHNIQUES : la technique s'inscrit au Grimoire
+    // (Grimoire_Techniques), dans son onglet, au lieu d'aller à un héros.
+    const grimoire = window.forgeState.modeGrimoire;
+    if (grimoire) {
+        try {
+            const idTech = grimoire.id || ("TECH_" + Math.random().toString(36).substring(2, 9));
+            const data = { ...dataCompetence, Onglet: grimoire.onglet === "creatures" ? "creatures" : "joueurs" };
+            if (grimoire.id) { data.Date_Creation = grimoire.dateCreation || data.Date_Creation; data.Date_Modification = new Date().toISOString(); }
+            await setDoc(doc(db, "Grimoire_Techniques", idTech), data);
+            window.forgeState.modeGrimoire = null;
+            window.fermerForgeCompetence();
+            btn.innerText = LIBELLE_VALIDER_FORGE;
+            if (window.GRIMOIRE_TECHNIQUES) window.GRIMOIRE_TECHNIQUES.inscrite({ id: idTech, ...data });
+        } catch (e) {
+            console.error("Grimoire des techniques : l'inscription", e);
+            alert("Échec de l'inscription au Grimoire.");
+            btn.innerText = LIBELLE_GRIMOIRE_FORGE;
+            btn.disabled = false;
+        }
+        return;
+    }
 
     try {
         const idPerso = window.forgeState.idPersonnage;
@@ -3349,15 +3469,6 @@ window.sauvegarderCompetence = async function() {
 
         window.fermerForgeCompetence();
         btn.innerText = LIBELLE_VALIDER_FORGE;
-        // La technique est forgée : son récit est parti avec elle, l'aide à la
-        // création repart d'une page blanche (jauges sur Auto).
-        window.forgeState.recitRP = "";
-        const recit = document.getElementById("aide-forge-recit");
-        if (recit) recit.value = "";
-        ["aide-forge-puissance", "aide-forge-rapidite"].forEach(id => {
-            const jauge = document.getElementById(id);
-            if (jauge) { jauge.value = 0; if (typeof window.majJaugeAideForge === "function") window.majJaugeAideForge(jauge); }
-        });
 
         if (typeof window.chargerOngletCompetences === "function") {
             window.chargerOngletCompetences(idPerso, window.competencesMaxCombattant(window.forgeState.statsPerso));

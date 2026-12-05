@@ -298,9 +298,9 @@ await section(async () => {
   verifier("le générateur de monstres non plus", !r.palette.includes("Illusion") && r.palette.includes("Soin"), JSON.stringify(r.palette));
   verifier("le talent « Dégâts illusoires » est parti, son point est rendu", r.talent === null && r.points === 1, String(r.points));
   verifier("« Maître illusionniste » (Confusion, Peur, Immobilisation) reste", r.maitre === true);
-  const moteur = lire("moteur_effets.js"), forge = lire("lia_forge.js"), app = lire("app.js");
+  const moteur = lire("moteur_effets.js"), forge = fs.existsSync(path.join(RACINE, "lia_forge.js")) ? lire("lia_forge.js") : null /* (v541) LIA retirée */, app = lire("app.js");
   verifier("une ancienne carte qui la porte se joue sans poser de leurre", !/isIllusion = true/.test(moteur) && /if \(nomLower\.includes\("illusion"\)\) return;/.test(moteur));
-  verifier("LIA ne parle plus d'Illusion ; la Charisme non plus", !/Illusion/.test(forge.split("7. Sur une action Poussée")[1].split("\n")[0]) && !/"Immobilisation", "Illusion"/.test(app));
+  verifier("LIA ne parle plus d'Illusion ; la Charisme non plus", (!forge || !/Illusion/.test(forge.split("7. Sur une action Poussée")[1].split("\n")[0])) && !/"Immobilisation", "Illusion"/.test(app));
 });
 
 // =========================================================================
@@ -358,7 +358,7 @@ titre("7. LES VERSIONS");
   const html = lire("index.html"), version = JSON.parse(lire("version.json")).version;
   verifier("version 339 ou plus (trace_combat.js, version.json)", Number((/VERSION_IVALIS = (\d+);/.exec(lire("trace_combat.js")) || [])[1]) >= 339 && version >= 339, String(version));
   const attendus = { "style.css": 130, "grimoire.js": 23, "grimoire_creation.js": 7, "grimoire_creation.css": 6, "grimoire_regions.js": 9, "grimoire_regions.css": 4,
-                     "descriptifs_regions.js": 2, "app.js": 145, "moteur_effets.js": 102, "talents.js": 6, "lia_forge.js": 8, "classes.js": 29, "villages_regionaux.js": 9 };
+                     "descriptifs_regions.js": 2, "app.js": 145, "moteur_effets.js": 102, "talents.js": 6, "classes.js": 29, "villages_regionaux.js": 9 };
   // (au moins cette version : les suivantes les font encore monter)
   const faux = Object.entries(attendus).filter(([f, n]) => !(Number((new RegExp(f.replace(/\./g, "\\.") + "\\?v=(\\d+)\"").exec(html) || [])[1]) >= n));
   verifier("chaque fichier touché a changé de version", faux.length === 0, JSON.stringify(faux));

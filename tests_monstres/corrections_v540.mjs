@@ -160,7 +160,7 @@ await section(async () => {
     const gp = fs.readFileSync(path.join(RACINE, 'grimoire_parametres.js'), 'utf-8');
     verifier("Paramètres : import à la demande de export_firestore.js", /import\("\.\/export_firestore\.js\?v=\d+"\)/.test(gp));
     const v = (f) => (html.match(new RegExp(f.replace('.', '\\.') + '\\?v=(\\d+)')) || [])[1];
-    verifier("index.html : grimoire_parametres.js v10, grimoire_parametres.css v4", v('grimoire_parametres.js') === '10' && v('grimoire_parametres.css') === '4',
+    verifier("index.html : grimoire_parametres.js v10, grimoire_parametres.css v4 (ou plus récentes)", Number(v('grimoire_parametres.js')) >= 10 && Number(v('grimoire_parametres.css')) >= 4,
         `${v('grimoire_parametres.js')} / ${v('grimoire_parametres.css')}`);
     verifier("l'outil Windows écrit toujours sur le disque par la même construction", /construireExport/.test(fs.readFileSync(path.join(OUTIL, 'lib/export.mjs'), 'utf-8')));
 });
