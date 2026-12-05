@@ -14,8 +14,9 @@
 //  interface, musique : les réglages d'index.html, #reglages-son, app.js). Un
 //  toucher ailleurs le fait remonter, et le bouton rond redescend.
 // =========================================================================
-const HAUT_PARLEUR = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 15.5 L13 15.5 L21 8.5 L21 31.5 L13 24.5 L7 24.5 Z"/>
-  <path d="M25.5 15 C27.8 17.6 27.8 22.4 25.5 25 M29 11.5 C33.4 16.2 33.4 23.8 29 28.5"/></svg>`;
+//  (v546) Nico : « dans le bandeau, à la place de la roue crantée, un symbole haut-parleur pour ouvrir les réglages
+//  du son et du chat ; vire les boutons dorés du son et du camp des coins ». Le bouton rond est parti : c'est le
+//  haut-parleur du bandeau du menu (grimoire.js, #menu-livre-son) qui ouvre ce bandeau, et il descend sous le menu.
 // Les icônes du cadre des volumes : un haut-parleur, un écran, une note.
 const ICONES = {
     general: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.3h3.6l4.7-4v13.4l-4.7-4H3.5z"/><path d="M15 9.2c1.5 1.6 1.5 4.1 0 5.6M17.6 6.8c2.8 2.9 2.8 7.5 0 10.4"/></svg>`,
@@ -24,19 +25,12 @@ const ICONES = {
 };
 const LIBELLES = { general: "Volume général", interface: "Interface", musique: "Musique" };
 
-let el = null, bouton = null;
+let el = null;
 function construire() {
     const ecran = document.getElementById("ecran-grimoire");
     // Le livre se construit d'abord (grimoire.js réécrit son écran : ce qui y serait déjà posé disparaîtrait).
     if (!ecran || !document.getElementById("grimoire-scene")) return null;
-    if (el && ecran.contains(el) && bouton && ecran.contains(bouton)) return el;
-    bouton = document.createElement("button");
-    bouton.type = "button";
-    bouton.className = "bouton-son-rond";
-    bouton.id = "bouton-son-rond";
-    bouton.setAttribute("aria-label", "Le son");
-    bouton.title = "Le son";
-    bouton.innerHTML = HAUT_PARLEUR;
+    if (el && ecran.contains(el)) return el;
     el = document.createElement("div");
     el.className = "bandeau-son";
     el.id = "bandeau-son";
@@ -44,8 +38,6 @@ function construire() {
     el.innerHTML = `<div class="bandeau-son-vocal" id="bandeau-vocal"></div>
         <div class="bandeau-son-reglages" id="bandeau-reglages"></div>`;
     ecran.appendChild(el);
-    ecran.appendChild(bouton);
-    bouton.addEventListener("click", (ev) => { ev.stopPropagation(); basculer(true); });
     habillerReglages();
     // Le vocal, s'il était déjà là (une partie ouverte avant ce module), rejoint le bandeau.
     if (window.GRIMOIRE_VOCAL && typeof window.GRIMOIRE_VOCAL.poser === "function") window.GRIMOIRE_VOCAL.poser();
@@ -87,13 +79,13 @@ export function basculer(oui) {
     if (ouvrir) remplirTout();
     e.classList.toggle("ouvert", ouvrir);
     e.setAttribute("aria-hidden", ouvrir ? "false" : "true");
-    bouton.classList.toggle("parti", ouvrir);
-    bouton.setAttribute("aria-expanded", String(ouvrir));
+    const hp = document.getElementById("menu-livre-son");   // (v546) le haut-parleur du bandeau du menu
+    if (hp) { hp.classList.toggle("actif", ouvrir); hp.setAttribute("aria-expanded", String(ouvrir)); }
 }
-// Un toucher hors du bandeau le fait remonter (et le bouton rond redescend).
+// Un toucher hors du bandeau le fait remonter (le haut-parleur du menu, lui, le range ou le rouvre).
 document.addEventListener("pointerdown", (ev) => {
     if (!ouvert() || !ev.target || !ev.target.closest) return;
-    if (ev.target.closest("#bandeau-son, #bouton-son-rond")) return;
+    if (ev.target.closest("#bandeau-son, #menu-livre-son")) return;
     basculer(false);
 }, true);
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && ouvert()) basculer(false); });

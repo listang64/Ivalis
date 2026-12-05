@@ -263,54 +263,9 @@
             `<div class="contenu-page page-index droite"><p class="note-index" id="grimoire-note-index" aria-live="polite"></p></div>`
         ];
     }
-    // Le dessin du marque-page, à la plume : une feuille au coin corné,
-    // couverte de lignes manuscrites — l'index du livre.
-    // (v515) Nico : « le marque-page du sommaire : remplace l'étoile par une icône de globe, qui mène à la carte du
-    // monde ». Un globe à la plume : son cercle, l'équateur, deux méridiens, deux parallèles.
-    function dessinMarque() {
-        return `<svg class="dessin-marque dessin-globe" viewBox="0 0 60 80" aria-hidden="true">
-                  <circle class="feuille" cx="30" cy="36" r="20"/>
-                  <path class="ligne" d="M 10.5 36 L 49.5 36 M 13 26 Q 30 22 47 26 M 13 46 Q 30 50 47 46"/>
-                  <path class="ligne" d="M 30 16 L 30 56 M 30 16 C 18 24 18 48 30 56 M 30 16 C 42 24 42 48 30 56"/></svg>`;
-    }
-    // LE MARQUE-PAGE DU MENU (v312) : Nico, « en haut à gauche, le plus à gauche du
-    // livre, avec le dessin de trois traits horizontaux, qui fera revenir à la page
-    // principale ». Trois traits d'encre, un peu tremblés.
-    function dessinMenu() {
-        const r = hasard("marque-menu");
-        const j = (a) => ((r() - 0.5) * 2 * a).toFixed(2);
-        const trait = (y) => `<path class="trait-menu" d="M ${12 + +j(0.8)} ${y + +j(0.6)} C ${22} ${y + +j(1.2)} ${36} ${y + +j(1.2)} ${48 + +j(0.8)} ${y + +j(0.6)}"/>`;
-        return `<svg class="dessin-marque dessin-menu" viewBox="0 0 60 80" aria-hidden="true">${trait(24)}${trait(36)}${trait(48)}</svg>`;
-    }
-    // Le dessin du marque-page du récit (v300 ; refait en v312 : Nico, « refais le
-    // dessin de la plume ») : une plume d'oie penchée, son rachis courbe, ses
-    // barbes fines de part et d'autre, une encoche, et le bec taillé.
-    // v318 — Nico : « pour le marque-page du récit, fais le dessin de plume
-    // exactement comme celui du papier où les joueurs écrivent » : le même dessin
-    // (SVG_PLUME, grimoire_recit.js), au même trait.
-    function dessinPlume() {
-        return `<svg class="dessin-marque dessin-plume" viewBox="0 0 40 40" aria-hidden="true">`
-            + `<path class="plein" d="M34 3 C24 8 15 18 11 31 C18 24 28 16 34 3 Z"/><path d="M34 3 C26 14 18 24 7 37"/></svg>`;
-    }
-    // LE MARQUE-PAGE DE LA MISSION (v444). Nico : « un nouveau marque-page de couleur en tissu à
-    // côté des autres, avec le symbole d'un parchemin plié en rouleau ». Le rouleau couché, ses
-    // deux bouts enroulés, trois lignes d'écriture, un ruban qui le noue.
-    function dessinRouleau() {
-        return `<svg class="dessin-marque dessin-rouleau" viewBox="0 0 60 80" aria-hidden="true">
-                  <path class="feuille" d="M 14 22 C 22 19 38 19 46 22 L 46 50 C 38 47 22 47 14 50 Z"/>
-                  <path class="coin" d="M 14 22 C 9 22 9 30 14 30 C 17 30 17 25 14 25 M 14 50 C 9 50 9 58 14 58 L 46 58 C 51 58 51 50 46 50"/>
-                  <path class="coin" d="M 46 22 C 51 22 51 30 46 30"/>
-                  <path class="ligne" d="M 19 30 L 41 30 M 19 36 L 39 36 M 19 42 L 35 42"/>
-                  <path class="ligne" d="M 28 49 L 26 62 M 32 49 L 35 62"/></svg>`;
-    }
     // Le dessin du marque-page de la marche (v310) : des pas de sandales qui
     // montent, à l'encre, le long d'un chemin en pointillé.
-    // (v511) LE MARQUE-PAGE DE MES PERSONNAGES : une silhouette (la tête, les épaules), brodée comme les autres.
-    function dessinSilhouette() {
-        return `<svg class="dessin-marque dessin-silhouette" viewBox="0 0 60 80" aria-hidden="true">
-                  <path class="feuille" d="M 30 20 C 37 20 40 25 40 30 C 40 36 36 41 30 41 C 24 41 20 36 20 30 C 20 25 23 20 30 20 Z"/>
-                  <path class="feuille" d="M 13 62 C 13 52 20 45 30 45 C 40 45 47 52 47 62 C 41 64 19 64 13 62 Z"/></svg>`;
-    }
+    // (v546 : les marque-pages en tissu — globe, menu, plume, rouleau, silhouette — cèdent la place au bandeau du menu.)
     function dessinPas() {
         // Un pied (sa semelle et ses orteils), dessiné à l'origine puis posé, agrandi.
         const pied = (cx, cy, sens, angle) => `<g transform="translate(${cx} ${cy}) rotate(${angle}) scale(${sens * 1.75} 1.75)">`
@@ -422,7 +377,7 @@
         let s = Math.min(vw * (1 - 2 * MARGE_COTE) / LIVRE.w, vh * (1 - MARGE_HAUT - mb) / LIVRE.h);
         // Le marque-page dépasse au-dessus du livre : sur un écran très large,
         // le livre perd juste ce qu'il faut pour qu'il reste visible.
-        const place = vh * (1 - mb) - 4;
+        const place = vh * (1 - mb) - 4 - basDuMenu();   // (v546) sous le bandeau du menu
         if (place - LIVRE.h * s < HAUT_DES_MARQUES * s) s = place / (LIVRE.h + HAUT_DES_MARQUES);
         const gauche = (vw - LIVRE.w * s) / 2, haut = vh * (1 - mb) - LIVRE.h * s;
         // La table, fermée : elle couvre l'écran ; recadrée autour du livre, sans
@@ -479,6 +434,70 @@
     // ---------------------------------------------------------------------
     //  LA CONSTRUCTION
     // ---------------------------------------------------------------------
+    // LE BANDEAU DU MENU (v546). Nico : « un bandeau menu en haut de l'écran qui s'adapte à toutes les tailles d'écran,
+    // comme l'image ; les onglets : Sommaire / Carte / Récit / Camp / Tâches / Personnages / Glossaire (le glossaire
+    // n'est pour l'instant rattaché à rien) ; vire les marque-pages en tissu ; à la place de la roue crantée, un
+    // haut-parleur pour ouvrir les réglages du son et du chat ; vire les boutons dorés du camp et du son des coins ».
+    // Chaque onglet reprend le geste du marque-page (ou du bouton) qu'il remplace (agir).
+    const ONGLETS_MENU = [
+        ["sommaire", "Sommaire", "marque-menu"],        // la page principale (l'ancien marque-page ≡)
+        ["carte", "Carte", "marque-page"],              // la carte du monde (l'ancien marque-page au globe)
+        ["recit", "Récit", "marque-recit"],             // le récit ; une 2e fois, ses chapitres (l'ancienne plume)
+        ["camp", "Camp", "camp-livre"],                 // la page du camp (l'ancien bouton doré)
+        ["taches", "Tâches", "marque-mission"],         // la tâche en cours (l'ancien rouleau)
+        ["personnages", "Personnages", "marque-heros"], // les membres du clan (l'ancien ruban violet)
+        ["glossaire", "Glossaire", "glossaire"]         // rattaché à rien pour l'instant
+    ];
+    const HAUT_PARLEUR_MENU = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 15.5 L13 15.5 L21 8.5 L21 31.5 L13 24.5 L7 24.5 Z"/>
+        <path d="M25.5 15 C27.8 17.6 27.8 22.4 25.5 25 M29 11.5 C33.4 16.2 33.4 23.8 29 28.5"/></svg>`;
+    function htmlMenuLivre() {
+        return `<nav class="menu-livre" id="menu-livre" aria-label="Le menu du livre">
+            <div class="menu-livre-onglets">${ONGLETS_MENU.map(([cle, nom, action]) =>
+                `<button type="button" class="onglet-livre" data-onglet="${cle}" data-action="${action}">${nom}</button>`).join("")}</div>
+            <button type="button" class="menu-livre-son" id="menu-livre-son" data-action="son-livre" aria-label="Le son et le vocal"
+                    title="Le son et le vocal" aria-expanded="false">${HAUT_PARLEUR_MENU}</button></nav>`;
+    }
+    // Les onglets qui ne servent qu'en partie s'éteignent dehors ; le camp, seulement quand le clan en a un.
+    function majMenuLivre() {
+        const menu = document.getElementById("menu-livre");
+        if (!menu) return;
+        const avecCamp = enPartie && !!(window.CAMP && window.CAMP.lire && window.CAMP.lire());
+        menu.querySelectorAll(".onglet-livre").forEach(b => {
+            const cle = b.dataset.onglet;
+            const eteint = cle === "camp" ? !avecCamp : (cle !== "sommaire" && cle !== "glossaire" && !enPartie);
+            b.disabled = eteint;
+            b.classList.toggle("eteint", eteint);
+        });
+        majOngletActif();
+    }
+    // L'onglet de la double page ouverte, éclairé (comme « Grimoire » sur l'image de Nico).
+    function majOngletActif() {
+        const menu = document.getElementById("menu-livre");
+        if (!menu) return;
+        let actif = "";
+        if (pageFlip && ouvert) {
+            const i = pageFlip.getCurrentPageIndex(), g = i % 2 === 1 ? i : i - 1;
+            const ici = [listeActuelle[g], listeActuelle[g + 1]];
+            const dans = (l) => ici.some(el => el && l.includes(el));
+            if (dans([pages[1], pages[2]])) actif = "sommaire";
+            else if (dans(pagesCarte) || dans(pagesRegions)) actif = "carte";
+            else if (dans(pagesMission)) actif = "taches";
+            else if (dans(pagesMembres) || dans(pagesFiches) || dans(pagesLiens)) actif = "personnages";
+            else if (dans(pagesGestion)) actif = "camp";
+            else if (dans(suite)) actif = "recit";
+        }
+        menu.querySelectorAll(".onglet-livre").forEach(b => {
+            b.classList.toggle("actif", b.dataset.onglet === actif);
+            if (b.dataset.onglet === actif) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+        });
+    }
+    // La hauteur du bandeau (sa marge haute comprise) : le livre se pose dessous.
+    function basDuMenu() {
+        const menu = document.getElementById("menu-livre");
+        if (!menu || !ecran || ecran.style.display === "none") return 0;
+        return Math.max(0, menu.getBoundingClientRect().bottom);
+    }
+
     function construire() {
         if (initialise) return true;
         ecran = document.getElementById("ecran-grimoire");
@@ -495,27 +514,9 @@
               <span class="etincelles-quitter" aria-hidden="true">${"<i></i>".repeat(14)}</span>
               <button type="button" class="choix-quitter" id="grimoire-quitter-partie" data-action="quitter-partie" tabindex="-1"><span>Quitter la partie</span></button>
               <button type="button" class="choix-quitter" id="grimoire-quitter-jeu" data-action="quitter-jeu" tabindex="-1"><span>Quitter le jeu</span></button></div>
-            <button type="button" class="marque-page inactif" id="grimoire-marque-page" data-action="marque-page"
-                    aria-label="Aller à la carte du monde" aria-disabled="true" title="La carte du monde (en partie)">
-              <span class="marque-papier">${dessinMarque()}</span></button>
-            <button type="button" class="marque-page marque-plume inactif" id="grimoire-marque-recit" data-action="marque-recit"
-                    aria-label="Aller au récit" aria-disabled="true" title="Le récit (en partie)">
-              <span class="marque-papier">${dessinPlume()}</span></button>
-            <!-- v444 : la mission en cours (un parchemin roulé), à côté des autres. -->
-            <button type="button" class="marque-page marque-mission inactif" id="grimoire-marque-mission" data-action="marque-mission"
-                    aria-label="La tâche en cours" aria-disabled="true" title="La tâche en cours">
-              <span class="marque-papier">${dessinRouleau()}</span></button>
-            <!-- v312 : plus de marque-page de la carte (Nico) ; le menu (≡), le plus à gauche. -->
-            <button type="button" class="marque-page marque-menu" id="grimoire-marque-menu" data-action="marque-menu"
-                    aria-label="Revenir à la page principale" title="La page principale">
-              <span class="marque-papier">${dessinMenu()}</span></button>
             <button type="button" class="marque-page marque-marche inactif" id="grimoire-marque-marche" data-action="marque-marche"
                     aria-label="Voyager" aria-disabled="true" title="Voyager">
               <span class="marque-papier">${dessinPas()}</span></button>
-            <!-- (v511) Mes personnages : un ruban violet tout au bout droit du livre ; (v515) il ouvre « Les membres du clan » (grimoire_membres.js). -->
-            <button type="button" class="marque-page marque-heros inactif" id="grimoire-marque-heros" data-action="marque-heros"
-                    aria-label="Les membres du clan" aria-disabled="true" title="Les membres du clan">
-              <span class="marque-papier">${dessinSilhouette()}</span></button>
             <div class="grimoire-livre" id="grimoire-livre">
               <div class="page-grimoire page-couverture" data-density="hard" id="grimoire-page-0">
                 <img src="${IMAGES.couverture}" alt="Les Chroniques d'Ivalis" draggable="false"></div>
@@ -528,9 +529,7 @@
             <div class="grimoire-attrape" id="grimoire-attrape" role="button" aria-label="Ouvrir le grimoire"></div>
           </div>
           <p class="grimoire-invite" id="grimoire-invite">Touchez le grimoire pour l'ouvrir</p>
-          <!-- (v515) Le camp, en haut à droite (en partie, quand le clan a un camp). -->
-          <button type="button" class="bouton-camp-livre sans-camp" id="grimoire-bouton-camp" data-action="camp-livre" aria-label="Le camp" title="Le camp">
-            <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 33 L20 7 L36 33 Z"/><path d="M20 7 L20 33 M15 33 L20 22 L25 33"/><path d="M2 33 L38 33"/></svg></button>`;
+          ${htmlMenuLivre()}`;
         scene = document.getElementById("grimoire-scene");
         livre = document.getElementById("grimoire-livre");
         attrape = document.getElementById("grimoire-attrape");
@@ -674,6 +673,7 @@
             if (window.GRIMOIRE_PARAMETRES) window.GRIMOIRE_PARAMETRES.surEtat(etat);
         });
         pageFlip.on("flip", () => bruitPage("page-tourne"));
+        pageFlip.on("flip", () => majOngletActif());   // (v546) l'onglet de la double page ouverte
         brancherPrise();
         window.GRIMOIRE_PAGEFLIP = pageFlip;
     }
@@ -981,19 +981,13 @@
     // Les marque-pages ne servent qu'en partie (Nico : « désactivé tant que pas
     // rentré dans une partie »). Le livre levé cache l'ancienne interface.
     function majMarquePage() {
-        ["grimoire-marque-page", "grimoire-marque-recit", "grimoire-marque-mission", "grimoire-marque-heros"].forEach(idm => {
-            const m = document.getElementById(idm);
-            if (!m) return;
-            m.classList.toggle("inactif", !enPartie);
-            m.setAttribute("aria-disabled", enPartie ? "false" : "true");
-        });
+        // (v546) les marque-pages en tissu sont devenus les onglets du bandeau (majMenuLivre).
         const jeu = document.getElementById("ecran-jeu");
         if (jeu) jeu.classList.toggle("livre-leve", enPartie);
         majBoutonCamp();
     }
     function majBoutonCamp() {
-        const b = document.getElementById("grimoire-bouton-camp");
-        if (b) b.classList.toggle("sans-camp", !(enPartie && window.CAMP && window.CAMP.lire && window.CAMP.lire()));
+        majMenuLivre();   // (v546) l'onglet du camp, à la place du bouton doré
         // le nom de la partie, au-dessus des entrées de la première page, dès qu'il est connu
         const n = document.getElementById("grimoire-nom-partie");
         if (enPartie && n && !n.textContent && nomDeLaPartie()) majAccueil();
@@ -1209,8 +1203,11 @@
         // (v511) Le marque-page violet ; (v515) Nico : « plus de bulles : la double page Les membres du clan ».
         if (action === "marque-heros") { if (window.GRIMOIRE_MEMBRES) window.GRIMOIRE_MEMBRES.ouvrir(); return; }
         if (action === "membres") { if (window.GRIMOIRE_MEMBRES) window.GRIMOIRE_MEMBRES.agir(cible); return; }
-        // (v515) Le bouton du camp, en haut à droite : la page du camp.
+        // (v515) Le bouton du camp, en haut à droite : la page du camp. (v546 : l'onglet Camp du bandeau.)
         if (action === "camp-livre") { son(); if (window.CAMP_SCENE) window.CAMP_SCENE.ouvrir(); return; }
+        // (v546) Le glossaire n'est rattaché à rien pour l'instant ; le haut-parleur ouvre (ou range) le bandeau du son et du vocal.
+        if (action === "glossaire") return;
+        if (action === "son-livre") { if (window.SON_POSTIT) window.SON_POSTIT.basculer(); return; }
         // (v312) Le marque-page du menu : la page principale (le journal), en partie ou non.
         if (action === "marque-menu") {
             if (!pageFlip || !ouvert) return;

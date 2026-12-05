@@ -258,17 +258,11 @@
 .dessin-marque .ligne { stroke-width: 1.25; opacity: 0.85; }
 .marque-page:not(.inactif):hover, .marque-page:not(.inactif):focus-visible { transform: rotate(-4deg) translateY(-6%); outline: none; }
 .marque-page:not(.inactif):active { transform: rotate(-5deg) translateY(-3%) scale(0.98); }
-/* Le marque-page du récit (v300) : une plume, un peu plus loin, penché de l'autre côté. */
-.marque-page.marque-plume { left: calc(446px * var(--s, 1)); top: calc(-18px * var(--s, 1)); width: calc(60px * var(--s, 1)); height: calc(190px * var(--s, 1)); transform: rotate(5deg); }
-.marque-page.marque-plume .marque-papier { background-position: 70% 40%; }
-.marque-page.marque-plume:not(.inactif):hover, .marque-page.marque-plume:not(.inactif):focus-visible { transform: rotate(3deg) translateY(-6%); }
-.marque-page.marque-plume:not(.inactif):active { transform: rotate(4deg) translateY(-3%) scale(0.98); }
 /* Éteint (hors partie) : v306, Nico, « les marque-pages grisés, range-les
    cachés dans le livre, et fais-les ressortir une fois la partie chargée ». Il
    descend sous les pages ; actif, il remonte. */
 .marque-page { transition: transform 0.55s cubic-bezier(0.45, 0.05, 0.25, 1), filter 0.4s ease, opacity 0.5s ease 0.15s; }
 .marque-page.inactif { cursor: default; pointer-events: none; transform: translateY(calc(110px * var(--s, 1))) rotate(-6deg); }
-.marque-page.marque-plume.inactif { transform: translateY(calc(110px * var(--s, 1))) rotate(5deg); }
 /* Livre fermé : on ne voit que la couverture. */
 .grimoire-scene.ferme .marque-page { opacity: 0; pointer-events: none; transition-delay: 0s; }
 
@@ -339,15 +333,6 @@
 .fond-sommaire.gauche { background-position: 0 0; }
 .fond-sommaire.droite { background-position: 100% 0; }
 
-/* Le marque-page du menu (≡) : le plus à gauche, au-dessus de la page de gauche. */
-.marque-page.marque-menu { left: calc(268px * var(--s, 1)); top: calc(-20px * var(--s, 1)); width: calc(60px * var(--s, 1)); height: calc(185px * var(--s, 1)); transform: rotate(-3deg); }
-.marque-page.marque-menu .marque-papier { background-position: 15% 70%; }
-.marque-page.marque-menu:not(.inactif):hover, .marque-page.marque-menu:not(.inactif):focus-visible { transform: rotate(-2deg) translateY(-6%); }
-.marque-page.marque-menu:not(.inactif):active { transform: rotate(-3deg) translateY(-3%) scale(0.98); }
-.dessin-menu .trait-menu { fill: none; stroke: #120b06; stroke-width: 3.4; stroke-linecap: round; }
-.dessin-plume .feuille { stroke-width: 1.5; fill: rgba(255, 246, 222, 0.4); }
-.dessin-plume .ligne { stroke-width: 0.9; opacity: 0.8; }
-
 /* « Vire tous les boutons en haut à droite de l'écran (sauf le bouton DEV) » :
    le volume passe dans les Paramètres ; la maison et la porte, au menu du livre. */
 #menu-navigation-bas.nav-livre .conteneur-volume-nav, #menu-navigation-bas.nav-livre > .icone-nav { display: none !important; }
@@ -367,105 +352,11 @@ body > #conteneur-parametres { z-index: 95; }
 .page-chapitre h2 { font-size: calc(var(--u) * 7 * var(--echelle-titres, 1)); }
 .titre-reglages-son, .titre-acces-reserve { font-size: calc(21px * var(--echelle-titres, 1)) !important; }
 
-/* v318 — Le marque-page du récit : la plume du papier d'écriture (même dessin,
-   même trait), et un marque-page un peu plus petit que les autres. */
-.marque-page.marque-plume { width: calc(52px * var(--s, 1)) !important; height: calc(164px * var(--s, 1)) !important; top: calc(-10px * var(--s, 1)) !important; }
-.dessin-marque.dessin-plume { left: 12%; top: 16%; width: 76%; }
-.dessin-marque.dessin-plume path { stroke: #120b06; stroke-width: 1.6; fill: none; stroke-linecap: round; }
-.dessin-marque.dessin-plume path.plein { fill: rgba(18, 11, 6, 0.12); }
-
-/* =========================================================================
-   v387 — LES TROIS MARQUE-PAGES DE GAUCHE EN TISSU. Nico : « une texture et une
-   forme de tissu réalistes, de couleurs différentes, en gardant le logo dessiné
-   dessus ; des points de couture si besoin ». Un ruban de gros-grain : la trame
-   (fils de chaîne serrés, fils de trame plus fins), le lustre qui roule sur sa
-   largeur, les bords tissés un peu plus sombres, une couture de fil clair de
-   chaque côté, le bout taillé en queue d'aronde, effiloché. Le logo y est brodé
-   au fil d'or.
-   ========================================================================= */
-#grimoire-marque-menu { --tissu: #6e1e24; --tissu-clair: #8e3238; --fil: #e9cf8e; }
-#grimoire-marque-page { --tissu: #24503a; --tissu-clair: #356a4f; --fil: #ecd89a; }
-#grimoire-marque-recit { --tissu: #22355a; --tissu-clair: #344c7a; --fil: #e6d29a; }
-/* (v444) La mission en cours : un ruban ambre, à droite de celui du récit. */
-#grimoire-marque-mission { --tissu: #7a4a12; --tissu-clair: #9a6420; --fil: #f1dca0; }
-#grimoire-marque-menu .marque-papier, #grimoire-marque-page .marque-papier, #grimoire-marque-recit .marque-papier, #grimoire-marque-mission .marque-papier {
-  background:
-    /* le lustre qui roule sur la largeur du ruban */
-    linear-gradient(90deg, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0.12) 9%, rgba(255, 255, 255, 0.12) 30%, rgba(255, 255, 255, 0.05) 46%, rgba(0, 0, 0, 0.06) 64%, rgba(0, 0, 0, 0.16) 88%, rgba(0, 0, 0, 0.42) 100%),
-    /* les plis doux, de haut en bas */
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(0, 0, 0, 0.08) 22%, rgba(255, 255, 255, 0.05) 41%, rgba(0, 0, 0, 0.1) 63%, rgba(255, 255, 255, 0.04) 80%, rgba(0, 0, 0, 0.22) 100%),
-    /* la trame : les côtes du gros-grain (horizontales) et les fils de chaîne */
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 0.6px, rgba(255, 255, 255, 0.07) 0.6px 1.3px, transparent 1.3px 2px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 0.5px, rgba(0, 0, 0, 0.035) 0.5px 1px),
-    /* un grain de fibres */
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.08 0.9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.55 -0.15'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23f)'/%3E%3C/svg%3E"),
-    linear-gradient(90deg, var(--tissu) 0%, var(--tissu-clair) 35%, var(--tissu) 100%);
-  box-shadow: inset calc(var(--u) * 0.35) 0 0 rgba(0, 0, 0, 0.28), inset calc(var(--u) * -0.35) 0 0 rgba(0, 0, 0, 0.28), inset 0 calc(var(--u) * -1) calc(var(--u) * 1.2) rgba(0, 0, 0, 0.3);
-  /* la queue d'aronde, ses fils qui s'effilochent */
-  clip-path: polygon(0 0, 6% 1.2%, 12% 0.4%, 20% 2.4%, 28% 3.6%, 36% 6%, 44% 8.4%, 50% 10.5%, 56% 8.4%, 64% 6%, 72% 3.6%, 80% 2.4%, 88% 0.4%, 94% 1.2%, 100% 0, 100% 100%, 0 100%);
-}
-/* Les coutures : un fil clair en points, de chaque côté, qui suit le bout taillé. */
-#grimoire-marque-menu .marque-papier::before, #grimoire-marque-page .marque-papier::before, #grimoire-marque-recit .marque-papier::before, #grimoire-marque-mission .marque-papier::before {
-  content: ""; position: absolute; top: 14%; bottom: -2%; left: 11%; right: 11%; pointer-events: none;
-  border-left: calc(var(--u) * 0.32) dashed var(--fil); border-right: calc(var(--u) * 0.32) dashed var(--fil);
-  opacity: 0.8; filter: drop-shadow(0 calc(var(--u) * 0.12) 0 rgba(0, 0, 0, 0.45)); }
-/* Les brins effilochés du bout. */
-#grimoire-marque-menu .marque-papier::after, #grimoire-marque-page .marque-papier::after, #grimoire-marque-recit .marque-papier::after, #grimoire-marque-mission .marque-papier::after {
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12%; pointer-events: none;
-  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 3px, rgba(255, 255, 255, 0.12) 3px 4px, transparent 4px 6px);
-  -webkit-mask-image: linear-gradient(to bottom, #000, transparent); mask-image: linear-gradient(to bottom, #000, transparent); }
-/* Le logo, brodé au fil d'or, en relief sur le tissu. */
-#grimoire-marque-menu .dessin-marque, #grimoire-marque-page .dessin-marque, #grimoire-marque-recit .dessin-marque, #grimoire-marque-mission .dessin-marque { z-index: 1;
-  filter: drop-shadow(0 calc(var(--u) * 0.15) 0 rgba(0, 0, 0, 0.55)); }
-#grimoire-marque-menu .dessin-marque path, #grimoire-marque-page .dessin-marque path, #grimoire-marque-recit .dessin-marque path, #grimoire-marque-mission .dessin-marque path { stroke: var(--fil) !important; }
-#grimoire-marque-mission .dessin-marque .feuille { fill: rgba(233, 207, 142, 0.22) !important; }
-/* (v449) « Réduis un peu la taille du logo dans le marque-page mission » : 72 % de la largeur (88 % avant), centré. */
-#grimoire-marque-mission .dessin-marque { left: 14%; top: 14%; width: 72%; }
-#grimoire-marque-page .dessin-marque .feuille, #grimoire-marque-recit .dessin-marque path.plein { fill: rgba(233, 207, 142, 0.22) !important; }
-
-
-
 /* v395 — LE SOMMAIRE À L'AQUARELLE : un lavis sous chaque entrée et sous le titre. */
 .entete-index { position: relative; isolation: isolate; }
 .entete-index > .lavis { left: -14%; top: -14%; width: 128%; height: 128%; }
 .entete-index > span { position: relative; }
 
-/* v444 — LE MARQUE-PAGE DE LA MISSION : à droite de celui du récit, un peu plus petit. */
-.marque-page.marque-mission { left: calc(525px * var(--s, 1)); top: calc(-14px * var(--s, 1)); width: calc(56px * var(--s, 1)); height: calc(172px * var(--s, 1)); transform: rotate(-3deg); }
-.marque-page.marque-mission:not(.inactif):hover, .marque-page.marque-mission:not(.inactif):focus-visible { transform: rotate(-1deg) translateY(-6%); }
-.marque-page.marque-mission:not(.inactif):active { transform: rotate(-2deg) translateY(-3%) scale(0.98); }
-.marque-page.marque-mission.inactif { transform: translateY(calc(110px * var(--s, 1))) rotate(-3deg); }
-.dessin-marque.dessin-rouleau { left: 4%; top: 12%; width: 92%; }
-.dessin-marque.dessin-rouleau .feuille { stroke-width: 2; }
-.dessin-marque.dessin-rouleau .coin { stroke-width: 1.8; }
-
-/* =========================================================================
-   v511 — MES PERSONNAGES. Nico : « tout au bout droit du livre, un nouveau marque-page en tissu violet, penché sur le
-   côté droit, avec une icône de silhouette ; au clic, du côté droit de l'écran, de façon fluide et en alternance, des
-   bulles avec les avatars de mes personnages, et en dessous une bulle avec un + doré pour en créer un. » (v515 : plus de
-   bulles, la double page « Les membres du clan », grimoire_membres.js)
-   ========================================================================= */
-#grimoire-marque-heros { --tissu: #4a2266; --tissu-clair: #67358a; --fil: #ecd59a; }
-.marque-page.marque-heros { left: calc(1700px * var(--s, 1)); top: calc(-22px * var(--s, 1)); width: calc(60px * var(--s, 1)); height: calc(186px * var(--s, 1)); transform: rotate(7deg); }
-.marque-page.marque-heros:not(.inactif):hover, .marque-page.marque-heros:not(.inactif):focus-visible { transform: rotate(5deg) translateY(-6%); }
-.marque-page.marque-heros:not(.inactif):active { transform: rotate(6deg) translateY(-3%) scale(0.98); }
-.marque-page.marque-heros.inactif { transform: translateY(calc(110px * var(--s, 1))) rotate(7deg); }
-#grimoire-marque-heros .marque-papier {
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0.12) 9%, rgba(255, 255, 255, 0.12) 30%, rgba(255, 255, 255, 0.05) 46%, rgba(0, 0, 0, 0.06) 64%, rgba(0, 0, 0, 0.16) 88%, rgba(0, 0, 0, 0.42) 100%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(0, 0, 0, 0.08) 22%, rgba(255, 255, 255, 0.05) 41%, rgba(0, 0, 0, 0.1) 63%, rgba(255, 255, 255, 0.04) 80%, rgba(0, 0, 0, 0.22) 100%),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 0.6px, rgba(255, 255, 255, 0.07) 0.6px 1.3px, transparent 1.3px 2px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 0.5px, rgba(0, 0, 0, 0.035) 0.5px 1px),
-    linear-gradient(90deg, var(--tissu) 0%, var(--tissu-clair) 35%, var(--tissu) 100%);
-  box-shadow: inset calc(var(--u) * 0.35) 0 0 rgba(0, 0, 0, 0.28), inset calc(var(--u) * -0.35) 0 0 rgba(0, 0, 0, 0.28), inset 0 calc(var(--u) * -1) calc(var(--u) * 1.2) rgba(0, 0, 0, 0.3);
-  clip-path: polygon(0 0, 6% 1.2%, 12% 0.4%, 20% 2.4%, 28% 3.6%, 36% 6%, 44% 8.4%, 50% 10.5%, 56% 8.4%, 64% 6%, 72% 3.6%, 80% 2.4%, 88% 0.4%, 94% 1.2%, 100% 0, 100% 100%, 0 100%);
-}
-#grimoire-marque-heros .marque-papier::before {
-  content: ""; position: absolute; top: 14%; bottom: -2%; left: 11%; right: 11%; pointer-events: none;
-  border-left: calc(var(--u) * 0.32) dashed var(--fil); border-right: calc(var(--u) * 0.32) dashed var(--fil);
-  opacity: 0.8; filter: drop-shadow(0 calc(var(--u) * 0.12) 0 rgba(0, 0, 0, 0.45)); }
-#grimoire-marque-heros .dessin-marque { z-index: 1; left: 16%; top: 16%; width: 68%; filter: drop-shadow(0 calc(var(--u) * 0.15) 0 rgba(0, 0, 0, 0.55)); }
-#grimoire-marque-heros .dessin-marque path { stroke: var(--fil) !important; stroke-width: 2; fill: rgba(233, 207, 142, 0.28) !important; }
 
 /* =========================================================================
    v515 — LA PREMIÈRE PAGE (grimoire.js : pageTitre, pageJournal). Nico : « l'image de fond du sommaire sur la
@@ -528,8 +419,6 @@ body > #conteneur-parametres { z-index: 95; }
 @keyframes quitter-etincelle { 0% { opacity: 0; transform: translateY(0) scale(0.4); } 15% { opacity: 1; }
   100% { opacity: 0; transform: translateY(calc(var(--u) * -34)) translateX(calc(var(--u) * 3)) scale(1.1); } }
 .grimoire-scene.ferme .texte-quitter { display: none; }
-.dessin-globe .feuille { stroke-width: 1.9; fill: rgba(18, 11, 6, 0.12); }
-.dessin-globe .ligne { stroke-width: 1.4; fill: none; }
 
 /* v515 — Nico : « le marque-page du déplacement, plus à gauche sur la page de droite » (1636 → 1490). */
 
@@ -550,13 +439,3 @@ body > #conteneur-parametres { z-index: 95; }
 .separation-clan span { font-family: 'Cinzel', serif !important; font-size: calc(var(--u) * 1.9); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(70, 45, 22, 0.75); white-space: nowrap; }
 .place-narrateur-clan { margin-top: auto; padding-top: calc(var(--u) * 2); border-top: 1px dashed rgba(90, 60, 30, 0.45); width: 100%; }
 
-/* v515 — LE BOUTON DU CAMP, EN HAUT À DROITE : transparent, un contour doré qui luit, la tente dorée qui luit, l'intérieur
-   noir très peu opaque. */
-.bouton-camp-livre { position: absolute; top: calc(14px + var(--marge-haute)); right: 16px; z-index: 46; width: 58px; height: 58px; border-radius: 50%; padding: 10px; cursor: pointer;
-  background: rgba(0, 0, 0, 0.14); border: 2px solid #e2b44c;
-  box-shadow: 0 0 8px rgba(242, 196, 90, 0.75), 0 0 18px rgba(242, 196, 90, 0.4), inset 0 0 8px rgba(242, 196, 90, 0.35);
-  transition: transform 0.2s ease, box-shadow 0.2s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.bouton-camp-livre:hover { transform: scale(1.06); box-shadow: 0 0 12px rgba(242, 196, 90, 0.95), 0 0 26px rgba(242, 196, 90, 0.55), inset 0 0 10px rgba(242, 196, 90, 0.45); }
-.bouton-camp-livre svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 3px rgba(242, 196, 90, 0.9)) drop-shadow(0 0 7px rgba(242, 196, 90, 0.5)); }
-.bouton-camp-livre path { fill: none; stroke: #f2cf6a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-#ecran-grimoire:not(.en-partie) .bouton-camp-livre, .bouton-camp-livre.sans-camp { display: none; }

@@ -1,0 +1,74 @@
+/* =========================================================================
+   IVALIS — LE BANDEAU DU MENU DU LIVRE (v546, grimoire.js : htmlMenuLivre)
+   Nico : « un bandeau menu en haut de l'écran qui s'adapte à toutes les
+   tailles d'écran, comme l'image » : le bois sombre, les onglets en lettres
+   claires, l'onglet ouvert dans un cadre doré qui luit, un losange dessous ;
+   à droite, le haut-parleur dans sa case dorée (le son et le vocal).
+   ========================================================================= */
+#ecran-grimoire {
+  --haut-menu-livre: clamp(44px, 4.4vw, 72px);
+  --bas-menu-livre: calc(var(--marge-haute, 0px) + var(--haut-menu-livre));
+}
+.menu-livre {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 75; box-sizing: border-box;
+  height: var(--bas-menu-livre); padding: var(--marge-haute, 0px) 0 0;
+  display: flex; align-items: stretch;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 220, 160, 0.025) 0 2px, rgba(0, 0, 0, 0.05) 2px 5px, rgba(255, 220, 160, 0.015) 5px 9px),
+    linear-gradient(180deg, #3a2213 0%, #2a170c 45%, #1d0f07 100%);
+  border-bottom: 2px solid #b8893a;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.7), 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 210, 140, 0.12);
+}
+#ecran-grimoire:not(.visible) .menu-livre { display: none; }
+
+.menu-livre-onglets {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: safe center;
+  gap: clamp(2px, 0.6vw, 14px); padding: 0 clamp(6px, 1vw, 20px);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.menu-livre-onglets::-webkit-scrollbar { display: none; }
+
+.onglet-livre {
+  position: relative; flex: none; box-sizing: border-box; height: 74%; margin: 0;
+  padding: 0 clamp(8px, 1.5vw, 32px);
+  font-family: 'Cormorant Garamond', 'IM Fell English', Georgia, serif; font-weight: 600;
+  font-size: clamp(14px, 1.45vw, 25px); letter-spacing: 0.02em; white-space: nowrap; line-height: 1;
+  color: #d8c39a; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  background: transparent; border: 1px solid transparent; border-radius: 3px; cursor: pointer;
+  transition: color 0.2s ease, text-shadow 0.2s ease;
+}
+.onglet-livre:hover:not(:disabled) { color: #f3e2b8; text-shadow: 0 0 8px rgba(255, 210, 120, 0.35), 0 1px 2px rgba(0, 0, 0, 0.85); }
+.onglet-livre:focus-visible { outline: 1px solid rgba(242, 207, 106, 0.7); outline-offset: 2px; }
+.onglet-livre.actif {
+  color: #fff3c8;
+  text-shadow: 0 0 10px rgba(255, 205, 100, 0.75), 0 1px 2px rgba(0, 0, 0, 0.8);
+  border-color: #e2b44c;
+  background: radial-gradient(ellipse at 50% 60%, rgba(255, 196, 90, 0.32) 0%, rgba(160, 100, 30, 0.18) 55%, rgba(60, 30, 10, 0.1) 100%);
+  box-shadow: 0 0 10px rgba(255, 190, 80, 0.45), inset 0 0 10px rgba(255, 190, 80, 0.25);
+}
+/* Le petit losange doré sous l'onglet ouvert. */
+.onglet-livre.actif::after {
+  content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px;
+  transform: translateX(-50%) rotate(45deg);
+  background: linear-gradient(135deg, #fff0b0 0%, #e2b44c 55%, #a8741f 100%);
+  box-shadow: 0 0 6px rgba(255, 200, 90, 0.8);
+}
+.onglet-livre:disabled, .onglet-livre.eteint { opacity: 0.4; cursor: default; }
+
+/* Le haut-parleur, dans sa case dorée (à la place de la roue crantée de l'image). */
+.menu-livre-son {
+  flex: none; box-sizing: border-box; width: var(--haut-menu-livre); margin: 0; padding: 0;
+  display: grid; place-items: center; cursor: pointer;
+  background: linear-gradient(180deg, #2f1b0e 0%, #1a0d06 100%);
+  border: none; border-left: 1px solid #b8893a; box-shadow: inset 1px 0 0 rgba(0, 0, 0, 0.6);
+}
+.menu-livre-son svg {
+  width: 58%; height: 58%; fill: none; stroke: #f2cf6a; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+.menu-livre-son:hover svg, .menu-livre-son.actif svg { stroke: #fff0b0; filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.8)); }
+.menu-livre-son.actif { background: radial-gradient(circle, rgba(255, 190, 80, 0.28) 0%, rgba(47, 27, 14, 1) 75%); }
+
+/* Le bandeau du son descend de sous le menu. */
+#ecran-grimoire .bandeau-son { top: var(--bas-menu-livre); padding-top: 1.1vw; }
+

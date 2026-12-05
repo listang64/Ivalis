@@ -7,18 +7,8 @@
    ========================================================================= */
 :root { --or-son: #e3b04c; --or-son-clair: #f3d488; --creme-son: #efe1bd; --trait-son: rgba(214, 160, 62, 0.9); }
 
-/* LE BOUTON ROND : celui du camp (grimoire.css, .bouton-camp-livre), en haut à gauche, un haut-parleur doré. */
-.bouton-son-rond { position: absolute; top: calc(14px + var(--marge-haute)); left: 16px; z-index: 47; width: 58px; height: 58px; border-radius: 50%; padding: 11px; cursor: pointer;
-  background: rgba(0, 0, 0, 0.14); border: 2px solid #e2b44c;
-  box-shadow: 0 0 8px rgba(242, 196, 90, 0.75), 0 0 18px rgba(242, 196, 90, 0.4), inset 0 0 8px rgba(242, 196, 90, 0.35);
-  transition: transform 0.4s cubic-bezier(0.45, 0.05, 0.25, 1), opacity 0.35s ease, box-shadow 0.2s ease;
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.bouton-son-rond:hover { box-shadow: 0 0 12px rgba(242, 196, 90, 0.95), 0 0 26px rgba(242, 196, 90, 0.55), inset 0 0 10px rgba(242, 196, 90, 0.45); }
-.bouton-son-rond svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 3px rgba(242, 196, 90, 0.9)) drop-shadow(0 0 7px rgba(242, 196, 90, 0.5)); }
-.bouton-son-rond path { fill: none; stroke: #f2cf6a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-/* Touché : il part vers le haut (le bandeau prend sa place). */
-.bouton-son-rond.parti { transform: translateY(calc(-100% - 40px - var(--marge-haute))); opacity: 0; pointer-events: none; }
-#ecran-grimoire:not(.visible) .bouton-son-rond, #ecran-grimoire:not(.visible) .bandeau-son { display: none; }
+/* (v546) Plus de bouton rond : le haut-parleur du bandeau du menu (menu_livre.css) ouvre le bandeau, qui descend sous le menu. */
+#ecran-grimoire:not(.visible) .bandeau-son { display: none; }
 
 /* LE BANDEAU */
 .bandeau-son { position: absolute; left: 0; right: 0; top: 0; z-index: 70; box-sizing: border-box;
