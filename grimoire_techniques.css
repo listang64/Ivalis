@@ -4,10 +4,12 @@
    Ouvert des Paramètres : sous la Forge (qui s'ouvre par-dessus pour créer) ;
    ouvert de la Forge : au-dessus d'elle.
    ========================================================================= */
+/* (v543) Nico : « met la fenêtre grimoire en grand écran, et les techniques sur deux colonnes ». */
 #modale-grimoire-techniques.grimoire-techniques {
-  width: 760px; max-width: 94vw; max-height: 88vh; max-height: calc(var(--app-h, 100vh) * 0.88);
+  top: 0; left: 0; transform: none; box-sizing: border-box;
+  width: 100vw; height: 100vh; height: var(--app-h, 100vh); max-width: none; max-height: none;
   padding: 0; text-align: left; overflow: hidden; flex-direction: column;
-  background: #e8d5a5; border: 3px solid #1a1a1a; border-radius: 14px;
+  background: #e8d5a5; border: 3px solid #1a1a1a; border-radius: 0;
   box-shadow: 0 18px 40px rgba(0,0,0,0.9), inset 0 0 0 2px rgba(168,132,31,0.55);
   z-index: 205;
 }
@@ -39,6 +41,9 @@
 .gt-total { margin: 4px 0 8px; font-size: 13px; font-style: italic; color: #6b5236; }
 
 .gt-section { margin-top: 14px; }
+/* Les techniques sur deux colonnes ; les titres (et les sous-sections de Magie) sur toute la largeur. */
+.gt-section, .gt-sous-section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; align-items: start; }
+.gt-section > h4, .gt-section > h5, .gt-section > .gt-sous-section, .gt-sous-section > h5 { grid-column: 1 / -1; }
 .gt-section h4 { margin: 0 0 8px; font-size: 18px; letter-spacing: 1px; color: #2c1e16; border-bottom: 2px solid rgba(92,58,33,0.35); padding-bottom: 3px; }
 .gt-sous-section { margin: 8px 0 0 10px; }
 .gt-sous-section h5 { margin: 0 0 6px; font-size: 15px; color: #5c3a21; }
@@ -57,7 +62,8 @@
 .gt-effets li.gt-sous-effet { list-style: circle; color: #6b5236; }
 .gt-zones { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 0; }
 .gt-zone { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.gt-zone svg { display: block; }
+.gt-zone svg { display: block; max-width: 180px; height: auto; filter: none !important; }
+.gt-zone polygon { stroke: #2b1a0e !important; stroke-width: 1.2 !important; fill-opacity: 0.55 !important; }
 .gt-zone figcaption { font-size: 12px; color: #6b5236; }
 .gt-gestes { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 8px; }
 .gt-gestes .btn-parametres { margin: 0; padding: 5px 14px; font-size: 14px; }
@@ -70,4 +76,5 @@
   .gt-corps { padding: 10px 12px 14px; }
   .gt-filtres-titre { min-width: 0; width: 100%; }
   .gt-couts { margin-left: 0; width: 100%; }
+  .gt-section, .gt-sous-section { grid-template-columns: minmax(0, 1fr); }
 }

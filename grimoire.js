@@ -31,6 +31,9 @@
         couverture: "https://res.cloudinary.com/dlkjq4kvg/image/upload/w_1300,c_limit,q_auto,f_auto/v1793823356/IMG_2214_etfv11.png",
         livre: "images/grimoire/livre_ouvert.webp?v=1",
         page: "images/grimoire/page.webp?v=1",
+        // (v543) Les textures des pages, une par côté (grimoire.css, .page-papier) : préchargées avec le reste.
+        pageGauche: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1796507850/page_gauche_hl12vn.png",
+        pageDroite: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1796507850/page_droite_kbgrbp.png",
         // v305 : la table de bois, l'encrier et la plume (l'image de Nico).
         table: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793777473/BG_tjiigl.png",
         // v312 : le fond du sommaire (l'image de Nico), à 20 %, étiré sur la double page.

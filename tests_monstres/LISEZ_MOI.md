@@ -13154,6 +13154,15 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v543 — Le Grimoire en grand écran, sur deux colonnes ; ses zones comme l'aperçu de la Forge ; les nouvelles pages du livre
+
+- Nico : « met la fenêtre grimoire en grand écran, et met les techniques sur deux colonnes » ; « le dessin des zones n'affiche que les zones effectives, comme dans l'aperçu d'une compétence de la forge » ; « change les textures des pages du livre (en gardant les mêmes dimensions, change juste l'image) ».
+- **`grimoire_techniques.css`** : la fenêtre du Grimoire couvre tout l'écran (`--app-h` sur iPad). Dans chaque section (et chaque sous-section de Magie), les techniques vont sur deux colonnes, les titres sur toute la largeur ; une seule colonne sous 620 px (téléphone).
+- **`grimoire_techniques.js` (`htmlZone`)** : le dessin de la zone est celui de l'aperçu de la Forge et de la carte de la fiche (`dessinZoneCarte`, combat.js, à l'encre #7a5634 comme `corpsDeCarte`) : seulement les cases prises, et le lanceur gris au centre — sauf à distance (Distance sur l'action, ou arme à distance) ou s'il est lui-même dans la zone. Hexagones de 18 pour rester lisible dans l'encart.
+- **Les pages du livre (`grimoire.css`, `.page-papier`)** : une texture par côté, `page_gauche` et `page_droite` (Cloudinary, `q_auto,f_auto`), étirées comme avant sur toute la page (mêmes dimensions) ; la page gauche n'est plus retournée (chaque image a son dos du bon côté). Préchargées avec les autres images du livre (`grimoire.js`). Les petits papiers (notes, post-its) gardent leur morceau de l'ancienne texture.
+- `corrections_v542.mjs` : ses sections sur la grille complète sautent (le dessin a changé, `corrections_v543.mjs` les reprend).
+- Banc : `corrections_v543.mjs` (plein écran, deux colonnes puis une sur téléphone, zones effectives et identiques à `dessinZoneCarte`, textures gauche / droite).
+
 ## v542 — Le dessin des zones dans les encarts du Grimoire
 
 - Nico : « rajoute dans les encarts du grimoire le dessin des zones ».

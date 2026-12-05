@@ -119,8 +119,12 @@ const zones = (nom) => p.evaluate((nom) => {
   });
 }, nom);
 
+// (v543) Le dessin de la zone est celui de l'aperçu de la Forge (dessinZoneCarte : les cases prises seulement) :
+// la grille complète que vérifient les sections 1 à 4 n'existe plus — corrections_v543.mjs prend le relais.
+const grilleV542 = !/dessinZoneCarte/.test(lire("grimoire_techniques.js"));
+if (!grilleV542) console.log("\n(v543 : le dessin des zones est celui de l'aperçu de la Forge — sections 1 à 4 vérifiées par corrections_v543.mjs)");
 titre("1. UNE ZONE AU CORPS-À-CORPS : LES CASES PRISES ET LE LANCEUR");
-await section(async () => {
+if (grilleV542) await section(async () => {
   const z = await zones("Balayage");
   verifier("un dessin, la grille de l'éditeur de zone (19 cases)", z && z.length === 1 && z[0].cases === 19, JSON.stringify(z));
   verifier("2 cases prises, aux places de (1,0) et (1,-1)", z[0].prises.length === 2 && z[0].prises.every(([dq]) => dq === 1)
@@ -131,7 +135,7 @@ await section(async () => {
 });
 
 titre("2. À DISTANCE : PAS DE LANCEUR AU CENTRE");
-await section(async () => {
+if (grilleV542) await section(async () => {
   const pluie = await zones("Pluie lointaine");
   verifier("Distance sur l'action : 3 cases prises, le centre compris, sans ⚔️", pluie.length === 1 && pluie[0].prises.length === 3 && !pluie[0].lanceur && pluie[0].milieu !== "gray", JSON.stringify(pluie));
   const volee = await zones("Volée");
@@ -139,13 +143,13 @@ await section(async () => {
 });
 
 titre("3. LE LANCEUR DANS SA PROPRE ZONE (UN SOIN)");
-await section(async () => {
+if (grilleV542) await section(async () => {
   const z = await zones("Aura apaisante");
   verifier("le centre est pris (rouge) et garde ⚔️, comme dans la Forge", z.length === 1 && z[0].prises.length === 2 && z[0].prises.some(([dq, dy]) => dq === 0 && dy === 0) && z[0].lanceur && z[0].milieu !== "gray", JSON.stringify(z));
 });
 
 titre("4. PLUSIEURS ACTIONS À ZONE, ET AUCUNE");
-await section(async () => {
+if (grilleV542) await section(async () => {
   const z = await zones("Coup double");
   verifier("un dessin par action à zone, chacun légendé", z.length === 2 && z[0].legende === "Attaque légère" && z[1].legende === "Soin"
     && z[0].prises[0][0] === 1 && z[1].prises[0][0] === -1, JSON.stringify(z));
