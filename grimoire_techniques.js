@@ -123,8 +123,37 @@ function htmlFiltres(liste) {
     return `<div class="gt-filtres">${tout}${etat.filtres.size ? `<button type="button" class="gt-lien" data-gt="effacer-filtres">Effacer les filtres</button>` : ""}</div>`;
 }
 
+// (v542) Le dessin de la zone d'une action : la grille de l'éditeur de zone de la Forge
+// (dessinerGrilleZone, competences.js), même géométrie que le plateau (bord plat en haut).
+// Le lanceur (⚔️) au centre, rouge s'il est dans sa zone (un soin), sauf à distance
+// (Distance sur l'action, ou arme à distance).
+function htmlZone(t, a) {
+    const cases = (a.zoneHexes || []).filter(h => h && Number.isFinite(h.q) && Number.isFinite(h.r));
+    if (!cases.length) return "";
+    const aDistance = t.Arme === "Arme légère Distance"
+        || [a.baseEffetId, ...Object.keys(a.mods || {})].some(id => nomEffet(id) === "Distance");
+    const rayon = Math.max(2, ...cases.map(h => (Math.abs(h.q) + Math.abs(h.q + h.r) + Math.abs(h.r)) / 2));
+    const R = 10, w = Math.ceil(R * (3 * rayon + 2)) + 2, hgt = Math.ceil(R * Math.sqrt(3) * (2 * rayon + 1)) + 2;
+    const cx = w / 2, cy = hgt / 2;
+    let corps = "";
+    for (let q = -rayon; q <= rayon; q++) {
+        for (let r = Math.max(-rayon, -q - rayon); r <= Math.min(rayon, -q + rayon); r++) {
+            const x = cx + R * 1.5 * q, y = cy + R * Math.sqrt(3) * (r + q / 2);
+            const prise = cases.some(h => h.q === q && h.r === r);
+            const lanceur = q === 0 && r === 0 && !aDistance;
+            const fond = prise ? "rgba(255,76,76,0.8)" : lanceur ? "gray" : "rgba(59,130,246,0.1)";
+            const pts = [0, 1, 2, 3, 4, 5].map(i => `${(x + R * Math.cos(Math.PI / 3 * i)).toFixed(1)},${(y + R * Math.sin(Math.PI / 3 * i)).toFixed(1)}`).join(" ");
+            corps += `<polygon points="${pts}" fill="${fond}" stroke="rgba(0,0,0,0.25)" stroke-width="1"${prise ? ` data-zone="1"` : ""}/>`;
+            if (lanceur) corps += `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="middle" font-size="8">⚔️</text>`;
+        }
+    }
+    const nom = nomEffet(a.baseEffetId);
+    return `<figure class="gt-zone"><svg viewBox="0 0 ${w} ${hgt}" width="${w}" height="${hgt}" role="img" aria-label="Zone${nom ? ` : ${echapper(nom)}` : ""}">${corps}</svg>${nom ? `<figcaption>${echapper(nom)}</figcaption>` : ""}</figure>`;
+}
+
 function htmlTechnique({ t, cout }) {
     const effets = (t.Effets_Compiles || []).map(e => `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${echapper(e && e.nom)}</b> — ${echapper(texteSeul(e && e.desc))}</li>`).join("");
+    const zones = ((t.Composants && t.Composants.actions) || []).map(a => a ? htmlZone(t, a) : "").join("");
     const els = elementsDe(t).map(e => `<span class="gt-element" title="${echapper(e.nom)}">${e.icone}</span>`).join("");
     let gestes = "";
     if (etat.mode === "forge") {
@@ -140,6 +169,7 @@ function htmlTechnique({ t, cout }) {
         <div class="gt-technique-entete"><span class="gt-technique-nom">${echapper(t.Nom || "Sans nom")}</span>${els}
           <span class="gt-couts"><span title="Fatigue">⚡ ${echapper(cout.fatigue ?? "?")}</span><span title="Initiative">⏱ ${echapper(cout.initiative ?? "?")}</span></span></div>
         ${effets ? `<ul class="gt-effets">${effets}</ul>` : ""}
+        ${zones ? `<div class="gt-zones">${zones}</div>` : ""}
         <div class="gt-gestes">${gestes}</div>
       </article>`;
 }

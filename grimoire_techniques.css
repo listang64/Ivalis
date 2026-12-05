@@ -55,6 +55,10 @@
 .gt-effets { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: #4a2e1b; }
 .gt-effets li { margin: 1px 0; }
 .gt-effets li.gt-sous-effet { list-style: circle; color: #6b5236; }
+.gt-zones { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 0; }
+.gt-zone { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.gt-zone svg { display: block; }
+.gt-zone figcaption { font-size: 12px; color: #6b5236; }
 .gt-gestes { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 8px; }
 .gt-gestes .btn-parametres { margin: 0; padding: 5px 14px; font-size: 14px; }
 .gt-gestes .gt-choisir { background: linear-gradient(180deg, #24804a 0%, #145a31 100%); border-color: #0f4021; color: #fff; }
