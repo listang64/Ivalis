@@ -113,8 +113,14 @@ await section(async () => {
   verifier("les onglets, dans l'ordre : " + ONGLETS, r.noms === ONGLETS, r.noms);
   verifier("chacun ouvre sa double page (sommaire, carte, récit, camp, mission, membres ; le glossaire rien)",
     r.actions === "marque-menu|marque-page|marque-recit|camp-livre|marque-mission|marque-heros|glossaire", r.actions);
-  const hp = await p.evaluate(() => { const b = document.getElementById("menu-livre-son"); return b && { action: b.dataset.action, svg: !!b.querySelector("svg"), dernier: b === b.parentNode.lastElementChild }; });
+  const hp = await p.evaluate(() => { const b = document.getElementById("menu-livre-son"), n = b && b.nextElementSibling; return b && { action: b.dataset.action, svg: !!b.querySelector("svg"), dernier: !!n && n.classList.contains("menu-livre-coin") && n === b.parentNode.lastElementChild }; });
   verifier("à droite, le haut-parleur (pas de roue crantée, pas d'enveloppe)", hp && hp.action === "son-livre" && hp.svg && hp.dernier, JSON.stringify(hp));
+  const deco = await p.evaluate(() => { const m = document.getElementById("menu-livre"), c = [...m.querySelectorAll(".menu-livre-coin")];
+    return { fond: getComputedStyle(m).backgroundImage, coins: c.map(x => [x === m.firstElementChild || x === m.lastElementChild, x.querySelectorAll(".coin-or path").length, Math.round(x.getBoundingClientRect().width)]),
+             usure: !!document.querySelector("#usure-menu-livre feTurbulence"), ids: document.querySelectorAll("#or-menu-livre").length };
+  });
+  verifier("la planche de bois : la texture veinée, dorures usées (bandeau_bois.webp)", /bandeau_bois\.webp/.test(deco.fond), deco.fond.slice(0, 120));
+  verifier("aux deux coins, un méandre grec doré, un peu usé (un seul jeu de définitions)", deco.coins.length === 2 && deco.coins.every(c => c[0] && c[1] === 1 && c[2] > 30 && c[2] < 80) && deco.usure && deco.ids === 1, JSON.stringify(deco.coins));
   verifier("le livre est posé sous le bandeau", r.hautLivre >= r.bas - 1, `livre ${Math.round(r.hautLivre)} / bandeau ${Math.round(r.bas)}`);
   await cap("1-hors-partie");
 });
@@ -203,6 +209,7 @@ titre("7. LIVRAISON");
 await section(async () => {
   const html = lire("index.html");
   const v = (f) => Number((new RegExp(f.replace(/\./g, "\\.") + "\\?v=(\\d+)").exec(html) || [])[1]);
+  verifier("la texture du bandeau est livrée", fs.existsSync(path.join(RACINE, "images/grimoire/bandeau_bois.webp")));
   verifier("menu_livre.css est chargé ; grimoire.css/js et son_postit.css/js ont changé de version",
     v("menu_livre.css") >= 1 && v("grimoire.css") >= 41 && v("grimoire.js") >= 56 && v("son_postit.css") >= 8 && v("son_postit.js") >= 3);
   const version = JSON.parse(lire("version.json")).version, trace = Number((/VERSION_IVALIS = (\d+);/.exec(lire("trace_combat.js")) || [])[1]);

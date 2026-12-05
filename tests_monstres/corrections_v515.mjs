@@ -189,10 +189,10 @@ await section(async () => {
   verifier("la première page : Paramètres, Compte, Quitter, sous le nom de la partie", r.entrees.join("|") === "Paramètres|Compte|Quitter" && r.nom === "Les Lames d'Héra", JSON.stringify(r));
   await p.evaluate(() => window.grimoireAllerIndex && (window.GRIMOIRE.allerALaPage(1))); await p.waitForTimeout(1800);
   await cap("4-accueil-partie");
-  const globe = await p.evaluate(() => ({ dessin: !!document.querySelector("#grimoire-marque-page .dessin-globe"), titre: document.getElementById("grimoire-marque-page").title }));
-  await p.evaluate(() => document.getElementById("grimoire-marque-page").click()); await p.waitForTimeout(2200);
+  const globe = await p.evaluate(() => { const m = document.getElementById("grimoire-marque-page"); return m ? { dessin: !!m.querySelector(".dessin-globe"), titre: m.title } : null; });   // (v546 : l'onglet « Carte » du bandeau)
+  await p.evaluate(() => (document.getElementById("grimoire-marque-page") || document.querySelector('.onglet-livre[data-onglet="carte"]')).click()); await p.waitForTimeout(2200);
   const ici = await p.evaluate(() => window.grimoireEtat().page);
-  verifier("le marque-page au globe mène à la carte du monde", globe.dessin && /carte du monde/.test(globe.titre) && [5, 6].includes(ici), JSON.stringify(globe) + " page " + ici);
+  verifier("le marque-page au globe (v546 : l'onglet « Carte ») mène à la carte du monde", (!globe || (globe.dessin && /carte du monde/.test(globe.titre))) && [5, 6].includes(ici), JSON.stringify(globe) + " page " + ici);
   await p.evaluate(() => document.getElementById("grimoire-btn-quitter").click()); await p.waitForTimeout(400);
   verifier("en partie, Quitter propose « Quitter la partie » (allumé) et « Quitter le jeu »", (await p.evaluate(() => { const b = document.getElementById("grimoire-quitter-partie"); return !b.disabled && document.getElementById("grimoire-papier-quitter").textContent.includes("Quitter le jeu"); })));
   await p.mouse.click(300, 760); await p.waitForTimeout(500);
@@ -215,18 +215,18 @@ await section(async () => {
   await p.waitForTimeout(1800);
   const r = await p.evaluate(() => {
     const v = document.getElementById("vocal-bord"), bc = document.getElementById("grimoire-bouton-camp"), mm = document.getElementById("grimoire-marque-marche");
-    const rv = v && v.getBoundingClientRect(), rb = bc.getBoundingClientRect();
+    const rv = v && v.getBoundingClientRect(), rb = bc ? bc.getBoundingClientRect() : {};
     return { vocalParent: v && v.parentNode.id, vocalCentre: rv && (rv.left + rv.width / 2), vocalHaut: rv && rv.top, l: innerWidth,
-      camp: getComputedStyle(bc).display !== "none" && rb.right > innerWidth - 40 && rb.top < 40, bord: getComputedStyle(bc).borderTopColor, fond: getComputedStyle(bc).backgroundColor,
+      sansBouton: !bc, camp: !!bc && getComputedStyle(bc).display !== "none" && rb.right > innerWidth - 40 && rb.top < 40, bord: bc && getComputedStyle(bc).borderTopColor, fond: bc && getComputedStyle(bc).backgroundColor,
       marche: mm.style.left || getComputedStyle(mm).left, s: parseFloat(getComputedStyle(document.getElementById("grimoire-scene")).getPropertyValue("--s")) };
   });
   verifier("le vocal en haut de l'écran, au milieu du tiers gauche", r.vocalParent === "ecran-grimoire" && Math.abs(r.vocalCentre - r.l / 6) < 3 && r.vocalHaut <= 1, JSON.stringify(r));
   verifier("le marque-page du déplacement plus à gauche (1490 au lieu de 1636)", Math.abs(parseFloat(r.marche) - 1490 * r.s) < 2, `${r.marche} / s ${r.s}`);
-  verifier("le bouton du camp en haut à droite : contour doré, intérieur noir très transparent", r.camp && r.bord === "rgb(226, 180, 76)" && /rgba\(0, 0, 0, 0\.1/.test(r.fond), JSON.stringify(r));
-  await p.evaluate(() => document.getElementById("grimoire-bouton-camp").click()); await p.waitForTimeout(300);
+  if (!r.sansBouton) verifier("le bouton du camp en haut à droite : contour doré, intérieur noir très transparent", r.camp && r.bord === "rgb(226, 180, 76)" && /rgba\(0, 0, 0, 0\.1/.test(r.fond), JSON.stringify(r));
+  await p.evaluate(() => (document.getElementById("grimoire-bouton-camp") || document.querySelector('.onglet-livre[data-onglet="camp"]')).click()); await p.waitForTimeout(300);   // (v546 : l'onglet « Camp »)
   verifier("…il ouvre le camp", (await p.evaluate(() => window.__campOuvert)) === 1);
   await cap("5-partie-carte");
-  await p.evaluate(() => document.getElementById("grimoire-marque-heros").click()); await p.waitForTimeout(2600);
+  await p.evaluate(() => (document.getElementById("grimoire-marque-heros") || document.querySelector('.onglet-livre[data-onglet="personnages"]')).click()); await p.waitForTimeout(2600);
   const m = await p.evaluate(() => {
     const g = document.getElementById("grimoire-membres-g"), d = document.getElementById("grimoire-membres-d"), et = window.grimoireEtat(), i = window.GRIMOIRE.indexDe(g);
     const ids = (el) => [...el.querySelectorAll(".liste-clan .ligne-clan")].map(x => x.textContent.replace(/\s+/g, " ").trim());

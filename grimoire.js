@@ -451,12 +451,27 @@
     ];
     const HAUT_PARLEUR_MENU = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 15.5 L13 15.5 L21 8.5 L21 31.5 L13 24.5 L7 24.5 Z"/>
         <path d="M25.5 15 C27.8 17.6 27.8 22.4 25.5 25 M29 11.5 C33.4 16.2 33.4 23.8 29 28.5"/></svg>`;
+    // Nico : « de belles textures réalistes et imparfaites, avec des symboles grecs aux coins » : un méandre
+    // doré dans son cadre, un peu usé (le dégradé et le filtre d'usure ne sont posés qu'une fois, à gauche).
+    const DEFS_COIN_MENU = `<defs><linearGradient id="or-menu-livre" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#6e4a14"/><stop offset="0.3" stop-color="#e2bd66"/><stop offset="0.55" stop-color="#94661f"/>
+        <stop offset="0.78" stop-color="#ecd08a"/><stop offset="1" stop-color="#704c15"/></linearGradient>
+        <filter id="usure-menu-livre" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="grain"/>
+        <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.3" result="tremble"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="3" seed="7" result="taches"/>
+        <feColorMatrix in="taches" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.4 0 0 0 2.05" result="reste"/>
+        <feComposite in="tremble" in2="reste" operator="in"/></filter></defs>`;
+    const coinMenu = (cote) => `<span class="menu-livre-coin ${cote}" aria-hidden="true"><svg viewBox="0 0 48 48">${cote === "gauche" ? DEFS_COIN_MENU : ""}
+        <g class="coin-ombre"><rect x="4" y="4" width="40" height="40"/><path d="M11 37 V11 H37 V33 H17 V17 H31 V27 H23 V22"/></g>
+        <g class="coin-or" filter="url(#usure-menu-livre)"><rect x="4" y="4" width="40" height="40"/><rect class="fin" x="7.5" y="7.5" width="33" height="33"/>
+        <path d="M11 37 V11 H37 V33 H17 V17 H31 V27 H23 V22"/></g></svg></span>`;
     function htmlMenuLivre() {
-        return `<nav class="menu-livre" id="menu-livre" aria-label="Le menu du livre">
+        return `<nav class="menu-livre" id="menu-livre" aria-label="Le menu du livre">${coinMenu("gauche")}
             <div class="menu-livre-onglets">${ONGLETS_MENU.map(([cle, nom, action]) =>
                 `<button type="button" class="onglet-livre" data-onglet="${cle}" data-action="${action}">${nom}</button>`).join("")}</div>
             <button type="button" class="menu-livre-son" id="menu-livre-son" data-action="son-livre" aria-label="Le son et le vocal"
-                    title="Le son et le vocal" aria-expanded="false">${HAUT_PARLEUR_MENU}</button></nav>`;
+                    title="Le son et le vocal" aria-expanded="false">${HAUT_PARLEUR_MENU}</button>${coinMenu("droite")}</nav>`;
     }
     // Les onglets qui ne servent qu'en partie s'éteignent dehors ; le camp, seulement quand le clan en a un.
     function majMenuLivre() {

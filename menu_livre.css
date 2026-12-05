@@ -13,11 +13,14 @@
   position: absolute; top: 0; left: 0; right: 0; z-index: 75; box-sizing: border-box;
   height: var(--bas-menu-livre); padding: var(--marge-haute, 0px) 0 0;
   display: flex; align-items: stretch;
+  /* (v546) Nico : « de belles textures réalistes et imparfaites » : une planche de noyer veinée, nœuds,
+     rayures, la baguette dorée usée en haut et en bas (images/grimoire/bandeau_bois.webp, raccord sans couture) ;
+     les deux bouts un peu plus sombres. */
   background:
-    repeating-linear-gradient(90deg, rgba(255, 220, 160, 0.025) 0 2px, rgba(0, 0, 0, 0.05) 2px 5px, rgba(255, 220, 160, 0.015) 5px 9px),
-    linear-gradient(180deg, #3a2213 0%, #2a170c 45%, #1d0f07 100%);
-  border-bottom: 2px solid #b8893a;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.7), 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 210, 140, 0.12);
+    linear-gradient(90deg, rgba(8, 3, 1, 0.55) 0, rgba(8, 3, 1, 0) 9%, rgba(8, 3, 1, 0) 91%, rgba(8, 3, 1, 0.55) 100%),
+    url("images/grimoire/bandeau_bois.webp") left top / auto 100% repeat-x,
+    #22120a;
+  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.6), 0 7px 16px rgba(0, 0, 0, 0.55);
 }
 #ecran-grimoire:not(.visible) .menu-livre { display: none; }
 
@@ -33,7 +36,7 @@
   padding: 0 clamp(8px, 1.5vw, 32px);
   font-family: 'Cormorant Garamond', 'IM Fell English', Georgia, serif; font-weight: 600;
   font-size: clamp(14px, 1.45vw, 25px); letter-spacing: 0.02em; white-space: nowrap; line-height: 1;
-  color: #d8c39a; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  color: #dcc79c; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.6);
   background: transparent; border: 1px solid transparent; border-radius: 3px; cursor: pointer;
   transition: color 0.2s ease, text-shadow 0.2s ease;
 }
@@ -42,9 +45,9 @@
 .onglet-livre.actif {
   color: #fff3c8;
   text-shadow: 0 0 10px rgba(255, 205, 100, 0.75), 0 1px 2px rgba(0, 0, 0, 0.8);
-  border-color: #e2b44c;
-  background: radial-gradient(ellipse at 50% 60%, rgba(255, 196, 90, 0.32) 0%, rgba(160, 100, 30, 0.18) 55%, rgba(60, 30, 10, 0.1) 100%);
-  box-shadow: 0 0 10px rgba(255, 190, 80, 0.45), inset 0 0 10px rgba(255, 190, 80, 0.25);
+  border-color: #d8ad55 #a57a30 #8a6224 #c79a48;   /* un cadre doré patiné, plus clair là où la lumière tombe */
+  background: radial-gradient(ellipse at 50% 60%, rgba(255, 196, 90, 0.28) 0%, rgba(160, 100, 30, 0.16) 55%, rgba(20, 8, 2, 0.35) 100%);
+  box-shadow: 0 0 9px rgba(255, 190, 80, 0.4), inset 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(255, 190, 80, 0.22), 0 1px 0 rgba(0, 0, 0, 0.6);
 }
 /* Le petit losange doré sous l'onglet ouvert. */
 .onglet-livre.actif::after {
@@ -59,15 +62,29 @@
 .menu-livre-son {
   flex: none; box-sizing: border-box; width: var(--haut-menu-livre); margin: 0; padding: 0;
   display: grid; place-items: center; cursor: pointer;
-  background: linear-gradient(180deg, #2f1b0e 0%, #1a0d06 100%);
-  border: none; border-left: 1px solid #b8893a; box-shadow: inset 1px 0 0 rgba(0, 0, 0, 0.6);
+  background: transparent; border: none;
+  /* deux traits gravés dans le bois, de part et d'autre */
+  box-shadow: inset 1px 0 0 rgba(0, 0, 0, 0.7), inset 2px 0 0 rgba(214, 168, 88, 0.28), inset -1px 0 0 rgba(0, 0, 0, 0.7), inset -2px 0 0 rgba(214, 168, 88, 0.28);
 }
 .menu-livre-son svg {
-  width: 58%; height: 58%; fill: none; stroke: #f2cf6a; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+  width: 56%; height: 56%; fill: none; stroke: #d9b25c; stroke: url(#or-menu-livre); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
 }
-.menu-livre-son:hover svg, .menu-livre-son.actif svg { stroke: #fff0b0; filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.8)); }
-.menu-livre-son.actif { background: radial-gradient(circle, rgba(255, 190, 80, 0.28) 0%, rgba(47, 27, 14, 1) 75%); }
+.menu-livre-son:hover svg, .menu-livre-son.actif svg { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9)) drop-shadow(0 0 6px rgba(255, 200, 90, 0.75)); }
+.menu-livre-son.actif { background: radial-gradient(circle, rgba(255, 190, 80, 0.22) 0%, rgba(255, 190, 80, 0) 70%); }
+
+/* Les coins : un méandre grec doré dans son cadre, un peu usé (grimoire.js, coinMenu). */
+.menu-livre-coin { flex: none; box-sizing: border-box; width: var(--haut-menu-livre); padding: calc(var(--haut-menu-livre) * 0.14) calc(var(--haut-menu-livre) * 0.12); display: grid; place-items: center; }
+.menu-livre-coin svg { width: 100%; height: 100%; overflow: visible; }
+.menu-livre-coin.droite svg { transform: scaleX(-1); }
+.menu-livre-coin rect, .menu-livre-coin path { fill: none; stroke-linecap: square; stroke-linejoin: miter; }
+.menu-livre-coin .coin-or rect { stroke: url(#or-menu-livre); stroke-width: 2.4; }
+.menu-livre-coin .coin-or rect.fin { stroke-width: 0.9; opacity: 0.8; }
+.menu-livre-coin .coin-or path { stroke: url(#or-menu-livre); stroke-width: 3.2; }
+/* l'ombre gravée sous le métal */
+.menu-livre-coin .coin-ombre { transform: translate(0.9px, 1.1px); }
+.menu-livre-coin .coin-ombre rect { stroke: rgba(0, 0, 0, 0.75); stroke-width: 2.6; }
+.menu-livre-coin .coin-ombre path { stroke: rgba(0, 0, 0, 0.75); stroke-width: 3.4; }
 
 /* Le bandeau du son descend de sous le menu. */
 #ecran-grimoire .bandeau-son { top: var(--bas-menu-livre); padding-top: 1.1vw; }

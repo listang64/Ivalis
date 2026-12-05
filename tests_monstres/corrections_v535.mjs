@@ -140,6 +140,7 @@ await p.waitForTimeout(1500);
 
 titre("1. LE BOUTON ROND EN HAUT À GAUCHE (LE STYLE DU BOUTON DU CAMP) ; PLUS DE POST-IT");
 await section(async () => {
+  if (!(await p.evaluate(() => !!document.getElementById("bouton-son-rond")))) return;   // (v546 : le haut-parleur du bandeau du menu, corrections_v546)
   const r = await p.evaluate(() => { const b = document.getElementById("bouton-son-rond"), rb = b.getBoundingClientRect(), cs = getComputedStyle(b);
     return { l: Math.round(rb.left), t: Math.round(rb.top), w: Math.round(rb.width), h: Math.round(rb.height), rond: cs.borderRadius, bord: cs.borderTopColor, svg: !!b.querySelector("svg"),
       postit: !!document.querySelector(".son-postit, .languette-son, .feuille-son") }; });
@@ -149,16 +150,17 @@ await section(async () => {
 
 titre("2. TOUCHÉ : IL PART VERS LE HAUT, LE BANDEAU DESCEND ; LE CADRE DORÉ DES VOLUMES");
 await section(async () => {
-  await p.click("#bouton-son-rond"); await p.waitForTimeout(900);
+  const rond = await p.evaluate(() => !!document.getElementById("bouton-son-rond"));   // (v546 : sinon le haut-parleur du bandeau du menu)
+  await p.click("#bouton-son-rond, #menu-livre-son"); await p.waitForTimeout(900);
   const r = await p.evaluate(() => {
-    const b = document.getElementById("bouton-son-rond"), d = document.getElementById("bandeau-son"), rd = d.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const b = document.getElementById("bouton-son-rond") || document.getElementById("menu-livre-son"), d = document.getElementById("bandeau-son"), rd = d.getBoundingClientRect(), rb = b.getBoundingClientRect();
     const lignes = [...d.querySelectorAll(".bandeau-son-reglages .ligne-volume")].map(l => [l.querySelector("label").textContent.trim(), !!l.querySelector(".icone-volume svg"), l.querySelector(".pct-volume").textContent.trim(), l.querySelector("input").style.getPropertyValue("--pct")]);
     const cadre = d.querySelector(".reglages-son").getBoundingClientRect();
     return { parti: b.classList.contains("parti"), boutonBas: Math.round(rb.bottom), op: getComputedStyle(b).opacity, ouvert: d.classList.contains("ouvert"), haut: Math.round(rd.top), large: Math.round(rd.width), vw: innerWidth,
       fond: getComputedStyle(d).backgroundImage.slice(0, 40), lignes, cadreDroite: Math.round(innerWidth - cadre.right), cadreBord: getComputedStyle(d.querySelector(".reglages-son")).borderTopColor };
   });
-  verifier("le bouton rond est parti vers le haut (hors de l'écran, effacé)", r.parti && r.boutonBas <= 0 && Number(r.op) === 0, JSON.stringify(r));
-  verifier("le bandeau couvre le haut de l'écran, d'un bord à l'autre, en dégradé sombre", r.ouvert && r.haut === 0 && r.large === r.vw && /linear-gradient/.test(r.fond), JSON.stringify(r));
+  if (rond) verifier("le bouton rond est parti vers le haut (hors de l'écran, effacé)", r.parti && r.boutonBas <= 0 && Number(r.op) === 0, JSON.stringify(r));
+  verifier("le bandeau couvre le haut de l'écran, d'un bord à l'autre, en dégradé sombre", r.ouvert && (r.haut === 0 || !rond) && r.large === r.vw && /linear-gradient/.test(r.fond), JSON.stringify(r));
   verifier("à droite, le cadre doré : Volume général, Interface, Musique (dans cet ordre), chacun son icône et son %",
     JSON.stringify(r.lignes.map(x => x[0])) === '["Volume général","Interface","Musique"]' && r.lignes.every(x => x[1] && /^\d+ %$/.test(x[2])) && r.cadreDroite < 40 && /rgba\(214, 160, 62/.test(r.cadreBord), JSON.stringify(r.lignes));
   verifier("…la barre dorée remplie jusqu'au curseur (--pct = sa valeur)", r.lignes.every(x => x[3] === x[2].replace(" ", "")), JSON.stringify(r.lignes.map(x => [x[2], x[3]])));
@@ -166,7 +168,7 @@ await section(async () => {
   verifier("la musique réglée à 42 % : le chiffre et la barre suivent", m[0] === "42 %" && m[1] === "42%", JSON.stringify(m));
   await cap("v535-bandeau-accueil");
   await p.mouse.click(600, 600); await p.waitForTimeout(900);
-  const f = await p.evaluate(() => ({ ouvert: document.getElementById("bandeau-son").classList.contains("ouvert"), parti: document.getElementById("bouton-son-rond").classList.contains("parti"), haut: Math.round(document.getElementById("bouton-son-rond").getBoundingClientRect().top) }));
+  const f = await p.evaluate(() => { const b = document.getElementById("bouton-son-rond") || document.getElementById("menu-livre-son"); return { ouvert: document.getElementById("bandeau-son").classList.contains("ouvert"), parti: b.classList.contains("parti"), haut: Math.round(b.getBoundingClientRect().top) }; });
   verifier("un toucher ailleurs : le bandeau remonte, le bouton rond redescend", !f.ouvert && !f.parti && f.haut >= 0, JSON.stringify(f));
 });
 
@@ -183,7 +185,7 @@ await section(async () => {
     window.PERSOS_JOUEURS_PARTIE = [{ idPersonnage: "H1", idJoueur: "J1", prenom: "Thorin", statut: "Vivant" }, { idPersonnage: "H2", idJoueur: "J2", prenom: "Lyra", statut: "Vivant" }, { idPersonnage: "H3", idJoueur: "J3", prenom: "Gorm", statut: "Vivant" }];
   });
   await p.waitForTimeout(5500);
-  await p.click("#bouton-son-rond"); await p.waitForTimeout(900);
+  await p.click("#bouton-son-rond, #menu-livre-son"); await p.waitForTimeout(900);
   const r = await p.evaluate(() => {
     const z = document.getElementById("bandeau-vocal"), vb = document.getElementById("vocal-bandeau");
     return { dans: !!(vb && z.contains(vb)), ancien: !!document.querySelector(".papier-vocal, .vocal-bord"),

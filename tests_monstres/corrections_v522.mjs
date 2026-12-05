@@ -156,7 +156,7 @@ await section(async () => {
     ["ZOE", "ARA", "BOB", "KAI", "THEMES_P1"].forEach(n => { window.__docs["Monde_PNJ/PNJ_" + n] = { Nom_PNJ: n === "THEMES_P1" ? "Thémès" : n === "ZOE" ? "Zoé" : n[0] + n.slice(1).toLowerCase(), Statut: "Vivant", Classe: "", Niveau: 1 }; });
   });
   await p.waitForTimeout(1500);
-  await p.evaluate(() => document.getElementById("grimoire-marque-heros").click()); await p.waitForTimeout(2600);
+  await p.evaluate(() => (document.getElementById("grimoire-marque-heros") || document.querySelector('.onglet-livre[data-onglet="personnages"]')).click()); await p.waitForTimeout(2600);
   const m = await p.evaluate(() => {
     const liste = (el) => [...el.querySelectorAll(".liste-clan > li")].map(x => x.classList.contains("separation-clan") ? "[" + x.textContent.trim() + "]" : x.querySelector(".ligne-clan b").textContent.trim());
     const g = document.getElementById("grimoire-membres-g"), d = document.getElementById("grimoire-membres-d");
