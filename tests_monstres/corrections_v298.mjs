@@ -96,15 +96,15 @@ await section(async () => {
   await p.waitForTimeout(700);
   const r = await p.evaluate(() => {
     const f = document.querySelector(".grimoire-fond-livre").getBoundingClientRect();
-    return { temps: window.GRIMOIRE_PAGEFLIP.getSettings().flippingTime, bas: innerHeight - f.bottom, haut: f.top, largeur: f.width, vw: innerWidth, vh: innerHeight,
+    return { temps: window.GRIMOIRE_PAGEFLIP.getSettings().flippingTime, bas: innerHeight - f.bottom, haut: f.top, largeur: f.width, gauche: f.left, vw: innerWidth, vh: innerHeight,
              zoom: getComputedStyle(document.getElementById("grimoire-scene")).transitionDuration };
   });
   // v299 : « accélère encore » — 0,5 s et un zoom de 0,75 s (corrections_v299) ; ici, au plus ceux de v298.
   verifier("une page tourne en 0,7 s au plus (au lieu de 1,1 s)", r.temps <= 700 && duree < 1100, `${r.temps} ms réglés, ouverture faite en ${duree} ms`);
   verifier("le zoom d'ouverture suit (0,85 s au plus)", parseFloat(r.zoom) <= 0.85, r.zoom);
-  // Même taille qu'en v297 : le livre entier tient (2 % de marge sur les côtés, 2,5 % en haut et 1,2 % en bas au plus).
-  const s = Math.min(r.vw * 0.96 / 2000, r.vh * (1 - 0.025 - 0.012) / 1117);
-  verifier("pas agrandi : tout le livre tient à l'écran, à sa taille d'avant", Math.abs(r.largeur - 2000 * s) < 2 && r.largeur <= r.vw, `${r.largeur.toFixed(0)} px pour ${(2000 * s).toFixed(0)}`);
+  // (v549) Nico : « que les bords du livre aillent au bord de l'écran et/ou au bord du bandeau » : la reliure (x 68 → 1999) va d'un bord à l'autre.
+  { const k = r.largeur / 2000, g = r.gauche + 68 * k, d = r.gauche + 1999 * k;
+    verifier("(v549) la reliure va d'un bord de l'écran à l'autre (iPad)", Math.abs(g) < 1.5 && Math.abs(d - r.vw) < 1.5, `${g.toFixed(0)} → ${d.toFixed(0)} / ${r.vw}`); }
   verifier("descendu au max : posé en bas, un filet de marge dessous", r.bas >= 0 && r.bas <= r.vh * (r.vh < 900 ? 0.041 : 0.013) + 1 && r.haut > r.vh * 0.1, `${r.bas.toFixed(1)} px sous le livre, ${r.haut.toFixed(0)} px au-dessus`);
   const a = await alignement();
   verifier("les pages restent posées au pixel sur le livre dessiné", a.ecart < 3, `${a.ecart.toFixed(1)} px`);

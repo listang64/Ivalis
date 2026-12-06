@@ -102,13 +102,16 @@ await section(async () => {
   const r = await p.evaluate(() => {
     const scene = document.getElementById("grimoire-scene"), fond = document.querySelector(".grimoire-fond-livre").getBoundingClientRect();
     return { page: window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), ouvert: scene.classList.contains("ouvert"), zoom: getComputedStyle(scene).transform,
-             livreVisible: getComputedStyle(document.querySelector(".grimoire-fond-livre")).opacity === "1", haut: fond.top, bas: innerHeight - fond.bottom, largeur: fond.width, vw: innerWidth, vh: innerHeight,
+             livreVisible: getComputedStyle(document.querySelector(".grimoire-fond-livre")).opacity === "1", haut: fond.top, bas: innerHeight - fond.bottom, largeur: fond.width, gauche: fond.left, vw: innerWidth, vh: innerHeight,
              image: /livre_ouvert\.webp/.test(document.querySelector(".grimoire-fond-livre").src) };
   });
   verifier("la couverture tourne avec StPageFlip (animation de page)", pendant === "flipping" || pendant === "fold_corner", pendant);
   verifier("le livre ouvert apparaît, sur la double page titre + journal", r.page === 1 && r.ouvert && r.livreVisible && r.image, JSON.stringify({ page: r.page, ouvert: r.ouvert }));
   // v298 : « ne l'agrandis pas, juste descends-le » : tout le livre tient à l'écran, posé en bas.
-  verifier("il grossit (zoom levé), tout entier à l'écran, posé en bas (v298)", r.zoom === "none" && r.bas >= 0 && r.bas <= r.vh * (r.vh < 900 ? 0.041 : 0.02) + 1 && r.largeur > r.vw * 0.9 && r.largeur <= r.vw, `bas ${r.bas.toFixed(0)} px, haut ${r.haut.toFixed(0)} px, largeur ${r.largeur.toFixed(0)}/${r.vw}`);
+  // (v549) Nico : « que les bords du livre (sans les marque-pages) aillent au bord de l'écran et/ou au bord du bandeau ; un
+  // bandeau d'espace libre entre » : sur l'iPad (1194 × 834), la reliure (x 68 → 1999 de l'image) va d'un bord à l'autre.
+  { const k = r.largeur / 2000, g = r.gauche + 68 * k, d = r.gauche + 1999 * k, b = r.vh - r.bas - 37 * k;
+    verifier("(v549) il grossit (zoom levé) : la reliure va d'un bord de l'écran à l'autre, le bas dans l'écran", r.zoom === "none" && Math.abs(g) < 1.5 && Math.abs(d - r.vw) < 1.5 && b <= r.vh + 1, `reliure ${g.toFixed(0)} → ${d.toFixed(0)}, bas ${b.toFixed(0)} / ${r.vh}`); }
   const a = await alignement();
   verifier("les deux pages se posent exactement sur celles du livre dessiné", a.ecart < 3, `${a.ecart.toFixed(1)} px`);
 });

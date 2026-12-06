@@ -181,7 +181,7 @@ await section(async () => {
   });
   // v304 : « après avoir chargé la partie, ouvre sur la page map globale ».
   verifier("le livre s'ouvre (v313 : sur le sommaire), à la même place que dans le menu", r.e.enPartie && r.e.page === 3 && r.place.every((v, i) => Math.abs(v - avantPartie[i]) < 1.5), JSON.stringify(r.place.map(Math.round)));
-  verifier("le fond beige reste ; la carte est masquée", r.fond === "1" && await dans(5, 5, "#ecran-grimoire") && await dans(r.place[0] / 2, 400, "#ecran-grimoire"), await dessus(5, 5));
+  verifier("le fond beige reste ; la carte est masquée", r.fond === "1" && await dans(5, 5, "#ecran-grimoire") && await dans(10, 100, "#ecran-grimoire"), await dessus(10, 100));   // (v549) le livre va d'un bord à l'autre : le fond se voit sous le bandeau
   verifier("l'ancien menu de droite se cache ; les petits boutons restent en haut à droite", r.menu === "none" && r.nav === "ecran-grimoire" && r.navHaut < 30, `${r.menu}, ${r.nav}`);
   // Une ancienne fenêtre (ici le combat) s'ouvre par-dessus le livre.
   const f = await p.evaluate(() => { const el = document.getElementById("fenetre-combat"); el.style.display = "block"; const r = el.getBoundingClientRect(); const x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const ok = !!(x && x.closest("#fenetre-combat")); el.style.display = "none"; return ok; });

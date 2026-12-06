@@ -362,8 +362,9 @@ await section(async () => {
 titre("8. IPAD : LE LIVRE UN PEU PLUS HAUT ; LES VERSIONS");
 // =========================================================================
 await section(async () => {
-  const r = await p.evaluate(() => { const f = document.querySelector(".grimoire-fond-livre").getBoundingClientRect(); return { bas: innerHeight - f.bottom, vh: innerHeight }; });
-  verifier("1194 × 834 : 4 % de marge sous le livre (au lieu de 1,2 %)", Math.abs(r.bas - r.vh * 0.04) < 2, `${r.bas.toFixed(1)} px`);
+  // (v549) La place du livre suit l'écran : la reliure d'un bord à l'autre, centrée en hauteur sous le bandeau (corrections_v549).
+  const r = await p.evaluate(() => { const f = document.querySelector(".grimoire-fond-livre").getBoundingClientRect(), k = f.width / 2000; return { bas: innerHeight - (f.top + 1080 * k), vh: innerHeight }; });
+  verifier("(v549) 1194 × 834 : le bas de la reliure dans l'écran, avec de la place dessous", r.bas > 0 && r.bas < r.vh * 0.2, `${r.bas.toFixed(1)} px`);
   const html = lire('index.html');
   const vTrace = Number((lire('trace_combat.js').match(/VERSION_IVALIS\s*=\s*(\d+)/) || [])[1]);
   const vJson = JSON.parse(lire('version.json') || "{}").version;

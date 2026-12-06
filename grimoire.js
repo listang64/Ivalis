@@ -67,13 +67,6 @@
     // à l'autre pendant l'ouverture, en même temps que le zoom.
                     ouvert: { x: 200, y: 232, w: 905 } };
     const RELIURE = { x: 68, y: 43, w: 1931, h: 1037 };   // la reliure du livre ouvert, dans son image
-    // v298 : Nico, « le livre, descends-le au max sur l'écran — ne l'agrandis
-    // pas, juste descends-le ». Même taille qu'avant (tout le livre tient à
-    // l'écran), mais posé en bas, un filet de marge sous lui.
-    // v300 : Nico, « sur iPad il y a une marge au-dessus, c'est bien, mais sur
-    // PC il prend toute la fenêtre : réduis le livre pour laisser une marge
-    // raisonnable au-dessus, pour pouvoir afficher des trucs ». 12 % en haut.
-    const MARGE_HAUT = 0.12, MARGE_BAS = 0.012, MARGE_COTE = 0.02;
     // v298 : Nico, « fais un peu plus rapide l'animation de tourner la page » ;
     // v299 : « accélère encore ».
     const DUREE_TOURNE = 500;
@@ -87,14 +80,7 @@
     // v300 : « le marque-page index, réduis sa taille ». À côté, le marque-page
     // du récit (une plume), un peu décalé.
     const MARQUE = { x: 360, y: -30, w: 66, h: 200, penche: -6 };
-    // v301 : au-dessus des pages sortent aussi le marque-page où l'on écrit, la
-    // bande du portrait et les notes des dés (grimoire_recit.css) : jusqu'à
-    // 175 unités au-dessus de l'image du livre. La place leur est gardée.
-    // (v450) Nico : « sur PC, le post-it qui demande d'accepter la mission sort complètement du livre,
-    // hors écran en haut ; pareil pour celui des voyages — quitte à réduire un peu la taille du
-    // livre ». Les post-its montent jusqu'à 300 unités : 260 leur sont gardées (le livre perd un peu
-    // sur un écran large) et ils ne montent jamais plus haut que la place qui reste (--place-haut).
-    const HAUT_DES_MARQUES = 260;
+    // (v450) Les post-its qui sortent au-dessus du livre ne montent jamais plus haut que la place qui reste (--place-haut).
 
     let ecran = null, scene = null, livre = null, pageFlip = null, attrape = null;
     let ouvert = false, chapitre = "", initialise = false, departEnCours = false;
@@ -365,22 +351,19 @@
     //  haut) ; fermé, la couverture est plus petite et centrée.
     // ---------------------------------------------------------------------
     let tableTaille = { w: TABLE.w, h: TABLE.h };
-    // v312 — Nico : « sur iPad, il y a peu de marge en bas du livre ; rehausse-la un
-    // peu sur les plus petits écrans » et « remonte légèrement le livre, il y a trop
-    // de place en haut ». Le livre est posé sur le bas de l'écran : la marge du bas
-    // grandit sur les écrans de moins de 900 px de haut (le haut garde la place
-    // des marque-pages et des papiers).
-    const margeBas = (vh) => (vh < 900 ? 0.04 : MARGE_BAS);
+    // (v549) Nico : « adapte la taille du livre selon la taille des écrans : que les bords du livre (sans compter les
+    // marque-pages des deux côtés, que l'on retirera plus tard) aillent au bord de l'écran et/ou au bord du bandeau menu
+    // du haut ; compte quand même un espace entre le bandeau et le livre d'une taille de 1 bandeau de libre ».
+    // La reliure du livre ouvert (RELIURE) prend toute la place libre : la largeur de l'écran, et en hauteur du bas de
+    // l'écran jusqu'à une hauteur de bandeau sous le bandeau. Elle touche les côtés ou le haut et le bas de cette place,
+    // et se centre dans l'autre sens. Ce qui dépasse de la reliure (marque-pages, papiers) peut sortir de l'écran.
     function mesurer() {
         const vw = window.innerWidth, vh = window.innerHeight;
-        const mb = margeBas(vh);
-        let s = Math.min(vw * (1 - 2 * MARGE_COTE) / LIVRE.w, vh * (1 - MARGE_HAUT - mb) / LIVRE.h);
-        // Le marque-page dépasse au-dessus du livre : sur un écran très large,
-        // le livre perd juste ce qu'il faut pour qu'il reste visible.
-        const place = vh * (1 - mb) - 4;
-        if (place - LIVRE.h * s < HAUT_DES_MARQUES * s) s = place / (LIVRE.h + HAUT_DES_MARQUES);
-        s = Math.min(s, (place - basDuMenu()) / LIVRE.h);   // (v546) le bandeau du menu tient dans la place du haut ; le livre, toujours dessous
-        const gauche = (vw - LIVRE.w * s) / 2, haut = vh * (1 - mb) - LIVRE.h * s;
+        const bas = basDuMenu(), dessus = bas > 0 ? bas + hauteurDuMenu() : 0;
+        const libre = Math.max(1, vh - dessus);
+        const s = Math.min(vw / RELIURE.w, libre / RELIURE.h);
+        const gauche = (vw - RELIURE.w * s) / 2 - RELIURE.x * s;
+        const haut = dessus + (libre - RELIURE.h * s) / 2 - RELIURE.y * s;
         // La table, fermée : elle couvre l'écran ; recadrée autour du livre, sans
         // jamais découvrir son bord (un écran extrême : le livre tient d'abord,
         // le plancher sombre prolonge l'image).
@@ -572,6 +555,12 @@
         const menu = document.getElementById("menu-livre");
         if (!menu || !ecran || ecran.style.display === "none") return 0;
         return Math.max(0, menu.getBoundingClientRect().bottom);
+    }
+    // (v549) La hauteur du bandeau lui-même, sans la marge de sécurité du haut (iPad).
+    function hauteurDuMenu() {
+        const menu = document.getElementById("menu-livre");
+        if (!menu) return 0;
+        return Math.max(0, menu.getBoundingClientRect().height - (parseFloat(getComputedStyle(menu).paddingTop) || 0));
     }
 
     function construire() {
