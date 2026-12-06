@@ -142,9 +142,11 @@ await section(async () => {
   const r = await etat();
   verifier("allumés : sommaire, glossaire", r.allumes === "sommaire|glossaire", r.allumes);
   verifier("sur le journal (pages 1-2), « Sommaire » est l'onglet ouvert", [1, 2].includes(r.page) && r.actif === "sommaire", `page ${r.page}, actif ${r.actif}`);
-  const s = await p.evaluate(() => { const b = document.querySelector('.onglet-livre[data-onglet="sommaire"]'), cs = getComputedStyle(b), apres = getComputedStyle(b, "::after");
-    return { bord: cs.borderTopColor, ombre: cs.boxShadow, losange: apres.content !== "none" && apres.transform !== "none", courant: b.getAttribute("aria-current") }; });
-  verifier("l'onglet ouvert : un cadre doré qui luit, un losange dessous", s.bord !== "rgba(0, 0, 0, 0)" && s.ombre !== "none" && s.losange && s.courant === "page", JSON.stringify(s));
+  // (v548) Nico : « l'onglet sélectionné, une forme un peu trapèze qui ressort et glisse d'un onglet à l'autre » : le cadre doré
+  // et son losange sont le curseur #menu-livre-curseur, posé sous l'onglet ouvert (corrections_v548).
+  const s = await p.evaluate(() => { const b = document.querySelector('.onglet-livre[data-onglet="sommaire"]'), c = document.getElementById("menu-livre-curseur"), rb = b.getBoundingClientRect(), rc = c.getBoundingClientRect();
+    return { bord: getComputedStyle(c.querySelector("path.bord")).stroke, ombre: getComputedStyle(c).filter, losange: !!c.querySelector(".losange") && c.classList.contains("visible") && Math.abs((rc.left + rc.right) / 2 - (rb.left + rb.right) / 2) < 3, courant: b.getAttribute("aria-current") }; });
+  verifier("l'onglet ouvert : un cadre doré qui luit, un losange dessous", s.bord !== "none" && s.ombre !== "none" && s.losange && s.courant === "page", JSON.stringify(s));
   await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="glossaire"]').click()); await p.waitForTimeout(700);
   const g = await etat();
   verifier("le glossaire, pour l'instant, ne mène nulle part (le livre ne bouge pas)", g.page === r.page, `${r.page} → ${g.page}`);

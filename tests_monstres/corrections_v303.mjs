@@ -136,6 +136,7 @@ let ajout = null;
 await section(async () => {
   await p.evaluate(() => { window.__ajouts = []; });
   const texte = "Je tape du poing sur le comptoir et je réclame une chope, et vite !";
+  await attendreQue(() => p.evaluate(() => { const z = document.getElementById("recit-ecriture"); return !!z && z.classList.contains("sortie") && !z.classList.contains("grise"); }), 8000); await p.evaluate(() => document.getElementById("recit-ecrire").click()); await p.waitForTimeout(150); // (v548) la page d'écriture s'ouvre au bouton « Écrire pour… »
   await p.fill("#recit-saisie", texte);
   const t0 = Date.now();
   await p.press("#recit-saisie", "Enter");
@@ -166,6 +167,7 @@ await section(async () => {
   // Le modèle refusé (inconnu, quota…) : Flash-Lite reprend la plume.
   refusPlume = true;
   await p.evaluate(() => { window.__ajouts = []; });
+  await attendreQue(() => p.evaluate(() => { const z = document.getElementById("recit-ecriture"); return !!z && z.classList.contains("sortie") && !z.classList.contains("grise"); }), 8000); await p.evaluate(() => document.getElementById("recit-ecrire").click()); await p.waitForTimeout(150); // (v548) la page d'écriture s'ouvre au bouton « Écrire pour… »
   await p.fill("#recit-saisie", "Je souris à Varos.");
   await p.press("#recit-saisie", "Enter");
   await attendreQue(() => p.evaluate(() => (window.__ajouts || []).some(a => a.col === "Messages_Chat")), 8000);

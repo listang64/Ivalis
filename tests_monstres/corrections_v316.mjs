@@ -231,30 +231,10 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("3. LE PAPIER OÙ L'ON ÉCRIT : DES BORDS ABÎMÉS, PLUS RÉALISTES");
+titre("3. LE PAPIER OÙ L'ON ÉCRIT : RETIRÉ EN v548");
 // =========================================================================
-await section(async () => {
-  await p.evaluate(() => window.GRIMOIRE_RECIT.allerAuRecit()); await p.waitForTimeout(2500); await pose();
-  await relayer([{ idDoc: "m1", ID_Partie: "P1", Auteur_ID: "MJ", Auteur_Nom: "MJ", Est_Narration_IA: true, Texte: "La route serpente entre les collines.", Timestamp: 1000 }], true);
-  await p.waitForTimeout(800);
-  const r = await p.evaluate(() => { const f = document.querySelector(".papier-ecriture"), s = f && f.querySelector(".bords-papier");
-    const clip = f ? f.style.clipPath : "";
-    return { points: (clip.match(/%/g) || []).length / 2, svg: !!s, fibres: s ? (s.querySelector(".fibres").getAttribute("d").match(/M/g) || []).length : 0,
-             dechirure: s ? !!s.querySelector(".dechirure") && !!s.querySelector(".roussi") : false, pli: !!(s && s.querySelector(".pli")),
-             grain: (getComputedStyle(f).backgroundImage.match(/feTurbulence/g) || []).length, roussures: (getComputedStyle(f).backgroundImage.match(/radial-gradient/g) || []).length,
-             saisie: getComputedStyle(f.querySelector("textarea")).zIndex, haut: clip.split(",").slice(5, 30).map(x => parseFloat(x.trim().split(" ")[1])) }; });
-  verifier("une découpe déchirée, finement irrégulière (des dizaines de points)", r.points >= 60, String(r.points));
-  verifier("le haut arraché : des hauteurs qui varient, deux accrocs plus profonds", Math.max(...r.haut) - Math.min(...r.haut) > 2.5, JSON.stringify(r.haut.slice(0, 12)));
-  verifier("à la déchirure : un liseré de fibres claires, un roussi derrière, des fibres qui dépassent", r.svg && r.dechirure && r.fibres >= 8, `${r.fibres} fibres`);
-  verifier("le grain du papier, des rousseurs, un pli de coin", r.grain >= 2 && r.roussures >= 6 && r.pli, `${r.grain} bruits, ${r.roussures} rousseurs`);
-  verifier("le texte reste au-dessus du papier abîmé", r.saisie === "1", r.saisie);
-  const meme = await p.evaluate(() => { const a = document.querySelector(".papier-ecriture").style.clipPath; return a.length > 100 && a === document.querySelector(".papier-ecriture").style.clipPath; });
-  verifier("la déchirure ne change pas d'une partie à l'autre (graine fixe)", meme && /papierDechire\("?|contourDechire\("papier-ecriture"\)/.test(lire("grimoire_recit.js")));
-  await p.evaluate(() => { document.getElementById("recit-ecriture").classList.add("sortie"); document.getElementById("recit-saisie").value = "Je m'approche du feu et tends les mains vers les braises."; });
-  await p.waitForTimeout(900);
-  await cap("v316_papier");
-  if (CAPTURES) { const c = await centre(".papier-ecriture"); await p.screenshot({ path: CAPTURES + "/v316_papier_zoom.png", clip: { x: c.x - c.w / 2 - 20, y: c.y - c.h / 2 - 20, width: c.w + 40, height: c.h + 40 } }); }
-});
+// (v548) Nico : « le gros post-it où les joueurs écrivent leurs RP, intégré de façon dynamique à la suite du RP ; un bouton
+// en noir stylisé à la main » : le papier déchiré n'existe plus (corrections_v548 suit la zone d'écriture dans la page).
 
 console.log(erreurs.length ? "\nErreurs de page : " + erreurs.slice(0, 5).join(" | ") : "");
 console.log(`\n${echecs ? echecs + " ÉCHEC(S)" : "TOUT EST BON"}`);

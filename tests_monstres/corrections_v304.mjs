@@ -312,6 +312,7 @@ await section(async () => {
   await attendreQue(() => p.evaluate(() => document.getElementById("recit-ecriture").classList.contains("sortie")), 5000);
   await p.waitForTimeout(400);
   await p.evaluate(() => { window.__ajouts = []; });
+  await attendreQue(() => p.evaluate(() => { const z = document.getElementById("recit-ecriture"); return !!z && z.classList.contains("sortie") && !z.classList.contains("grise"); }), 8000); await p.evaluate(() => document.getElementById("recit-ecrire").click()); await p.waitForTimeout(150); // (v548) la page d'écriture s'ouvre au bouton « Écrire pour… »
   await p.fill("#recit-saisie", "Je me cache derrière le chêne avec les autres.");
   await p.press("#recit-saisie", "Enter");
   await attendreQue(() => p.evaluate(() => (window.__ajouts || []).some(a => a.col === "Messages_Chat")), 9000);

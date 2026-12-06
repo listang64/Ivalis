@@ -293,6 +293,7 @@ await section(async () => {
   verifier("sans une lettre depuis 90 s, la plume est libre (personne ne reste bloqué)", await p.evaluate(() => !document.getElementById("recit-ecriture").classList.contains("grise")));
   await p.evaluate(() => window.livreRecitPartie({ Plume_Recit: null })); await p.waitForTimeout(300);
   await p.evaluate(() => { window.__plumes = []; window.__partie = {}; window.modifierPartie = async (f) => { const r = f(window.__partie); window.__plumes.push(r); if (r && r.maj) Object.assign(window.__partie, r.maj); return r ? (r.resultat !== undefined ? r.resultat : true) : null; }; });
+  await p.evaluate(() => document.getElementById("recit-ecrire").click()); await p.waitForTimeout(150); // (v548) la page d'écriture s'ouvre au bouton « Écrire pour… »
   await p.focus("#recit-saisie"); await p.keyboard.type("J"); await p.waitForTimeout(300);
   const pris = await p.evaluate(() => JSON.parse(JSON.stringify(window.__partie)));
   verifier("ma première lettre : la plume est à moi, sur la partie", pris.Plume_Recit && pris.Plume_Recit.Joueur === "J1" && pris.Plume_Recit.Nom === "Thorin", JSON.stringify(pris));
@@ -305,6 +306,7 @@ await section(async () => {
   const rendue = await p.evaluate(() => JSON.parse(JSON.stringify([window.__plumes, window.__partie])));
   verifier("tout effacé : je rends la plume — sauf si un autre l'a déjà (je n'efface pas la sienne)", rendue[0].length === 1 && rendue[0][0] === null && rendue[1].Plume_Recit.Joueur === "J2", JSON.stringify(rendue));
   await p.evaluate(() => { window.__partie = {}; window.__plumes = []; window.livreRecitPartie({ Plume_Recit: null }); }); await p.waitForTimeout(300);
+  await p.evaluate(() => document.getElementById("recit-ecrire").click()); await p.waitForTimeout(150); // (v548) la page d'écriture s'ouvre au bouton « Écrire pour… »
   await p.focus("#recit-saisie"); await p.keyboard.type("Salut"); await p.waitForTimeout(300);
   await p.keyboard.press("Enter"); await p.waitForTimeout(4000);
   const envoi = await p.evaluate(() => JSON.parse(JSON.stringify([window.__partie, (window.__ajouts || []).some(a => a.col === "Messages_Chat" && a.data.Texte === "Salut")])));

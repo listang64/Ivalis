@@ -115,7 +115,7 @@
     // pages de texte au hasard, avec de l'écriture, pour simuler que le livre
     // est écrit ». Des pages manuscrites glissées le temps du défilement.
     const NB_FEUILLETS = 12;
-    let dos = null, suite = [], nbPages = 6 + NB_VIERGES, vierges = [], feuillets = [], listeActuelle = [];
+    let dos = null, suite = [], nbPages = 6 + NB_VIERGES, vierges = [], feuillets = [], listeActuelle = [], suiteEnAttente = false;   // (v548) des pages demandées (definirSuite) pas encore posées
     // LES CARTES RÉGIONALES (v308, grimoire_regions.js) : une double page par
     // région, juste après la carte du monde ; le récit vient après elles.
     let pagesRegions = [];
@@ -468,6 +468,10 @@
         <path d="M11 37 V11 H37 V33 H17 V17 H31 V27 H23 V22"/></g></svg></span>`;
     function htmlMenuLivre() {
         return `<nav class="menu-livre" id="menu-livre" aria-label="Le menu du livre">${coinMenu("gauche")}
+            <span class="menu-livre-curseur" id="menu-livre-curseur" aria-hidden="true"><svg preserveAspectRatio="none"><defs>
+                <linearGradient id="fond-curseur-menu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b2b12"/><stop offset="0.55" stop-color="#2e180a"/><stop offset="1" stop-color="#1a0c04"/></linearGradient>
+                <radialGradient id="lueur-curseur-menu" cx="0.5" cy="0.62" r="0.6"><stop offset="0" stop-color="#ffc25a" stop-opacity="0.34"/><stop offset="0.6" stop-color="#c77b22" stop-opacity="0.12"/><stop offset="1" stop-color="#c77b22" stop-opacity="0"/></radialGradient></defs>
+                <path class="fond"/><path class="lueur"/><path class="bord"/></svg><i class="losange"></i></span>
             <div class="menu-livre-onglets">${ONGLETS_MENU.map(([cle, nom, action]) =>
                 `<button type="button" class="onglet-livre" data-onglet="${cle}" data-action="${action}">${nom}</button>`).join("")}</div>
             <button type="button" class="menu-livre-son" id="menu-livre-son" data-action="son-livre" aria-label="Le son et le vocal"
@@ -487,9 +491,29 @@
         majOngletActif();
     }
     // L'onglet de la double page ouverte, éclairé (comme « Grimoire » sur l'image de Nico).
+    // (v548) Nico : « quand on clique de Carte à Récit, l'onglet sélectionné sursaute vers Tâches, revient à Récit et
+    // clignote trois fois : quand on clique sur un onglet, que la sélection reste et ne s'actualise pas en fonction
+    // de là où se trouvent les pages ; si on tourne la page manuellement, l'affichage va sur le bon onglet ».
+    // L'onglet touché garde la main (ongletChoisi) le temps que son geste se fasse ; le livre posé, la première
+    // page tournée ensuite (à la main, ou par un autre geste) rend la main aux pages. Pendant que les feuillets
+    // défilent, rien ne bouge.
+    let ongletChoisi = null;
+    function choisirOnglet(cle) {
+        const o = ongletChoisi = { cle, depuis: Date.now(), pose: false };
+        allumerOnglet(cle);
+        let calme = 0;
+        const guetter = () => {
+            if (ongletChoisi !== o) return;
+            const repos = !pageFlip || (pageFlip.getState() === "read" && !defileEnCours && pageEnAttente === null);
+            calme = repos ? calme + 1 : 0;
+            if (calme >= 6 && Date.now() - o.depuis > 500) { o.pose = true; return; }
+            setTimeout(guetter, 80);
+        };
+        setTimeout(guetter, 80);
+    }
     function majOngletActif() {
-        const menu = document.getElementById("menu-livre");
-        if (!menu) return;
+        if (ongletChoisi) { allumerOnglet(ongletChoisi.cle); return; }
+        if (defileEnCours) return;
         let actif = "";
         if (pageFlip && ouvert) {
             const i = pageFlip.getCurrentPageIndex(), g = i % 2 === 1 ? i : i - 1;
@@ -502,10 +526,46 @@
             else if (dans(pagesGestion)) actif = "camp";
             else if (dans(suite)) actif = "recit";
         }
+        allumerOnglet(actif);
+    }
+    // Une page vient de tourner : après le geste d'un onglet (livre posé), ce sont de nouveau les pages qui disent l'onglet.
+    function pageTourneeOnglet() {
+        if (ongletChoisi && ongletChoisi.pose && !defileEnCours) ongletChoisi = null;
+        majOngletActif();
+    }
+    function allumerOnglet(actif) {
+        const menu = document.getElementById("menu-livre");
+        if (!menu) return;
         menu.querySelectorAll(".onglet-livre").forEach(b => {
             b.classList.toggle("actif", b.dataset.onglet === actif);
             if (b.dataset.onglet === actif) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
         });
+        placerCurseur(menu);
+    }
+    // (v548) Nico : « l'onglet sélectionné, une forme un peu trapèze qui ressort un peu, de manière fluide quand il
+    // bouge sur un autre onglet, exactement comme sur l'image » : un seul cadre doré, en trapèze, qui glisse
+    // sous l'onglet allumé et dépasse sous le bandeau, un losange doré au bas.
+    function placerCurseur(menu, sansGlisser) {
+        menu = menu || document.getElementById("menu-livre");
+        const curseur = menu && menu.querySelector(".menu-livre-curseur"), onglets = menu && menu.querySelector(".menu-livre-onglets");
+        if (!curseur || !onglets) return;
+        const b = onglets.querySelector(".onglet-livre.actif");
+        const rm = menu.getBoundingClientRect(), ro = onglets.getBoundingClientRect();
+        if (!b || !rm.width || !b.offsetWidth) { curseur.classList.remove("visible"); return; }
+        const deborde = Math.round(b.offsetWidth * 0.06) + 8;
+        const w = b.offsetWidth + 2 * deborde, h = curseur.offsetHeight || 1;
+        const x = ro.left - rm.left + b.offsetLeft - onglets.scrollLeft - deborde;
+        const pente = Math.min(h * 0.34, 18);
+        const svg = curseur.querySelector("svg");
+        svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        const trace = `M ${pente + 1.5} 1.5 H ${w - pente - 1.5} Q ${w - pente + 0.8} 1.5 ${w - pente + 1.6} 3.5 L ${w - 1.2} ${h - 1.5} H 1.2 L ${pente - 1.6} 3.5 Q ${pente - 0.8} 1.5 ${pente + 1.5} 1.5 Z`;
+        svg.querySelectorAll("path").forEach(p => p.setAttribute("d", trace));
+        const premiere = !curseur.classList.contains("visible");
+        curseur.classList.toggle("sans-glisser", !!sansGlisser || premiere);
+        curseur.style.width = w + "px";
+        curseur.style.transform = `translateX(${x}px)`;
+        if (premiere || sansGlisser) { void curseur.offsetWidth; curseur.classList.remove("sans-glisser"); }
+        curseur.classList.add("visible");
     }
     // La hauteur du bandeau (sa marge haute comprise) : le livre se pose dessous.
     function basDuMenu() {
@@ -546,6 +606,14 @@
           </div>
           <p class="grimoire-invite" id="grimoire-invite">Touchez le grimoire pour l'ouvrir</p>
           ${htmlMenuLivre()}`;
+        // (v548) Le cadre de l'onglet allumé suit son onglet : bandeau qui change de taille (écran, polices, onglets qui défilent sur un téléphone).
+        {
+            const menu = document.getElementById("menu-livre"), onglets = menu.querySelector(".menu-livre-onglets");
+            onglets.addEventListener("scroll", () => placerCurseur(menu, true), { passive: true });
+            if (typeof ResizeObserver === "function") new ResizeObserver(() => placerCurseur(menu, true)).observe(onglets);
+            else window.addEventListener("resize", () => placerCurseur(menu, true));
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placerCurseur(menu, true)).catch(() => {});
+        }
         scene = document.getElementById("grimoire-scene");
         livre = document.getElementById("grimoire-livre");
         attrape = document.getElementById("grimoire-attrape");
@@ -689,7 +757,7 @@
             if (window.GRIMOIRE_PARAMETRES) window.GRIMOIRE_PARAMETRES.surEtat(etat);
         });
         pageFlip.on("flip", () => bruitPage("page-tourne"));
-        pageFlip.on("flip", () => majOngletActif());   // (v546) l'onglet de la double page ouverte
+        pageFlip.on("flip", () => pageTourneeOnglet());   // (v546) l'onglet de la double page ouverte (v548 : sauf après un onglet touché)
         brancherPrise();
         window.GRIMOIRE_PAGEFLIP = pageFlip;
     }
@@ -1027,6 +1095,7 @@
         if (!pageFlip) return;
         const liste = [pages[0], pages[1], pages[2], pages[3], pages[4], ...(enPartie ? [...pagesCarte, ...pagesRegions, ...pagesGroupe, ...pagesGestion, ...pagesMembres, ...pagesFiches, ...pagesLiens, ...pagesCombats, ...pagesMission, ...pagesPrive] : []), ...suite, ...vierges, dos];
         const generation = ++definirSuite.generation;      // seule la dernière demande s'applique
+        suiteEnAttente = true;
         const appliquer = () => {
             if (generation !== definirSuite.generation) return;
             if (pageFlip.getState() !== "read" || defileEnCours) { setTimeout(appliquer, 80); return; }
@@ -1036,6 +1105,7 @@
             liste.forEach(el => { if (el.parentNode !== livre) livre.appendChild(el); });
             nbPages = liste.length;
             listeActuelle = liste;
+            suiteEnAttente = false;
             muet = true;
             try { pageFlip.updateFromHtml(liste); } catch (e) { console.error("Grimoire : les pages", e); }
             const retrouvee = ouverteAvant ? liste.indexOf(ouverteAvant) : -1;
@@ -1060,16 +1130,19 @@
     // (v308) Demandée pendant qu'une page tourne (ou que les pages défilent), la
     // page voulue attend que le livre se pose : la dernière demande l'emporte.
     let pageEnAttente = null, derniereNavigation = 0;
+    // (v548) Une page voulue donnée par une fonction se compte sur les pages à venir (premiereDeLaSuite…) : elle attend
+    // aussi que les pages demandées (definirSuite) soient dans le livre, sinon elle tomberait quelques pages à côté.
+    const attendLesPages = (n) => typeof n === "function" && suiteEnAttente;
     function allerALaPage(n, interne) {
         if (!pageFlip) return;
         if (!interne) derniereNavigation = Date.now();
-        if (defileEnCours || (pageFlip.getState() !== "read" && pageFlip.getCurrentPageIndex() > 0)) {
+        if (defileEnCours || attendLesPages(n) || (pageFlip.getState() !== "read" && pageFlip.getCurrentPageIndex() > 0)) {
             const premiere = pageEnAttente === null;
             pageEnAttente = { n, depuis: (pageEnAttente && pageEnAttente.depuis) || Date.now() };
             if (premiere) {
                 const reessayer = () => {
                     if (!pageEnAttente) return;
-                    if ((defileEnCours || pageFlip.getState() !== "read") && Date.now() - pageEnAttente.depuis < 3000) { setTimeout(reessayer, 60); return; }
+                    if ((defileEnCours || attendLesPages(pageEnAttente.n) || pageFlip.getState() !== "read") && Date.now() - pageEnAttente.depuis < 3000) { setTimeout(reessayer, 60); return; }
                     const voulue = pageEnAttente.n;
                     pageEnAttente = null;
                     allerALaPage(voulue, true);
@@ -1079,6 +1152,10 @@
             return;
         }
         if (!ouvert) etatOuvert(true);
+        // (v548) Nico : « quand on clique de Carte à Récit, le bouton sélectionné sursaute vers Tâches ». Demandée pendant que le
+        // livre bouge, la page voulue peut être une fonction : elle se calcule à l'arrivée, quand les pages entrées avant elle
+        // entre-temps (combats, groupe…) comptent — un numéro gardé en attente tombait quelques pages trop tôt.
+        if (typeof n === "function") n = n();
         const ici = pageFlip.getCurrentPageIndex();
         const cible = Math.max(1, Math.min(n, nbPages - 2));
         if (ici === cible || (cible % 2 === 0 ? ici === cible - 1 : ici === cible + 1)) return;
@@ -1140,6 +1217,7 @@
             muet = false;
             defileEnCours = false;
             surTourne(pageFlip.getCurrentPageIndex());   // la page d'arrivée compte, elle
+            pageTourneeOnglet();                         // (v548) les feuillets passés, l'onglet de la page d'arrivée
         }
     }
     // UN FEUILLET MANUSCRIT : des lignes d'écriture au hasard, un peu de
@@ -1207,6 +1285,7 @@
     function agir(cible) {
         if (!cible || cible.disabled) return;
         const action = cible.dataset.action;
+        if (cible.classList.contains("onglet-livre")) choisirOnglet(cible.dataset.onglet);   // (v548) l'onglet touché reste allumé
         // (v313) Les pages des Aventuriers ont leurs propres gestes (grimoire_fiches.js).
         if (action === "fiches") { if (window.GRIMOIRE_FICHES) window.GRIMOIRE_FICHES.agir(cible); return; }
         if (action === "creation") { if (window.GRIMOIRE_CREATION) window.GRIMOIRE_CREATION.agir(cible); return; }

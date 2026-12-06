@@ -296,29 +296,32 @@ await section(async () => {
   // v307 : le parchemin et le post-it attendent que la page du Narrateur ait fini de s'écrire.
   await attendreQue(() => p.evaluate(() => document.getElementById("recit-ecriture").classList.contains("sortie")), 4000);
   await p.waitForTimeout(700);
+  // (v548) Nico : « le gros post-it où les joueurs écrivent, intégré de façon dynamique à la suite du RP ; enlève le post-it
+  // narrateur, à la place un bouton discret comme écrit à la main à la fin du récit » : la zone d'écriture est dans la page.
   const r = await p.evaluate(() => {
-    const e = document.getElementById("recit-ecriture"), pap = e.querySelector(".papier-ecriture").getBoundingClientRect(), droite = document.getElementById("grimoire-suite-3").getBoundingClientRect();
-    const pi = document.getElementById("recit-postit"), rp = pi.getBoundingClientRect();
-    return { sorti: e.classList.contains("sortie"), place: document.getElementById("recit-saisie").placeholder, pap: [pap.left, pap.right, pap.top, pap.bottom], page: [droite.left, droite.right, droite.top, droite.bottom],
-             postit: pi.classList.contains("sortie"), postitDepasse: rp.right > droite.right + 5, postitTexte: pi.innerText.trim() };
+    const e = document.getElementById("recit-ecriture"), z = e.getBoundingClientRect(), page = e.closest(".page-grimoire"), rp = page ? page.getBoundingClientRect() : null;
+    const pi = document.getElementById("recit-postit");
+    return { sorti: e.classList.contains("sortie"), place: document.getElementById("recit-saisie").placeholder, dansLaPage: !!rp && z.left >= rp.left - 1 && z.right <= rp.right + 1 && z.bottom <= rp.bottom + 1,
+             postit: pi.classList.contains("sortie") && e.contains(pi), postitTexte: pi.querySelector(".mot-narrateur").textContent.trim() };
   });
-  // v301 : le parchemin est devenu un marque-page au-dessus de la page de droite (corrections_v301).
-  verifier("sur les pages du récit, le parchemin d'écriture sort (v301 : au-dessus de la page droite)", r.sorti && r.pap[0] > r.page[0] && r.pap[1] < r.page[1] && r.pap[2] < r.page[2], JSON.stringify(r.pap.map(Math.round)));
+  verifier("(v548) sur les pages du récit, la zone d'écriture est là, dans la page, à la suite du récit", r.sorti && r.dansLaPage, JSON.stringify(r));
   verifier("… pour écrire ce que son héros dit ou fait", r.place === "Ce que Thorin dit ou fait…", r.place);
-  verifier("le post-it « Narrateur » dépasse du côté droit du livre", r.postit && r.postitDepasse && r.postitTexte === "Narrateur", r.postitTexte);
+  verifier("(v548) dessous, le bouton discret « Appeler le Narrateur »", r.postit && r.postitTexte === "Appeler le Narrateur", r.postitTexte);
   // Le texte de la page de droite ne passe jamais sous le parchemin : elle garde sa marge basse.
   const marge = await p.evaluate(() => { const c = document.querySelector("#grimoire-suite-3 .page-recit"); return parseFloat(getComputedStyle(c).paddingBottom) / c.getBoundingClientRect().height; });
   verifier("v301 : la page de droite n'a plus à garder de marge basse", marge < 0.1, marge.toFixed(2));
   // Sur l'index, le parchemin et le post-it rentrent.
   await p.evaluate(() => window.grimoireAllerIndex());
   await p.waitForTimeout(900);
-  const i = await p.evaluate(() => ({ e: document.getElementById("recit-ecriture").classList.contains("sortie"), p: document.getElementById("recit-postit").classList.contains("sortie") }));
+  // (v548) La zone quitte la page : hors du récit, elle n'est plus dans le livre.
+  const i = await p.evaluate(() => { const vu = (id) => { const el = document.getElementById(id); return !!el && el.offsetParent !== null; }; return { e: vu("recit-ecriture"), p: vu("recit-postit") }; });
   verifier("ailleurs dans le livre (l'index), ils rentrent", !i.e && !i.p, JSON.stringify(i));
   await p.evaluate(() => window.GRIMOIRE_RECIT.allerAuRecit());
   await p.waitForTimeout(1000);
   // ÉCRIRE : la poussière, le Narrateur lite, la ligne du livre.
   await p.evaluate(() => { window.__sons = []; window.__ajouts = []; });
   const texte = "Je lève ma chope et je trinque à la santé de ce vieux grincheux de Varos !";
+  await attendreQue(() => p.evaluate(() => { const z = document.getElementById("recit-ecriture"); return !!z && z.classList.contains("sortie") && !z.classList.contains("grise"); }), 8000); await p.evaluate(() => document.getElementById("recit-ecrire").click()); await p.waitForTimeout(150); // (v548) la page d'écriture s'ouvre au bouton « Écrire pour… »
   await p.fill("#recit-saisie", texte);
   await p.press("#recit-saisie", "Enter");
   await p.waitForTimeout(350);
@@ -343,6 +346,7 @@ await section(async () => {
   // Le Narrateur lite en panne : la ligne part quand même, telle quelle.
   iaEnPanne = true;
   await p.evaluate(() => { window.__ajouts = []; });
+  await attendreQue(() => p.evaluate(() => { const z = document.getElementById("recit-ecriture"); return !!z && z.classList.contains("sortie") && !z.classList.contains("grise"); }), 8000); await p.evaluate(() => document.getElementById("recit-ecrire").click()); await p.waitForTimeout(150); // (v548) la page d'écriture s'ouvre au bouton « Écrire pour… »
   await p.fill("#recit-saisie", "Je cherche la sortie de derrière");
   await cliquer("#recit-envoyer");
   await attendreQue(() => p.evaluate(() => (window.__ajouts || []).length > 0), 5000);
@@ -536,7 +540,7 @@ await section(async () => {
   await p.waitForTimeout(1200);
   const l = await p.evaluate(() => ({ page: window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), lecture: window.GRIMOIRE_RECIT.etat().lecture,
     titre: (document.querySelector("#grimoire-suite-2 .titre-chapitre") || {}).textContent, num: (document.querySelector("#grimoire-suite-2 .numero-chapitre") || {}).textContent,
-    texte: document.getElementById("grimoire-suite-2").innerText, ecriture: document.getElementById("recit-ecriture").classList.contains("sortie") }));
+    texte: document.getElementById("grimoire-suite-2").innerText, ecriture: (e => !!e && e.classList.contains("sortie"))(document.getElementById("recit-ecriture")) })); // (v548) hors d'un chapitre en cours, la zone n'est pas dans le livre
   verifier("un chapitre relu : chargé à la demande, ses pages, son titre", l.page === (await P0()) + 2 && l.lecture === res.id && l.num === "Chapitre I" && l.titre === "La tournée du nain" && /J'ai connu des tavernes/.test(l.texte), JSON.stringify({ ...l, texte: "" }));
   verifier("… on ne l'écrit plus (pas de parchemin)", !l.ecriture);
   await cliquer('.lien-recit[data-recit="courant"]');

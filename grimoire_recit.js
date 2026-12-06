@@ -532,6 +532,7 @@ function prechargerImagesRecit() {
     [0, 1, 2, 3, -2, -1].forEach(d => chargerImagesRecit(etat.elements[gauche + d - premiereSuite()]));
 }
 // Rend les pages du chapitre (HTML) : une page par élément.
+const PLACE_ECRITURE = `<div class="place-ecriture"></div>`;
 function paginer(entrees) {
     const pages = [];
     let j = 0;
@@ -633,6 +634,14 @@ function paginer(entrees) {
             fermer();
         }
     }
+    // (v548) Nico : « le gros post-it où les joueurs écrivent leur RP, intègre-le de façon dynamique à la suite du
+    // RP » ; « à la place du post-it du narrateur, un bouton discret, comme écrit à la main, toujours à la fin du
+    // récit ». Au bout du chapitre en cours, une place gardée sur la page : la plume des joueurs et l'appel du
+    // Narrateur s'y posent (placerZoneEcriture). Pas de place assez grande en bas de la page : elle passe à la suivante.
+    if (!etat.lecture) {
+        boite.insertAdjacentHTML("beforeend", PLACE_ECRITURE);
+        if (deborde()) { boite.lastElementChild.remove(); fermer(); boite.insertAdjacentHTML("beforeend", PLACE_ECRITURE); }
+    }
     if (boite.innerHTML.trim() || !pages.length) {
         pages.push(boite.innerHTML || `<p class="page-blanche"></p>`);
         if (reservee !== null && pages.length % 2) { pages.push(reservee); reservee = null; }
@@ -726,11 +735,21 @@ function rendre() {
     const avant = etat.pagesRecit;
     etat.pagesRecit = recit.length;
     if (change) g.definirSuite(etat.elements);
+    placerZoneEcriture();
     prechargerImagesRecit();
     appliquerEcriture();
     // (v304 : le livre ne tourne plus tout seul quand le récit passe à la page
     // suivante — la plume finit la double page ouverte, le lecteur tourne.)
     majInterface();
+}
+// (v548) La plume des joueurs et l'appel du Narrateur, dans la place gardée au bout du récit (la même zone,
+// déplacée : ce qu'on y a écrit reste) ; un chapitre relu n'en a pas.
+function placerZoneEcriture() {
+    if (!elts || !elts.ecriture) return;
+    let place = null;
+    for (const el of etat.elements) { place = el.querySelector(".place-ecriture"); if (place) break; }
+    if (!place) { if (elts.ecriture.parentNode) elts.ecriture.remove(); return; }
+    if (elts.ecriture.parentNode !== place) place.appendChild(elts.ecriture);
 }
 // Les mots pas encore écrits se cachent (l'encre les écrira).
 function appliquerEcriture() {
@@ -808,7 +827,7 @@ function construireOrdreEcriture() {
 function allerALaDernierePage() {
     const g = G();
     if (!g) return;
-    g.allerALaPage(pageALire());
+    g.allerALaPage(pageALire);   // (v548) calculée à l'arrivée (grimoire.js, allerALaPage)
 }
 // LÀ OÙ ON N'A PAS ENCORE LU (v311). Nico : « le narrateur a écrit sur trois
 // pages, ça m'a ouvert direct à la troisième ; il faudrait que, si je n'ai pas lu
@@ -851,6 +870,8 @@ const SVG_PLUME = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class="plei
 // au-dessus de la plume, dans l'encart où les joueurs écrivent ; un dessin en noir
 // dans le même style que la plume, d'un symbole de tête qui parle, discret ».
 const SVG_TETE_PARLE = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class="plein" d="M9 33 C8 27 6 24 6.5 18 C7 10 13 5.5 19.5 6 C25 6.4 28.5 10.5 28.6 15.5 C28.7 17.5 30.5 19.5 30.6 20.6 C30.7 21.6 29 21.8 28.7 22.4 C28.5 23 29 24.6 28.4 25.4 C27.8 26.2 26.6 25.8 26.6 26.8 C26.6 28 27.4 29.6 25.8 30.4 C24.2 31.2 21 30.3 20.2 31.3 C19.6 32 19.8 33 19.8 34"/><path d="M32.5 13.5 C34.4 15.2 34.6 18.6 32.6 20.6"/><path d="M35.2 10.6 C38.6 13.8 38.8 20.6 35.4 23.8"/></svg>`;
+// (v548) Le cadre du bouton noir : un trait d'encre tracé à la main, qui ne se referme pas tout à fait.
+const CADRE_MAIN = `<svg class="cadre-main" viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true"><path d="M7 9 C40 5 95 7 140 5.5 C163 4.8 182 6 194 8.5 C196.5 18 195.5 32 193 42.5 C150 45.5 95 44 52 45.2 C33 45.7 18 45 6.5 43.5 C4.5 33 5 20 8.5 7"/><path class="reprise" d="M186 4 C190 5 193.5 7.5 195 11"/></svg>`;
 const SILHOUETTE = `<svg class="silhouette" viewBox="0 0 100 140" aria-hidden="true"><path d="M50 18 C64 18 70 30 69 42 C68 56 60 66 50 66 C40 66 32 56 31 42 C30 30 36 18 50 18 Z"/><path d="M14 136 C16 104 30 84 50 82 C70 84 84 104 86 136"/></svg>`;
 function creerElements() {
     const g = G();
@@ -876,24 +897,26 @@ function creerElements() {
     notes.className = "recit-notes";
     notes.id = "recit-notes";
     avantLivre(notes);
-    const postit = document.createElement("button");
-    postit.type = "button";
-    postit.className = "recit-postit";
-    postit.id = "recit-postit";
-    postit.setAttribute("aria-label", "Le Narrateur écrit la suite");
-    postit.innerHTML = `<span class="papier-postit">${SVG_PLUME}<span class="mot-narrateur">Narrateur<span class="compte-narrateur" id="recit-compte-narrateur"></span></span></span>`;
-    avantLivre(postit);
+    // (v548) Le papier d'écriture et le post-it du Narrateur ne sortent plus du livre : une zone dans la page, à
+    // la suite du récit. Un bouton noir, comme tracé à la main, « prend la plume » ; le premier qui écrit la
+    // garde (les autres attendent, v387) ; envoyé, son texte part en poussière dans le livre et s'y récrit.
+    // Dessous, discret, l'appel du Narrateur, avec le compte des joueurs qui l'ont demandé (v456).
     const ecriture = document.createElement("div");
-    ecriture.className = "recit-ecriture";
+    ecriture.className = "zone-ecriture-recit";
     ecriture.id = "recit-ecriture";
-    ecriture.innerHTML = `<form class="papier-ecriture" id="recit-form" novalidate>
-        <div class="choix-heros" id="recit-choix-heros"></div>
+    ecriture.innerHTML = `<div class="choix-heros" id="recit-choix-heros"></div>
+      <button type="button" class="bouton-main bouton-ecrire" id="recit-ecrire">${CADRE_MAIN}${SVG_PLUME}<span id="recit-ecrire-texte">Prendre la plume</span></button>
+      <form class="saisie-livre" id="recit-form" novalidate>
         <textarea id="recit-saisie" rows="3" maxlength="900" placeholder="Ce que ton héros dit ou fait…"></textarea>
-        <button type="button" class="ecriture-micro" id="recit-micro" aria-label="Dicter à voix haute" title="Dicter à voix haute">${SVG_TETE_PARLE}</button>
-        <button type="submit" class="ecriture-plume" id="recit-envoyer" aria-label="Écrire dans le livre">${SVG_PLUME}</button>
-      </form>`;
-    papierDechire(ecriture.querySelector(".papier-ecriture"));
-    avantLivre(ecriture);                  // (v301) un marque-page : sous les pages, il sort par le haut
+        <span class="outils-saisie">
+          <button type="button" class="ecriture-micro" id="recit-micro" aria-label="Dicter à voix haute" title="Dicter à voix haute">${SVG_TETE_PARLE}</button>
+          <button type="submit" class="ecriture-plume" id="recit-envoyer" aria-label="Écrire dans le livre" title="Écrire dans le livre">${SVG_PLUME}</button>
+        </span>
+      </form>
+      <div class="plume-occupee" id="recit-plume-occupee" aria-live="polite"></div>
+      <button type="button" class="bouton-main bouton-narrateur" id="recit-postit" aria-label="Appeler le Narrateur pour la suite">
+        <span class="mot-narrateur">Appeler le Narrateur</span><span class="compte-narrateur" id="recit-compte-narrateur"></span></button>`;
+    const postit = ecriture.querySelector("#recit-postit");
     // (v369) « LECTURE TERMINÉE » : le même marque-page, plus petit, qui sort à
     // la place du papier d'écriture tant que tout le monde n'a pas fini de lire.
     const lecture = document.createElement("div");
@@ -915,7 +938,11 @@ function creerElements() {
     elts.form.addEventListener("submit", (ev) => { ev.preventDefault(); envoyer(); });
     elts.saisie.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); envoyer(); } });
     elts.saisie.addEventListener("input", surSaisie);          // (v387) la plume se prend à la première lettre
-    ecriture.querySelector(".papier-ecriture").insertAdjacentHTML("beforeend", `<div class="plume-occupee" id="recit-plume-occupee" aria-live="polite"></div>`);
+    // (v548) Le bouton noir ouvre la page d'écriture ; vide et quittée, elle se referme.
+    toucherVite(ecriture.querySelector("#recit-ecrire"), () => ouvrirEcriture());
+    elts.saisie.addEventListener("blur", () => setTimeout(() => {
+        if (elts && !elts.saisie.value.trim() && !etat.envoi && !dictee.voulue && document.activeElement !== elts.saisie) { elts.ecriture.classList.remove("ouverte"); majInterface(); }
+    }, 250));
     elts.micro = ecriture.querySelector("#recit-micro");
     toucherVite(elts.micro, () => basculerDictee());
     toucherVite(postit, () => lancerNarrateur());
@@ -1237,7 +1264,7 @@ function allerAuRecit() {
 function allerAuSommaireDuRecit() {
     if (!etat.actif) return;
     if (etat.lecture) { etat.lecture = null; rendre(); }
-    G().allerALaPage(premiereSuite());
+    G().allerALaPage(premiereSuite);   // (v548) calculée à l'arrivée
 }
 // LE MARQUE-PAGE DU RÉCIT (v307). Nico : « ça amène à la dernière page du récit ;
 // fais que si on rappuie une deuxième fois, ça amène à l'index des chapitres ».
@@ -1248,7 +1275,7 @@ function marqueDuRecit() {
         // (v311) la double page à lire : la première pas encore lue, sinon la dernière.
         const gauche = pageALire();
         const ici = pf.getCurrentPageIndex();
-        if (ici === gauche || ici === gauche + 1) { g.allerALaPage(premiereSuite()); return; }
+        if (ici === gauche || ici === gauche + 1) { g.allerALaPage(premiereSuite); return; }   // (v548) calculée à l'arrivée
     }
     allerAuRecit();
 }
@@ -1287,7 +1314,8 @@ function majInterface() {
     // (v369) Après chaque réponse du Narrateur : « Lecture terminée », puis le
     // papier d'écriture s'ouvre pour tout le monde en même temps.
     const lecture = etatLecture();
-    const ouvrir = recit && posee && !bloque && !ecrit && !!heros && !lecture.enAttente;
+    // (v548) La zone d'écriture est dans la page, au bout du récit : elle ne dépend plus de la page ouverte.
+    const ouvrir = !bloque && !ecrit && !!heros && !lecture.enAttente;
     majLecture(lecture, recit && posee && !ecrit && !combat && lecture.enAttente, fige);
     // (v396) Le Narrateur écrit, ou sa page attend encore ma « Lecture terminée » :
     // le chat vocal (vocal.js) baisse la voix des autres.
@@ -1300,19 +1328,22 @@ function majInterface() {
     const texteEnCours = texteDeJoueurEnEcriture();
     elts.ecriture.classList.toggle("grise", !!autre || !!texteEnCours);
     elts.saisie.readOnly = !!etat.envoi || !!autre || !!texteEnCours;
-    const occupee = document.getElementById("recit-plume-occupee");
+    const occupee = elts.ecriture.querySelector("#recit-plume-occupee");
     if (occupee) occupee.textContent = autre ? `${autre.Nom || "Un autre joueur"} écrit… attends la fin de son message.`
         : texteEnCours ? `La plume écrit le texte de ${texteEnCours.Auteur_Nom || "ton compagnon"}… attends qu'elle ait fini.` : "";
     if (autre && dictee.voulue) arreterDictee();
     clearTimeout(etat.revoirPlume);
     if (autre) etat.revoirPlume = setTimeout(majInterface, Math.max(500, (Number(autre.Depuis) || 0) + DELAI_PLUME_MS - Date.now() + 200));
-    const etaitSorti = elts.ecriture.classList.contains("sortie");
     if (!fige) elts.ecriture.classList.toggle("sortie", ouvrir);
-    if (ouvrir && !etaitSorti && window.matchMedia && !window.matchMedia("(hover: none)").matches) setTimeout(() => { try { elts.saisie.focus({ preventScroll: true }); } catch (e) {} }, 450);
+    // (v548) La page d'écriture reste ouverte tant qu'on y a écrit, ou qu'on tient la plume.
+    if (!ouvrir || autre || texteEnCours) { if (!elts.saisie.value.trim() && !etat.envoi) elts.ecriture.classList.remove("ouverte"); }
+    else if (elts.saisie.value.trim() || etat.plumeMoi) elts.ecriture.classList.add("ouverte");
     if (heros) {
         elts.saisie.placeholder = `Ce que ${heros.prenom} dit ou fait…`;
+        const ecrire = elts.ecriture.querySelector("#recit-ecrire-texte");
+        if (ecrire) ecrire.textContent = `Écrire pour ${heros.prenom}`;
         const liste = mesHeros();
-        document.getElementById("recit-choix-heros").innerHTML = liste.map(h =>
+        elts.ecriture.querySelector("#recit-choix-heros").innerHTML = liste.map(h =>
             `<a class="heros-choix${h.idPersonnage === heros.idPersonnage ? " choisi" : ""}" data-heros="${echapper(h.idPersonnage)}">${echapper(h.prenom)}</a>`).join("");
     }
     // v307 : Nico, « quand on clique sur le marque-page du narrateur, fais-le rentrer
@@ -1322,11 +1353,14 @@ function majInterface() {
     if (etat.narrateurDemande && (etat.verrou || attente.manquants.length || Date.now() - etat.narrateurDemande > 15000)) etat.narrateurDemande = 0;
     // (v370) Tant que tout le monde n'a pas fini de lire, on ne relance pas le Narrateur.
     const narrateurOccupe = !!etat.narrateurDemande || bloque || ecrit || lecture.enAttente;
-    if (!fige) elts.postit.classList.toggle("sortie", recit && posee && !narrateurOccupe);
+    if (!fige) elts.postit.classList.toggle("sortie", !narrateurOccupe);
     // (v456) Le compte des appels ; le rappel qui tremble chez ceux qui n'ont pas encore appelé ; le mien, éteint.
     const appels = appelsNarrateur(), jAppele = appels.qui.includes(moi());
-    const compte = document.getElementById("recit-compte-narrateur");
-    if (compte) compte.textContent = appels.qui.length && appels.attendus.length > 1 ? ` ${appels.qui.length}/${appels.attendus.length}` : "";
+    const compte = elts.postit.querySelector("#recit-compte-narrateur");
+    // (v548) Nico : « avec le nombre de votes des joueurs qui demandent à l'envoyer ».
+    if (compte) compte.textContent = appels.attendus.length ? ` (${appels.qui.length}/${appels.attendus.length})` : "";
+    const motNarrateur = elts.postit.querySelector(".mot-narrateur");
+    if (motNarrateur) motNarrateur.textContent = jAppele && appels.manquants.length ? "Narrateur appelé, on attend les autres" : "Appeler le Narrateur";
     elts.postit.classList.toggle("rappel", !narrateurOccupe && appels.qui.length > 0 && !jAppele);
     elts.postit.classList.toggle("appele", !narrateurOccupe && jAppele && appels.manquants.length > 0);
     elts.postit.title = jAppele && appels.manquants.length ? `En attente : ${appels.manquants.map(nomJoueurLecture).join(", ")}` : "";
@@ -1594,6 +1628,14 @@ async function lancerNarrateur() {
     majInterface();
 }
 
+// (v548) Le bouton noir : la page d'écriture s'ouvre sous le récit, le curseur dedans.
+function ouvrirEcriture() {
+    if (!elts || !elts.ecriture.classList.contains("sortie") || elts.ecriture.classList.contains("grise")) return;
+    son("page-prise", 0.4);
+    elts.ecriture.classList.add("ouverte");
+    try { elts.saisie.focus({ preventScroll: true }); } catch (e) {}
+}
+
 // ---------------------------------------------------------------------
 //  ÉCRIRE DANS LE LIVRE : le texte part en poussière, le Narrateur lite le
 //  récrit, la ligne s'écrit dans le livre.
@@ -1614,6 +1656,7 @@ async function envoyer() {
     catch (e) { console.warn("Le Narrateur lite :", e); }
     if (!livre) livre = `${heros.prenom} : « ${texte} »`;
     await vol;
+    if (elts && !elts.saisie.value.trim()) elts.ecriture.classList.remove("ouverte");   // (v548)
     const date = window.DATE_EN_JEU_ACTUELLE || {};
     try {
         await addDoc(collection(db, "Messages_Chat"), {

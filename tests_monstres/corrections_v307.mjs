@@ -153,6 +153,7 @@ titre("1. LA LIGNE D'UN JOUEUR : SON PARAGRAPHE ; LE PAPIER RESTE SORTI PENDANT 
 let ajout = null;
 await section(async () => {
   await p.evaluate(() => { window.__ajouts = []; });
+  await attendreQue(() => p.evaluate(() => { const z = document.getElementById("recit-ecriture"); return !!z && z.classList.contains("sortie") && !z.classList.contains("grise"); }), 8000); await p.evaluate(() => document.getElementById("recit-ecrire").click()); await p.waitForTimeout(150); // (v548) la page d'écriture s'ouvre au bouton « Écrire pour… »
   await p.fill("#recit-saisie", "Je tape du poing sur le comptoir et je réclame une chope !");
   await p.press("#recit-saisie", "Enter");
   await p.waitForTimeout(400);
@@ -184,14 +185,16 @@ await section(async () => {
   await p.evaluate(async () => { if (window.CAMP) window.CAMP.joueursConnectes = async () => new Set(["J1", "J2"]); await window.GRIMOIRE_RECIT.rafraichirConnectes(true); });   // (v505) Lyra est connectée
   await p.evaluate(() => window.livreRecitPartie({ Appel_Narrateur: { J2: Date.now() - 50 } }));
   await p.waitForTimeout(150);
-  const rap = await p.evaluate(() => { const el = document.getElementById("recit-postit"), papier = el.querySelector(".papier-postit");
+  // (v548) Le post-it est devenu un bouton discret écrit à la main, dans la page : c'est lui qui tremble ; le compte entre parenthèses.
+  const rap = await p.evaluate(() => { const el = document.getElementById("recit-postit"), papier = el;
     return { rappel: el.classList.contains("rappel"), anim: getComputedStyle(papier).animationName, compte: document.getElementById("recit-compte-narrateur").textContent.trim(), tours: window.__tours, sortie: el.classList.contains("sortie") }; });
-  verifier("(v456) Lyra a appelé le Narrateur : chez Thorin, son post-it tremble de temps en temps (1/2), et rien ne part encore", rap.rappel && rap.anim === "rappel-narrateur" && rap.compte === "1/2" && rap.tours === 0 && rap.sortie, JSON.stringify(rap));
+  verifier("(v456) Lyra a appelé le Narrateur : chez Thorin, son post-it tremble de temps en temps (1/2), et rien ne part encore", rap.rappel && rap.anim === "rappel-narrateur" && rap.compte === "(1/2)" && rap.tours === 0 && rap.sortie, JSON.stringify(rap));
   await p.evaluate(() => document.getElementById("recit-postit").click());
   await p.waitForTimeout(700);
-  const a = await p.evaluate(() => { const el = document.getElementById("recit-postit"), r = el.getBoundingClientRect(), d = document.getElementById("grimoire-suite-3").getBoundingClientRect();
-    return { sortie: el.classList.contains("sortie"), depasse: r.right - d.right, tours: window.__tours }; });
-  verifier("touché par le dernier joueur : le Narrateur est appelé, le post-it rentre tout entier dans le livre", !a.sortie && a.depasse <= 1 && a.tours === 1, JSON.stringify(a));
+  // (v548) Plus de post-it qui dépasse du livre : le bouton est dans la page ; le Narrateur appelé, il s'efface, comme le post-it rentrait.
+  const a = await p.evaluate(() => { const el = document.getElementById("recit-postit");
+    return { cache: el.offsetParent === null || el.getBoundingClientRect().width === 0, tours: window.__tours }; });
+  verifier("(v548) touché par le dernier joueur : le Narrateur est appelé, le bouton s'efface", a.cache && a.tours === 1, JSON.stringify(a));
   const enBase = await p.evaluate(() => (window.__majs || []).filter(m => /^Systeme_Parties\//.test(m.chemin) && m.data && m.data["Appel_Narrateur.J1"] > 0).map(m => m.chemin));
   verifier("(v456) l'appel de Thorin est rangé sur la partie (Appel_Narrateur)", enBase.length === 1, JSON.stringify(enBase));
   // Le Narrateur réfléchit (le verrou), puis écrit sa page.
