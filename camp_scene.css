@@ -78,11 +78,18 @@
 .bouton-camp:hover { transform: translateY(-1px) scale(1.03); }
 .bouton-camp.eteint { opacity: 0.6; }
 
-/* LE RETOUR AU LIVRE, LE HÉROS PRINCIPAL, LA NOTE. */
-.retour-livre-camp { position: absolute; left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 200; padding: 0.45em 1em; border-radius: 6px;
-  border: 1px solid rgba(243, 233, 214, 0.55); background: rgba(14, 9, 5, 0.6); color: #f3e9d6; cursor: pointer;
-  font-family: 'Cinzel', serif; font-size: clamp(13px, 1.3vw, 17px); }
-.retour-livre-camp:hover { background: rgba(14, 9, 5, 0.8); }
+/* LE RETOUR AU LIVRE ET LA NOTE. */
+.retour-livre-camp {
+  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 200;
+  display: grid; place-items: center; width: clamp(58px, 7vw, 80px); height: clamp(58px, 7vw, 80px);
+  padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; transition: transform 0.18s ease;
+}
+.retour-livre-camp img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+@media (hover: hover) { .retour-livre-camp:hover { transform: scale(1.06); } }
+.retour-livre-camp:active { transform: scale(0.96); }
+.retour-livre-camp:focus-visible { outline: 2px solid #e2b44c; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .retour-livre-camp { transition: none; } }
 .note-camp { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); z-index: 220; margin: 0; padding: 8px 16px; border-radius: 6px;
   max-width: calc(100vw - 32px); background: rgba(244, 232, 208, 0.95); color: #24150a; font-family: 'Almendra', serif; font-size: 16px;
   opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
@@ -134,16 +141,6 @@
   line-height: 0; font-size: 0; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
 .dev-encarts-camp svg { width: 100%; height: 100%; fill: #b3261e; fill-rule: evenodd; transition: transform 0.4s ease; }
 .dev-encarts-camp:hover svg { transform: rotate(60deg); }
-
-/* (v536) LE BOUTON DU LIVRE : en bas à droite, rond, transparent, un contour doré qui luit, un livre ouvert doré (le style du
-   bouton du camp, grimoire.css, .bouton-camp-livre). */
-.retour-livre-camp { left: auto; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); width: 58px; height: 58px; padding: 10px; border-radius: 50%;
-  background: rgba(0, 0, 0, 0.14); border: 2px solid #e2b44c; color: transparent; font-size: 0; line-height: 0;
-  box-shadow: 0 0 8px rgba(242, 196, 90, 0.75), 0 0 18px rgba(242, 196, 90, 0.4), inset 0 0 8px rgba(242, 196, 90, 0.35);
-  transition: transform 0.2s ease, box-shadow 0.2s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.retour-livre-camp:hover { background: rgba(0, 0, 0, 0.14); transform: scale(1.06); box-shadow: 0 0 12px rgba(242, 196, 90, 0.95), 0 0 26px rgba(242, 196, 90, 0.55), inset 0 0 10px rgba(242, 196, 90, 0.45); }
-.retour-livre-camp svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 3px rgba(242, 196, 90, 0.9)) drop-shadow(0 0 7px rgba(242, 196, 90, 0.5)); }
-.retour-livre-camp path { fill: none; stroke: #f2cf6a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* (v536) Les feuilles du camp, calées en bas, sous les boutons (camp_feuilles.js, largeurFeuille) ; la barre des boutons
    reste au-dessus du voile, pour passer d'une double page à l'autre. */
