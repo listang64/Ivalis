@@ -81,7 +81,7 @@
 /* LE RETOUR AU LIVRE ET LA NOTE. */
 .retour-livre-camp {
   position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 200;
-  display: grid; place-items: center; width: clamp(116px, 14vw, 160px); height: clamp(116px, 14vw, 160px);
+  display: grid; place-items: center; width: clamp(126px, 15vw, 174px); height: clamp(126px, 15vw, 174px);
   padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; touch-action: manipulation;
   -webkit-tap-highlight-color: transparent; transition: transform 0.18s ease;
 }

@@ -83,7 +83,7 @@ let personnages = {};   // id → { id, nom, joueur, fiche, images }
 // (v513) Nico : « les images des boutons du camp » (le texte est peint dessus) ; « enlève Flâner dans le camp » ;
 // « un nouveau bouton Entraînement ». Réduites (600 px de large au plus) et compressées.
 const imageBouton = (v, n) => `https://res.cloudinary.com/dlkjq4kvg/image/upload/w_600,c_limit,q_auto,f_auto/${v}/${n}.png`;
-const IMAGE_BOUTON_LIVRE = new URL("./images/bouton-livre-camp.webp", import.meta.url).href;
+const IMAGE_BOUTON_LIVRE = new URL("./images/bouton-livre-camp-v2.webp", import.meta.url).href;
 const BOUTONS = [
     ["conseil", "Former le conseil", imageBouton("v1796076108", "IMG_2330_os3ddj")],
     ["gestion", "Gestion du camp", imageBouton("v1796076108", "IMG_2331_mbr9lq")],
