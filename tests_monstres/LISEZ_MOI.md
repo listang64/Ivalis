@@ -13154,6 +13154,14 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v550 — Le livre centré en largeur et toujours collé en bas de l'écran
+
+- Nico : « On le garde centré au centre, et toujours collé vers le bas de l'écran. Car sous le bandeau on va bientôt mettre un sous-bandeau. »
+- **`grimoire.js`** : dans `mesurer()`, la taille du livre ne change pas (celle de la v549), mais le bas de la reliure est toujours posé sur le bas de l'écran. Sur un écran plutôt haut (iPad, 1440 × 900, 1280 × 1024, iPad debout…), le livre n'est plus centré en hauteur : la place libre reste sous le bandeau, pour le futur sous-bandeau. Il reste centré en largeur partout.
+- **`index.html`** : `grimoire.js` v59.
+- Ancien banc suivi : v549 (« centrée dans l'autre sens » devient « centrée en largeur ou collée en bas »).
+- Banc : `corrections_v550.mjs` (les neuf tailles d'écran de la v549 : le bas de la reliure touche le bas de l'écran, elle est centrée en largeur, touche les côtés ou le bandeau + 1 bandeau sans le dépasser ; les pages suivent ; une page se tourne).
+
 ## v549 — La taille du livre suit l'écran : la reliure aux bords, un bandeau d'espace sous le menu
 
 - Nico : « adapte la taille du livre selon la taille des écrans : que les bords du livre (sans compter les marque-pages des deux côtés, que l'on retirera plus tard) aillent au bord de l'écran et/ou au bord du bandeau menu du haut ; compte quand même un espace entre le bandeau et le livre d'une taille de 1 bandeau de libre ».

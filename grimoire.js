@@ -363,7 +363,9 @@
         const libre = Math.max(1, vh - dessus);
         const s = Math.min(vw / RELIURE.w, libre / RELIURE.h);
         const gauche = (vw - RELIURE.w * s) / 2 - RELIURE.x * s;
-        const haut = dessus + (libre - RELIURE.h * s) / 2 - RELIURE.y * s;
+        // Nico : « On le garde centré, et toujours collé vers le bas de l'écran » (v550) :
+        // la place libre sous le bandeau restera pour le futur sous-bandeau.
+        const haut = vh - RELIURE.h * s - RELIURE.y * s;
         // La table, fermée : elle couvre l'écran ; recadrée autour du livre, sans
         // jamais découvrir son bord (un écran extrême : le livre tient d'abord,
         // le plancher sombre prolonge l'image).

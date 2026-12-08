@@ -185,10 +185,11 @@ for (const [w, h] of ECRANS) {
     const dessus = r.basMenu + r.bandeau, tol = 1.5;
     const dedans = r.g >= -tol && r.d <= r.vw + tol && r.h >= dessus - tol && r.b <= r.vh + tol;
     const cotes = Math.abs(r.g) <= tol && Math.abs(r.d - r.vw) <= tol, hautBas = Math.abs(r.h - dessus) <= tol && Math.abs(r.b - r.vh) <= tol;
-    const centre = cotes ? Math.abs((r.h - dessus) - (r.vh - r.b)) <= tol : Math.abs(r.g - (r.vw - r.d)) <= tol;
+    // (v550) limité par la largeur, le livre n'est plus centré en hauteur : collé en bas.
+    const centre = cotes ? Math.abs(r.b - r.vh) <= tol : Math.abs(r.g - (r.vw - r.d)) <= tol;
     const det = JSON.stringify({ g: Math.round(r.g), d: Math.round(r.d), h: Math.round(r.h), b: Math.round(r.b), dessus: Math.round(dessus), bandeau: Math.round(r.bandeau) });
     verifier(`${w} × ${h} : la reliure tient sous le bandeau + 1 bandeau, et touche les côtés ou le haut et le bas`, dedans && (cotes || hautBas), det);
-    verifier(`${w} × ${h} : centrée dans l'autre sens ; l'espace sous le bandeau vaut au moins un bandeau`, centre && r.h - r.basMenu >= r.bandeau - tol && r.bandeau > 30, det);
+    verifier(`${w} × ${h} : centrée en largeur ou collée en bas ; l'espace sous le bandeau vaut au moins un bandeau`, centre && r.h - r.basMenu >= r.bandeau - tol && r.bandeau > 30, det);
     if (w === 1194) await cap("v549_ipad");
     if (w === 1920) await cap("v549_pc");
   });
