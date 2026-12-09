@@ -351,7 +351,10 @@ function jetsEnAttente(messages) {
     const jets = depuis.filter(m => estJet(m));
     const manquants = demandes.filter(d => !jets.some(j => j.Auteur_ID === d.idPerso && (j.Timestamp || 0) >= d.t
         && (!d.caracteristique || normCarac(caracDuJet(j)) === normCarac(d.caracteristique))));
-    return { demandes, manquants, jets };
+    // (v561) Les paiements de mercenaires à valider (le post-it qui sort du livre, comme pour les dés).
+    const paiements = depuis.filter(m => m.Auteur_ID === "ARBITRE_DES" && m.Paiement_Demande && !m.Paiement_Reponse)
+        .map(m => ({ ...m.Paiement_Demande, idMessage: idDe(m) }));
+    return { demandes, manquants, jets, paiements };
 }
 const cleDemande = (d) => `${d.t}-${d.idPerso}-${normCarac(d.caracteristique)}`;
 
@@ -1324,7 +1327,7 @@ function majInterface() {
     const ecrit = Object.keys(etat.ecrits).some(id => etat.ecrits[id] < (etat.totaux[id] || 0) && etat.messages.some(m => idDe(m) === id && m.Est_Narration_IA));
     // (v304 : la détection d'un combat — « le destin hésite » — ne se voit plus et ne bloque rien.)
     const combat = etat.combat && ["preparation", "en_cours", "narration"].includes(etat.combat.Etat);
-    const bloque = etat.verrou || attente.manquants.length > 0 || combat;
+    const bloque = etat.verrou || attente.manquants.length > 0 || attente.paiements.length > 0 || combat;
     const posee = pf && pf.getState() === "read";
     // v312 — Nico : « quand on tourne la page du RP, l'encart de l'avatar, les
     // post-its et l'encart pour écrire sursautent, comme s'ils s'enlevaient
@@ -1554,6 +1557,7 @@ function majNoteCombat() {
 }
 function majNotes(attente) {
     const voulues = new Map(attente.manquants.map(d => [cleDemande(d), d]));
+    (attente.paiements || []).forEach(p => voulues.set("paie-" + p.idMessage, { ...p, paiement: true }));
     Object.keys(etat.notes).forEach(cle => {
         if (voulues.has(cle) || cle === "__combat") return;
         const el = etat.notes[cle];
@@ -1565,9 +1569,10 @@ function majNotes(attente) {
     voulues.forEach((d, cle) => {
         if (etat.notes[cle]) return;
         const perso = herosDeLaPartie().find(p => p.idPersonnage === d.idPerso);
-        const aMoi = !!(perso && perso.idJoueur === id);
+        const aMoi = d.paiement ? (d.joueur ? d.joueur === id : !!(perso && perso.idJoueur === id)) : !!(perso && perso.idJoueur === id);
         const r = hasard(cle);
         const el = document.createElement("div");
+        if (d.paiement) { notePaiement(el, d, aMoi, r); etat.notes[cle] = el; return; }
         el.className = "note-de" + (aMoi ? " a-moi" : "");
         el.dataset.cle = cle;
         el.style.setProperty("--penche", ((r() * 2 - 1) * 7).toFixed(1) + "deg");
@@ -1584,6 +1589,47 @@ function majNotes(attente) {
         requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("sortie")));
         son("page-prise", 0.5);
     });
+}
+// (v561) LE POST-IT DU MERCENAIRE. Nico : « pour payer, faut sortir un post-it du livre comme pour lancer les dés, pour
+// que le joueur valide ou non la transaction dans ses fonds propres ». Seul le joueur du héros qui engage peut répondre.
+function notePaiement(el, d, aMoi, r) {
+    el.className = "note-de note-paiement" + (aMoi ? " a-moi" : "");
+    el.dataset.cle = "paie-" + d.idMessage;
+    el.style.setProperty("--penche", ((r() * 2 - 1) * 7).toFixed(1) + "deg");
+    el.style.setProperty("--decale", ((r() * 2 - 1) * 4).toFixed(1));
+    el.innerHTML = `<div class="papier-note">
+        <div class="note-heros">${echapper(d.heros || "")}</div>
+        <div class="note-jet">engager ${echapper(d.nom || "")}</div>
+        <div class="note-prix">${Number(d.prix) || 0} drachmes${aMoi ? " de ta bourse" : ""}</div>
+        <div class="note-choix-paiement">
+          <button type="button" class="note-payer" ${aMoi ? "" : "disabled"}>Payer</button>
+          <button type="button" class="note-refuser" ${aMoi ? "" : "disabled"}>Refuser</button>
+        </div>
+        <div class="note-refus-paiement" hidden></div>
+      </div>`;
+    elts.notes.appendChild(el);
+    if (aMoi) {
+        const repondre = async (payer) => {
+            if (el.classList.contains("occupe")) return;
+            el.classList.add("occupe");
+            let refus = "";
+            try { refus = window.RECRUTEMENT && window.RECRUTEMENT.repondreMercenaire ? await window.RECRUTEMENT.repondreMercenaire(d.idMessage, payer) : "Le recrutement n'est pas prêt."; }
+            catch (e) { console.error("Le livre : le paiement", e); refus = "La base n'a pas répondu."; }
+            el.classList.remove("occupe");
+            const msg = el.querySelector(".note-refus-paiement");
+            msg.hidden = !refus; msg.textContent = refus || "";
+            if (refus) return;
+            son("page-prise", 0.5);
+            // Comme après le dernier dé : plus rien en attente, le Narrateur repart tout seul.
+            const reste = jetsEnAttente(etat.messages);
+            if (!reste.manquants.length && !reste.paiements.some(p => p.idMessage !== d.idMessage))
+                setTimeout(() => { if (typeof window.declencherTourIA === "function") Promise.resolve(window.declencherTourIA({ auto: true })).catch(e => console.error("Le Narrateur :", e)); }, 900);
+        };
+        toucherVite(el.querySelector(".note-payer"), () => repondre(true));
+        toucherVite(el.querySelector(".note-refuser"), () => repondre(false));
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("sortie")));
+    son("page-prise", 0.5);
 }
 async function lancerLeDe(d, el) {
     const cle = cleDemande(d);

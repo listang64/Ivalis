@@ -255,10 +255,11 @@ export const ENTRETIEN = {
 };
 export const ENTRETIEN_DEFAUT = 3;
 export const cranEntretien = (camp) => { const c = Math.round(Number(camp && camp.Entretien)); return c >= 1 && c <= 5 ? c : ENTRETIEN_DEFAUT; };
-// Les PNJ entretenus : au camp (pas en expédition), ni Thémès, ni les héros des joueurs, ni les mercenaires (ils ont leur
-// solde).
+// Les PNJ entretenus : au camp (pas en expédition), ni Thémès, ni les héros des joueurs.
+// (v561) Nico : « les mercenaires, pas de solde : un paiement unique, puis ils sont payés via l'entretien du camp » :
+// ils sont entretenus comme les autres.
 export const pnjEntretenus = (camp, infos, partis) => presentsAuCampSeulementBrut(camp, partis).filter(id => !estThemes(id, camp.Membres[id]) && !((infos || {})[id] || {}).heros
-    && !["heros", "mercenaire"].includes((camp.Membres[id] || {}).Type));
+    && (camp.Membres[id] || {}).Type !== "heros");
 // Le coût du jour : { pnj, parPnj, brut, economie (les cuisiniers), total }. `m` : le m de chaque cuisinier au travail.
 export function coutEntretien(camp, infos, partis, cran = cranEntretien(camp), mCuisiniers = []) {
     const pnj = pnjEntretenus(camp, infos, partis).length, parPnj = ENTRETIEN[cran].cout, brut = pnj * parPnj;
@@ -448,8 +449,8 @@ export const BLESSURES_CHASSE = [
 export const blessureChasse = (d10) => BLESSURES_CHASSE.find(b => d10 >= b.min && d10 <= b.max) || BLESSURES_CHASSE[0];
 // L'éclaireur : 20 % (m −1), 25 % (m 0), 30 % (m +1), 35 % (m +2), 40 % (m +3).
 export const chanceEclaireur = (m) => [20, 25, 30, 35, 40][Math.max(-1, Math.min(3, Math.round(Number(m) || 0))) + 1] / 100;
-export const SOLDE_MERCENAIRE = 3, JOURS_SANS_SOLDE_MAX = 5, JOURS_MORAL_ZERO_MAX = 8, PRIX_PEAU = 3, CHANCE_PEAU = 0.25, JOURNAL_JOURS = 60;
-export const MORAL_JOUR = { repos: 3, repas: 1, repasMauvais: 1, faim: -10, sansSolde: -5 };   // (v538) les repas : +1 (un tout petit peu)
+export const JOURS_MORAL_ZERO_MAX = 8, PRIX_PEAU = 3, CHANCE_PEAU = 0.25, JOURNAL_JOURS = 60;
+export const MORAL_JOUR = { repos: 3, repas: 1, repasMauvais: 1, faim: -10 };   // (v538) les repas : +1 (un tout petit peu)
 
 // « Quand il n'y a pas assez de provisions pour tout le monde, on les distribue dans cet ordre de priorité (au
 // hasard à l'intérieur d'un même rang) : Thémès > PNJ > mercenaires > personnages achetés par les joueurs >
@@ -539,16 +540,7 @@ export function journeeDuCamp(e, alea = Math.random) {
 
     // 3. (v557) Plus d'usure de la jauge des ressources naturelles : la mécanique est retirée.
 
-    // 4. LA SOLDE DES MERCENAIRES : 3 drachmes par jour ; ils partent après 5 jours sans solde.
-    let solde = 0;
-    Object.keys(membres).filter(id => membres[id].Type === "mercenaire").forEach(id => {
-        const mb = membres[id];
-        if (camp.Caisse >= SOLDE_MERCENAIRE) { camp.Caisse -= SOLDE_MERCENAIRE; solde += SOLDE_MERCENAIRE; mb.Jours_Sans_Solde = 0; return; }
-        mb.Jours_Sans_Solde = (Number(mb.Jours_Sans_Solde) || 0) + 1;
-        bouger(id, MORAL_JOUR.sansSolde, "sa solde n'est pas payée");
-        if (mb.Jours_Sans_Solde >= JOURS_SANS_SOLDE_MAX) departs.push({ id, raison: `sans solde depuis ${JOURS_SANS_SOLDE_MAX} jours` });
-    });
-    if (solde) journal.push(`La solde des mercenaires : −${solde} drachmes.`);
+    // 4. (v561) Plus de solde des mercenaires : payés une fois à l'embauche, puis entretenus avec les autres.
 
     // 5. LE MORAL : repos, repas cuisiné (pour ceux qui ont mangé), faim (« sans autre pénalité chiffrée que le moral »).
     ici.forEach(id => { if (auRepos(id)) bouger(id, MORAL_JOUR.repos, "le repos"); });
@@ -1218,11 +1210,6 @@ export function journeeDuDeplacement(e, alea = Math.random) {
         if (r.affames.length) journal.push(`Il n'y a plus assez de ressources pour la route : ${r.affames.map(nom).join(", ")} ${r.affames.length > 1 ? "souffrent" : "souffre"} de la marche.`);
     }
     journal.unshift(`Le clan marche (jour ${camp.Deplacement.Jours} du déplacement) : ${ev.cout} ressources dépensées.`);
-    // La solde des mercenaires court toujours.
-    Object.keys(membres).filter(id => membres[id].Type === "mercenaire").forEach(id => {
-        if (camp.Caisse >= SOLDE_MERCENAIRE) { camp.Caisse -= SOLDE_MERCENAIRE; membres[id].Jours_Sans_Solde = 0; }
-        else { membres[id].Jours_Sans_Solde = (Number(membres[id].Jours_Sans_Solde) || 0) + 1; ev.affames.includes(id) || moraux.push({ id, delta: MORAL_JOUR.sansSolde, raison: "sa solde n'est pas payée" }); }
-    });
     ev.affames.forEach(id => moraux.push({ id, delta: MORAL_JOUR.faim, raison: "la faim sur la route" }));
     moraux.forEach(m => {
         const mb = membres[m.id], avant = Number.isFinite(Number(mb.Moral)) ? Number(mb.Moral) : 60, apres = moralBorne(avant + m.delta);
@@ -1264,8 +1251,9 @@ export function finDuDeplacement(camp, position, o = {}) {
 // =========================================================================
 //  (v488) LE RECRUTEMENT (étape 12)
 // =========================================================================
-// « Mercenaires : 30 drachmes à l'embauche, puis une solde de 3 drachmes par jour ; un personnage créé de toutes pièces
-// coûte 300 drachmes (acheté par un joueur avec sa bourse, ou recruté pour le groupe avec la caisse). »
+// « Mercenaires : 30 drachmes à l'embauche ; un personnage créé de toutes pièces coûte 300 drachmes (acheté par un joueur
+// avec sa bourse, ou recruté pour le groupe avec la caisse). » (v561) Nico : « ya pas de soldes à payer aux mercenaires :
+// un paiement unique avec l'argent du joueur qui s'engage, puis il est payé via l'entretien du camp ».
 export const PRIX_MERCENAIRE = 30, PRIX_PERSONNAGE = 300;
 export const TYPES_RECRUE = { invite: "Invité", mercenaire: "Mercenaire", achete: "Acheté", recrue_clan: "Recrue du clan" };
 // L'arrivée d'une recrue dans le camp : son moral de départ selon la façon dont elle est venue.
@@ -1294,11 +1282,10 @@ export function caracsDeRecrue(ordre, alea = Math.random) {
     }
     return c;
 }
-export function peutEngager(camp, prix) {
-    if (!camp) return "Le clan n'a pas de camp.";
-    const p = Math.max(0, Math.round(Number(prix) || 0));
-    if ((Number(camp.Caisse) || 0) < p) return `La caisse du groupe n'a pas ${p} drachmes.`;
-    return "";
+// (v561) Le mercenaire est payé par la bourse du joueur qui l'engage (plus par la caisse du groupe).
+export function peutPayerMercenaire(bourses, joueur, prix) {
+    const p = Math.max(0, Math.round(Number(prix) || 0)), b = Number((bourses || {})[joueur]) || 0;
+    return b >= p ? "" : `Il faut ${p} drachmes dans ta bourse (tu en as ${b}).`;
 }
 export function peutAcheter(bourses, joueur) {
     const b = Number((bourses || {})[joueur]) || 0;

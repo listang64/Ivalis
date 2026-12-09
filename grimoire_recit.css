@@ -183,6 +183,20 @@
 .note-de.lance .note-lancer { animation: de-roule 0.6s linear infinite; }
 @keyframes de-appelle { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(-12deg) scale(1.12); } }
 @keyframes de-roule { to { transform: rotate(360deg); } }
+/* (v561) Le post-it du mercenaire : payer de sa bourse ou refuser (le joueur du héros qui engage). */
+.note-paiement .papier-note { padding-right: calc(var(--u) * 1.6); }
+.note-prix { font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.6); color: #6b4310; margin-top: calc(var(--u) * 0.4); }
+.note-choix-paiement { display: flex; justify-content: center; gap: calc(var(--u) * 1.4); margin-top: calc(var(--u) * 1.1); }
+.note-choix-paiement button {
+  font-family: 'Almendra', serif; font-weight: 700; font-size: calc(var(--u) * 2.3); color: #24150a; cursor: pointer;
+  padding: calc(var(--u) * 0.4) calc(var(--u) * 1.6); border: 1px solid #5c3a21; border-radius: 3px; background: rgba(255, 246, 222, 0.55);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.note-choix-paiement .note-payer { color: #2f4a17; border-color: #2f4a17; }
+.note-choix-paiement .note-refuser { color: #7a1d12; border-color: #7a1d12; }
+.note-choix-paiement button[disabled] { cursor: default; opacity: 0.5; }
+.note-paiement.occupe .note-choix-paiement { opacity: 0.6; pointer-events: none; }
+.note-refus-paiement { font-size: calc(var(--u) * 1.9); font-style: italic; color: #7a1d12; margin-top: calc(var(--u) * 0.6); }
 
 /* (v555) LE MARQUE-PAGE DE GAUCHE (grimoire_recit.js). Nico : « le marque-page qui sort du livre côté gauche quand on
    est en RP, avec l'avatar de son personnage ; qu'il s'adapte à toutes les tailles de livre selon l'écran ; dessus,

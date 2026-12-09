@@ -141,7 +141,7 @@ Réponds avec l'outil 'demandesCompagnie' (liste vide s'il n'y a aucune demande)
 //  AVANT LE MJ
 // -------------------------------------------------------------------------
 const ATTACHES = new Set(["famille", "amour", "amant", "patron", "employé", "mentor", "élève"]);
-// `o` : { messages, env, demanderJets(jets) }. Rend { attendre, contexte }.
+// `o` : { messages, env, demanderJets(jets), demanderPaiements(paiements) }. Rend { attendre, contexte }.
 export async function avantLeMJ(o) {
     const p = window.ID_PARTIE_COURANTE;
     const vide = { attendre: false, contexte: "" };
@@ -166,7 +166,9 @@ export async function avantLeMJ(o) {
     const idsHeros = new Set(heros.map(h => h.idPersonnage));
     const actions = depuis.filter(m => idsHeros.has(m.Auteur_ID) && !GP.lireJet(m.Texte) && sansBalises(m.Texte_Livre || m.Texte));
     const presents = Object.values(env.pnjsPresents || {}).filter(f => f && f.idDoc && f.Statut !== "Mort");
-    const jets = [], actionsCompagnie = [], recruesCamp = [];
+    const jets = [], actionsCompagnie = [], recruesCamp = [], paiements = [];
+    // (v561) Les post-its de paiement des mercenaires déjà sortis depuis la dernière narration (l'Arbitre, ia_master.js).
+    const demandesPaiement = depuis.filter(m => m && m.Paiement_Demande && m.Paiement_Demande.idPnj);
     // (v488) Le clan nomade : avec un camp, ceux qui acceptent rejoignent le camp (recrutement.js), pas la compagnie.
     const avecCamp = !!(window.RECRUTEMENT && typeof window.RECRUTEMENT.avecCamp === "function" && window.RECRUTEMENT.avecCamp());
     if (actions.some(m => GP.parleDuGroupe(sansBalises(m.Texte_Livre || m.Texte)))) {
@@ -183,10 +185,13 @@ export async function avantLeMJ(o) {
             if (!f) continue;
             const nomH = h ? h.prenom : "un héros";
             const suiveur = GP.actifs(liste).some(s => s.id === f.idDoc);
-            // (v488) Engager contre des drachmes : payé par la caisse du groupe, il rejoint le camp (sans camp : un recrutement).
+            // (v488) Engager contre des drachmes : il rejoint le camp (sans camp : un recrutement).
+            // (v561) Nico : « un paiement unique avec l'argent du joueur qui s'engage ; pour payer, un post-it sort du livre
+            // comme pour lancer les dés, pour que le joueur valide ou non la transaction dans ses fonds propres ».
             if (d.type === "engager" && avecCamp) {
+                if (!h || demandesPaiement.some(m => m.Paiement_Demande.idPnj === f.idDoc) || paiements.some(x => x.idPnj === f.idDoc)) continue;
                 const prix = Math.max(0, Math.round(Number(d.prix) || 30));
-                recruesCamp.push({ id: f.idDoc, nom: f.Nom_PNJ, type: "mercenaire", prix, par: nomH });
+                paiements.push({ idPnj: f.idDoc, nom: f.Nom_PNJ, prix, idPerso: h.idPersonnage, heros: h.prenom, joueur: h.idJoueur || "" });
                 continue;
             }
             if (d.type === "engager") d.type = "recruter";
@@ -221,18 +226,23 @@ export async function avantLeMJ(o) {
         }
     }
     // Un jet de Charisme à faire d'abord : l'Arbitre le demande, rien ne change encore.
-    if (jets.length) {
-        if (o && typeof o.demanderJets === "function") await o.demanderJets(jets);
+    // (v561) De même un paiement à valider (le post-it du mercenaire) : le Narrateur attend la réponse du joueur.
+    const paiementEnAttente = demandesPaiement.some(m => !m.Paiement_Reponse);
+    if (jets.length || paiements.length || paiementEnAttente) {
+        if (jets.length && o && typeof o.demanderJets === "function") await o.demanderJets(jets);
+        if (paiements.length && o && typeof o.demanderPaiements === "function") await o.demanderPaiements(paiements);
         return { attendre: true, contexte: "" };
     }
+    // (v561) La réponse du joueur : payé (le mercenaire a déjà rejoint le camp, recrutement.js) ou refusé.
+    demandesPaiement.forEach(m => {
+        const p = m.Paiement_Demande;
+        decisions.push(m.Paiement_Reponse === "paye"
+            ? `${p.nom} ACCEPTE d'être engagé par ${p.heros}, qui lui a payé ${p.prix} drachmes de sa propre bourse, une fois pour toutes : il rejoindra le camp du clan (ensuite, nourri et logé par le clan, sans solde).`
+            : `${p.heros} refuse de payer les ${p.prix} drachmes que demande ${p.nom} : il ne rejoint pas le clan. Joue ce refus de payer avec son caractère.`);
+    });
     actionsCompagnie.forEach(a => { liste = GP.appliquer(liste, a); });
-    // (v488) Ceux qui rejoignent le camp (invités ; mercenaires payés par la caisse du groupe).
-    for (const r of recruesCamp) {
-        const refus = await window.RECRUTEMENT.rejoindreLeCamp(r.id, { type: r.type, prix: r.prix, par: r.par }).catch(e => String(e && e.message || e));
-        if (r.type === "mercenaire") decisions.push(refus
-            ? `${r.nom} voudrait être payé ${r.prix} drachmes, mais le clan ne peut pas (${refus}). Joue son refus.`
-            : `${r.nom} ACCEPTE d'être engagé par ${r.par} pour ${r.prix} drachmes (payés par la caisse du groupe) : il rejoindra le camp du clan, contre une solde de 3 drachmes par jour.`);
-    }
+    // (v488) Ceux qui rejoignent le camp (les invités ; v561 : les mercenaires, par le post-it de paiement).
+    for (const r of recruesCamp) await window.RECRUTEMENT.rejoindreLeCamp(r.id, { type: r.type, par: r.par }).catch(e => String(e && e.message || e));
 
     // 3. LES MÉCONTENTS préviennent, puis s'en vont.
     const restants = GP.actifs(liste);

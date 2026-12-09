@@ -155,15 +155,15 @@ await section(async () => {
   verifier("(v538) le camp entretient ceux qui restent (P1 : −2) ; l'expédition ne coûte rien, personne n'a faim", r.camp.Provisions === 10 && r.camp.Caisse === 38 && r.expedition.Jours === 1 && !r.evenements.affames.length, `${r.camp.Provisions} / ${r.camp.Caisse} / ${JSON.stringify(r.expedition)}`);
 });
 
-titre("4. LA SOLDE DES MERCENAIRES, LE MORAL À ZÉRO");
+titre("4. (v561) PLUS DE SOLDE DES MERCENAIRES, LE MORAL À ZÉRO");
 await section(async () => {
+  // (v561) Nico : « ya pas de soldes à payer aux mercenaires … après il est payé via l'entretien du camp ».
   let camp = campDe({ M1: { Type: "mercenaire", Tache: "chasser", Moral: 40 } }, { Caisse: 4 });
   let r = CP.journeeDuCamp({ camp, infos: {}, partis: [] }, calme);
-  verifier("3 drachmes de solde par jour", r.camp.Caisse === 1 && r.camp.Membres.M1.Jours_Sans_Solde === 0);
-  for (let k = 0; k < 4; k++) r = CP.journeeDuCamp({ camp: r.camp, infos: {}, partis: [] }, calme);
-  verifier("sans solde : −5 de moral par jour", r.camp.Membres.M1.Jours_Sans_Solde === 4 && r.camp.Membres.M1.Moral < 40, JSON.stringify(r.camp.Membres.M1).slice(0, 120));
-  r = CP.journeeDuCamp({ camp: r.camp, infos: {}, partis: [] }, calme);
-  verifier("…après 5 jours sans solde, il part", !r.camp.Membres.M1 && r.departs[0].id === "M1" && /quitte le clan/.test(r.journal.join(" ")));
+  const rp = CP.journeeDuCamp({ camp: campDe({ M1: { Type: "pnj", Tache: "chasser", Moral: 40 } }, { Caisse: 4 }), infos: {}, partis: [] }, calme);
+  verifier("(v561) plus de solde : le mercenaire coûte au camp ce que coûte un PNJ, rien de plus", r.camp.Caisse === rp.camp.Caisse && r.camp.Provisions === rp.camp.Provisions && !("Jours_Sans_Solde" in r.camp.Membres.M1) && !/solde/i.test(r.journal.join(" ")), `${r.camp.Caisse}/${rp.camp.Caisse} ${r.camp.Provisions}/${rp.camp.Provisions}`);
+  for (let k = 0; k < 5; k++) r = CP.journeeDuCamp({ camp: r.camp, infos: {}, partis: [] }, calme);
+  verifier("(v561) …six jours plus tard, il est toujours là (personne ne part faute de solde)", r.camp.Membres.M1 && !r.departs.length, JSON.stringify(r.camp.Membres.M1).slice(0, 120));
   camp = campDe({ P1: { Tache: "chasser", Moral: 0, Jours_Moral_Zero: 7 }, H1: { Tache: "chasser", Moral: 0, Jours_Moral_Zero: 7 } }, { Ressources: { Jauge: 0 } });
   r = CP.journeeDuCamp({ camp, infos: { H1: { heros: true } }, partis: [] }, calme);
   verifier("à 0 de moral pendant 8 jours, le PNJ quitte le clan (pas un héros)", !r.camp.Membres.P1 && r.camp.Membres.H1 && r.camp.Membres.H1.Jours_Moral_Zero === 8);

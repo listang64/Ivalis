@@ -6,8 +6,10 @@
 //      des suiveurs du groupe, les PNJ qui acceptent rejoignent directement le
 //      camp » (invités en RP : moral 60).
 //    · « Les mercenaires, et tous ceux qui demandent de l'argent en RP, doivent
-//      être payés (caisse du groupe), puis rejoignent le camp » (30 drachmes à
-//      l'embauche, 3 par jour, moral 40).
+//      être payés, puis rejoignent le camp » (30 drachmes à l'embauche, moral 40).
+//      (v561) Nico : « pas de soldes : un paiement unique avec l'argent du joueur
+//      qui s'engage, validé par un post-it qui sort du livre comme pour les dés ;
+//      ensuite il est payé via l'entretien du camp ».
 //    · « Une recrue arrive au niveau 1, avec des caracs aléatoires, cohérentes
 //      avec son background, qui suivent les mêmes règles que les autres
 //      personnages ; la classe est donnée par les joueurs. »
@@ -21,7 +23,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, runTransaction, deleteField, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=31";
+import * as CP from "./camp_pur.js?v=32";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -32,7 +34,7 @@ export const avecCamp = () => !!(idPartie() && camp());
 const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
 const dateJeu = () => { const d = window.DATE_EN_JEU_ACTUELLE || {}; return d.jour ? `Jour ${d.jour} de l'an ${d.annee || "?"}` : ""; };
 
-// UN PNJ REJOINT LE CAMP. `o` : { type: "invite" | "mercenaire", prix (le mercenaire, payé par la caisse), par }.
+// UN PNJ REJOINT LE CAMP. `o` : { type: "invite" | "mercenaire", prix, bourse (le joueur qui paie le mercenaire), par }.
 // Rend "" ou la raison du refus.
 export async function rejoindreLeCamp(id, o = {}) {
     if (!avecCamp()) return "Le clan n'a pas de camp.";
@@ -48,9 +50,11 @@ export async function rejoindreLeCamp(id, o = {}) {
         const c = (s.exists() ? s.data() : {}).Camp;
         if (!c) { refus = "Le clan n'a pas de camp."; return; }
         if ((c.Membres || {})[id]) { refus = `${f.Nom_PNJ || "Ce personnage"} est déjà du clan.`; return; }
-        if (prix) { refus = CP.peutEngager(c, prix); if (refus) return; }
+        // (v561) Le prix du mercenaire sort de la bourse du joueur qui l'engage (une fois ; plus de solde).
+        const bourses = (s.exists() ? s.data() : {}).Bourses_Joueurs || {}, payeur = o.bourse || "";
+        if (prix) { refus = payeur ? CP.peutPayerMercenaire(bourses, payeur, prix) : "Personne ne paie ce mercenaire."; if (refus) return; }
         const maj = { ["Camp.Membres." + id]: CP.membreRecrue(type, f.Nom_PNJ, { maintenant: Date.now(), par: o.par || "" }) };
-        if (prix) maj["Camp.Caisse"] = (Number(c.Caisse) || 0) - prix;
+        if (prix) maj["Bourses_Joueurs." + payeur] = (Number(bourses[payeur]) || 0) - prix;
         tx.update(refPartie(), maj);
     });
     if (refus) return refus;
@@ -64,13 +68,29 @@ export async function rejoindreLeCamp(id, o = {}) {
     try { await assurerFiche(id, { ...f, ...fiche }); } catch (e) { console.warn("[Recrutement] La fiche d'aventurier :", e); }
     // Son souvenir : il sait qu'il vit au camp.
     if (window.SOCIAL && window.SOCIAL.noterSouvenir) {
-        try { await window.SOCIAL.noterSouvenir(idPartie(), id, type === "mercenaire" ? `J'ai été engagé par le clan nomade (${prix} drachmes, puis une solde) : je vis désormais au camp.` : "J'ai rejoint le clan nomade : je vis désormais au camp, avec eux.", { cle: "clan", importance: 3, dateJeu: dateJeu() }); }
+        try { await window.SOCIAL.noterSouvenir(idPartie(), id, type === "mercenaire" ? `J'ai été engagé par ${o.par || "le clan nomade"} (${prix} drachmes, une fois pour toutes) : je vis désormais au camp, nourri par le clan.` : "J'ai rejoint le clan nomade : je vis désormais au camp, avec eux.", { cle: "clan", importance: 3, dateJeu: dateJeu() }); }
         catch (e) {}
     }
     console.log(`⛺ [Recrutement] ${f.Nom_PNJ} rejoint le camp (${CP.TYPES_RECRUE[type]}${prix ? `, ${prix} drachmes` : ""}).`);
     return "";
 }
-export const engager = (id, prix, par) => rejoindreLeCamp(id, { type: "mercenaire", prix, par });
+export const engager = (id, prix, par, bourse = moi()) => rejoindreLeCamp(id, { type: "mercenaire", prix, par, bourse });
+// (v561) LE POST-IT DU MERCENAIRE (grimoire_recit.js) : le joueur du héros qui l'engage paie de sa bourse, ou refuse.
+// La réponse s'écrit sur le message de l'Arbitre (Paiement_Reponse : "paye" | "refuse") ; le Narrateur la lit
+// (groupe.js). Rend "" ou la raison du refus (pas assez dans la bourse : le post-it reste, on peut refuser).
+export async function repondreMercenaire(idMessage, payer) {
+    const ref = doc(db, "Messages_Chat", idMessage || "-");
+    const s = await getDoc(ref), m = s.exists() ? s.data() : null, d = m && m.Paiement_Demande;
+    if (!d) return "Cette demande est introuvable.";
+    if (m.Paiement_Reponse) return "";
+    if (d.joueur && d.joueur !== moi()) return "C'est à son joueur de décider.";
+    if (payer) {
+        const refus = await rejoindreLeCamp(d.idPnj, { type: "mercenaire", prix: d.prix, par: d.heros, bourse: moi() });
+        if (refus) return refus;
+    }
+    await updateDoc(ref, { Paiement_Reponse: payer ? "paye" : "refuse", Paiement_Le: Date.now() });
+    return "";
+}
 
 // UN PERSONNAGE CRÉÉ DE TOUTES PIÈCES (300 drachmes) : acheté avec sa bourse, ou recruté pour le groupe avec la caisse.
 function lancerCreation() {
@@ -232,4 +252,4 @@ export async function pnjsHorsDuCamp() {
     return out.sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
 }
 
-window.RECRUTEMENT = { recruterPnjDev, assurerFiche, pnjsHorsDuCamp, avecCamp, rejoindreLeCamp, engager, acheterPersonnage, recruterPourLeGroupe, choisirClasse, remplirBourseDev, regles: CP };
+window.RECRUTEMENT = { recruterPnjDev, assurerFiche, pnjsHorsDuCamp, avecCamp, rejoindreLeCamp, engager, repondreMercenaire, acheterPersonnage, recruterPourLeGroupe, choisirClasse, remplirBourseDev, regles: CP };

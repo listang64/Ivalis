@@ -4346,7 +4346,7 @@ function ecouterPersonnagesDeLaPartie(idPartie) {
   const suivreJetsDemandes = (m) => {
       if (!m) return;
       if (m.Est_Narration_IA) { window.JETS_DEMANDES = []; return; }
-      if (m.Auteur_ID === "ARBITRE_DES") { window.JETS_DEMANDES = (m.Jets_Demandes || []).slice(); return; }
+      if (m.Auteur_ID === "ARBITRE_DES") { if (!m.Paiement_Demande) window.JETS_DEMANDES = (m.Jets_Demandes || []).slice(); return; }   // (v561) un post-it de paiement n'efface pas les dés
       const jet = String(m.Texte || "").replace(/<[^>]+>|\*\*/g, "").match(/^🎲 Jet de (.+?) pour /);
       if (jet) {
           const carac = jet[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();

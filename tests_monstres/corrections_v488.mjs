@@ -122,7 +122,8 @@ await section(async () => {
   }
   verifier("les caracs d'une recrue : l'achat de points du jeu (22 points, de 8 à 16)", ok);
   verifier("…cohérentes avec son personnage (ses caracs marquées en tête, le plus souvent)", haut > 170, `${haut}/200`);
-  verifier("payer : la caisse doit avoir de quoi", CP.peutEngager({ Caisse: 29 }, 30) !== "" && CP.peutEngager({ Caisse: 30 }, 30) === "");
+  // (v561) Le mercenaire est payé par la bourse du joueur qui l'engage (plus par la caisse) : corrections_v561.
+  verifier("payer : (v561) la bourse du joueur doit avoir de quoi", CP.peutPayerMercenaire({ J1: 29 }, "J1", 30) !== "" && CP.peutPayerMercenaire({ J1: 30 }, "J1", 30) === "");
   verifier("acheter : 300 drachmes dans sa bourse", /Il faut 300/.test(CP.peutAcheter({ J1: 120 }, "J1")) && CP.peutAcheter({ J1: 300 }, "J1") === "");
   verifier("recruter pour le groupe : après le vote du conseil, avec 300 drachmes dans la caisse, une recrue à la fois",
     /conseil doit d'abord voter/.test(CP.peutRecruterPourLeGroupe({ Caisse: 500 })) && /n'a pas 300/.test(CP.peutRecruterPourLeGroupe({ Caisse: 200, Recrutement_Vote: {} }))
@@ -187,16 +188,18 @@ await section(async () => {
     window.GROUPE.detecterDemandes = async () => [{ type: "engager", pnj: "Brutus", heros: "Thorin", prix: 30 }];
     try {
       const res = await window.GROUPE.avantLeMJ({ messages: [{ Auteur_ID: "H1", Auteur_Nom: "Thorin", Texte: "Brutus, je t'engage pour trente drachmes.", Timestamp: 5 }],
-        env: { pnjsPresents: { b: { idDoc: "PNJ_BRUTUS", Nom_PNJ: "Brutus" } } }, demanderJets: async () => {} });
-      return { contexte: res.contexte };
+        env: { pnjsPresents: { b: { idDoc: "PNJ_BRUTUS", Nom_PNJ: "Brutus" } } }, demanderJets: async () => {}, demanderPaiements: async (l) => { window.__paiements = l; } });
+      return { contexte: res.contexte, attendre: res.attendre, paiements: window.__paiements || [] };
     } finally { window.GROUPE.detecterDemandes = avant; }
   });
   const d = await partie();
-  verifier("« je t'engage » : payé par la caisse du groupe (50 − 30), il rejoint le camp (moral 40, la solde courra)", d.Camp.Caisse === 20 && d.Camp.Membres.PNJ_BRUTUS && d.Camp.Membres.PNJ_BRUTUS.Type === "mercenaire" && d.Camp.Membres.PNJ_BRUTUS.Moral === 40, JSON.stringify(d.Camp.Membres.PNJ_BRUTUS));
-  verifier("…le narrateur le sait (il rejoindra le camp, contre une solde)", /ACCEPTE d'être engagé par Thorin pour 30 drachmes/.test(r.contexte || ""), (r.contexte || "").slice(0, 200).replace(/\n/g, " "));
+  // (v561) Nico : « un paiement unique avec l'argent du joueur qui s'engage ; un post-it sort du livre pour qu'il valide » :
+  // le Narrateur attend, le post-it est demandé, rien n'est payé encore (la suite : corrections_v561).
+  verifier("« je t'engage » : (v561) un post-it de paiement pour Thorin (30 drachmes), le Narrateur attend ; la caisse ne paie plus", r.attendre && r.paiements.length === 1 && r.paiements[0].idPnj === "PNJ_BRUTUS" && r.paiements[0].prix === 30 && r.paiements[0].joueur === "J1"
+    && d.Camp.Caisse === 50 && !d.Camp.Membres.PNJ_BRUTUS, JSON.stringify(r.paiements));
   await p.evaluate(() => window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))));
   const pauvre = await p.evaluate(async () => window.RECRUTEMENT.engager("PNJ_KORE", 30, "Thorin"));
-  verifier("…sans les drachmes, pas d'engagement", /n'a pas 30 drachmes/.test(pauvre) && !(await partie()).Camp.Membres.PNJ_KORE, pauvre);
+  verifier("…sans les drachmes (v561 : dans sa bourse), pas d'engagement", /Il faut 30 drachmes dans ta bourse/.test(pauvre) && !(await partie()).Camp.Membres.PNJ_KORE, pauvre);
   const g = lire("groupe.js");
   verifier("le recrutement actuel : celui qui accepte rejoint le camp au lieu de suivre la compagnie (avec un camp)", /ACCEPTE de rejoindre le clan/.test(g) && /recruesCamp\.push\(\{ id: f\.idDoc, nom: f\.Nom_PNJ, type: "invite"/.test(g) && /"engager"/.test(g));
 });

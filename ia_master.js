@@ -2342,6 +2342,19 @@ async function annoncerJetsArbitre(jets) {
     });
 }
 
+// (v561) LE POST-IT DU MERCENAIRE : un message de l'Arbitre par paiement à valider (grimoire_recit.js le sort du
+// livre ; le joueur du héros paie de sa bourse ou refuse : recrutement.js, repondreMercenaire).
+async function annoncerPaiementsArbitre(paiements) {
+    const date = window.DATE_EN_JEU_ACTUELLE || {};
+    for (const p of paiements) {
+        await addDoc(collection(db, "Messages_Chat"), {
+            ID_Partie: window.ID_PARTIE_COURANTE, ...AUTEUR_ARBITRE,
+            Texte: `💰 ${p.heros} : engager ${p.nom} pour ${p.prix} drachmes (de sa bourse) ?`, Paiement_Demande: p,
+            Date_Jour: date.jour || "", Date_An: date.annee || "", Timestamp: Date.now()
+        });
+    }
+}
+
 window.__arbitrerAvantLeMJBanc = (messages) => arbitrerAvantLeMJ(messages);   // (v317) pour les bancs
 
 // L'ANNONCE À LA TABLE : quand l'Arbitre demande des jets, un bandeau doré
@@ -2629,8 +2642,8 @@ window.declencherTourIA = async function(options) {
         let contexteCompagnie = "";
         if (window.GROUPE && typeof window.GROUPE.avantLeMJ === "function") {
             try {
-                const compagnie = await window.GROUPE.avantLeMJ({ messages: issueCombat ? [] : messages, env, demanderJets: annoncerJetsArbitre });
-                if (compagnie.attendre) { console.log("🎲 [La compagnie] Un jet de Charisme d'abord : le MJ attend les dés."); return; }
+                const compagnie = await window.GROUPE.avantLeMJ({ messages: issueCombat ? [] : messages, env, demanderJets: annoncerJetsArbitre, demanderPaiements: annoncerPaiementsArbitre });
+                if (compagnie.attendre) { console.log("🎲 [La compagnie] Un jet de Charisme ou un paiement d'abord : le MJ attend."); return; }
                 contexteCompagnie = compagnie.contexte || "";
             } catch (e) { console.error("[La compagnie] Avant le MJ (le tour continue) :", e); }
         }
