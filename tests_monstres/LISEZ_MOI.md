@@ -13154,6 +13154,13 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v562 — Le bouton DEV « créer un PNJ » : son portrait, puis ses images du camp tout de suite
+
+Nico : « Le bouton DEV « créer un PNJ » génère le portrait du PNJ, et ceux du camp. »
+
+- `recrutement.js` (`recruterPnjDev`) : une fois le PNJ créé avec son portrait et entré au camp, ses images du camp sont lancées pour lui seul (`CAMP_AVATARS.veiller(id)`), avec ce portrait pour référence. Si la veille est occupée par un autre membre, elle est relancée pour lui toutes les 5 s (12 fois au plus), puis la veille ordinaire prend le relais (toutes les 20 s).
+- Banc : `corrections_v562.mjs` (nouveau).
+
 ## v561 — Les mercenaires : plus de solde ; un paiement unique de la bourse du joueur, par un post-it ; puis l'entretien du camp
 
 Nico : « Les mercenaires, ya pas de soldes à devoir leur payer. Même si dans le RP ils viennent pour de l'argent. Si jamais ça arrive il faut un paiement unique avec l'argent du joueur qui s'engage, et le mercenaire en RP rejoint le camp et après est payé via l'entretien du camp. Par contre pour payer faut sortir un post-it du livre comme pour lancer les dés pour que le joueur valide ou non la transaction dans ses fonds propres. »

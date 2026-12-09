@@ -230,8 +230,19 @@ export async function recruterPnjDev(alea = Math.random) {
     if (window.SOCIAL && typeof window.SOCIAL.naissancePnj === "function") {
         try { await window.SOCIAL.naissancePnj(idPartie(), id, { nom: r.nom, race, occupation: r.occupation, physique: r.physique, style_parole: r.style }, {}); } catch (e) {}
     }
+    // (v562) Nico : « le bouton DEV créer un PNJ génère le portrait du PNJ, et ceux du camp » : ses images du camp partent
+    // tout de suite (camp_avatars.js, la veille limitée à lui), sur ce portrait.
+    dessinerSesImagesDuCamp(id);
     console.log(`⛺ [Recrutement] (DEV) ${r.nom}, ${race}, rejoint le camp, à installer.`);
     return { id, nom: r.nom, race };
+}
+// La veille des images du camp est peut-être occupée par un autre membre : on la relance pour lui (12 fois, toutes les
+// 5 s) jusqu'à ce qu'elle le prenne. Sans réponse, la veille ordinaire (toutes les 20 s) finira par le dessiner.
+function dessinerSesImagesDuCamp(id, essais = 12) {
+    const A = window.CAMP_AVATARS;
+    if (!A || typeof A.veiller !== "function") return;
+    if (typeof A.oublierPnj === "function") A.oublierPnj(id);
+    Promise.resolve(A.veiller(id)).then(fait => { if (!fait && essais > 1) setTimeout(() => dessinerSesImagesDuCamp(id, essais - 1), 5000); }).catch(() => {});
 }
 // DEV : de quoi acheter un personnage.
 export async function remplirBourseDev() {
