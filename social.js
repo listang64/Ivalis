@@ -409,7 +409,11 @@ export async function tourSocial(o) {
     if (o.idMessage && (etatSocial.messages || []).includes(o.idMessage)) { journal("Ce message a déjà été lu : rien de plus."); return { deja: true }; }
     const { ames, liens } = await assurerAmes(o);
     const tour = P.nombre(etatSocial.tour) + 1;
-    const presents = Object.values(ames).filter(a => a && a.statut !== "mort").map(a => ({ id: a.id, nom: a.nom, type: a.type }));
+    // (v559) Le héros d'un joueur absent, joué par l'IA dans une discussion privée (joueParIA) : pour cette scène, il compte
+    // comme un PNJ (la scène est lue, il en garde des souvenirs). Ses liens envers les autres héros, eux, restent sans
+    // chiffre (sansLienEntreHeros : les joueurs décident).
+    const parIA = new Set((o.joueParIA || []).filter(Boolean));
+    const presents = Object.values(ames).filter(a => a && a.statut !== "mort").map(a => ({ id: a.id, nom: a.nom, type: parIA.has(a.id) ? "pnj" : a.type }));
     const resultat = { tour, evenements: [], changements: [], souvenirs: [], marge: [] };
     const fin = { tour, historique: (etatSocial.historique || []).slice(-30), messages: [...(etatSocial.messages || []), o.idMessage].filter(Boolean).slice(-30),
                   compteur: P.nombre(etatSocial.compteur), dernieresInitiatives: etatSocial.dernieresInitiatives || [] };

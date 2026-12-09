@@ -13154,6 +13154,18 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v559 — La portée dans le Grimoire ; parler en privé (« Ita : … », Entrée, fils invisibles) ; le portrait d'une recrue DEV
+
+Nico : « dans grimoire pour la portée d'une technique, faire comme pour les techniques qu'on crée normalement dans le menu personnage. Mettre simplement pour les attaques à distance entre parenthèse (portée de l'arme) » ; « parler en privée : à la fin du rp privée, rien ne s'est ajouté dans les fils invisibles du personnage. Je parlais au personnage d'un joueur qui n'était pas là. De plus dans parler en privé met le nom du personnage devant son historique de parole. Genre Ita : blabla. Et il faut cliquer pour passer ce qu'elle dit mais fait aussi appuyer sur entrée fonctionne » ; « le bouton dev pour créer pnj, il ne crée pas l'avatar du pnj, mais celui du camp qui se base sur je ne sais quoi ».
+
+- `grimoire_techniques.js` (htmlTechnique) : une technique d'arme à distance a toujours sa ligne Distance, comme la carte du menu personnage : « (portée de l'arme) », ajoutée en tête s'il n'y en a pas ; « Portée de l'arme + 2 hexagones » s'écrit « +2 hexagones (portée de l'arme) ». Sorts et corps-à-corps inchangés.
+- `discussion_privee.js/.css` : la réplique du PNJ (et la phrase rappelée en bas) commence par son nom, « Ara : … » (`.qui-dp`) ; plus d'en-tête de nom en double au-dessus. Entrée fait comme le toucher (au joueur de répondre, ou refermer quand il est parti), sauf dans la saisie (Entrée y envoie la réplique) ; l'écoute est retirée à la fermeture.
+- `social.js` (tourSocial, `joueParIA`) + `discussion_privee.js` (analyser) : l'interlocuteur d'une discussion privée est toujours joué par l'IA ; même le héros d'un joueur absent compte comme un PNJ pour cette scène : elle est lue et il en garde des souvenirs (ses fils invisibles). Ses liens envers les autres héros restent sans chiffre (sansLienEntreHeros, v412).
+- `recrutement.js` (recruterPnjDev) : la recrue DEV reçoit d'abord son portrait de PNJ (`portraitPnjFaconAvatar`, comme un PNJ né dans le récit), avant d'entrer au camp : ses images du camp le prennent pour référence.
+- Banc adapté : v422 (« Doros : Oui ? », plus d'en-tête). v428 échoue aussi sur `dev` (le mot de passe des paramètres, un délai) : sans lien avec cette version.
+
+`node tests_monstres/corrections_v559.mjs` : 4 sections, toutes OK.
+
 ## v558 — Une technique qui frappe et soigne : le soin revient au lanceur, et à lui seul
 
 Nico : « technique dégâts+soin : le soin doit se faire automatiquement sur le lanceur et uniquement sur le lanceur si dans l'attaque il y a une source de soin et une de dégâts ».

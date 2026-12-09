@@ -188,7 +188,10 @@ export async function analyser(p, id, x) {
     const heros = (window.GROUPE && window.GROUPE.herosDeLaPartie ? window.GROUPE.herosDeLaPartie() : []).find(h => h.idPersonnage === x.idHeros)
         || { idPersonnage: x.idHeros, prenom: x.nomHeros };
     try {
-        const res = await S().tourSocial({ idPartie: p, pnjs: [{ id: x.idPnj, fiche: x.fiche || { Nom_PNJ: x.nomPnj } }], heros: [heros], dateJeu: x.dateJeu || dateJeu(),
+        // (v559) Nico : « à la fin du rp privée, rien ne s'est ajouté dans les fils invisibles du personnage. Je parlais au
+        // personnage d'un joueur qui n'était pas là ». L'interlocuteur est toujours joué par l'IA, comme un PNJ, même le
+        // héros d'un joueur absent : MIA_SOCIAL le lit comme tel (joueParIA, social.js tourSocial).
+        const res = await S().tourSocial({ idPartie: p, pnjs: [{ id: x.idPnj, fiche: x.fiche || { Nom_PNJ: x.nomPnj } }], heros: [heros], dateJeu: x.dateJeu || dateJeu(), joueParIA: [x.idPnj],
             texteJoueurs: x.public ? `(Une discussion sur la route entre ${x.nomHeros} et ${x.nomPnj}, engagée par ${x.nomPnj}, devant le reste de la compagnie. Les répliques de ${x.nomHeros} sont ses actions ; le dialogue complet est ci-dessous.)`
                 : `(Une discussion EN PRIVÉ entre ${x.nomHeros} et ${x.nomPnj}, sans aucun témoin. Les répliques de ${x.nomHeros} sont ses actions ; le dialogue complet est ci-dessous.)`,
             texteMJ: transcription(lignes, x.nomHeros, x.nomPnj) });
@@ -253,7 +256,7 @@ function construire() {
     fenetre.innerHTML = `
       ${avatar(h.urlCloudinary || h.urlAvatarEquipe || h.urlPortraitReference || "", nomHeros(h), "pj")}
       ${avatar((d.fiche || {}).URL_Cloudinary || "", d.nomPnj, "pnj")}
-      <div class="encart-dp pnj"><div class="nom-dp">${echapper(d.nomPnj)}</div><div class="texte-dp"></div><div class="suite-dp"></div></div>
+      <div class="encart-dp pnj"><div class="texte-dp"></div><div class="suite-dp"></div></div>
       <form class="encart-dp pj" autocomplete="off">
         <div class="nom-dp">${echapper(h.prenom || nomHeros(h))}</div>
         <textarea class="saisie-dp" rows="3" maxlength="600" placeholder="Ce que tu lui dis…"></textarea>
@@ -282,14 +285,28 @@ function construire() {
     // (v428) Nico : « les paroles du PNJ disparaissent et vont en bas seulement quand le joueur a
     // cliqué quelque part sur l'écran ». Un toucher n'importe où (sauf « Quitter ») : à lui de
     // répondre ; le PNJ parti, le toucher referme la discussion.
+    const avancer = () => {
+        const t = fenetre && fenetre.dataset.tour;
+        if (t === "pnj" && !d.attente && !d.fini) { tourDuJoueur(); return true; }
+        if (t === "parti") { fermer("pnj"); return true; }
+        return false;
+    };
     fenetre.addEventListener("click", (e) => {
         if (!d || e.target.closest(".quitter-dp")) return;
-        const t = fenetre.dataset.tour;
-        if (t === "pnj" && !d.attente && !d.fini) { e.preventDefault(); tourDuJoueur(); }
-        else if (t === "parti") fermer("pnj");
+        if (fenetre.dataset.tour === "pnj") e.preventDefault();
+        avancer();
     });
     fenetre.addEventListener("keydown", (e) => { if (e.key === "Escape") fermer("joueur"); });
+    // (v559) Nico : « il faut cliquer pour passer ce qu'elle dit mais fait aussi appuyer sur entrée fonctionne ». Pendant
+    // que le PNJ parle, la saisie est éteinte : Entrée, où que soit le focus, fait comme le toucher.
+    toucheEntree = (e) => {
+        if (e.key !== "Enter" || e.shiftKey || e.repeat || !d || !fenetre) return;
+        if (e.target && e.target.closest && e.target.closest(".saisie-dp")) return;
+        if (avancer()) { e.preventDefault(); e.stopPropagation(); }
+    };
+    document.addEventListener("keydown", toucheEntree, true);
 }
+let toucheEntree = null;
 // Le PNJ parle (ou réfléchit : « … ») ; sa phrase reste jusqu'au toucher du joueur.
 // (v428) Nico : « les deux encarts se chevauchent : quand le PNJ parle, l'encart du joueur à
 // 10 %, et l'inverse quand c'est au joueur, l'encart actif passant devant ». Les deux restent
@@ -299,7 +316,8 @@ function afficherPnj(texte, reflechit) {
     $(".rappel-dp").hidden = true;
     const e = $(".encart-dp.pnj");
     e.classList.toggle("reflechit", !!reflechit);
-    e.querySelector(".texte-dp").innerHTML = reflechit ? `<span class="points-dp"><i></i><i></i><i></i></span>` : htmlReplique(texte);
+    // (v559) Nico : « dans parler en privé met le nom du personnage devant son historique de parole. Genre Ita : blabla ».
+    e.querySelector(".texte-dp").innerHTML = reflechit ? `<span class="points-dp"><i></i><i></i><i></i></span>` : `<b class="qui-dp">${echapper(d.nomPnj)} :</b> ${htmlReplique(texte)}`;
     // (v430) Une nouvelle phrase arrive en fondu rapide.
     if (!reflechit) { e.classList.remove("neuf"); void e.offsetWidth; e.classList.add("neuf"); }
     e.querySelector(".suite-dp").textContent = reflechit ? "" : d.fini ? "Touchez l'écran pour quitter" : "Touchez l'écran pour répondre";
@@ -313,7 +331,7 @@ function tourDuJoueur() {
     if (!fenetre || !d || d.fini) return;
     const derniere = [...d.lignes].reverse().find(l => l.qui === "pnj");
     const r = $(".rappel-dp");
-    r.innerHTML = derniere ? `<b>${echapper(d.nomPnj)}</b> ${htmlReplique(derniere.texte)}` : "";
+    r.innerHTML = derniere ? `<b>${echapper(d.nomPnj)} :</b> ${htmlReplique(derniere.texte)}` : "";   // (v559) « Ita : blabla »
     r.hidden = !derniere;
     $(".encart-dp.pnj .suite-dp").textContent = "";
     fenetre.dataset.tour = "pj";
@@ -361,6 +379,7 @@ export async function fermer(qui) {
     const x = d;
     d = null;
     if (fenetre) { fenetre.remove(); fenetre = null; }
+    if (toucheEntree) { document.removeEventListener("keydown", toucheEntree, true); toucheEntree = null; }
     x.fini = true;
     await sauver(x, { fermee: Date.now(), fin: qui === "pnj" ? "pnj" : "joueur" });
     return analyser(x.p, x.id, { idPnj: x.idPnj, nomPnj: x.nomPnj, idHeros: x.heros.idPersonnage, nomHeros: x.heros.prenom || nomHeros(x.heros), lignes: x.lignes, dateJeu: x.dateJeu, fiche: x.fiche });

@@ -44,6 +44,8 @@
 .encart-dp.pj { left: var(--marge-dp); right: calc(var(--marge-dp) + var(--larg-av) * 0.55); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.3em 0.6em; }
 .nom-dp { flex: 0 0 100%; margin-bottom: 0.35em; font-family: 'Cinzel', serif; font-size: 0.62em; letter-spacing: 0.1em; text-transform: uppercase; color: #d9bf8c; }
 .geste-dp { font-style: italic; color: #d9bf8c; }
+/* (v559) « Ita : blabla » : le nom de celui qui parle, devant sa réplique. */
+.qui-dp { font-family: 'Cinzel', serif; font-size: 0.8em; letter-spacing: 0.06em; margin-right: 0.3em; color: #d9bf8c; }
 .saisie-dp { flex: 1; min-width: 0; background: transparent; border: none; outline: none; resize: none; color: #f3e9d6; font: inherit; line-height: 1.4; }
 .saisie-dp::placeholder { color: rgba(243, 233, 214, 0.45); font-style: italic; }
 .envoyer-dp { flex: none; width: 2.2em; height: 2.2em; border-radius: 50%; border: 1px solid rgba(243, 233, 214, 0.4); background: rgba(243, 233, 214, 0.1);

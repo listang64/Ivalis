@@ -178,8 +178,16 @@ export async function recruterPnjDev(alea = Math.random) {
     const r = await inventerRecrue(race, alea);
     const id = `PNJ_${String(Math.floor(alea() * 10000)).padStart(4, "0")}_${r.nom.normalize("NFD").replace(/[^a-zA-Z0-9]/g, "_")}`;
     const maintenant = Date.now();
+    // (v559) Nico : « le bouton dev pour créer pnj, il ne crée pas l'avatar du pnj, mais celui du camp qui se base sur je ne
+    // sais quoi ». Son portrait d'abord (celui d'un PNJ né dans le récit : ia_master.js, portraitPnjFaconAvatar), AVANT qu'il
+    // entre au camp : ses images du camp (camp_avatars.js) le prennent alors pour référence, au lieu d'un dessin sans modèle.
+    let portrait = "";
+    if (typeof window.portraitPnjFaconAvatar === "function") {
+        const description = [r.genre === "Femme" ? "Une femme" : "Un homme", r.occupation, r.physique].filter(Boolean).join(". ");
+        portrait = await Promise.resolve(window.portraitPnjFaconAvatar(description, race, null)).catch(e => { console.warn("[Recrutement] (DEV) Le portrait :", e); return ""; }) || "";
+    }
     const f = { Nom_PNJ: r.nom, Race: race, Genre: r.genre, Occupation: r.occupation, Description_Physique: r.physique, Style_De_Parole: r.style, Secret_Mental: "",
-                Statut: "Vivant", URL_Cloudinary: "", ID_Lieu: "", ID_Batiment: "", ID_Partie: idPartie(), Membre_Du_Clan: true, Niveau: 1, XP: 0, Classe: "",
+                Statut: "Vivant", URL_Cloudinary: portrait, ID_Lieu: "", ID_Batiment: "", ID_Partie: idPartie(), Membre_Du_Clan: true, Niveau: 1, XP: 0, Classe: "",
                 Version_Creation: Number(window.VERSION_IVALIS) || 0 };
     await setDoc(doc(db, "Monde_PNJ", id), f);
     let refus = "";

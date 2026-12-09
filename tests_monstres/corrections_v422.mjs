@@ -359,7 +359,8 @@ await section(async () => {
   const pj = await rect(".avatar-dp.pj"), pnj = await rect(".avatar-dp.pnj");
   verifier("…à gauche en grand Thorin (son portrait), à droite Doros (le sien)", await G(() => /portrait-thorin/.test(document.querySelector(".avatar-dp.pj").src) && /doros\.png/.test(document.querySelector(".avatar-dp.pnj").src))
     && pj.l < 100 && pnj.r > 1094 && pj.h > 500 && pnj.h > 500, JSON.stringify([pj, pnj]));
-  verifier("…« Oui ? » dans l'encart de Doros (son nom en tête)", (await texte(".encart-dp.pnj .texte-dp")) === "Oui ?" && (await texte(".encart-dp.pnj .nom-dp")) === "Doros" && await tour() === "pnj");
+  // (v559) Nico : « met le nom du personnage devant son historique de parole. Genre Ita : blabla » : « Doros : Oui ? », plus d'en-tête.
+  verifier("…« Doros : Oui ? » dans l'encart de Doros (son nom devant, v559)", (await texte(".encart-dp.pnj .texte-dp")) === "Doros : Oui ?" && await tour() === "pnj");
   const e = await rect(".encart-dp.pnj");
   // (v428) Nico : « les encarts sont en haut de l'écran, déplace-les en bas » ; ils se chevauchent.
   verifier("(v428) l'encart de Doros : sur son avatar, en bas de l'écran, il passe sur celui de Thorin", e.r > pnj.l + 50 && e.l < pj.r && e.b > 834 * 0.75, JSON.stringify(e));
@@ -382,7 +383,7 @@ await section(async () => {
   verifier("un toucher n'importe où : c'est au joueur", await attendreQue(async () => (await tour()) === "pj", 2000));
   await p.waitForTimeout(400);
   const r = await rect(".rappel-dp"), pj = await rect(".avatar-dp.pj"), pnj = await rect(".avatar-dp.pnj"), e = await rect(".encart-dp.pj");
-  verifier("…« Oui ? » de Doros, en petit, en bas de l'écran", /Doros Oui \?/.test(await texte(".rappel-dp")) && r.b > 834 - 60 && parseFloat(await style(".rappel-dp", "fontSize")) < parseFloat(await style(".encart-dp.pj", "fontSize")), JSON.stringify(r));
+  verifier("…« Oui ? » de Doros, en petit, en bas de l'écran", /Doros : Oui \?/.test(await texte(".rappel-dp")) && r.b > 834 - 60 && parseFloat(await style(".rappel-dp", "fontSize")) < parseFloat(await style(".encart-dp.pj", "fontSize")), JSON.stringify(r));
   verifier("(v428) …l'encart de Doros passe derrière, à 10 %", Number(await style(".encart-dp.pnj", "opacity")) <= 0.11 && Number(await style(".encart-dp.pj", "zIndex")) > Number(await style(".encart-dp.pnj", "zIndex")));
   verifier("(v428) …l'encart de Thorin : sur son avatar, en bas, il passe sur celui de Doros", e && e.l < pj.r - 50 && e.r > pnj.l && e.b > 834 * 0.75, JSON.stringify(e));
   verifier("…noir à 80 %, coins arrondis, une zone pour écrire", await style(".encart-dp.pj", "backgroundColor") === "rgba(0, 0, 0, 0.8)" && parseFloat(await style(".encart-dp.pj", "borderTopLeftRadius")) >= 12 && await visible(".saisie-dp"));
@@ -399,8 +400,8 @@ await section(async () => {
   const avant = appelsIA.length;
   await dire("Merci de nous suivre, Doros. Tu es un ami précieux.");
   verifier("Entrée : Doros réfléchit (…)", await attendreQue(async () => (await tour()) === "attente" || appelsParole().length > 0, 2000));
-  verifier("Doros répond, ses gestes en italique (sans son nom ni guillemets)", await attendreQue(async () => (await tour()) === "pnj", 4000)
-    && (await texte(".encart-dp.pnj .texte-dp")) === "rigole Un ami ? Tu vas vite en besogne, nain." && await G(() => document.querySelector(".encart-dp.pnj em.geste-dp").textContent === "rigole"), await texte(".encart-dp.pnj"));
+  verifier("Doros répond, ses gestes en italique (sans guillemets ; le nom, le jeu le met devant, v559)", await attendreQue(async () => (await tour()) === "pnj", 4000)
+    && (await texte(".encart-dp.pnj .texte-dp")) === "Doros : rigole Un ami ? Tu vas vite en besogne, nain." && await G(() => document.querySelector(".encart-dp.pnj em.geste-dp").textContent === "rigole"), await texte(".encart-dp.pnj"));
   const a = appelsParole()[0] || { sys: "", txt: "", url: "", config: {} };
   verifier("une seule IA a parlé : celle de Doros (pas de retouche de la phrase du joueur)", appelsIA.length - avant === 1);
   verifier("…le modèle du Narrateur, réflexion basse, en JSON", /gemini-3\.8-flash/.test(a.url) && a.config.thinkingConfig && a.config.thinkingConfig.thinkingLevel === "low" && a.config.responseMimeType === "application/json");
@@ -453,7 +454,7 @@ titre("6. UNE NOUVELLE DISCUSSION REPART DE « OUI ? » ; LE BOUTON QUITTER");
 await section(async () => {
   await G(() => window.GRIMOIRE_GROUPE.ouvrir()); await attendreQue(surGroupe, 6000); await pose();
   await cliquer('#grimoire-groupe-d .parler-groupe[data-id="PNJ_DOROS"]');
-  verifier("rouverte : « Oui ? », rien de la précédente", await attendreQue(ouverte, 3000) && (await texte(".encart-dp.pnj .texte-dp")) === "Oui ?" && await G(() => window.DISCUSSION.etat().lignes.length === 1));
+  verifier("rouverte : « Oui ? », rien de la précédente", await attendreQue(ouverte, 3000) && (await texte(".encart-dp.pnj .texte-dp")) === "Doros : Oui ?" && await G(() => window.DISCUSSION.etat().lignes.length === 1));
   const social = appelsSocial().length;
   await cliquer(".quitter-dp");
   verifier("« Quitter » sans avoir rien dit : la fenêtre se ferme, MIA_SOCIAL n'est pas dérangée", !(await ouverte()) && (await p.waitForTimeout(500), appelsSocial().length === social));

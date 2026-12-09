@@ -139,8 +139,21 @@ function htmlZone(t, a) {
     return `<figure class="gt-zone" title="Zone${nom ? ` : ${echapper(nom)}` : ""}">${dessin}${nom ? `<figcaption>${echapper(nom)}</figcaption>` : ""}</figure>`;
 }
 
+// (v559) Nico : « dans grimoire pour la portée d'une technique, faire comme pour les techniques qu'on crée
+// normalement dans le menu personnage. Mettre simplement pour les attaques à distance entre parenthèse (portée de
+// l'arme) ». Comme la carte du menu personnage (lignesEffets, grimoire_fiches.js) : une technique d'arme à distance a
+// toujours sa ligne Distance (ajoutée en tête s'il n'y en a pas) ; sans héros ni arme tenue, sa portée s'écrit
+// « (portée de l'arme) », plus la Distance posée à la Forge (« Portée de l'arme + 2 hexagones » → « +2 hexagones (portée de l'arme) »).
+const PORTEE_ARME = "(portée de l'arme)";
+const texteDistanceArme = (desc) => {
+    const reste = String(desc || "").replace(/^\s*Portée de l'arme\s*\+\s*/i, "+").trim();
+    return reste && reste !== "+" ? `${reste} ${PORTEE_ARME}` : PORTEE_ARME;
+};
 function htmlTechnique({ t, cout }) {
-    const effets = (t.Effets_Compiles || []).map(e => `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${echapper(e && e.nom)}</b> — ${echapper(texteSeul(e && e.desc))}</li>`).join("");
+    const aDistance = String(t.Arme || "").includes("Distance");
+    const ligne = (e, desc) => `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${echapper(e && e.nom)}</b> — ${echapper(desc)}</li>`;
+    let effets = (t.Effets_Compiles || []).map(e => ligne(e, aDistance && e && e.nom === "Distance" ? texteDistanceArme(texteSeul(e.desc)) : texteSeul(e && e.desc))).join("");
+    if (aDistance && !(t.Effets_Compiles || []).some(e => e && e.nom === "Distance")) effets = ligne({ nom: "Distance" }, PORTEE_ARME) + effets;
     const zones = ((t.Composants && t.Composants.actions) || []).map(a => a ? htmlZone(t, a) : "").join("");
     const els = elementsDe(t).map(e => `<span class="gt-element" title="${echapper(e.nom)}">${e.icone}</span>`).join("");
     let gestes = "";
