@@ -425,7 +425,16 @@ body > #conteneur-parametres { z-index: 95; }
 /* v515 — LES MEMBRES DU CLAN (grimoire_membres.js) : les avatars ronds de la gestion, « nom — classe — niv. ». */
 .liste-clan { list-style: none; margin: 0 0 calc(var(--u) * 2); padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.6); width: 100%; }
 .membre-clan { display: flex; align-items: center; gap: calc(var(--u) * 2); }
-.portrait-clan { flex: none; }
+/* (v557) Nico : « dans les pages les membres du clan, plutôt que les bulles de personnages, mets dans toute la hauteur de
+   chaque encart l'avatar sans fond, avec un léger dégradé d'opacité sur le bas de leurs images » : chaque membre dans un
+   encart ; à gauche, son avatar (détouré) sur toute la hauteur, sans rond ni fond, qui s'efface vers le bas. */
+.membre-clan { position: relative; box-sizing: border-box; height: calc(var(--u) * 15); padding-right: calc(var(--u) * 2); overflow: hidden;
+  border: 1px solid rgba(90, 60, 30, 0.35); border-radius: calc(var(--u) * 1.2); background: rgba(255, 248, 230, 0.35); }
+.portrait-clan { flex: none; align-self: stretch; display: flex; align-items: flex-end; justify-content: center; width: calc(var(--u) * 14); height: 100%;
+  padding: 0; border: 0; background: none; cursor: pointer; }
+.portrait-clan img { display: block; height: 100%; width: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 100%); }
+.portrait-clan span { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 5); color: #5a3c22; align-self: center; }
 .ligne-clan { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-family: 'Almendra', serif; font-size: calc(var(--u) * 3.4); color: #24150a; }
 .ligne-clan b { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 3.6); text-decoration: underline; text-decoration-thickness: 1px; }
 .creer-clan { align-self: center; margin-top: calc(var(--u) * 1); }
@@ -437,5 +446,8 @@ body > #conteneur-parametres { z-index: 95; }
 .separation-clan { display: flex; align-items: center; gap: calc(var(--u) * 1); margin: calc(var(--u) * 0.4) 0 calc(var(--u) * -0.6); }
 .separation-clan::before, .separation-clan::after { content: ""; flex: 1; border-top: 1px solid rgba(90, 60, 30, 0.35); }
 .separation-clan span { font-family: 'Cinzel', serif !important; font-size: calc(var(--u) * 1.9); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(70, 45, 22, 0.75); white-space: nowrap; }
+/* (v557) Les titres des tâches : plus gros, gras, vert foncé. */
+.separation-clan.tache-clan { margin: calc(var(--u) * 1.2) 0 calc(var(--u) * 0.2); }
+.separation-clan.tache-clan span { font-size: calc(var(--u) * 3); font-weight: 700; color: #1f4a22; }
 .place-narrateur-clan { margin-top: auto; padding-top: calc(var(--u) * 2); border-top: 1px dashed rgba(90, 60, 30, 0.45); width: 100%; }
 

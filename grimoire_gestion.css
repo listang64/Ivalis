@@ -13,9 +13,6 @@
   border: 1px solid rgba(90, 60, 30, 0.35); border-radius: calc(var(--u) * 1.2); background: rgba(255, 248, 230, 0.35); }
 .case-gestion b { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 6); color: #3a2210; line-height: 1.1; }
 .case-gestion span { font-size: calc(var(--u) * 2.6); color: #5a3c22; text-align: center; }
-.jauge-gestion { display: flex; align-items: center; gap: calc(var(--u) * 1.5); font-size: calc(var(--u) * 3); }
-.barre-jauge-gestion { flex: 1; height: calc(var(--u) * 1.6); background: rgba(120, 90, 50, 0.2); border-radius: 9px; overflow: hidden; }
-.barre-jauge-gestion i { display: block; height: 100%; background: linear-gradient(90deg, #8a6a2a, #5e7f59); border-radius: 9px; }
 .ligne-gestion { margin: 0; font-size: calc(var(--u) * 2.8); color: #3a2a1a; }
 .ligne-gestion.petite { font-size: calc(var(--u) * 2.5); font-style: italic; color: #5a4632; }
 .bilan-gestion { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.8); }
@@ -80,7 +77,6 @@
 /* (v500) Les encarts dessinés à la main (comme les compétences de la Forge) : les ressources alentour, le bilan du jour. */
 .encart-gestion { display: flex; flex-direction: column; gap: calc(var(--u) * 1); align-items: center; text-align: center; }
 /* (v505) Centrés : les ressources alentour, le bilan du jour. */
-.encart-gestion .jauge-gestion { align-self: stretch; justify-content: center; }
 .encart-gestion .bilan-gestion { align-self: stretch; }
 .encart-gestion .bilan-gestion li { justify-content: center; }
 .encart-gestion .sous-titre-groupe { margin-top: 0; }

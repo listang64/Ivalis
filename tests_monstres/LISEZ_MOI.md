@@ -13154,6 +13154,18 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v557 — Le camp : le bandeau monte avec le livre, boutons plus bas, halo des avatars ; plus de ressources naturelles ; les membres du clan en encarts
+
+Nico : « quand on va sur le camp, fais que le bandeau du haut monte en glissant vers le haut pour disparaître en même temps que le livre glisse » ; « sous les avatars des personnages dans le camp, mets un léger effet halo blanc sur leurs contours (fonction pixel visible) » ; « descends un peu les boutons du camp » ; « dans gestion du camp, enlève les ressources naturelles alentour, vire cette mécanique » ; « dans la page membres du camp, mets les titres de tâches en plus gros, gras et vert foncé » ; « dans les pages les membres du clan, plutôt que les bulles de personnages, mets dans toute la hauteur de chaque encart l'avatar sans fond, avec un léger dégradé d'opacité sur le bas de leurs images ».
+
+- `camp_scene.js` (glisserLivre) : le bandeau `#menu-livre` monte (translate) pendant que le livre descend ; au retour, la même animation à l'envers.
+- `camp_scene.css` : deux drop-shadow blancs sur `.silhouette-camp img` (ils suivent les pixels visibles) ; `.barre-camp` à `max(14px, --marge-haute) + 12px` (et la croix des feuilles d'autant).
+- Ressources naturelles retirées : `camp_pur.js` (barème des terrains, `jaugeDuTerrain`, `rendementJauge`, l'usure, `motAlentours`, `Ressources` du nouveau camp ; la chasse rapporte tout), `camp.js` (`estimerJauge`), `deplacement_camp.js` (plus de réestimation), `environnement_mj.js` (plus de MIA_RESSOURCES), `retour_camp.js`, `conseil.js`, `grimoire_gestion.js/.css` (plus d'encart). Tous les importeurs de `camp_pur.js` passent en `?v=31`.
+- `grimoire_membres.js` + `grimoire.css` : chaque membre dans un encart, l'avatar sur toute sa hauteur, sans rond ni fond, fondu en bas ; les titres des tâches (`.tache-clan`) gros, gras, vert foncé.
+- Bancs adaptés : v478, v481, v482, v487, v500, v502, v538 (plus de jauge), v491 (le halo permanent n'est pas un halo au survol), v494 (26 px), v515 et v536 (plus de bulle ronde).
+
+`node tests_monstres/corrections_v557.mjs` : 5 sections, toutes OK.
+
 ## v556 — Le ruban seulement sur les pages du récit ; deux petites flèches blanches au bas du livre
 
 Nico : « ce bandeau-là doit apparaître que quand on est sur les pages de récits, en fondu ; et pour l'avatar, sur ses bords droit et gauche, un très léger dégradé » ; « le bouton sur les pages RP pour tourner la page, enlève-le ; à la place, au milieu du livre, tout en bas de l'écran et en tout petit, deux petites flèches blanches » ; « les anciens post-it […] inutile de les afficher masqués ».

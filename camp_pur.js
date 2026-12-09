@@ -7,7 +7,7 @@
 //
 //  LA BASE (Systeme_Parties/{partie}) :
 //    · Camp — { Position: { Region, x, y }, Caisse (les drachmes de la caisse du
-//      groupe), Provisions, Ressources: { Jauge (0 à 100), Terrain, Estimee_Le },
+//      groupe), Provisions,
 //      Membres: { [id]: { Type: "pnj" | "heros", Nom, Joueur?, Tache, Moral, Narrateur? } },
 //      Intendant, Prochaine_Expedition, Reputation_Regions: { [région]: score }, Cree_Le } ;
 //    · Bourses_Joueurs — { [idJoueur]: drachmes } : la bourse de chaque joueur (vide
@@ -56,38 +56,11 @@ export function lienThemesVers(idThemesPartie, idHeros, maintenant = 0) {
              majLe: maintenant, derniers: [] };
 }
 
-// LA JAUGE DES RESSOURCES NATURELLES (0 à 100), selon le terrain lu sur la carte :
-// « Forêt ou rivière 80 à 100 ; Plaine 60 à 80 ; Colline ou montagne 40 à 60 ;
-// Marais 30 à 50 ; Désert ou neige 10 à 30. »
-export const BAREME_TERRAINS = [
-    { cle: "foret_riviere", nom: "Forêt ou rivière", min: 80, max: 100, mots: ["foret", "bois", "riviere", "fleuve", "ruisseau", "lac", "jungle", "sylve"] },
-    { cle: "plaine", nom: "Plaine", min: 60, max: 80, mots: ["plaine", "prairie", "champ", "pre", "steppe", "lande", "vallee", "cote", "plage", "route"] },
-    { cle: "colline_montagne", nom: "Colline ou montagne", min: 40, max: 60, mots: ["colline", "montagne", "mont", "rocher", "falaise", "escarpe", "plateau", "pic"] },
-    { cle: "marais", nom: "Marais", min: 30, max: 50, mots: ["marais", "marecage", "tourbiere", "fange", "bourbier"] },
-    { cle: "desert_neige", nom: "Désert ou neige", min: 10, max: 30, mots: ["desert", "dune", "neige", "glace", "toundra", "sable", "aride"] }
-];
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-// La catégorie d'un terrain : la première du barème dont un mot apparaît (une clé
-// rendue telle quelle par l'IA, « foret_riviere », compte aussi). Inconnu : null.
-export function categorieTerrain(terrain) {
-    const t = sansAccent(terrain);
-    if (!t) return null;
-    return BAREME_TERRAINS.find(c => t === c.cle || c.mots.some(m => t.includes(m))) || null;
-}
-// La jauge d'un terrain : la valeur de l'IA, ramenée dans la fourchette de sa
-// catégorie (le milieu si l'IA n'a pas donné de nombre) ; sans catégorie, la valeur
-// bornée entre 0 et 100 (50 sans valeur).
-export function jaugeDuTerrain(terrain, valeur) {
-    const v = Number(valeur);
-    const c = categorieTerrain(terrain);
-    if (!c) return Number.isFinite(v) ? Math.round(Math.max(0, Math.min(100, v))) : 50;
-    if (!Number.isFinite(v)) return Math.round((c.min + c.max) / 2);
-    return Math.round(Math.max(c.min, Math.min(c.max, v)));
-}
 
 // LE CAMP D'UNE NOUVELLE PARTIE. `membres` : les héros des joueurs ({ id, nom,
 // joueur }) ; Thémès en est toujours, en premier.
-export function campInitial({ partie, position, jauge, terrain, membres, maintenant = 0 }) {
+export function campInitial({ partie, position, membres, maintenant = 0 }) {
     const idT = idThemes(partie);
     const m = { [idT]: { Type: "pnj", Nom: THEMES.nom, Tache: null, Moral: MORAL_DEPART.pnj, Narrateur: true } };
     (membres || []).forEach(h => {
@@ -97,7 +70,6 @@ export function campInitial({ partie, position, jauge, terrain, membres, mainten
     return {
         Position: { Region: Number(position.Region), x: Number(position.x), y: Number(position.y) },
         Caisse: CAMP_DEPART.caisse, Provisions: CAMP_DEPART.provisions,
-        Ressources: { Jauge: jauge === null || jauge === undefined ? null : Number(jauge), Terrain: String(terrain || ""), Estimee_Le: maintenant },
         Membres: m, Intendant: null, Prochaine_Expedition: 1, Reputation_Regions: {}, Cree_Le: maintenant
     };
 }
@@ -257,7 +229,7 @@ export const modificateur = (v) => Math.floor(((Number.isFinite(Number(v)) && v 
 // Commercer : retiré. Entraîner : en Charisme seulement. Éclaireur : en Constitution à la place de la Dextérité. »
 export const TACHES = {
     cuisiner: { nom: "Cuisiner", caracs: ["int"], max: 2, resume: "rend l'entretien du camp moins cher et remonte un peu le moral", aide: "Chaque cuisinier fait économiser (1 + m) drachmes d'entretien par jour (l'entretien ne descend jamais sous 0) ; ses repas : +1 de moral par jour à tous." },
-    chasser: { nom: "Chasseur / Cueilleur", caracs: ["dex", "force"], max: null, resume: "rapporte des ressources et parfois une peau, au risque d'une blessure", aide: "+(3 + m) ressources par jour (1 au moins), selon les ressources naturelles alentour ; parfois une peau (3 drachmes) ; un petit risque de blessure." },
+    chasser: { nom: "Chasseur / Cueilleur", caracs: ["dex", "force"], max: null, resume: "rapporte des ressources et parfois une peau, au risque d'une blessure", aide: "+(3 + m) ressources par jour (1 au moins) ; parfois une peau (3 drachmes) ; un petit risque de blessure." },
     soigner: { nom: "Soigner", caracs: ["sag"], max: 1, resume: "fait guérir les blessés plus vite", aide: "Si m vaut 1 ou plus : m blessés guérissent deux fois plus vite." },
     eclaireur: { nom: "Éclaireur", caracs: ["con"], max: 1, resume: "repère parfois un lieu intéressant près du camp", aide: "Chaque jour, une chance (20 % à 40 %) de repérer un lieu intéressant près du camp, à raconter au conseil." },
     entrainer: { nom: "Entraîner", caracs: ["cha"], max: 2, resume: "fait gagner de l'XP chaque jour à une recrue de niveau inférieur", aide: "+(20 + 10 × m) XP par jour (10 au moins) à une recrue de niveau inférieur." }
@@ -360,11 +332,6 @@ export function mAvecMoral(m, moral) {
     if (v >= 80) return m + 1;
     return m;
 }
-// « Rendement de la chasse et de la cueillette » selon la jauge.
-export function rendementJauge(jauge) {
-    const j = Number(jauge) || 0;
-    return j >= 60 ? 1 : j >= 30 ? 0.5 : j >= 1 ? 0.25 : 0;
-}
 const presentsAuCampSeulementBrut = (camp, partis) => Object.keys((camp && camp.Membres) || {}).filter(id => !(partis || []).includes(id));
 export const estThemes = (id, membre) => !!((membre && membre.Narrateur) || String(id || "").startsWith("PNJ_THEMES_"));
 // Les membres restés au camp (pas en expédition).
@@ -372,14 +339,13 @@ export const presentsAuCampSeulement = (camp, partis) => Object.keys((camp && ca
 
 // LE BILAN DU JOUR : production − consommation, au camp (l'expédition mange sur ses propres provisions).
 // `infos` : { id: { caracs, indisponible: { chasser: true… } } }. « Rester au camp : 1 provision par membre et
-// par jour » ; les cuisiniers la font baisser, jamais sous 1. La production : (chasse + cueillette) × le
-// rendement de la jauge, arrondie vers le bas.
+// par jour » ; les cuisiniers la font baisser, jamais sous 1. La production : chasse + cueillette.
+// (v557) Nico : « retire la mécanique des ressources naturelles alentour » : plus de jauge ni de rendement.
 // (v538) Nico : « le bilan du jour (bilan par jour) : on vire tout, on met combien de personnes dans chaque corps de tâches,
-// et la production que ça va générer ». Rend { presents, ouvriers, rendement, parTache: { tache: { n, production } },
+// et la production que ça va générer ». Rend { presents, ouvriers, parTache: { tache: { n, production } },
 // ressources (par jour), peaux (drachmes espérées), entretien (le coût du jour), moral (le cran, plus les repas), … }.
 export function bilanDuJour(camp, infos, partis) {
     const ici = presentsAuCampSeulement(camp, partis);
-    const rendement = rendementJauge(((camp && camp.Ressources) || {}).Jauge);
     const parTache = {}, mCuisiniers = [];
     let chasse = 0, ouvriers = 0, repos = 0;
     ici.forEach(id => {
@@ -395,7 +361,7 @@ export function bilanDuJour(camp, infos, partis) {
         if (t === "chasser") chasse += Math.max(1, 3 + m);
         if (t === "cuisiner") mCuisiniers.push(m);
     });
-    const ressources = Math.floor(chasse * rendement);
+    const ressources = chasse;
     if (parTache.chasser) parTache.chasser.production = ressources;
     const nChasse = (parTache.chasser || { m: [] }).m.length;
     const ent = coutEntretien(camp, infos, partis, cranEntretien(camp), mCuisiniers);
@@ -405,7 +371,7 @@ export function bilanDuJour(camp, infos, partis) {
     const eclaireur = (parTache.eclaireur || { m: [] }).m[0];
     if (parTache.eclaireur) parTache.eclaireur.production = eclaireur === undefined ? 0 : Math.round(chanceEclaireur(eclaireur) * 100);
     if (parTache.entrainer) parTache.entrainer.production = parTache.entrainer.m.reduce((t, m) => t + Math.max(10, 20 + 10 * m), 0);
-    return { presents: ici.length, ouvriers, repos, rendement, parTache, ressources, chasse, peaux: Math.round(nChasse * CHANCE_PEAU * PRIX_PEAU * 10) / 10,
+    return { presents: ici.length, ouvriers, repos, parTache, ressources, chasse, peaux: Math.round(nChasse * CHANCE_PEAU * PRIX_PEAU * 10) / 10,
              entretien: ent, repas: mCuisiniers.length ? MORAL_JOUR.repas : 0, production: ressources, net: ressources };
 }
 
@@ -524,7 +490,6 @@ export function journeeDuCamp(e, alea = Math.random) {
     camp.Caisse = Math.max(0, Number(camp.Caisse) || 0);
     const provisionsAvant = camp.Provisions;
     const ici = presentsAuCampSeulement(camp, partis);
-    const rendement = rendementJauge((camp.Ressources || {}).Jauge);
 
     // Qui travaille aujourd'hui, et à quel m (le moral compris). Une blessure de chasse peut l'en empêcher.
     const travail = {};
@@ -544,10 +509,9 @@ export function journeeDuCamp(e, alea = Math.random) {
     // 1. LA PRODUCTION DES TÂCHES : les chasseurs et cueilleurs rapportent des ressources.
     let chasse = 0;
     qui("chasser").forEach(id => { chasse += Math.max(1, 3 + travail[id].m); });
-    ev.production = Math.floor(chasse * rendement);
+    ev.production = chasse;   // (v557) Nico : « retire la mécanique des ressources naturelles alentour »
     camp.Provisions += ev.production;
     if (ev.production) journal.push(`Les chasseurs et cueilleurs rapportent ${ev.production} ressource${ev.production > 1 ? "s" : ""}.`);
-    else if (chasse) journal.push("Les alentours sont épuisés : la chasse et la cueillette ne rapportent plus rien.");
     const cuisiniers = qui("cuisiner");
 
     // 2. (v538) L'ENTRETIEN : le camp ne mange plus ses ressources ; il paie ses PNJ en drachmes, selon le cran choisi
@@ -573,11 +537,7 @@ export function journeeDuCamp(e, alea = Math.random) {
     if (exp && partis.length) exp.Jours = (Number(exp.Jours) || 0) + 1;
     ev.affames = [...affames];
 
-    // 3. L'USURE DE LA JAUGE : −1 pour le camp, −1 par chasseur-cueilleur.
-    if (camp.Ressources) {
-        const usure = 1 + qui("chasser").length;
-        camp.Ressources.Jauge = Math.max(0, (Number(camp.Ressources.Jauge) || 0) - usure);
-    }
+    // 3. (v557) Plus d'usure de la jauge des ressources naturelles : la mécanique est retirée.
 
     // 4. LA SOLDE DES MERCENAIRES : 3 drachmes par jour ; ils partent après 5 jours sans solde.
     let solde = 0;
@@ -998,11 +958,6 @@ export function motCaisse(caisse) {
     const c = Math.max(0, Number(caisse) || 0);
     return !c ? "la caisse est vide" : c < 50 ? "la caisse est maigre" : c < 200 ? "la caisse tient" : "la caisse est bien garnie";
 }
-export function motAlentours(jauge) {
-    const v = Number(jauge);
-    if (!Number.isFinite(v)) return "";
-    return v >= 70 ? "les alentours sont encore riches en gibier et en baies" : v >= 40 ? "les alentours commencent à s'appauvrir" : v >= 15 ? "les alentours sont presque épuisés" : "il n'y a plus rien à chasser ni à cueillir alentour";
-}
 // (v506) La magie est courante à Ivalis (lore_ivalis.js, chargé par le jeu ; rien hors du navigateur).
 const regleMagie = () => (typeof window !== "undefined" && window.REGLE_MAGIE_IVALIS) || "";
 // (v512) Nico : « l'intendant du camp évoque des personnages qui ne sont plus là, et des personnages partis en expédition
@@ -1020,7 +975,7 @@ export function promptRapportIntendant(o) {
         `${o.intendant}, l'intendant resté au camp, fait son rapport aux héros (${(o.heros || []).join(", ") || "les aventuriers"}) : c'est lui qui parle, entre guillemets « », avec sa façon d'être (${o.caractere || "à sa manière"}). Thémès écrit la scène autour, à la première personne.`,
         `Ce que le camp a vécu (le journal, jour après jour) :\n${(o.journal || []).map(l => "- " + l).join("\n") || "- rien de notable"}`,
         o.evenements && o.evenements.length ? `Les événements :\n${o.evenements.map(x => "- " + x).join("\n")}` : "",
-        `L'état du camp : ${[motCaisse(o.caisse), motProvisions(o.provisions, (o.presents || []).length), o.jauge != null ? motAlentours(o.jauge) : ""].filter(Boolean).join(" ; ")}.`,
+        `L'état du camp : ${[motCaisse(o.caisse), motProvisions(o.provisions, (o.presents || []).length)].filter(Boolean).join(" ; ")}.`,
         o.moraux && o.moraux.length ? `Le moral : ${o.moraux.join(" ; ")}.` : "",
         `QUI ÉTAIT AU CAMP : seuls ${(o.presents || []).join(", ") || "personne"} y sont restés pendant l'expédition. ${(o.partis || []).length ? `Partis en expédition (ils n'étaient PAS au camp : ne les fais ni parler, ni agir au camp, ne raconte rien d'eux pendant ces jours) : ${o.partis.join(", ")}. ` : ""}Ne parle d'aucun autre membre du clan : ceux qui ne sont pas nommés ici ne font plus partie du camp.`,
         o.scenes ? `Glisse ${o.scenes} petite${o.scenes > 1 ? "s" : ""} scène${o.scenes > 1 ? "s" : ""} de la vie du camp racontée${o.scenes > 1 ? "s" : ""} par l'intendant (une dispute en cuisine, une amitié née à la chasse, une confidence au coin du feu…), avec les membres restés au camp : ${(o.presents || []).join(", ")}.` : "",

@@ -118,8 +118,8 @@ await section(async () => {
     CP.mDeTache("chasser", { dex: 8, force: 14 }) === 2 && CP.mDeTache("entrainer", { cha: 12, sag: 16 }) === 1 && CP.mDeTache("chasser", { dex: 15 }) === 2);
   verifier("le moral : 80 ou plus +1 au m, 10 à 29 −1, moins de 10 ne travaille plus",
     CP.mAvecMoral(1, 80) === 2 && CP.mAvecMoral(1, 79) === 1 && CP.mAvecMoral(1, 30) === 1 && CP.mAvecMoral(1, 29) === 0 && CP.mAvecMoral(1, 10) === 0 && CP.mAvecMoral(1, 9) === null);
-  verifier("le rendement selon la jauge : 60+ 100 %, 30-59 50 %, 1-29 25 %, 0 rien",
-    CP.rendementJauge(60) === 1 && CP.rendementJauge(59) === 0.5 && CP.rendementJauge(30) === 0.5 && CP.rendementJauge(29) === 0.25 && CP.rendementJauge(1) === 0.25 && CP.rendementJauge(0) === 0);
+  // (v557) plus de ressources naturelles alentour (corrections_v557)
+  verifier("v557 : plus de rendement selon la jauge", !("rendementJauge" in CP));
   verifier("les limites : 2 cuisiniers, 1 soigneur, 1 éclaireur, 2 entraîneurs (v538 : plus de forgeron)",
     CP.TACHES.cuisiner.max === 2 && CP.TACHES.soigner.max === 1 && !CP.TACHES.forger && CP.TACHES.eclaireur.max === 1 && CP.TACHES.entrainer.max === 2 && !CP.TACHES.chasser.max);
 });
@@ -132,9 +132,10 @@ await section(async () => {
   verifier("jauge 90 : trois chasseurs-cueilleurs (4 + 4 + 3) : +11 ressources par jour", b.ressources === 11 && b.parTache.chasser.n === 3, JSON.stringify(b.parTache));
   const usure = 1 + 3;   // −1 pour le camp, −1 par chasseur-cueilleur
   let j = 90, jour = 0; while (j >= 60) { j -= usure; jour++; }
-  verifier("après 8 jours (−4 par jour), la jauge passe sous 60 : la moitié (+5)", jour === 8 && CP.bilanDuJour({ ...camp, Ressources: { Jauge: j } }, infos, []).ressources === 5, `${jour} jours, jauge ${j}`);
+  // (v557) plus de ressources naturelles alentour (corrections_v557) : une vieille jauge basse ne change plus rien.
+  verifier("v557 : une vieille jauge basse ne réduit plus la chasse (+11)", jour === 8 && CP.bilanDuJour({ ...camp, Ressources: { Jauge: j } }, infos, []).ressources === 11, `${jour} jours, jauge ${j}`);
   while (j >= 30) { j -= usure; jour++; }
-  verifier("vers 15 jours, sous 30 : le quart (+2)", jour >= 15 && jour <= 16 && CP.bilanDuJour({ ...camp, Ressources: { Jauge: j } }, infos, []).ressources === 2, `${jour} jours`);
+  verifier("v557 : …même vide (+11)", jour >= 15 && jour <= 16 && CP.bilanDuJour({ ...camp, Ressources: { Jauge: 0 } }, infos, []).ressources === 11, `${jour} jours`);
   const seul = CP.bilanDuJour({ Membres: { a: { Tache: "cuisiner" }, b: { Tache: "cuisiner" } }, Ressources: { Jauge: 90 } }, { a: { caracs: { int: 16 } }, b: { caracs: { int: 16 } } }, []);
   verifier("l'entretien ne descend jamais sous 0 (les cuisiniers)", seul.entretien.total === 0, JSON.stringify(seul.entretien));
   const parti = CP.bilanDuJour(camp, infos, ["a", "e"]);
@@ -246,7 +247,8 @@ const note = () => p.evaluate(() => (document.querySelector(".note-gestion") || 
 titre("5. LA PAGE DE GAUCHE : LA CAISSE, LES PROVISIONS, LA JAUGE, LE BILAN");
 await section(async () => {
   const g = await lireG();
-  verifier("la caisse du groupe (40 drachmes), les provisions (28), la jauge (90, rendement 100 %)", g.caisse === "40" && g.provisions === "28" && g.jauge === "90" && g.rendement === "100 %", JSON.stringify(g));
+  // (v557) plus de ressources naturelles alentour (corrections_v557)
+  verifier("la caisse du groupe (40 drachmes), les provisions (28) ; v557 : plus de jauge ni de rendement", g.caisse === "40" && g.provisions === "28" && g.jauge === undefined && g.rendement === undefined, JSON.stringify(g));
   // (v538) Le bilan : le nombre par tâche ; l'entretien des PNJ (ni Thémès, ni les héros) remplace la nourriture.
   verifier("le bilan du jour sans tâche : 4 au repos (pas le narrateur)", g.repos === "4" && !g.chasse, JSON.stringify(g));
   verifier("…l'entretien des deux PNJ : −4 drachmes par jour", g.entretien === "−4", JSON.stringify(g));

@@ -16,7 +16,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, runTransaction, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=30";
+import * as CP from "./camp_pur.js?v=31";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -60,12 +60,7 @@ export async function terminer(o = {}) {
     });
     if (!fini) return null;
     console.log(`⛺ [Camp] Le camp se pose${o.arret ? " (plus de provisions)" : ""}.`);
-    if (window.CAMP && window.CAMP.estimerJauge) {
-        try {
-            const j = await window.CAMP.estimerJauge(fini.Position);
-            if (j && j.Jauge !== null && j.Jauge !== undefined) await updateDoc(refPartie(), { "Camp.Ressources": { Jauge: j.Jauge, Terrain: j.Terrain || "", Le: Date.now() } });
-        } catch (e) { console.warn("[Camp] La nouvelle jauge :", e); }
-    }
+    // (v557) Plus de nouvelle estimation des ressources naturelles alentour : la mécanique est retirée.
     return fini;
 }
 // LA VEILLE : le voyage du clan part (on le note) puis s'achève (le camp se pose).

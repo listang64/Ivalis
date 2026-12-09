@@ -219,7 +219,7 @@ await section(async () => {
     const b = document.getElementById("bandeau-reglages"); return { nom: f, vw: innerWidth, cadre: b ? Math.round(b.getBoundingClientRect().width) : null }; });
   verifier("le bandeau du son un peu plus petit (noms à 2,1 % de la largeur au lieu de 2,6 ; cadre à 27 % au lieu de 33)", Math.abs(d.nom - d.vw * 0.021) < 1 && (d.cadre === null || d.cadre <= d.vw * 0.275), JSON.stringify(d));
   const m = lire("grimoire_membres.js");
-  verifier("dans la liste des membres, l'avatar rond ouvre ses fils invisibles (son identifiant exact)", /class="portrait-gestion portrait-clan" data-action="membres" data-mb="liens"/.test(m) && /mb === "liens" && id[\s\S]{0,200}GRIMOIRE_LIENS\.ouvrir\(\{ id, nom: cible\.dataset\.nom \|\| "", exact: true \}\)/.test(m));
+  verifier("dans la liste des membres, l'avatar rond ouvre ses fils invisibles (son identifiant exact)", /class="portrait-clan" data-action="membres" data-mb="liens"/.test(m) /* (v557) plus de bulle ronde */ && /mb === "liens" && id[\s\S]{0,200}GRIMOIRE_LIENS\.ouvrir\(\{ id, nom: cible\.dataset\.nom \|\| "", exact: true \}\)/.test(m));
   const l = await p.evaluate(async () => { const vrai = window.GRIMOIRE_LIENS.ouvrir; let appel = null; window.GRIMOIRE_LIENS.ouvrir = (o) => { appel = o; return true; };
     const b = document.createElement("button"); b.dataset.mb = "liens"; b.dataset.id = "PNJ_ARA"; b.dataset.nom = "Ara"; await window.GRIMOIRE_MEMBRES.agir(b); window.GRIMOIRE_LIENS.ouvrir = vrai; return appel; });
   verifier("…touché : les fils invisibles d'Ara s'ouvrent", l && l.id === "PNJ_ARA" && l.exact === true, JSON.stringify(l));

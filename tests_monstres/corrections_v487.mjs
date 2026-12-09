@@ -204,7 +204,8 @@ await section(async () => {
   await relayer(); await p.waitForTimeout(800);
   const d = await partie(), res = await p.evaluate(() => window.__ressources);
   verifier("le voyage s'achève : le camp se pose où est le clan, le déplacement est fini et gardé", !d.Camp.Deplacement && d.Camp.Position.x === 0.7 && d.Camp.Deplacements_Passes.length === 1 && !d.Camp.Tache_Votee, JSON.stringify(d.Camp.Position));
-  verifier("…une nouvelle estimation de la jauge des ressources (le marais laisse place à la forêt)", res.length === 1 && res[0].x === 0.7 && d.Camp.Ressources.Jauge === 92 && d.Camp.Ressources.Terrain === "Forêt ou rivière", JSON.stringify(d.Camp.Ressources));
+  // (v557) plus de ressources naturelles alentour (corrections_v557)
+  verifier("…v557 : plus de nouvelle estimation des ressources alentour", res.length === 0, JSON.stringify(d.Camp.Ressources));
   await relayer();
   verifier("…le clan est de nouveau au camp", await p.evaluate(() => window.CAMP.auCamp()));
 });

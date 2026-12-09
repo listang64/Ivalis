@@ -34,7 +34,10 @@
    avatars, plus froids et plus pâles, sont d'abord réchauffés et un peu assombris pour rejoindre le décor. */
 .decor-camp::after { content: ""; position: absolute; inset: 0; z-index: 900; pointer-events: none;
   background: #a7773c; mix-blend-mode: color; opacity: 0.42; }
-.silhouette-camp img { filter: sepia(0.35) saturate(0.85) brightness(0.94) contrast(1.06); }
+/* (v557) Nico : « aux avatars de personnages du camp, ajoute un léger halo blanc sur leurs contours (fonction de pixel visible) » :
+   des drop-shadow blancs, qui suivent les pixels visibles de l'image (pas sa boîte). */
+.silhouette-camp img { filter: sepia(0.35) saturate(0.85) brightness(0.94) contrast(1.06)
+  drop-shadow(0 0 1.2px rgba(255, 255, 255, 0.8)) drop-shadow(0 0 3.5px rgba(255, 255, 255, 0.35)); }
 .couche-camp { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; pointer-events: none;
   -webkit-user-drag: none; }
 .encarts-camp { position: absolute; inset: 0; pointer-events: none; }
@@ -68,7 +71,8 @@
 
 /* LES CINQ BOUTONS, ÉCRITS SUR UNE AQUARELLE. */
 /* (v491) Les boutons s'espacent sur toute la largeur de l'écran. */
-.barre-camp { position: absolute; top: max(14px, var(--marge-haute)); left: 16px; right: 16px; z-index: 200;
+/* (v557) Nico : « descends un peu les boutons du camp, pour laisser une petite marge » : 12 px de plus. */
+.barre-camp { position: absolute; top: calc(max(14px, var(--marge-haute)) + 12px); left: 16px; right: 16px; z-index: 200;
   display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 6px; }
 .bouton-camp { position: relative; isolation: isolate; background: none; border: 0; padding: 0.55em 1.1em; cursor: pointer;
   font-family: 'Cinzel', 'Almendra', serif; font-weight: 700; font-size: clamp(12px, 1.55vw, 20px); color: #2a170a; letter-spacing: 0.02em;
@@ -157,4 +161,4 @@
 /* (v536) La barre au-dessus du voile ne capte que ses boutons ; la croix des feuilles descend juste sous elle. */
 #ecran-camp:has(.feuilles-camp) .barre-camp { pointer-events: none; }
 #ecran-camp:has(.feuilles-camp) .barre-camp > * { pointer-events: auto; }
-.fermer-feuilles-camp { top: calc(max(14px, var(--marge-haute)) + clamp(40px, 6.2vw, 94px) + 14px); }
+.fermer-feuilles-camp { top: calc(max(14px, var(--marge-haute)) + 12px + clamp(40px, 6.2vw, 94px) + 14px); }   /* (v557) + 12 px, sous la barre descendue */

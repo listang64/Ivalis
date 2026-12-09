@@ -118,7 +118,8 @@ await section(async () => {
   const c = CP.campInitial({ partie: "P1", position: { Region: 7, x: 0.4, y: 0.6 }, jauge: 90, terrain: "Forêt", maintenant: 5,
     membres: [{ id: "H1", nom: "Thorin", joueur: "J1" }, { id: "H2", nom: "Lyra", joueur: "J2" }] });
   const ids = Object.keys(c.Membres);
-  verifier("le camp : sa place, sa caisse, ses provisions, sa jauge", c.Position.Region === 7 && c.Position.x === 0.4 && c.Caisse === 100 && c.Provisions === 28 && c.Ressources.Jauge === 90 && c.Ressources.Terrain === "Forêt", JSON.stringify(c).slice(0, 200));
+  // (v557) plus de ressources naturelles alentour (corrections_v557)
+  verifier("le camp : sa place, sa caisse, ses provisions (v557 : plus de jauge)", c.Position.Region === 7 && c.Position.x === 0.4 && c.Caisse === 100 && c.Provisions === 28 && !("Ressources" in c), JSON.stringify(c).slice(0, 200));
   verifier("ses membres : Thémès d'abord (PNJ, narrateur), puis les héros des joueurs, sans tâche, moral 60",
     ids[0] === "PNJ_THEMES_P1" && c.Membres.PNJ_THEMES_P1.Narrateur === true && c.Membres.PNJ_THEMES_P1.Type === "pnj" && c.Membres.H1.Type === "heros" && c.Membres.H1.Joueur === "J1"
     && ids.every(i => c.Membres[i].Tache === null && c.Membres[i].Moral === 60), JSON.stringify(c.Membres));
@@ -141,14 +142,11 @@ titre("3. LA JAUGE DES RESSOURCES : LE TABLEAU DES TERRAINS");
 await section(async () => {
   const cas = [["Forêt de pins", 95, 95], ["Une rivière", 50, 80], ["Plaine", 99, 80], ["prairie", 61, 61], ["Colline", 10, 40], ["Montagne", 70, 60],
                ["Marais", undefined, 40], ["Désert de sable", 5, 10], ["Neige", 35, 30], ["foret_riviere", 85, 85]];
-  const r = cas.map(([t, v]) => CP.jaugeDuTerrain(t, v));
-  verifier("forêt/rivière 80-100, plaine 60-80, colline/montagne 40-60, marais 30-50, désert/neige 10-30 (la valeur de l'IA ramenée dans sa fourchette)",
-    cas.every(([, , attendu], i) => r[i] === attendu), JSON.stringify(r));
-  verifier("un terrain inconnu : la valeur bornée entre 0 et 100", CP.jaugeDuTerrain("brume étrange", 130) === 100 && CP.jaugeDuTerrain("", undefined) === 50);
+  // (v557) plus de ressources naturelles alentour (corrections_v557) : plus de tableau des terrains.
+  verifier("v557 : plus de jauge des ressources ni de tableau des terrains", cas.length === 10 && !("jaugeDuTerrain" in CP) && !("BAREME_TERRAINS" in CP));
   verifier("la région « Forêt des Murmures » se retrouve par son nom", CP.regionNommee({ 3: { nom: "Les Plaines d'Or" }, 7: { nom: "La Forêt des murmures" } }, "Forêt des Murmures") === 7);
   const env = lire("environnement_mj.js");
-  verifier("MIA_RESSOURCES reçoit la capture de la carte autour du camp, et le tableau des terrains",
-    /window\.estimerRessourcesA = async function/.test(env) && /const decoupe = await decouper\(p\);/.test(env) && /Forêt ou rivière : 80 à 100/.test(env) && /Désert ou neige : 10 à 30/.test(env));
+  verifier("v557 : plus d'IA MIA_RESSOURCES", !/window\.estimerRessourcesA = async function/.test(env) && !/Forêt ou rivière : 80 à 100/.test(env));
 });
 
 // =========================================================================
@@ -192,7 +190,7 @@ await section(async () => {
   const c = d.partie.Camp || {};
   verifier("le camp est posé dans la Forêt des Murmures (région 7), à une place où l'on peut marcher", c.Position && c.Position.Region === 7 && d.places.every(n => n === 7) && c.Position.x > 0.1 && c.Position.x < 0.9, JSON.stringify(c.Position));
   verifier("…100 drachmes, 28 provisions", c.Caisse === 100 && c.Provisions === 28);
-  verifier("…la jauge estimée sur la capture de la carte autour du camp, ramenée au tableau (forêt : 100 au plus)", d.ressources.length === 1 && d.ressources[0].Region === 7 && c.Ressources.Jauge === 100 && c.Ressources.Terrain === "Forêt ou rivière", JSON.stringify(c.Ressources));
+  verifier("…v557 : plus de jauge des ressources estimée", d.ressources.length === 0 && !c.Ressources, JSON.stringify(c.Ressources));
   verifier("…ses membres : Thémès et les héros vivants (pas le mort)", Object.keys(c.Membres || {}).join() === "PNJ_THEMES_P1,H1,H2", Object.keys(c.Membres || {}).join());
   verifier("…l'intendant, la prochaine expédition, la réputation par région", c.Intendant === null && c.Prochaine_Expedition === 1 && JSON.stringify(c.Reputation_Regions) === "{}");
   verifier("la bourse de chaque joueur : prête, vide", JSON.stringify(d.partie.Bourses_Joueurs) === "{}");
@@ -200,7 +198,7 @@ await section(async () => {
     d.fiche && d.fiche.Nom_PNJ === "Thémès" && d.fiche.Race === "Humain" && d.fiche.Narrateur && d.fiche.Ne_Combat_Pas && d.fiche.Immortel && d.fiche.Membre_Du_Clan && d.fiche.ID_Partie === "P1", JSON.stringify(d.fiche || {}).slice(0, 160));
   verifier("…son âme (sa psyché de vieux sage bienveillant)", d.ame && d.ame.type === "pnj" && d.ame.psyche && d.ame.psyche.traits.empathie >= 80 && d.ame.Narrateur);
   verifier("…une affection au maximum pour les personnages des joueurs (fils invisibles)", d.l1 && d.l2 && !d.l3 && d.l1.axes.confiance === 100 && d.l1.axes.respect === 100 && d.l1.axes.attachement === 100);
-  verifier("un mot le dit (la jauge comprise)", d.alertes.some(t => /Thémès/.test(t) && /100\/100/.test(t)), JSON.stringify(d.alertes));
+  verifier("un mot le dit (v557 : sans jauge)", d.alertes.some(t => /Thémès/.test(t) && !/\/100/.test(t)), JSON.stringify(d.alertes));
 });
 
 titre("5. LE LOGO DU CAMP SUR LES CARTES");

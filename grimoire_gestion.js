@@ -77,7 +77,7 @@ async function lireInfos(force) {
 }
 
 // ---------------------------------------------------------------------
-//  LA PAGE DE GAUCHE : la trésorerie, les provisions, la jauge, le bilan, l'intendant
+//  LA PAGE DE GAUCHE : la trésorerie, les provisions, le bilan, l'intendant (v557 : plus de jauge des ressources naturelles)
 // ---------------------------------------------------------------------
 function htmlGauche() {
     const camp = C() && C().lire(), P = R();
@@ -86,7 +86,6 @@ function htmlGauche() {
         <div class="entete-groupe">${lavis(TEINTE_GESTION, "gestion-titre")}<span class="titre-page-fiche">Gestion du camp</span></div>${FLEURON}
         <p class="fiche-attente">Le clan n'a pas encore de camp.</p></div>`;
     const partis = C().partis(), b = P.bilanDuJour(camp, infos, partis);
-    const jauge = Number((camp.Ressources || {}).Jauge), terrain = (camp.Ressources || {}).Terrain || "";
     const prov = Number(camp.Provisions) || 0;
     const bloque = C().postesBloques();
     // (v514) La bourse est celle du joueur (Bourses_Joueurs[joueur]), pas celle d'un personnage.
@@ -109,14 +108,7 @@ function htmlGauche() {
           <div class="case-gestion"><b data-gestion="provisions">${prov}</b><span>Ressources du camp</span></div>
         </div>
         ${htmlEntretien(camp, b)}
-        <div class="encart-fiche encart-gestion">${cadre("ressources-gestion")}
-        <div class="sous-titre-groupe">Les ressources naturelles alentour</div>
-        <div class="jauge-gestion" title="La jauge des ressources naturelles autour du camp">
-          <span class="barre-jauge-gestion"><i style="width:${Number.isFinite(jauge) ? Math.max(0, Math.min(100, jauge)) : 0}%"></i></span>
-          <b data-gestion="jauge">${Number.isFinite(jauge) ? jauge : "?"}</b>/100
-        </div>
-        <p class="ligne-gestion">${terrain ? `${echapper(terrain)} · ` : ""}la chasse et la cueillette rendent <b data-gestion="rendement">${Math.round(b.rendement * 100)} %</b></p>
-        </div>
+        <!-- (v557) Nico : « retire la mécanique des ressources naturelles alentour » : plus de jauge ici. -->
         ${htmlBilan(b)}
         <!-- (v514) L'intendant se choisit dans les pages de l'expédition (grimoire_groupe.js). -->
         ${camp.Conseil_Extraordinaire ? `<p class="avis-gestion">Un conseil extraordinaire doit se réunir : ${echapper(camp.Conseil_Extraordinaire.Raison || "")}</p>` : ""}

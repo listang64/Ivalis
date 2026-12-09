@@ -24,7 +24,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=30";
+import * as CP from "./camp_pur.js?v=31";
 
 // Les couches, du premier plan au plus éloigné (le document, « Le graphique du camp »).
 // (v513) Nico : « les nouvelles images des couches du camp — il y a moins d'images qu'avant, c'est voulu » : cinq plans
@@ -149,6 +149,11 @@ function glisserLivre(versLeBas) {
         glissements.forEach(a => { try { a.cancel(); } catch (e) {} });
         glissements = [...s.children].filter(el => !el.classList.contains("grimoire-table") && typeof el.animate === "function")
             .map(el => el.animate([{ translate: "0 0" }, { translate: "0 120vh" }], { duration: 750, easing: "cubic-bezier(0.5, 0, 0.75, 0.3)", fill: "forwards" }));
+        // (v557) Nico : « en allant au camp, fais glisser le bandeau du haut vers le haut, qu'il disparaisse en même temps
+        // que le livre glisse » ; au retour, il redescend avec lui (la même animation, à l'envers).
+        const menu = $("menu-livre");
+        if (menu && typeof menu.animate === "function")
+            glissements.push(menu.animate([{ translate: "0 0" }, { translate: "0 calc(-100% - 24px)" }], { duration: 750, easing: "cubic-bezier(0.5, 0, 0.75, 0.3)", fill: "forwards" }));
         return;
     }
     glissements.forEach(a => { try { a.updatePlaybackRate(1); a.reverse(); a.onfinish = () => { try { a.cancel(); } catch (e) {} }; } catch (e) {} });

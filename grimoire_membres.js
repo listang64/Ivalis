@@ -66,10 +66,11 @@ export function groupes(camp, info) {
     return { joueurs: autres.filter(id => (info[id] || {}).heros).sort(parJoueur), pnj: autres.filter(id => !(info[id] || {}).heros).sort(parTache), narrateur };
 }
 // Une liste coupée en paquets : une fine séparation, et son nom en tout petit, à chaque changement de paquet.
-function listeEnPaquets(ids, cle, titre, camp) {
+// (v557) Nico : « dans la page membres du camp, mets les titres de tâches en plus gros, gras et vert foncé » (`tache`).
+function listeEnPaquets(ids, cle, titre, camp, tache) {
     let avant = null;
     return `<ul class="liste-clan">${ids.map(id => {
-        const k = cle(id), sep = k !== avant ? `<li class="separation-clan" aria-hidden="true"><span>${echapper(titre(k))}</span></li>` : "";
+        const k = cle(id), sep = k !== avant ? `<li class="separation-clan${tache ? " tache-clan" : ""}" aria-hidden="true"><span>${echapper(titre(k))}</span></li>` : "";
         avant = k;
         return sep + ligne(id, camp);
     }).join("")}</ul>`;
@@ -79,7 +80,7 @@ function ligne(id, camp) {
     const nom = i.nom || mb.Nom || id;
     const portrait = i.portrait ? `<img src="${echapper(i.portrait)}" alt="" draggable="false">` : `<span>${echapper(String(nom).slice(0, 1).toUpperCase())}</span>`;
     return `<li class="membre-clan">
-        <button type="button" class="portrait-gestion portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}" title="Ses fils invisibles">${portrait}</button>
+        <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}" title="Ses fils invisibles">${portrait}</button>
         <button type="button" class="ligne-clan" data-action="membres" data-mb="fiche" data-id="${echapper(id)}"><b>${echapper(nom)}</b> — ${echapper(i.classe || "sans classe")} — niv. ${Number(i.niveau) || 1}</button></li>`;
 }
 function htmlGauche(camp, gr) {
@@ -95,7 +96,7 @@ function htmlGauche(camp, gr) {
 function htmlDroite(camp, gr) {
     return `<div class="contenu-page page-membres-droite defile-fiche">
         <div class="sous-titre-groupe">Les PNJ jouables</div>
-        ${gr.pnj.length ? listeEnPaquets(gr.pnj, id => tacheDe(id, camp), nomTache, camp) : `<p class="fiche-attente">Aucun PNJ dans le clan.</p>`}
+        ${gr.pnj.length ? listeEnPaquets(gr.pnj, id => tacheDe(id, camp), nomTache, camp, true) : `<p class="fiche-attente">Aucun PNJ dans le clan.</p>`}
         ${gr.narrateur ? `<div class="place-narrateur-clan"><div class="sous-titre-groupe">Le narrateur</div><ul class="liste-clan">${ligne(gr.narrateur, camp)}</ul></div>` : ""}
       </div>${(window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.FLECHE_DEFILE) || ""}`;
 }

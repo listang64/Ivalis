@@ -203,7 +203,8 @@ await section(async () => {
   verifier("les outils DEV groupés sous une séparation rouge « DEV », rien de DEV ailleurs", g.dev && g.sep === "DEV" && g.avant === 0, JSON.stringify(g));
   verifier("…passer un jour, +20 provisions, +100 drachmes dans la caisse, la bourse, la recrue gratuite", ["jour-dev", "provisions-dev", "caisse-dev", "bourse-dev"].every(x => g.boutons.includes(x)) && g.recrue, g.boutons.join(","));
   // (v538) L'encart Entretien avant les ressources naturelles alentour (corrections_v538).
-  verifier("l'entretien, les ressources naturelles alentour et le bilan du jour dans des encarts dessinés à la main", JSON.stringify(g.encarts) === '["Entretien","Les ressources naturelles alentour","Le bilan du jour"]' && g.cadres === 3, JSON.stringify(g));
+  // (v557) plus de ressources naturelles alentour (corrections_v557)
+  verifier("l'entretien et le bilan du jour dans des encarts dessinés à la main (v557 : plus de ressources alentour)", JSON.stringify(g.encarts) === '["Entretien","Le bilan du jour"]' && g.cadres === 2, JSON.stringify(g));
   const pv = await p.evaluate(async () => {
     const a = window.__docs["Systeme_Parties/P1"].Camp.Provisions, c = window.__docs["Systeme_Parties/P1"].Camp.Caisse;
     window.GESTION_CAMP.agir(document.querySelector('[data-gc="provisions-dev"]')); await new Promise(r => setTimeout(r, 300));

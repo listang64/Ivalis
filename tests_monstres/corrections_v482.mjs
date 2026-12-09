@@ -118,7 +118,8 @@ await section(async () => {
   const gele = JSON.stringify(camp);
   const r = CP.journeeDuCamp({ camp, infos, partis: [], jour: 1, dateJeu: "Jour 12 de l'an 3" }, calme);
   verifier("trois chasseurs-cueilleurs : +11 ressources (28 → 39) ; l'entretien de 6 PNJ moins la cuisine : −10 drachmes", r.camp.Provisions === 39 && r.evenements.production === 11 && r.camp.Caisse === 30, `${r.camp.Provisions} / ${r.camp.Caisse}`);
-  verifier("la jauge s'use : −1 pour le camp, −1 par chasseur-cueilleur (90 → 86)", r.camp.Ressources.Jauge === 86);
+  // (v557) plus de ressources naturelles alentour (corrections_v557)
+  verifier("v557 : la jauge ne s'use plus (elle n'existe plus)", !r.camp.Ressources || r.camp.Ressources.Jauge === JSON.parse(gele).Ressources?.Jauge);
   verifier("le moral : +3 pour le repos (ceux sans tâche), +1 pour le repas cuisiné (tous)", r.camp.Membres.e.Moral === 64 && r.camp.Membres.a.Moral === 61
     && r.moraux.find(m => m.id === "e").raison === "le repos, un repas cuisiné");
   verifier("…chaque variation inscrite dans le camp (pour les fils invisibles)", r.camp.Membres.e.Moral_Historique.slice(-1)[0].Delta === 4 && r.camp.Membres.e.Moral_Historique.slice(-1)[0].Date_Jeu === "Jour 12 de l'an 3");

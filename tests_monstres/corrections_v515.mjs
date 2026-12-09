@@ -236,7 +236,8 @@ await section(async () => {
   verifier("le marque-page violet : la double page « Les membres du clan » (plus de bulles)", m.ici && m.titre === "Les membres du clan" && !m.bulles, JSON.stringify(m));
   verifier("…les personnages des joueurs, puis les PNJ jouables (alphabétiques), « nom — classe — niv. »",
     [...m.gauche].sort().join("|") === "Lyra — Rôdeur — niv. 2|Thorin — Guerrier — niv. 3" /* (v522) rangés par joueur */ && m.droite.slice(0, 2).join("|") === "Ara — Druide — niv. 1|Zoe — sans classe — niv. 1", JSON.stringify(m));
-  verifier("…le narrateur à sa place à lui ; des avatars ronds", m.narrateur && /Thémès/.test(m.droite[2] || "") && m.rond === "50%", JSON.stringify(m.droite));
+  // (v557) Nico : « plutôt que les bulles, l'avatar sans fond sur toute la hauteur de l'encart » (corrections_v557).
+  verifier("…le narrateur à sa place à lui ; v557 : des avatars sans rond", m.narrateur && /Thémès/.test(m.droite[2] || "") && m.rond !== "50%", JSON.stringify(m.droite));
   await cap("6-membres");
   const fiche = await p.evaluate(async () => { window.__fiche = null; window.GRIMOIRE_FICHES.ouvrir = (id) => { window.__fiche = id; }; document.querySelector('#grimoire-membres-g [data-id="H1"].ligne-clan').click(); await new Promise(r => setTimeout(r, 300)); return window.__fiche; });
   verifier("…un clic ouvre sa fiche", fiche === "H1", String(fiche));

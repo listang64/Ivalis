@@ -19,7 +19,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, onSnapshot, runTransaction, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=30";
+import * as CP from "./camp_pur.js?v=31";
 
 const PARTIES = "Systeme_Parties";
 export const ATTENTE_IA_MS = 6000;
@@ -302,7 +302,7 @@ export async function repondre(o = {}) {
                                   tache: CP.TACHES[(cmp.Membres[p.id] || {}).Tache] ? CP.TACHES[(cmp.Membres[p.id] || {}).Tache].nom.toLowerCase() : "" })),
             heros: [...new Set(msgs.filter(m => m.Type === "joueur").map(m => m.Auteur_Nom))], sujets: c.Sujets, memoire: await memoire(), relance: !!o.relance,
             avis: pnjs.map(p => ({ nom: p.nom, sujet: ((c.Sujets || []).find(s => s.Id === (c.Avis_PNJ || {})[p.id]) || {}).Titre || "" })),
-            camp: `${Number(cmp.Provisions) || 0} ressources, ${Number(cmp.Caisse) || 0} drachmes dans la caisse, les alentours à ${((cmp.Ressources || {}).Jauge) ?? "?"}/100`
+            camp: `${Number(cmp.Provisions) || 0} ressources, ${Number(cmp.Caisse) || 0} drachmes dans la caisse`
         });
         const historique = msgs.slice(-30).map(m => `${m.Auteur_Nom || "?"} : ${m.Texte}`).join("\n");
         let texte = "";

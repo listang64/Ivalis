@@ -231,7 +231,8 @@ await section(async () => {
   const r = await lireG();
   verifier("deux petits encarts : Drachmes du joueur | Drachmes du camp", r.cases[0] === "Drachmes du joueur=340 | Drachmes du camp=120", JSON.stringify(r.cases));
   verifier("…et dans le même ordre : Ressources de l'expédition | Ressources du camp", r.cases[1] === "Ressources de l'expédition=0 | Ressources du camp=28", JSON.stringify(r.cases));
-  verifier("l'encart Entretien avant « Les ressources naturelles alentour », puis le bilan du jour", r.titres.join(" / ") === "Entretien / Les ressources naturelles alentour / Le bilan du jour", JSON.stringify(r.titres));
+  // (v557) plus de ressources naturelles alentour (corrections_v557)
+  verifier("l'encart Entretien, puis le bilan du jour (v557 : plus de ressources alentour)", r.titres.join(" / ") === "Entretien / Le bilan du jour", JSON.stringify(r.titres));
   verifier("le curseur dessiné à la main : un trait d'encre, cinq crans, le troisième choisi", r.svg && r.crans === "ooXoo", r.crans);
   verifier("plus de « provisions » ni de consommation sur la page", !/provision|Consommation/i.test(r.texte), r.texte.slice(0, 200));
   await p.waitForTimeout(16000);   // la migration des anciennes tâches (toutes les 15 s)

@@ -3,19 +3,18 @@
 // =========================================================================
 //  Le document « Ivalis — Le clan nomade » (CLAN_NOMADE.md, étape 2) :
 //    · le camp sur le document de la partie (position, caisse du groupe,
-//      provisions, jauge des ressources, membres et leur tâche, intendant, tâche
+//      provisions, membres et leur tâche, intendant, tâche
 //      en cours, numéro de la prochaine expédition, réputation par région) et la
 //      bourse de chaque joueur (vide pour l'instant) — leurs règles : camp_pur.js ;
 //    · « un bouton DEV provisoire, à côté de l'autre : crée Thémès et fait
 //      apparaître l'icône du camp dans la carte régionale de la Forêt des Murmures » ;
-//    · la jauge des ressources : une capture de la carte autour du camp, lue par
-//      une IA (MIA_RESSOURCES, environnement_mj.js), ramenée au barème ;
+//    · (v557 : la jauge des ressources naturelles alentour, MIA_RESSOURCES, est retirée) ;
 //    · « le camp est un lieu de la carte, représenté par le logo qu'on utilise sur
 //      la carte globale » : ce logo, sur la carte régionale et sur la carte du monde.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, collection, deleteField, runTransaction, increment, addDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=30";
+import * as CP from "./camp_pur.js?v=31";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -99,19 +98,6 @@ window.placerCampMonde = function(centreMonde, taille) {
 };
 
 // ---------------------------------------------------------------------
-//  LA JAUGE DES RESSOURCES (MIA_RESSOURCES)
-// ---------------------------------------------------------------------
-// { Jauge, Terrain } pour une place du camp ; { Jauge: null } si l'IA n'a rien pu dire.
-export async function estimerJauge(position) {
-    if (typeof window.estimerRessourcesA !== "function") return { Jauge: null, Terrain: "" };
-    try {
-        const r = await window.estimerRessourcesA(position);
-        if (!r) return { Jauge: null, Terrain: "" };
-        return { Jauge: CP.jaugeDuTerrain(r.terrain, r.valeur), Terrain: r.terrain };
-    } catch (e) { console.error("[MIA_RESSOURCES] L'estimation a échoué :", e); return { Jauge: null, Terrain: "" }; }
-}
-
-// ---------------------------------------------------------------------
 //  LE BOUTON DEV : THÉMÈS ET LE CAMP, EN FORÊT DES MURMURES
 // ---------------------------------------------------------------------
 // Une place au hasard dans la région, sur un terrain où l'on peut marcher.
@@ -139,9 +125,8 @@ export async function creerCampDev(options) {
     if (!region) { avertir(`La région « ${REGION_DEPART} » est introuvable : le camp n'a pas été créé.`, o.silencieux); return null; }
     const position = o.position || placeAuHasard(region);
     const heros = herosDeLaPartie();
-    const { Jauge, Terrain } = await estimerJauge(position);
     const maintenant = Date.now();
-    const nouveau = CP.campInitial({ partie: p, position, jauge: Jauge, terrain: Terrain, membres: heros, maintenant });
+    const nouveau = CP.campInitial({ partie: p, position, membres: heros, maintenant });   // (v557) plus de jauge des ressources naturelles
     const idT = CP.idThemes(p);
     const lot = writeBatch(db);
     lot.set(doc(db, "Monde_PNJ", idT), {
@@ -164,7 +149,7 @@ export async function creerCampDev(options) {
     await lot.commit();
     camp = nouveau;
     redessiner();
-    avertir(`Le camp est posé en ${(window.CARTES_REGIONALES || {})[region]?.nom || REGION_DEPART}, avec Thémès${Jauge === null ? " (jauge des ressources non estimée : pas de clé Gemini ou pas d'image)" : ` (ressources : ${Jauge}/100)`}.`, o.silencieux);
+    avertir(`Le camp est posé en ${(window.CARTES_REGIONALES || {})[region]?.nom || REGION_DEPART}, avec Thémès.`, o.silencieux);
     return nouveau;
 }
 function avertir(texte, silencieux) {
@@ -598,6 +583,6 @@ export async function renvoyerDuCampDev(id) {
         });
     } catch (e) { console.error("[Camp] Renvoyer :", e); return "La base n'a pas répondu."; }
 }
-window.CAMP = { nomsDuClan, pnjsDuRecit, infoConnue, habitantsDuCamp, nomConnu, regleClanLoyal, ajouterAuCampDev, renvoyerDuCampDev, consignesThemes, echoReputation, contexteReputationMJ, lire: lireCamp, creerCampDev, creerCampAuto, rattraperMembres, estimerJauge, REGION_DEPART, regles: CP, estDev, joueursConnectes, auCamp, contexteMJ,
+window.CAMP = { nomsDuClan, pnjsDuRecit, infoConnue, habitantsDuCamp, nomConnu, regleClanLoyal, ajouterAuCampDev, renvoyerDuCampDev, consignesThemes, echoReputation, contexteReputationMJ, lire: lireCamp, creerCampDev, creerCampAuto, rattraperMembres, REGION_DEPART, regles: CP, estDev, joueursConnectes, auCamp, contexteMJ,
                 partis, partisPourDeBon, postesBloques, infosMembres, assignerTache, choisirEntretien, nommerIntendant, changerMoral, journeeDuCamp };
 window.journeeDuCamp = journeeDuCamp;
