@@ -237,7 +237,8 @@ await section(async () => {
   });
   // v307 : les pages d'après s'écrivent directement (« quand il tournera la page, les mots seront déjà écrits »).
   verifier("le livre ne tourne pas tout seul ; les pages d'après s'écrivent quand même (v307)", avant === (await P0()) + 2 && r.ici === 9 && r.ouvertesFinies && !r.suiteEnAttente, JSON.stringify(r));
-  verifier("une toute petite flèche noire au coin bas-droit de la page de droite", r.fleche && r.fleche.coinBas && r.fleche.coinDroit && r.fleche.petite && /rgb\(18, 11, 6\)/.test(r.fleche.noir) && r.flechesGauche === 0, JSON.stringify(r.fleche));
+  // (v556) Nico : « Le bouton sur les pages rp pour tourner la page enlève-le » — plus de petite flèche noire ; deux flèches blanches au bas du livre (#recit-fleches).
+  verifier("v556 : plus de flèche noire dans les pages ; les deux flèches blanches du bas à la place", !r.fleche && r.flechesGauche === 0 && !!(await p.evaluate(() => document.querySelectorAll("#recit-fleches .fleche-recit").length === 2)), JSON.stringify(r.fleche));
   if (CAPTURES) await p.screenshot({ path: CAPTURES + "/v304_fleche_suite.png" });
   await p.evaluate(() => window.GRIMOIRE_PAGEFLIP.flipNext("top"));
   await p.waitForTimeout(900);

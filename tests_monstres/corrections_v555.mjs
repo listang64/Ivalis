@@ -306,7 +306,8 @@ await section(async () => {
   await p.mouse.click(5, 5); await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="carte"]').click()); await p.waitForTimeout(3200); await pose(); await p.waitForTimeout(900);
   const r = await ruban(), a = await couche("recit-avatar");
-  verifier("sur la carte : le ruban reste, sans avatar ni nom", r.visible && !a.sortie && a.opacite < 0.01, JSON.stringify({ visible: r.visible, sortie: a.sortie, op: a.opacite }));
+  // (v556) le ruban n'est plus là hors des pages du récit.
+  verifier("sur la carte : le ruban s'en va (v556), sans avatar ni nom", !r.visible && !a.sortie && a.opacite < 0.01, JSON.stringify({ visible: r.visible, sortie: a.sortie, op: a.opacite }));
   const html = lire("index.html");
   const v = (f) => Number((new RegExp('"' + f.replace(/\./g, "\\.") + "\\?v=(\\d+)").exec(html) || [])[1]);
   verifier("grimoire_recit.js et grimoire_recit.css ont changé de version", v("grimoire_recit.js") >= 47 && v("grimoire_recit.css") >= 34, `${v("grimoire_recit.js")} / ${v("grimoire_recit.css")}`);

@@ -503,7 +503,7 @@ await section(async () => {
     return { ici, reste: document.querySelectorAll(".mot.a-ecrire").length, fleche: !!(droite && droite.querySelector(".fleche-suite")) };
   });
   verifier("v307 : le livre ne tourne pas seul, et les pages suivantes sont déjà écrites", avant === (await P0()) + 2 && pause.ici === 9 && pause.reste === 0, JSON.stringify(pause));
-  verifier("v304 : une petite flèche noire en bas à droite annonce la suite", pause.fleche);
+  verifier("v556 : plus de petite flèche noire dans la page (remplacée par les flèches blanches du bas)", !pause.fleche);
   if (CAPTURES) await p.screenshot({ path: CAPTURES + "/v304_fleche_suite.png" });
   await p.evaluate(() => window.GRIMOIRE_PAGEFLIP.flipNext("top"));
   await p.waitForTimeout(900);

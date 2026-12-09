@@ -121,6 +121,11 @@
 }
 .recit-ecriture:not(.sortie) .papier-ecriture { pointer-events: none; }
 .recit-ecriture.sortie .papier-ecriture { transform: translateY(0) rotate(-1deg); }
+/* (v556) Nico : « on voit les anciens post-its qui sortaient du livre ; inutile de les afficher masqués ». Rentré, un
+   papier (le voyage, « Lecture terminée ») ne se voit plus du tout : sur un écran de PC, il restait à moitié visible
+   à travers les pages. Il glisse d'abord, puis s'efface. */
+.recit-ecriture:not(.sortie) .papier-ecriture { visibility: hidden; transition: transform 0.55s cubic-bezier(0.45, 0.05, 0.25, 1), visibility 0s linear 0.55s; }
+.recit-ecriture.sortie .papier-ecriture { visibility: visible; }
 .choix-heros { grid-column: 1 / 3; display: flex; gap: calc(var(--u) * 1.6); font-family: 'Almendra', serif; font-size: calc(var(--u) * 3); color: #5c3a21; min-height: calc(var(--u) * 3.4); }
 .heros-choix { text-decoration: none; color: #6b4a2b; }
 .heros-choix.choisi { color: #1b1009; font-weight: 700; border-bottom: 1px solid #1b1009; }
@@ -189,7 +194,7 @@
 .recit-avatars {
   position: absolute; left: calc(8px * var(--s, 1)); top: calc(40px * var(--s, 1));
   width: calc(305px * var(--s, 1)); height: calc(915px * var(--s, 1)); pointer-events: none;
-  opacity: 0; transition: opacity 0.3s ease;
+  opacity: 0; transition: opacity 0.5s ease;   /* (v556) seulement sur les pages du récit, en fondu */
 }
 .recit-avatars.visible { opacity: 1; }
 .ruban-image { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none;
@@ -203,9 +208,12 @@
 .recit-avatars.autre #recit-avatar { opacity: 0; }
 /* L'avatar, en buste : l'image agrandie, accrochée en haut ; le bas net s'efface dans une copie floutée,
    qui s'efface à son tour (on ne voit pas où l'image s'arrête) ; le haut, à peine fondu dans le ruban. */
+/* (v556) Nico : « sur ses bords droit et gauche, un très léger dégradé ». */
 .cadre-portrait { position: absolute; left: 0; right: 0; top: 23%; height: 41%; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 62%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 62%, transparent 100%); }
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 9%, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 9%, #000 62%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
 .cadre-portrait img { position: absolute; top: 0; left: 50%; width: 185%; height: auto; max-width: none; transform: translateX(-50%); }
 .cadre-portrait img.flou { filter: blur(calc(var(--u) * 0.9)); }
 .cadre-portrait img.net { z-index: 1;
@@ -242,10 +250,17 @@
 }
 
 /* v304 : les noms des héros, juste en gras (ils ne s'ouvrent pas). */
-/* LA PETITE FLÈCHE : la suite est sur la page d'après (en bas à droite). */
-.fleche-suite { position: absolute; right: calc(var(--u) * 6); bottom: calc(var(--u) * 4.5); width: calc(var(--u) * 4.2); height: calc(var(--u) * 2.4); pointer-events: none; }
-.fleche-suite svg { width: 100%; height: 100%; overflow: visible; }
-.fleche-suite path { fill: none; stroke: #120b06; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* (v556) LES DEUX FLÈCHES DU BAS (grimoire_recit.js, #recit-fleches) : au milieu du livre (sous le dos, x 1008), sur
+   le bas de la couverture (y 1046 → 1080, le bas de l'écran), toutes petites, blanches ; seulement en récit, en fondu. */
+.fleches-recit { position: absolute; left: calc(1008px * var(--s, 1)); top: calc(1063px * var(--s, 1)); transform: translate(-50%, -50%); z-index: 6;
+  display: flex; gap: calc(var(--u) * 1.4); opacity: 0; pointer-events: none; transition: opacity 0.5s ease; }
+.fleches-recit.visible { opacity: 1; pointer-events: auto; }
+.fleche-recit { display: block; margin: 0; padding: calc(var(--u) * 0.6) calc(var(--u) * 1); border: 0; background: none; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.85; transition: opacity 0.2s ease, transform 0.2s ease; }
+.fleche-recit:hover, .fleche-recit:focus-visible { opacity: 1; transform: scale(1.15); }
+.fleche-recit svg { display: block; width: calc(var(--u) * 1.1); height: calc(var(--u) * 1.8); overflow: visible;
+  filter: drop-shadow(0 0 calc(var(--u) * 0.25) rgba(0, 0, 0, 0.9)); }
+.fleche-recit path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* v312 — LA DICTÉE : la tête qui parle, au-dessus de la plume ; elle rougit en écoutant. */
 .ecriture-micro {
@@ -320,7 +335,7 @@
 /* v346 — LES ILLUSTRATIONS EN DOUBLE PAGE : le fond de la double page, voilé comme celui
    des classes (grimoire_creation.css, .fond-classe) ; le texte s'écrit par-dessus à
    gauche. L'image arrive en fondu une fois chargée (grimoire_recit.js, chargerImagesRecit). */
-.page-recit > .fond-recit.gauche ~ :not(.fleche-suite) { position: relative; z-index: 1; }
+.page-recit > .fond-recit.gauche ~ * { position: relative; z-index: 1; }
 /* v367 — Nico : « les images créées dans le RP, les bords ne suivent pas les bords de la
    page, il faut qu'elles soient mieux intégrées ». L'image se fond dans le papier : en haut,
    en bas et sur le bord extérieur de la page, un dégradé la fait disparaître dans la feuille

@@ -13154,6 +13154,16 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v556 — Le ruban seulement sur les pages du récit ; deux petites flèches blanches au bas du livre
+
+Nico : « ce bandeau-là doit apparaître que quand on est sur les pages de récits, en fondu ; et pour l'avatar, sur ses bords droit et gauche, un très léger dégradé » ; « le bouton sur les pages RP pour tourner la page, enlève-le ; à la place, au milieu du livre, tout en bas de l'écran et en tout petit, deux petites flèches blanches » ; « les anciens post-it […] inutile de les afficher masqués ».
+
+- `grimoire_recit.js` : le ruban (`#recit-avatars`) prend `.visible` seulement sur les pages du récit, livre posé ; la petite flèche noire (`FLECHE_SUITE`) disparaît ; `#recit-fleches` (deux boutons blancs, précédente / suivante) se pose au pied de la tranche (x 1008 du livre), visible aussi seulement en récit, et tourne la page (`flipPrev` / `flipNext`).
+- `grimoire_recit.css` : fondu de 0,5 s du ruban et des flèches ; masque de l'avatar avec un dégradé de 7 % à gauche et à droite en plus du bas ; un papier `.recit-ecriture` rentré passe en `visibility: hidden` (après sa glissade) : plus de papier caché qui dépasse.
+- Bancs adaptés : v300 et v304 (plus de flèche noire), v555 (sur la carte, le ruban s'en va).
+
+`IVALIS_RACINE=$(pwd) node tests_monstres/corrections_v556.mjs` : 4 sections, toutes OK.
+
 ## v555 — Le marque-page de gauche : un ruban brodé sur le livre, l'avatar et le nom du personnage en récit
 
 - Nico : « le marque-page qui sort du livre côté gauche quand on est en RP, avec l'avatar de son personnage (l'image du ruban en lien) ; place-le sur le livre, qu'il s'adapte à toutes les tailles de livre selon l'écran ; dessus, en récit, l'avatar du personnage avec un flou gaussien en bas pour qu'on ne voie pas la démarcation du bas ; en dessous de l'avatar, son nom à la verticale, lettres serrées et empilées de façon droite et dorées, qui ajustent leur taille à la place qu'elles ont ; dans le RP, un clic sur le nom d'un autre personnage remplace en fondu l'avatar et le nom par ceux du personnage choisi, un clic ailleurs revient à notre personnage ; cliquer sur cette bannière ouvre la fiche perso (ou les fils invisibles si c'est un PNJ) ».

@@ -415,8 +415,6 @@ document.addEventListener("pointerdown", (ev) => {
     if (b && b.classList.contains("visible") && !(ev.target.closest && (ev.target.closest("#bulle-social") || ev.target.closest(".cerveau-marge")))) b.classList.remove("visible");
 }, true);
 window.montrerSocialIvalis = montrerSocial;
-const FLECHE_SUITE = `<span class="fleche-suite" title="La suite, page suivante" aria-label="La suite, page suivante"><svg viewBox="0 0 30 16" aria-hidden="true">`
-    + `<path d="M 2 8.6 C 9 7.4 16 8.8 25 7.9"/><path d="M 19.5 3.2 C 22 5.2 24 6.6 26.6 7.9 C 24 9.4 22.2 10.9 20 13"/></svg></span>`;
 function enteteChapitre() {
     if (etat.lecture) {
         return `<div class="entete-recit"><span class="numero-chapitre">Chapitre ${romain(etat.lecture.numero)}</span>
@@ -655,9 +653,8 @@ function paginer(entrees) {
     while (enAttente.length) { const im = enAttente.shift(); if (pages.length % 2) pages.push(""); pages.push(im.gauche, im.droite); }
     boite.innerHTML = "";                  // le mesureur ne garde rien (ses mots ne sont pas ceux du livre)
     if (pages.length % 2) pages.push("");
-    // LA PETITE FLÈCHE (v304) : « une toute petite flèche noire dans le coin
-    // droit de la page, en bas, pour indiquer qu'il y a une suite ».
-    return pages.map((h, j) => (j % 2 === 1 && pages.slice(j + 1).some(x => /class="mot"/.test(x))) ? h + FLECHE_SUITE : h);
+    // (v304 : la petite flèche noire en bas à droite ; v556 : remplacée par les deux flèches blanches du bas, #recit-fleches.)
+    return pages;
 }
 
 // LE SOMMAIRE DU RÉCIT (pages 5-6) : les chapitres finis, puis celui en cours.
@@ -938,7 +935,16 @@ function creerElements() {
     poussiere.className = "recit-poussiere";
     poussiere.id = "recit-poussiere";
     ecran.appendChild(poussiere);
-    elts = { portrait, avatar, avatars, notes, postit, ecriture, lecture, poussiere, saisie: ecriture.querySelector("textarea"), form: ecriture.querySelector("form") };
+    // (v556) Nico : « le bouton sur les pages RP pour tourner la page : à la place, au milieu du livre, tout en bas de
+    // l'écran, en tout petit, deux petites flèches blanches » : sur le bas de la couverture, sous le dos du livre.
+    const fleches = document.createElement("div");
+    fleches.className = "fleches-recit";
+    fleches.id = "recit-fleches";
+    fleches.innerHTML = `<button type="button" class="fleche-recit" data-sens="prec" aria-label="Page précédente" title="Page précédente"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M7.5 2 L2.5 8 L7.5 14"/></svg></button>`
+        + `<button type="button" class="fleche-recit" data-sens="suiv" aria-label="Page suivante" title="Page suivante"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2.5 2 L7.5 8 L2.5 14"/></svg></button>`;
+    scene.appendChild(fleches);
+    toucherVite(fleches, (cible) => { const b = cible.closest && cible.closest(".fleche-recit"); if (!b) return false; tournerLaPageDuRecit(b.dataset.sens === "suiv"); return true; }, true);
+    elts = { portrait, avatar, avatars, notes, postit, ecriture, lecture, poussiere, fleches, saisie: ecriture.querySelector("textarea"), form: ecriture.querySelector("form") };
     toucherVite(lecture.querySelector("#recit-lecture-bouton"), () => terminerLecture());
     toucherVite(lecture.querySelector("#recit-lecture-forcer"), () => forcerLecturePourTous());
     elts.form.addEventListener("submit", (ev) => { ev.preventDefault(); envoyer(); });
@@ -1078,6 +1084,12 @@ function rentrerPortrait() {
 function avatarBloque() {
     if (!elts) return false;
     return elts.portrait.classList.contains("sortie") || Date.now() - (elts.portrait.__rentreLe || 0) < ATTENTE_APRES_PORTRAIT;
+}
+// (v556) Les deux flèches du bas : la page d'avant, la page d'après (le livre posé).
+function tournerLaPageDuRecit(enAvant) {
+    const pf = G() && G().pageFlip();
+    if (!pf || pf.getState() !== "read") return;
+    try { enAvant ? pf.flipNext("bottom") : pf.flipPrev("bottom"); } catch (e) {}
 }
 // Agir dès que le doigt se lève (Safari retarde le « click », v298) ; le
 // « click » qui suit est ignoré. `deleguer` : la cible est cherchée dedans.
@@ -1383,7 +1395,10 @@ function majInterface() {
     // (v306) Son papier : sorti tant qu'on est dans le récit, avec l'avatar de son héros.
     if (heros) remplirPapier("recit-avatar-image", "recit-avatar-nom", heros.prenom, heros);
     if (!fige) elts.avatar.classList.toggle("sortie", !!(recit && posee && heros));
-    elts.avatars.classList.toggle("visible", !!(etat.actif && g && g.ouvert()));
+    // (v556) Nico : « ce bandeau ne doit apparaître que quand on est sur les pages du récit ; fais-le apparaître et
+    // disparaître en fondu » (pendant qu'une page tourne, il ne bouge pas : on regarde quand elle s'est posée).
+    if (!fige) elts.avatars.classList.toggle("visible", !!(recit && posee));
+    if (!fige) elts.fleches.classList.toggle("visible", !!(recit && posee));   // (v556) les flèches du bas, de même
     elts.postit.classList.toggle("eteint", narrateurOccupe || etat.envoi);
     elts.postit.disabled = narrateurOccupe || etat.envoi;
     elts.notes.classList.toggle("visible", !!(etat.actif && g && g.ouvert() && pf && pf.getCurrentPageIndex() > 0));
