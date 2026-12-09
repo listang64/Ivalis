@@ -13,10 +13,15 @@
 //  Le voyage est celui du groupe (voyage_groupe.js) : on choisit la destination
 //  sur la carte ; chaque jour de route passe par camp.js (journeeDuCamp, qui prend
 //  ici la journée du déplacement). Les règles : camp_pur.js.
+//  (v563) Le cahier « Exploration RP » : plus de carte où piloter le groupe. Nico : « les joueurs choisissent une région
+//  pour déplacer le camp, et le camp s'installe quelque part dans la région choisie, en comptant le nombre de jours
+//  parcourus ; pareil, déplacement RP où les joueurs peuvent choisir d'arrêter eux-mêmes le convoi » : le choix de la
+//  région, le vote et le convoi sont ceux du voyage RP (voyage_rp.js, mode « camp ») ; le clan se met en route au
+//  départ du convoi (voyage_groupe.js, champsConvoi), plus au clic sur le bouton.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
-import { doc, getDoc, runTransaction, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=32";
+import { doc, runTransaction, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import * as CP from "./camp_pur.js?v=33";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -25,24 +30,12 @@ const camp = () => (window.CAMP && window.CAMP.lire ? window.CAMP.lire() : null)
 const position = () => (typeof window.positionGroupeBrute === "function" ? window.positionGroupeBrute() : null) || (window.PARTIE_DATA || {}).Position_Groupe || null;
 
 export const peutDeplacer = () => CP.peutDeplacer(camp(), window.PARTIE_DATA || {});
-async function lireDateJeu() {
-    try { const s = await getDoc(doc(db, "Date_En_Jeu", "actuelle")); const d = s.exists() ? s.data() : {}; return d.Jour ? `Jour ${d.Jour} de l'an ${d.Annee || "?"}` : ""; } catch (e) { return ""; }
-}
-// LE BOUTON « DÉPLACER LE CAMP » : le camp se met en route ; on choisit la destination sur la carte.
+// LE BOUTON « DÉPLACER LE CAMP » : (v563) on choisit la région où mener le clan (voyage_rp.js), puis on vote le départ.
 export async function commencer() {
-    const dateJeu = await lireDateJeu();
-    let refus = "";
-    await runTransaction(db, async (tx) => {
-        const s = await tx.get(refPartie());
-        const d = s.exists() ? s.data() : {};
-        refus = CP.peutDeplacer(d.Camp, d);
-        if (refus) return;
-        tx.update(refPartie(), { "Camp.Deplacement": { En_Cours: true, Jours: 0, Depart: d.Camp.Position || null, Debut: { Le: Date.now(), Date_Jeu: dateJeu } }, "Camp.Deplacement_Vote": deleteField() });
-    });
+    const refus = peutDeplacer();
     if (refus) { try { window.alert(refus); } catch (e) {} return refus; }
-    console.log("🐎 [Camp] Le camp se met en route : choisissez sa destination sur la carte.");
-    try { if (window.GRIMOIRE && typeof window.GRIMOIRE.allerALaCarte === "function") window.GRIMOIRE.allerALaCarte(); } catch (e) {}
-    try { window.alert("Le camp se met en route : choisissez sur la carte où mener le clan (le voyage, comme une expédition)."); } catch (e) {}
+    if (!(window.VOYAGE_RP && typeof window.VOYAGE_RP.choisirRegionDuCamp === "function")) return "Le voyage n'est pas prêt.";
+    window.VOYAGE_RP.choisirRegionDuCamp();
     return "";
 }
 // L'ARRIVÉE OU L'ARRÊT : le camp se pose où est le clan ; la jauge des ressources est réestimée.

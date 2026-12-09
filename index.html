@@ -21,12 +21,13 @@
   <link rel="stylesheet" href="style.css?v=167">
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
-  <link rel="stylesheet" href="grimoire.css?v=42">
+  <link rel="stylesheet" href="grimoire.css?v=43">
   <link rel="stylesheet" href="grimoire_recit.css?v=36">
   <link rel="stylesheet" href="grimoire_carte.css?v=4">
   <link rel="stylesheet" href="grimoire_regions.css?v=13">
   <link rel="stylesheet" href="loupe_cartes.css?v=8">
   <link rel="stylesheet" href="grimoire_fiches.css?v=24">
+  <link rel="stylesheet" href="grimoire_lieux.css?v=1">
   <link rel="stylesheet" href="grimoire_creation.css?v=11">
   <link rel="stylesheet" href="grimoire_combats.css?v=3">
   <link rel="stylesheet" href="grimoire_liens.css?v=8">
@@ -45,6 +46,7 @@
   <link rel="stylesheet" href="vocal.css?v=11">
   <link rel="stylesheet" href="son_postit.css?v=8">
   <link rel="stylesheet" href="menu_livre.css?v=2">
+  <link rel="stylesheet" href="voyage_rp.css?v=1">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
 
  
@@ -2234,7 +2236,7 @@
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
 <script src="style_gravure.js?v=1"></script>
-<script src="trace_combat.js?v=431"></script>
+<script src="trace_combat.js?v=432"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2244,7 +2246,7 @@
 <!-- LE GRIMOIRE (v297) : StPageFlip 2.0.7 (MIT, dans vendor/), puis le livre -->
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
-<script src="grimoire.js?v=59"></script>
+<script src="grimoire.js?v=60"></script>
 <script src="grimoire_parametres.js?v=11"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=4"></script>
@@ -2306,7 +2308,7 @@
 <script type="module" src="groupe.js?v=10"></script>
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
 <script type="module" src="rencontres_recit.js?v=1"></script>
-<script type="module" src="ia_master.js?v=64"></script>
+<script type="module" src="ia_master.js?v=65"></script>
 <script type="module" src="illustrations_recit.js?v=20"></script>
 <script type="module" src="app.js?v=208"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
@@ -2317,12 +2319,13 @@
 <script type="module" src="vocal.js?v=9"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
 <script type="module" src="grimoire_carte.js?v=6"></script>
-<script src="grimoire_regions.js?v=19"></script>
-<script src="loupe_cartes.js?v=10"></script>
+<script src="grimoire_regions.js?v=20"></script>
+<script src="loupe_cartes.js?v=11"></script>
 <script type="module" src="grimoire_fiches.js?v=37"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->
 <script type="module" src="grimoire_membres.js?v=5"></script>
+<script type="module" src="grimoire_lieux.js?v=1"></script>
 <script type="module" src="son_postit.js?v=3"></script>
 <!-- (v517) Les fiches des monstres en combat ; le style gravure des images (avatars du camp, lieux). -->
 <script type="module" src="fiches_monstres.js?v=1"></script>
@@ -2334,7 +2337,7 @@
 <!-- (v497) Les liens forts : l'amitié profonde et l'amour (post-its du joueur, marques des listes). -->
 <script type="module" src="liens_forts.js?v=2"></script>
 <script type="module" src="dictee_plume.js?v=1"></script>
-<script type="module" src="rp_prive.js?v=3"></script>
+<script type="module" src="rp_prive.js?v=4"></script>
 <!-- LE GROUPE (v418) : la double page de la compagnie ; les Aventuriers en sont les sous-pages. -->
 <script type="module" src="grimoire_groupe.js?v=21"></script>
 <!-- LES MISSIONS (v442) : (v477) le créateur d'une mission et la mission en cours ; sa double page. -->
@@ -2350,39 +2353,41 @@
 <script type="module" src="cartes_regionales.js?v=27"></script>
 <!-- Le lore du monde, par région (v273), puis les villages des cartes régionales et MIA_VILLAGE. -->
 <script src="lore_ivalis.js?v=6"></script>
-<script type="module" src="villages_regionaux.js?v=19"></script>
+<script type="module" src="villages_regionaux.js?v=20"></script>
 <!-- Les descriptifs RP des régions (v274) : le mode DEV et sa fenêtre pleine page. -->
 <script type="module" src="descriptifs_regions.js?v=2"></script>
 <!-- Le déplacement des PJ (v275) : les terrains praticables des cartes régionales,
      puis le groupe, son bouton voyage, les tracés, les votes, la marche et les nuits. -->
 <script type="module" src="terrains_regionaux.js?v=3"></script>
-<script type="module" src="voyage_groupe.js?v=32"></script>
+<script type="module" src="voyage_groupe.js?v=33"></script>
+<script type="module" src="decouvertes.js?v=1"></script>
+<script type="module" src="voyage_rp.js?v=1"></script>
 <!-- Où sont les héros (v276) : MIA_TERRAIN lit la carte autour du groupe, et le MJ reçoit le décor et la région. -->
 <script type="module" src="environnement_mj.js?v=7"></script>
 <!-- LE CAMP DU CLAN NOMADE (v478) : ses règles (camp_pur.js), sa place, Thémès, le bouton DEV. -->
-<script type="module" src="camp.js?v=38"></script>
+<script type="module" src="camp.js?v=39"></script>
 <!-- LA PAGE DU CAMP (v480) : les images en scène des membres (camp_avatars.js), l'image en 9 couches et ses encarts (camp_scene.js). -->
-<script type="module" src="camp_avatars.js?v=33"></script>
-<script type="module" src="camp_scene.js?v=39"></script>
+<script type="module" src="camp_avatars.js?v=34"></script>
+<script type="module" src="camp_scene.js?v=40"></script>
 <!-- (v512) Gestion du camp et Expédition sur deux feuilles de parchemin, devant le camp. -->
 <script type="module" src="camp_feuilles.js?v=4"></script>
 <!-- LA GESTION DU CAMP (v481) : la double page du livre (la caisse, les provisions, le bilan, les tâches, l'intendant). -->
 <script type="module" src="grimoire_gestion.js?v=21"></script>
 <!-- LES EXPÉDITIONS (v483) : monter l'expédition, ses places et ses suiveurs, son départ et son retour, le mode arène. -->
-<script type="module" src="expedition.js?v=33"></script>
+<script type="module" src="expedition.js?v=34"></script>
 <!-- LE RETOUR AU CAMP (v484) : les événements, les affinités, le rapport de l'intendant. -->
-<script type="module" src="retour_camp.js?v=26"></script>
+<script type="module" src="retour_camp.js?v=27"></script>
 <!-- LE CONSEIL AUTOUR DU FEU (v485) : son récit à part, ses post-its, ses votes, l'extraordinaire. -->
-<script type="module" src="conseil.js?v=26"></script>
+<script type="module" src="conseil.js?v=27"></script>
 <!-- LA TÂCHE EN COURS (v486) : la tâche acceptée dans le RP ou votée au conseil, ses récompenses pour la caisse du groupe. -->
-<script type="module" src="tache_en_cours.js?v=24"></script>
+<script type="module" src="tache_en_cours.js?v=25"></script>
 <!-- LE DÉPLACEMENT DU CAMP (v487) : le bouton après le vote, la route du clan, l'arrivée et la nouvelle jauge. -->
-<script type="module" src="deplacement_camp.js?v=23"></script>
+<script type="module" src="deplacement_camp.js?v=24"></script>
 <!-- LE RECRUTEMENT (v488) : les recrues vers le camp, les mercenaires, les personnages à 300 drachmes, le bouton DEV. -->
-<script type="module" src="recrutement.js?v=27"></script>
+<script type="module" src="recrutement.js?v=28"></script>
 <!-- Les points d'intérêt (v277) : leur catalogue (script simple), puis MIA_POI qui les fait naître. -->
 <script src="poi_catalogue.js?v=1"></script>
-<script type="module" src="poi_creation.js?v=6"></script>
+<script type="module" src="poi_creation.js?v=7"></script>
 <script src="jet_d20.js?v=3"></script>
 <script src="fabrique_sons.js?v=23"></script>
 <!-- Les animations de combat (le catalogue, script simple), puis leur studio. -->

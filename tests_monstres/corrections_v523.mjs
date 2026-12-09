@@ -204,11 +204,10 @@ await section(async () => {
     return m ? { x: Math.round(e.left + Number(m[1]) + o[0]), y: Math.round(e.top + Number(m[2]) + o[1]) } : { x: 0, y: 0 }; });
   verifier("au bout de sa glisse, la loupe est centrée sur le point touché (et non plus au milieu de l'écran)", enRoute && Math.abs(c.x - point.x) < 25 && Math.abs(c.y - point.y) < 25, JSON.stringify(c) + " visé " + JSON.stringify(point));
   await p.evaluate(() => window.LOUPE_CARTES.figer(null));
-  const ouverte = await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "ouverte"), 10000);
-  verifier("…puis elle plonge et ouvre la région en grand", ouverte);
-  await p.evaluate(() => window.LOUPE_CARTES.fermer());
+  // (v563) Plus de carte régionale en grand : la loupe plonge vers la page des lieux de la région, puis se range
+  // d'elle-même (corrections_v563).
   const repos = await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "repos"), 10000);
-  verifier("…et se range (le point oublié)", repos);
+  verifier("(v563) …puis elle plonge vers les lieux de la région et se range d'elle-même (le point oublié)", repos && await p.evaluate(() => window.GRIMOIRE_LIEUX.vue().region === 5));
 });
 
 titre("2. LE NARRATEUR : LA LONGUEUR DE SES RÉPONSES");

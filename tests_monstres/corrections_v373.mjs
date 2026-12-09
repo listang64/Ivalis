@@ -282,26 +282,9 @@ await section(async () => {
   verifier("un toucher le ferme", !(await fenetre("apercu-lieu")).vu);
 });
 
-// =========================================================================
-titre("4 bis. SOUS LA LOUPE (LA CARTE EN GRAND) : LA FENÊTRE FLOTTE, EN BOUT DE PARCHEMIN");
-// =========================================================================
-await section(async () => {
-  await relayerVoyage(voyageRegion("vote", { Id: "V3" }));
-  await attendreQue(() => p.evaluate(() => !!document.querySelector(".voyage-page #boite-voyage")), 8000);
-  await p.evaluate(() => window.LOUPE_CARTES.ouvrir());
-  await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "ouverte"), 8000); await p.waitForTimeout(800);
-  const r = await p.evaluate(() => { const bo = document.getElementById("boite-voyage"), cs = getComputedStyle(bo), rr = bo.getBoundingClientRect();
-    const bt = bo.querySelector('[data-action="oui"]'), rb = bt.getBoundingClientRect(), dessus = document.elementFromPoint(rb.left + rb.width / 2, rb.top + rb.height / 2);
-    return { loupe: window.LOUPE_CARTES.etat(), page: !!bo.closest(".voyage-page"), position: cs.position, papier: /page\.webp/.test(cs.backgroundImage), dechire: /polygon/.test(cs.clipPath),
-             vu: rr.width > 0 && cs.display !== "none" && cs.visibility !== "hidden", touche: !!(dessus && dessus.closest('[data-action="oui"]')) }; });
-  verifier("sous la loupe, le vote reste une fenêtre (hors de la page), à l'écran", r.loupe === "ouverte" && !r.page && r.position === "fixed" && r.vu, JSON.stringify(r));
-  verifier("… en bout de parchemin déchiré, son bouton au-dessus de la carte", r.papier && r.dechire && r.touche, JSON.stringify(r));
-  await cap("v373_loupe");
-  await p.evaluate(() => window.LOUPE_CARTES.fermerVite()); await p.waitForTimeout(400);
-  await attendreQue(() => p.evaluate(() => !!document.querySelector(".voyage-page #boite-voyage")), 8000);
-  verifier("la loupe fermée, il revient sur la page de gauche", await p.evaluate(() => !!document.querySelector(".voyage-page #boite-voyage") && !document.body.classList.contains("loupe-voyage")));
-  await relayerVoyage(null); await p.waitForTimeout(600);
-});
+// (v563) L'ancienne section 4 bis (la fenêtre du voyage sous la loupe, la carte régionale en grand) n'a plus d'objet :
+// les cartes régionales ont disparu, la loupe mène à la page des lieux, le voyage se suit dans sa fenêtre noircie
+// (voyage_rp.js, corrections_v563).
 
 // =========================================================================
 titre("5. LA CARTE DU MONDE : UN POST-IT QUI SORT PAR LE HAUT");
@@ -309,19 +292,9 @@ titre("5. LA CARTE DU MONDE : UN POST-IT QUI SORT PAR LE HAUT");
 await section(async () => {
   await p.evaluate(() => window.GRIMOIRE_REGIONS.versLeMonde());
   await pose(); await p.waitForTimeout(800);
-  const avant = await p.evaluate(() => { const el = document.getElementById("voyage-postit"); return el ? el.classList.contains("sortie") : false; });
-  await p.evaluate(() => window.basculerModeVoyage()); await p.waitForTimeout(900);
-  const f = await fenetre("bandeau-voyage");
-  const r = await p.evaluate(() => { const el = document.getElementById("voyage-postit"), l = document.getElementById("grimoire-livre").getBoundingClientRect();
-    const pa = el.querySelector(".papier-voyage").getBoundingClientRect(), t = document.querySelector("#bandeau-voyage .bandeau-voyage-titre").getBoundingClientRect();
-    return { sortie: el.classList.contains("sortie"), avantLivre: !!(el.compareDocumentPosition(document.getElementById("grimoire-livre")) & Node.DOCUMENT_POSITION_FOLLOWING),
-             depasse: pa.top < l.top - 20, titreVu: t.top > 0 && t.bottom < l.top + 4, ecran: t.top >= 0 }; });
-  verifier("rien n'est sorti avant", !avant);
-  verifier("le choix de la région s'écrit dans le post-it", !!f && f.postit && f.vu && f.position === "static", JSON.stringify(f));
-  verifier("le post-it sort par le haut du livre (glissé sous les pages), le texte au-dessus du livre, dans l'écran", r.sortie && r.avantLivre && r.depasse && r.titreVu && r.ecran, JSON.stringify(r));
-  await cap("v373_monde");
-  await p.evaluate(() => window.basculerModeVoyage()); await p.waitForTimeout(900);
-  verifier("annulé : le post-it rentre", !(await p.evaluate(() => document.getElementById("voyage-postit").classList.contains("sortie"))));
+  // (v563) Le cahier « Exploration RP » : « les joueurs ne pilotent plus un pion sur la carte » ; le choix d'une
+  // destination en touchant la carte du monde (basculerModeVoyage) n'a plus de bouton ni de marque-page : les voyages
+  // naissent du récit ou de la page des lieux (voyage_rp.js, corrections_v563). Le vote, lui, s'écrit toujours ici.
   // Un vote d'une région à l'autre : plus long ; il tient dans ce qui dépasse du livre.
   await p.evaluate(() => { window.voterVoyageGroupe = () => {}; });
   await relayerVoyage(voyageRegion("vote", { Id: "V2", Type: "monde", Arrivee: { Region: 1 }, Votants: [...VOTANTS, { id: "J3", nom: "Ben 2" }] })); await p.waitForTimeout(1200);

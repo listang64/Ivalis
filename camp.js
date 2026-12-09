@@ -14,7 +14,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, collection, deleteField, runTransaction, increment, addDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=32";
+import * as CP from "./camp_pur.js?v=33";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -491,6 +491,8 @@ export async function journeeDuCamp(o = {}) {
         try { await addDoc(collection(db, "Messages_Chat"), { ID_Partie: p, Auteur_ID: "DESTIN", Auteur_Nom: "Destin", Auteur_Couleur: "#c2a878", Texte: res.evenements.evenementRoute.texte, Timestamp: Date.now() }); }
         catch (e) { console.warn("[Camp] L'événement de la route :", e); }
     }
+    // (v563) L'éclaireur a repéré un lieu : il devient un vrai lieu, au registre des lieux connus (decouvertes.js).
+    if (res.evenements.lieuRepere && window.DECOUVERTES && typeof window.DECOUVERTES.resoudreReperes === "function") window.DECOUVERTES.resoudreReperes();
     if (res.evenements.arret && window.DEPLACEMENT_CAMP && window.DEPLACEMENT_CAMP.terminer) {
         try { await window.DEPLACEMENT_CAMP.terminer({ arret: true }); } catch (e) { console.warn("[Camp] L'arrêt du camp :", e); }
     }

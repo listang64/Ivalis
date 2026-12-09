@@ -251,7 +251,7 @@ await section(async () => {
   verifier("la guérison du héros : sa blessure « jours » décomptée (10 → 8 : le temps et le repos)", r.h1.Blessures && r.h1.Blessures[0].jours === 8, JSON.stringify(r.h1.Blessures));
   verifier("(v538) la caisse paie : pas de conseil extraordinaire", !c.Conseil_Extraordinaire);
   const v = lire("voyage_groupe.js");
-  verifier("chaque jour de voyage appelle la journée du camp (voyage_groupe.js, le poste qui a fait passer le jour)", /r\.jourSuivant && typeof window\.journeeDuCamp === "function"/.test(v) && /journeeDuCamp\(\{ cle: `\$\{id\}:\$\{r\.jour\}` \}\)/.test(v));
+  verifier("chaque jour de voyage appelle la journée du camp (voyage_groupe.js, le poste qui a fait passer le jour)", /r\.jourSuivant && typeof window\.journeeDuCamp === "function"/.test(v) && /journeeDuCamp\(\{ cle: `\$\{(r\.idSuite \|\| )?id\}:\$\{r\.jour\}` \}\)/.test(v));
 });
 
 titre("9. LA GESTION MONTRE LES DERNIERS JOURS ; LE BOUTON DEV FAIT PASSER UN JOUR");

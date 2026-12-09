@@ -1,0 +1,80 @@
+/* =========================================================================
+   IVALIS — LES LIEUX CONNUS (v563, grimoire_lieux.js)
+   Nico : « plus de marque-page pour le grimoire : un bouton Lieux dans le bandeau du menu » ; « un point
+   d'interrogation si tu dois afficher le lieu non découvert ». Les fonds, unités --u et polices du livre.
+   ========================================================================= */
+.recherche-lieux { box-sizing: border-box; width: 100%; margin: 0 0 calc(var(--u) * 1.6); font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.8);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.2); border: 1px solid #bba076; border-radius: 6px; background: rgba(249, 239, 217, 0.8); color: #3a2210; }
+
+/* Les régions (page de gauche) */
+.liste-regions-lieux { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: calc(var(--u) * 0.6); }
+.region-lieux { display: flex; align-items: baseline; gap: calc(var(--u) * 1); width: 100%; box-sizing: border-box; cursor: pointer; text-align: left;
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.4); border: 1px solid transparent; border-radius: calc(var(--u) * 1);
+  background: none; font-family: 'Almendra', serif; font-size: calc(var(--u) * 3); color: #24150a; }
+.region-lieux b { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 3.2); font-weight: 600; }
+.region-lieux .nombre-lieux { margin-left: auto; font-size: calc(var(--u) * 2.5); font-style: italic; color: #6b4a2b; white-space: nowrap; }
+.region-lieux .groupe-ici { font-size: calc(var(--u) * 2.3); color: #1f4a22; }
+.region-lieux:hover { background: rgba(255, 248, 230, 0.4); }
+.region-lieux.choisie { border-color: rgba(90, 60, 30, 0.45); background: rgba(255, 248, 230, 0.55); }
+
+/* Les lieux (page de droite) */
+.liste-lieux { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: calc(var(--u) * 1.2); }
+.lieu-connu { display: flex; align-items: center; gap: calc(var(--u) * 1.6); width: 100%; box-sizing: border-box; cursor: pointer; text-align: left;
+  padding: calc(var(--u) * 0.8); border: 1px solid rgba(90, 60, 30, 0.35); border-radius: calc(var(--u) * 1.2); background: rgba(255, 248, 230, 0.35); color: #24150a; }
+.lieu-connu:hover { background: rgba(255, 248, 230, 0.6); }
+.vignette-lieu { flex: none; display: flex; align-items: center; justify-content: center; width: calc(var(--u) * 10); height: calc(var(--u) * 10); overflow: hidden;
+  border-radius: calc(var(--u) * 0.8); background: rgba(120, 85, 45, 0.12); }
+.vignette-lieu img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.vignette-lieu.inconnue span, .image-lieu.inconnue span { font-family: 'Cinzel', serif; font-weight: 700; color: rgba(90, 60, 30, 0.55); }
+.vignette-lieu.inconnue span { font-size: calc(var(--u) * 6); }
+.texte-lieu { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.3); font-family: 'Almendra', serif; }
+.texte-lieu b { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 3.2); }
+.texte-lieu small { font-size: calc(var(--u) * 2.4); color: #6b4a2b; }
+.texte-lieu i { font-size: calc(var(--u) * 2.4); color: #4a3020; }
+.etat-lieu { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 0.3); font-family: 'Cinzel', serif; font-size: calc(var(--u) * 2.2);
+  letter-spacing: 0.06em; text-transform: uppercase; color: #6b4a2b; }
+.etat-lieu em { font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.4); text-transform: none; letter-spacing: 0; color: #1f4a22; }
+.lieu-connu.etat-visite .etat-lieu, .identite-lieu .etat-visite { color: #1f4a22; }
+.lieu-connu.etat-localise .etat-lieu, .identite-lieu .etat-localise { color: #7a4f1c; }
+.lieu-connu.etat-mentionne .etat-lieu, .identite-lieu .etat-mentionne { color: #8a6a4a; }
+
+/* La fiche d'un lieu */
+.retour-lieux { align-self: flex-start; margin-bottom: calc(var(--u) * 1); }
+.identite-lieu { margin: 0 0 calc(var(--u) * 1); font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.8); color: #4a3020; }
+.identite-lieu .etat-lieu { display: inline; margin-right: calc(var(--u) * 1); }
+.alias-lieu, .details-lieu { margin: 0 0 calc(var(--u) * 1); font-style: italic; font-size: calc(var(--u) * 2.6); color: #6b4a2b; }
+.description-lieu { margin: 0 0 calc(var(--u) * 1.4); font-family: 'IM Fell English', 'Almendra', serif; font-size: calc(var(--u) * 3); line-height: 1.35; color: #24150a; }
+.indices-lieu { margin: 0 0 calc(var(--u) * 1.4); padding-left: calc(var(--u) * 3); font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.8); color: #24150a; }
+.indices-lieu li { margin-bottom: calc(var(--u) * 0.5); }
+.indices-lieu li.incertain { font-style: italic; color: #4a3020; }
+.actions-lieux { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.8); margin-top: calc(var(--u) * 1.6); width: 100%; }
+.bouton-lieux:disabled { opacity: 0.45; cursor: default; }
+.note-lieux { min-height: 1.2em; margin: calc(var(--u) * 0.8) 0 0; font-style: italic; font-size: calc(var(--u) * 2.6); color: #5c3a21; text-align: center; }
+.image-lieu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 1); width: 100%; box-sizing: border-box;
+  margin-bottom: calc(var(--u) * 1.6); border-radius: calc(var(--u) * 1); overflow: hidden; }
+.image-lieu img { display: block; width: 100%; height: auto; max-height: calc(var(--u) * 70); object-fit: contain; pointer-events: none; }
+.image-lieu.inconnue { min-height: calc(var(--u) * 40); border: 1px dashed rgba(90, 60, 30, 0.45); background: rgba(120, 85, 45, 0.08); }
+.image-lieu.inconnue span { font-size: calc(var(--u) * 22); line-height: 1; }
+.image-lieu.inconnue small { font-style: italic; font-size: calc(var(--u) * 2.6); color: #6b4a2b; }
+.batiments-lieu { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: calc(var(--u) * 0.8); }
+.batiments-lieu .ligne-clan.choisi { font-weight: 700; }
+.detail-batiment { margin: calc(var(--u) * 0.6) 0 calc(var(--u) * 0.6) calc(var(--u) * 2); font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.7); color: #24150a; }
+.detail-batiment img { display: block; max-width: 100%; max-height: calc(var(--u) * 36); margin-bottom: calc(var(--u) * 0.6); border-radius: calc(var(--u) * 0.8); pointer-events: none; }
+.detail-batiment p { margin: 0; }
+
+/* Le signal discret d'une nouvelle découverte, sur l'onglet Lieux du bandeau */
+.onglet-livre.nouveaute::after { content: ""; position: absolute; top: 18%; right: 10%; width: 7px; height: 7px; border-radius: 50%;
+  background: #f2cf6a; box-shadow: 0 0 6px rgba(255, 210, 120, 0.85); }
+
+/* Les notifications de découverte (decouvertes.js) : « Nouvelle connaissance », « Lieu localisé », « Lieu visité » */
+.notes-lieux { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); z-index: 10003;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.note-lieu { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 220px; max-width: min(86vw, 420px);
+  padding: 9px 18px; border: 1px solid rgba(242, 207, 106, 0.55); border-radius: 8px; cursor: pointer;
+  background: rgba(28, 16, 8, 0.9); color: #f3e2b8; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  opacity: 0; transform: translateY(12px); transition: opacity 0.45s ease, transform 0.45s ease; }
+.note-lieu.visible { opacity: 1; transform: translateY(0); }
+.note-lieu-titre { font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #e2bd66; }
+.note-lieu-nom { font-family: 'Almendra', serif; font-size: 18px; }
+.note-lieu.etat-visite .note-lieu-titre { color: #a9d39a; }
+@media (prefers-reduced-motion: reduce) { .note-lieu { transition: none; transform: none; } }

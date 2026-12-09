@@ -276,15 +276,16 @@ await section(async () => {
   // v310 : Nico, « remplace le bouton de marche par un marque-page en haut à droite du livre » :
   // c'est lui qui sort sur les cartes du livre (le bouton se cache sur le livre).
   const bouton = () => p.evaluate(() => { const m = document.getElementById("grimoire-marque-marche"), b = document.getElementById("btn-voyage"), l = document.getElementById("grimoire-livre").getBoundingClientRect();
-    if (!m) return null; const r = m.getBoundingClientRect();
+    if (!m) return { vu: false, absent: true }; const r = m.getBoundingClientRect();
     return { vu: !m.classList.contains("inactif"), aDroite: r.left > l.left + l.width * 0.8, haut: r.top < l.top, boutonCache: !b || getComputedStyle(b).display === "none" }; });
   await p.waitForTimeout(800);   // (il sort en 0,55 s)
   const surMonde = await bouton();
-  verifier("sur la carte du monde : le marque-page de la marche sort, en haut à droite du livre (v310)", surMonde && surMonde.vu && surMonde.aDroite && surMonde.haut && surMonde.boutonCache, JSON.stringify(surMonde));
+  // (v563) Le cahier « Exploration RP » : le voyage se décide dans le récit ; plus de marque-page de la marche (corrections_v563).
+  verifier("(v563) sur la carte du monde : plus de marque-page de la marche", surMonde && surMonde.absent, JSON.stringify(surMonde));
   await p.evaluate(() => window.ouvrirCarteRegionale(5));
   await pose();
   await p.waitForTimeout(400);
-  verifier("sur une carte régionale : aussi", (await bouton()).vu);
+  verifier("(v563) sur une carte régionale : non plus", (await bouton()).absent);
   await p.evaluate(() => window.GRIMOIRE_RECIT.allerAuRecit());
   await pose();
   await p.waitForTimeout(500);
@@ -292,16 +293,10 @@ await section(async () => {
   await p.evaluate(() => window.ouvrirCarteRegionale(5));
   await pose();
   await p.waitForTimeout(400);
-  const dev = await p.evaluate(() => { const r = document.getElementById("regions-dev-carte"); return r ? { nouveau: !!r.closest("#dev-onglet-nouveau"), vu: r.style.display !== "none", nom: (document.getElementById("regions-dev-carte-nom") || {}).textContent } : null; });
-  verifier("les outils de la carte régionale (usure, villages, terrains, groupe, téléport) sont dans « Nouveau », allumés", dev && dev.nouveau && dev.vu && /Le désert d'Etheria/.test(dev.nom || ""), JSON.stringify(dev));
-  // Le mode voyage : un toucher sur la carte du livre propose une destination.
-  const choisi = await p.evaluate(() => window.basculerModeVoyage(true));
-  const m = await p.evaluate(() => { const r = document.getElementById("vue-carte-region").getBoundingClientRect(); return { x: r.left + r.width * 0.7, y: r.top + r.height * 0.45 }; });
-  await p.mouse.click(m.x, m.y);
-  await p.waitForTimeout(500);
-  const prop = await p.evaluate(() => window.choixVoyageGroupe());
-  verifier("le mode voyage sur la carte du livre : un toucher propose une destination", choisi && prop && prop.vue === "region" && prop.region === 5 && !!prop.proposition, JSON.stringify(prop && { vue: prop.vue, region: prop.region, proposition: !!prop.proposition }));
-  await p.evaluate(() => window.basculerModeVoyage(false));
+  // (v563) Plus de carte régionale (Nico : « les maps régionales disparaissent ») : ouvrirCarteRegionale mène à la page des
+  // lieux de la région ; ses outils DEV (usure, villages, terrains) et le mode voyage sur la carte n'ont plus de carte où
+  // servir (corrections_v563).
+  verifier("(v563) ouvrirCarteRegionale : la page des lieux de la région, pas de carte régionale", await p.evaluate(() => window.GRIMOIRE_LIEUX.vue().region === 5 && !window.GRIMOIRE_REGIONS.montee()));
 });
 
 // =========================================================================

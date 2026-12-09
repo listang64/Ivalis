@@ -10,6 +10,8 @@
 //    · le MJ (l'IA des discussions privées) raconte et joue le PNJ (sa fiche, son âme, ses liens, ses souvenirs :
 //      discussion_privee.js, connaissances) ; jamais de combat ; jamais à la place du héros ;
 //    · « Revenir au camp » : la scène est close, MIA_SOCIAL la lit (les fils invisibles), la page du camp revient.
+//    · (v563) Nico : « les RP privés ne se font qu'au camp ; quitter le camp lors d'un RP privé fait quitter le dialogue
+//      privé » : refusé hors du camp ; le groupe parti (un voyage, une expédition, le camp en route), la scène se clôt.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, addDoc, collection, query, where } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -103,6 +105,7 @@ async function ecrire(s, qui, texte) {
 export async function commencer(o) {
     const p = idPartie();
     if (!p || !o || !o.idPnj || !o.heros) return "Pas de partie.";
+    if (!estAuCamp()) return "Un moment à part ne se vit qu'au camp.";
     const j = moi();
     let id = null, messages = [], analyseJusqua = 0;
     // Une scène encore ouverte avec lui : on la reprend.
@@ -188,7 +191,8 @@ async function clorePerdues(p, j, sauf) {
         }
     } catch (e) { console.warn("[Moment à part] Les scènes restées ouvertes :", e); }
 }
-export async function finir() {
+// (v563) `o.horsCamp` : le groupe a quitté le camp (la page du camp ne revient pas).
+export async function finir(o = {}) {
     const s = scene;
     if (!s) return;
     scene = null;
@@ -199,8 +203,18 @@ export async function finir() {
     const g = G();
     if (g && g.definirPrive) g.definirPrive([]);
     pages = null;
+    if (o.horsCamp) { console.log("[Moment à part] Le groupe a quitté le camp : le moment à part se termine."); return; }
     if (window.CAMP_SCENE && window.CAMP_SCENE.ouvrir) window.CAMP_SCENE.ouvrir();
 }
+// (v563) Au camp ? (camp.js : le groupe sur le camp, sans expédition en cours ni camp sur la route.)
+const estAuCamp = () => !(window.CAMP && typeof window.CAMP.auCamp === "function") || !!window.CAMP.auCamp();
+// La veille : le groupe a quitté le camp deux fois de suite (pas un instant de flottement) : la scène se clôt.
+let horsDuCamp = 0;
+setInterval(() => {
+    if (!scene) { horsDuCamp = 0; return; }
+    horsDuCamp = estAuCamp() ? 0 : horsDuCamp + 1;
+    if (horsDuCamp >= 2) { horsDuCamp = 0; finir({ horsCamp: true }); }
+}, 1500);
 
 // ---------------------------------------------------------------------
 //  LA DOUBLE PAGE

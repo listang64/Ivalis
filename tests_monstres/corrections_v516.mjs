@@ -208,17 +208,14 @@ await section(async () => {
   const debut = await p.evaluate(() => { const i = document.querySelector("#loupe-ecran .loupe-image").getBoundingClientRect(); return { x: i.left + i.width * 0.235, y: i.top + i.height * 0.5, l: innerWidth, h: innerHeight }; });
   verifier("la loupe part du coin bas droit de l'écran", enRoute && debut.x > debut.l * 0.75 && debut.y > debut.h * 0.7, JSON.stringify(debut));
   await p.evaluate(() => window.LOUPE_CARTES.figer(null));
-  const ouverte = await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "ouverte"), 10000);
-  const r = await p.evaluate(() => { const v = document.getElementById("vue-carte-region"); return { cible: window.LOUPE_CARTES.cible(), montee: window.GRIMOIRE_REGIONS.montee(), enGrand: v && v.classList.contains("en-grand"), dansLoupe: !!(v && v.closest("#loupe-ecran")), visible: v && getComputedStyle(v).visibility }; });
-  verifier("…puis la région en grand (la carte vivante sous la loupe)", ouverte && r.cible && r.cible.numero === 5 && r.montee === 5 && r.enGrand && r.dansLoupe && r.visible === "visible", JSON.stringify(r));
+  // (v563) Nico : « les cartes régionales disparaissent ; en cliquant sur une région on garde l'animation de la loupe et
+  // ça ouvre la page listant les lieux » : plus de carte vivante en grand, ni d'encarts du voyage sous la loupe, ni de
+  // croix — la loupe plonge, puis la page des lieux de la région (corrections_v563).
+  const r = await p.evaluate(() => ({ cible: window.LOUPE_CARTES.cible() }));
+  const rentree = await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "repos"), 10000);
+  const apres = await p.evaluate(() => { const v = document.getElementById("vue-carte-region"); return { region: window.GRIMOIRE_LIEUX.vue().region, montee: window.GRIMOIRE_REGIONS.montee(), enGrand: !!(v && v.classList.contains("en-grand")), cachee: document.getElementById("loupe-bouton").classList.contains("cachee") }; });
+  verifier("(v563) …puis elle plonge vers la page des lieux de la région (pas de carte vivante en grand)", rentree && r.cible && r.cible.type === "lieux" && r.cible.numero === 5 && apres.region === 5 && !apres.montee && !apres.enGrand && apres.cachee, JSON.stringify({ r, apres }));
   await cap("1-region");
-  const voyage = await p.evaluate(() => { let b = document.getElementById("boite-voyage"); if (!b) return null; b.style.display = "block"; const cs = getComputedStyle(b); return { corps: document.body.classList.contains("loupe-voyage"), pos: cs.position, gauche: cs.left, bas: cs.bottom }; });
-  verifier("sous la loupe, les encarts du voyage en bas à gauche", voyage && voyage.corps && voyage.pos === "fixed" && voyage.gauche === "16px" && voyage.bas === "16px", JSON.stringify(voyage));
-  await p.evaluate(() => { const b = document.getElementById("boite-voyage"); if (b) b.style.display = ""; });
-  await p.evaluate(() => document.getElementById("loupe-croix").click());
-  const ferme = await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "repos" && !window.GRIMOIRE_REGIONS.montee()), 10000);
-  const apres = await p.evaluate(() => ({ etat: window.grimoireEtat(), cachee: document.getElementById("loupe-bouton").classList.contains("cachee") }));
-  verifier("la croix : la loupe rentre, la carte vivante s'en va, le livre reste sur la carte du monde", ferme && [5, 6].includes(apres.etat.page) && apres.cachee, JSON.stringify(apres));
 });
 
 titre("3. PARTIR DU CAMP SANS EXPÉDITION : LA PAGE EXPÉDITION");

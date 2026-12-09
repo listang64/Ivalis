@@ -332,14 +332,6 @@
         ["left", "top", "width", "height"].forEach(k => { vue.style[k] = ""; });
     }
 
-    function allumerMarche(oui, actif, titre) {
-        const m = $("grimoire-marque-marche");
-        if (!m) return;
-        m.classList.toggle("inactif", !oui);
-        m.classList.toggle("choix", oui && actif);
-        m.setAttribute("aria-disabled", String(!oui));
-        if (m.title !== titre) m.title = m.ariaLabel = titre;
-    }
     // (v373) Nico : « sur toutes mes pages map une ombre carrée disgracieuse : enlève-les,
     // pas besoin d'ombrage sur ces maps ». L'ombre de la pliure posée sur la carte vivante
     // (v310, coupée à la carte en v346 : le carré) n'existe plus ; les pages des cartes
@@ -511,7 +503,6 @@
             if (etaitEnPartie) {
                 etaitEnPartie = false; signature = ""; regions = []; ouvertureFaite = false;
                 if (typeof window.placerOutilsRegionDev === "function") window.placerOutilsRegionDev(false);
-                allumerMarche(false, false, "Voyager");
                 poserGroupeSurLeMonde(false);
                 rangerFenetresVoyage(null, false);
                 const jeu = $("ecran-jeu");
@@ -552,10 +543,6 @@
         const carteDuLivre = !!(surLaCarteDuMonde() || (r && montee === r.numero));
         if (jeu) jeu.classList.toggle("livre-carte", carteDuLivre);
         if (typeof window.actualiserBoutonVoyage === "function") window.actualiserBoutonVoyage();
-        // (v310) Le bouton du voyage devient un marque-page, en haut à droite du
-        // livre : il ne sort que sur ses cartes, et quand on peut voyager.
-        const ev = typeof window.etatVoyageLivre === "function" ? window.etatVoyageLivre() : null;
-        allumerMarche(carteDuLivre && !!ev && ev.possible, !!ev && ev.actif, ev ? ev.titre : "Voyager");
         poserGroupeSurLeMonde(lu && surLaCarteDuMonde());
         // (v373) Les fenêtres du voyage sur la page de gauche (ou le post-it du monde) ;
         // pendant qu'une page tourne, elles restent où elles sont.
@@ -594,25 +581,16 @@
 
     // --- ALLER À UNE RÉGION, REVENIR AU MONDE ---------------------------------
     const attendre = (ms) => new Promise(r => setTimeout(r, ms));
-    // (v516) Ouvrir une région : le livre va (ou reste) sur la carte du monde, la carte vivante s'y pose, cachée, et la
-    // loupe sort du coin bas droit pour l'ouvrir en grand.
+    // (v563) Nico : « il n'y aura que la map globale ; en cliquant sur une région, on garde l'animation de la loupe et ça
+    // ouvre la page listant les lieux, avec le lieu choisi ; les maps régionales disparaissent ». Une région touchée : la
+    // loupe sort du coin, va sur la région et s'efface ; dessous, le livre s'ouvre sur ses lieux (grimoire_lieux.js).
+    // (Avant, v516 : la carte vivante de la région, posée sous la carte du monde, ouverte en grand par la loupe.)
     async function ouvrir(numero) {
-        const r = regions.find(x => x.numero === Number(numero));
-        const g = G();
-        if (!r || !g) return false;
-        if (!surLaCarteDuMonde()) g.allerALaCarte();
-        for (let i = 0; i < 40 && !surLaCarteDuMonde(); i++) await attendre(100);
-        aLaLoupe = r.numero;
-        let prete = false;
-        for (let i = 0; i < 60; i++) {
-            veiller();
-            if (montee === r.numero && window.carteRegionaleOuverte && window.carteRegionaleOuverte() === r.numero && !enCours) { prete = true; break; }
-            await attendre(100);
-        }
-        if (!prete || aLaLoupe !== r.numero) return false;
+        const n = Number(numero), g = G();
+        if (!(n > 0) || !g) return false;
         const L = window.LOUPE_CARTES;
-        if (L && L.etat() === "ouverte" && L.cible() && L.cible().numero === r.numero) return true;
-        return !!(L && await L.ouvrirRegion({ type: "region", numero: r.numero, nom: r.nom, page: g.PAGE_CARTE }));
+        if (L && typeof L.versLesLieux === "function" && surLaCarteDuMonde()) return L.versLesLieux(n);
+        return !!(window.GRIMOIRE_LIEUX && window.GRIMOIRE_LIEUX.ouvrir({ region: n }));
     }
     // La loupe refermée (ou la région quittée) : la carte vivante s'en va.
     function quitterLaLoupe() { if (!aLaLoupe) return; aLaLoupe = null; veiller(); }

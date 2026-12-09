@@ -213,9 +213,10 @@ await section(async () => {
   verifier("la plongée : la carte grandit depuis sa place dans le livre, en fondu, sans clip-path", /const d = transformeLivre\(S, B, C, 1\);/.test(src) && /el\.verre\.style\.opacity = String\(Math\.min\(1, t \* 1\.6\)/.test(src) && /clipPath = el\.verre\.style\.webkitClipPath = "none"/.test(src));
   verifier("plus de papier flouté ni d'ombre intérieure pendant la plongée", /\.loupe-papier\.flou \{ opacity: 0; \}/.test(css) && /\.loupe-papier\.flou::after \{ display: none; \}/.test(css) && !/blur\(/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
   await p.evaluate(() => window.LOUPE_CARTES.figer(null));
-  await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "ouverte"), 15000);
-  const o = await p.evaluate(() => { const v = document.querySelector("#loupe-ecran .loupe-verre"); return { etat: window.LOUPE_CARTES.etat(), vis: getComputedStyle(v).visibility, op: getComputedStyle(v).opacity }; });
-  verifier("ouverte : la carte en grand, bien visible", o.etat === "ouverte" && o.vis === "visible" && Number(o.op) === 1, JSON.stringify(o));
+  // (v563) Plus de carte régionale en grand : la loupe plonge vers la page des lieux de la région, puis se range
+  // d'elle-même (corrections_v563).
+  const repos = await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "repos"), 15000);
+  verifier("(v563) la plongée finie : la loupe rangée, le livre sur les lieux de la région", repos && await p.evaluate(() => window.GRIMOIRE_LIEUX.vue().region === 5));
 });
 verifier("aucune erreur de page", !erreurs.length, erreurs.join(" | ").slice(0, 300));
 

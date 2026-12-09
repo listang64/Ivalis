@@ -164,11 +164,17 @@ await p.evaluate(() => {
 });
 const partie = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"])));
 const relayer = () => p.evaluate(() => window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))));
+// (v563) Le bouton ouvre le choix de la région (voyage RP) ; le clan se met en route au départ du convoi, dans la
+// transaction du voyage (voyage_groupe.js, champsConvoi) : on écrit ici ce qu'elle écrit (corrections_v563).
+const partirEnConvoi = () => p.evaluate(() => { const d = window.__docs["Systeme_Parties/P1"]; d.Camp.Deplacement = { En_Cours: true, Jours: 0, Depart: d.Camp.Position || null, Debut: { Le: Date.now(), Date_Jeu: "" } }; delete d.Camp.Deplacement_Vote; });
 
 titre("2. LE BOUTON « DÉPLACER LE CAMP »");
 await section(async () => {
   verifier("le conseil l'a voté : le bouton est libre", (await p.evaluate(() => window.DEPLACEMENT_CAMP.peutDeplacer())) === "");
-  const r = await p.evaluate(async () => window.DEPLACEMENT_CAMP.commencer());
+  const r = await p.evaluate(async () => { window.__choixRegion = 0; window.VOYAGE_RP.choisirRegionDuCamp = () => { window.__choixRegion++; }; return window.DEPLACEMENT_CAMP.commencer(); });
+  verifier("(v563) le bouton ouvre le choix de la région où mener le clan (le voyage RP)", r === "" && (await p.evaluate(() => window.__choixRegion)) === 1);
+  verifier("(v563) le convoi parti, le clan se met en route (voyage_groupe.js, champsConvoi)", /"Camp\.Deplacement": \{ En_Cours: true, Jours: 0, Depart: data\.Camp\.Position \|\| null, Voyage: v\.Id/.test(lire("voyage_groupe.js")) && /"Camp\.Deplacement_Vote": deleteField\(\)/.test(lire("voyage_groupe.js")));
+  await partirEnConvoi();
   const d = await partie();
   verifier("il met le camp en route (le compteur à zéro, d'où il part) ; le vote est consommé", r === "" && d.Camp.Deplacement.En_Cours && d.Camp.Deplacement.Jours === 0 && d.Camp.Deplacement.Depart.x === 0.5 && !d.Camp.Deplacement_Vote, JSON.stringify(d.Camp.Deplacement));
   await relayer();
@@ -214,6 +220,7 @@ titre("5. À ZÉRO PROVISION : L'ARRÊT ET LE CONSEIL EXTRAORDINAIRE");
 await section(async () => {
   await p.evaluate(() => { const d = window.__docs["Systeme_Parties/P1"]; d.Camp.Deplacement_Vote = { Conseil: "C2" }; d.Camp.Provisions = 3; window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d))); });
   await p.evaluate(async () => window.DEPLACEMENT_CAMP.commencer());
+  await partirEnConvoi();
   await p.evaluate(() => { const d = window.__docs["Systeme_Parties/P1"]; d.Voyage_Groupe = { Id: "V10", Etat: "marche", Jour: 1 }; d.Position_Groupe = { Region: 7, x: 0.75, y: 0.35 }; window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d))); });
   await p.waitForTimeout(400);
   await p.evaluate(async () => { const hasard = Math.random; Math.random = () => 0.99; try { await window.journeeDuCamp({ cle: "V10:2" }); } finally { Math.random = hasard; } });

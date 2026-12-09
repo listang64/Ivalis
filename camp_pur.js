@@ -15,6 +15,8 @@
 //    · la tâche en cours reste Mission_En_Cours (missions_guilde.js), celle des missions.
 // =========================================================================
 
+import { chanceEclaireurLoin, distanceEclaireur, cleEmplacement } from "./exploration_pur.js?v=1";
+
 // « Au début d'une partie, le camp apparaît à un endroit aléatoire de la carte,
 // avec 100 drachmes dans la caisse du groupe et 28 provisions. »
 export const CAMP_DEPART = { caisse: 100, provisions: 28 };
@@ -231,7 +233,7 @@ export const TACHES = {
     cuisiner: { nom: "Cuisiner", caracs: ["int"], max: 2, resume: "rend l'entretien du camp moins cher et remonte un peu le moral", aide: "Chaque cuisinier fait économiser (1 + m) drachmes d'entretien par jour (l'entretien ne descend jamais sous 0) ; ses repas : +1 de moral par jour à tous." },
     chasser: { nom: "Chasseur / Cueilleur", caracs: ["dex", "force"], max: null, resume: "rapporte des ressources et parfois une peau, au risque d'une blessure", aide: "+(3 + m) ressources par jour (1 au moins) ; parfois une peau (3 drachmes) ; un petit risque de blessure." },
     soigner: { nom: "Soigner", caracs: ["sag"], max: 1, resume: "fait guérir les blessés plus vite", aide: "Si m vaut 1 ou plus : m blessés guérissent deux fois plus vite." },
-    eclaireur: { nom: "Éclaireur", caracs: ["con"], max: 1, resume: "repère parfois un lieu intéressant près du camp", aide: "Chaque jour, une chance (20 % à 40 %) de repérer un lieu intéressant près du camp, à raconter au conseil." },
+    eclaireur: { nom: "Éclaireur", caracs: ["con"], max: 1, resume: "repère parfois un lieu intéressant autour du camp", aide: "Chaque jour, une chance (20 % à 40 %) de repérer un vrai lieu autour du camp, à raconter au conseil (une découverte par jour au plus). À chaque trouvaille depuis le même camp, il va plus loin et il lui faut plus de jours ; le camp déplacé, il repart de près." },
     entrainer: { nom: "Entraîner", caracs: ["cha"], max: 2, resume: "fait gagner de l'XP chaque jour à une recrue de niveau inférieur", aide: "+(20 + 10 × m) XP par jour (10 au moins) à une recrue de niveau inférieur." }
 };
 export const PLURIEL_TACHES = { cuisiner: "cuisiniers", soigner: "soigneur", eclaireur: "éclaireur", entrainer: "entraîneurs" };
@@ -370,7 +372,9 @@ export function bilanDuJour(camp, infos, partis) {
     const soigneur = (parTache.soigner || { m: [] }).m[0];
     if (parTache.soigner) parTache.soigner.production = soigneur >= 1 ? soigneur : 0;
     const eclaireur = (parTache.eclaireur || { m: [] }).m[0];
-    if (parTache.eclaireur) parTache.eclaireur.production = eclaireur === undefined ? 0 : Math.round(chanceEclaireur(eclaireur) * 100);
+    // (v563) La chance du jour, plus faible à chaque trouvaille depuis le même emplacement (journeeDuCamp).
+    const trouvailles = (camp.Eclaireur_Trouvailles && camp.Eclaireur_Trouvailles.Cle === cleEmplacement(camp.Position)) ? Number(camp.Eclaireur_Trouvailles.N) || 0 : 0;
+    if (parTache.eclaireur) parTache.eclaireur.production = eclaireur === undefined ? 0 : Math.round(chanceEclaireurLoin(chanceEclaireur(eclaireur), trouvailles) * 100);
     if (parTache.entrainer) parTache.entrainer.production = parTache.entrainer.m.reduce((t, m) => t + Math.max(10, 20 + 10 * m), 0);
     return { presents: ici.length, ouvriers, repos, parTache, ressources, chasse, peaux: Math.round(nChasse * CHANCE_PEAU * PRIX_PEAU * 10) / 10,
              entretien: ent, repas: mCuisiniers.length ? MORAL_JOUR.repas : 0, production: ressources, net: ressources };
@@ -580,11 +584,21 @@ export function journeeDuCamp(e, alea = Math.random) {
         }
     });
     if (ev.peaux) journal.push(`${ev.peaux === 1 ? "Une peau vendue" : ev.peaux + " peaux vendues"} : +${ev.peaux * PRIX_PEAU} drachmes.`);
+    // (v563) Nico : « max une découverte » par jour ; « l'éclaireur va plus loin : fais un système où il lui faut plus de
+    // jours pour trouver des trucs ». Depuis le même emplacement du camp, chaque trouvaille divise sa chance du jour
+    // (20 % à 40 %, puis ÷ 1,5, ÷ 2, ÷ 2,5…) et l'envoie plus loin (exploration_pur.js) ; le camp déplacé, il repart de
+    // près. Le repère attend d'être résolu en vrai lieu (decouvertes.js, resoudreReperes) : un lieu du monde que le
+    // groupe ne connaît pas, à cette distance du camp, ou un lieu neuf.
     qui("eclaireur").forEach(id => {
-        if (alea() >= chanceEclaireur(travail[id].m)) return;
+        if (ev.lieuRepere) return;
+        const cle = cleEmplacement(camp.Position), t = camp.Eclaireur_Trouvailles || {};
+        const n = cle && t.Cle === cle ? Math.max(0, Number(t.N) || 0) : 0;
+        if (alea() >= chanceEclaireurLoin(chanceEclaireur(travail[id].m), n)) return;
         ev.lieuRepere = true;
-        camp.Lieux_Reperes = (camp.Lieux_Reperes || []).concat([{ Par: id, Jour: e.jour || 0, Date_Jeu: e.dateJeu || "" }]);
-        journal.push(`${nom(id)} a repéré un lieu intéressant près du camp : il en parlera au prochain conseil.`);
+        camp.Eclaireur_Trouvailles = { Cle: cle, N: n + 1 };
+        camp.Lieux_Reperes = (camp.Lieux_Reperes || []).concat([{ Id: "LR" + (e.jour || 0), Par: id, Jour: e.jour || 0, Date_Jeu: e.dateJeu || "",
+                                                                Distance: distanceEclaireur(n), Statut: "a_resoudre" }]);
+        journal.push(`${nom(id)} a repéré un lieu intéressant ${n ? "plus loin du camp" : "près du camp"} : il en parlera au prochain conseil.`);
     });
     qui("entrainer").forEach(id => {
         const r = membres[id].Recrue;

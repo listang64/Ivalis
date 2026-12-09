@@ -20,7 +20,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, runTransaction, updateDoc, deleteField, increment } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=32";
+import * as CP from "./camp_pur.js?v=33";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -68,8 +68,16 @@ export async function depuisConseil(sujet) {
     const o = { titre: sujet.Titre, resume: sujet.Resume, type: sujet.Type, garderTitre: true, commanditaire: "Le conseil du clan", raison: "Le conseil a choisi une autre tâche.",
                 sujet: `« ${sujet.Titre} » : ${sujet.Resume || ""} Commanditaire : le conseil du clan.` };
     if (sujet.Type === "lieu") {
-        o.position = CP.placePresDuCamp(c, Math.random, typeof window.placePoiValable === "function" ? window.placePoiValable : () => true);
-        o.sujet += " Il faut aller voir un lieu intéressant repéré par l'éclaireur, dans les environs du camp mais hors du camp : il faut s'y rendre.";
+        // (v563) Le lieu repéré est un vrai lieu (decouvertes.js, resoudreReperes) : la tâche y mène.
+        const L = sujet.Lieu || {}, v = L.Lieu_Id ? (window.VILLAGES_REGIONAUX || {})[L.Lieu_Id] : null;
+        if (v) {
+            o.position = { Region: Number(v.numero), x: Number(v.x), y: Number(v.y) };
+            o.lieu = { Id: v.id, Nom: v.nom, Type: v.type || "" };
+            o.sujet += ` Il faut aller voir ${v.nom}, un lieu repéré par l'éclaireur du camp : il faut s'y rendre.`;
+        } else {
+            o.position = CP.placePresDuCamp(c, Math.random, typeof window.placePoiValable === "function" ? window.placePoiValable : () => true);
+            o.sujet += " Il faut aller voir un lieu intéressant repéré par l'éclaireur, dans les environs du camp mais hors du camp : il faut s'y rendre.";
+        }
     } else if (CP.TACHES_AU_CAMP.includes(sujet.Type)) {
         // Au camp : la fête (écrite par le créateur, en étapes) ; partager les vivres (une tâche simple).
         // (v513) Une autre décision passe par le créateur : hors du camp, sauf s'il la dit au camp même.

@@ -232,77 +232,19 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("3. LE DÉZOOM : JAMAIS PLUS PETIT QUE LA CARTE À L'OUVERTURE DE LA PAGE");
+titre("3-4. (v563) PLUS DE CARTE RÉGIONALE VIVANTE NI DE MARQUE-PAGE DE LA MARCHE");
 // =========================================================================
+// Nico : « les maps régionales disparaissent, tu les enlèves » ; « plus de marque-page pour le grimoire » : une région
+// ouvre la page des lieux de cette région ; le voyage se décide dans le récit (corrections_v563). Le dézoom de la carte
+// vivante et le marque-page de la marche (les anciennes sections 3 et 4) n'ont plus d'objet.
 await section(async () => {
   await p.evaluate(() => window.GRIMOIRE_REGIONS.ouvrir(5));
-  await monteeSur(5); await pose(); await p.waitForTimeout(500);
-  // Le livre s'ouvre en zoomant : la place de la carte est mesurée pendant que la scène est encore réduite.
-  const r = await p.evaluate(async () => {
-    const scene = document.getElementById("grimoire-scene"), vue = document.getElementById("vue-carte-region");
-    const c = () => window.cadrageCarteRegion();
-    const page = Math.min(vue.offsetWidth / c().largeur, vue.offsetHeight / c().hauteur);
-    const avant = scene.style.transform;
-    scene.style.transition = "none"; scene.style.transform = "scale(0.55)";
-    window.recadrerCarteRegionale();
-    const pendant = c().base;
-    scene.style.transform = avant; scene.style.transition = "";
-    await new Promise(res => setTimeout(res, 400));
-    for (let i = 0; i < 12; i++) window.zoomerCarteRegion(0.6);
-    const im = document.getElementById("carte-region-image").getBoundingClientRect(), v = vue.getBoundingClientRect();
-    return { page, pendant, zoom: c().zoom, base: c().base, img: [im.width, im.height], vue: [v.width, v.height] };
-  });
-  verifier("mesurée pendant l'ouverture du livre, la taille de base reste celle de la page", Math.abs(r.pendant - r.page) / r.page < 0.01, `${r.pendant.toFixed(4)} / ${r.page.toFixed(4)}`);
-  verifier("on dézoome tant qu'on veut : la carte garde au moins la taille de la page", Math.abs(r.zoom - r.page) / r.page < 0.01 && (Math.abs(r.img[0] - r.vue[0]) < 2 || Math.abs(r.img[1] - r.vue[1]) < 2), JSON.stringify(r));
-  await p.mouse.move(600, 420);
-  for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, 500); await p.waitForTimeout(40); }
-  const z = await p.evaluate(() => window.cadrageCarteRegion());
-  verifier("… à la molette aussi", Math.abs(z.zoom - z.base) < 1e-6 && Math.abs(z.base - r.page) / r.page < 0.01, `${z.zoom} / ${r.page}`);
-});
-
-// =========================================================================
-titre("4. LE MARQUE-PAGE DE LA MARCHE, EN HAUT À DROITE DU LIVRE");
-// =========================================================================
-const marche = () => p.evaluate(() => { const m = document.getElementById("grimoire-marque-marche"), l = document.getElementById("grimoire-livre").getBoundingClientRect();
-  if (!m) return null; const r = m.getBoundingClientRect(), bv = document.getElementById("btn-voyage");
-  return { inactif: m.classList.contains("inactif"), choix: m.classList.contains("choix"), x: (r.left + r.width / 2 - l.left) / l.width, haut: r.top < l.top,
-           bouton: bv ? getComputedStyle(bv).display : "absent", choixVoyage: window.choixVoyageGroupe ? window.choixVoyageGroupe() : null, titre: m.title }; });
-await section(async () => {
-  await p.evaluate(() => window.GRIMOIRE_REGIONS.ouvrir(5));
-  await monteeSur(5); await pose(); await p.waitForTimeout(700);
-  let m = await marche();
-  verifier("sur la carte d'une région, il sort au-dessus du livre, côté droit (haut droit)", !!m && !m.inactif && m.haut && m.x > 0.85, JSON.stringify(m));
-  verifier("le bouton de marche n'est plus sur le livre", m.bouton === "none" || m.bouton === "absent", m.bouton);
-  const vue = await p.evaluate(() => { const el = document.getElementById("grimoire-marque-marche"); return !!(el.compareDocumentPosition(document.getElementById("grimoire-livre")) & Node.DOCUMENT_POSITION_FOLLOWING); });
-  verifier("glissé sous les pages comme les autres marque-pages (avant le livre)", vue);
-  if (CAPTURES) { await p.screenshot({ path: CAPTURES + "/v310_marque_page_marche.png" }); }
-  // Le toucher : on choisit sa destination ; on le retouche, on annule.
-  const c = await centre("#grimoire-marque-marche");
-  await p.mouse.click(c.x, c.y - c.h * 0.3);
-  await p.waitForTimeout(400);
-  m = await marche();
-  verifier("le toucher lance le voyage (le choix de la destination), le marque-page brille", !!m.choixVoyage && m.choixVoyage.type === "voyage" && m.choix && m.titre === "Annuler le voyage", JSON.stringify(m.choixVoyage));
-  const c2 = await centre("#grimoire-marque-marche");
-  await p.mouse.click(c2.x, c2.y - c2.h * 0.3);
-  await p.waitForTimeout(400);
-  m = await marche();
-  verifier("retouché : le voyage est annulé", !m.choixVoyage && !m.choix, JSON.stringify(m.choixVoyage));
-  // Un combat du récit : on ne peut pas voyager, il rentre.
-  await p.evaluate(() => { window.__vraiCombat = window.combatRPActif; window.combatRPActif = () => true; });
-  await p.waitForTimeout(500);
-  m = await marche();
-  verifier("un combat en cours : il rentre sous les pages (on ne peut pas marcher)", m.inactif, JSON.stringify(m));
-  await p.evaluate(() => { window.combatRPActif = window.__vraiCombat; });
-  await p.waitForTimeout(500);
-  verifier("le combat fini, il ressort", !(await marche()).inactif);
-  // La carte du monde aussi ; pas dans le récit.
-  await p.evaluate(() => window.GRIMOIRE_REGIONS.versLeMonde());
-  await pose(); await p.waitForTimeout(500);
-  verifier("sur la carte du monde, il est là", !(await marche()).inactif);
+  await pose(); await p.waitForTimeout(700);
+  const r = await p.evaluate(() => ({ region: window.GRIMOIRE_LIEUX.vue().region, montee: window.GRIMOIRE_REGIONS.montee(), marche: !!document.getElementById("grimoire-marque-marche") }));
+  verifier("(v563) une région ouverte : la page de ses lieux, pas de carte vivante ; plus de marque-page de la marche", r.region === 5 && !r.montee && !r.marche, JSON.stringify(r));
   await p.evaluate(() => window.GRIMOIRE_RECIT.allerAuRecit());
   await attendreQue(() => p.evaluate(() => !window.GRIMOIRE.defileEnCours()), 8000);
   await pose(); await p.waitForTimeout(600);
-  verifier("dans le récit, il est rangé", (await marche()).inactif);
 });
 
 // =========================================================================

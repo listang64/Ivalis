@@ -124,7 +124,8 @@
     let pagesPrive = [];        // (v503) la double page d'un moment à part avec un PNJ du camp (rp_prive.js), chez ce joueur seulement
     let pagesGestion = [];      // (v481) la double page « Gestion du camp » (grimoire_gestion.js), quand le clan a un camp
     let pagesMembres = [];      // (v515) la double page « Les membres du clan » (grimoire_membres.js), quand le clan a un camp
-    const premiereDeLaSuite = () => PAGE_CARTE + 2 + (enPartie ? pagesRegions.length + pagesGroupe.length + pagesGestion.length + pagesMembres.length + pagesFiches.length + pagesLiens.length + pagesCombats.length + pagesMission.length + pagesPrive.length : 0);
+    let pagesLieux = [];        // (v563) la double page « Lieux découverts » (grimoire_lieux.js), en partie
+    const premiereDeLaSuite = () => PAGE_CARTE + 2 + (enPartie ? pagesRegions.length + pagesLieux.length + pagesGroupe.length + pagesGestion.length + pagesMembres.length + pagesFiches.length + pagesLiens.length + pagesCombats.length + pagesMission.length + pagesPrive.length : 0);
     // LA CARTE DU MONDE (v302) : sa double page vient juste après l'index (5-6),
     // en partie seulement ; la suite (le récit) commence alors à la page 7.
     // Nico : « page de gauche cette partie de la map, page de droite celle-là ;
@@ -249,19 +250,8 @@
             `<div class="contenu-page page-index droite"><p class="note-index" id="grimoire-note-index" aria-live="polite"></p></div>`
         ];
     }
-    // Le dessin du marque-page de la marche (v310) : des pas de sandales qui
-    // montent, à l'encre, le long d'un chemin en pointillé.
     // (v546 : les marque-pages en tissu — globe, menu, plume, rouleau, silhouette — cèdent la place au bandeau du menu.)
-    function dessinPas() {
-        // Un pied (sa semelle et ses orteils), dessiné à l'origine puis posé, agrandi.
-        const pied = (cx, cy, sens, angle) => `<g transform="translate(${cx} ${cy}) rotate(${angle}) scale(${sens * 1.75} 1.75)">`
-            + `<path class="feuille" d="M -3.6 8 C -5.6 2 -4.8 -5 0.2 -6.6 C 4.6 -5.4 4.8 1.5 3 8 C 2 11 -2.6 11 -3.6 8 Z"/>`
-            + [[-3.4, -9.4, 1.5], [-0.6, -10.6, 1.3], [1.8, -10.2, 1.15], [3.6, -8.8, 1]].map(([x, y, r]) => `<circle class="orteil" cx="${x}" cy="${y}" r="${r}"/>`).join("")
-            + `</g>`;
-        return `<svg class="dessin-marque dessin-pas" viewBox="0 0 60 80" aria-hidden="true">
-                  <path class="ligne chemin" d="M 14 78 C 18 66 26 60 24 52 C 22 42 34 36 38 28"/>
-                  ${pied(19, 54, -1, -10)}${pied(40, 28, 1, 12)}</svg>`;
-    }
+    // (v563 : le marque-page de la marche aussi — Nico : « plus de marque-page pour le grimoire » ; les voyages se décident dans le RP.)
     function pageCarte(cote) {
         const el = document.createElement("div");
         el.className = `page-grimoire page-papier ${cote} page-carte`;
@@ -428,6 +418,8 @@
     const ONGLETS_MENU = [
         ["sommaire", "Sommaire", "marque-menu"],        // la page principale (l'ancien marque-page ≡)
         ["carte", "Carte", "marque-page"],              // la carte du monde (l'ancien marque-page au globe)
+        // (v563) Nico : « plus de marque-page pour le grimoire : tu vas rajouter dans le bandeau menu haut un bouton Lieux ».
+        ["lieux", "Lieux", "marque-lieux"],             // les lieux découverts (grimoire_lieux.js)
         ["recit", "Récit", "marque-recit"],             // le récit ; une 2e fois, ses chapitres (l'ancienne plume)
         ["camp", "Camp", "camp-livre"],                 // la page du camp (l'ancien bouton doré)
         ["taches", "Tâches", "marque-mission"],         // la tâche en cours (l'ancien rouleau)
@@ -506,6 +498,7 @@
             const dans = (l) => ici.some(el => el && l.includes(el));
             if (dans([pages[1], pages[2]])) actif = "sommaire";
             else if (dans(pagesCarte) || dans(pagesRegions)) actif = "carte";
+            else if (dans(pagesLieux)) actif = "lieux";
             else if (dans(pagesMission)) actif = "taches";
             else if (dans(pagesMembres) || dans(pagesFiches) || dans(pagesLiens)) actif = "personnages";
             else if (dans(pagesGestion)) actif = "camp";
@@ -581,9 +574,6 @@
               <span class="etincelles-quitter" aria-hidden="true">${"<i></i>".repeat(14)}</span>
               <button type="button" class="choix-quitter" id="grimoire-quitter-partie" data-action="quitter-partie" tabindex="-1"><span>Quitter la partie</span></button>
               <button type="button" class="choix-quitter" id="grimoire-quitter-jeu" data-action="quitter-jeu" tabindex="-1"><span>Quitter le jeu</span></button></div>
-            <button type="button" class="marque-page marque-marche inactif" id="grimoire-marque-marche" data-action="marque-marche"
-                    aria-label="Voyager" aria-disabled="true" title="Voyager">
-              <span class="marque-papier">${dessinPas()}</span></button>
             <div class="grimoire-livre" id="grimoire-livre">
               <div class="page-grimoire page-couverture" data-density="hard" id="grimoire-page-0">
                 <img src="${IMAGES.couverture}" alt="Les Chroniques d'Ivalis" draggable="false"></div>
@@ -1084,7 +1074,7 @@
     function definirSuite(elements) {
         suite = (elements || []).slice();
         if (!pageFlip) return;
-        const liste = [pages[0], pages[1], pages[2], pages[3], pages[4], ...(enPartie ? [...pagesCarte, ...pagesRegions, ...pagesGroupe, ...pagesGestion, ...pagesMembres, ...pagesFiches, ...pagesLiens, ...pagesCombats, ...pagesMission, ...pagesPrive] : []), ...suite, ...vierges, dos];
+        const liste = [pages[0], pages[1], pages[2], pages[3], pages[4], ...(enPartie ? [...pagesCarte, ...pagesRegions, ...pagesLieux, ...pagesGroupe, ...pagesGestion, ...pagesMembres, ...pagesFiches, ...pagesLiens, ...pagesCombats, ...pagesMission, ...pagesPrive] : []), ...suite, ...vierges, dos];
         const generation = ++definirSuite.generation;      // seule la dernière demande s'applique
         suiteEnAttente = true;
         const appliquer = () => {
@@ -1289,6 +1279,9 @@
         // (v511) Le marque-page violet ; (v515) Nico : « plus de bulles : la double page Les membres du clan ».
         if (action === "marque-heros") { if (window.GRIMOIRE_MEMBRES) window.GRIMOIRE_MEMBRES.ouvrir(); return; }
         if (action === "membres") { if (window.GRIMOIRE_MEMBRES) window.GRIMOIRE_MEMBRES.agir(cible); return; }
+        // (v563) L'onglet Lieux : la double page des lieux découverts (le registre, même depuis la fiche d'un lieu).
+        if (action === "marque-lieux") { if (window.GRIMOIRE_LIEUX) window.GRIMOIRE_LIEUX.ouvrir(); return; }
+        if (action === "lieux") { if (window.GRIMOIRE_LIEUX) window.GRIMOIRE_LIEUX.agir(cible); return; }
         // (v515) Le bouton du camp, en haut à droite : la page du camp. (v546 : l'onglet Camp du bandeau.)
         if (action === "camp-livre") { son(); if (window.CAMP_SCENE) window.CAMP_SCENE.ouvrir(); return; }
         // (v546) Le glossaire n'est rattaché à rien pour l'instant ; le haut-parleur ouvre (ou range) le bandeau du son et du vocal.
@@ -1333,14 +1326,6 @@
             // les pages qui défilent font leur propre bruit)
             if (action === "marque-page") allerIndex();
             else if (window.GRIMOIRE_RECIT) (window.GRIMOIRE_RECIT.marqueDuRecit || window.GRIMOIRE_RECIT.allerAuRecit)();   // (v307) deux fois : le sommaire
-            return;
-        }
-        // (v310) LE MARQUE-PAGE DE LA MARCHE : Nico, « remplace le bouton de marche
-        // par un marque-page en haut à droite du livre, qui ne se montre que
-        // quand il peut être utilisé » (grimoire_regions.js l'allume).
-        if (action === "marque-marche") {
-            if (!enPartie || cible.classList.contains("inactif")) return;   // (pas de son : v304)
-            if (typeof window.basculerModeVoyage === "function") window.basculerModeVoyage();
             return;
         }
         son();
@@ -1432,6 +1417,9 @@
         definirGestion: (els) => { pagesGestion = (els || []).slice(); if (enPartie) definirSuite(suite); },
         definirMembres: (els) => { pagesMembres = (els || []).slice(); if (enPartie) definirSuite(suite); },
         pagesMembres: () => pagesMembres.slice(),
+        // (v563) la double page des lieux découverts
+        definirLieux: (els) => { pagesLieux = (els || []).slice(); if (enPartie) definirSuite(suite); },
+        pagesLieux: () => pagesLieux.slice(),
         pagesGestion: () => pagesGestion.slice(),
         // (v395) les Paramètres du livre (grimoire_parametres.js) : le chapitre des pages 3-4
         chapitre: () => chapitre, remplirChapitre, pageChapitre: (i) => pages[i],

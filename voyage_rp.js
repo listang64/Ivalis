@@ -1,0 +1,657 @@
+// =========================================================================
+//  IVALIS — LE VOYAGE DANS LE RÉCIT (v563)
+// =========================================================================
+//  Le cahier « IVALIS — Exploration RP » : « les joueurs ne pilotent plus un pion sur la carte. Ils expriment leurs
+//  intentions dans le RP ; le jeu détecte les voyages, demande l'accord du groupe, simule la route et enrichit le
+//  grimoire au fil des découvertes. »
+//  · LE TRAJET (construire) : d'ici à la destination, dans la région (une étape) ou vers une région voisine (deux étapes :
+//    jusqu'à la frontière, puis de l'autre côté — voyage_groupe.js, Suite). Quatre façons de partir :
+//      « aller »       — vers un lieu connu (localisé, visité, ou connu de tous), une région, une direction ;
+//      « chercher »    — un lieu seulement entendu (mentionné) : la route jusqu'à la zone, puis trois jours de recherche
+//                        au plus ; trouvé, le groupe s'en approche ; sinon il rentre bredouille (Nico : « obliger les
+//                        joueurs à chercher plus d'indices ») ;
+//      « retour_camp » — Nico : « on fait un retour au camp immédiat ; bien mettre le nombre de jours pour rentrer » ;
+//      « camp »        — le convoi du clan, vers une région choisie (Nico : « le camp s'installe quelque part dans la
+//                        région choisie, en comptant le nombre de jours parcourus ; les joueurs peuvent choisir d'arrêter
+//                        eux-mêmes le convoi »).
+//  · LE VOTE : les joueurs connectés seulement (Nico : « a »), sur le post-it du voyage (voyage_groupe.js).
+//  · LA ROUTE (Nico : « fais apparaître une pop-up, l'écran qui se noircit derrière, et les jours qui défilent jusqu'au
+//    prochain événement ou l'arrivée ») : la fenêtre du voyage ; le post-it des événements (un lieu aperçu, la halte) y
+//    prend place.
+//  · LE DÉTECTEUR (avantLeMJ, appelé par ia_master.js avant le Narrateur ; Nico : « b, fais bien une liste qui peut
+//    chopper les mots, route etc., vois large ») : une liste large de mots d'abord (exploration_pur.js), puis MIA_VOYAGE ;
+//    il propose le voyage, pose une question si la destination n'est pas claire, ou laisse d'abord raconter les autres
+//    actions (le vote vient juste après la narration, apresLeMJ).
+//  · LES LIEUX CITÉS dans la narration (apresLeMJ, MIA_LIEUX) entrent au registre des lieux connus (decouvertes.js).
+// =========================================================================
+import { db } from "./firebase-config.js?v=2";
+import { doc, addDoc, collection, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import * as EX from "./exploration_pur.js?v=1";
+
+const $ = (id) => document.getElementById(id);
+const PARTIES = "Systeme_Parties";
+const idPartie = () => window.ID_PARTIE_COURANTE || "";
+const refPartie = () => doc(db, PARTIES, idPartie());
+const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
+const idJoueur = () => { try { return localStorage.getItem("ID_JOUEUR_COURANT") || "INVITE"; } catch (e) { return "INVITE"; } };
+const echapper = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const borne = (v, min, max) => Math.max(min, Math.min(max, v));
+const arrondi = (v, k = 10000) => Math.round(v * k) / k;
+const clic = () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); };
+const propre = (o) => JSON.parse(JSON.stringify(o));
+const sansBalises = (t) => String(t || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const AUTEUR_DESTIN = { Auteur_ID: "DESTIN", Auteur_Nom: "Destin", Auteur_Couleur: "#c2a878" };
+const partie = () => window.PARTIE_DATA || {};
+const voyageEnCours = () => { const v = partie().Voyage_Groupe; return v && v.Id && v.Etat ? v : null; };
+const lieux = () => window.VILLAGES_REGIONAUX || {};
+export const nomRegion = (n) => { const c = (window.CARTES_REGIONALES || {})[n]; return (c && c.nom) || (Number(n) > 0 ? `Région ${n}` : "une région inconnue"); };
+const aspect = (n) => (typeof window.aspectCarteRegionale === "function" ? window.aspectCarteRegionale(n) : 1.6);
+const distanceJour = () => Number(window.DISTANCE_JOUR_VOYAGE) || 0.1;
+const campDuClan = () => (window.CAMP && typeof window.CAMP.lire === "function" ? window.CAMP.lire() : null);
+const auCamp = () => !!(window.CAMP && typeof window.CAMP.auCamp === "function" && window.CAMP.auCamp());
+
+// =========================================================================
+//  LA GÉOMÉTRIE (en fractions de la carte de chaque région, comme Position_Groupe)
+// =========================================================================
+function surTerrain(n, x, y) {
+    if (!(x >= 0.06 && x <= 0.94 && y >= 0.06 && y <= 0.94)) return false;
+    return !(typeof window.terrainsDefinisRegion === "function" && window.terrainsDefinisRegion(n)) || window.pointSurTerrainRegion(n, x, y);
+}
+const centreTerrain = (n) => (typeof window.centreTerrainRegion === "function" ? window.centreTerrainRegion(n) : { x: 0.5, y: 0.5 });
+// Un point de la région : au hasard, ou autour d'un point (o.autour, o.rayon en hauteurs de carte) ; o.libre : loin des
+// lieux posés (une place pour le camp).
+export function pointDansRegion(n, o = {}, alea = Math.random) {
+    const asp = aspect(n);
+    const valable = (x, y) => (o.libre && typeof window.placePoiValable === "function" ? window.placePoiValable(n, x, y) : surTerrain(n, x, y));
+    for (let i = 0; i < 160; i++) {
+        let x, y;
+        if (o.autour) {
+            const a = alea() * Math.PI * 2, d = (o.rayonMin || 0) + alea() * ((o.rayon || 0.1) - (o.rayonMin || 0));
+            x = Number(o.autour.x) + (Math.cos(a) * d) / asp; y = Number(o.autour.y) + Math.sin(a) * d;
+        } else { x = 0.12 + alea() * 0.76; y = 0.12 + alea() * 0.76; }
+        if (valable(x, y)) return { Region: Number(n), x: arrondi(x), y: arrondi(y) };
+    }
+    const c = o.autour || centreTerrain(n);
+    return { Region: Number(n), x: arrondi(Number(c.x)), y: arrondi(Number(c.y)) };
+}
+// Une direction dite (« vers le nord-est ») : un vecteur (le nord en haut des cartes).
+const DIRECTIONS = [["nord-est", 1, -1], ["nord-ouest", -1, -1], ["sud-est", 1, 1], ["sud-ouest", -1, 1], ["nord", 0, -1], ["sud", 0, 1], ["est", 1, 0], ["ouest", -1, 0]];
+export function vecteurDirection(texte) {
+    const t = EX.normaliserNom(texte).replace(/\s+/g, "-");
+    const d = DIRECTIONS.find(([mot]) => new RegExp(`(^|[^a-z])${mot}($|[^a-z])`).test(t));
+    if (!d) return null;
+    const l = Math.hypot(d[1], d[2]);
+    return { x: d[1] / l, y: d[2] / l, nom: d[0] };
+}
+// Le point à `distance` (en hauteurs de carte) dans une direction, sur le terrain (on raccourcit s'il le faut).
+export function pointVers(A, texte, distance) {
+    const v = vecteurDirection(texte);
+    if (!v || !A) return null;
+    const n = Number(A.Region), asp = aspect(n);
+    for (let k = 0; k < 10; k++) {
+        const d = distance * (1 - k * 0.09);
+        const x = borne(Number(A.x) + (v.x * d) / asp, 0.08, 0.92), y = borne(Number(A.y) + v.y * d, 0.08, 0.92);
+        if (surTerrain(n, x, y) && Math.hypot((x - A.x) * asp, y - A.y) > 0.03) return { Region: n, x: arrondi(x), y: arrondi(y) };
+    }
+    return null;
+}
+function positionDepart() {
+    const p = typeof window.positionGroupe === "function" ? window.positionGroupe() : null;
+    if (!p || !(Number(p.Region) > 0)) return null;
+    if (p.x == null || p.y == null || !Number.isFinite(Number(p.x)) || !Number.isFinite(Number(p.y))) { const c = centreTerrain(p.Region); return { Region: Number(p.Region), x: c.x, y: c.y }; }
+    return { Region: Number(p.Region), x: Number(p.x), y: Number(p.y) };
+}
+const centreMonde = (n) => { const r = (window.REGIONS_CARTE || {})[n]; return r && typeof window.centreRegion === "function" ? window.centreRegion(r.points) : null; };
+const voisines = (a, b) => (typeof window.regionsVoisines === "function" ? window.regionsVoisines(a, b) : true);
+// Le passage d'une région à sa voisine : où l'on sort de l'une, où l'on entre dans l'autre (du côté de chacune).
+function frontieres(a, b) {
+    const ca = centreMonde(a), cb = centreMonde(b);
+    const d = ca && cb ? { dx: cb.x - ca.x, dy: cb.y - ca.y } : { dx: 0, dy: 0 };
+    const arrivee = (n, dir) => (typeof window.pointArriveeRegion === "function" ? window.pointArriveeRegion(n, dir) : centreTerrain(n));
+    const s = arrivee(a, d), e = arrivee(b, { dx: -d.dx, dy: -d.dy });
+    return { sortie: { Region: a, x: arrondi(s.x), y: arrondi(s.y) }, entree: { Region: b, x: arrondi(e.x), y: arrondi(e.y) } };
+}
+// Une étape dans une région : sa route (les courbes de voyage_groupe.js), ses jours.
+function etape(n, A, B) {
+    const c = window.genererCheminVoyage(n, A, B);
+    const jours = window.joursDeMarcheVoyage(c.longueur);
+    return { depart: { Region: n, x: arrondi(A.x), y: arrondi(A.y) },
+             arrivee: { Region: n, x: arrondi(B.x), y: arrondi(B.y), Lieu: B.Lieu || null, Nom: B.Nom || "" },
+             trace: c.trace, aspect: arrondi(c.aspect), longueur: arrondi(c.longueur), jours,
+             etapes: Array.from({ length: jours }, (_, i) => arrondi((i + 1) / jours)) };
+}
+// L'étape de la recherche : la route jusqu'à la zone (Z), puis trois journées à battre la campagne autour d'elle.
+function etapeRecherche(n, A, Z) {
+    const asp = aspect(n), gen = window.genererCheminVoyage;
+    let trace = [{ x: arrondi(A.x), y: arrondi(A.y) }], L = 0, ici = { x: A.x, y: A.y }, joursApproche = 0;
+    const fins = [];
+    if (Math.hypot((Z.x - A.x) * asp, Z.y - A.y) > 0.03) {
+        const c = gen(n, A, Z);
+        joursApproche = window.joursDeMarcheVoyage(c.longueur);
+        for (let i = 1; i <= joursApproche; i++) fins.push((c.longueur * i) / joursApproche);
+        trace = c.trace.slice(); L = c.longueur; ici = { x: Z.x, y: Z.y };
+    }
+    for (let i = 0; i < EX.JOURS_RECHERCHE_MAX; i++) {
+        const P = pointDansRegion(n, { autour: Z, rayon: 0.12, rayonMin: 0.04 });
+        const c = gen(n, ici, P);
+        trace = trace.concat(c.trace.slice(1)); L += c.longueur; fins.push(L); ici = P;
+    }
+    return { depart: { Region: n, x: arrondi(A.x), y: arrondi(A.y) }, arrivee: { Region: n, x: arrondi(ici.x), y: arrondi(ici.y), Lieu: null, Nom: "" },
+             trace, aspect: arrondi(asp), longueur: arrondi(L), jours: fins.length, etapes: fins.map(f => arrondi(f / (L || 1))), joursApproche };
+}
+
+// =========================================================================
+//  CE QUE LE GROUPE SAIT D'UN LIEU
+// =========================================================================
+// Connu de tous : un lieu du monde d'origine (ni né d'une partie, ni d'une mission) — on peut y aller sans l'avoir vu.
+const connuDeTous = (v) => !!(v && !v.origine && !v.partie);
+const entreeRegistre = (id) => (window.DECOUVERTES && typeof window.DECOUVERTES.entree === "function" ? window.DECOUVERTES.entree(id) : null);
+function trouverDansRegistre(nom) {
+    if (!nom || !window.DECOUVERTES) return null;
+    const l = window.DECOUVERTES.liste().map(e => ({ id: e.id, nom: e.Nom_Connu, alias: e.Alias }));
+    const t = EX.trouverParNom(nom, l);
+    return t ? entreeRegistre(t.id) : null;
+}
+
+// =========================================================================
+//  CONSTRUIRE UN VOYAGE (une proposition pour voyage_groupe.js, ou un refus)
+// =========================================================================
+//  o = { mode, cibleId, nom, region, direction, raison, source }
+export function construire(o = {}) {
+    const mode = o.mode;
+    const A = positionDepart();
+    if (!A) return { refus: "Le groupe n'a pas encore de place dans le monde." };
+    const rp = { Mode: mode, Source: o.source || "rp", Jours_Avant: 0, ...(o.raison ? { Raison: String(o.raison).slice(0, 200) } : {}) };
+    let B = null, recherche = null;
+    if (mode === "retour_camp") {
+        const c = campDuClan();
+        if (!c || !c.Position) return { refus: "Le clan n'a pas de camp où rentrer." };
+        if (auCamp()) return { refus: "Le groupe est déjà au camp." };
+        B = { Region: Number(c.Position.Region), x: Number(c.Position.x), y: Number(c.Position.y), Lieu: null, Nom: "le camp" };
+        rp.Nom = "le camp"; rp.Region = B.Region;
+    } else if (mode === "camp") {
+        const n = Number(o.region);
+        if (!(n > 0)) return { refus: "Choisissez la région où mener le clan." };
+        // Ailleurs dans la région : assez loin d'ici pour que le camp bouge vraiment.
+        let P = pointDansRegion(n, { libre: true });
+        for (let i = 0; i < 12 && n === A.Region && Math.hypot((P.x - A.x) * aspect(n), P.y - A.y) < 0.15; i++) P = pointDansRegion(n, { libre: true });
+        B = { ...P, Lieu: null, Nom: nomRegion(n) };
+        rp.Nom = nomRegion(n); rp.Region = n;
+    } else if (mode === "aller") {
+        const e = o.cibleId ? entreeRegistre(o.cibleId) : trouverDansRegistre(o.nom);
+        let id = o.cibleId || (e && e.id) || "";
+        // Un lieu connu de tous, nommé par les joueurs sans être au registre.
+        if (!id && o.nom) { const t = EX.trouverParNom(o.nom, Object.values(lieux()).filter(connuDeTous).map(x => ({ id: x.id, nom: x.nom }))); if (t) id = t.id; }
+        const v = id ? lieux()[id] : null;
+        if (v) {
+            // Seulement entendu parler, et pas connu de tous : on ne sait pas où c'est, il faut le chercher.
+            if (EX.rangEtat(e && e.Etat) < 2 && !connuDeTous(v)) return construire({ ...o, mode: "chercher" });
+            B = { Region: v.numero, x: v.x, y: v.y, Lieu: v.id, Nom: v.nom };
+            rp.Cible = v.id; rp.Nom = v.nom; rp.Region = v.numero;
+        } else if (id || (o.nom && !(Number(o.region) > 0) && !o.direction)) {
+            // Une rumeur, ou un nom que personne ne situe : il faut le chercher.
+            return construire({ ...o, mode: "chercher", cibleId: id });
+        } else if (Number(o.region) > 0) {
+            const n = Number(o.region);
+            if (n === A.Region) {
+                const P = o.direction ? pointVers(A, o.direction, 0.3) : null;
+                if (!P) return { refus: `Le groupe est déjà en ${nomRegion(n)}.` };
+                B = { ...P, Lieu: null, Nom: "" }; rp.Nom = `${nomRegion(n)}, vers le ${vecteurDirection(o.direction).nom}`;
+            } else { B = { ...pointDansRegion(n), Lieu: null, Nom: nomRegion(n) }; rp.Nom = nomRegion(n); }
+            rp.Region = n;
+        } else if (o.direction) {
+            const P = pointVers(A, o.direction, 0.3);
+            if (!P) return { refus: "Par là, le terrain ne mène nulle part." };
+            B = { ...P, Lieu: null, Nom: "" }; rp.Nom = `vers le ${vecteurDirection(o.direction).nom}`; rp.Region = A.Region;
+        } else return { refus: "Où aller ? La destination n'est pas claire." };
+    } else if (mode === "chercher") {
+        const e = (o.cibleId && entreeRegistre(o.cibleId)) || trouverDansRegistre(o.nom);
+        const idReel = (o.cibleId && lieux()[o.cibleId] ? o.cibleId : "") || (e && e.ID_Lieu && lieux()[e.ID_Lieu] ? e.ID_Lieu : "") || (e && lieux()[e.id] ? e.id : "");
+        const reel = idReel ? lieux()[idReel] : null;
+        const nom = String(o.nom || (e && e.Nom_Connu) || (reel && reel.nom) || "").trim();
+        const n = reel ? reel.numero : (Number(o.region) || Number(e && e.Region) || A.Region);
+        let Z;
+        if (reel) Z = pointDansRegion(n, { autour: { x: reel.x, y: reel.y }, rayon: 0.09, rayonMin: 0.03 });
+        else if (e && e.Position) Z = { Region: n, x: Number(e.Position.x), y: Number(e.Position.y) };
+        else if (n !== A.Region) Z = pointDansRegion(n);
+        else Z = (o.direction && pointVers(A, o.direction, 0.15)) || { Region: n, x: A.x, y: A.y };
+        const indices = ((e && e.Indices) || []).length;
+        rp.Cible = (e && e.id) || idReel || (nom ? EX.idRumeur(nom) : "");
+        rp.Nom = nom || "les environs"; rp.Region = n; rp.Chance = arrondi(EX.chanceRecherche(indices), 100);
+        if (reel) rp.Lieu_Reel = { Id: reel.id, Region: reel.numero, x: reel.x, y: reel.y, Nom: reel.nom, Type: reel.type || "" };
+        else if (nom) rp.Impose = { nom, rumeur: true, type: (e && e.Type_Connu) || "", description: ((e && e.Indices) || []).map(i => i.Texte).join(" ; ").slice(0, 600) };
+        recherche = Z;
+    } else return { refus: "Ce voyage n'est pas compris." };
+
+    // Les étapes : une seule dans la région, deux vers une voisine.
+    const arriveeRegion = Number((recherche || B).Region);
+    let e1, e2 = null;
+    if (arriveeRegion !== A.Region) {
+        if (!voisines(A.Region, arriveeRegion)) return { refus: `${nomRegion(arriveeRegion)} est trop loin d'ici : il faut d'abord passer par une région voisine de ${nomRegion(A.Region)}.` };
+        const f = frontieres(A.Region, arriveeRegion);
+        e1 = etape(A.Region, A, f.sortie);
+        e2 = recherche ? etapeRecherche(arriveeRegion, f.entree, recherche) : etape(arriveeRegion, f.entree, B);
+    } else {
+        if (!recherche && Math.hypot((B.x - A.x) * aspect(A.Region), B.y - A.y) < 0.02) return { refus: "Le groupe y est déjà.", ici: true };
+        e1 = recherche ? etapeRecherche(A.Region, A, recherche) : etape(A.Region, A, B);
+    }
+    if (recherche) rp.Jours_Approche = (e2 || e1).joursApproche;
+    const prop = { type: "region", depart: e1.depart, arrivee: e1.arrivee, trace: e1.trace, aspect: e1.aspect, longueur: e1.longueur, jours: e1.jours, etapes: e1.etapes,
+                   rp: propre(rp),
+                   ...(e2 ? { suite: { Depart: e2.depart, Arrivee: e2.arrivee, Trace: e2.trace, Aspect: e2.aspect, Longueur: e2.longueur, Jours: e2.jours, Etapes: e2.etapes } } : {}) };
+    return { prop, jours: e1.jours + (e2 ? e2.jours : 0), mode, nom: rp.Nom };
+}
+// Une estimation rapide des jours (la page des lieux, le choix de la région du camp) : sans tracer la route.
+export function estimerJours(o = {}) {
+    const A = positionDepart();
+    if (!A) return 0;
+    const jours = (n, P, Q) => Math.max(1, Math.ceil((Math.hypot((Q.x - P.x) * aspect(n), Q.y - P.y) * 1.25) / distanceJour() - 0.1));
+    let B = null;
+    if (o.position) B = o.position;
+    else if (o.cibleId && lieux()[o.cibleId]) { const v = lieux()[o.cibleId]; B = { Region: v.numero, x: v.x, y: v.y }; }
+    else if (Number(o.region) > 0) B = { Region: Number(o.region), ...centreTerrain(Number(o.region)) };
+    if (!B) return 0;
+    if (Number(B.Region) === A.Region) return jours(A.Region, A, B);
+    const f = frontieres(A.Region, Number(B.Region));
+    return jours(A.Region, A, f.sortie) + jours(Number(B.Region), f.entree, B);
+}
+
+// =========================================================================
+//  PROPOSER (le post-it du vote, voyage_groupe.js)
+// =========================================================================
+// Nico : « seuls les joueurs connectés votent » (camp.js : signe de vie chaque minute).
+export async function votantsConnectes() {
+    const tous = typeof window.votantsVoyageGroupe === "function" ? window.votantsVoyageGroupe() : [];
+    let c = null;
+    try { c = window.CAMP && typeof window.CAMP.joueursConnectes === "function" ? await window.CAMP.joueursConnectes() : null; } catch (e) {}
+    if (!c) return tous;
+    const enLigne = new Set([...c].filter(Boolean)), moi = idJoueur();
+    const l = tous.filter(x => x.id === moi || enLigne.has(x.id));
+    return l.length ? l : tous;
+}
+export function annoncer(texte) {
+    if (typeof window.annoncerVoyage === "function") window.annoncerVoyage(texte);
+    else console.log("[Voyage RP]", texte);
+}
+export async function proposer(o = {}) {
+    if (!idPartie()) return { refus: "Aucune partie." };
+    if (voyageEnCours()) { annoncer("Un voyage est déjà en cours."); return { refus: "Un voyage est déjà en cours.", occupe: true }; }
+    const plan = construire(o);
+    if (plan.refus || !plan.prop) { if (plan.refus && !o.silencieux) annoncer(plan.refus); return plan; }
+    const votants = await votantsConnectes();
+    if (typeof window.proposerVoyageGroupe !== "function") return { refus: "Le voyage n'est pas prêt." };
+    const r = await window.proposerVoyageGroupe({ ...plan.prop, votants });
+    // Partir vers un lieu connu de tous : le groupe sait où il est (le registre le note).
+    const cible = plan.prop.rp.Cible;
+    if (r && (r.vote || r.demarre) && plan.mode === "aller" && cible && lieux()[cible] && window.DECOUVERTES && EX.rangEtat(window.DECOUVERTES.connaissance(cible)) < 2)
+        window.DECOUVERTES.localiser(cible, { source: "voyage", indice: "Un lieu connu de tous, où mène la route." });
+    return { ...(r || {}), plan };
+}
+
+// =========================================================================
+//  LA FENÊTRE DU VOYAGE (l'écran se noircit ; les jours défilent)
+// =========================================================================
+const SANS_FENETRE = ["vote", "dialogue", "nuit"];
+let derniereCleJour = "", minuteurRoule = null;
+function voile() {
+    let el = $("voile-voyage-rp");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "voile-voyage-rp";
+    el.className = "voile-voyage-rp";
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `<div class="vrp-carte" role="dialog" aria-live="polite" aria-label="Le voyage">
+        <div class="vrp-tete"><span class="vrp-icone" aria-hidden="true">🧭</span><span class="vrp-titre"></span></div>
+        <div class="vrp-date"></div>
+        <div class="vrp-route"><span class="vrp-borne vrp-borne-depart"></span><div class="vrp-piste"><div class="vrp-fait"></div><div class="vrp-groupe"></div></div><span class="vrp-borne vrp-borne-arrivee"></span></div>
+        <div class="vrp-jour"></div>
+        <div class="vrp-evenement"></div>
+        <div class="vrp-actions"></div>
+    </div>`;
+    el.addEventListener("click", (e) => {
+        const b = e.target.closest && e.target.closest("[data-vrp]");
+        if (!b || b.disabled) return;
+        const a = b.getAttribute("data-vrp");
+        if (a === "arreter" && typeof window.demanderArretVoyageGroupe === "function") window.demanderArretVoyageGroupe();
+        if ((a === "arret-oui" || a === "arret-non") && typeof window.voterArretVoyageGroupe === "function") window.voterArretVoyageGroupe(a === "arret-oui" ? "oui" : "non");
+        if (a === "arret-forcer" && typeof window.voterArretVoyageGroupe === "function") window.voterArretVoyageGroupe("oui", { forcer: true });
+    });
+    document.body.appendChild(el);
+    return el;
+}
+function titreDuVoyage(v) {
+    const rp = v.RP || {}, nom = echapper(rp.Nom || (v.Arrivee && v.Arrivee.Nom) || "");
+    const k = Number(v.Jour) || 1;
+    if (v.Etat === "detour" && v.Poi && v.Poi.Trouve) return `Vous l'avez trouvé : <b>${echapper(v.Poi.Nom || rp.Nom || "le lieu")}</b>`;
+    if (rp.Mode === "chercher") {
+        const approche = Number(rp.Jours_Approche) || 0;
+        if (!v.Suite && k > approche) return `À la recherche de <b>${nom}</b> — jour de recherche ${Math.min(EX.JOURS_RECHERCHE_MAX, k - approche)} sur ${EX.JOURS_RECHERCHE_MAX}`;
+        return `En route pour chercher <b>${nom}</b>`;
+    }
+    if (rp.Mode === "retour_camp") return "Retour au camp";
+    if (rp.Mode === "camp") return `Le clan en route vers <b>${nom}</b>`;
+    return `En route vers <b>${nom || "sa destination"}</b>`;
+}
+// La part du voyage déjà faite (toutes étapes comprises), d'après la marche jouée sur ce poste.
+function partFaite(v) {
+    const total = Math.max(1, typeof window.joursTotalVoyage === "function" ? window.joursTotalVoyage(v) : Number(v.Jours) || 1);
+    const avant = Number(v.RP && v.RP.Jours_Avant) || 0, k = Number(v.Jour) || 1;
+    const et = Array.isArray(v.Etapes) ? v.Etapes : [1];
+    const de = k > 1 ? Number(et[k - 2]) || 0 : 0, a = Number(et[k - 1]) || 1;
+    let f = de;
+    const p = typeof window.progressionVoyageGroupe === "function" ? window.progressionVoyageGroupe() : null;
+    if (v.Etat === "marche" && p) f = p.f;
+    else if (v.Poi && Number.isFinite(Number(v.Poi.f))) f = Number(v.Poi.f);
+    else if (v.Etat === "arret" && v.Arret) f = Number(v.Arret.f) || de;
+    const jour = borne((f - de) / ((a - de) || 1), 0, 1);
+    return { part: borne((avant + (k - 1) + jour) / total, 0, 1), jour: avant + k, total };
+}
+function actionsDuVoyage(v) {
+    const rp = v.RP || {}, moi = idJoueur();
+    const votants = Array.isArray(v.Votants) ? v.Votants : [];
+    const jeVote = votants.some(x => x.id === moi);
+    if (rp.Mode === "camp" && v.Etat === "marche") return jeVote ? `<button type="button" class="vrp-bouton" data-vrp="arreter">⛺ Arrêter le convoi ici</button>` : "";
+    if (v.Etat === "arret" && v.Arret) {
+        const votes = v.Arret.Votes || {};
+        const lignes = votants.map(x => { const r = votes[x.id]; return `<li class="${r === "oui" ? "oui" : r === "non" ? "non" : "attente"}"><span>${echapper(x.nom)}</span><b>${r === "oui" ? "✔" : r === "non" ? "✖" : "…"}</b></li>`; }).join("");
+        return `<div class="vrp-texte">${echapper(v.Arret.Par || "Un joueur")} propose d'arrêter le convoi ici et d'y installer le camp.</div>
+            <ul class="vrp-votants">${lignes}</ul>
+            ${jeVote ? `<div class="vrp-boutons"><button type="button" class="vrp-bouton" data-vrp="arret-oui"${votes[moi] === "oui" ? " disabled" : ""}>${votes[moi] === "oui" ? "✔ S'arrêter ici" : "S'arrêter ici"}</button>
+                <button type="button" class="vrp-bouton secondaire" data-vrp="arret-non">Continuer la route</button></div>` : `<div class="vrp-texte">Les joueurs décident…</div>`}
+            ${estDev() ? `<button type="button" class="vrp-bouton dev" data-vrp="arret-forcer">Forcer l'arrêt (DEV)</button>` : ""}`;
+    }
+    return "";
+}
+function rendreFenetre() {
+    const v = voyageEnCours();
+    const visible = !!(v && v.RP && !SANS_FENETRE.includes(v.Etat) && idPartie());
+    const el = voile();
+    const boite = $("boite-voyage"), zone = el.querySelector(".vrp-evenement");
+    if (!visible) {
+        if (el.classList.contains("visible")) { el.classList.remove("visible"); el.setAttribute("aria-hidden", "true"); }
+        if (boite && zone.contains(boite)) ($("ecran-jeu") || document.body).appendChild(boite);
+        return;
+    }
+    el.classList.add("visible"); el.setAttribute("aria-hidden", "false");
+    el.classList.toggle("convoi", v.RP.Mode === "camp");
+    // Le post-it des événements (un lieu aperçu, la halte) prend place dans la fenêtre.
+    if (boite && !zone.contains(boite)) zone.appendChild(boite);
+    const titre = el.querySelector(".vrp-titre"), html = titreDuVoyage(v);
+    if (titre.__html !== html) { titre.innerHTML = html; titre.__html = html; }
+    const { part, jour, total } = partFaite(v);
+    el.querySelector(".vrp-fait").style.width = `${(part * 100).toFixed(2)}%`;
+    el.querySelector(".vrp-groupe").style.left = `${(part * 100).toFixed(2)}%`;
+    const dep = el.querySelector(".vrp-borne-depart"), arr = el.querySelector(".vrp-borne-arrivee");
+    dep.textContent = "Départ";
+    arr.textContent = v.RP.Mode === "retour_camp" ? "Le camp" : v.RP.Mode === "chercher" ? "La zone" : (v.RP.Nom || "Arrivée");
+    el.querySelector(".vrp-jour").textContent = `Jour ${Math.min(jour, total)} sur ${total}`;
+    // La date qui roule : à chaque jour nouveau.
+    const cleJour = `${v.Id}:${v.Jour}`, date = el.querySelector(".vrp-date");
+    if (cleJour !== derniereCleJour) {
+        derniereCleJour = cleJour;
+        const ici = window.DATE_EN_JEU_ACTUELLE || {};
+        clearTimeout(minuteurRoule);
+        date.classList.remove("roule");
+        if (v.Date_Avant && v.Date_Apres && typeof window.htmlDateQuiRouleVoyage === "function") {
+            date.innerHTML = window.htmlDateQuiRouleVoyage(v.Date_Avant, v.Date_Apres);
+            void date.offsetWidth;
+            minuteurRoule = setTimeout(() => date.classList.add("roule"), 500);
+        } else date.textContent = `Jour ${ici.jour || "?"} de l'an ${ici.annee || "?"}`;
+    }
+    const actions = el.querySelector(".vrp-actions"), ah = actionsDuVoyage(v);
+    if (actions.__html !== ah) { actions.innerHTML = ah; actions.__html = ah; }
+}
+let minuteurFenetre = null;
+function suivre() {
+    try { rendreFenetre(); } catch (e) { console.warn("[Voyage RP] La fenêtre :", e); }
+    try { rendreReprise(); } catch (e) {}
+    try { veillerFins(); } catch (e) {}
+}
+// (app.js pose PARTIE_DATA juste après le voyage : on lit après lui.)
+window.addEventListener("voyage-groupe-maj", () => setTimeout(suivre, 0));
+minuteurFenetre = setInterval(() => { if (!document.hidden) suivre(); }, 200);
+
+// =========================================================================
+//  APRÈS LE VOYAGE : la route à reprendre, la rumeur trouvée, le vote refusé
+// =========================================================================
+// Le cahier : « garder l'intention initiale si le détour met fin au voyage : proposer « Reprendre la route vers … »
+// après le RP du lieu ; ne pas repartir automatiquement d'une scène active. »
+function rendreReprise() {
+    const d = partie(), r = d.Voyage_A_Reprendre;
+    let el = $("reprendre-route-rp");
+    const visible = !!(r && r.Mode && idPartie() && !voyageEnCours() && !(typeof window.combatRPActif === "function" && window.combatRPActif(d)));
+    if (!visible) { if (el) el.style.display = "none"; return; }
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "reprendre-route-rp";
+        el.className = "reprendre-route-rp";
+        el.innerHTML = `<button type="button" class="reprendre-route-aller"></button><button type="button" class="reprendre-route-oublier" title="Ne pas reprendre la route" aria-label="Ne pas reprendre la route">✕</button>`;
+        el.querySelector(".reprendre-route-aller").addEventListener("click", () => { clic(); const x = partie().Voyage_A_Reprendre; if (x) proposer({ mode: "aller", cibleId: x.Cible, region: x.Region, nom: x.Nom, source: "reprise" }); });
+        el.querySelector(".reprendre-route-oublier").addEventListener("click", () => { clic(); el.style.display = "none"; updateDoc(refPartie(), { Voyage_A_Reprendre: deleteField() }).catch(() => {}); });
+        document.body.appendChild(el);
+    }
+    el.querySelector(".reprendre-route-aller").textContent = `🧭 Reprendre la route vers ${r.Nom || "la destination"}`;
+    el.style.display = "flex";
+}
+let dernierVoyage = null;
+const finsVues = new Set();
+function veillerFins() {
+    const d = partie(), v = voyageEnCours();
+    if (v) { dernierVoyage = v; return; }
+    const avant = dernierVoyage;
+    if (!avant) return;
+    // La rumeur cherchée est trouvée : sa fiche rejoint celle du vrai lieu (le poste de celui qui a proposé le voyage).
+    const fin = d.Voyage_Termine;
+    if (fin && fin.Poi && fin.Poi.Trouve && fin.Poi.Lieu && !finsVues.has("t:" + fin.Id)) {
+        finsVues.add("t:" + fin.Id);
+        const cherche = fin.Poi.Cherche || "";
+        if (cherche && cherche !== fin.Poi.Lieu && entreeRegistre(cherche) && avant.Initiateur && avant.Initiateur.id === idJoueur() && window.DECOUVERTES)
+            window.DECOUVERTES.fusionnerRumeur(cherche, fin.Poi.Lieu).catch(e => console.warn("[Voyage RP] La rumeur trouvée :", e));
+    }
+    // Le vote refusé d'un voyage né du récit : la scène reprend (le Narrateur répond, sans voyage).
+    const annule = d.Voyage_Annule;
+    if (annule && annule.Id && annule.Id === avant.Id && !finsVues.has("a:" + annule.Id)) {
+        finsVues.add("a:" + annule.Id);
+        if (avant.RP && avant.RP.Source === "rp" && avant.Initiateur && avant.Initiateur.id === idJoueur()) reprendreLaScene(annule.Par);
+    }
+    dernierVoyage = null;
+}
+async function posterDestin(texte) {
+    const date = window.DATE_EN_JEU_ACTUELLE || {};
+    try {
+        await addDoc(collection(db, "Messages_Chat"), { ID_Partie: idPartie(), ...AUTEUR_DESTIN, Texte: texte, Date_Jour: date.jour || "", Date_An: date.annee || "", Timestamp: Date.now() });
+        return true;
+    } catch (e) { console.error("[Voyage RP] Le message du Destin :", e); return false; }
+}
+async function reprendreLaScene(par) {
+    await posterDestin(`*Le groupe ne part pas : ${par || "quelqu'un"} n'est pas d'accord.* (Narrateur, la scène reprend là où elle en était ; personne ne voyage.)`);
+    if (typeof window.declencherTourIA === "function") setTimeout(() => window.declencherTourIA({ auto: true }), 400);
+}
+
+// =========================================================================
+//  LE CHOIX DE LA RÉGION DU CAMP (deplacement_camp.js)
+// =========================================================================
+export function choisirRegionDuCamp() {
+    const A = positionDepart();
+    const regions = Object.values(window.CARTES_REGIONALES || {}).filter(c => c && c.numero > 0 && (window.REGIONS_CARTE || {})[c.numero])
+        .sort((a, b) => (a.numero === (A && A.Region) ? -1 : b.numero === (A && A.Region) ? 1 : String(a.nom).localeCompare(String(b.nom), "fr")));
+    let el = $("choix-region-rp");
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "choix-region-rp";
+        el.className = "voile-voyage-rp choix-region-rp";
+        el.addEventListener("click", (e) => {
+            if (e.target === el || (e.target.closest && e.target.closest("[data-fermer]"))) { clic(); el.classList.remove("visible"); return; }
+            const b = e.target.closest && e.target.closest("[data-region]");
+            if (!b || b.disabled) return;
+            clic();
+            el.classList.remove("visible");
+            proposer({ mode: "camp", region: Number(b.getAttribute("data-region")), source: "camp" });
+        });
+        document.body.appendChild(el);
+    }
+    const lignes = regions.map(c => {
+        const ici = A && c.numero === A.Region, proche = ici || (A && voisines(A.Region, c.numero));
+        const j = proche ? estimerJours({ region: c.numero }) : 0;
+        return `<button type="button" class="vrp-region${ici ? " ici" : ""}" data-region="${c.numero}"${proche ? "" : " disabled"}>
+            <span class="vrp-region-nom">${echapper(c.nom)}</span>
+            <span class="vrp-region-jours">${ici ? "ici — ailleurs dans la région" : proche ? `≈ ${j} jour${j > 1 ? "s" : ""}` : "trop loin"}</span></button>`;
+    }).join("");
+    el.innerHTML = `<div class="vrp-carte" role="dialog" aria-label="Où mener le clan">
+        <div class="vrp-tete"><span class="vrp-icone" aria-hidden="true">⛺</span><span class="vrp-titre">Où mener le clan ?</span></div>
+        <div class="vrp-texte">Choisissez une région : le camp s'installera quelque part dans celle-ci. Les joueurs connectés votent le départ ; en route, le convoi peut s'arrêter avant.</div>
+        <div class="vrp-regions">${lignes || `<div class="vrp-texte">Aucune région connue.</div>`}</div>
+        <div class="vrp-boutons"><button type="button" class="vrp-bouton secondaire" data-fermer="1">Annuler</button></div></div>`;
+    requestAnimationFrame(() => el.classList.add("visible"));
+    return true;
+}
+
+// =========================================================================
+//  LE DÉTECTEUR D'INTENTION (avant le Narrateur)
+// =========================================================================
+const AUTEURS_NON_JOUEURS = ["DESTIN", "ARBITRE_DES", "MJ", "SYSTEME_TEMPS", "Date"];
+const estMessageJoueur = (m) => !!(m && m.Texte && !m.Est_Narration_IA && !AUTEURS_NON_JOUEURS.includes(m.Auteur_ID) && m.Auteur_Nom !== "Système" && m.Auteur_Nom !== "Date");
+// Les lieux qu'on peut viser : ceux du registre, et les lieux connus de tous de la région et de ses voisines.
+function lieuxPourLIA(A) {
+    const connus = window.DECOUVERTES ? window.DECOUVERTES.lieuxConnus().map(l => ({ id: l.id, nom: l.nom, etat: l.etat, region: l.region })) : [];
+    const ids = new Set(connus.map(l => l.id));
+    const publics = Object.values(lieux()).filter(v => connuDeTous(v) && !ids.has(v.id) && A && (v.numero === A.Region || voisines(A.Region, v.numero)))
+        .slice(0, 30).map(v => ({ id: v.id, nom: v.nom, etat: "connu de tous", region: v.numero }));
+    return connus.slice(0, 40).concat(publics);
+}
+function nomsConnusDans(texte) {
+    const t = ` ${EX.normaliserNom(texte)} `;
+    return lieuxPourLIA(positionDepart()).some(l => { const n = EX.normaliserNom(l.nom); return n.length >= 4 && t.includes(` ${n} `); });
+}
+function regionsPourLIA(A) {
+    return Object.values(window.CARTES_REGIONALES || {}).filter(c => c && c.numero > 0)
+        .map(c => ({ numero: c.numero, nom: c.nom, ici: !!(A && c.numero === A.Region), voisine: !!(A && c.numero !== A.Region && voisines(A.Region, c.numero)) }));
+}
+async function appelerGemini(prompt, texte, usage) {
+    if (typeof window.fetchGemini !== "function") return null;
+    const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: texte }] }],
+        generationConfig: { temperature: 0, responseMimeType: "application/json" } });
+    const rep = await window.fetchGemini(usage, corps, { modele: "gemini-flash-lite-latest" });
+    if (!rep || !rep.ok) throw new Error(`MIA (${usage}) : statut ${rep && rep.status}`);
+    const data = await rep.json();
+    return ((data.candidates?.[0]?.content?.parts) || []).filter(p => typeof p.text === "string" && !p.thought).map(p => p.text).join("");
+}
+export function promptIntention(o) {
+    return `Tu es MIA_VOYAGE, l'IA qui repère, dans ce que les joueurs viennent d'écrire, s'ils DÉCIDENT DE VOYAGER (quitter les environs pour aller ailleurs dans le monde d'Ivalis).
+OÙ EST LE GROUPE : ${o.ou}.
+LE CAMP DU CLAN : ${o.camp}.
+LES LIEUX QUE LE GROUPE PEUT VISER (id, nom, ce qu'il en sait, région) : ${JSON.stringify(o.lieux)}.
+« mentionné » : il en a seulement entendu parler, il ne sait pas où c'est ; « localisé », « visité », « connu de tous » : il sait y aller.
+LES RÉGIONS (numéro, nom ; ici, voisine) : ${JSON.stringify(o.regions)}.
+
+DÉCIDE UNE ACTION :
+- "aller" : le groupe décide clairement de partir vers un lieu qu'il sait trouver, une région voisine, ou une direction (« on part vers le nord »).
+- "chercher" : il part à la recherche d'un lieu dont il a seulement entendu parler, ou explore les environs pour trouver quelque chose.
+- "retour_camp" : il décide de rentrer au camp du clan.
+- "aucun" : pas de décision de voyage — une discussion, un projet pour plus tard, une hésitation, une question, ou un déplacement DANS le lieu même (entrer dans une taverne, traverser la place, monter à l'étage, s'approcher de quelqu'un).
+CHAMPS :
+- cibleId : l'id EXACT d'un lieu de la liste si les joueurs le visent, sinon "" (n'invente jamais d'id) ;
+- nom : le nom du lieu tel que les joueurs le disent (même absent de la liste) ;
+- region : le numéro de la région visée, sinon 0 ;
+- direction : « nord », « sud-est »… si les joueurs donnent une direction, sinon "" ;
+- precisionRequise : true si les joueurs veulent clairement partir mais que la destination n'est pas claire ;
+- question : alors, la question courte à leur poser (en français, au ton du récit) ;
+- autresActions : true si, dans les mêmes messages, ils font aussi autre chose d'important à raconter AVANT de partir (finir une conversation, acheter, se battre, fouiller) ;
+- raison : une phrase qui justifie ta décision.
+Réponds avec un JSON : {"action":"aucun","cibleId":"","nom":"","region":0,"direction":"","precisionRequise":false,"question":"","autresActions":false,"raison":""}`;
+}
+function ouEstLeGroupe(A, d) {
+    if (!A) return "nulle part (pas encore de place)";
+    const lieu = d.Lieu_Actuel && lieux()[d.Lieu_Actuel];
+    return `${lieu ? `à ${lieu.nom}, ` : auCamp() ? "au camp du clan, " : "en pleine nature, "}en ${nomRegion(A.Region)} (région ${A.Region})`;
+}
+let enAttente = null;   // un voyage décidé, à proposer juste après la narration (d'autres actions à raconter d'abord)
+// Rend null (rien), { attendre: true } (le Narrateur ne parle pas : un vote ou une question), ou { contexte } (le
+// Narrateur parle, avec ce qu'il doit savoir).
+export async function avantLeMJ({ messages = [], partie: d = partie() } = {}) {
+    if (!idPartie() || voyageEnCours()) return null;
+    let dernierMJ = -1;
+    for (let i = messages.length - 1; i >= 0; i--) if (messages[i] && messages[i].Est_Narration_IA) { dernierMJ = i; break; }
+    const recents = messages.slice(dernierMJ + 1).filter(estMessageJoueur);
+    if (!recents.length) return null;
+    const dernierTs = Number(recents[recents.length - 1].Timestamp) || 0;
+    if (dernierTs && dernierTs <= (Number(d.Voyage_RP_Consomme) || 0)) return null;
+    const texte = recents.map(m => `${m.Auteur_Nom || "Joueur"} : ${sansBalises(m.Texte)}`).join("\n").slice(-4000);
+    // 1. LA LISTE DES MOTS (large) : rien qui sente le voyage, pas d'IA.
+    if (!EX.parleDeVoyage(texte) && !nomsConnusDans(texte)) return null;
+    const consommer = () => updateDoc(refPartie(), { Voyage_RP_Consomme: dernierTs || Date.now() }).catch(() => {});
+    // 2. MIA_VOYAGE.
+    const A = positionDepart(), c = campDuClan();
+    const avant = messages.slice(Math.max(0, dernierMJ - 2), dernierMJ + 1).filter(Boolean).map(m => `${m.Auteur_Nom || ""} : ${sansBalises(m.Texte).slice(0, 600)}`).join("\n");
+    let intention = { action: "aucun" };
+    try {
+        const brut = await appelerGemini(promptIntention({ ou: ouEstLeGroupe(A, d), camp: c && c.Position ? (auCamp() ? "le groupe y est" : `en ${nomRegion(c.Position.Region)}`) : "aucun",
+            lieux: lieuxPourLIA(A), regions: regionsPourLIA(A) }), `CE QUI PRÉCÈDE :\n${avant}\n\nCE QUE LES JOUEURS VIENNENT D'ÉCRIRE :\n${texte}`, "voyage");
+        intention = EX.lireIntention(brut);
+    } catch (e) { console.warn("[MIA_VOYAGE] Lecture impossible (le Narrateur continue) :", e); return null; }
+    console.log("[MIA_VOYAGE]", intention);
+    if (intention.action === "aucun") { await consommer(); return null; }
+    if (intention.precisionRequise && intention.question) {
+        await consommer();
+        await posterDestin(`*${intention.question}*`);
+        return { attendre: true };
+    }
+    const o = { mode: intention.action, cibleId: intention.cibleId, nom: intention.nom, region: intention.region, direction: intention.direction, raison: intention.raison, source: "rp", silencieux: true };
+    if (intention.autresActions) {
+        await consommer();
+        enAttente = o;
+        return { contexte: `\n--- UN VOYAGE APRÈS CETTE SCÈNE ---\nLes joueurs comptent ensuite partir (${intention.raison || intention.nom || intention.action}). Raconte d'abord leurs autres actions, sans les faire voyager ni quitter les lieux : un vote de départ leur sera proposé juste après.\n` };
+    }
+    const r = await proposer(o);
+    await consommer();
+    // La page Expédition s'ouvre (on ne quitte pas le camp sans elle) : on la monte, puis on redit le départ.
+    if (r && r.expedition) { annoncer("Montez d'abord l'expédition, puis redites votre départ dans le récit."); return { attendre: true }; }
+    if (r && (r.vote || r.demarre)) return { attendre: true };
+    if (r && r.refus) return { contexte: `\n--- UN VOYAGE IMPOSSIBLE ---\nLes joueurs voulaient partir (${intention.nom || intention.action}), mais : ${r.refus} Fais-le sentir dans le récit, sans les faire voyager.\n` };
+    return null;
+}
+// APRÈS LA NARRATION : le voyage mis de côté, et les lieux cités (MIA_LIEUX).
+const MOTS_LIEU = /\b(village|ville|cite|hameau|bourg|ruine|ruines|temple|sanctuaire|autel|tour|fort|forteresse|citadelle|grotte|caverne|mine|port|lac|foret|marais|col|pont|abbaye|monastere|auberge|tombeau|crypte|necropole|oasis|vallee|gorge|falaise|ile|source|puits|camp|campement|place forte|comptoir|phare|chateau|domaine|arene)\b/;
+export async function apresLeMJ({ texteMJ = "" } = {}) {
+    if (enAttente && !voyageEnCours()) {
+        const o = enAttente; enAttente = null;
+        setTimeout(() => { proposer(o).catch(e => console.warn("[Voyage RP] Le voyage d'après la scène :", e)); }, 2500);
+    } else enAttente = null;
+    return noterLesLieuxCites(texteMJ);
+}
+export function promptLieuxCites(o) {
+    return `Tu es MIA_LIEUX. Dans ce passage du récit, relève les LIEUX NOMMÉS (un nom propre : ville, village, ruine, temple, tour, grotte, auberge isolée…) dont on PARLE — une rumeur, une lettre, une carte, un PNJ qui les cite, un panneau — et qui ne sont NI l'endroit où se trouve le groupe en ce moment (${o.ici}), NI une région entière, NI un bâtiment du lieu actuel.
+Pour chacun : nom (exactement comme écrit), indice (ce que le texte en dit, une phrase courte : où ce serait, ce qu'on y trouve), region (le numéro si le texte le situe dans une de ces régions, sinon 0), localise (true SEULEMENT si le texte donne un chemin ou une position précise : « à deux jours au nord, le long de la rivière »).
+LES RÉGIONS : ${JSON.stringify(o.regions)}.
+Quatre lieux au plus. Aucun lieu nommé : une liste vide.
+Réponds avec un JSON : {"lieux":[{"nom":"","indice":"","region":0,"localise":false}]}`;
+}
+async function noterLesLieuxCites(texteMJ) {
+    const t = sansBalises(texteMJ);
+    if (!t || !window.DECOUVERTES || !idPartie()) return [];
+    // Le filtre des mots : un mot de lieu, ou le nom d'un lieu connu ; sinon, pas d'IA.
+    if (!MOTS_LIEU.test(EX.normaliserNom(t)) && !nomsConnusDans(t)) return [];
+    const A = positionDepart(), d = partie();
+    const ici = (d.Lieu_Actuel && lieux()[d.Lieu_Actuel] && lieux()[d.Lieu_Actuel].nom) || (auCamp() ? "le camp du clan" : "en pleine nature");
+    let liste = [];
+    try {
+        const brut = await appelerGemini(promptLieuxCites({ ici, regions: regionsPourLIA(A).map(r => ({ numero: r.numero, nom: r.nom })) }), t.slice(-6000), "voyage");
+        const j = JSON.parse(String(brut || "").replace(/^```(json)?|```$/g, "").trim() || "{}");
+        liste = (Array.isArray(j.lieux) ? j.lieux : []).filter(l => l && String(l.nom || "").trim().length >= 3).slice(0, 4);
+    } catch (e) { console.warn("[MIA_LIEUX] Lecture impossible :", e); return []; }
+    const nomIci = EX.normaliserNom(ici);
+    liste = liste.filter(l => EX.normaliserNom(l.nom) !== nomIci);
+    if (!liste.length) return [];
+    const faits = [];
+    for (const l of liste) {
+        const monde = Object.values(lieux()).map(v => ({ id: v.id, nom: v.nom }));
+        const reel = EX.trouverParNom(l.nom, monde);
+        if (l.localise && reel) { if (await window.DECOUVERTES.localiser(reel.id, { source: "recit", indice: String(l.indice || "").slice(0, 300) })) faits.push(reel.id); }
+        else faits.push(...await window.DECOUVERTES.mentionner([{ nom: l.nom, indice: l.indice, region: l.region }], "recit"));
+    }
+    if (faits.length) console.log(`[MIA_LIEUX] ${faits.length} lieu(x) noté(s) au registre :`, faits);
+    return faits;
+}
+
+window.VOYAGE_RP = { construire, proposer, estimerJours, pointDansRegion, pointVers, vecteurDirection, votantsConnectes, choisirRegionDuCamp,
+    avantLeMJ, apresLeMJ, promptIntention, promptLieuxCites, rendreFenetre, nomRegion, regles: EX };

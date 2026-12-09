@@ -19,7 +19,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, onSnapshot, runTransaction, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=32";
+import * as CP from "./camp_pur.js?v=33";
 
 const PARTIES = "Systeme_Parties";
 export const ATTENTE_IA_MS = 6000;
@@ -83,6 +83,11 @@ async function ecrire(m) {
     return addDoc(colMessages(), { Conseil: m.conseil || c.Id || "", Type: m.type, Auteur_ID: m.id || "", Auteur_Nom: m.nom || "", Texte: String(m.texte || ""), Timestamp: Date.now() + (m.decalage || 0),
                                    ...(m.relance ? { Relance: true } : {}) });
 }
+// (v563) « à environ N jours de marche » d'un lieu repéré par l'éclaireur (voyage_rp.js, estimerJours).
+function distanceDuRepere(lieu) {
+    const j = lieu && lieu.Lieu_Id && window.VOYAGE_RP && typeof window.VOYAGE_RP.estimerJours === "function" ? window.VOYAGE_RP.estimerJours({ cibleId: lieu.Lieu_Id }) : 0;
+    return j ? `, à environ ${j} jour${j > 1 ? "s" : ""} de marche du camp` : "";
+}
 // Crée le conseil (une fois, par une transaction) avec ses sujets déjà connus : le manque de vivres (extraordinaire),
 // le lieu repéré par l'éclaireur, les sujets laissés par le retour au camp (un voyageur…). Rend le conseil, et
 // `nouveau` si c'est ce poste qui l'a créé.
@@ -100,7 +105,10 @@ export async function creerConseil(o = {}) {
         const ajouter = (sujet) => { if (!CP.peutProposer(c, { ...sujet.par, force: true })) c.Sujets.push(CP.nouveauSujet(c, { ...sujet, le: Date.now() })); };
         if (extra) ajouter({ titre: "Le camp dans la gêne", resume: `${(d.Camp.Conseil_Extraordinaire || {}).Raison || "Le camp est dans la gêne."} Que faire ?`, type: "vivres", par: { id: idT || "THEMES", nom: "Thémès", type: "pnj" } });
         const lieu = (d.Camp.Lieux_Reperes || [])[0];
-        if (lieu) ajouter({ titre: "Aller voir le lieu repéré", resume: `${nomMembre(lieu.Par)} a repéré un lieu intéressant près du camp.`, type: "lieu", par: { id: lieu.Par, nom: nomMembre(lieu.Par), type: "pnj" }, lieu });
+        // (v563) Le lieu repéré a un nom (decouvertes.js, resoudreReperes) : l'éclaireur le dit.
+        if (lieu) ajouter({ titre: lieu.Nom ? `Aller voir ${lieu.Nom}`.slice(0, 80) : "Aller voir le lieu repéré", resume: lieu.Nom
+            ? `${nomMembre(lieu.Par)} a repéré ${lieu.Nom}${lieu.Type ? ` (${String(lieu.Type).toLowerCase()})` : ""}${distanceDuRepere(lieu)}.`
+            : `${nomMembre(lieu.Par)} a repéré un lieu intéressant près du camp.`, type: "lieu", par: { id: lieu.Par, nom: nomMembre(lieu.Par), type: "pnj" }, lieu });
         (d.Camp.Sujets_Conseil || []).forEach(x => ajouter({ titre: x.Type === "voyageur" ? "Accueillir le voyageur" : "Une affaire du camp", resume: x.Texte || "", type: "autre", par: { id: idT || "THEMES", nom: "Thémès", type: "pnj" } }));
         tx.update(refPartie(), { Conseil: c });
         return { conseil: c, nouveau: true, lieu };
@@ -111,7 +119,8 @@ export async function creerConseil(o = {}) {
             ? "Asseyez-vous, tous. Le camp n'a plus de vivres : ce soir, nous ne nous lèverons pas sans avoir décidé comment nourrir le clan."
             : "Le feu est allumé, le clan est réuni. Que chacun dise ce qu'il a sur le cœur : qui veut parler le premier ?" });
         if (res.lieu) await ecrire({ conseil: c.Id, type: "pnj", id: res.lieu.Par, nom: nomMembre(res.lieu.Par), decalage: 1,
-            texte: "Avant tout : en éclaireur, j'ai repéré un endroit pas loin du camp. Ça mérite qu'on aille y voir." });
+            texte: res.lieu.Nom ? `Avant tout : en éclaireur, j'ai repéré ${res.lieu.Nom}${distanceDuRepere(res.lieu)}. Ça mérite qu'on aille y voir.`
+                                : "Avant tout : en éclaireur, j'ai repéré un endroit pas loin du camp. Ça mérite qu'on aille y voir." });
     }
     return res;
 }

@@ -339,32 +339,23 @@ await G((e) => { window.__docs["Monde_Lieux/L_ERALDUR"] = e;
 }, ERALDUR);
 const ou = () => G(() => { const g = window.GRIMOIRE, ici = window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), P = window.__docs["Systeme_Parties/P1"];
   return { ici, surVillage: typeof g.pagesVillage === "function", surRecit: ici >= g.premiereDeLaSuite(), tours: window.__tours, village: window.__village, voyage: (P.Voyage_Groupe || {}).Etat || null, lieu: P.Lieu_Actuel || "", fin: !!P.Voyage_Termine }; });
-const toucherEraldur = async () => { const c = await G(() => { const e = [...document.querySelectorAll('.village-region[data-id="L_ERALDUR"]')].find(x => x.getBoundingClientRect().width > 0); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  if (!c) return false; await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(400); return true; };
-const surLaRegion = async () => { await G(() => window.GRIMOIRE_REGIONS.ouvrir(5));
-  await attendreQue(() => G(() => window.GRIMOIRE_REGIONS.montee() === 5 && window.carteRegionaleOuverte() === 5), 15000); await pose(); await p.waitForTimeout(1000); };
-
-titre("1. LE CHOIX D'ERALDUR EN MODE VOYAGE : UNE DESTINATION, PAS LA PAGE DU VILLAGE");
+// (v563) Le cahier « Exploration RP » : plus de carte régionale où toucher une destination ; le voyage se propose
+// depuis le récit ou la page des lieux (voyage_rp.js, corrections_v563). Le départ vers Eraldur passe par là ; le
+// toucher d'Eraldur en route (l'ancienne section 2) n'a plus d'objet.
+titre("1. (v563) PARTIR POUR ERALDUR : LE VOYAGE PROPOSÉ (PAS LA PAGE DU VILLAGE)");
 await section(async () => {
-  await surLaRegion();
-  await G(() => window.basculerModeVoyage(true)); await p.waitForTimeout(500);
-  verifier("Eraldur est sur la carte", await toucherEraldur());
-  const prop = await G(() => { const c = window.choixVoyageGroupe(); return c && c.proposition ? c.proposition.arrivee : null; });
-  verifier("le toucher le propose comme destination (son lieu, son nom)", prop && prop.Lieu === "L_ERALDUR" && prop.Nom === "Eraldur", JSON.stringify(prop));
+  const r = await G(async () => {
+    window.CAMP = window.CAMP || {}; window.CAMP.joueursConnectes = async () => new Set([localStorage.getItem("ID_JOUEUR_COURANT")]);
+    const res = await window.VOYAGE_RP.proposer({ mode: "aller", cibleId: "L_ERALDUR", source: "lieux", silencieux: true });
+    return { refus: res && res.refus, demarre: !!(res && (res.demarre || res.vote)) };
+  });
+  await p.waitForTimeout(600);
+  const prop = await G(() => { const v = window.__docs["Systeme_Parties/P1"].Voyage_Groupe; return v && v.Arrivee ? { Lieu: v.Arrivee.Lieu, Nom: v.Arrivee.Nom } : null; });
+  verifier("le voyage vers Eraldur (son lieu, son nom)", r.demarre && prop && prop.Lieu === "L_ERALDUR" && prop.Nom === "Eraldur", JSON.stringify({ r, prop }));
   const e = await ou();
-  verifier("…et le livre reste sur la carte (pas de page du village)", e.village === 0 && !e.surVillage, JSON.stringify(e));
-  await G(() => document.querySelector('#bandeau-voyage [data-action="valider"]').click()); await p.waitForTimeout(600);
-  // (le vote forcé : un geste du DEV ; on ne garde pas le DEV, où un toucher choisit le village)
-  await G(async () => { localStorage.setItem("ivalis_DEV_MODE", "on"); await window.forcerVoyageGroupe(); localStorage.setItem("ivalis_DEV_MODE", "off"); }); await p.waitForTimeout(600);
-  verifier("validé, tous d'accord : le groupe part", (await ou()).voyage === "marche", JSON.stringify(await ou()));
-});
-
-titre("2. EN ROUTE : UN TOUCHER SUR ERALDUR N'EMMÈNE PAS LE LIVRE AILLEURS");
-await section(async () => {
-  await surLaRegion();
-  await toucherEraldur(); await p.waitForTimeout(800);
-  const e = await ou();
-  verifier("(v441) en route, Eraldur touché : pas la page du village", e.village === 0 && !e.surVillage && e.voyage, JSON.stringify(e));
+  verifier("…et le livre ne va pas sur une page du village", e.village === 0 && !e.surVillage, JSON.stringify(e));
+  if ((await ou()).voyage === "vote") { await G(async () => { localStorage.setItem("ivalis_DEV_MODE", "on"); await window.forcerVoyageGroupe(); localStorage.setItem("ivalis_DEV_MODE", "off"); }); await p.waitForTimeout(600); }
+  verifier("le seul joueur connecté d'accord : le groupe part", (await ou()).voyage === "marche", JSON.stringify(await ou()));
 });
 
 titre("3. L'ARRIVÉE À ERALDUR : LE NARRATEUR PART, CHACUN PASSE SUR LE RÉCIT");
@@ -390,10 +381,10 @@ await section(async () => {
 
 titre("4. (v477) UNE FOIS À ERALDUR : PLUS DE PAGE DU VILLAGE (LE CLAN NOMADE)");
 await section(async () => {
-  await surLaRegion();
-  await toucherEraldur(); await p.waitForTimeout(1500); await pose();
+  // (v563) Plus de carte régionale : la région ouvre la page des lieux (corrections_v563).
+  await G(() => window.GRIMOIRE_REGIONS.ouvrir(5)); await p.waitForTimeout(1500); await pose();
   const e = await ou();
-  verifier("le groupe y est : un toucher sur le village n'ouvre plus de page du village (elle n'existe plus)", e.village === 0 && !e.surVillage, JSON.stringify(e));
+  verifier("le groupe y est : la région ouvre la page des lieux, plus de page du village (elle n'existe plus)", e.village === 0 && !e.surVillage && await G(() => window.GRIMOIRE_LIEUX.vue().region === 5), JSON.stringify(e));
 });
 
 verifier("aucune erreur dans la page", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));

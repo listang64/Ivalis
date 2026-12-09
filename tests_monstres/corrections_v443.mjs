@@ -407,15 +407,11 @@ await section(async () => {
   verifier("…par le modèle du Narrateur, avec la mission, son lieu, son commanditaire", new RegExp(modele.replace(/\./g, "\\.")).test(ap.url || "") && /Mission 1/.test(ap.sys) && /Kesh/.test(ap.sys) && /Commanditaire 1/.test(ap.sys), (ap.url || "").slice(60, 140));
   verifier("…ses parties : ce que savent les joueurs, la vérité cachée, étapes, personnages, indices, rencontres, ce qu'il ne faut pas révéler, les issues",
            /connu_des_joueurs/.test(ap.sys) && /verite_cachee/.test(ap.sys) && /a_ne_pas_reveler/.test(ap.sys) && /issues/.test(ap.sys) && /rencontres/.test(ap.sys));
-  await G(() => window.GRIMOIRE_REGIONS.ouvrir(5));
-  await attendreQue(() => G(() => window.GRIMOIRE_REGIONS.montee() === 5 && window.carteRegionaleOuverte() === 5), 15000); await pose(); await p.waitForTimeout(800);
-  const mq = await G(() => { const el = [...document.querySelectorAll(".marque-mission-carte")].find(e => e.getBoundingClientRect().width > 0); const k = [...document.querySelectorAll('.village-region[data-id="L_KESH"]')].find(e => e.getBoundingClientRect().width > 0);
-    if (!el || !k) return null; const a = el.getBoundingClientRect(), b = k.getBoundingClientRect(); return { dx: Math.abs((a.left + a.width / 2) - (b.left + b.width / 2)), dy: Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)), w: a.width, svg: !!el.querySelector("svg text") }; });
-  verifier("sur la carte de la région 5 : un « ? » doré posé sur Kesh, le lieu de la mission", mq && mq.dx < 2 && mq.dy < 2 && mq.w > 5 && mq.svg, JSON.stringify(mq));
-  // (v450) « Dans le même style que le point d'exclamation des POI, et ne le fais pas bouger. »
-  const st = await G(() => { const el = [...document.querySelectorAll(".marque-mission-carte")].find(e => e.getBoundingClientRect().width > 0), t = el && el.querySelector("text");
-    return el && { anim: getComputedStyle(el).animationName, rond: !!el.querySelector("circle"), degrade: !!el.querySelector("linearGradient stop[stop-color='#f7d35a']"), police: t && getComputedStyle(t).fontFamily, signe: t && t.textContent }; });
-  verifier("(v450) …le style du « ! » des POI (le signe seul, Cinzel, l'or en dégradé), et il ne bouge pas", st && st.anim === "none" && !st.rond && st.degrade && /Cinzel/.test(st.police) && st.signe === "?", JSON.stringify(st));
+  // (v563) Plus de carte régionale (Nico : « les maps régionales disparaissent ») : le « ? » doré n'a plus de carte où se
+  // poser ; le lieu de la mission entre au registre des lieux connus, localisé, et la page « Lieux » y mène
+  // (decouvertes.js, veiller ; corrections_v563).
+  const loc = await attendreQue(() => G(() => { const e = window.DECOUVERTES && window.DECOUVERTES.entree("L_KESH"); return !!e && e.Etat === "localise" && (e.Indices || []).some(i => /mission/.test(i.Texte)); }), 10000);
+  verifier("(v563) le lieu de la mission (Kesh) entre au registre des lieux connus, localisé", loc, JSON.stringify(await G(() => window.DECOUVERTES && window.DECOUVERTES.entree("L_KESH"))).slice(0, 200));
   await cap("v443-carte");
 });
 

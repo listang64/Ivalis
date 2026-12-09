@@ -72,7 +72,12 @@ ${lore}
 LE TERRAIN à cet endroit (lu sur la carte) : ${t}.
 ${lieuxProches && lieuxProches.length ? `Lieux connus non loin : ${lieuxProches.join(" ; ")}.\n` : ""}Les lieux qui existent déjà sur cette carte : ${JSON.stringify(nomsExistants)}.
 
-${impose ? `CE LIEU EST CELUI D'UNE MISSION (v443) — il existe pour elle :
+${impose && impose.rumeur ? `CE LIEU EST CELUI DONT LE GROUPE A ENTENDU PARLER (v563) — il le cherchait et le trouve enfin :
+- Son nom, à garder exactement : « ${impose.nom} ». Son type : ${impose.type || "à ta guise"}.
+- Ce qu'on en disait : ${impose.description || "(rien de plus)"}
+Brode le lieu pour qu'il ressemble à ce qu'on en disait (les rumeurs peuvent exagérer) ; la graine ci-dessous n'est qu'une inspiration.
+
+` : impose ? `CE LIEU EST CELUI D'UNE MISSION (v443) — il existe pour elle :
 - Son nom, à garder exactement : « ${impose.nom} ». Son type : ${impose.type || "à ta guise"}.
 - Ce qu'on en sait : ${impose.description || "(rien de plus)"}
 - La mission : ${impose.mission || ""}
@@ -160,8 +165,10 @@ window.creerLieuPoi = async function(options) {
         Accroche_MJ: lieu.accroche, Visuel_Village: lieu.visuel, Prompt_Image: lieu.prompt,
         Reputations: {}, Stigmates: lieu.stigmates, URL_Cloudinary: "", URL_Calque_Region: "",
         Carte_Regionale: region, Position_Region: { x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5, taille: TAILLE_POI },
-        Origine: o.impose ? "Mission" : "POI", ...(o.impose && o.impose.missionId ? { Mission_Guilde: o.impose.missionId } : {}),
-        Decouvert_Par: window.ID_PARTIE_COURANTE || "", Cree_Le: Date.now(), Calque_Plein: true
+        Origine: o.origine || (o.impose && !o.impose.rumeur ? "Mission" : "POI"), ...(o.impose && o.impose.missionId ? { Mission_Guilde: o.impose.missionId } : {}),
+        // (v563) Le cahier « Exploration RP » : un lieu né d'une partie le dit (ID_Partie) ; le registre des lieux connus
+        // de cette partie le suit (decouvertes.js).
+        Decouvert_Par: window.ID_PARTIE_COURANTE || "", ID_Partie: window.ID_PARTIE_COURANTE || "", Cree_Le: Date.now(), Calque_Plein: true
     };
     await setDoc(doc(db, "Monde_Lieux", id), fiche);
     const batiments = [];
@@ -174,7 +181,9 @@ window.creerLieuPoi = async function(options) {
     // Tout de suite sur la carte (le calque viendra).
     if (window.VILLAGES_REGIONAUX && typeof window.appliquerLieuLocal === "function") window.appliquerLieuLocal(id, fiche);
     console.log(`[MIA_POI] 🏛️ « ${lieu.nom} » (${lieu.type}) est né : ${batiments.length} bâtiment(s).`);
-    // 5. Les images, en fond.
+    // 5. Les images, en fond. (v563) `o.sansImages` (un lieu repéré par l'éclaireur) : elles attendent la première
+    // visite du groupe (decouvertes.js, illustrerSiBesoin).
+    if (o.sansImages) return { id, nom: lieu.nom, type: lieu.type, fiche, graine, batiments, images: Promise.resolve({}) };
     const images = (async () => {
         const maj = {};
         try {

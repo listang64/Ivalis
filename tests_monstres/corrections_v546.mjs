@@ -91,7 +91,8 @@ await p.waitForTimeout(1300);
 await p.evaluate(() => window.ouvrirGrimoire());
 await p.waitForTimeout(1500);
 
-const ONGLETS = "Sommaire|Carte|Récit|Camp|Tâches|Personnages|Glossaire";
+// (v563) Nico : « tu vas rajouter dans le bandeau menu haut un bouton Lieux » (corrections_v563).
+const ONGLETS = "Sommaire|Carte|Lieux|Récit|Camp|Tâches|Personnages|Glossaire";
 const etat = () => p.evaluate(() => {
   const menu = document.getElementById("menu-livre"), r = menu && menu.getBoundingClientRect();
   const onglets = menu ? [...menu.querySelectorAll(".onglet-livre")] : [];
@@ -112,7 +113,7 @@ await section(async () => {
   verifier("le bandeau est là, collé en haut, sur toute la largeur", r.menu && Math.abs(r.haut) < 1 && Math.abs(r.gauche) < 1 && Math.abs(r.droite - r.vw) < 1, JSON.stringify(r).slice(0, 160));
   verifier("les onglets, dans l'ordre : " + ONGLETS, r.noms === ONGLETS, r.noms);
   verifier("chacun ouvre sa double page (sommaire, carte, récit, camp, mission, membres ; le glossaire rien)",
-    r.actions === "marque-menu|marque-page|marque-recit|camp-livre|marque-mission|marque-heros|glossaire", r.actions);
+    r.actions === "marque-menu|marque-page|marque-lieux|marque-recit|camp-livre|marque-mission|marque-heros|glossaire", r.actions);
   const hp = await p.evaluate(() => { const b = document.getElementById("menu-livre-son"), n = b && b.nextElementSibling; return b && { action: b.dataset.action, svg: !!b.querySelector("svg"), dernier: !!n && n.classList.contains("menu-livre-coin") && n === b.parentNode.lastElementChild }; });
   verifier("à droite, le haut-parleur (pas de roue crantée, pas d'enveloppe)", hp && hp.action === "son-livre" && hp.svg && hp.dernier, JSON.stringify(hp));
   const deco = await p.evaluate(() => { const m = document.getElementById("menu-livre"), c = [...m.querySelectorAll(".menu-livre-coin")];
@@ -133,7 +134,7 @@ await section(async () => {
     marche: !!document.getElementById("grimoire-marque-marche"), bandeauSon: !!document.getElementById("bandeau-son") }));
   verifier("aucun des cinq marque-pages en tissu", r.tissus.length === 0, r.tissus.join(","));
   verifier("ni le bouton doré du camp ni le bouton rond du son", !r.camp && !r.son);
-  verifier("le marque-page de parchemin de la marche reste (le voyage)", r.marche);
+  verifier("(v563) plus de marque-page de parchemin de la marche (le voyage se décide dans le récit)", !r.marche);
   verifier("le bandeau du son et du vocal existe toujours", r.bandeauSon);
 });
 
@@ -175,7 +176,7 @@ await section(async () => {
   await p.evaluate(() => document.querySelector("#grimoire-valider-partie").click());
   await p.waitForTimeout(3500);
   const r = await etat();
-  verifier("allumés : tous sauf le camp (pas de camp dans cette partie)", r.allumes === "sommaire|carte|recit|taches|personnages|glossaire", r.allumes);
+  verifier("allumés : tous sauf le camp (pas de camp dans cette partie)", r.allumes === "sommaire|carte|lieux|recit|taches|personnages|glossaire", r.allumes);
   const camp = await p.evaluate(() => { window.CAMP = Object.assign(window.CAMP || {}, { lire: () => ({ nom: "Le camp" }) }); return true; });
   await p.waitForTimeout(1700);   // (majBoutonCamp passe toutes les 1,5 s)
   const c = await etat();

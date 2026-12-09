@@ -86,7 +86,10 @@ function lireVillage(id, d) {
              x: Number(pos.x), y: Number(pos.y), taille: Number(pos.taille), calque: d.URL_Calque_Region || "",
              // Un calque d'avant v281 : son dessin au milieu d'un carré deux fois plus grand.
              plein: !!d.Calque_Plein,
-             type: d.Type_Lieu || "Village", image: d.URL_Cloudinary || "" };
+             type: d.Type_Lieu || "Village", image: d.URL_Cloudinary || "",
+             // (v563) D'où vient le lieu : un lieu du monde d'origine (connu de tous), ou né d'une partie (un POI, une mission,
+             // l'éclaireur) — le registre des lieux connus (decouvertes.js) et le voyage RP (voyage_rp.js) le distinguent.
+             origine: d.Origine || "", partie: d.ID_Partie || d.Decouvert_Par || "" };
 }
 // Ce que l'écoute (ou un banc) reçoit : [{ id, data }].
 window.appliquerVillagesDeLaBase = function(liste) {

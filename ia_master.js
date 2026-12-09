@@ -2596,6 +2596,18 @@ window.declencherTourIA = async function(options) {
         // combat : son issue est déjà jouée.)
         if (!issueCombat && !(await arbitrerAvantLeMJ(messages))) return;
 
+        // (v563) LE VOYAGE DANS LE RÉCIT (voyage_rp.js) : les joueurs décident de partir ? Le vote du départ d'abord (le
+        // Narrateur se tait ; l'arrivée le réveillera), une question si la destination n'est pas claire, ou ce que le
+        // Narrateur doit savoir (un voyage impossible, un départ juste après la scène).
+        let contexteVoyageRP = "";
+        if (!issueCombat && window.VOYAGE_RP && typeof window.VOYAGE_RP.avantLeMJ === "function") {
+            try {
+                const voyageRP = await window.VOYAGE_RP.avantLeMJ({ messages, partie: dataPartieMJ });
+                if (voyageRP && voyageRP.attendre) { console.log("🧭 [Voyage RP] Un départ à voter (ou une question) : le MJ attend."); return; }
+                contexteVoyageRP = (voyageRP && voyageRP.contexte) || "";
+            } catch (e) { console.error("[Voyage RP] Avant le MJ (le tour continue) :", e); }
+        }
+
         // =========================================================================
         //  FILTRAGE ET BRIDAGE DES TOKENS (Seulement les 30 derniers messages)
         // =========================================================================
@@ -2759,6 +2771,9 @@ window.declencherTourIA = async function(options) {
 
         contexte += await lireAmesPresentes(pnjCibles);
         contexte += contexteCompagnie;
+        // (v563) Les lieux que le groupe connaît (decouvertes.js), et le voyage dont il parle.
+        if (window.DECOUVERTES && typeof window.DECOUVERTES.contexteMJ === "function") { const l = window.DECOUVERTES.contexteMJ(); if (l) contexte += `\n${l}\n`; }
+        contexte += contexteVoyageRP;
         // (v421) LES RENCONTRES RÉCENTES (rencontres_recit.js) : ne pas retomber toujours sur les mêmes.
         if (window.RENCONTRES && typeof window.RENCONTRES.contexteNarrateur === "function") contexte += window.RENCONTRES.contexteNarrateur(dataPartieMJ.Rencontres_Recentes);
         contexte += contexteFichesPreparees(fichesPreparees);
@@ -2944,6 +2959,11 @@ window.declencherTourIA = async function(options) {
                     // (v486) Le clan nomade : une tâche acceptée dans le RP devient la tâche en cours (tache_en_cours.js, MIA_TACHE).
                     if (window.TACHE_EN_COURS && typeof window.TACHE_EN_COURS.detecter === "function") {
                         Promise.resolve(window.TACHE_EN_COURS.detecter(reponseTexte, historiqueReduit)).catch(e => console.error("[MIA_TACHE] :", e));
+                    }
+                    // (v563) Le voyage mis de côté le temps de la scène, et les lieux cités par le Narrateur (voyage_rp.js, MIA_LIEUX,
+                    // qui les note au registre des lieux connus).
+                    if (window.VOYAGE_RP && typeof window.VOYAGE_RP.apresLeMJ === "function") {
+                        Promise.resolve(window.VOYAGE_RP.apresLeMJ({ texteMJ: reponseTexte })).catch(e => console.error("[MIA_LIEUX] :", e));
                     }
                     // (v538) Le chariot de l'expédition : une vente conclue dans la scène remplit la caisse du camp (expedition.js).
                     if (window.EXPEDITION && typeof window.EXPEDITION.detecterVente === "function") {
