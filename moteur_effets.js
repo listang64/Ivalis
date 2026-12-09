@@ -85,8 +85,14 @@ const estEffetDeSoutien = (e) => !!(e && e.isHeal);
 // LE CONTRE NE SE POSE QUE SUR SOI (Nico, v255) : il ne se vise pas — ni
 // seconde phase de soutien, ni cible à choisir ; il part sur le lanceur.
 const surSoiSeulement = (e) => !!(e && e.soiSeulement);
+// (v558) Nico : « technique dégâts + soin : le soin doit se faire automatiquement sur le lanceur et uniquement sur le
+// lanceur ». Sur une carte qui frappe, un soin (ni bouclier ni purification) ne se vise plus : ni seconde phase, ni la
+// cible de l'attaque, ni la zone ; il part sur le lanceur (ici à l'envoi, et dans le moteur : moteur_pur.js, ciblesSurSoi).
+const carteQuiFrappe = (state) => ((state && state.attaques) || []).some(a => a && !a.isHeal && !a.isShield);
+const soinAuLanceur = (state, e) => !!(e && e.isHeal && !e.isShield && !((Number(e.purifChance) || 0) > 0)) && carteQuiFrappe(state);
+window.soinAuLanceur = soinAuLanceur;
 const effetDeLaPhaseSoutien = (state, e) =>
-    estEffetDeSoutien(e) && !surSoiSeulement(e) && !(state.isZone && e.enZone);
+    estEffetDeSoutien(e) && !surSoiSeulement(e) && !soinAuLanceur(state, e) && !(state.isZone && e.enZone);
 // La phase ne porte QUE des effets sur soi (une carte de Contre seul) : seul le
 // lanceur se vise.
 window.phaseSurSoiSeulement = function(phase) {
@@ -97,7 +103,7 @@ window.phaseSurSoiSeulement = function(phase) {
 window.effetsDeLaPhase = function(state) {
     state = state || window.ETAT_CIBLAGE;
     if (!state) return { attaques: [], alterations: [] };
-    const attaques = state.attaques || [], alterations = state.alterations || [];
+    const attaques = (state.attaques || []).filter(a => !soinAuLanceur(state, a)), alterations = state.alterations || [];   // (v558)
     if (!state.soutienDiffere) return { attaques, alterations };
     const enSoutien = state.phaseCiblage === "soutien";
     const garder = (e) => effetDeLaPhaseSoutien(state, e) === enSoutien;
@@ -2513,7 +2519,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                                                  alterations: alterationsExtraites, isZone });
     const configSort = enDeuxTemps
         ? (attaquesExtraites.find(e => !e.isHeal) || alterationsExtraites.find(e => !e.isHeal))
-        : (attaquesExtraites[0] || alterationsExtraites[0]);
+        : (attaquesExtraites.find(e => !soinAuLanceur({ attaques: attaquesExtraites }, e)) || alterationsExtraites[0]);   // (v558) le soin au lanceur ne dicte pas la visée
 
     // La portée de la zone l'emporte sur celle de l'effet, quand elle est plus
     // longue. Pour une carte de zone, `rangeMax` ne sert QU'au placement — la
@@ -4092,7 +4098,7 @@ window.declencherResolution = async function() {
 
             await window.regimeDemande.carte(idLanceur, {
                 idCarte: state.idCarte,
-                attaques: state.attaques,
+                attaques: (state.attaques || []).map(a => soinAuLanceur(state, a) ? { ...a, cibles: [idLanceur] } : a),   // (v558) le soin, sur le lanceur
                 alterations,
                 // La carte dit son coût (voir carteConstruite). Les deux
                 // sources d'avant restent en secours, pour un état de ciblage

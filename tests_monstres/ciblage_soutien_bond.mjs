@@ -6,6 +6,8 @@
 //   1. « Quand on met un soin sur une compétence après une attaque, il soigne
 //      la cible de l'attaque. Ça devrait soigner soi-même ou un allié. Fais
 //      une sélection de cible pour le soin après celle de l'attaque. »
+//      (v558 : le soin d'une carte qui frappe revient au lanceur, et à lui
+//      seul ; seul un bouclier garde la seconde sélection.)
 //   2. « Une compétence avec bond puis une zone : la sélection de zone s'est
 //      faite sur mon emplacement d'avant le bond. »
 //
@@ -96,7 +98,10 @@ await p.evaluate((src) => {
 }, SRC);
 
 // =========================================================================
-console.log("1. ATTAQUE PUIS SOIN : DEUX CIBLES, DEUX TEMPS");
+console.log("1. ATTAQUE PUIS SOIN : LE SOIN REVIENT AU LANCEUR, D'UN SEUL GESTE");
+// (v558) Nico : « technique dégâts+soin : le soin doit se faire automatiquemet
+// sur le lanceur et uniquement sur le lanceur si dans l'attaque il y a une
+// source de soin et une de dégâts. » Fini la seconde phase pour le soin.
 {
   const r = await p.evaluate(async () => {
     window.__poser({ J1: { q: 0, r: 0 }, J2: { q: 0, r: 1 }, M1: { q: 1, r: 0 }, M2: { q: 6, r: 0 } });
@@ -104,49 +109,43 @@ console.log("1. ATTAQUE PUIS SOIN : DEUX CIBLES, DEUX TEMPS");
     await window.demarrerCiblage(id, { idLanceur: "J1" });
     const st = window.ETAT_CIBLAGE;
     const debut = { deuxTemps: st.soutienDiffere, phase: st.phaseCiblage };
-
     window.ajouterCibleCiblage("M1");
     const apresAttaque = { attaque: window.__cibles(st, "Attaque légère"), soin: window.__cibles(st, "Soin") };
-
-    await window.declencherResolutionAvecBondEventuel();
-    const phase2 = { phase: st.phaseCiblage, envoyees: window.__envoyees.length,
-                     soin: window.__cibles(st, "Soin"), attaque: window.__cibles(st, "Attaque légère"),
-                     message: (document.getElementById("msg-ciblage-soutien") || {}).innerText || "",
-                     boutons: !!document.getElementById("btn-resoudre-carte") };
-
-    window.ajouterCibleCiblage("M1");
-    const soinSurEnnemi = { soin: window.__cibles(st, "Soin"), messages: [...window.__messages] };
-
-    window.ajouterCibleCiblage("J2");
-    const soinSurAllie = window.__cibles(st, "Soin");
-
     await window.declencherResolutionAvecBondEventuel();
     const envoyee = window.__envoyees[0] || {};
-    return { debut, apresAttaque, phase2, soinSurEnnemi, soinSurAllie,
+    return { debut, apresAttaque,
              envoyee: { attaque: window.__cibles(envoyee, "Attaque légère"), soin: window.__cibles(envoyee, "Soin") },
              nbEnvois: window.__envoyees.length,
-             messageParti: !document.getElementById("msg-ciblage-soutien") };
+             messageAbsent: !document.getElementById("msg-ciblage-soutien") };
   });
-  verifier("la carte se vise en deux temps, l'attaque d'abord",
-           r.debut.deuxTemps === true && r.debut.phase === "offensive", JSON.stringify(r.debut));
+  verifier("la carte se vise d'un seul geste (pas de phase du soin)",
+           r.debut.deuxTemps === false && r.debut.phase === "offensive", JSON.stringify(r.debut));
   verifier("viser l'ennemi n'engage QUE l'attaque",
            JSON.stringify(r.apresAttaque.attaque) === '["M1"]' && (r.apresAttaque.soin || []).length === 0,
            JSON.stringify(r.apresAttaque));
-  verifier("valider l'attaque ouvre la phase du soin, sans rien envoyer",
-           r.phase2.phase === "soutien" && r.phase2.envoyees === 0, JSON.stringify(r.phase2).slice(0, 120));
-  verifier("le lanceur est présélectionné pour le soin", JSON.stringify(r.phase2.soin) === '["J1"]',
-           JSON.stringify(r.phase2.soin));
-  verifier("l'attaque garde sa cible pendant ce temps", JSON.stringify(r.phase2.attaque) === '["M1"]');
-  // (v367 : plus de barre RÉSOUDRE ; le ✔ de la cible choisie lance la carte.)
-  verifier("un message dit qu'on vise le soin (plus de barre RÉSOUDRE, v367)",
-           /soin/i.test(r.phase2.message) && !r.phase2.boutons, r.phase2.message);
-  verifier("le soin refuse l'ennemi", JSON.stringify(r.soinSurEnnemi.soin) === '["J1"]'
-           && r.soinSurEnnemi.messages.includes("Cible invalide"), JSON.stringify(r.soinSurEnnemi));
-  verifier("et accepte un allié", JSON.stringify(r.soinSurAllie) === '["J2"]', JSON.stringify(r.soinSurAllie));
-  verifier("UNE seule carte part, attaque sur M1, soin sur J2",
+  verifier("UNE seule carte part, attaque sur M1, soin sur le lanceur J1",
            r.nbEnvois === 1 && JSON.stringify(r.envoyee.attaque) === '["M1"]'
-           && JSON.stringify(r.envoyee.soin) === '["J2"]', JSON.stringify(r.envoyee));
-  verifier("le message du soin s'en va avec le ciblage", r.messageParti);
+           && JSON.stringify(r.envoyee.soin) === '["J1"]', JSON.stringify(r.envoyee));
+  verifier("aucun message de ciblage du soin", r.messageAbsent);
+
+  // Un bouclier n'est pas un soin : il garde sa seconde phase (lanceur ou allié).
+  const b = await p.evaluate(async () => {
+    window.__poser({ J1: { q: 0, r: 0 }, J2: { q: 0, r: 1 }, M1: { q: 1, r: 0 }, M2: { q: 6, r: 0 } });
+    window.EFFETS_BDD_CACHE.BOUC = { id: "BOUC", Nom: "Bouclier", Valeur: 5 };
+    const id = window.__carte([{ baseEffetId: "ATT", mods: {} }, { baseEffetId: "BOUC", mods: {} }]);
+    await window.demarrerCiblage(id, { idLanceur: "J1" });
+    const st = window.ETAT_CIBLAGE;
+    window.ajouterCibleCiblage("M1");
+    await window.declencherResolutionAvecBondEventuel();
+    const phase = st.phaseCiblage, envois = window.__envoyees.length;
+    window.ajouterCibleCiblage("J2");
+    await window.declencherResolutionAvecBondEventuel();
+    const e = window.__envoyees[0] || {};
+    return { deuxTemps: st.soutienDiffere, phase, envois, bouclier: window.__cibles(e, "Bouclier") };
+  });
+  verifier("un bouclier sur une carte qui frappe garde sa seconde phase",
+           b.deuxTemps === true && b.phase === "soutien" && b.envois === 0, JSON.stringify(b));
+  verifier("et peut protéger un allié", JSON.stringify(b.bouclier) === '["J2"]', JSON.stringify(b.bouclier));
 }
 
 // =========================================================================
@@ -178,7 +177,7 @@ console.log("\n2. UNE CARTE QUI NE FAIT QUE FRAPPER, OU QUE SOIGNER : RIEN NE CH
 }
 
 // =========================================================================
-console.log("\n3. UNE ZONE QUI FRAPPE ET SOIGNE : LES ENNEMIS PRENNENT, LES ALLIÉS SONT SOIGNÉS");
+console.log("\n3. UNE ZONE QUI FRAPPE ET SOIGNE : LA ZONE PREND, LE LANCEUR SEUL EST SOIGNÉ (v558)");
 {
   const r = await p.evaluate(async () => {
     window.__poser({ J1: { q: 0, r: 0 }, J2: { q: 0, r: 1 }, M1: { q: 1, r: 0 }, M2: { q: 6, r: 0 } });
@@ -195,13 +194,13 @@ console.log("\n3. UNE ZONE QUI FRAPPE ET SOIGNE : LES ENNEMIS PRENNENT, LES ALLI
   });
   verifier("le soin posé DANS la zone ne demande pas de second ciblage", r.deuxTemps === false && r.envois === 1,
            JSON.stringify(r));
-  verifier("le soin ne touche que les alliés de la zone", JSON.stringify(r.soin) === '["J2"]', JSON.stringify(r.soin));
+  verifier("le soin ne va qu'au lanceur (v558)", JSON.stringify(r.soin) === '["J1"]', JSON.stringify(r.soin));
   verifier("l'attaque touche la zone (lanceur exclu)",
            JSON.stringify([...(r.attaque || [])].sort()) === '["J2","M1"]', JSON.stringify(r.attaque));
 }
 
 // =========================================================================
-console.log("\n4. UNE ZONE D'ATTAQUE, PUIS UN SOIN À PART");
+console.log("\n4. UNE ZONE D'ATTAQUE, PUIS UN SOIN À PART : LE SOIN VA AU LANCEUR (v558)");
 {
   const r = await p.evaluate(async () => {
     window.__poser({ J1: { q: 0, r: 0 }, J2: { q: 0, r: 1 }, M1: { q: 1, r: 0 }, M2: { q: 6, r: 0 } });
@@ -209,27 +208,19 @@ console.log("\n4. UNE ZONE D'ATTAQUE, PUIS UN SOIN À PART");
                                { baseEffetId: "SOIN", mods: {} }]);
     await window.demarrerCiblage(id, { idLanceur: "J1" });
     const st = window.ETAT_CIBLAGE;
+    const deuxTemps = st.soutienDiffere;
     window.validerZoneAoE();
     await new Promise(r => setTimeout(r, 50));
-    const milieu = { phase: st.phaseCiblage, envois: window.__envoyees.length,
-                     zoneEffacee: !document.getElementById("svg-zone-ciblage"),
-                     soin: window.__cibles(st, "Soin") };
-    // En phase de soin, un clic sur le plateau ne repose plus la zone.
-    window.__caseCliquee = { q: 5, r: 5 };
-    const ev = new MouseEvent("click", { bubbles: true, clientX: 1, clientY: 1 });
-    window.VTT_CIBLAGE_CLICK(Object.assign(ev, {}));
-    window.ajouterCibleCiblage("J2");
-    await window.declencherResolutionAvecBondEventuel();
     const e = window.__envoyees[0] || {};
-    return { milieu, envois: window.__envoyees.length,
+    return { deuxTemps, envois: window.__envoyees.length,
+             zoneEffacee: !document.getElementById("svg-zone-ciblage"),
              attaque: window.__cibles(e, "Attaque légère"), soin: window.__cibles(e, "Soin") };
   });
-  verifier("valider la zone ouvre la phase du soin", r.milieu.phase === "soutien" && r.milieu.envois === 0,
-           JSON.stringify(r.milieu));
-  verifier("le dessin de la zone s'en va", r.milieu.zoneEffacee);
-  verifier("le soin part sur l'allié choisi, l'attaque sur la zone",
-           r.envois === 1 && JSON.stringify(r.soin) === '["J2"]' && JSON.stringify(r.attaque) === '["M1"]',
+  verifier("valider la zone envoie la carte, sans phase du soin", r.deuxTemps === false && r.envois === 1,
            JSON.stringify(r));
+  verifier("le dessin de la zone s'en va", r.zoneEffacee);
+  verifier("le soin part sur le lanceur, l'attaque sur la zone",
+           JSON.stringify(r.soin) === '["J1"]' && JSON.stringify(r.attaque) === '["M1"]', JSON.stringify(r));
 }
 
 // =========================================================================

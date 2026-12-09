@@ -617,10 +617,23 @@ export function dissiperConfusion(etat, idLanceur) {
 // il part sur le lanceur. Appliqué avant les dés ET avant la résolution, pour
 // que les deux lisent les mêmes cibles. Pur.
 export const estSurSoiSeulement = (alt) => !!alt && (!!alt.soiSeulement || alt.nom === "Contre");
+// (v558) Nico : « technique dégâts + soin : le soin doit se faire automatiquement sur le lanceur et uniquement sur le
+// lanceur si dans l'attaque il y a une source de soin et une de dégâts ». Un soin (ni bouclier ni purification) posé
+// sur une carte qui frappe part sur le lanceur, quelle que soit la cible reçue (celle de l'attaque, un allié, la zone).
+export const estSoinPur = (a) => !!a && !!a.isHeal && !a.isShield && !(nombre(a.purifChance) > 0);
+export function frappeEtSoigne(action) {
+    const attaques = (action && action.attaques) || [];
+    return attaques.some(a => a && !a.isHeal && !a.isShield) && attaques.some(estSoinPur);
+}
 export function ciblesSurSoi(action, idLanceur) {
-    const alterations = (action && action.alterations) || [];
-    if (!idLanceur || !alterations.some(estSurSoiSeulement)) return action;
-    return { ...action, alterations: alterations.map(alt => estSurSoiSeulement(alt) ? { ...alt, cibles: [idLanceur] } : alt) };
+    if (!idLanceur || !action) return action;
+    const alterations = action.alterations || [];
+    let resultat = action;
+    if (alterations.some(estSurSoiSeulement))
+        resultat = { ...resultat, alterations: alterations.map(alt => estSurSoiSeulement(alt) ? { ...alt, cibles: [idLanceur] } : alt) };
+    if (frappeEtSoigne(resultat))
+        resultat = { ...resultat, attaques: resultat.attaques.map(a => estSoinPur(a) ? { ...a, cibles: [idLanceur] } : a) };
+    return resultat;
 }
 
 export function tirerDesCarte(etat, plan, idLanceur, critique, des) {

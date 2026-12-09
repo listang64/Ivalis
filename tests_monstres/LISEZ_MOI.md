@@ -13154,6 +13154,17 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v558 — Une technique qui frappe et soigne : le soin revient au lanceur, et à lui seul
+
+Nico : « technique dégâts+soin : le soin doit se faire automatiquement sur le lanceur et uniquement sur le lanceur si dans l'attaque il y a une source de soin et une de dégâts ».
+
+- `moteur_pur.js` (`ciblesSurSoi`, appliqué avant les dés et avant la résolution, pour les héros, les créatures et les alliés) : sur une carte qui a une attaque (ni soin ni bouclier) ET un soin (ni bouclier ni purification), le soin part sur le lanceur, quelle que soit la cible reçue (l'ennemi visé, un allié, toute la zone). Nouveaux : `estSoinPur`, `frappeEtSoigne`.
+- `moteur_effets.js` (le ciblage du joueur) : ce soin n'a plus de seconde phase ni de cible à choisir (`soinAuLanceur`) ; la carte part d'un seul geste, le soin sur le lanceur.
+- Ce qui ne change pas : un soin seul se vise librement ; un bouclier ou une purification sur une carte qui frappe garde sa seconde phase (lanceur ou allié) ; le Contre reste sur soi (v255).
+- Banc adapté : `ciblage_soutien_bond.mjs` (sections 1, 3 et 4 : plus de phase du soin, le soin sur J1 ; un bouclier garde la sienne).
+
+`node tests_monstres/corrections_v558.mjs` : 2 sections, toutes OK (sur le moteur pur ; le ciblage joueur est joué dans `ciblage_soutien_bond.mjs`).
+
 ## v557 — Le camp : le bandeau monte avec le livre, boutons plus bas, halo des avatars ; plus de ressources naturelles ; les membres du clan en encarts
 
 Nico : « quand on va sur le camp, fais que le bandeau du haut monte en glissant vers le haut pour disparaître en même temps que le livre glisse » ; « sous les avatars des personnages dans le camp, mets un léger effet halo blanc sur leurs contours (fonction pixel visible) » ; « descends un peu les boutons du camp » ; « dans gestion du camp, enlève les ressources naturelles alentour, vire cette mécanique » ; « dans la page membres du camp, mets les titres de tâches en plus gros, gras et vert foncé » ; « dans les pages les membres du clan, plutôt que les bulles de personnages, mets dans toute la hauteur de chaque encart l'avatar sans fond, avec un léger dégradé d'opacité sur le bas de leurs images ».
