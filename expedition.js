@@ -119,7 +119,7 @@ export function placePourUnPnj(e = expedition()) {
     return pnjEnPlace < places - connectes;
 }
 export async function relirePlacePnj() { await relireSeul(); return placePourUnPnj(); }
-setInterval(() => { if (!document.hidden && idPartie()) relireSeul(); }, 10000);
+setInterval(() => { if (!document.hidden && idPartie()) { relireSeul(); libererLesAbsents().catch(() => {}); } }, 10000);   // (v560) un joueur parti, sa place se libère sans attendre une écriture
 // Les PNJ du camp qu'un joueur seul peut mettre à une place (libres, vivants, pas déjà partis).
 export function pnjsPourUnePlace() {
     const e = expedition() || {}, c = camp();
@@ -159,6 +159,30 @@ export async function placerSonHeros() {
     if (i < 0 || Date.now() - autoTente < 5000) return "";
     autoTente = Date.now();
     return prendrePlace(i, principal);
+}
+// (v560) Nico : « dans expédition, elle n'a pas quitté le camp, j'ai les trois personnages des joueurs dans leurs slots
+// pourtant je suis le seul connecté. N'étant pas partie, l'expédition n'est pas montée, les personnages ne devraient pas
+// rester dans leurs slots. Par contre une fois quitté le camp avec les joueurs, même s'ils sont déco leurs personnages
+// restent et on ne peut plus modifier la page d'expédition. » Avant le départ, la place d'un joueur qui n'est plus
+// connecté (son héros, ou un PNJ qu'il y avait mis) se libère ; partie, l'expédition ne change plus (En_Cours).
+// Rend les places sans les absents, ou null quand il n'y a rien à libérer.
+export function placesSansAbsents(exp, connectes) {
+    if (!exp || !exp.Montee || exp.En_Cours || !connectes) return null;
+    let change = false;
+    const pl = (exp.Emplacements || []).map(x => { if (x && x.Joueur && !connectes.has(x.Joueur)) { change = true; return null; } return x || null; });
+    return change ? pl : null;
+}
+let absentsTente = 0;
+export async function libererLesAbsents() {
+    const e = expedition();
+    if (!e || !e.Montee || e.En_Cours || !window.CAMP || typeof window.CAMP.joueursConnectes !== "function" || Date.now() - absentsTente < 10000) return "";
+    const connectesIci = await window.CAMP.joueursConnectes();
+    if (!placesSansAbsents(e, connectesIci)) return "";
+    absentsTente = Date.now();
+    return modifier((d) => {
+        const pl = placesSansAbsents(d.Expedition, connectesIci);
+        return pl ? { maj: { "Expedition.Emplacements": pl } } : { refus: "Personne à libérer." };
+    });
 }
 // Laisser une place : celle d'un PNJ qu'on y a mis (son héros principal part d'office).
 export const quitterPlace = (i) => modifier((d) => {
@@ -247,7 +271,7 @@ let occupe = false;
 export async function veiller() {
     const c = camp(), d = partie(), e = d.Expedition;
     if (occupe || !idPartie() || !c || !e) return null;
-    if (e.Montee && !e.En_Cours) placerSonHeros().catch(() => {});   // (v524) son héros principal à sa place
+    if (e.Montee && !e.En_Cours) { libererLesAbsents().catch(() => {}); placerSonHeros().catch(() => {}); }   // (v524) son héros principal à sa place ; (v560) les absents libèrent la leur
     // (v530) Le caractère des compagnons des places, lu d'avance pour le contexte du Narrateur (contexteExpeditionMJ).
     if (window.SOCIAL && typeof window.SOCIAL.caractereConnu === "function") (e.Emplacements || []).forEach(x => { if (x && x.Pnj) window.SOCIAL.caractereConnu(x.Perso); });
     const v = d.Voyage_Groupe, enRoute = !!(v && v.Etat && v.Etat !== "vote");
@@ -440,5 +464,5 @@ export async function choisirPourArene(perso, coche = true) {
     });
 }
 
-window.EXPEDITION = { charger, detecterVente, perdreDuChariot, estPnjDePlace, estSeul, relireSeul, placePourUnPnj, relirePlacePnj, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
+window.EXPEDITION = { placesSansAbsents, libererLesAbsents, charger, detecterVente, perdreDuChariot, estPnjDePlace, estSeul, relireSeul, placePourUnPnj, relirePlacePnj, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
                       choixArene, areneActive, choisirPourArene, regles: CP };

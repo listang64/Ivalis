@@ -149,6 +149,7 @@ await p.evaluate(() => {
   window.__docs["Systeme_Parties/P1"] = { Camp: camp, Heros_Principaux: { J1: "H1" }, Bourses_Joueurs: { J1: 340, J2: 5 },
     Expedition: { Numero: 3, Montee: true, En_Cours: false, Emplacements: [{ Perso: "H2", Joueur: "J2" }, null, null], Suiveurs: ["PNJ_LOIN"] } };
   window.PARTIE_DATA = window.__docs["Systeme_Parties/P1"];
+  window.__docs["Systeme_Parties/P1/Presence/J2"] = { Le: Date.now() + 3600000, Joueur: "J2" };   // (v560) H2 garde sa place : son joueur est connecté (un absent la libère)
   window.appliquerCampDeLaPartie(window.PARTIE_DATA);
   window.PERSOS_JOUEURS_PARTIE = [{ idPersonnage: "H1", idJoueur: "J1", prenom: "Thorin", statut: "Vivant", creeLe: 1, urlCloudinary: "https://img/h1.png" },
                                   { idPersonnage: "H2", idJoueur: "J2", prenom: "Lyra", statut: "Vivant", creeLe: 1, urlCloudinary: "https://img/h2.png" }];
