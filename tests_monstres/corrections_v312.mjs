@@ -258,11 +258,14 @@ await section(async () => {
   await p.evaluate(() => window.GRIMOIRE_RECIT.allerAuRecit());
   await attendreQue(() => p.evaluate(() => document.getElementById("recit-avatar").classList.contains("sortie")), 8000);
   await pose(); await p.waitForTimeout(900);
-  const a = await p.evaluate(() => { const pa = document.getElementById("recit-avatar"), u = pa.querySelector(".papier-usure"), c = pa.querySelector(".cadre-portrait"), n = pa.querySelector(".nom-portrait"), st = getComputedStyle(n);
-    return { basImage: c.offsetTop + c.offsetHeight, hPapier: u.offsetHeight, uneLigne: n.scrollWidth <= n.clientWidth + 1 && n.offsetHeight < parseFloat(st.fontSize) * 1.6, police: st.fontFamily, dore: /gradient/.test(st.backgroundImage) && /text/.test(st.webkitBackgroundClip || st.backgroundClip), texte: n.textContent }; });
-  verifier("l'image descend jusqu'au bas du papier (et un peu au-delà, sous la déchirure)", a.basImage >= a.hPapier, `${a.basImage} / ${a.hPapier}`);
-  verifier("le nom en titre doré, sur une seule ligne qui s'ajuste à la largeur", a.uneLigne && a.dore && /Shadows Into Light/.test(a.police) && a.texte === "Thorin Ironfoot le Grand des Montagnes", JSON.stringify(a));
-  const pa = await centre("#recit-avatar .papier-usure");
+  // (v555) le papier devient le ruban (corrections_v555.mjs) : l'image s'efface en bas dans un flou ; le prénom,
+  // doré, à la verticale, sa taille réglée sur la place qu'il a.
+  const a = await p.evaluate(() => { const pa = document.getElementById("recit-avatar"), c = pa.querySelector(".cadre-portrait"), n = pa.querySelector(".nom-portrait"), st = getComputedStyle(n), cs = getComputedStyle(c);
+    return { fondu: /gradient/.test(cs.maskImage || cs.webkitMaskImage || "") && !!c.querySelector("img.flou"), tient: n.scrollHeight <= n.clientHeight + 1, vertical: st.writingMode === "vertical-rl",
+             dore: /gradient/.test(st.backgroundImage) && /text/.test(st.webkitBackgroundClip || st.backgroundClip), texte: n.textContent }; });
+  verifier("(v555) l'image s'efface en bas, dans un flou", a.fondu, JSON.stringify(a));
+  verifier("(v555) le prénom doré, à la verticale, qui tient sur le ruban", a.tient && a.dore && a.vertical && a.texte === "Thorin", JSON.stringify(a));
+  const pa = await centre("#recit-avatar");
   await p.mouse.click(pa.x - pa.w * 0.25, pa.y);
   await p.waitForTimeout(400);
   const f = await p.evaluate(() => window.__fiches.slice());

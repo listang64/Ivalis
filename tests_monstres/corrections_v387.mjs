@@ -335,8 +335,9 @@ await section(async () => {
     return { trame: (cs.backgroundImage.match(/repeating-linear-gradient/g) || []).length, fond: cs.backgroundImage.match(/rgb\(\d+, \d+, \d+\)/g).slice(-1)[0], couture: av.borderLeftStyle, fil: getComputedStyle(tr).stroke };
   }));
   if (m.length) verifier("les trois marque-pages de gauche : une trame de tissu, des coutures, chacun sa couleur, le logo brodé", m.every(x => x.trame >= 2 && x.couture === "dashed" && x.fil !== "rgb(18, 11, 6)") && new Set(m.map(x => x.fond)).size === 3, JSON.stringify(m));
-  const pa = await p.evaluate(() => { const cs = getComputedStyle(document.querySelector("#recit-avatar .papier-usure")); return { points: (cs.clipPath.match(/%/g) || []).length / 2, fibres: /feTurbulence/.test(cs.backgroundImage), coin: getComputedStyle(document.querySelector("#recit-avatar .papier-usure"), "::before").content }; });
-  verifier("les papiers des avatars : un bord déchiré plus fin, des fibres, un coin relevé", pa.points > 50 && pa.fibres && pa.coin !== "none", JSON.stringify(pa));
+  // (v555) les papiers des avatars sont devenus le marque-page en ruban (corrections_v555.mjs).
+  const pa = await p.evaluate(() => { const r = document.querySelector("#recit-avatars .ruban-image"); return { ruban: !!r && /Marque-page_en_ruban_teal/.test(r.getAttribute("src")), papier: !!document.querySelector("#recit-avatar .papier-usure") }; });
+  verifier("(v555) l'avatar sur le ruban brodé, plus sur un papier", pa.ruban && !pa.papier, JSON.stringify(pa));
   const css = lire("grimoire_recit.css"), cc = lire("grimoire_creation.css");
   verifier("les images du récit : une toute petite marge fondue (le voile vers la page de gauche reste)", /fond-recit\.droite \{[^}]*#000 calc\(100% - var\(--fondu-bord\)\), transparent 100%/.test(css) /* (v388) un liseré encore plus fin */ && /fond-recit\.gauche \{[^}]*0\.55\) 82%/.test(css) && !/#000 9%, #000 91%/.test(css));
   verifier("… et de même pour les images des peuples et des classes", /\.fond-classe\.droite \{ -webkit-mask-image: linear-gradient\(to right, #000 0, #000 calc\(100% - var\(--fondu-bord\)\), transparent 100%\)/.test(cc) && /\.fond-classe\.gauche \{[^}]*#000 var\(--fondu-bord\)/.test(cc) /* (v388) */);

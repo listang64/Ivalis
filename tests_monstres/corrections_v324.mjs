@@ -197,9 +197,8 @@ await section(async () => {
     return { existe: !!u, degradesAvatar: compte(a, /radial-gradient/g), cerclesAvatar: compte(a, /radial-gradient\(circle/g), image: /page\.webp/.test(a),
              degradesEcriture: compte(b, /radial-gradient/g) };
   });
-  verifier("le papier de l'avatar est là", r.existe);
-  verifier("plus de taches de café dessus (ni anneau, ni auréole, ni goutte)", r.cerclesAvatar === 0 && r.degradesAvatar === 1, JSON.stringify(r));
-  verifier("ses bords roussis et son papier restent", r.degradesAvatar === 1 && r.image, JSON.stringify(r));
+  // (v555) Nico : le papier de l'avatar devient le marque-page en ruban (corrections_v555.mjs) : plus de papier, donc plus de taches.
+  verifier("(v555) plus de papier d'avatar (le ruban le remplace), donc plus de taches de café", !r.existe && r.cerclesAvatar === 0, JSON.stringify(r));
   verifier("le papier d'écriture des joueurs ne change pas", r.degradesEcriture === 7, JSON.stringify(r));
   await cap("v324_avatar");
 });

@@ -318,40 +318,24 @@ await section(async () => {
   await relayer([{ idDoc: "m1", ID_Partie: "P1", Auteur_ID: "MJ", Auteur_Nom: "MJ", Est_Narration_IA: true, Texte: NARRATION, Timestamp: 1000 }], true);
   await attendreQue(() => p.evaluate(() => document.getElementById("recit-avatar").classList.contains("sortie")), 5000);
   await p.waitForTimeout(900);
+  // (v555) Nico : le papier en parchemin devient le marque-page en ruban (corrections_v555.mjs) : l'avatar sur le ruban,
+  // le bas fondu, le prénom à la verticale ; le ruban est posé sur le livre (plus de tranche qui repasse par-dessus).
   const a = await p.evaluate(() => {
-    const pa = document.getElementById("recit-avatar"), u = pa.querySelector(".papier-usure"), cadre = pa.querySelector(".cadre-portrait"), nom = pa.querySelector(".nom-portrait"), img = cadre.querySelector("img");
-    const r = (el) => el.getBoundingClientRect(), sc = document.getElementById("grimoire-scene"), s = Number(getComputedStyle(sc).getPropertyValue("--s")) || 1;
-    const scene = r(sc), tr = document.querySelector("#recit-avatars .recit-tranche");
-    const cs = getComputedStyle(cadre);
-    // L'ancien portrait (v306) : la largeur du papier d'alors (moins ses marges), × 1,08.
-    const marge = parseFloat(getComputedStyle(sc).getPropertyValue("--marge-gauche")) || 0, u0 = parseFloat(getComputedStyle(sc).getPropertyValue("--u"));
-    const ancienne = (Math.min(marge + 251 * s - 14, 250 * s) - 4 * u0) * 1.08;
-    return { ratio: cadre.offsetHeight / cadre.offsetWidth, hCadre: cadre.offsetHeight, ancienne, ombreCadre: cs.boxShadow, bordCadre: cs.borderTopWidth, masque: cs.maskImage || cs.webkitMaskImage || "",
-             papier: { t: r(u).top, b: r(u).bottom, l: r(u).left, r: r(u).right }, nom: { t: nom.offsetTop, b: nom.offsetTop + nom.offsetHeight, taille: parseFloat(getComputedStyle(nom).fontSize), texte: nom.textContent },
-             imgBas: cadre.offsetTop + cadre.offsetHeight, centreContenu: (r(cadre).left + r(cadre).right) / 2 + 0, hPapier: u.offsetHeight, img: !!img && img.complete && img.naturalWidth > 0, uPx: parseFloat(getComputedStyle(sc).getPropertyValue("--u")),
-             tranche: tr ? { l: r(tr).left, r: r(tr).right, fond: getComputedStyle(tr).backgroundImage.slice(0, 80) } : null,
-             x175: scene.left + 200 * s, x251: scene.left + 251 * s, livre: { t: r(document.getElementById("grimoire-livre")).top, b: r(document.getElementById("grimoire-livre")).bottom } };
+    const pa = document.getElementById("recit-avatar"), cadre = pa.querySelector(".cadre-portrait"), nom = pa.querySelector(".nom-portrait"), img = cadre.querySelector("img");
+    const r = (el) => el.getBoundingClientRect(), cs = getComputedStyle(cadre), sc = r(document.getElementById("grimoire-scene"));
+    return { masque: cs.maskImage || cs.webkitMaskImage || "", img: !!img && img.complete && img.naturalWidth > 0, nom: nom.textContent,
+             ruban: { t: r(pa).top, b: r(pa).bottom }, scene: { t: sc.top, b: sc.bottom }, tranche: !!document.querySelector("#recit-avatars .recit-tranche") };
   });
-  // (v312 : l'image descend jusqu'au bord déchiré, 2,6 × sa largeur)
-  verifier("le portrait est deux fois plus haut qu'avant (2,6 × sa largeur depuis la v312 ; au moins 1,7 × l'ancienne hauteur)", Math.abs(a.ratio - 2.6) < 0.05 && a.hCadre >= 1.7 * a.ancienne, `${a.ratio.toFixed(2)}, ${a.hCadre.toFixed(0)} px / avant ${a.ancienne.toFixed(0)} px`);
-  verifier("sans cadre : ni bordure ni ombre autour de l'image, ses bords fondus dans le parchemin", a.ombreCadre === "none" && a.bordCadre === "0px" && /gradient/.test(a.masque) && a.img, `${a.ombreCadre} / ${a.bordCadre} / ${a.masque.slice(0, 30)}`);
-  // (v312 : le nom, doré, se pose en bas SUR l'image, sur une ligne ajustée à la largeur)
-  verifier("le nom en titre, en bas du papier (v312 : posé sur l'image, une seule ligne)", a.nom.b <= a.hPapier && a.nom.b > a.hPapier * 0.8 && a.nom.texte === "Thorin Ironfoot", JSON.stringify(a.nom) + " u=" + a.uPx);
-  verifier("le papier tient dans la hauteur du livre", a.papier.t > a.livre.t && a.papier.b < a.livre.b, `${a.papier.t.toFixed(0)} → ${a.papier.b.toFixed(0)} (livre ${a.livre.t.toFixed(0)} → ${a.livre.b.toFixed(0)})`);
-  verifier("les feuillets du dessus (la tranche, x 200 → 251 du livre) repassent par-dessus le papier", !!a.tranche && Math.abs(a.tranche.l - a.x175) < 2 && Math.abs(a.tranche.r - a.x251) < 2 && /livre_ouvert/.test(a.tranche.fond), JSON.stringify(a.tranche));
-  const pile = await p.evaluate(() => { const e = document.getElementById("recit-avatars"), tr = e.querySelector(".recit-tranche");
-    const z = (el) => Number(getComputedStyle(el).zIndex) || 0;
-    return { dansLEtui: tr.parentNode === e, apres: [...e.children].indexOf(tr) > [...e.children].indexOf(document.getElementById("recit-portrait")),
-             z: z(tr), zPapiers: [z(document.getElementById("recit-avatar")), z(document.getElementById("recit-portrait"))], etuiFin: e.getBoundingClientRect().right }; });
-  verifier("… le papier entre sous eux : coincé dans les pages du dessous (il passe sous la tranche, jusqu'au bord des pages)",
-           pile.dansLEtui && pile.apres && pile.zPapiers.every(x => x < pile.z) && a.papier.r > a.x175 + 10 && a.papier.l < a.x175 - 40 && a.centreContenu < a.x175 && Math.abs(pile.etuiFin - a.x251) < 2, JSON.stringify(pile) + ` papier ${a.papier.l.toFixed(0)} → ${a.papier.r.toFixed(0)}`);
+  verifier("(v555) le portrait sur le ruban, sans cadre, ses bords fondus", /gradient/.test(a.masque) && a.img, a.masque.slice(0, 40));
+  verifier("(v555) le prénom sur le ruban", a.nom === "Thorin", a.nom);
+  verifier("(v555) le ruban tient dans la hauteur du livre ; plus de tranche par-dessus", a.ruban.t >= a.scene.t && a.ruban.b <= a.scene.b && !a.tranche, JSON.stringify(a));
   if (CAPTURES) await p.screenshot({ path: CAPTURES + "/v310_papier_heros.png" });
   await attendreQue(() => p.evaluate(() => { const n = document.querySelector('#grimoire-livre .nom-livre[data-nom="Varos"]'); return !!n && n.getBoundingClientRect().width > 0; }), 8000);
   await p.waitForTimeout(400);
   const c = await centre('#grimoire-livre .nom-livre[data-nom="Varos"]');
   if (c) { await p.mouse.click(c.x, c.y); await p.waitForTimeout(800); }
-  const vu = await p.evaluate(() => { const v = document.getElementById("recit-portrait"); return { sortie: v.classList.contains("sortie"), ratio: v.querySelector(".cadre-portrait").offsetHeight / v.querySelector(".cadre-portrait").offsetWidth, nom: v.querySelector(".nom-portrait").textContent }; });
-  verifier("un nom touché (Varos) : son papier, aussi haut, sort par-dessus", vu.sortie && Math.abs(vu.ratio - 2.6) < 0.05 && vu.nom === "Varos", JSON.stringify(vu));
+  const vu = await p.evaluate(() => { const v = document.getElementById("recit-portrait"); return { sortie: v.classList.contains("sortie"), nom: v.querySelector(".nom-portrait").textContent }; });
+  verifier("un nom touché (Varos) : il passe sur le ruban (v555)", vu.sortie && vu.nom === "Varos", JSON.stringify(vu));
   if (CAPTURES) await p.screenshot({ path: CAPTURES + "/v310_papiers_avatar.png" });
 });
 

@@ -872,6 +872,8 @@ const SVG_PLUME = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class="plei
 const SVG_TETE_PARLE = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class="plein" d="M9 33 C8 27 6 24 6.5 18 C7 10 13 5.5 19.5 6 C25 6.4 28.5 10.5 28.6 15.5 C28.7 17.5 30.5 19.5 30.6 20.6 C30.7 21.6 29 21.8 28.7 22.4 C28.5 23 29 24.6 28.4 25.4 C27.8 26.2 26.6 25.8 26.6 26.8 C26.6 28 27.4 29.6 25.8 30.4 C24.2 31.2 21 30.3 20.2 31.3 C19.6 32 19.8 33 19.8 34"/><path d="M32.5 13.5 C34.4 15.2 34.6 18.6 32.6 20.6"/><path d="M35.2 10.6 C38.6 13.8 38.8 20.6 35.4 23.8"/></svg>`;
 // (v548) Le cadre du bouton noir : un trait d'encre tracé à la main, qui ne se referme pas tout à fait.
 const CADRE_MAIN = `<svg class="cadre-main" viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true"><path d="M7 9 C40 5 95 7 140 5.5 C163 4.8 182 6 194 8.5 C196.5 18 195.5 32 193 42.5 C150 45.5 95 44 52 45.2 C33 45.7 18 45 6.5 43.5 C4.5 33 5 20 8.5 7"/><path class="reprise" d="M186 4 C190 5 193.5 7.5 195 11"/></svg>`;
+// (v555) Le ruban du marque-page de gauche (l'image de Nico).
+const IMAGE_RUBAN = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1796542995/Marque-page_en_ruban_teal_brod%C3%A9_gibbep.png";
 const SILHOUETTE = `<svg class="silhouette" viewBox="0 0 100 140" aria-hidden="true"><path d="M50 18 C64 18 70 30 69 42 C68 56 60 66 50 66 C40 66 32 56 31 42 C30 30 36 18 50 18 Z"/><path d="M14 136 C16 104 30 84 50 82 C70 84 84 104 86 136"/></svg>`;
 function creerElements() {
     const g = G();
@@ -884,13 +886,17 @@ function creerElements() {
     // clique sur un nom, un autre papier vient sortir par-dessus, légèrement
     // décalé, pour donner l'illusion de superposition. » Glissés sous la tranche
     // gauche du livre : ils en sortent vers la gauche.
+    // (v555) Nico : « le marque-page qui sort du livre côté gauche quand on est en RP, avec l'avatar de son personnage » :
+    // un ruban brodé posé sur le bord gauche du livre (il suit sa taille) ; en récit, l'avatar du héros dessus, le bas
+    // fondu dans un flou, et sous lui son nom, en lettres dorées empilées droites. Un nom touché dans le récit : son
+    // avatar et son nom remplacent les miens en fondu ; un toucher ailleurs, les miens reviennent. Les deux couches
+    // gardent les rôles des anciens papiers (v306) : « recit-avatar », le sien ; « recit-portrait », le nom touché.
     const avatars = document.createElement("div");
     avatars.className = "recit-avatars";
     avatars.id = "recit-avatars";
-    const papier = (id, idImage, idNom) => `<div class="papier-avatar" id="${id}"><div class="papier-usure"><div class="cadre-portrait" id="${idImage}"></div><div class="nom-portrait" id="${idNom}"></div></div></div>`;
-    avatars.innerHTML = papier("recit-avatar", "recit-avatar-image", "recit-avatar-nom") + papier("recit-portrait", "recit-portrait-image", "recit-portrait-nom")
-        // v310 : les couches hautes de la tranche, par-dessus les papiers.
-        + `<div class="recit-tranche" aria-hidden="true"></div>`;
+    const papier = (id, idImage, idNom) => `<div class="papier-avatar" id="${id}"><div class="cadre-portrait" id="${idImage}"></div><div class="nom-portrait" id="${idNom}"></div></div>`;
+    avatars.innerHTML = `<img class="ruban-image" src="${IMAGE_RUBAN}" alt="" draggable="false">`
+        + papier("recit-avatar", "recit-avatar-image", "recit-avatar-nom") + papier("recit-portrait", "recit-portrait-image", "recit-portrait-nom");
     scene.insertBefore(avatars, document.getElementById("grimoire-marque-page") || livre);
     const portrait = avatars.querySelector("#recit-portrait"), avatar = avatars.querySelector("#recit-avatar");
     const notes = document.createElement("div");
@@ -1066,6 +1072,7 @@ const ATTENTE_APRES_PORTRAIT = 1200;
 function rentrerPortrait() {
     if (!elts || !elts.portrait.classList.contains("sortie")) return;
     elts.portrait.classList.remove("sortie");
+    elts.avatars.classList.remove("autre");   // (v555) le sien revient en fondu
     elts.portrait.__rentreLe = Date.now();
 }
 function avatarBloque() {
@@ -1093,9 +1100,12 @@ function toucherVite(el, faire, deleguer) {
 function remplirPapier(idImage, idNom, nom, h) {
     const url = h ? (h.urlCloudinary || h.urlPortraitReference || "") : (etat.pnjImages[nom] || etat.pnjImages[Object.keys(etat.pnjImages).find(n => sansAccent(n) === sansAccent(nom))] || "");
     const cadre = document.getElementById(idImage);
-    const voulu = url ? `<img src="${echapper(url)}" alt="${echapper(nom)}" draggable="false">` : SILHOUETTE;
+    // (v555) Nico : « un flou gaussien en bas de l'avatar pour qu'on ne voie pas la démarcation du bas » : l'image
+    // nette s'efface vers le bas, une copie floutée prend le relais, puis s'efface à son tour.
+    const voulu = url ? `<img class="net" src="${echapper(url)}" alt="${echapper(nom)}" draggable="false"><img class="flou" src="${echapper(url)}" alt="" aria-hidden="true" draggable="false">` : SILHOUETTE;
     if (cadre.__voulu !== voulu) { cadre.innerHTML = voulu; cadre.__voulu = voulu; }
-    const el = document.getElementById(idNom), texte = h ? `${h.prenom} ${h.nom || ""}`.trim() : nom;
+    // (v555) le prénom seul : il s'écrit à la verticale, une lettre sous l'autre
+    const el = document.getElementById(idNom), texte = h ? (h.prenom || `${h.prenom} ${h.nom || ""}`).trim() : nom;
     if (el.textContent !== texte) { el.textContent = texte; ajusterNom(el); }
     else if (!el.__ajuste) ajusterNom(el);
     // (v312) un héros : un toucher sur son papier ouvre sa fiche
@@ -1104,16 +1114,20 @@ function remplirPapier(idImage, idNom, nom, h) {
     // (v414) un PNJ : un toucher sur son papier ouvre sa fiche (les fils invisibles)
     if (papier) papier.dataset.pnj = h ? "" : nom;
 }
-// LE NOM SUR UNE LIGNE (v312) : sa taille se règle sur la largeur du papier.
+// LE NOM (v312 : sur une ligne ; v555 : à la verticale, lettres empilées). Nico : « que les lettres ajustent leur
+// taille en fonction de la place qu'elles ont (selon la grandeur du nom) » : la taille se règle sur la hauteur libre
+// sous l'avatar (et la largeur du ruban, pour un nom très court).
 function ajusterNom(el) {
     if (!el) return;
     el.style.fontSize = "";
-    const largeur = el.clientWidth, voulue = el.scrollWidth;
-    if (!largeur) { el.__ajuste = false; return; }
+    const hauteur = el.clientHeight, voulue = el.scrollHeight;
+    if (!hauteur) { el.__ajuste = false; return; }
     el.__ajuste = true;
-    if (voulue > largeur) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * largeur / voulue * 0.97).toFixed(2) + "px";
+    if (voulue > hauteur) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * hauteur / voulue * 0.97).toFixed(2) + "px";
 }
-window.addEventListener("resize", () => setTimeout(() => document.querySelectorAll(".papier-avatar .nom-portrait").forEach(ajusterNom), 300));
+const ajusterLesNoms = () => document.querySelectorAll(".papier-avatar .nom-portrait").forEach(ajusterNom);
+window.addEventListener("resize", () => setTimeout(ajusterLesNoms, 300));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajusterLesNoms).catch(() => {});
 function ouvrirFicheDuPapier(papier) {
     // (v428) le papier du héros, sous celui d'un nom sorti (ou qui vient de rentrer) : rien
     if (elts && papier === elts.avatar && avatarBloque()) { rentrerPortrait(); return; }
@@ -1137,6 +1151,7 @@ function montrerPortrait(nom) {
     elts.portrait.classList.remove("sortie");
     void elts.portrait.offsetWidth;
     elts.portrait.classList.add("sortie");
+    elts.avatars.classList.add("autre");   // (v555) le sien s'efface sous celui du nom touché
     son("page-prise", 0.6);
 }
 

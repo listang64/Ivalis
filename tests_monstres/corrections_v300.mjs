@@ -464,7 +464,7 @@ await section(async () => {
   await p.mouse.click(nom.x, nom.y);
   await p.waitForTimeout(700);
   const th = await p.evaluate(() => ({ sortie: document.getElementById("recit-portrait").classList.contains("sortie"), nom: document.getElementById("recit-portrait-nom").textContent }));
-  verifier("v306 : le nom d'un héros (en gras) touché : son papier sort", th.sortie && th.nom === "Thorin Ironfoot", JSON.stringify(th));
+  verifier("v306 : le nom d'un héros (en gras) touché : son papier sort (v555 : son prénom, sur le ruban)", th.sortie && th.nom === "Thorin", JSON.stringify(th));
   const pnj = await centre('#grimoire-suite-2 .nom-livre[data-nom="Varos"]');
   await p.mouse.click(pnj.x, pnj.y);
   await p.waitForTimeout(700);

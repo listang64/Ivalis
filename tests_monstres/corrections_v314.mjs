@@ -201,7 +201,8 @@ await section(async () => {
   });
   // (v548) Nico : « enlève le post-it narrateur » et « le gros post-it où les joueurs écrivent, intégré à la suite du RP » :
   // le marque-page du Narrateur et le papier d'écriture ne sont plus (corrections_v548 suit le bouton et la zone dans la page).
-  verifier("le papier de l'avatar : vieilli (v324 : sans ses taches de café, à la demande de Nico)", r.usure >= 1, String(r.usure));
+  // (v555) le papier de l'avatar est devenu le marque-page en ruban (corrections_v555.mjs) : plus de papier vieilli.
+  verifier("(v555) plus de papier d'avatar vieilli : le ruban", r.usure === -1, String(r.usure));
   // (v315 : les taches de café du récit sont retirées, à la demande de Nico.)
   verifier("(v315) plus de taches de café sur les pages du récit", r.pages >= 6 && r.taches === 0, `${r.taches} / ${r.pages} pages`);
 });
