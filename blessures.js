@@ -6,9 +6,8 @@
 //  le butin. Un héros relevé pendant le combat n'en reçoit pas ; le
 //  Profanateur debout grâce à son sursis non plus.
 //
-//  LE JET : 1d50. Les deux bouts de la table couvrent cinq faces chacun
-//  (1-5 l'Égratignure, 46-50 la Mort) — ils tombent plus souvent que les
-//  autres. Au jet, on RETRANCHE : le modificateur de Constitution (jamais
+//  LE JET : 1d50. (v567) L'Égratignure couvre cinq faces (le 1, et 46 à 49) ;
+//  la Mort une seule (le 50). Au jet, on RETRANCHE : le modificateur de Constitution (jamais
 //  négatif), 5 pour le talent Chanceux, 7 pour un Veinard obtenu auparavant
 //  (consommé). Le jet reste entre 1 et 50. Le 16 a deux blessures : une pièce
 //  décide. La Commotion cérébrale sévère relance avec +4, l'Estropié total
@@ -47,7 +46,10 @@
     // UNE LIGNE DE LA TABLE. `duree` : ce qui la fait disparaître ; `effet(inst)`
     // : ce qu'elle donne (des atouts), tant qu'elle est là.
     const TABLE = [
-        { min: 1, max: 1, id: "BLE_EGRATIGNURE", nom: "Égratignure", texte: "Une simple éraflure cutanée. Aucun effet mécanique.",
+        // (v567) Nico : « dans les blessures possibles, mets qu'une seule chance de mourir et mets les chances ainsi enlevées
+        // dans : Égratignure, n'a rien ». La Mort ne garde que le 50 ; ses quatre autres faces (46 à 49) vont à l'Égratignure
+        // (rien à inscrire sur la fiche), qui couvre donc le 1 et le 46 à 49 : 5 chances sur 50 (`plages`).
+        { min: 1, max: 1, plages: [[1, 1], [46, 49]], id: "BLE_EGRATIGNURE", nom: "Égratignure", texte: "Une simple éraflure cutanée : le personnage n'a rien. Aucun effet mécanique.",
           duree: { instant: true } },
         // (v496) LES PLAIES OUVERTES (Nico) : à chaque manche d'un combat, une chance de saigner (cerveau_combat.js,
         // plaiesOuvertesDeFinDeManche). La Blessure ouverte partage les faces 17 à 19, la Grande les faces 26 et 27 :
@@ -149,14 +151,14 @@
           duree: { definitif: true }, effet: () => ({ pvMaxPct: -40 }) },
         { min: 45, max: 45, id: "BLE_AGONIE_SURMONTEE", nom: "Agonie surmontée (Miraculé)", texte: "Le personnage frôle la mort de si près qu'il s'en sort avec une cicatrice interne : toutes ses caractéristiques de base perdent 3 points.",
           duree: { definitif: true }, effet: () => ({ caracs: { force: -3, dex: -3, con: -3, int: -3, sag: -3, cha: -3 } }) },
-        { min: 46, max: 50, id: "BLE_MORT", nom: "Mort du personnage", texte: "La blessure est trop grave pour être refermée, le cœur s'arrête. Le héros succombe à ses blessures sur le champ de bataille.",
+        { min: 50, max: 50, id: "BLE_MORT", nom: "Mort du personnage", texte: "La blessure est trop grave pour être refermée, le cœur s'arrête. Le héros succombe à ses blessures sur le champ de bataille.",
           duree: { mort: true } }
     ];
 
     window.TABLE_BLESSURES = TABLE;
     window.FACES_JET_BLESSURE = FACES;
     window.blessureParId = (id) => TABLE.find(b => b.id === id) || null;
-    window.blessuresDuScore = (score) => TABLE.filter(b => score >= b.min && score <= b.max);
+    window.blessuresDuScore = (score) => TABLE.filter(b => (b.plages || [[b.min, b.max]]).some(([de, a]) => score >= de && score <= a));
 
     const lireListe = (perso) => {
         const brut = perso && (perso.blessures || perso.Blessures);

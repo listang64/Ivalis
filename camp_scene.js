@@ -24,7 +24,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=34";
+import * as CP from "./camp_pur.js?v=35";
 
 // Les couches, du premier plan au plus éloigné (le document, « Le graphique du camp »).
 // (v513) Nico : « les nouvelles images des couches du camp — il y a moins d'images qu'avant, c'est voulu » : cinq plans

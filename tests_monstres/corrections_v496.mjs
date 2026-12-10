@@ -22,7 +22,8 @@ verifier("le d50 est couvert de 1 à 50", trous.length === 0, trous.join(","));
 verifier("1 : l'égratignure seule ; 2 à 5 : la Petite blessure ouverte", window.blessuresDuScore(1)[0].id === "BLE_EGRATIGNURE" && [2, 3, 4, 5].every(s => window.blessuresDuScore(s).map(b => b.id).join() === "BLE_PETITE_PLAIE_OUVERTE"));
 verifier("17, 18, 19 : partagées avec la Blessure ouverte (une pièce décide)", [17, 18, 19].every(s => { const l = window.blessuresDuScore(s).map(b => b.id); return l.length === 2 && l.includes("BLE_PLAIE_OUVERTE"); }));
 verifier("26, 27 : partagées avec la Grande blessure ouverte", [26, 27].every(s => { const l = window.blessuresDuScore(s).map(b => b.id); return l.length === 2 && l.includes("BLE_GRANDE_PLAIE_OUVERTE"); }));
-verifier("la mort reste à 46-50 (les chances de mourir ne changent pas)", B("BLE_MORT").min === 46 && B("BLE_MORT").max === 50);
+// (v567) Nico : « met qu'une seule chance de mourir » : la Mort n'est plus que sur le 50.
+verifier("(v567) la mort n'est plus que sur le 50 (une seule chance)", B("BLE_MORT").min === 50 && B("BLE_MORT").max === 50);
 const atout = (id) => (B(id).effet ? B(id).effet({}) : {});
 verifier("les plaies ouvertes : 25 % / 9 jours, 50 % / 18 jours, 75 % / 27 jours, au camp",
   atout("BLE_PETITE_PLAIE_OUVERTE").plaieOuverte === 25 && B("BLE_PETITE_PLAIE_OUVERTE").duree.jours === 9 && atout("BLE_PLAIE_OUVERTE").plaieOuverte === 50 && B("BLE_PLAIE_OUVERTE").duree.jours === 18

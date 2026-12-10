@@ -112,11 +112,12 @@ export function herosPrincipal(joueur, persos, choix) {
 // =========================================================================
 // « Liste des poses possibles » — pour chacune des deux images en scène d'un personnage, une pose
 // tirée au hasard, jamais deux fois la même pour un même personnage.
+// (v567) Nico : « remplace celle où le personnage se lave le visage par : le personnage s'étire ».
 export const POSES_CAMP = [
     "regarder en l'air, les yeux dans les nuages", "s'étirer après une longue nuit", "bâiller en se frottant les yeux", "réchauffer ses mains",
     "goûter un plat du bout de la cuillère", "éplucher des légumes, assis sur un tabouret", "porter un fagot de bois sur l'épaule", "se tenir debout, détendu, les bras le long du corps",
     "aiguiser une lame", "nettoyer une dague avec un chiffon", "recoudre un vêtement déchiré", "tendre une corde d'arc", "empenner des flèches",
-    "dépecer un gibier", "porter un seau d'eau", "se laver le visage dans une bassine", "secouer un drap", "lire un vieux livre", "écrire dans un carnet",
+    "dépecer un gibier", "porter un seau d'eau", "s'étirer, les bras levés au-dessus de la tête", "secouer un drap", "lire un vieux livre", "écrire dans un carnet",
     "étudier une carte dépliée", "compter des pièces dans une bourse", "jouer d'un instrument", "chantonner, les mains dans le dos",
     "rire, une main sur le ventre", "boire dans une chope", "croquer dans une pomme", "fumer la pipe", "s'asseoir sur une caisse, pensif",
     "somnoler, assis contre un sac", "faire les cent pas", "observer l'horizon, une main en visière", "s'entraîner seul à l'épée", "faire des étirements",

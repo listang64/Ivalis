@@ -203,14 +203,15 @@
     // (v520) Nico : « le nom du groupe plus haut, détaché du reste et souligné, avec un petit dessin de séparation dessous ».
     const FLEURON_ACCUEIL = `<svg class="fleuron fleuron-accueil" viewBox="0 0 200 24" aria-hidden="true"><path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/><circle cx="100" cy="12" r="2.2"/></svg>`;
     const TEINTE_ACCUEIL = { nouvelle: "groupe", charger: "carte", parametres: "camp", compte: "recit", quitter: "combats" };
-    const entreeAccueil = (action, texte) => `<button type="button" class="entree-accueil" id="grimoire-btn-${action}" data-action="${action}">${lavisIndex(TEINTE_ACCUEIL[action])}<span>${texte}</span></button>`;
+    // (v567) Nico : « dans la page principale, grise le bouton Paramètres tant qu'une partie n'est pas chargée ».
+    const entreeAccueil = (action, texte, eteinte) => `<button type="button" class="entree-accueil${eteinte ? " eteinte" : ""}" id="grimoire-btn-${action}" data-action="${action}"${eteinte ? " disabled aria-disabled=\"true\"" : ""}>${lavisIndex(TEINTE_ACCUEIL[action])}<span>${texte}</span></button>`;
     function pageJournal() {
         const nom = enPartie ? nomDeLaPartie() : "";
         return `${fondSommaire("droite")}<div class="contenu-page page-journal${enPartie ? " en-partie" : ""}">
             ${enPartie ? `<div class="entete-partie-accueil"><div class="nom-partie-accueil" id="grimoire-nom-partie">${echapper(nom)}</div>${FLEURON_ACCUEIL}</div>` : ""}
             <div class="journal-entrees">
               ${enPartie ? "" : entreeAccueil("nouvelle", "Nouvelle partie") + entreeAccueil("charger", "Charger partie")}
-              ${entreeAccueil("parametres", "Paramètres")}
+              ${entreeAccueil("parametres", "Paramètres", !enPartie)}
               ${entreeAccueil("compte", "Compte")}
               ${entreeAccueil("quitter", "Quitter")}
             </div>
@@ -1299,6 +1300,7 @@
         // (v395) Nico : « tout le reste des paramètres, mets-le dans des pages du livre » :
         // un chapitre du livre (grimoire_parametres.js), ses gestes `param-…`.
         if (action === "parametres") {
+            if (!enPartie) return;   // (v567) grisé tant qu'aucune partie n'est chargée
             son();
             papierQuitter(false);
             if (window.GRIMOIRE_PARAMETRES) { window.GRIMOIRE_PARAMETRES.ouvrir(); return; }

@@ -212,7 +212,10 @@ function html() {
     else if (!tous.length) corps = `<p class="gt-vide">${etat.mode === "forge" ? "Aucune technique du Grimoire n'est à la portée de ce héros pour l'instant." : "Aucune technique dans cet onglet."}</p>`;
     else if (!filtrees.length) corps = `<p class="gt-vide">Aucune technique ne contient tous ces filtres.</p>`;
     else corps = htmlListe(filtrees);
-    return `<div class="forge-grimoire-entete"><h3>📖 Grimoire</h3><button type="button" class="btn-parametres" data-gt="fermer">Fermer</button></div>
+    // (v567) Nico : « dans le grimoire des techniques, rajoute en haut un compteur du nombre de techniques créées » (tous onglets).
+    const n = (etat.techniques || []).length;
+    const compteur = etat.techniques ? `<span class="gt-compteur" title="Les techniques créées dans le Grimoire (tous onglets)">${n} technique${n > 1 ? "s" : ""} créée${n > 1 ? "s" : ""}</span>` : "";
+    return `<div class="forge-grimoire-entete"><h3>📖 Grimoire</h3>${compteur}<button type="button" class="btn-parametres" data-gt="fermer">Fermer</button></div>
         ${onglets}
         <div class="gt-corps">${intro}${nouvelle}
           ${etat.techniques && tous.length ? htmlFiltres(tous) : ""}

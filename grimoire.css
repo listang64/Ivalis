@@ -364,6 +364,9 @@ body > #conteneur-parametres { z-index: 95; }
 .entree-accueil > span { position: relative; }
 .entree-accueil:hover, .entree-accueil:focus-visible { transform: scale(1.05); outline: none; }
 .entree-accueil:active { transform: scale(0.97); }
+/* (v567) Paramètres grisé tant qu'aucune partie n'est chargée (grimoire.js, pageJournal). */
+.entree-accueil.eteinte { cursor: default; opacity: 0.45; filter: grayscale(1); }
+.entree-accueil.eteinte:hover, .entree-accueil.eteinte:focus-visible, .entree-accueil.eteinte:active { transform: none; }
 .nom-partie-accueil { font-size: calc(var(--u) * 8.4 * var(--echelle-titres, 1)) !important; color: #6b3e1c; text-align: center; line-height: 1.15; }
 /* (v520) Une partie chargée : le nom du groupe en haut de la page, détaché des boutons, souligné, un fleuron dessous. */
 .page-journal.en-partie { padding-top: calc(var(--u) * 8); }
@@ -422,6 +425,10 @@ body > #conteneur-parametres { z-index: 95; }
   padding: 0; border: 0; background: none; cursor: pointer; }
 .portrait-clan img { display: block; height: 100%; width: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 100%); }
+/* (v567) Nico : « dans Personnages, enlève l'opacité progressive en bas des avatars des persos ». */
+.portrait-clan img { -webkit-mask-image: none; mask-image: none; }
+/* (v567) Nico : « centre la démarcation après Les membres du clan » : le fleuron sous le titre, au milieu de la page. */
+.page-membres-gauche > .fleuron { display: block; align-self: center; margin-left: auto; margin-right: auto; }
 .portrait-clan span { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 5); color: #5a3c22; align-self: center; }
 .ligne-clan { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-family: 'Almendra', serif; font-size: calc(var(--u) * 3.4); color: #24150a; }
 .ligne-clan b { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 3.6); text-decoration: underline; text-decoration-thickness: 1px; }

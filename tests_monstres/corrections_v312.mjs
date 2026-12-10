@@ -152,7 +152,8 @@ await section(async () => {
   await cliquer("#grimoire-btn-parametres");
   await p.waitForTimeout(500);
   const par = await p.evaluate(() => ({ chapitre: window.grimoireEtat().chapitre, cadenas: !!document.getElementById("grimoire-mdp-param") }));
-  verifier("(v395) « Paramètres » ouvre leur chapitre du livre, sous cadenas (même hors partie)", par.chapitre === "parametres" && par.cadenas, JSON.stringify(par));
+  // (v567) Nico : « faire grisé le bouton paramètres tant qu'une partie n'est pas chargée » : hors partie, il n'ouvre plus rien.
+  verifier("(v567) hors partie, « Paramètres » est grisé et n'ouvre pas leur chapitre", par.chapitre !== "parametres" && !par.cadenas, JSON.stringify(par));
   await p.evaluate(() => (document.getElementById("grimoire-marque-menu") || document.querySelector('.onglet-livre[data-onglet="sommaire"]')).click());
   await p.waitForTimeout(1200);
   await cliquer("#grimoire-btn-quitter");

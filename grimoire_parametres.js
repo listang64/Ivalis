@@ -276,7 +276,7 @@
     }
     // (v565) REMETTRE LE MONDE À ZÉRO : l'aperçu (lecture seule), puis l'effacement confirmé, après la sauvegarde.
     const remise = { enCours: false, lignes: [], plan: null, erreur: "", fini: false, module: null };
-    const chargerRemise = async () => (remise.module = remise.module || await import("./remise_monde.js?v=2"));
+    const chargerRemise = async () => (remise.module = remise.module || await import("./remise_monde.js?v=3"));
     function htmlRemise() {
         const r = remise, pl = r.plan, t = pl && pl.totaux, p = window.ID_PARTIE_COURANTE || "";
         const liste = (noms, max = 12) => noms.length ? echapper(noms.slice(0, max).join(", ") + (noms.length > max ? ` … (+${noms.length - max})` : "")) : "aucun";

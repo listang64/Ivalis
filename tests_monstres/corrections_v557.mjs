@@ -237,7 +237,8 @@ await section(async () => {
   verifier("les titres des tâches : plus gros, gras, vert foncé", r.taches.length >= 2 && r.taille >= r.u * 2.9 && Number(r.gras) >= 700 && r.couleur === "rgb(31, 74, 34)", JSON.stringify(r));
   verifier("(les noms des joueurs gardent leur petite séparation)", r.tailleJoueur !== null && r.tailleJoueur < r.taille, String(r.tailleJoueur));
   verifier("chaque membre dans un encart ; l'avatar sans rond ni fond, sur toute la hauteur de l'encart", r.encart.bord === "solid" && r.encart.h > 20 && !r.portraitGestion && (r.rond === "0px" || r.rond === "") && r.fond === "rgba(0, 0, 0, 0)" && r.haut, JSON.stringify(r));
-  verifier("un léger dégradé d'opacité sur le bas de l'image", /linear-gradient\(/.test(r.masque) && /transparent|rgba\(0, 0, 0, 0\) 100%/.test(r.masque), r.masque);
+  // (v567) Nico : « enlève l'opacité progressive en bas des avatars des persos » : plus de masque.
+  verifier("(v567) plus de dégradé d'opacité sur le bas de l'image", r.masque === "none", r.masque);
   await cap("v557-membres");
 });
 

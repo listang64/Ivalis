@@ -13154,6 +13154,39 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v567 — Les souvenirs du moment à part rangés chez celui qui dit « je » ; des retouches du livre, du camp et des règles
+
+Nico signale un aveu de sentiments, fait dans un RP privé, rangé dans les souvenirs du mauvais personnage (« … ça devrait plutôt être marqué dans les souvenirs de l'autre personnage »). Il demande aussi huit retouches.
+
+- **Les souvenirs (`social.js`).**
+  - La consigne de MIA_SOCIAL et le schéma de `noterScene` disent maintenant que « nom » est celui qui se souvient, celui qui dit « je » dans la phrase, et jamais celui dont elle parle. L'exemple de l'aveu repoussé est donné.
+  - Un garde-fou s'ajoute dans le code : si la phrase nomme celui qui est censé s'en souvenir, elle va à l'autre PNJ présent quand il n'y en a qu'un ; sinon elle n'est donnée à personne. Celui qu'on avait désigné passe dans ses sujets.
+  - Les souvenirs mal rangés avant v567, déjà dans Firestore, ne sont pas déplacés.
+- **Le marque-page du récit (`grimoire_recit.css`)** reçoit une seconde ombre portée, légère, vers la droite, sur la page.
+- **Les deux flèches du bas sont plus écartées** : l'écart passe de 1,4 à 4 unités.
+- **Les boutons du camp (`camp_scene.css`)** ont un halo blanc qui suit leurs pixels (deux `drop-shadow`).
+- **La page principale (`grimoire.js`, `grimoire.css`).**
+  - « Paramètres » est grisé (opacité 0,45, niveaux de gris) et désactivé tant qu'aucune partie n'est chargée ; le toucher n'ouvre rien.
+  - Les autres entrées restent actives.
+- **Personnages (`grimoire.css`).**
+  - Les avatars n'ont plus de fondu en bas.
+  - Le fleuron sous « Les membres du clan » est centré.
+- **Le Grimoire des techniques (`grimoire_techniques.js`, `.css`)** affiche un compteur en haut, entre le titre et Fermer : « N techniques créées », tous onglets confondus.
+- **L'avatar de camp (`camp_pur.js`).** La pose « se laver le visage dans une bassine » devient « s'étirer, les bras levés au-dessus de la tête ». La liste avait déjà « s'étirer après une longue nuit », d'où une autre tournure pour éviter un doublon.
+- **Les blessures (`blessures.js`).**
+  - La Mort n'est plus que sur le 50 (une chance sur 50 au lieu de cinq).
+  - Les faces 46 à 49 vont à l'Égratignure, qui couvre donc le 1 et 46 à 49 : le personnage n'a rien.
+  - `blessuresDuScore` lit les plages (`plages`) quand une blessure en a plusieurs.
+- **Versions.**
+  - `version.json` et `trace_combat.js` passent à 567.
+  - `camp_pur.js?v=35` chez ses dix importeurs, et `remise_monde.js?v=3` chez `grimoire_parametres.js`.
+  - Les fichiers touchés montent de version dans `index.html`.
+- **Bancs.**
+  - Nouveau : `corrections_v567.mjs`.
+  - `corrections_v312.mjs` est adapté : hors partie, Paramètres n'ouvre plus son chapitre.
+  - `corrections_v496.mjs` est adapté : la Mort n'est plus que sur le 50.
+  - Les autres bancs relancés ont les mêmes échecs que la base v565/v566 (blessures, v278, v299, v395, v402, v403, v406_triche, v416_*, v520, v536), plus le contrôle de version exacte de v566. `corrections_v557.mjs` est adapté : plus de fondu en bas des avatars.
+
 ## v566 — Le service des images (prêt pour R2 + Sharp, toujours sur Cloudinary) ; plus de « Simuler la migration du monde »
 
 Nico : « Oui vire simuler migration la. » Puis : « Je souhaite continuer à utiliser Cloudinary actuellement, mais je prévois de migrer ultérieurement vers Cloudflare R2 pour le stockage et Sharp pour les transformations d'images. Prépare l'architecture dès maintenant […]. Ne réalise pas encore la migration vers R2. Conserve toutes les fonctionnalités actuelles. »

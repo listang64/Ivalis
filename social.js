@@ -337,7 +337,7 @@ RÈGLES :
 - « extrait » : quatre à huit mots EXACTS du texte où cela se passe (celui du Maître du Jeu de préférence).
 - L'attirance : un geste tendre, un regard troublé, une main gardée un peu trop longtemps → « geste_tendre » ; un flirt, des avances (un compliment appuyé sur sa beauté ou son charme, une œillade, une taquinerie charmeuse, une invitation à passer du temps seul à seul) → « courtiser », y compris quand un joueur fait flirter son héros avec un PNJ, même s'il ne fait que le dire ; des avances repoussées → « repousser » (acteur = celui qui repousse). Ne les invente jamais : seulement quand le texte le montre (la politesse ou l'amitié ne sont pas un flirt).
 - Six événements au plus ; s'il ne s'est rien passé entre eux, une liste vide.
-- Souvenirs : pour chaque PNJ marqué par la scène, UNE phrase à la première personne (ce qu'il en retiendra), et de qui elle parle.
+- Souvenirs : pour chaque PNJ marqué par la scène, UNE phrase à la première personne (ce qu'il en retiendra), et de qui elle parle. « nom » est celui qui SE SOUVIENT, celui qui dit « je » dans la phrase — jamais celui dont elle parle : si Héra avoue ses sentiments à Euphrène et qu'Euphrène la repousse, « Héra m'a avoué ses sentiments… » est le souvenir d'Euphrène (nom = Euphrène, a_propos_de = Héra).
 - Ne donne JAMAIS de chiffre de relation.
 Utilise l'outil 'noterScene'.`;
 }
@@ -351,7 +351,8 @@ const OUTIL_SOCIAL = [{ functionDeclarations: [{ name: "noterScene", description
                 acteur: { type: "STRING" }, type: { type: "STRING", enum: P.TYPES_ACTIONS.filter(t => t !== "raconter") }, cible: { type: "STRING" } } },
             extrait: { type: "STRING" } }, required: ["type", "acteur", "cible", "gravite", "resume", "temoins"] } },
         souvenirs: { type: "ARRAY", items: { type: "OBJECT", properties: {
-            nom: { type: "STRING" }, texte: { type: "STRING" }, a_propos_de: { type: "ARRAY", items: { type: "STRING" } }, importance: { type: "NUMBER" } }, required: ["nom", "texte"] } }
+            nom: { type: "STRING", description: "Celui qui se souvient : celui qui dit « je » dans la phrase." }, texte: { type: "STRING" },
+            a_propos_de: { type: "ARRAY", items: { type: "STRING" }, description: "Les autres personnages dont parle le souvenir (jamais celui qui se souvient)." }, importance: { type: "NUMBER" } }, required: ["nom", "texte"] } }
     }, required: ["evenements"] } }] }];
 
 async function demanderScene(presents, texteJoueurs, texteMJ) {
@@ -470,10 +471,24 @@ export async function tourSocial(o) {
     // Les souvenirs : ceux que l'IA a écrits (à la première personne) ; sinon, pour
     // la cible d'un événement, la phrase de l'événement.
     const souvenirs = [];
+    // (v567) Nico : « Hera a avoué ses sentiments à un autre personnage. Dans les fils invisibles de Hera : “Hera m'a avoué
+    // ses sentiments romantiques, mais j'ai dû lui rappeler que mon âge et mon rôle m'interdisaient de répondre à ses
+    // avances.” Ça devrait plutôt être marqué dans les souvenirs de l'autre personnage. » Une phrase à la première personne
+    // qui nomme celui à qui l'IA l'a donnée n'est pas la sienne : elle revient au seul autre PNJ présent qu'elle ne nomme
+    // pas (celui qui dit « je ») ; s'il n'y en a pas un seul, elle n'est pas gardée.
+    const nommeDans = (texte, nom) => { const t = ` ${sansAccent(texte).replace(/[^a-z0-9]+/g, " ")} `;
+        return sansAccent(nom).split(/[^a-z0-9]+/).filter(m => m.length > 2).some(m => t.includes(` ${m} `)); };
+    const proprietaire = (id, texte) => {
+        const a = presents.find(x => x.id === id);
+        if (!a || !nommeDans(texte, a.nom)) return id;
+        const autres = presents.filter(x => x.id !== id && x.type === "pnj" && !nommeDans(texte, x.nom));
+        return autres.length === 1 ? autres[0].id : "";
+    };
     ((rendu && rendu.souvenirs) || []).forEach(sv => {
-        const id = idDuNom(sv && sv.nom);
+        const donne = idDuNom(sv && sv.nom), id = proprietaire(donne, (sv && sv.texte) || "");
         if (!id || !sv.texte) return;
-        souvenirs.push({ ame: id, texte: String(sv.texte).slice(0, 300), sujets: (sv.a_propos_de || []).map(idDuNom).filter(Boolean), importance: Math.max(1, Math.min(3, Math.round(P.nombre(sv.importance, 1)))) });
+        const sujets = [...new Set([...(sv.a_propos_de || []).map(idDuNom), donne])].filter(x => x && x !== id);
+        souvenirs.push({ ame: id, texte: String(sv.texte).slice(0, 300), sujets, importance: Math.max(1, Math.min(3, Math.round(P.nombre(sv.importance, 1)))) });
     });
     calcul.evenements.forEach((e, i) => {
         if (typeDe(e.cible) !== "pnj" || souvenirs.some(sv => sv.ame === e.cible)) return;

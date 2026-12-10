@@ -213,7 +213,9 @@
 .recit-avatars.visible { opacity: 1; }
 .ruban-image { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none;
   -webkit-user-select: none; user-select: none; -webkit-user-drag: none;
-  filter: drop-shadow(calc(var(--u) * 0.35) calc(var(--u) * 0.6) calc(var(--u) * 0.7) rgba(0, 0, 0, 0.6)); }
+  filter: drop-shadow(calc(var(--u) * 0.35) calc(var(--u) * 0.6) calc(var(--u) * 0.7) rgba(0, 0, 0, 0.6))
+    /* (v567) Nico : « une légère ombre portée sous le marque-page qui dépasse avec l'avatar, côté droit » : sur la page. */
+    drop-shadow(calc(var(--u) * 0.9) calc(var(--u) * 0.15) calc(var(--u) * 0.9) rgba(40, 20, 5, 0.38)); }
 /* Une couche par personnage, sur le corps du ruban : invisible, puis là en fondu. */
 .papier-avatar { position: absolute; top: 0; height: 100%; left: 24.9%; width: 45.8%; cursor: pointer;
   opacity: 0; pointer-events: none; transition: opacity 0.45s ease; }
@@ -267,7 +269,7 @@
 /* (v556) LES DEUX FLÈCHES DU BAS (grimoire_recit.js, #recit-fleches) : au milieu du livre (sous le dos, x 1008), sur
    le bas de la couverture (y 1046 → 1080, le bas de l'écran), toutes petites, blanches ; seulement en récit, en fondu. */
 .fleches-recit { position: absolute; left: calc(1008px * var(--s, 1)); top: calc(1063px * var(--s, 1)); transform: translate(-50%, -50%); z-index: 6;
-  display: flex; gap: calc(var(--u) * 1.4); opacity: 0; pointer-events: none; transition: opacity 0.5s ease; }
+  display: flex; gap: calc(var(--u) * 4); opacity: 0;   /* (v567) Nico : « les deux flèches du bas, écarte-les un peu l'une de l'autre » (1,4 → 4) */ pointer-events: none; transition: opacity 0.5s ease; }
 .fleches-recit.visible { opacity: 1; pointer-events: auto; }
 .fleche-recit { display: block; margin: 0; padding: calc(var(--u) * 0.6) calc(var(--u) * 1); border: 0; background: none; cursor: pointer;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.85; transition: opacity 0.2s ease, transform 0.2s ease; }
