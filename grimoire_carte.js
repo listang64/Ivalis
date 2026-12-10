@@ -24,7 +24,17 @@
 //  Les boîtes vivent sur la double page entière, en unités de l'image du
 //  livre (les deux pages : 1514 × 984 ; la page de gauche de 0 à 757).
 //  La base : Carte_Livre/Zones — { Prochain_Numero, Zones: { "<n>":
-//  { Numero, Points: [{ x, y }, …] } } }, écouté par tous les postes.
+//  { Numero, Points: [{ x, y }, …], Region } } }, écouté par tous les postes.
+//
+//  (v564) LES RÉGIONS DE LA CARTE DU MONDE. Nico : « un outil DEV pour la map
+//  principale, que je puisse faire des boîtes par région, de ses limites, et
+//  qu'ensuite, en mode édition, en cliquant sur la boîte, ça ouvre une popup
+//  pour rentrer la description de cette région ». Chaque boîte porte sa région
+//  (Region : le numéro de sa fiche, Cartes_Regionales/{n} ; 0 = aucune ; absent
+//  = la table d'avant, grimoire_regions.js). En édition, un clic sur une boîte
+//  (sans la glisser) ouvre la fenêtre du descriptif (descriptifs_regions.js),
+//  avec le choix de la région de la boîte. La boîte borne la région : le point
+//  doré du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -103,17 +113,44 @@ function lireDocument(data) {
     Object.entries((data && data.Zones) || {}).forEach(([cle, z]) => {
         const numero = Number((z && z.Numero) || cle);
         const points = Array.isArray(z && z.Points) ? z.Points.map(p => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) : [];
-        if (numero > 0 && points.length >= 3) zones[numero] = { numero, points };
+        // (v564) La région de la boîte : un numéro de fiche, 0 (aucune), ou null (la table d'avant).
+        const region = z && z.Region !== undefined && z.Region !== null && Number.isFinite(Number(z.Region)) ? Math.max(0, Number(z.Region)) : null;
+        if (numero > 0 && points.length >= 3) zones[numero] = { numero, points, region };
     });
     return zones;
 }
+// (v564) Les boîtes ont changé : leurs régions suivent (grimoire_regions.js).
+const signaler = () => { try { window.dispatchEvent(new CustomEvent("zones-livre-maj")); } catch (e) { /* vieux navigateur */ } };
 function appliquer(data) {
     if (geste) { enAttente = data; return; }
     window.ZONES_LIVRE = lireDocument(data);
     const max = Math.max(0, ...Object.keys(window.ZONES_LIVRE).map(Number));
     prochainNumero = Math.max(Number(data && data.Prochain_Numero) || 1, max + 1);
     if (selection && !window.ZONES_LIVRE[selection]) selection = null;
+    signaler();
     dessiner();
+}
+// (v564) La région d'une boîte (celle qu'on lui a donnée, sinon la table d'avant).
+const regionDe = (numero) => {
+    const n = Number(numero), z = window.ZONES_LIVRE[n];
+    if (z && z.region !== null && z.region !== undefined) return z.region > 0 ? z.region : null;
+    return (window.ZONE_VERS_REGION && Number(window.ZONE_VERS_REGION[n])) || null;
+};
+// (v564) Donner sa région à une boîte (0 : aucune).
+async function lierRegion(numero, region) {
+    const n = Number(numero), z = window.ZONES_LIVRE[n];
+    if (!z || !estDev()) return false;
+    z.region = Math.max(0, Number(region) || 0);
+    signaler();
+    dessiner();
+    try { await updateDoc(ref(), { ["Zones." + n + ".Region"]: z.region }); return true; }
+    catch (e) { console.error("Région de la boîte " + n + " :", e); return false; }
+}
+// (v564) En édition, un clic sur une boîte : la fenêtre de sa région (son descriptif pour le MJ).
+function ouvrirRegionDeZone(numero) {
+    const n = Number(numero);
+    if (!window.ZONES_LIVRE[n] || typeof window.ouvrirDescriptifRegion !== "function") return false;
+    return window.ouvrirDescriptifRegion(regionDe(n) || 0, { direct: true, zone: n });
 }
 async function enregistrer(numero) {
     const z = window.ZONES_LIVRE[numero];
@@ -204,6 +241,11 @@ function dessiner() {
             const t = el("text", { class: "region-numero", x: c.x, y: c.y, "font-size": police, "stroke-width": 4, "text-anchor": "middle", "dominant-baseline": "central" });
             t.textContent = String(z.numero);
             g.appendChild(t);
+            // (v564) Le nom de sa région, sous le numéro.
+            const r = regionDe(z.numero), carte = r && (window.CARTES_REGIONALES || {})[r];
+            const nom = el("text", { class: "region-numero region-nom-zone", x: c.x, y: c.y + police * 1.05, "font-size": police * 0.6, "stroke-width": 3, "text-anchor": "middle", "dominant-baseline": "central" });
+            nom.textContent = carte ? carte.nom : (r ? `Région ${r}` : "sans région");
+            g.appendChild(nom);
             z.points.forEach((p, i) => g.appendChild(el("rect", { class: "region-poignee", x: p.x - poignee / 2, y: p.y - poignee / 2, width: poignee, height: poignee, "data-role": "point", "data-index": i })));
         }
         svg.appendChild(g);
@@ -253,11 +295,13 @@ function brancherGestes(svg) {
     });
     const finir = () => {
         if (!geste) return;
-        const { numero, bouge, cree } = geste;
+        const { numero, bouge, cree, type } = geste;
         geste = null;
         if (bouge || cree) enregistrer(numero);
         if (enAttente) { const d = enAttente; enAttente = null; appliquer(d); }
         else if (bouge) dessiner();
+        // (v564) Un clic sur la boîte, sans la glisser : la fenêtre de sa région.
+        if (!bouge && !cree && type === "deplacer") ouvrirRegionDeZone(numero);
     };
     window.addEventListener("pointerup", finir);
     window.addEventListener("pointercancel", finir);
@@ -301,39 +345,19 @@ function poserOnglets() {
     const nouveau = document.createElement("div");
     nouveau.id = "dev-onglet-nouveau";
     nouveau.innerHTML = `
-        <div class="popup-regions-sous-titre">📖 Les zones de la carte du livre</div>
+        <div class="popup-regions-sous-titre">🗺️ Les régions de la carte du monde</div>
         <label class="popup-regions-case"><input type="checkbox" id="case-zones-livre-visibles"> Afficher les boîtes</label>
         <button type="button" id="btn-zones-livre-nouvelle" class="popup-regions-bouton">+ Nouvelle boîte</button>
         <div id="zones-livre-selection" class="popup-regions-info">Aucune boîte sélectionnée</div>
         <button type="button" id="btn-zones-livre-supprimer" class="popup-regions-bouton secondaire" disabled>Supprimer cette boîte</button>
         <div id="zones-livre-total" class="popup-regions-total"></div>
-        <p class="popup-regions-aide">Sur la double page de la carte : une boîte glissée se déplace, ses coins s'étirent, un clic sur un bord ajoute un point, un double-clic sur un point l'enlève.</p>
+        <p class="popup-regions-aide">Sur la double page de la carte du monde, une boîte par région, à ses limites : glissée, elle se déplace ; ses coins s'étirent ; un clic sur un bord ajoute un point, un double-clic sur un point l'enlève. Un clic sur la boîte ouvre sa région : son nom et son descriptif pour le MJ.</p>
         <div class="popup-regions-sous-titre">⚔️ Le combat du récit</div>
         <button type="button" id="btn-passer-combat-rp" class="popup-regions-bouton">Passer le combat (compté gagné)</button>
         <p class="popup-regions-aide">(v307) Un combat lancé se termine aussitôt, comme une victoire : le Narrateur reprend le récit.</p>`;
     tete.after(onglets);
     onglets.after(ancien);
     ancien.after(nouveau);
-    // (v308) Les outils de la carte régionale ouverte (l'usure, les villages, les
-    // terrains, le groupe, le téléport) passent dans « Nouveau » : ils servent sur
-    // la carte régionale du livre.
-    const outilsRegion = document.getElementById("regions-dev-carte");
-    if (outilsRegion) {
-        // Sa place d'avant (l'ancienne interface) est gardée : il y retourne hors du livre.
-        repereOutils = document.createComment("outils-region");
-        outilsRegion.parentNode.insertBefore(repereOutils, outilsRegion);
-        const tete = document.createElement("div");
-        tete.className = "popup-regions-sous-titre";
-        tete.id = "dev-nouveau-region-titre";
-        tete.textContent = "🗺️ La carte régionale (dans le livre)";
-        const aide = document.createElement("p");
-        aide.className = "popup-regions-aide";
-        aide.id = "dev-nouveau-region-aide";
-        aide.textContent = "Ouvre la double page d'une région pour ses outils.";
-        nouveau.appendChild(tete);
-        nouveau.appendChild(aide);
-    }
-    placerOutilsRegion(!!(G() && G().enPartie && G().enPartie()));
     onglets.addEventListener("click", (e) => {
         const b = e.target.closest("[data-onglet]");
         if (!b) return;
@@ -350,16 +374,6 @@ function poserOnglets() {
     });
     choisirOnglet(lire(CLE_ONGLET) === "ancien" ? "ancien" : "nouveau");
 }
-// (v308) Les outils régionaux : dans « Nouveau » quand le livre tient la partie,
-// à leur ancienne place sinon (l'ancienne interface, ses tests).
-let repereOutils = null;
-function placerOutilsRegion(dansLeLivre) {
-    const outils = document.getElementById("regions-dev-carte"), nouveau = document.getElementById("dev-onglet-nouveau");
-    if (!outils || !nouveau) return;
-    if (dansLeLivre) { if (outils.parentNode !== nouveau) nouveau.appendChild(outils); return; }
-    if (repereOutils && repereOutils.parentNode && outils.previousSibling !== repereOutils) repereOutils.parentNode.insertBefore(outils, repereOutils.nextSibling);
-}
-window.placerOutilsRegionDev = placerOutilsRegion;
 function choisirOnglet(nom) {
     const voulu = nom === "ancien" ? "ancien" : "nouveau";
     ecrire(CLE_ONGLET, voulu);
@@ -381,9 +395,10 @@ function majPopup() {
     const total = document.getElementById("zones-livre-total");
     const caseV = document.getElementById("case-zones-livre-visibles");
     const z = selection && window.ZONES_LIVRE[selection];
-    if (info) info.textContent = z ? `Boîte n° ${z.numero} sélectionnée · ${z.points.length} points` : "Aucune boîte sélectionnée";
+    const r = z && regionDe(z.numero), carte = r && (window.CARTES_REGIONALES || {})[r];
+    if (info) info.textContent = z ? `Boîte n° ${z.numero} · ${carte ? carte.nom : (r ? "Région " + r : "sans région")} · ${z.points.length} points` : "Aucune boîte sélectionnée";
     if (suppr) suppr.disabled = !z;
-    if (total) { const n = Object.keys(window.ZONES_LIVRE).length; total.textContent = n === 0 ? "Aucune boîte pour l'instant" : `${n} boîte${n > 1 ? "s" : ""} sur la carte du livre`; }
+    if (total) { const n = Object.keys(window.ZONES_LIVRE).length; total.textContent = n === 0 ? "Aucune boîte pour l'instant" : `${n} boîte${n > 1 ? "s" : ""} sur la carte du monde`; }
     if (caseV) caseV.checked = visiblesCoche();
 }
 
@@ -420,6 +435,7 @@ function entrer() {
 
 window.GRIMOIRE_CARTE = {
     entrer, dessiner, creerZone, supprimerZone, afficher, choisirOnglet, surClic,
+    regionDe, lierRegion, ouvrirRegionDeZone,            // (v564) la région de chaque boîte
     appliquer: (data) => appliquer(data || {}),
     selection: () => selection, surLaCarte, LARGEUR, HAUTEUR
 };

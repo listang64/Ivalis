@@ -81,7 +81,8 @@ await section(async () => {
   const g = lire("grimoire.js"), ix = lire("index.html"), ia = lire("ia_master.js");
   verifier("un onglet « Lieux » dans le bandeau, entre Carte et Récit", /\["carte", "Carte", "marque-page"\],[\s\S]{0,400}\["lieux", "Lieux", "marque-lieux"\],[\s\S]{0,120}\["recit", "Récit"/.test(g));
   verifier("plus de marque-page de la marche (ni bouton, ni geste, ni style)", !/marque-marche/.test(g) && !/marque-marche/.test(lire("grimoire.css")) && !/grimoire-marque-marche/.test(lire("grimoire_regions.js") + lire("loupe_cartes.js")));
-  verifier("index.html charge les nouveaux modules et styles", ['decouvertes.js?v=1', 'voyage_rp.js?v=1', 'grimoire_lieux.js?v=1', 'grimoire_lieux.css?v=1', 'voyage_rp.css?v=1'].every(x => ix.includes(x)));
+  // (v564) decouvertes.js a monté de version : le numéro n'est plus vérifié ici.
+  verifier("index.html charge les nouveaux modules et styles", [/decouvertes\.js\?v=\d+/, /voyage_rp\.js\?v=\d+/, /grimoire_lieux\.js\?v=\d+/, /grimoire_lieux\.css\?v=\d+/, /voyage_rp\.css\?v=\d+/].every(x => x.test(ix)));
   verifier("le narrateur : le détecteur avant lui, les lieux connus dans son contexte, les lieux cités après", /VOYAGE_RP\.avantLeMJ/.test(ia) && /DECOUVERTES\.contexteMJ\(\)/.test(ia) && /VOYAGE_RP\.apresLeMJ\(\{ texteMJ: reponseTexte \}\)/.test(ia));
   const gl = lire("grimoire_lieux.js");
   verifier("la page des lieux ne lit jamais la fiche du narrateur (Accroche_MJ, Graine_POI)", !/Accroche_MJ|Graine_POI|Secret_/.test(gl));
@@ -239,7 +240,11 @@ await section(async () => {
   const reg = await p.evaluate(() => Object.fromEntries(Object.entries(window.__docs).filter(([k]) => k.startsWith("Systeme_Parties/P1/Decouvertes/")).map(([k, v]) => [k.split("/").pop(), v.Etat])));
   verifier("le registre de la partie : visité, localisé, mentionné (la rumeur a son propre identifiant)", reg.L_KESH === "visite" && reg.L_ORSA === "localise" && reg.R_tour_noire === "mentionne", JSON.stringify(reg));
   const kesh = await p.evaluate(() => window.DECOUVERTES.entree("L_KESH"));
-  verifier("…la visite note les bâtiments du lieu", kesh && kesh.Batiments_Connus.length === 1 && kesh.Batiments_Connus[0].Nom === "La taverne du Filet");
+  // (v564) Nico : « les bâtiments se créent quand les joueurs vont dedans en RP » : la visite ne les note plus
+  // (corrections_v564.mjs, MIA_Batiment et DECOUVERTES.entrerBatiment).
+  verifier("…(v564) la visite ne note plus les bâtiments du lieu (ils viennent quand on y entre)", kesh && (kesh.Batiments_Connus || []).length === 0);
+  // …le groupe entre dans la taverne (MIA_Batiment) : elle rejoint le registre (la fiche du lieu la montre plus bas).
+  await p.evaluate(() => window.DECOUVERTES.entrerBatiment("L_KESH", { Id: "B1", Nom: "La taverne du Filet" }));
   const notes = await p.evaluate(() => [...document.querySelectorAll("#notes-lieux .note-lieu")].map(n => n.textContent));
   verifier("une notification discrète à chaque nouveauté (« Lieu visité », « Lieu localisé », « Nouvelle connaissance »)", notes.some(t => /Lieu visité/.test(t)) && notes.some(t => /Lieu localisé/.test(t)) && notes.some(t => /Nouvelle connaissance/.test(t)), JSON.stringify(notes));
   verifier("…l'onglet Lieux s'allume d'un signal discret", await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="lieux"]').classList.contains("nouveaute")));

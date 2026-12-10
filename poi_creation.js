@@ -21,10 +21,17 @@
 //    3. MIA_POI (Gemini, 0,80 à 1,20 °C au hasard) brode le lieu : nom,
 //       description, sécurité, peuple, accroche pour le MJ, bâtiments, ce qu'on
 //       dessine sur la carte et l'illustration — sous des règles strictes ;
-//    4. la fiche (Monde_Lieux) et ses bâtiments (Monde_Batiment) en base :
-//       le lieu existe dès ce moment, le MJ peut parler ;
-//    5. EN FOND : le calque sur la carte (comme les villages, v273),
-//       l'illustration du lieu (comme MIA_CARTO), puis celles des bâtiments.
+//    4. la fiche (Monde_Lieux) en base : le lieu existe dès ce moment, le MJ
+//       peut parler ;
+//    5. EN FOND : le calque sur la carte (comme les villages, v273) et
+//       l'illustration du lieu (comme MIA_CARTO).
+//
+//  (v564) LES BÂTIMENTS NAISSENT QUAND ON Y ENTRE. Nico : « normalement les
+//  bâtiments se créent quand les joueurs vont dedans en RP, pas à la création
+//  d'un lieu ». MIA_POI les imagine toujours, mais ils restent des idées dans
+//  la fiche du lieu (Batiments_Prevus : nom, intérieur, atmosphère, image),
+//  sans document ni image ; MIA_Batiment (ia_master.js) crée le bâtiment
+//  (Monde_Batiment) quand le groupe y entre, en reprenant l'idée prévue.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -35,7 +42,6 @@ const MAX_BATIMENTS = 4;
 
 const nettoyerId = (nom) => String(nom).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "_");
 const nouvelIdLieu = (nom) => `L_${Math.floor(Math.random() * 100000).toString().padStart(5, "0")}_${nettoyerId(nom)}`;
-const nouvelIdBatiment = () => "B-" + Math.floor(Math.random() * 1000000);
 window.TAILLE_POI = TAILLE_POI;
 
 function cles() {
@@ -168,19 +174,15 @@ window.creerLieuPoi = async function(options) {
         Origine: o.origine || (o.impose && !o.impose.rumeur ? "Mission" : "POI"), ...(o.impose && o.impose.missionId ? { Mission_Guilde: o.impose.missionId } : {}),
         // (v563) Le cahier « Exploration RP » : un lieu né d'une partie le dit (ID_Partie) ; le registre des lieux connus
         // de cette partie le suit (decouvertes.js).
-        Decouvert_Par: window.ID_PARTIE_COURANTE || "", ID_Partie: window.ID_PARTIE_COURANTE || "", Cree_Le: Date.now(), Calque_Plein: true
+        Decouvert_Par: window.ID_PARTIE_COURANTE || "", ID_Partie: window.ID_PARTIE_COURANTE || "", Cree_Le: Date.now(), Calque_Plein: true,
+        // (v564) Les bâtiments : des idées, créés quand le groupe y entre (MIA_Batiment, ia_master.js).
+        Batiments_Prevus: lieu.batiments.map(b => ({ Nom: b.nom, Description: b.description, Stigmates: b.stigmates, Prompt_Image: b.prompt }))
     };
     await setDoc(doc(db, "Monde_Lieux", id), fiche);
     const batiments = [];
-    for (const b of lieu.batiments) {
-        const idB = nouvelIdBatiment();
-        await setDoc(doc(db, "Monde_Batiment", idB), { ID_Batiment: idB, ID_Lieu: id, Nom_Batiment: b.nom, Description_Details: b.description,
-                                                       Stigmates: b.stigmates, URL_Cloudinary: "" });
-        batiments.push({ id: idB, prompt: b.prompt });
-    }
     // Tout de suite sur la carte (le calque viendra).
     if (window.VILLAGES_REGIONAUX && typeof window.appliquerLieuLocal === "function") window.appliquerLieuLocal(id, fiche);
-    console.log(`[MIA_POI] 🏛️ « ${lieu.nom} » (${lieu.type}) est né : ${batiments.length} bâtiment(s).`);
+    console.log(`[MIA_POI] 🏛️ « ${lieu.nom} » (${lieu.type}) est né : ${fiche.Batiments_Prevus.length} bâtiment(s) prévu(s), créé(s) quand le groupe y entrera.`);
     // 5. Les images, en fond. (v563) `o.sansImages` (un lieu repéré par l'éclaireur) : elles attendent la première
     // visite du groupe (decouvertes.js, illustrerSiBesoin).
     if (o.sansImages) return { id, nom: lieu.nom, type: lieu.type, fiche, graine, batiments, images: Promise.resolve({}) };
@@ -203,13 +205,6 @@ window.creerLieuPoi = async function(options) {
                 }
             }
         } catch (e) { console.error("[MIA_POI] L'illustration n'a pas abouti :", e); }
-        for (const b of batiments) {
-            try {
-                if (typeof window.genererImageBatiment !== "function") break;
-                const url = await window.genererImageBatiment(b.prompt);
-                if (url) await updateDoc(doc(db, "Monde_Batiment", b.id), { URL_Cloudinary: url });
-            } catch (e) { console.error("[MIA_POI] Image de bâtiment :", e); }
-        }
         return maj;
     })();
     return { id, nom: lieu.nom, type: lieu.type, fiche, graine, batiments, images };

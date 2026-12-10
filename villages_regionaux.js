@@ -33,36 +33,32 @@
 //       rattaché à sa carte et à sa place.
 //
 //  EN JEU : le calque est posé sur la carte (plus de nuages régionaux pour le
-//  cacher, v286) ; le survol dit son nom. En DEV, un clic le choisit — entouré
-//  à la main, en rouge (v286) : « Redessiner » (même village, nouveau dessin)
-//  ou « Supprimer ».
+//  cacher, v286) ; le survol dit son nom.
+//
+//  (v564) Nico : « vire tout ce qui était en rapport avec les map régionales » :
+//  plus d'outils DEV (pastilles, création des villages, redessin, sélection,
+//  suppression en cascade). Restent la lecture des lieux (VILLAGES_REGIONAUX),
+//  leur calque et la fabrique des calques (fabriquerCalqueLieu, poi_creation.js).
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import {
-    collection, doc, onSnapshot, setDoc, deleteDoc, query, where, getDocs
+    collection, onSnapshot, query, where
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 const COLLECTION_LIEUX = "Monde_Lieux";
-// v281 (Nico : « réduis par deux la taille des carrés des villages et POI…
-// et le dessin dans le carré doit prendre plus de place, pour ne pas perdre
-// en taille ») : 4 % au lieu de 8 %, et le dessin occupe le carré presque
-// entier (MASQUE_DESSIN) au lieu de son centre.
-const TAILLE_DEFAUT = 0.04;          // le côté d'une pastille, en part de la hauteur de la carte
-const TAILLE_MIN = 0.02, TAILLE_MAX = 0.3;
+// v281 (Nico : « le dessin dans le carré doit prendre plus de place ») : le
+// dessin occupe le carré presque entier (MASQUE_DESSIN) au lieu de son centre.
 const MASQUE_DESSIN = 0.86;          // jusqu'où le modèle peint (distance « carrée arrondie » au centre)
 const CALQUE_PLEIN = 0.8, CALQUE_FONDU = 0.97;   // le calque : plein, puis fondu vers le bord
-const MAX_PAR_LOT = 12;
 const COTE_IA = 1024;                // le carré envoyé au dessin
 const QUALITE_DESSIN = "low";        // Nico : « mets le low pour commencer »
 const DOSSIER_CLOUDINARY = "Villages_Regions";
 const SVG_NS = "http://www.w3.org/2000/svg";
-const SECURITES = ["Inconnue", "Faible", "Moyenne", "Élevée", "Cauchemar"];
 
 const $ = (id) => document.getElementById(id);
 const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
 const borne = (v, min, max) => Math.max(min, Math.min(max, v));
 const lisse = (a, b, x) => { const t = borne((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const clic = () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); };
 const attendre = (ms) => new Promise(r => setTimeout(r, ms));
 const carteOuverte = () => (typeof window.carteRegionaleOuverte === "function" ? window.carteRegionaleOuverte() : null);
 const cadrage = () => (typeof window.cadrageCarteRegion === "function" ? window.cadrageCarteRegion() : null);
@@ -70,13 +66,8 @@ const cadrage = () => (typeof window.cadrageCarteRegion === "function" ? window.
 // --- L'ÉTAT ---------------------------------------------------------------
 //  Toutes les positions en parts de l'image : x, y le CENTRE (part de la
 //  largeur, de la hauteur), taille le CÔTÉ (part de la hauteur).
-let pastilles = [];        // { id, x, y, taille }
 let villages = {};         // id → { id, numero, nom, description, securite, peuple, visuel, x, y, taille, calque }
-let selection = null;      // le village choisi (DEV)
-let enCours = false;
-let numeroPastille = 1;
 window.VILLAGES_REGIONAUX = villages;
-window.pastillesVillages = () => pastilles.map(p => ({ ...p }));
 
 // --- LES VILLAGES DE LA BASE ---------------------------------------------
 function lireVillage(id, d) {
@@ -92,16 +83,26 @@ function lireVillage(id, d) {
              origine: d.Origine || "", partie: d.ID_Partie || d.Decouvert_Par || "" };
 }
 // Ce que l'écoute (ou un banc) reçoit : [{ id, data }].
-window.appliquerVillagesDeLaBase = function(liste) {
+// (v564) La refonte des collections du monde (monde_service.js) : un lieu né d'une partie (un POI, une mission,
+// l'éclaireur : ID_Partie) n'existe que pour elle ; les autres parties ne le voient plus. Le monde commun (sans partie)
+// reste à tous. La liste brute est gardée : on refiltre quand la partie change (app.js, « partie-courante-maj »).
+let brutVillages = [], partieFiltree = null;
+const visiblePourLaPartie = (v) => !v.partie || v.partie === (window.ID_PARTIE_COURANTE || "");
+function poserVillages() {
+    partieFiltree = window.ID_PARTIE_COURANTE || "";
     Object.keys(villages).forEach(k => delete villages[k]);
-    (liste || []).forEach(({ id, data }) => {
+    brutVillages.forEach(({ id, data }) => {
         const v = data && lireVillage(id, data);
-        if (v && v.numero > 0 && Number.isFinite(v.x) && Number.isFinite(v.y) && v.taille > 0) villages[id] = v;
+        if (v && v.numero > 0 && Number.isFinite(v.x) && Number.isFinite(v.y) && v.taille > 0 && visiblePourLaPartie(v)) villages[id] = v;
     });
-    if (selection && !villages[selection]) selection = null;
     dessiner();
     suivreBulleDuLieu();
+}
+window.appliquerVillagesDeLaBase = function(liste) {
+    brutVillages = (liste || []).slice();
+    poserVillages();
 };
+window.addEventListener("partie-courante-maj", () => { if ((window.ID_PARTIE_COURANTE || "") !== partieFiltree) poserVillages(); });
 // Un lieu tout juste créé sur ce poste (un POI, v277) : sur la carte sans
 // attendre l'écoute.
 window.appliquerLieuLocal = function(id, data) {
@@ -118,7 +119,7 @@ function suivreBulleDuLieu() {
 }
 const villagesDeLaCarte = (numero) => Object.values(villages).filter(v => v.numero === Number(numero));
 
-// --- LES CALQUES ET LES PASTILLES À L'ÉCRAN --------------------------------
+// --- LE CALQUE À L'ÉCRAN ----------------------------------------------------
 function calques() {
     const carte = $("carte-region");
     if (!carte) return {};
@@ -131,16 +132,7 @@ function calques() {
         const image = $("carte-region-image");
         carte.insertBefore(couche, image ? image.nextSibling : carte.firstChild);
     }
-    let couchePastilles = $("carte-region-pastilles");
-    if (!couchePastilles) {
-        couchePastilles = document.createElement("div");
-        couchePastilles.id = "carte-region-pastilles";
-        couchePastilles.className = "carte-region-pastilles";
-        // Au-dessus des villages ; le titre est au-dessus encore, sur son
-        // propre calque (v285).
-        carte.appendChild(couchePastilles);
-    }
-    return { couche, couchePastilles };
+    return { couche };
 }
 // La place d'un carré, en pixels de l'image. Un lieu d'avant v281 (plein
 // false) ne montre que le centre de son calque, à la même échelle : son carré
@@ -153,21 +145,16 @@ function boite(o, c) {
 }
 function dessiner() {
     const numero = carteOuverte();
-    const { couche, couchePastilles } = calques();
+    const { couche } = calques();
     if (!couche) return;
     const c = cadrage();
     couche.innerHTML = "";
-    couchePastilles.innerHTML = "";
-    if (!numero || !c || !c.largeur) { actualiserDev(); return; }
+    if (!numero || !c || !c.largeur) return;
     const dev = estDev();
     couche.classList.toggle("dev", dev);
     villagesDeLaCarte(numero).forEach(v => {
         const b = boite(v, c);
         const el = elementVillage(v, b);
-        if (selection === v.id) el.classList.add("selectionne");
-        // Entouré à la main, en rouge (v286) : en train de se tracer, tracé, ou qui s'efface.
-        if (selection === v.id) el.appendChild(cercleMain(v, b.cote, traitSelection, "trace", debutTrait));
-        else if (sortante && sortante.id === v.id) el.appendChild(cercleMain(v, b.cote, sortante.trait, "efface", sortante.debut));
         brancherVillage(el, v);
         couche.appendChild(el);
     });
@@ -177,19 +164,6 @@ function dessiner() {
     // (v478) Le camp du clan nomade, sous le logo de la carte du monde (camp.js).
     const campIci = typeof window.elementCampCarte === "function" ? window.elementCampCarte(numero, c) : null;
     if (campIci) couche.appendChild(campIci);
-    if (dev) {
-        pastilles.forEach(p => {
-            const b = boite(p, c);
-            const el = document.createElement("div");
-            el.className = "pastille-village";
-            el.dataset.id = p.id;
-            Object.assign(el.style, { left: b.gauche + "px", top: b.haut + "px", width: b.cote + "px", height: b.cote + "px" });
-            el.innerHTML = `<span class="pastille-village-poignee" title="Agrandir ou rétrécir"></span>`;
-            brancherPastille(el, p);
-            couchePastilles.appendChild(el);
-        });
-    }
-    actualiserDev();
 }
 window.dessinerVillagesRegion = dessiner;
 // (v443) LE « ? » DORÉ DE LA MISSION (missions_guilde.js, marqueMission) : au-dessus de son
@@ -302,50 +276,7 @@ function etiquette(v, cote, suffixe) {
     return svg;
 }
 
-// LA SÉLECTION D'UN LIEU (v286). Nico : « un rond, un ovale imparfait rouge,
-// comme si on avait entouré à la main sur la carte ; quand on sélectionne un
-// lieu, le bruit d'une plume qui entoure quelque chose sur un parchemin ; quand
-// on clique ailleurs sur la map, la sélection disparaît en fondu ». Le trait
-// fait un peu plus d'un tour, ne se referme pas tout à fait, son rayon ondule ;
-// il se trace à l'écran (le temps du bruit de plume), une fois.
-let traitSelection = 0;                 // change à chaque sélection : un nouveau geste
-let debutTrait = 0;                     // quand le cercle du lieu choisi a commencé à se tracer
-let sortante = null;                    // { id, trait, debut } : le cercle qui s'efface
-const DUREE_FONDU_SELECTION_MS = 520;
-// `etat` : "trace" (il se trace, puis reste) ou "efface" ; `debut` : quand ça a
-// commencé — un dessin de la carte entre-temps reprend l'animation où elle en est.
-function cercleMain(v, cote, trait, etat, debut) {
-    const h = hacher(v.id + ":" + trait);
-    const alea = (k) => ((Math.imul(h ^ (k * 2654435761), 1597334677) >>> 0) % 10000) / 10000;
-    const cx = cote / 2, cy = cote * 0.52, rx = cote * 0.68, ry = cote * 0.6;
-    const depart = -Math.PI * (0.55 + 0.3 * alea(1)), tour = Math.PI * 2 * (1.08 + 0.1 * alea(2));
-    const p1 = alea(3) * 6.3, p2 = alea(4) * 6.3, incline = (alea(5) - 0.5) * 0.25;
-    const pts = [], N = 72;
-    for (let i = 0; i <= N; i++) {
-        const f = i / N, a = depart + tour * f;
-        const r = 1 + 0.045 * Math.sin(2 * a + p1) + 0.03 * Math.sin(3 * a + p2) + 0.07 * (f - 0.5);
-        const x = Math.cos(a) * rx * r, y = Math.sin(a) * ry * r;
-        pts.push([cx + x * Math.cos(incline) - y * Math.sin(incline), cy + x * Math.sin(incline) + y * Math.cos(incline)]);
-    }
-    let longueur = 0;
-    for (let i = 1; i < pts.length; i++) longueur += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    const svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("class", "village-cercle" + (etat ? " " + etat : ""));
-    const marge = cote * 0.5;
-    svg.setAttribute("viewBox", `${-marge} ${-marge} ${cote + 2 * marge} ${cote + 2 * marge}`);
-    Object.assign(svg.style, { left: -marge + "px", top: -marge + "px", width: (cote + 2 * marge) + "px", height: (cote + 2 * marge) + "px" });
-    const chemin = document.createElementNS(SVG_NS, "path");
-    chemin.setAttribute("d", "M " + pts.map(p => p[0].toFixed(2) + " " + p[1].toFixed(2)).join(" L "));
-    chemin.setAttribute("stroke-width", (cote * 0.045).toFixed(2));
-    chemin.style.strokeDasharray = longueur.toFixed(1);
-    chemin.style.strokeDashoffset = etat === "trace" ? longueur.toFixed(1) : "0";
-    svg.style.animationDelay = chemin.style.animationDelay = (-Math.max(0, performance.now() - (debut || 0))).toFixed(0) + "ms";
-    svg.appendChild(chemin);
-    return svg;
-}
-
-// Le survol dit le nom (comme les lieux de la carte du monde) ; en DEV, un
-// clic choisit le village.
+// Le survol dit le nom (comme les lieux de la carte du monde).
 function brancherVillage(el, v) {
     el.addEventListener("pointerenter", (e) => {
         if (typeof window.afficherTooltipLieu !== "function") return;
@@ -353,22 +284,15 @@ function brancherVillage(el, v) {
     });
     el.addEventListener("pointermove", (e) => { if (typeof window.deplacerTooltipLieu === "function") window.deplacerTooltipLieu(e); });
     el.addEventListener("pointerleave", () => { if (typeof window.masquerTooltipLieu === "function") window.masquerTooltipLieu(); });
-    // En DEV, l'appui est au village (la carte capturerait sinon le pointeur,
-    // et le clic n'arriverait jamais) : relâché sans avoir bougé, il le choisit.
     el.addEventListener("pointerdown", (e) => {
-        // Le mode voyage (ou le téléport) choisit le village : pas la sélection DEV.
-        if (enCours || (typeof window.modeChoixCarte === "function" && window.modeChoixCarte())) return;
-        if (!estDev()) {
-            // En jeu, un toucher sur un lieu qui a son image l'ouvre (v277) ; la
-            // carte glisse toujours (on ne retient pas le doigt).
-            if (v.image) appuiApercu = { id: v.id, x: e.clientX, y: e.clientY };
-            return;
-        }
-        e.stopPropagation();
-        appuiVillage = { id: v.id, x: e.clientX, y: e.clientY };
+        // Le mode voyage (ou le téléport) choisit le village.
+        if (typeof window.modeChoixCarte === "function" && window.modeChoixCarte()) return;
+        // Un toucher sur un lieu qui a son image l'ouvre (v277) ; la carte glisse
+        // toujours (on ne retient pas le doigt).
+        if (v.image) appuiApercu = { id: v.id, x: e.clientX, y: e.clientY };
     });
 }
-let appuiVillage = null, appuiApercu = null;
+let appuiApercu = null;
 window.addEventListener("pointerup", (e) => {
     if (appuiApercu) {
         const a = appuiApercu;
@@ -378,11 +302,6 @@ window.addEventListener("pointerup", (e) => {
             if (v.image) window.afficherApercuLieu(v);
         }
     }
-    if (!appuiVillage) return;
-    const a = appuiVillage;
-    appuiVillage = null;
-    if (Math.hypot(e.clientX - a.x, e.clientY - a.y) > 6) return;
-    window.selectionnerVillageRegion(selection === a.id ? null : a.id);
 });
 // L'APERÇU D'UN LIEU (v277) : son image en grand, son nom et son type ; un
 // toucher le ferme.
@@ -404,114 +323,6 @@ window.afficherApercuLieu = function(v) {
     if (typeof window.masquerTooltipLieu === "function") window.masquerTooltipLieu();
     return true;
 };
-window.selectionnerVillageRegion = function(id) {
-    const avant = selection;
-    selection = id && villages[id] ? id : null;
-    if (selection === avant) { dessiner(); return selection; }
-    // L'ancien cercle s'efface en fondu ; le nouveau se trace, au bruit de la plume.
-    sortante = avant && villages[avant] ? { id: avant, trait: traitSelection, debut: performance.now() } : null;
-    if (selection) {
-        traitSelection++;
-        debutTrait = performance.now();
-        if (typeof window.jouerSonEvenement === "function") window.jouerSonEvenement("plume-entoure");
-    }
-    dessiner();
-    if (sortante) {
-        const s = sortante;
-        setTimeout(() => { if (sortante === s) { sortante = null; dessiner(); } }, DUREE_FONDU_SELECTION_MS + 40);
-    }
-    return selection;
-};
-// Un toucher ailleurs sur la carte (pas sur un lieu), sans glisser : la
-// sélection s'efface en fondu (v286).
-let appuiAilleurs = null;
-window.addEventListener("pointerdown", (e) => {
-    appuiAilleurs = null;
-    if (!selection || !carteOuverte()) return;
-    const vue = $("vue-carte-region");
-    if (!vue || !e.target || !vue.contains(e.target) || (e.target.closest && e.target.closest(".village-region, .pastille-village"))) return;
-    appuiAilleurs = { x: e.clientX, y: e.clientY };
-});
-window.addEventListener("pointerup", (e) => {
-    const a = appuiAilleurs;
-    appuiAilleurs = null;
-    if (a && selection && Math.hypot(e.clientX - a.x, e.clientY - a.y) <= 6) window.selectionnerVillageRegion(null);
-});
-
-// --- LES GESTES DES PASTILLES ----------------------------------------------
-//  Elles prennent le doigt avant la carte (qui glisserait sinon).
-let geste = null;
-function brancherPastille(el, p) {
-    el.addEventListener("pointerdown", (e) => {
-        if (enCours) return;
-        e.stopPropagation();
-        e.preventDefault();
-        const poignee = e.target.classList.contains("pastille-village-poignee");
-        geste = { id: p.id, type: poignee ? "taille" : "deplacer", x: e.clientX, y: e.clientY, depart: { ...p } };
-    });
-}
-window.addEventListener("pointermove", (e) => {
-    if (!geste) return;
-    const p = pastilles.find(q => q.id === geste.id), c = cadrage();
-    if (!p || !c) { geste = null; return; }
-    e.preventDefault();
-    const dx = (e.clientX - geste.x) / c.zoom, dy = (e.clientY - geste.y) / c.zoom;
-    if (geste.type === "deplacer") {
-        p.x = geste.depart.x + dx / c.largeur;
-        p.y = geste.depart.y + dy / c.hauteur;
-    } else {
-        // Le carré du coin haut droit : vers la droite ou vers le haut, plus grand.
-        p.taille = borne(geste.depart.taille + (dx - dy) / c.hauteur, TAILLE_MIN, TAILLE_MAX);
-    }
-    garderDansLaCarte(p, c);
-    dessiner();
-});
-const lacher = () => { geste = null; };
-window.addEventListener("pointerup", lacher);
-window.addEventListener("pointercancel", lacher);
-// Un carré reste entier sur la carte : la découpe ne sortira jamais de l'image.
-function garderDansLaCarte(p, c) {
-    const demiX = p.taille * c.hauteur / 2 / c.largeur, demiY = p.taille / 2;
-    p.taille = Math.min(p.taille, c.largeur / c.hauteur, 1);
-    p.x = borne(p.x, demiX, 1 - demiX);
-    p.y = borne(p.y, demiY, 1 - demiY);
-}
-
-// --- LE TIRAGE DES PASTILLES -------------------------------------------------
-//  Au hasard, à distance des bords et des autres carrés
-//  (villages et pastilles) — un carré qui n'y arrive pas en 400 essais est
-//  laissé de côté.
-window.genererPastillesVillages = function(nombre, alea) {
-    const numero = carteOuverte(), c = cadrage();
-    if (!numero || !c || !estDev() || enCours) return [];
-    const tirer = alea || Math.random;
-    const n = borne(Math.round(Number(nombre) || 0), 0, MAX_PAR_LOT);
-    const occupes = () => [...villagesDeLaCarte(numero), ...pastilles].map(o => boite(o, c));
-    const chevauche = (b) => occupes().some(o => b.gauche < o.gauche + o.cote * 1.15 && o.gauche < b.gauche + b.cote * 1.15
-                                                && b.haut < o.haut + o.cote * 1.15 && o.haut < b.haut + b.cote * 1.15);
-    const posees = [];
-    for (let i = 0; i < n; i++) {
-        const taille = TAILLE_DEFAUT, cote = taille * c.hauteur, marge = cote / 2 + 0.03 * c.hauteur;
-        for (let essai = 0; essai < 400; essai++) {
-            const x = marge + tirer() * Math.max(0, c.largeur - 2 * marge), y = marge + tirer() * Math.max(0, c.hauteur - 2 * marge);
-            const p = { id: "P" + (numeroPastille++), x: x / c.largeur, y: y / c.hauteur, taille };
-            const b = boite(p, c);
-            if (chevauche(b)) continue;
-            pastilles.push(p);
-            posees.push(p);
-            break;
-        }
-    }
-    dessiner();
-    return posees.map(p => ({ ...p }));
-};
-window.retirerPastillesVillages = function() {
-    if (enCours) return false;
-    pastilles = [];
-    dessiner();
-    return true;
-};
-
 // =========================================================================
 //  MIA_VILLAGE
 // =========================================================================
@@ -522,69 +333,6 @@ function lireCles() {
 }
 const clesManquantes = (cles) => [["gemini", "Gemini"], ["openai", "OpenAI"], ["cloudName", "Cloudinary (nom)"],
     ["cloudKey", "Cloudinary (clé)"], ["cloudSecret", "Cloudinary (secret)"]].filter(([k]) => !cles[k]).map(([, nom]) => nom);
-
-// 1. LE TEXTE : le village, d'après le lore de sa région.
-// (v339) Nico : « les lieux sont nickel, mais les villages ne s'intègrent pas bien dans
-// le paysage de la map ». Les lieux (poi_creation.js) lisent le terrain du point
-// (MIA_TERRAIN) et le descriptif de la région avant d'être inventés ; les villages
-// étaient dessinés à l'aveugle (un village « type », le même en forêt qu'au désert,
-// et aussi gros que le carré). Ils lisent maintenant le même terrain, le même
-// descriptif, et se dessinent en hameau posé dans ce qui est déjà peint.
-const SUJET_VILLAGE = "a small village (a modest cluster of a few buildings, at the same scale as the surrounding map features), nestled into the existing landscape";
-const texteTerrain = (t) => t ? [t.terrain, t.sous_le_groupe, t.resume_mj].filter(Boolean).join(" — ") : "";
-async function terrainDuVillage(numero, p) {
-    if (typeof window.lireTerrainA !== "function") return null;
-    try { return await window.lireTerrainA({ Region: Number(numero), x: p.x, y: p.y }); }
-    catch (e) { console.warn("[MIA_VILLAGE] Terrain illisible :", e); return null; }
-}
-function promptTexte(numero, nomsExistants, terrain) {
-    const carte = (window.CARTES_REGIONALES || {})[numero] || {};
-    const lore = typeof window.loreDeLaRegion === "function" ? window.loreDeLaRegion(numero) : "";
-    const descriptif = typeof window.descriptifRegion === "function" ? (window.descriptifRegion(numero) || {}).texte : (carte.description || "");
-    const t = texteTerrain(terrain);
-    return `Tu es MIA_VILLAGE, l'IA qui peuple les cartes régionales du monde d'Ivalis.
-
-${descriptif ? `Descriptif de la région : ${descriptif}
-
-` : ""}LE LORE (à respecter scrupuleusement) :
-${lore}
-
-La carte : « ${carte.nom || "région inconnue"} ».
-LE TERRAIN à l'endroit du village (lu sur la carte) : ${t || "inconnu"}.
-Les lieux déjà posés sur cette carte : ${JSON.stringify(nomsExistants)}.
-
-Ta mission : invente UN petit village antique de cette région, cohérent avec son lore (les peuples qui y vivent, leurs mœurs, les tensions, les factions)
-ET avec le terrain à cet endroit (pas de port dans le désert, des maisons de bois en forêt, de pierre en montagne, sur pilotis dans un marais…).
-C'est un petit village : un hameau de quelques maisons, jamais une ville.
-Il doit être différent des lieux déjà posés (un autre nom, une autre identité).
-
-Réponds OBLIGATOIREMENT avec un JSON valide, exactement dans ce format :
-{
-  "nom": "Le nom du village (sonorités antiques, sans article superflu)",
-  "description": "Une description riche : atmosphère, architecture, peuple, métiers, croyances, ce qu'on y trouve, une tension ou une rumeur locale.",
-  "securite": "Moyenne",
-  "peuple": "Le peuple majoritaire du village",
-  "visuel": "A very short ENGLISH description of what this village looks like seen from above on a map, built INTO the terrain at this spot: a modest cluster of a few buildings, materials suited to that terrain, how it sits among what is already there (trees, river, hills, sand, rocks…) and one notable feature. Physical elements only, no style words."
-}
-« securite » est un de : ${SECURITES.join(", ")}.`;
-}
-async function inventerVillage(cles, numero, nomsExistants, terrain) {
-    const corps = {
-        systemInstruction: { parts: [{ text: promptTexte(numero, nomsExistants, terrain) }] },
-        contents: [{ role: "user", parts: [{ text: "Crée un nouveau village pour cette carte." }] }],
-        generationConfig: { temperature: 0.95, responseMimeType: "application/json" }
-    };
-    const rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cles.gemini}`,
-                            { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
-    if (!rep.ok) throw new Error(`Gemini a répondu ${rep.status}`);
-    const json = await rep.json();
-    const texte = json && json.candidates && json.candidates[0] && json.candidates[0].content.parts[0].text;
-    const v = JSON.parse(texte);
-    if (!v || !v.nom) throw new Error("MIA_VILLAGE n'a pas rendu de village");
-    return { nom: String(v.nom).trim(), description: String(v.description || "").trim(),
-             securite: SECURITES.includes(v.securite) ? v.securite : "Inconnue",
-             peuple: String(v.peuple || "").trim(), visuel: String(v.visuel || "a small ancient village").trim() };
-}
 
 // 2. LE CARRÉ, découpé dans l'image de la carte, agrandi au format du dessin.
 async function decouper(urlImage, o) {
@@ -768,205 +516,10 @@ function attente(visible, texte, detail) {
 }
 window.afficherAttenteVillages = attente;
 
-function nouvelId(nom) {
-    const n = Math.floor(Math.random() * 100000).toString().padStart(5, "0");
-    return `L_${n}_${String(nom).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "_")}`;
-}
-
-// --- LA CRÉATION -------------------------------------------------------------
-window.creerVillagesRegion = async function() {
-    const numero = carteOuverte();
-    if (!numero || !estDev() || enCours || pastilles.length === 0) return { crees: [], echecs: [] };
-    const cles = lireCles();
-    const manque = clesManquantes(cles);
-    if (manque.length) { message(`Clés manquantes (Paramètres) : ${manque.join(", ")}`); return { crees: [], echecs: [], manque }; }
-    const urlImage = typeof window.imageCarteRegionaleOuverte === "function" ? window.imageCarteRegionaleOuverte() : null;
-    enCours = true;
-    actualiserDev();
-    const lot = pastilles.slice();
-    const crees = [], echecs = [];
-    attente(true, "Création des villages… Patientez", `Village 1 sur ${lot.length}`);
-    for (let i = 0; i < lot.length; i++) {
-        const p = lot[i];
-        try {
-            attente(true, "Création des villages… Patientez", `Village ${i + 1} sur ${lot.length} — MIA_TERRAIN lit le terrain`);
-            const terrain = await terrainDuVillage(numero, p);
-            attente(true, "Création des villages… Patientez", `Village ${i + 1} sur ${lot.length} — MIA_VILLAGE imagine le village`);
-            const noms = villagesDeLaCarte(numero).map(v => v.nom).concat(crees.map(v => v.nom));
-            const v = await inventerVillage(cles, numero, noms, terrain);
-            attente(true, "Création des villages… Patientez", `Village ${i + 1} sur ${lot.length} — MIA_VILLAGE dessine « ${v.nom} »`);
-            const calque = await fabriquerCalque(cles, urlImage, p, v.visuel, SUJET_VILLAGE);
-            const id = nouvelId(v.nom);
-            const fiche = {
-                Nom_Du_Lieu: v.nom, Description_Global: v.description, Niveau_De_Securite: v.securite,
-                Peuple_Dominant: v.peuple, Visuel_Village: v.visuel, Type_Lieu: "Village",
-                Reputations: {}, Stigmates: "", URL_Cloudinary: "",
-                Carte_Regionale: Number(numero),
-                Position_Region: { x: Math.round(p.x * 1e5) / 1e5, y: Math.round(p.y * 1e5) / 1e5, taille: Math.round(p.taille * 1e5) / 1e5 },
-                URL_Calque_Region: calque, Calque_Plein: true,
-                ...(terrain && terrain.terrain ? { Terrain_Village: String(terrain.terrain) } : {})
-            };
-            await setDoc(doc(db, COLLECTION_LIEUX, id), fiche);
-            villages[id] = lireVillage(id, fiche);
-            pastilles = pastilles.filter(q => q.id !== p.id);
-            crees.push(villages[id]);
-            dessiner();
-        } catch (e) {
-            console.error("[MIA_VILLAGE] Village " + (i + 1) + " :", e);
-            echecs.push({ pastille: p.id, erreur: String(e && e.message || e) });
-        }
-    }
-    enCours = false;
-    attente(false);
-    message(echecs.length === 0 ? `✔️ ${crees.length} village${crees.length > 1 ? "s" : ""} créé${crees.length > 1 ? "s" : ""}`
-                                : `${crees.length} créé(s), ${echecs.length} échec(s) — les pastilles restées peuvent être revalidées`);
-    dessiner();
-    return { crees, echecs };
-};
-
-
-// Même village, nouveau dessin (le nom, la description, la place restent).
-window.redessinerVillageRegion = async function(id) {
-    const v = villages[id || selection];
-    if (!v || !estDev() || enCours) return false;
-    const cles = lireCles();
-    const manque = clesManquantes(cles).filter(k => k !== "Gemini");
-    if (manque.length) { message(`Clés manquantes (Paramètres) : ${manque.join(", ")}`); return false; }
-    enCours = true;
-    actualiserDev();
-    attente(true, "Création des villages… Patientez", `MIA_VILLAGE redessine « ${v.nom} »`);
-    try {
-        // Un village d'avant v281 se redessine dans son nouveau carré (la moitié).
-        const taille = Math.round(coteAffiche(v) * 1e5) / 1e5;
-        const calque = await fabriquerCalque(cles, window.imageCarteRegionaleOuverte(), { ...v, taille }, v.visuel || "a small ancient village", v.hub ? SUJET_ERALDUR : SUJET_VILLAGE);
-        await setDoc(doc(db, COLLECTION_LIEUX, v.id), { URL_Calque_Region: calque, Calque_Plein: true,
-                                                        Position_Region: { x: v.x, y: v.y, taille } }, { merge: true });
-        Object.assign(v, { calque, plein: true, taille });
-        message(`✔️ « ${v.nom} » redessiné`);
-        return true;
-    } catch (e) {
-        console.error("[MIA_VILLAGE] Redessin :", e);
-        message("Le dessin n'a pas abouti : " + String(e && e.message || e).slice(0, 120));
-        return false;
-    } finally {
-        enCours = false;
-        attente(false);
-        dessiner();
-    }
-};
-// LA SUPPRESSION EN CASCADE (v331). Nico : « dans le bouton DEV, la possibilité de
-// supprimer village et lieux, et que ça supprime aussi tout ce qui est lié dans la
-// base ; et si plus rien sur la map, la position du groupe est en attente le temps
-// que je le téléporte ailleurs ». Un lieu (village ou POI) emporte ses bâtiments
-// (Monde_Batiment) et les PNJ qui y vivent (Monde_PNJ, au lieu ou dans un de ses
-// bâtiments). Rend ce qui est parti.
-async function supprimerLieuEnBase(id) {
-    const parti = { lieu: id, batiments: [], pnj: [] };
-    const effacer = async (col, ident) => { try { await deleteDoc(doc(db, col, ident)); return true; } catch (e) { console.error(`[DEV] Suppression ${col}/${ident} :`, e); return false; } };
-    try {
-        const bats = await getDocs(query(collection(db, "Monde_Batiment"), where("ID_Lieu", "==", id)));
-        bats.forEach(d => parti.batiments.push(d.id));
-    } catch (e) { console.error("[DEV] Les bâtiments du lieu :", e); }
-    const pnj = new Set();
-    try { (await getDocs(query(collection(db, "Monde_PNJ"), where("ID_Lieu", "==", id)))).forEach(d => pnj.add(d.id)); }
-    catch (e) { console.error("[DEV] Les PNJ du lieu :", e); }
-    for (let i = 0; i < parti.batiments.length; i += 10) {
-        try { (await getDocs(query(collection(db, "Monde_PNJ"), where("ID_Batiment", "in", parti.batiments.slice(i, i + 10))))).forEach(d => pnj.add(d.id)); }
-        catch (e) { console.error("[DEV] Les PNJ des bâtiments :", e); }
-    }
-    parti.pnj = [...pnj];
-    for (const p of parti.pnj) await effacer("Monde_PNJ", p);
-    for (const b of parti.batiments) await effacer("Monde_Batiment", b);
-    await effacer(COLLECTION_LIEUX, id);
-    console.log(`🗑️ [DEV] Lieu ${id} supprimé : ${parti.batiments.length} bâtiment(s), ${parti.pnj.length} PNJ.`);
-    return parti;
-}
-window.supprimerLieuEnBaseIvalis = supprimerLieuEnBase;
-// Plus rien sur la carte du groupe (ou il était dans un lieu supprimé) : il attend
-// d'être téléporté (voyage_groupe.js).
-function groupeEnAttenteSiBesoin(numero, idsPartis) {
-    const pos = typeof window.positionGroupeBrute === "function" ? window.positionGroupeBrute() : null;
-    if (!pos || typeof window.mettreGroupeEnAttente !== "function") return false;
-    const dansUnLieuParti = !!pos.Lieu && idsPartis.includes(pos.Lieu);
-    const carteVide = Number(pos.Region) === Number(numero) && villagesDeLaCarte(numero).length === 0;
-    if (!dansUnLieuParti && !carteVide) return false;
-    window.mettreGroupeEnAttente(Number(pos.Region) || Number(numero));
-    return true;
-}
-window.supprimerVillageRegion = async function(id, options) {
-    const v = villages[id || selection];
-    if (!v || !estDev() || enCours) return false;
-    if (!(options && options.sansConfirmer) && typeof window.confirm === "function"
-        && !window.confirm(`Supprimer « ${v.nom} » ? Il disparaît de la carte et de la base, avec ses bâtiments et les PNJ qui y vivent.`)) return false;
-    delete villages[v.id];
-    if (selection === v.id) selection = null;
-    dessiner();
-    enCours = true; actualiserDev();
-    try { await supprimerLieuEnBase(v.id); }
-    finally { enCours = false; actualiserDev(); }
-    groupeEnAttenteSiBesoin(v.numero, [v.id]);
-    message(`✔️ « ${v.nom} » supprimé (et ce qui en dépendait)`);
-    return true;
-};
-// Tous les villages et lieux de la carte ouverte (une carte qui change d'image).
-window.supprimerTousLesLieuxRegion = async function(options) {
-    const numero = carteOuverte();
-    if (!numero || !estDev() || enCours) return 0;
-    const liste = villagesDeLaCarte(numero);
-    if (!liste.length) { message("Aucun village ni lieu sur cette carte."); return 0; }
-    if (!(options && options.sansConfirmer) && typeof window.confirm === "function"
-        && !window.confirm(`Supprimer les ${liste.length} villages et lieux de cette carte ? Ils disparaissent de la base, avec leurs bâtiments et leurs PNJ.`)) return 0;
-    enCours = true; actualiserDev();
-    attente(true, "Suppression des lieux… Patientez", `0 sur ${liste.length}`);
-    try {
-        for (let i = 0; i < liste.length; i++) {
-            attente(true, "Suppression des lieux… Patientez", `« ${liste[i].nom} » (${i + 1} sur ${liste.length})`);
-            delete villages[liste[i].id];
-            await supprimerLieuEnBase(liste[i].id);
-        }
-    } finally { enCours = false; attente(false); selection = null; dessiner(); actualiserDev(); }
-    groupeEnAttenteSiBesoin(numero, liste.map(v => v.id));
-    message(`✔️ ${liste.length} lieu(x) supprimé(s) de cette carte`);
-    return liste.length;
-};
-
-// --- LA POPUP DEV ---------------------------------------------------------------
-function message(texte) {
-    const el = $("villages-dev-etat");
-    if (el) el.textContent = texte || "";
-}
-let devVu = null;
-function actualiserDev() {
-    // Le mode DEV a basculé : les pastilles (DEV seulement) suivent.
-    if (devVu !== null && devVu !== estDev()) { devVu = estDev(); dessiner(); return; }
-    devVu = estDev();
-    const numero = carteOuverte();
-    const bloc = $("regions-dev-villages");
-    if (!bloc) return;
-    bloc.style.display = numero && estDev() ? "block" : "none";
-    if (!numero) return;
-    const nb = $("villages-dev-pastilles"), lot = pastilles;
-    if (nb) nb.textContent = lot.length ? `${lot.length} pastille${lot.length > 1 ? "s" : ""} à valider` : "";
-    const valider = $("btn-valider-villages"), retirer = $("btn-retirer-pastilles"), generer = $("btn-generer-villages");
-    if (valider) { valider.disabled = enCours || lot.length === 0; valider.textContent = lot.length > 1 ? `Créer ces ${lot.length} villages` : "Créer ce village"; }
-    if (retirer) retirer.disabled = enCours || pastilles.length === 0;
-    if (generer) generer.disabled = enCours;
-    const v = selection && villages[selection];
-    const info = $("villages-dev-selection");
-    if (info) info.textContent = v ? `« ${v.nom} »${v.peuple ? " · " + v.peuple : ""} · ${v.securite}` : `${villagesDeLaCarte(numero).length} village(s) et lieu(x) sur cette carte — un clic en choisit un`;
-    const redessiner = $("btn-village-redessiner"), supprimer = $("btn-village-supprimer"), tous = $("btn-lieux-tout-supprimer");
-    if (redessiner) redessiner.disabled = enCours || !v;
-    if (supprimer) supprimer.disabled = enCours || !v;
-    if (tous) tous.disabled = enCours || villagesDeLaCarte(numero).length === 0;
-}
-window.actualiserDevVillages = actualiserDev;
-
 // --- AU CHARGEMENT ---------------------------------------------------------------
 (function demarrer() {
-    // La carte s'ouvre ou se ferme : ses villages viennent avec elle ; les
-    // pastilles d'une autre carte n'ont rien à faire sur celle-ci.
-    window.addEventListener("carte-regionale", (e) => {
-        if (!(e.detail && e.detail.ouverte)) { pastilles = []; selection = null; sortante = null; }
+    // La carte s'ouvre ou se ferme : ses villages viennent avec elle.
+    window.addEventListener("carte-regionale", () => {
         if (typeof window.masquerTooltipLieu === "function") window.masquerTooltipLieu();
         dessiner();
     });

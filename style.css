@@ -4840,12 +4840,7 @@ textarea.input-texte-parchemin {
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   filter: drop-shadow(0.03em 0.06em 0.08em rgba(0, 0, 0, 0.95)) drop-shadow(0 0 0.25em rgba(0, 0, 0, 0.55)); }
 .carte-region-titre-poignee { display: none; }
-/* En édition (DEV) : un cadre pointillé, et le carré du coin haut droit. */
-.carte-region-titre.edition { pointer-events: auto; cursor: move;
-  outline: calc(2px / var(--zoom-region, 1)) dashed rgba(243, 210, 122, 0.95); outline-offset: 0.12em; }
-.carte-region-titre.edition .carte-region-titre-poignee { display: block; position: absolute; top: calc(-7px / var(--zoom-region, 1)); right: calc(-7px / var(--zoom-region, 1));
-  width: calc(14px / var(--zoom-region, 1)); height: calc(14px / var(--zoom-region, 1)); background: #fff;
-  border: calc(2px / var(--zoom-region, 1)) solid #a01212; box-sizing: border-box; cursor: nesw-resize; }
+/* (v564) Plus d'édition DEV des cartes régionales (titre, pastilles et sélection des lieux, terrains) : leurs styles sont partis. */
 
 /* LE RETOUR À LA CARTE DU MONDE : un bouton beige à flèche, à gauche de celui
    qui rouvre le menu (même hauteur, même taille) — et du bouton voyage (v275). */
@@ -4888,21 +4883,6 @@ textarea.input-texte-parchemin {
   letter-spacing: 0.02em; paint-order: stroke; stroke: rgba(246, 232, 200, 0.55); stroke-width: 0.12em; stroke-linejoin: round; }
 .carte-region-villages.dev .village-region { cursor: pointer; }
 /* v281 : plus de carré jaune au survol (Nico) ; la sélection DEV garde le sien. */
-/* v286 : la sélection d'un lieu, entourée à la main en rouge (plus le carré jaune). */
-.village-cercle { position: absolute; overflow: visible; pointer-events: none; }
-.village-cercle path { fill: none; stroke: #a5141c; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; }
-.village-cercle.trace path { animation: tracer-cercle-lieu 0.55s cubic-bezier(.45, .05, .55, .95) forwards; }
-.village-cercle.efface { animation: effacer-cercle-lieu 0.52s ease-out forwards; }
-@keyframes tracer-cercle-lieu { to { stroke-dashoffset: 0; } }
-@keyframes effacer-cercle-lieu { from { opacity: 1; } to { opacity: 0; } }
-/* Les pastilles (DEV) : des carrés rouges à demi transparents, au-dessus des
-   nuages, qu'on glisse ; le carré du coin haut droit règle leur taille. */
-.carte-region-pastilles { position: absolute; inset: 0; pointer-events: none; }
-.pastille-village { position: absolute; box-sizing: border-box; pointer-events: auto; cursor: move; touch-action: none;
-  background: rgba(214, 20, 20, 0.35); border: calc(2px / var(--zoom-region, 1)) solid rgba(196, 20, 20, 0.95); }
-.pastille-village-poignee { position: absolute; top: calc(-7px / var(--zoom-region, 1)); right: calc(-7px / var(--zoom-region, 1));
-  width: calc(14px / var(--zoom-region, 1)); height: calc(14px / var(--zoom-region, 1)); box-sizing: border-box; background: #fff;
-  border: calc(2px / var(--zoom-region, 1)) solid #a01212; cursor: nesw-resize; }
 /* La popup DEV : la partie des villages. */
 .popup-regions-villages { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(138, 106, 42, 0.5); }
 .popup-regions-sous-titre { font-family: 'Cinzel', serif; font-weight: bold; color: #7a0d0d; margin-bottom: 6px; }
@@ -5071,16 +5051,6 @@ textarea.input-texte-parchemin {
 .voile-nuit-voyage { position: fixed; inset: 0; z-index: 10002; pointer-events: none; opacity: 0; transition: opacity 2.2s ease;
   background: radial-gradient(ellipse at center, rgba(12, 16, 42, 0.35) 0%, rgba(6, 8, 24, 0.68) 100%); }
 .voile-nuit-voyage.visible { opacity: 1; }
-
-/* Les terrains praticables (DEV) : verts, pour ne pas les confondre avec les nuages peints. */
-.carte-region-terrains { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.terrain-forme { fill: rgba(46, 160, 67, 0.22); stroke: #1f8a3a; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: fill; cursor: move; }
-.terrain.selectionne .terrain-forme { fill: rgba(232, 180, 40, 0.24); stroke: #f3d27a; stroke-width: 3px; }
-.terrain-bord { stroke: transparent; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: copy; }
-.terrain-bord:hover { stroke: rgba(255, 255, 255, 0.35); }
-.terrain-poignee { fill: #fff; stroke: #1f8a3a; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: all; cursor: crosshair; }
-.terrain.selectionne .terrain-poignee { stroke: #a8741e; }
-.terrain-numero { fill: #fff; stroke: #0d3a16; paint-order: stroke; font-weight: bold; pointer-events: none; }
 
 /* La popup DEV : les curseurs de taille du groupe. */
 .popup-regions-curseur { display: block; font-size: 13px; margin-bottom: 8px; color: #5c3a21; }

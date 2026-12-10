@@ -1,0 +1,64 @@
+// =========================================================================
+//  IVALIS — PROPOSITION DE RÈGLES : LES COLLECTIONS DU MONDE PAR PARTIE (v564)
+// =========================================================================
+//  NE PAS PUBLIER TELLE QUELLE. Ce fichier n'est lu par rien (firebase.json ne pointe que vers firestore.rules) :
+//  c'est la phase 1 de la refonte des collections du monde (monde_service.js), à relire avec Nico avant tout déploiement.
+//
+//  LE CONTRAT (monde_service.js) :
+//    · un MODÈLE (le monde commun) n'a pas d'ID_Partie : tout compte validé le lit ; seul un admin l'écrit ;
+//    · une INSTANCE (Monde_Lieux L…, Monde_Batiment B…, Monde_PNJ PNJ_…) porte ID_Partie : seuls les membres de cette
+//      partie la lisent et l'écrivent, et personne ne change sa partie après coup.
+//
+//  CE QUI MANQUE AVANT DE PUBLIER :
+//    · Systeme_Parties/{p} ne dit pas encore QUI joue (seulement Liste_ID_Personnage). Il faudra un champ
+//      Membres_Joueurs: [ID_Joueur, …] (rempli à la création de la partie, quand on la rejoint, et une fois par la
+//      migration). Sans lui, membre() ci-dessous refuse tout.
+//    · la migration elle-même (Paramètres › L'atelier › « Simuler la migration du monde » en donne le rapport, en
+//      lecture seule) : tant que des fiches ambiguës restent, elles seraient vues comme des modèles (sans ID_Partie).
+//    · Firestore refuse une requête que la règle ne peut pas garantir : les lectures du jeu (where ID_Lieu == …)
+//      devront aussi filtrer where("ID_Partie", "in", [p, ""]), et la migration poser ID_Partie: "" sur les modèles
+//      (un champ absent ne répond pas à « in »).
+//
+//  À INSÉRER dans firestore.rules, avant le dernier `match /{collection}/{document=**}` (qui laisse tout le reste
+//  comme aujourd'hui), avec les fonctions connecte(), chemin(), monCompte(), valide(), admin() déjà là-bas.
+// =========================================================================
+
+    function membre(p) {
+      return valide() && p is string && p != ""
+          && monCompte().data.ID_Joueur in get(chemin("Systeme_Parties", p)).data.get("Membres_Joueurs", []);
+    }
+    // Une fiche du monde : un modèle (sans partie) ou l'instance d'une partie dont on est membre.
+    function lisible(d) { return !("ID_Partie" in d) || d.ID_Partie == "" || membre(d.ID_Partie); }
+    // Écrire : une instance de sa partie (jamais changer de partie), ou un modèle si l'on est admin.
+    function ecriture() {
+      let neuf = request.resource.data;
+      return (("ID_Partie" in neuf) && neuf.ID_Partie != "" && membre(neuf.ID_Partie)
+                && (resource == null || resource.data.get("ID_Partie", "") == neuf.ID_Partie))
+          || (admin() && (resource == null || !("ID_Partie" in resource.data) || resource.data.ID_Partie == neuf.get("ID_Partie", "")));
+    }
+
+    match /Monde_Lieux/{id} {
+      allow read: if valide() && lisible(resource.data);
+      allow create, update: if ecriture();
+      allow delete: if admin();
+    }
+    match /Monde_Batiment/{id} {
+      allow read: if valide() && lisible(resource.data);
+      allow create, update: if ecriture();
+      allow delete: if admin();
+    }
+    match /Monde_PNJ/{id} {
+      allow read: if valide() && lisible(resource.data);
+      allow create, update: if ecriture();
+      allow delete: if admin();
+    }
+    // Les futurs modèles : lus par tous, écrits par un admin.
+    match /Monde_Modeles_Lieux/{id}     { allow read: if valide(); allow write: if admin(); }
+    match /Monde_Modeles_Batiments/{id} { allow read: if valide(); allow write: if admin(); }
+    match /Monde_Modeles_PNJ/{id}       { allow read: if valide(); allow write: if admin(); }
+    // La correspondance modèle → instance d'une partie (monde_service.js, instancier) : jamais réécrite.
+    match /Systeme_Parties/{p}/Instances/{lien} {
+      allow read: if membre(p);
+      allow create: if membre(p);
+      allow update, delete: if admin();
+    }

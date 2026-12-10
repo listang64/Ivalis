@@ -1,0 +1,418 @@
+// v564 — LA REFONTE DES COLLECTIONS DU MONDE (LE SOCLE), LES BÂTIMENTS NÉS QUAND ON Y ENTRE, PLUS D'OUTILS DEV DES CARTES
+// RÉGIONALES, LES BOÎTES DES RÉGIONS DE LA CARTE DU MONDE ET LEUR DESCRIPTIF, LE POINT DORÉ DU GROUPE.
+// Nico : « Lance la refonte des collections du monde, lance le chantier. » ; « Normalement les bâtiments se créent quand
+// les joueurs vont dedans en RP, pas à la création d'un lieu. » ; « Outils DEV : vire tout ce qui était en rapport avec
+// les maps régionales. » ; « un outil DEV pour la map principale, que je puisse faire des box par région, de ses limites,
+// et qu'ensuite en mode édition, en cliquant sur la box, ça ouvre une popup pour rentrer la description de cette
+// région. » ; « un petit point doré qui clignote à l'endroit où se trouve le groupe. »
+// Lancer : node tests_monstres/corrections_v564.mjs
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+
+const RACINE = process.env.IVALIS_RACINE || '/home/user/Ivalis';
+let echecs = 0;
+const verifier = (l, c, d = "") => { if (!c) echecs++; console.log(`  ${l.padEnd(92)} ${c ? "OK" : "ÉCHEC"} ${d}`); };
+const titre = (t) => console.log("\n" + t);
+const section = async (corps) => { try { await corps(); } catch (e) { verifier("la section a pu tourner", false, String(e && e.message || e).slice(0, 160)); } };
+const lire = (f) => { try { return fs.readFileSync(path.join(RACINE, f), 'utf-8'); } catch (e) { return ""; } };
+
+// =========================================================================
+titre("1. LE CODE : PLUS D'OUTILS DEV DES CARTES RÉGIONALES ; LE SOCLE DU MONDE");
+// =========================================================================
+await section(async () => {
+  const ix = lire("index.html"), vr = lire("villages_regionaux.js"), tr = lire("terrains_regionaux.js"), cr = lire("cartes_regionales.js"), vg = lire("voyage_groupe.js"), gc = lire("grimoire_carte.js");
+  verifier("index.html : plus de bloc DEV de la carte régionale (titre, villages, terrains, téléport régional)", !/id="regions-dev-carte"/.test(ix) && !/btn-generer-villages|btn-valider-villages|btn-retirer-pastilles|btn-terrain-nouveau|case-region-titre|btn-lieux-tout-supprimer/.test(ix));
+  verifier("villages : plus de pastilles, de création ni de suppression de lieux (ni la cascade entre parties)", !/genererPastillesVillages|creerVillagesRegion|supprimerLieuEnBase|supprimerTousLesLieuxRegion|selectionnerVillageRegion|inventerVillage/.test(vr));
+  verifier("terrains : plus d'édition (ils restent lus pour le voyage)", !/editionTerrainsRegion|basculerEditionTerrains|creerTerrainRegion|supprimerTerrainRegion/.test(tr) && /export function pointSurTerrainRegion|window\.pointSurTerrainRegion/.test(tr));
+  verifier("carte régionale : plus d'édition du titre ; le voyage n'appelle plus l'édition des terrains", !/basculerEditionTitreRegion|actualiserDevCarteRegionale/.test(cr) && !/editionTerrainsRegion|basculerEditionTerrains/.test(vg));
+  verifier("la carte du monde : plus d'outils régionaux glissés dans le popup DEV", !/placerOutilsRegion/.test(gc + lire("grimoire_regions.js")));
+  verifier("…ni leurs styles (pastilles, cercle de sélection, terrains, titre en édition)", !/pastille-village|village-cercle|terrain-forme|carte-region-titre\.edition/.test(lire("style.css")) && ix.includes("style.css?v=168"));
+  verifier("les modules touchés ont monté de version", ['cartes_regionales.js?v=28', 'villages_regionaux.js?v=21', 'terrains_regionaux.js?v=4', 'grimoire_carte.js?v=7', 'grimoire_regions.js?v=21', 'descriptifs_regions.js?v=3', 'decouvertes.js?v=2', 'poi_creation.js?v=8', 'ia_master.js?v=66', 'app.js?v=209', 'grimoire_parametres.js?v=12'].every(x => ix.includes(x)));
+  const ia = lire("ia_master.js");
+  verifier("le narrateur ne voit que les bâtiments du monde commun et ceux de sa partie", /b\.ID_Partie === idPartieCourante/.test(ia) && /b\.ID_Partie === idPartie\) batimentsExistants\.push/.test(ia));
+  const gp = lire("grimoire_parametres.js");
+  verifier("Paramètres › L'atelier : « Simuler la migration du monde » (monde_service.js, chargé à la demande)", /"Simuler la migration du monde"/.test(gp) && /import\("\.\/monde_service\.js\?v=1"\)/.test(gp));
+  const ms = lire("monde_service.js");
+  verifier("le service du monde : la simulation ne lit que (getDocs), jamais setDoc/updateDoc/deleteDoc/writeBatch", /import \{ doc, collection, getDocs, runTransaction \}/.test(ms) && !/setDoc|updateDoc|deleteDoc|writeBatch|addDoc/.test(ms));
+  const regles = lire("firestore.rules.proposition"), fb = lire("firebase.json");
+  verifier("la proposition de règles existe et n'est pas déployée (firebase.json ne pointe que vers firestore.rules)", /Membres_Joueurs/.test(regles) && /NE PAS PUBLIER/.test(regles) && !/proposition/.test(fb));
+  verifier("app.js prévient quand la partie change (les lieux d'une partie ne se montrent qu'à elle)", (lire("app.js").match(/partie-courante-maj/g) || []).length === 2 && /partie-courante-maj/.test(vr));
+});
+
+// =========================================================================
+//  LE NAVIGATEUR
+// =========================================================================
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg' };
+const serveur = http.createServer((req, res) => {
+  const chemin = path.join(RACINE, decodeURIComponent(req.url.split('?')[0]));
+  if (!chemin.startsWith(RACINE) || !fs.existsSync(chemin) || fs.statSync(chemin).isDirectory()) { res.writeHead(404); res.end('non trouvé'); return; }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(chemin)] || 'text/plain' }); res.end(fs.readFileSync(chemin));
+});
+await new Promise(r => serveur.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${serveur.address().port}`;
+const FAUX_APP = `export const initializeApp = () => ({}); export const getApp = () => ({});`;
+const FAUX_FIRESTORE = `
+  export const initializeFirestore = () => ({}); export const getFirestore = () => ({});
+  export const doc = (_db, ...chemin) => ({ chemin: chemin.join("/") });
+  export const collection = (_db, ...c) => ({ col: c.join("/") });
+  const SUPPR = { __supprimer: true };
+  const docs = () => (window.__docs = window.__docs || {});
+  const cloner = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  const estMap = (v) => v && typeof v === "object" && !Array.isArray(v) && !v.__supprimer;
+  function fusionner(cible, src) {
+    Object.entries(src).forEach(([k, v]) => {
+      if (v && v.__supprimer) { delete cible[k]; return; }
+      if (estMap(v)) { if (!estMap(cible[k])) cible[k] = {}; fusionner(cible[k], v); return; }
+      cible[k] = cloner(v);
+    });
+  }
+  function nettoyer(v) { if (estMap(v)) { Object.keys(v).forEach(k => { if (v[k] && v[k].__supprimer) delete v[k]; else nettoyer(v[k]); }); } return v; }
+  function ecrire(chemin, data, mode) {
+    const d = docs();
+    if (mode === "set") d[chemin] = nettoyer(cloner(Object.fromEntries(Object.entries(data).filter(([k, v]) => !(v && v.__supprimer)))));
+    else if (mode === "merge") { d[chemin] = d[chemin] || {}; fusionner(d[chemin], data); }
+    else if (mode === "update") {
+      if (!d[chemin]) throw new Error("document absent : " + chemin);
+      Object.entries(data).forEach(([cle, v]) => {
+        const parts = cle.split("."); let o = d[chemin];
+        for (let i = 0; i < parts.length - 1; i++) { if (!estMap(o[parts[i]])) o[parts[i]] = {}; o = o[parts[i]]; }
+        const f = parts[parts.length - 1];
+        if (v && v.__supprimer) delete o[f]; else o[f] = nettoyer(cloner(v));
+      });
+    }
+    if (chemin.startsWith("Systeme_Parties/") && chemin.split("/").length === 2 && window.__relaisPartie && typeof window.appliquerVoyageDeLaPartie === "function") {
+      const copie = cloner(d[chemin]);
+      setTimeout(() => window.appliquerVoyageDeLaPartie(copie), 0);
+    }
+  }
+  export const getDoc = async (ref) => { const d = docs()[ref.chemin]; return { exists: () => !!d, data: () => cloner(d || {}) }; };
+  export const query = (c, ...contraintes) => ({ col: c.col, contraintes });
+  export const where = (champ, op, valeur) => ({ type: "where", champ, op, valeur });
+  export const orderBy = (champ) => ({ type: "orderBy", champ }); export const limit = (n) => ({ type: "limit", n });
+  export const getDocs = async (q) => {
+    const col = q.col; const w = (q.contraintes || []).filter(c => c && c.type === "where");
+    const liste = Object.entries(docs()).filter(([k]) => k.startsWith(col + "/") && k.split("/").length === col.split("/").length + 1)
+      .filter(([, v]) => w.every(c => c.op === "==" ? v[c.champ] === c.valeur : c.op === "in" ? c.valeur.includes(v[c.champ]) : true))
+      .map(([k, v]) => ({ id: k.split("/").pop(), ref: { chemin: k }, data: () => cloner(v) }));
+    return { forEach: (f) => liste.forEach(f), docs: liste, empty: liste.length === 0, size: liste.length };
+  };
+  export const setDoc = async (ref, data, options) => { ecrire(ref.chemin, data, options && options.merge ? "merge" : "set"); };
+  export const updateDoc = async (ref, data) => { ecrire(ref.chemin, data, "update"); };
+  export const deleteDoc = async (ref) => { delete docs()[ref.chemin]; };
+  let n = 0;
+  export const addDoc = async (c, data) => { const id = "m" + (++n) + "_" + Date.now(); docs()[c.col + "/" + id] = cloner(data); (window.__ajouts = window.__ajouts || []).push({ col: c.col, id, data: cloner(data) }); return { id }; };
+  export const deleteField = () => SUPPR; export class FieldPath { constructor(...s){this.s=s;} }
+  export const arrayUnion = (...v) => v; export const arrayRemove = (...v) => v;
+  export const increment = (k) => k; export const serverTimestamp = () => Date.now();
+  export const onSnapshot = () => () => {};
+  export const writeBatch = () => { const ops = []; return { set(r, d, o){ ops.push(() => ecrire(r.chemin, d, o && o.merge ? "merge" : "set")); }, update(r, d){ ops.push(() => ecrire(r.chemin, d, "update")); },
+    delete(r){ ops.push(() => { delete docs()[r.chemin]; }); }, commit: async () => { ops.forEach(f => f()); } }; };
+  export const runTransaction = async (_d, fn) => {
+    const ops = [];
+    const tx = { get: async (r) => { const d = docs()[r.chemin]; return { exists: () => !!d, data: () => cloner(d || {}) }; },
+                 update(r, d) { ops.push(() => ecrire(r.chemin, d, "update")); return tx; },
+                 set(r, d, o) { ops.push(() => ecrire(r.chemin, d, o && o.merge ? "merge" : "set")); return tx; } };
+    const res = await fn(tx);
+    ops.forEach(f => f());
+    return res;
+  };
+  export const Timestamp = { now: () => Date.now() };
+`;
+const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
+await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+await p.route('**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_APP }));
+await p.route('**/firebase-firestore.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_FIRESTORE }));
+// Gemini (MIA_POI, MIA_Batiment) : des réponses fixées ici ; les prompts sont gardés.
+const ia = { prompts: [], batiment: { action: "aucun" } };
+const LIEU_POI = { nom: "Gué des Saules", type_lieu: "Hameau", description: "Trois maisons au bord d'un gué.", securite: "Inconnue", peuple: "Humains",
+  accroche_mj: "ACCROCHE_SECRETE", stigmates: "L'eau qui chante.", visuel_carte: "a hamlet", prompt_image: "a hamlet by a ford",
+  batiments: [{ nom: "La Forge du Gué", description: "Une forge basse aux murs noircis.", stigmates: "Le fer qui sonne.", prompt_image: "a low forge" },
+              { nom: "Le Moulin", description: "Une roue qui grince.", stigmates: "La farine.", prompt_image: "a mill" }] };
+await p.route(/generativelanguage\.googleapis\.com/, r => {
+  const corps = r.request().postData() || "";
+  ia.prompts.push(corps);
+  const part = /MIA_Batiment/.test(corps) ? { functionCall: { name: "gererDecor", args: ia.batiment } } : { text: JSON.stringify(LIEU_POI) };
+  r.fulfill({ contentType: 'application/json', headers: {'Access-Control-Allow-Origin':'*'}, body: JSON.stringify({ candidates: [{ content: { parts: [part] } }] }) });
+});
+const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
+await p.goto(base + '/index.html'); await p.waitForTimeout(1500);
+// La partie P1 : le groupe en région 3 ; des lieux du monde commun et d'autres parties ; un bâtiment commun.
+await p.evaluate(() => {
+  window.jouerSonClic = () => {}; window.alert = () => {}; window.jouerSonEvenement = () => true; window.fermerToutesLesFenetres = () => {};
+  localStorage.setItem("ID_JOUEUR_COURANT", "J1");
+  localStorage.setItem("ivalis_GEMINI_API_KEY", "cle");
+  window.__docs = window.__docs || {};
+  window.COMPTE_JOUEUR = { nom: "Ben", admin: false };
+  window.LISTE_PARTIES_CACHE = [{ id: "P1", nom: "Les Lames" }];
+  const heros = [{ idPersonnage: "H1", idJoueur: "J1", prenom: "Thorin", actif: true, creeLe: 1 }];
+  window.PERSOS_JOUEURS_PARTIE = heros; window.PERSOS_PARTIE = heros.slice();
+  const lieu = (id, nom, region, x, y, plus = {}) => ({ id, data: { Nom_Du_Lieu: nom, Carte_Regionale: region, Position_Region: { x, y, taille: 0.05 }, Type_Lieu: "Village", Description_Global: "Un village.", ...plus } });
+  window.__lieux = [lieu("L_KESH", "Kesh", 3, 0.62, 0.5), lieu("L_NOTRE", "Notre gué", 3, 0.3, 0.3, { ID_Partie: "P1", Origine: "POI" }),
+                    lieu("L_LEUR", "Leur tour", 3, 0.4, 0.4, { ID_Partie: "P2", Origine: "POI" }), lieu("L_JADIS", "Vieille ruine", 3, 0.7, 0.7, { Decouvert_Par: "P2" })];
+  window.__lieux.forEach(l => { window.__docs["Monde_Lieux/" + l.id] = l.data; });
+  window.__docs["Monde_Batiment/B1"] = { ID_Lieu: "L_KESH", Nom_Batiment: "La taverne du Filet", Description_Details: "Des filets séchés.", URL_Cloudinary: "" };
+  window.__docs["Systeme_Parties/P1"] = { Position_Groupe: { Region: 3, x: 0.5, y: 0.5 }, Decouvertes_Amorcees: 1, Mot_De_Passe: "MDP_SECRET_42", Lieu_Actuel: "L_KESH",
+    Camp: { Position: { Region: 3, x: 0.5, y: 0.5 }, Caisse: 50, Provisions: 20, Membres: { PNJ_THEMES_P1: { Narrateur: true, Moral: 60 }, H1: { Type: "heros", Joueur: "J1", Moral: 60 } } } };
+  window.__docs["Systeme_Parties/P2"] = { Mot_De_Passe: "MDP_SECRET_42", Lieu_Actuel: "L_NOTRE" };
+  // Les boîtes de la carte du monde : la 7 (sans région : la table d'avant, région 3), la 12 (région 4), la 9 (un triangle).
+  const rect = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+  window.__docs["Carte_Livre/Zones"] = { Prochain_Numero: 13, Zones: { "7": { Numero: 7, Points: rect(900, 300, 1100, 450) }, "12": { Numero: 12, Points: rect(100, 100, 300, 250), Region: 4 },
+    "9": { Numero: 9, Points: [{ x: 500, y: 100 }, { x: 700, y: 100 }, { x: 500, y: 300 }] } } };
+  window.PORTES_GRIMOIRE = { verifierCle: async () => true, creerPartie: async () => "P_NEUVE", verifierMdpPartie: async (id, m) => ({ ok: m === "sel" }),
+    entrerDansPartie: (id) => { window.ID_PARTIE_COURANTE = id; document.getElementById("ecran-jeu").style.display = "block"; } };
+  const appliquerVoyage = window.appliquerVoyageDeLaPartie;
+  window.appliquerVoyageDeLaPartie = (d) => { appliquerVoyage(d); window.PARTIE_DATA = d; if (window.appliquerCampDeLaPartie) window.appliquerCampDeLaPartie(d); };
+  document.querySelectorAll('body > div[id^="ecran-"]').forEach(e => { if (e.id !== "ecran-grimoire") e.style.display = "none"; });
+  window.afficherGrimoire();
+});
+await p.waitForTimeout(1300);
+await p.evaluate(() => window.ouvrirGrimoire());
+await p.waitForTimeout(1200);
+const cliquer = (sel) => p.evaluate((sel) => document.querySelector(sel).click(), sel);
+await cliquer("#grimoire-btn-charger"); await p.waitForTimeout(700);
+await cliquer('#grimoire-liste-parties [data-id="P1"]'); await p.waitForTimeout(150);
+await p.fill("#grimoire-mdp-partie", "sel");
+await cliquer("#grimoire-valider-partie");
+await p.waitForTimeout(1500);
+await p.evaluate(() => {
+  window.ID_PARTIE_COURANTE = "P1";
+  window.appliquerVillagesDeLaBase(window.__lieux);
+  window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"])));
+  window.GRIMOIRE_CARTE.appliquer(JSON.parse(JSON.stringify(window.__docs["Carte_Livre/Zones"])));
+});
+await p.waitForTimeout(800);
+const attendreQue = async (f, ms = 5000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await p.waitForTimeout(100); } return false; };
+const docs = (prefixe) => p.evaluate((prefixe) => Object.fromEntries(Object.entries(window.__docs).filter(([k]) => k.startsWith(prefixe)).map(([k, v]) => [k.slice(prefixe.length), JSON.parse(JSON.stringify(v))])), prefixe);
+
+// =========================================================================
+titre("2. LES OUTILS DEV DES CARTES RÉGIONALES ONT DISPARU (en jeu)");
+// =========================================================================
+await section(async () => {
+  const restes = await p.evaluate(() => ["genererPastillesVillages", "creerVillagesRegion", "supprimerLieuEnBaseIvalis", "supprimerTousLesLieuxRegion", "selectionnerVillageRegion", "redessinerVillageRegion",
+    "basculerEditionTitreRegion", "actualiserDevCarteRegionale", "editionTerrainsRegion", "basculerEditionTerrains", "creerTerrainRegion", "supprimerTerrainRegion", "placerOutilsRegionDev", "pastillesVillages"].filter(n => window[n] !== undefined));
+  verifier("plus aucune fonction des outils régionaux (villages, pastilles, titre, terrains, cascade de suppression)", restes.length === 0, restes.join(", "));
+  verifier("plus de bloc DEV de la carte régionale dans la page", await p.evaluate(() => !document.getElementById("regions-dev-carte") && !document.getElementById("btn-generer-villages")));
+  verifier("…mais les terrains se lisent encore (le voyage s'en sert)", await p.evaluate(() => typeof window.pointSurTerrainRegion === "function" && typeof window.terrainsRegion === "function"));
+  const dev = await p.evaluate(() => (document.getElementById("dev-onglet-nouveau") || {}).textContent || "");
+  verifier("le popup DEV, onglet « Nouveau » : « Les régions de la carte du monde »", /Les régions de la carte du monde/.test(dev) && /ouvre sa région/.test(dev), dev.slice(0, 80));
+});
+
+// =========================================================================
+titre("3. LES BOÎTES DES RÉGIONS DE LA CARTE DU MONDE, ET LEUR DESCRIPTIF (grimoire_carte.js, descriptifs_regions.js)");
+// =========================================================================
+await section(async () => {
+  const r0 = await p.evaluate(() => ({ r7: window.GRIMOIRE_CARTE.regionDe(7), r12: window.GRIMOIRE_CARTE.regionDe(12), z12: window.ZONE_VERS_REGION[12], z7: window.ZONE_VERS_REGION[7] }));
+  verifier("une boîte sans région suit la table d'avant (7 → région 3) ; une boîte qui a la sienne la garde (12 → 4)", r0.r7 === 3 && r0.r12 === 4 && r0.z12 === 4 && r0.z7 === 3, JSON.stringify(r0));
+  // Le mode édition (DEV + « Afficher les boîtes ») : un clic sur la boîte 12 ouvre sa région.
+  await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); window.GRIMOIRE_CARTE.afficher(true); });
+  const dessinee = await attendreQue(() => p.evaluate(() => !!document.querySelector('#calque-zones-livre .region[data-numero="12"] polygon')), 6000);
+  verifier("en édition, les boîtes sont dessinées, chacune avec le nom de sa région", dessinee && await p.evaluate(() => /./.test((document.querySelector('#calque-zones-livre .region[data-numero="12"] .region-nom-zone') || {}).textContent || "")));
+  const clic = (numero, glisse) => p.evaluate(({ numero, glisse }) => {
+    const poly = document.querySelector(`#calque-zones-livre .region[data-numero="${numero}"] polygon`);
+    const r = poly.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    poly.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: x, clientY: y, pointerId: 1 }));
+    if (glisse) window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: x + 40, clientY: y + 30, pointerId: 1 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: x + (glisse ? 40 : 0), clientY: y + (glisse ? 30 : 0), pointerId: 1 }));
+  }, { numero, glisse });
+  const fenetre = () => p.evaluate(() => { const el = document.getElementById("fenetre-descriptif-region"); return { ouverte: !!el && el.style.display === "flex", titre: (document.getElementById("descriptif-region-titre") || {}).textContent,
+    boite: (document.getElementById("descriptif-region-zone-numero") || {}).textContent, choix: (document.getElementById("descriptif-region-choix") || {}).value, desactive: !!(document.getElementById("descriptif-region-texte") || {}).disabled,
+    options: (document.getElementById("descriptif-region-choix") || { options: [] }).options.length }; });
+  const avant = await p.evaluate(() => JSON.stringify(window.ZONES_LIVRE[12].points));
+  await clic(12, true); await p.waitForTimeout(300);
+  verifier("glisser la boîte la déplace sans ouvrir la fenêtre", !(await fenetre()).ouverte && await p.evaluate((a) => JSON.stringify(window.ZONES_LIVRE[12].points) !== a, avant));
+  await clic(12, false); await p.waitForTimeout(300);
+  const nom4 = await p.evaluate(() => window.CARTES_REGIONALES[4].nom), nom6 = await p.evaluate(() => window.CARTES_REGIONALES[6].nom);
+  let f = await fenetre();
+  verifier("un clic sur la boîte (sans la glisser) ouvre la popup de sa région : son nom, « Boîte n° 12 », le choix de la région", f.ouverte && f.titre === nom4 && f.boite === "Boîte n° 12" && f.choix === "4" && f.options >= 14, JSON.stringify(f));
+  // Changer la région de la boîte : la base suit (Zones.12.Region), la table des régions aussi.
+  await p.evaluate(() => { const s = document.getElementById("descriptif-region-choix"); s.value = "6"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await p.waitForTimeout(400);
+  f = await fenetre();
+  const apres = await p.evaluate(() => ({ base: window.__docs["Carte_Livre/Zones"].Zones["12"].Region, r: window.GRIMOIRE_CARTE.regionDe(12), z: window.ZONE_VERS_REGION[12] }));
+  verifier("choisir la région 6 : la boîte la garde en base (Zones.12.Region) ; la fenêtre passe sur la région 6", apres.base === 6 && apres.r === 6 && apres.z === 6 && f.titre === nom6 && f.choix === "6", JSON.stringify(apres));
+  // Le descriptif : écrit, puis enregistré à la fermeture dans la fiche de la région.
+  await p.evaluate(() => { const t = document.getElementById("descriptif-region-texte"); t.value = "Des collines de bruyère où rôdent des loups."; t.dispatchEvent(new Event("input", { bubbles: true })); });
+  await p.evaluate(() => window.fermerDescriptifRegion());
+  await p.waitForTimeout(300);
+  const fiche6 = await p.evaluate(() => window.__docs["Cartes_Regionales/6"] || {});
+  verifier("le descriptif écrit est enregistré dans la fiche de la région (Cartes_Regionales/6.Description)", fiche6.Description === "Des collines de bruyère où rôdent des loups." && !(await fenetre()).ouverte, JSON.stringify(fiche6).slice(0, 120));
+  // « — aucune — » : la boîte n'a plus de région ; le texte se ferme.
+  await p.evaluate(() => window.GRIMOIRE_CARTE.ouvrirRegionDeZone(12));
+  await p.evaluate(() => { const s = document.getElementById("descriptif-region-choix"); s.value = "0"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await p.waitForTimeout(400);
+  f = await fenetre();
+  const sans = await p.evaluate(() => ({ base: window.__docs["Carte_Livre/Zones"].Zones["12"].Region, r: window.GRIMOIRE_CARTE.regionDe(12), z: window.ZONE_VERS_REGION[12] }));
+  verifier("« — aucune — » : la boîte n'a plus de région (0 en base) ; « Boîte sans région », le texte fermé", sans.base === 0 && sans.r === null && sans.z === undefined && f.titre === "Boîte sans région" && f.desactive, JSON.stringify({ sans, f }));
+  await p.evaluate(() => { const s = document.getElementById("descriptif-region-choix"); s.value = "4"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await p.waitForTimeout(300);
+  // Une autre boîte touchée, la fenêtre encore ouverte : le texte en cours n'est pas perdu.
+  await p.evaluate(() => { const t = document.getElementById("descriptif-region-texte"); t.value = "Le volcan gronde sous la cendre."; t.dispatchEvent(new Event("input", { bubbles: true })); });
+  await p.evaluate(() => window.GRIMOIRE_CARTE.ouvrirRegionDeZone(7));
+  await p.waitForTimeout(400);
+  f = await fenetre();
+  const nom3 = await p.evaluate(() => window.CARTES_REGIONALES[3].nom);
+  verifier("une autre boîte touchée, fenêtre ouverte : le texte de la première est enregistré, la seconde s'ouvre", await p.evaluate(() => (window.__docs["Cartes_Regionales/4"] || {}).Description === "Le volcan gronde sous la cendre.") && f.titre === nom3 && f.boite === "Boîte n° 7", JSON.stringify(f));
+  await p.evaluate(() => window.fermerDescriptifRegion());
+  // Hors édition : un clic sur la boîte n'ouvre rien.
+  await p.evaluate(() => { window.GRIMOIRE_CARTE.afficher(false); });
+  verifier("hors édition (boîtes masquées), la popup ne s'ouvre pas", await p.evaluate(() => !window.modeEditionZonesLivre()) && !(await fenetre()).ouverte);
+  await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); });
+  verifier("sans le mode DEV, la région d'une boîte ne se change pas", await p.evaluate(async () => (await window.GRIMOIRE_CARTE.lierRegion(12, 9)) === false && window.__docs["Carte_Livre/Zones"].Zones["12"].Region === 4));
+});
+
+// =========================================================================
+titre("4. LE POINT DORÉ DU GROUPE, QUI CLIGNOTE, SUR LA CARTE DU MONDE (grimoire_regions.js)");
+// =========================================================================
+await section(async () => {
+  const pts = await p.evaluate(() => { const R = window.GRIMOIRE_REGIONS; const z12 = window.ZONES_LIVRE[12].points; const xs = z12.map(q => q.x), ys = z12.map(q => q.y);
+    return { a: R.pointDuGroupe(4, 0.25, 0.5), attendu: { x: Math.min(...xs) + 0.25 * (Math.max(...xs) - Math.min(...xs)), y: (Math.min(...ys) + Math.max(...ys)) / 2 },
+             c: R.pointDuGroupe(4), t: R.pointDuGroupe(8, 0.95, 0.95), sans: R.pointDuGroupe(13, 0.5, 0.5) }; });
+  verifier("la position du groupe (parts de sa région) se pose dans la boîte de la région", pts.a && Math.abs(pts.a.x - pts.attendu.x) < 0.5 && Math.abs(pts.a.y - pts.attendu.y) < 0.5, JSON.stringify(pts.a));
+  verifier("sans position précise : au centre de la boîte ; une région sans boîte : rien", pts.c && Number.isFinite(pts.c.x) && pts.sans === null);
+  verifier("un coin hors de la boîte (un triangle) : le point est ramené dedans", pts.t && pts.t.x + pts.t.y <= 800.5 && pts.t.x >= 500 && pts.t.y >= 100, JSON.stringify(pts.t));
+  // La carte du monde : le point doré, là où est le groupe (région 3, au milieu : la boîte 7).
+  await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="carte"]').click());
+  const pose = await attendreQue(() => p.evaluate(() => !!document.querySelector("#calque-groupe-livre.visible .point-groupe-livre")), 8000);
+  const point = await p.evaluate(() => { const g = document.querySelector("#calque-groupe-livre .point-groupe-livre"); if (!g) return null;
+    const coeur = g.querySelector("circle.point-groupe-coeur"), halo = g.querySelector("circle.point-groupe-halo"), st = coeur && getComputedStyle(coeur);
+    return { t: g.getAttribute("transform"), coeur: !!coeur, halo: !!halo, anim: st && st.animationName, fill: st && st.fill, images: document.querySelectorAll("#calque-groupe-livre image").length }; });
+  verifier("sur la carte du monde, un point doré (cœur et halo) au milieu de la boîte de la région du groupe", pose && point && point.coeur && point.halo && /translate\(1000(\.0+)? 375(\.0+)?\)/.test(point.t), JSON.stringify(point));
+  verifier("…il clignote (animation), doré ; plus d'image de pion", point && point.anim === "point-groupe-clignote" && point.fill === "rgb(244, 207, 91)" && point.images === 0, JSON.stringify(point && { a: point.anim, f: point.fill }));
+});
+
+// =========================================================================
+titre("5. LES LIEUX D'UNE PARTIE NE SE MONTRENT QU'À ELLE (villages_regionaux.js)");
+// =========================================================================
+await section(async () => {
+  const vus = () => p.evaluate(() => Object.keys(window.VILLAGES_REGIONAUX).sort().join(","));
+  verifier("partie P1 : le monde commun et ses lieux ; ni ceux de P2 (ID_Partie), ni ceux qu'elle a découverts (Decouvert_Par)", (await vus()) === "L_KESH,L_NOTRE", await vus());
+  await p.evaluate(() => { window.ID_PARTIE_COURANTE = "P2"; window.dispatchEvent(new CustomEvent("partie-courante-maj")); });
+  verifier("la partie change : la carte des lieux suit (P2 voit les siens, plus ceux de P1)", (await vus()) === "L_JADIS,L_KESH,L_LEUR", await vus());
+  await p.evaluate(() => { window.ID_PARTIE_COURANTE = "P1"; window.dispatchEvent(new CustomEvent("partie-courante-maj")); });
+  verifier("…retour à P1", (await vus()) === "L_KESH,L_NOTRE");
+});
+
+// =========================================================================
+titre("6. UN LIEU NAÎT SANS SES BÂTIMENTS : ILS SONT PRÉVUS (poi_creation.js)");
+// =========================================================================
+let idPoi = "";
+await section(async () => {
+  const avant = Object.keys(await docs("Monde_Batiment/")).length;
+  const r = await p.evaluate(async () => { window.lireTerrainA = undefined; const r = await window.creerLieuPoi({ region: 3, x: 0.45, y: 0.55, sansImages: true }); return { id: r.id, batiments: r.batiments, fiche: r.fiche }; });
+  idPoi = r.id;
+  const apres = Object.keys(await docs("Monde_Batiment/")).length;
+  verifier("le POI est créé (Monde_Lieux) avec sa partie", !!(await p.evaluate((id) => window.__docs["Monde_Lieux/" + id], r.id)) && r.fiche.ID_Partie === "P1");
+  verifier("aucun bâtiment créé en base à la naissance du lieu", apres === avant && Array.isArray(r.batiments) && r.batiments.length === 0, `${avant} → ${apres}`);
+  verifier("ses bâtiments sont prévus dans sa fiche (Batiments_Prevus : nom, description, atmosphère, prompt)", Array.isArray(r.fiche.Batiments_Prevus) && r.fiche.Batiments_Prevus.length === 2 && r.fiche.Batiments_Prevus[0].Nom === "La Forge du Gué" && r.fiche.Batiments_Prevus[0].Description === "Une forge basse aux murs noircis." && r.fiche.Batiments_Prevus[0].Prompt_Image === "a low forge", JSON.stringify(r.fiche.Batiments_Prevus));
+});
+
+// =========================================================================
+titre("7. LES BÂTIMENTS NAISSENT QUAND LE GROUPE Y ENTRE EN RP (ia_master.js, MIA_Batiment ; decouvertes.js)");
+// =========================================================================
+await section(async () => {
+  await p.evaluate((idPoi) => {
+    window.__docs["Systeme_Parties/P1"].Lieu_Actuel = idPoi;
+    window.__docs["Monde_Batiment/B_LEUR"] = { ID_Lieu: idPoi, Nom_Batiment: "Le Repaire de P2", ID_Partie: "P2" };
+    window.__docs["Monde_Batiment/B_COMMUN"] = { ID_Lieu: idPoi, Nom_Batiment: "Le Puits commun" };
+  }, idPoi);
+  // Entrer dans un bâtiment prévu : il naît, à ce groupe, avec ce que la fiche prévoyait.
+  ia.prompts.length = 0; ia.batiment = { action: "nouveau", nouveau_nom: "La forge du gue", nouvelle_description: "" };
+  const id1 = await p.evaluate((idPoi) => window.analyserDeplacementBatiment("P1", idPoi, "Vous poussez la porte de la forge."), idPoi);
+  const prompt1 = ia.prompts.find(x => /MIA_Batiment/.test(x)) || "";
+  verifier("MIA_Batiment connaît les bâtiments prévus du lieu (pas encore visités)", /Bâtiments prévus dans ce lieu/.test(prompt1) && /La Forge du Gué/.test(prompt1) && /Le Moulin/.test(prompt1));
+  verifier("…et seulement les bâtiments du monde commun ou de sa partie (pas ceux de P2)", /Le Puits commun/.test(prompt1) && !/Le Repaire de P2/.test(prompt1));
+  const b1 = await p.evaluate((id) => window.__docs["Monde_Batiment/" + id] || null, id1);
+  verifier("le groupe entre : le bâtiment naît (Monde_Batiment), à cette partie, d'origine « RP »", b1 && String(id1).startsWith("B-") && b1.ID_Lieu === idPoi && b1.ID_Partie === "P1" && b1.Origine === "RP", JSON.stringify(b1));
+  verifier("…avec la description prévue quand MIA_Batiment n'en donne pas", b1 && b1.Description_Details === "Une forge basse aux murs noircis." && b1.Stigmates === "Le fer qui sonne.");
+  verifier("…le groupe y est (Lieu_Actuel)", await p.evaluate((id) => window.__docs["Systeme_Parties/P1"].Lieu_Actuel === id, id1));
+  await attendreQue(() => p.evaluate((idPoi) => { const e = window.__docs["Systeme_Parties/P1/Decouvertes/" + idPoi]; return !!(e && (e.Batiments_Connus || []).length); }, idPoi), 3000);
+  const reg = await p.evaluate((idPoi) => window.__docs["Systeme_Parties/P1/Decouvertes/" + idPoi] || {}, idPoi);
+  verifier("le registre des lieux connus : le lieu visité, le bâtiment connu", reg.Etat === "visite" && (reg.Batiments_Connus || []).some(b => b.Id === id1 && b.Nom === "La forge du gue"), JSON.stringify(reg.Batiments_Connus));
+  // Ressortir, puis le prompt suivant : la forge existe, elle n'est plus « prévue ».
+  ia.prompts.length = 0; ia.batiment = { action: "sortie" };
+  const dehors = await p.evaluate((id1) => window.analyserDeplacementBatiment("P1", id1, "Vous ressortez dans la rue."), id1);
+  const prompt2 = ia.prompts.find(x => /MIA_Batiment/.test(x)) || "";
+  verifier("ressortir : retour au lieu ; la forge est connue, plus « prévue » (le moulin, si)", dehors === idPoi && /La forge du gue/.test(prompt2) && !/"nom":"La Forge du Gué"/.test(prompt2) && /Le Moulin/.test(prompt2));
+  // Le bâtiment d'une autre partie : refusé, même si l'IA le cite.
+  ia.batiment = { action: "existant", id_existant: "B_LEUR" };
+  const refuse = await p.evaluate((idPoi) => window.analyserDeplacementBatiment("P1", idPoi, "Vous entrez dans le repaire."), idPoi);
+  verifier("un bâtiment d'une autre partie : on n'y entre pas (Lieu_Actuel inchangé)", refuse === idPoi && await p.evaluate((idPoi) => window.__docs["Systeme_Parties/P1"].Lieu_Actuel === idPoi, idPoi));
+  ia.batiment = { action: "existant", id_existant: "B_COMMUN" };
+  const commun = await p.evaluate((idPoi) => window.analyserDeplacementBatiment("P1", idPoi, "Vous descendez au puits."), idPoi);
+  await p.waitForTimeout(300);
+  const reg2 = await p.evaluate((idPoi) => window.__docs["Systeme_Parties/P1/Decouvertes/" + idPoi] || {}, idPoi);
+  verifier("un bâtiment du monde commun : on y entre, il rejoint les bâtiments connus", commun === "B_COMMUN" && (reg2.Batiments_Connus || []).some(b => b.Id === "B_COMMUN"));
+  verifier("aucun bâtiment n'est créé par la seule venue d'un nouveau POI (nombre de bâtiments du lieu : 3)", Object.values(await docs("Monde_Batiment/")).filter(b => b.ID_Lieu === idPoi).length === 3);
+  // Arriver dans un lieu ne note plus ses bâtiments.
+  await p.evaluate(async () => { await window.DECOUVERTES.visiter("L_KESH"); });
+  const kesh = await p.evaluate(() => window.DECOUVERTES.entree("L_KESH"));
+  verifier("arriver dans un lieu : visité, sans bâtiment noté (ils viennent un par un, quand on y entre)", kesh && kesh.Etat === "visite" && (kesh.Batiments_Connus || []).length === 0, JSON.stringify(kesh && kesh.Batiments_Connus));
+});
+
+// =========================================================================
+titre("8. LE SERVICE DU MONDE : LE CONTRAT, L'INSTANCIATION, LA SIMULATION EN LECTURE SEULE (monde_service.js)");
+// =========================================================================
+await section(async () => {
+  const pur = await p.evaluate(async () => {
+    const M = await import("/monde_service.js?v=1");
+    let refus = false; try { M.champsInstance(""); } catch (e) { refus = true; }
+    return { commun: M.estDeLaPartie({ Nom_Du_Lieu: "Kesh" }, "P1"), sien: M.estDeLaPartie({ ID_Partie: "P1" }, "P1"), autre: M.estDeLaPartie({ ID_Partie: "P2" }, "P1"), jadis: M.estDeLaPartie({ Decouvert_Par: "P2" }, "P1"),
+             refus, champs: M.champsInstance("P1"), prefixes: [M.TYPES.lieu.prefixe, M.TYPES.batiment.prefixe, M.TYPES.pnj.prefixe].join(","), modeles: M.TYPES.lieu.modeles };
+  });
+  verifier("une fiche se montre à une partie si elle est commune ou à elle (ID_Partie, sinon Decouvert_Par)", pur.commun && pur.sien && !pur.autre && !pur.jadis, JSON.stringify(pur));
+  verifier("une instance a toujours sa partie (champsInstance refuse une partie vide) ; préfixes L, B, PNJ_ ; modèles dans Monde_Modeles_*", pur.refus && pur.champs.ID_Partie === "P1" && pur.prefixes === "L,B,PNJ_" && pur.modeles === "Monde_Modeles_Lieux");
+  const c = await p.evaluate(async () => {
+    const M = await import("/monde_service.js?v=1");
+    return M.classerMonde({
+      lieux: { L_COMMUN: { Nom_Du_Lieu: "Kesh" }, L_P1: { ID_Partie: "P1" }, L_DEC: { Decouvert_Par: "P2" }, L_ORPHELIN: { Origine: "POI" }, L_FANTOME: { ID_Partie: "P_DISPARUE" } },
+      batiments: { B1: { ID_Lieu: "L_COMMUN" }, B2: { ID_Lieu: "L_P1" }, B3: { ID_Lieu: "L_RIEN" }, B4: { ID_Lieu: "L_COMMUN", ID_Partie: "P1" } },
+      pnj: { PNJ_A: { ID_Partie: "P1" }, PNJ_B: { Memoires: { P2: "un souvenir" } }, PNJ_C: {}, PNJ_D: { Memoires: { P1: "", P2: "" } }, PNJ_E: { ID_Lieu: "L_INCONNU" } },
+      parties: { P1: { Lieu_Actuel: "L_DEC" }, P2: { Lieu_Actuel: "L_DISPARU", Mission_En_Cours: { Lieu_Id: "L_P1" } } } });
+  });
+  const cl = (l) => Object.fromEntries(l.map(x => [x.id, x.classe + (x.partie ? ":" + x.partie : "")]));
+  const L = cl(c.lieux), B = cl(c.batiments), N = cl(c.pnj);
+  verifier("les lieux : commun → modèle ; ID_Partie → rattaché ; Decouvert_Par → instance ; un POI sans partie → ambigu",
+    L.L_COMMUN === "modele_probable" && L.L_P1 === "rattache:P1" && L.L_DEC === "instance_probable:P2" && L.L_ORPHELIN === "ambigu" && L.L_FANTOME === "rattache:P_DISPARUE", JSON.stringify(L));
+  verifier("les bâtiments : dans un lieu commun → ambigu ; dans un lieu d'une partie → instance de cette partie ; ID_Partie → rattaché",
+    B.B1 === "ambigu" && B.B2 === "instance_probable:P1" && B.B3 === "ambigu" && B.B4 === "rattache:P1", JSON.stringify(B));
+  verifier("les PNJ : ID_Partie → rattaché ; un seul souvenir de partie → instance ; aucun → modèle ; plusieurs → ambigu",
+    N.PNJ_A === "rattache:P1" && N.PNJ_B === "instance_probable:P2" && N.PNJ_C === "modele_probable" && N.PNJ_D === "ambigu" && N.PNJ_E === "modele_probable", JSON.stringify(N));
+  const pb = c.problemes.map(x => `${x.type}:${x.id}:${x.probleme}`);
+  verifier("les références à revoir : partie disparue, lieu introuvable, Lieu_Actuel/mission d'une autre partie ou introuvable",
+    ["lieu:L_FANTOME:partie disparue", "batiment:B3:lieu introuvable", "pnj:PNJ_E:lieu introuvable", "partie:P1:Lieu_Actuel appartient à une autre partie", "partie:P2:Lieu_Actuel introuvable", "partie:P2:Mission_En_Cours.Lieu_Id appartient à une autre partie"].every(x => pb.includes(x)) && pb.length === 6, JSON.stringify(pb));
+  verifier("les totaux par classe", c.totaux.lieux.rattache === 2 && c.totaux.batiments.ambigu === 2 && c.totaux.pnj.modele_probable === 2 && c.totaux.parties === 2 && c.lecture_seule === true, JSON.stringify(c.totaux));
+  // La simulation sur la (fausse) base : rien n'est écrit ; aucun mot de passe dans le rapport.
+  const sim = await p.evaluate(async () => {
+    const M = await import("/monde_service.js?v=1");
+    const avant = JSON.stringify(window.__docs); const lignes = [];
+    const r = await M.simulerMigration({ journal: (t) => lignes.push(t) });
+    return { inchange: JSON.stringify(window.__docs) === avant, json: JSON.stringify(r), lignes, lieux: r.lieux.length, pb: r.problemes.map(x => `${x.type}:${x.id}:${x.probleme}`) };
+  });
+  verifier("simulerMigration : rien n'est écrit dans la base", sim.inchange);
+  verifier("…le rapport ne contient ni mot de passe ni accroche du narrateur ; le journal dit ce qui est lu", !/MDP_SECRET_42|ACCROCHE_SECRETE/.test(sim.json) && sim.lignes.some(l => /Monde_Lieux : \d+ fiche/.test(l)) && sim.lieux >= 5, sim.lignes.join(" | "));
+  verifier("…il voit le lieu actuel de P2 chez P1 (L_NOTRE appartient à P1)", sim.pb.includes("partie:P2:Lieu_Actuel appartient à une autre partie"), JSON.stringify(sim.pb));
+  // L'instanciation : une fois par partie et par modèle ; jamais sur une instance.
+  const inst = await p.evaluate(async () => {
+    const M = await import("/monde_service.js?v=1");
+    const a = await M.instancier("lieu", "L_KESH", "P1");
+    const n1 = Object.keys(window.__docs).filter(k => k.startsWith("Monde_Lieux/")).length;
+    const b = await M.instancier("lieu", "L_KESH", "P1");
+    const n2 = Object.keys(window.__docs).filter(k => k.startsWith("Monde_Lieux/")).length;
+    const err = async (f) => { try { await f(); return ""; } catch (e) { return e.message; } };
+    return { a, b, n1, n2, fiche: window.__docs["Monde_Lieux/" + a.id], lien: window.__docs["Systeme_Parties/P1/Instances/lieu__L_KESH"],
+             sansPartie: await err(() => M.instancier("lieu", "L_KESH", "")), surInstance: await err(() => M.instancier("lieu", "L_LEUR", "P1")), absent: await err(() => M.instancier("lieu", "L_RIEN", "P1")) };
+  });
+  verifier("instancier : une copie du modèle pour la partie (ID_Partie, ID_Modele, Origine « Instance »), et sa correspondance", inst.a.cree && inst.fiche && inst.fiche.ID_Partie === "P1" && inst.fiche.ID_Modele === "L_KESH" && inst.fiche.Origine === "Instance" && inst.fiche.Nom_Du_Lieu === "Kesh" && inst.lien && inst.lien.ID_Instance === inst.a.id, JSON.stringify(inst.a));
+  verifier("…une seconde fois : la même instance, rien de recopié", !inst.b.cree && inst.b.id === inst.a.id && inst.n2 === inst.n1);
+  verifier("…refusé sans partie, sur l'instance d'une autre partie, ou sans modèle", /appartient toujours à une partie/.test(inst.sansPartie) && /déjà l'instance/.test(inst.surInstance) && /introuvable/.test(inst.absent), JSON.stringify([inst.sansPartie, inst.surInstance, inst.absent]));
+});
+
+titre("9. SANS ERREUR");
+verifier("aucune erreur JavaScript", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));
+
+await b.close(); serveur.close();
+console.log(`\n${echecs} ÉCHEC(S)`);
+process.exit(echecs ? 1 : 0);

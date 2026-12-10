@@ -47,7 +47,13 @@
 .route-groupe-livre { fill: none; stroke: #7a0d0d; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 12; opacity: 0.9; }
 .route-groupe-livre.provisoire { opacity: 0.55; }
 .croix-groupe-livre { fill: none; stroke: #7a0d0d; stroke-width: 4; stroke-linecap: round; }
-.pion-groupe-livre { filter: drop-shadow(2px 4px 3px rgba(30, 15, 5, 0.6)); }
+/* (v564) Nico : « un petit point doré qui clignote à l'endroit où se trouve le groupe » (plus le pion). */
+.point-groupe-coeur { fill: #f4cf5b; stroke: #7a4d0c; stroke-width: 1.6; filter: drop-shadow(0 0 3px rgba(255, 210, 90, 0.95));
+    animation: point-groupe-clignote 1.4s ease-in-out infinite; }
+.point-groupe-halo { fill: rgba(244, 207, 91, 0.35); stroke: rgba(201, 150, 40, 0.75); stroke-width: 1.2;
+    transform-box: fill-box; transform-origin: center; animation: point-groupe-halo 1.4s ease-out infinite; }
+@keyframes point-groupe-clignote { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes point-groupe-halo { 0% { transform: scale(0.45); opacity: 0.9; } 100% { transform: scale(1.35); opacity: 0; } }
 
 /* (v339) Le descriptif RP de la région pour le MJ : un bouton à l'encre sous le titre, en DEV seulement. */
 .bouton-descriptif-region { display: none; margin-top: calc(var(--u) * 2.4); padding: calc(var(--u) * 0.9) calc(var(--u) * 2.6);

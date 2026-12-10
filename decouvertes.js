@@ -12,7 +12,7 @@
 //  Graine_POI, les secrets ni une position inconnue (grimoire_lieux.js ne lit que ce document et les champs publics).
 //  · amorcé une fois par partie avec ce que le groupe a vraiment vu : le lieu actuel, les lieux nés de ses voyages
 //    (Decouvert_Par), le lieu de la mission en cours (localisé) ;
-//  · chaque arrivée dans un lieu le rend « visité » (avec ses bâtiments) ;
+//  · chaque arrivée dans un lieu le rend « visité » ; (v564) ses bâtiments s'y ajoutent quand le groupe y entre en RP ;
 //  · une notification discrète à chaque nouveauté (« Nouvelle connaissance », « Lieu localisé », « Lieu visité ») ;
 //  · les repères de l'éclaireur du camp deviennent de vrais lieux, « localisés » (resoudreReperes).
 // =========================================================================
@@ -123,20 +123,23 @@ export async function localiser(id, o = {}) {
         Type_Connu: o.type || (pub && pub.type) || "", Description_Connue: o.description || "",
         Indices: o.indice ? [{ Source: o.source || "", Texte: o.indice, Fiabilite: "fiable", Le: Date.now() }] : [], Source: o.source || "" });
 }
-// Le groupe y est : la description observée, ses bâtiments (ceux que le narrateur voit : environnement_mj.js les lui donne).
+// Le groupe y est : la description observée. (v564) Nico : « les bâtiments se créent quand les joueurs vont dedans en
+// RP » : l'arrivée ne note plus aucun bâtiment, ils rejoignent le registre un par un, quand on y entre (entrerBatiment).
 export async function visiter(id, o = {}) {
     const pub = publicDe(id);
     if (!pub && !o.nom) return null;
-    let batiments = [];
-    try {
-        const s = await getDocs(query(collection(db, "Monde_Batiment"), where("ID_Lieu", "==", id)));
-        s.forEach(d => { const b = d.data() || {}; batiments.push({ Id: d.id, Nom: b.Nom_Batiment || "Bâtiment" }); });
-    } catch (e) {}
     const r = await noter(id, { Etat: "visite", Nom_Connu: (pub && pub.nom) || o.nom, Nom_Sur: true, Region: (pub && pub.region) || Number(o.region) || 0,
         Position: (pub && pub.position) || o.position || null, Type_Connu: (pub && pub.type) || "", Description_Connue: (pub && pub.description) || "",
-        Batiments_Connus: batiments, Source: o.source || "visite" });
+        Source: o.source || "visite" });
     illustrerSiBesoin(id);
     return r;
+}
+// (v564) Le groupe entre dans un bâtiment (MIA_Batiment, ia_master.js) : le lieu est visité, le bâtiment devient connu.
+export async function entrerBatiment(idLieu, b) {
+    if (!idLieu || !b || !b.Id) return null;
+    const pub = publicDe(idLieu);
+    return noter(idLieu, { Etat: "visite", Nom_Connu: (pub && pub.nom) || "", Nom_Sur: !!pub, Region: (pub && pub.region) || 0,
+        Position: (pub && pub.position) || null, Batiments_Connus: [{ Id: b.Id, Nom: b.Nom || "Bâtiment" }], Source: "batiment" });
 }
 // Une rumeur enfin trouvée : sa fiche rejoint celle du vrai lieu (les indices suivent), puis elle s'efface du registre.
 export async function fusionnerRumeur(idRumeurAvant, idReel) {
@@ -300,4 +303,4 @@ export function contexteMJ() {
     return `--- LES LIEUX QUE LE GROUPE CONNAÎT ---\n${lignes.join("\n")}\n(« mentionné » : ils en ont entendu parler sans savoir où c'est ; « localisé » : ils savent à peu près où c'est ; « visité » : ils y sont allés.)`;
 }
 
-window.DECOUVERTES = { entree, liste, connaissance, lieuxConnus, appliquer, noter, mentionner, localiser, visiter, fusionnerRumeur, resoudreReperes, amorcer, veiller, contexteMJ, nomRegion, regles: EX };
+window.DECOUVERTES = { entree, liste, connaissance, lieuxConnus, appliquer, noter, mentionner, localiser, visiter, entrerBatiment, fusionnerRumeur, resoudreReperes, amorcer, veiller, contexteMJ, nomRegion, regles: EX };

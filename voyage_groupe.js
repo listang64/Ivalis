@@ -1786,8 +1786,6 @@ function quitterChoix() {
 }
 window.quitterChoixVoyage = quitterChoix;
 function surChangementChoix() {
-    if (typeof window.editionTerrainsRegion === "function" && window.editionTerrainsRegion() && choix && typeof window.basculerEditionTerrains === "function")
-        window.basculerEditionTerrains(false);
     if (typeof window.dessinerRegions === "function") window.dessinerRegions();
     const vue = $("vue-carte-region");
     if (vue) vue.classList.toggle("choix-voyage", !!(choix && choix.vue === "region"));

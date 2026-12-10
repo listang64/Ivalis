@@ -21,6 +21,10 @@
 //  LE MODE : DEV seulement, sur ce poste, le temps de la séance. L'activer
 //  arrête l'édition des boîtes ; « Afficher les boîtes » ou la sortie du DEV
 //  l'arrêtent.
+//
+//  (v564) DEPUIS UNE BOÎTE DE LA CARTE DU MONDE (l'outil DEV des régions,
+//  grimoire_carte.js) : la fenêtre dit le numéro de la boîte et laisse choisir
+//  sa région. Une boîte sans région : le texte attend qu'on la choisisse.
 // =========================================================================
 const DELAI_ENREGISTREMENT_MS = 900;
 const $ = (id) => document.getElementById(id);
@@ -28,7 +32,7 @@ const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === 
 const clic = () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); };
 
 let actif = false;
-const fenetre = { numero: null, modifie: false, minuteur: null, enregistrement: Promise.resolve() };
+const fenetre = { numero: null, zone: null, modifie: false, minuteur: null, enregistrement: Promise.resolve() };
 
 window.modeDescriptifRegions = () => actif && estDev();
 
@@ -84,6 +88,10 @@ function construire() {
           <h1 id="descriptif-region-titre" class="descriptif-region-titre"></h1>
           <button type="button" id="btn-fermer-descriptif" class="descriptif-region-fermer" title="Fermer" aria-label="Fermer">✕</button>
         </div>
+        <div id="descriptif-region-zone" class="descriptif-region-zone" style="display: none;">
+          <span id="descriptif-region-zone-numero"></span>
+          <label>Région de cette boîte : <select id="descriptif-region-choix"></select></label>
+        </div>
         <textarea id="descriptif-region-texte" class="descriptif-region-texte" spellcheck="true"
                   placeholder="Le descriptif RP de la région : ses peuples, ses lieux, son histoire, ses tensions, ce que le maître du jeu doit savoir quand les joueurs y sont…"></textarea>
         <div class="descriptif-region-pied">
@@ -100,6 +108,7 @@ function construire() {
         clearTimeout(fenetre.minuteur);
         fenetre.minuteur = setTimeout(() => { enregistrer(); }, DELAI_ENREGISTREMENT_MS);
     });
+    el.querySelector("#descriptif-region-choix").addEventListener("change", (e) => { clic(); changerRegionDeLaZone(Number(e.target.value) || 0); });
     el.querySelector("#btn-fermer-descriptif").addEventListener("click", () => { clic(); window.fermerDescriptifRegion(); });
     el.querySelector("#btn-fermer-descriptif-bas").addEventListener("click", () => { clic(); window.fermerDescriptifRegion(); });
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); window.fermerDescriptifRegion(); } });
@@ -115,7 +124,7 @@ function compter() {
 // L'enregistrement : à la suite des précédents, jamais deux à la fois.
 function enregistrer() {
     clearTimeout(fenetre.minuteur);
-    if (fenetre.numero === null || !fenetre.modifie) return fenetre.enregistrement;
+    if (!(fenetre.numero > 0) || !fenetre.modifie) return fenetre.enregistrement;
     const numero = fenetre.numero, texte = $("descriptif-region-texte").value;
     fenetre.modifie = false;
     etat("Enregistrement…");
@@ -128,25 +137,61 @@ function enregistrer() {
     return fenetre.enregistrement;
 }
 
+// (v564) La fenêtre sur la région `n` (0 : la boîte n'a pas encore de région).
+function remplir(n) {
+    fenetre.numero = n;
+    fenetre.modifie = false;
+    const zone = $("descriptif-region-texte");
+    if (n > 0) {
+        const d = window.descriptifRegion(n);
+        $("descriptif-region-titre").textContent = d.nom;
+        zone.value = d.texte || "";
+        zone.disabled = false;
+        etat(d.texte ? "" : "Aucun descriptif pour l'instant");
+    } else {
+        $("descriptif-region-titre").textContent = "Boîte sans région";
+        zone.value = "";
+        zone.disabled = true;
+        etat("Choisis d'abord la région de cette boîte");
+    }
+    compter();
+    const bloc = $("descriptif-region-zone");
+    if (bloc) bloc.style.display = fenetre.zone ? "flex" : "none";
+    if (!fenetre.zone) return;
+    $("descriptif-region-zone-numero").textContent = `Boîte n° ${fenetre.zone}`;
+    const choix = $("descriptif-region-choix");
+    const cartes = Object.values(window.CARTES_REGIONALES || {}).sort((a, b) => a.numero - b.numero);
+    choix.innerHTML = `<option value="0">— aucune —</option>` + cartes.map(c =>
+        `<option value="${Number(c.numero)}">${Number(c.numero)} · ${String(c.nom || "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</option>`).join("");
+    choix.value = String(n > 0 ? n : 0);
+}
+// (v564) La boîte change de région : le texte en cours part avec l'ancienne, la nouvelle s'ouvre.
+async function changerRegionDeLaZone(n) {
+    if (!fenetre.zone) return false;
+    await enregistrer();
+    const C = window.GRIMOIRE_CARTE;
+    if (C && typeof C.lierRegion === "function") await C.lierRegion(fenetre.zone, n);
+    remplir(n > 0 ? n : 0);
+    return true;
+}
 window.ouvrirDescriptifRegion = function(numero, options) {
     // (v339) Depuis la page d'une région du livre (`direct`), le DEV suffit : plus
     // besoin du mode de la carte du monde.
     const direct = !!(options && options.direct) && estDev();
     if (!window.modeDescriptifRegions() && !direct) return false;
-    const n = Number(numero);
-    if (!(n > 0) || typeof window.descriptifRegion !== "function") return false;
+    const n = Number(numero) || 0;
+    // (v564) Depuis une boîte de la carte du monde : la boîte, même sans région.
+    const zone = Number(options && options.zone) || null;
+    if ((!(n > 0) && !zone) || typeof window.descriptifRegion !== "function") return false;
     const el = construire();
-    const d = window.descriptifRegion(n);
-    fenetre.numero = n;
-    fenetre.modifie = false;
-    $("descriptif-region-titre").textContent = d.nom;
-    const zone = $("descriptif-region-texte");
-    zone.value = d.texte || "";
-    etat(d.texte ? "" : "Aucun descriptif pour l'instant");
-    compter();
+    // (v564) Une autre boîte touchée, la fenêtre encore ouverte : le texte en cours s'enregistre d'abord.
+    if (fenetre.numero !== null) enregistrer();
+    fenetre.zone = zone;
+    remplir(n > 0 ? n : 0);
     el.style.display = "flex";
     clic();
-    setTimeout(() => { try { zone.focus(); } catch (e) { /* pas de clavier */ } }, 30);
+    const texte = $("descriptif-region-texte");
+    setTimeout(() => { try { if (!texte.disabled) texte.focus(); } catch (e) { /* pas de clavier */ } }, 30);
     return true;
 };
 window.fermerDescriptifRegion = async function() {
@@ -154,6 +199,7 @@ window.fermerDescriptifRegion = async function() {
     if (!el || fenetre.numero === null) return false;
     await enregistrer();
     fenetre.numero = null;
+    fenetre.zone = null;
     el.style.display = "none";
     if (typeof window.masquerTooltipLieu === "function") window.masquerTooltipLieu();
     return true;
@@ -167,7 +213,7 @@ window.editerDescriptifRegion = (numero) => window.ouvrirDescriptifRegion(numero
     // Un autre poste a changé le descriptif ouvert : on le reprend, sauf si on
     // est en train d'y écrire.
     window.addEventListener("cartes-regionales-maj", () => {
-        if (fenetre.numero === null || fenetre.modifie) return;
+        if (!(fenetre.numero > 0) || fenetre.modifie) return;
         const d = window.descriptifRegion(fenetre.numero), zone = $("descriptif-region-texte");
         if (zone && zone.value !== d.texte) { zone.value = d.texte || ""; compter(); etat("Mis à jour depuis un autre poste"); }
         const titre = $("descriptif-region-titre");

@@ -4765,6 +4765,8 @@ window.PORTES_GRIMOIRE = {
 function lancerPartieChargee(idChoisi) {
   const depart = Date.now();
   window.ID_PARTIE_COURANTE = idChoisi;
+  // (v564) Les lieux nés d'une partie ne se montrent qu'à elle (villages_regionaux.js).
+  try { window.dispatchEvent(new CustomEvent("partie-courante-maj")); } catch (e) {}
   document.getElementById("ecran-jeu").style.display = "block";
   console.log("⏱️ table de jeu dessinée en " + (Date.now() - depart) + " ms");
   // On charge immédiatement les données de la partie pour placer le pion !
@@ -4830,6 +4832,7 @@ function confirmerRetourMenu() {
   // Le menu, c'est le grimoire (v297), rouvert sur le journal du joueur.
   if (typeof window.afficherGrimoire === "function") window.afficherGrimoire({ ouvert: true });
   window.ID_PARTIE_COURANTE = null;
+  try { window.dispatchEvent(new CustomEvent("partie-courante-maj")); } catch (e) {}
   if (unsubscribePersonnages) { unsubscribePersonnages(); unsubscribePersonnages = null; }
   // De retour au menu : la liste des parties redevient utile.
   ecouterPartiesEnCours();

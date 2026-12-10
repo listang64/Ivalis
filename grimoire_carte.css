@@ -25,3 +25,10 @@
 #menu-navigation-bas.nav-livre .popup-regions-dev {
   /* (v311) elle s'arrête avant le bord de l'écran, et défile */
   max-height: calc(var(--app-h, 100vh) - 120px - var(--marge-haute)); }
+/* (v564) Les régions de la carte du monde : le nom de la région sous le numéro de la boîte ; dans la fenêtre du
+   descriptif, le numéro de la boîte et le choix de sa région. */
+#calque-zones-livre .region-nom-zone { font-size: 13px; font-weight: normal; }
+.descriptif-region-zone { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap;
+  font-family: 'IM Fell English', 'Almendra', serif; font-size: 17px; color: #5c3a21; }
+.descriptif-region-zone select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid #a8741e; background: #fdf3dc; color: #3a220f; }
+.descriptif-region-texte:disabled { opacity: 0.55; }

@@ -90,7 +90,8 @@ async function preparerEnvironnement(lieuActuelId) {
 
         const qBat = query(collection(db, "Monde_Batiment"), where("ID_Lieu", "==", lieuActuelId));
         const snapBat = await getDocs(qBat);
-        snapBat.forEach(doc => { env.listeBatiments.push(doc.data().Nom_Batiment); });
+        // (v564) Les bâtiments nés en RP appartiennent à leur partie (ID_Partie) : ceux des autres parties restent invisibles.
+        snapBat.forEach(doc => { const b = doc.data() || {}; if (!b.ID_Partie || b.ID_Partie === idPartieCourante) env.listeBatiments.push(b.Nom_Batiment); });
 
         const qPnj = query(collection(db, "Monde_PNJ"), where("ID_Lieu", "==", lieuActuelId));
         const snapPnj = await getDocs(qPnj);
@@ -308,11 +309,21 @@ async function analyserDeplacementBatiment(idPartie, idLieuActuel, texteMJ) {
     const qBat = query(collection(db, "Monde_Batiment"), where("ID_Lieu", "==", idLieuParent));
     const bDocs = await getDocs(qBat);
     const batimentsExistants = [];
-    bDocs.forEach(d => batimentsExistants.push({ id: d.id, nom: d.data().Nom_Batiment }));
+    // (v564) Seulement ceux du monde commun (sans partie) et ceux que ce groupe a déjà fait naître.
+    bDocs.forEach(d => { const b = d.data() || {}; if (!b.ID_Partie || b.ID_Partie === idPartie) batimentsExistants.push({ id: d.id, nom: b.Nom_Batiment }); });
+    // (v564) Nico : « les bâtiments se créent quand les joueurs vont dedans en RP, pas à la création d'un lieu » : la
+    // fiche du lieu garde ses bâtiments prévus (poi_creation.js, Batiments_Prevus), de simples idées pour MIA_Batiment.
+    const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    let prevus = [];
+    try {
+        const sLieu = await getDoc(doc(db, "Monde_Lieux", idLieuParent));
+        const lp = sLieu.exists() ? (sLieu.data().Batiments_Prevus || []) : [];
+        prevus = (Array.isArray(lp) ? lp : []).filter(b => b && b.Nom && !batimentsExistants.some(e => sansAccent(e.nom) === sansAccent(b.Nom)));
+    } catch (e) {}
 
     const promptSysteme = `Tu es MIA_Batiment, l'IA architecte. 
 Bâtiments connus ici : ${JSON.stringify(batimentsExistants)}.
-État actuel : ${estDansBatiment ? "À L'INTÉRIEUR d'un bâtiment." : "À L'EXTÉRIEUR (Rue, forêt, etc.)."}
+${prevus.length ? `Bâtiments prévus dans ce lieu, pas encore visités (si les joueurs entrent dans l'un d'eux, c'est "nouveau" avec ce nom) : ${JSON.stringify(prevus.map(b => ({ nom: b.Nom, description: b.Description || "" })))}.\n` : ""}État actuel : ${estDansBatiment ? "À L'INTÉRIEUR d'un bâtiment." : "À L'EXTÉRIEUR (Rue, forêt, etc.)."}
 
 Analyse la dernière réponse du Narrateur.
 ATTENTION - RÈGLE ABSOLUE ANTI-ANTICIPATION : Voir un lieu de loin, en entendre parler, ou se voir indiquer un chemin NE VEUT PAS DIRE y entrer. Si le texte dit "là bas se trouve...", ou si le Narrateur finit par demander "Que faites-vous ?" / "Y allez-vous ?", c'est que le déplacement n'a PAS encore eu lieu ! Tu ne dois créer un bâtiment que si les joueurs y sont physiquement entrés à l'instant t.
@@ -354,9 +365,12 @@ ATTENTION - RÈGLE ABSOLUE ANTI-ANTICIPATION : Voir un lieu de loin, en entendre
         const args = data.candidates?.[0]?.content?.parts?.[0]?.functionCall?.args;
         if (!args) return idLieuActuel;
 
-        if (args.action === "existant" && args.id_existant && args.id_existant !== idLieuActuel) {
+        const noterEntree = (id, nom) => { try { if (window.DECOUVERTES && window.DECOUVERTES.entrerBatiment) window.DECOUVERTES.entrerBatiment(idLieuParent, { Id: id, Nom: nom }); } catch (e) {} };
+        const connu = args.action === "existant" ? batimentsExistants.find(b => b.id === args.id_existant) : null;
+        if (connu && args.id_existant !== idLieuActuel) {
             console.log(`[MIA_Batiment] 🚪 Entrée dans bâtiment existant : ${args.id_existant}`);
             await updateDoc(doc(db, "Systeme_Parties", idPartie), { Lieu_Actuel: args.id_existant });
+            noterEntree(connu.id, connu.nom);
             return args.id_existant;
             
         } else if (args.action === "sortie" && estDansBatiment) {
@@ -367,14 +381,18 @@ ATTENTION - RÈGLE ABSOLUE ANTI-ANTICIPATION : Voir un lieu de loin, en entendre
         } else if (args.action === "nouveau" && args.nouveau_nom) {
             console.log(`[MIA_Batiment] 🏗️ Création nouveau bâtiment : ${args.nouveau_nom}`);
             const nouvelID = "B-" + Math.floor(Math.random() * 1000000);
+            const prevu = prevus.find(b => sansAccent(b.Nom) === sansAccent(args.nouveau_nom)) || {};
             
             await updateDoc(doc(db, "Systeme_Parties", idPartie), { Lieu_Actuel: nouvelID });
             await setDoc(doc(db, "Monde_Batiment", nouvelID), {
                 ID_Batiment: nouvelID, ID_Lieu: idLieuParent, Nom_Batiment: args.nouveau_nom,
-                Description_Details: args.nouvelle_description || "", Stigmates: args.nouveaux_stigmates || "", URL_Cloudinary: ""
+                Description_Details: args.nouvelle_description || prevu.Description || "", Stigmates: args.nouveaux_stigmates || prevu.Stigmates || "", URL_Cloudinary: "",
+                // (v564) Né en RP, il appartient à ce groupe.
+                ID_Partie: idPartie, Origine: "RP"
             });
+            noterEntree(nouvelID, args.nouveau_nom);
 
-            genererEtStockerImageBatiment(args.prompt_image || args.nouveau_nom).then(async (url) => {
+            genererEtStockerImageBatiment(args.prompt_image || prevu.Prompt_Image || args.nouveau_nom).then(async (url) => {
                 if (url) {
                     await updateDoc(doc(db, "Monde_Batiment", nouvelID), { URL_Cloudinary: url });
                 }
@@ -384,6 +402,8 @@ ATTENTION - RÈGLE ABSOLUE ANTI-ANTICIPATION : Voir un lieu de loin, en entendre
     } catch (e) { console.error("[MIA_Batiment] Erreur :", e); }
     return idLieuActuel;
 }
+// (v564) Pour les bancs (tests_monstres/corrections_v564.mjs).
+window.analyserDeplacementBatiment = analyserDeplacementBatiment;
 
 // =========================================================================
 //  OUTIL : DÉTOURAGE MAGIQUE SUR FOND MAGENTA (POUR LES PNJ)

@@ -27,7 +27,10 @@
 //  Script simple (pas un module), chargé après grimoire_carte.js.
 // =========================================================================
 (function () {
-    const ZONE_VERS_REGION = { 1: 1, 2: 2, 3: 5, 4: 6, 5: 10, 6: 11, 7: 3, 8: 7, 9: 8, 10: 13, 11: 12 };
+    // (v564) La table d'avant, pour les boîtes qui ne disent pas leur région (Carte_Livre/Zones, champ Region :
+    // l'outil DEV des régions de la carte du monde, grimoire_carte.js). ZONE_VERS_REGION est la table vivante.
+    const ZONE_VERS_REGION_DEFAUT = { 1: 1, 2: 2, 3: 5, 4: 6, 5: 10, 6: 11, 7: 3, 8: 7, 9: 8, 10: 13, 11: 12 };
+    const ZONE_VERS_REGION = { ...ZONE_VERS_REGION_DEFAUT };
     window.ZONE_VERS_REGION = ZONE_VERS_REGION;      // (v313) les régions voisines (voyage_groupe.js)
     // Les marges de la carte sur sa page (fractions de la page).
     // v331 — Nico : « les nouvelles maps régionales en pleine page de droite, sans
@@ -342,13 +345,43 @@
     // grimoire_carte.js) : le groupe se pose au centre de la boîte de sa région ; un
     // voyage d'une région à l'autre trace sa route en pointillé, d'une boîte à
     // l'autre, et le groupe y avance (la même marche que l'ancienne carte).
-    const REGION_VERS_ZONE = Object.fromEntries(Object.entries(ZONE_VERS_REGION).map(([z, r]) => [r, Number(z)]));
+    let REGION_VERS_ZONE = Object.fromEntries(Object.entries(ZONE_VERS_REGION).map(([z, r]) => [r, Number(z)]));
     const LIVRE_L = 1514, LIVRE_H = 984, SVG_NS = "http://www.w3.org/2000/svg";
-    function centreZone(region) {
+    const zoneDe = (region) => {
         const z = (window.ZONES_LIVRE || {})[REGION_VERS_ZONE[Number(region)]];
-        if (!z || !Array.isArray(z.points) || !z.points.length) return null;
+        return z && Array.isArray(z.points) && z.points.length >= 3 ? z : null;
+    };
+    function centreZone(region) {
+        const z = zoneDe(region);
+        if (!z) return null;
         const xs = z.points.map(p => p.x), ys = z.points.map(p => p.y);
         return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+    }
+    const dansLaZone = (p, pts) => {
+        let c = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+            const a = pts[i], b = pts[j];
+            if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / ((b.y - a.y) || 1e-9) + a.x) c = !c;
+        }
+        return c;
+    };
+    // (v564) LA PLACE DU GROUPE DANS SA RÉGION. Nico : « un petit point doré qui clignote à l'endroit où se trouve le
+    // groupe ». Position_Groupe { Region, x, y } est en fractions de la carte de la région : la boîte de la région (ses
+    // limites, l'outil DEV des régions) les reçoit — x, y posés dans son cadre ; un point qui tombe hors de la forme se
+    // rapproche de son centre jusqu'à y entrer. Sans x, y : le centre de la boîte.
+    function pointDuGroupe(region, x, y) {
+        const z = zoneDe(region), c = centreZone(region);
+        if (!z || !c) return null;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return c;
+        const xs = z.points.map(p => p.x), ys = z.points.map(p => p.y);
+        const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+        const fx = Math.max(0, Math.min(1, x)), fy = Math.max(0, Math.min(1, y));
+        const p0 = { x: x0 + fx * (x1 - x0), y: y0 + fy * (y1 - y0) };
+        for (let i = 0; i <= 20; i++) {
+            const f = i / 20, p = { x: p0.x + (c.x - p0.x) * f, y: p0.y + (c.y - p0.y) * f };
+            if (dansLaZone(p, z.points)) return p;
+        }
+        return c;
     }
     // La route : un arc léger d'une boîte à l'autre ; `f` de 0 à 1.
     const controle = (A, B) => { const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, dx = B.x - A.x, dy = B.y - A.y, l = Math.hypot(dx, dy) || 1; return { x: mx - dy / l * l * 0.12, y: my + dx / l * l * 0.12 }; };
@@ -389,8 +422,8 @@
             if (A && B) route = { A, B, provisoire: true };
         }
         if (!ici) {
-            const region = v && v.Type === "region" ? v.Arrivee && v.Arrivee.Region : pos && pos.Region;
-            ici = centreZone(region);
+            if (v && v.Type === "region") ici = centreZone(v.Arrivee && v.Arrivee.Region);
+            else if (pos) ici = pointDuGroupe(pos.Region, pos.x === null ? NaN : Number(pos.x), pos.y === null ? NaN : Number(pos.y));
         }
         const signature = JSON.stringify([route && [route.A, route.B, route.provisoire], ici && [Math.round(ici.x), Math.round(ici.y)]]);
         if (svg.__signature === signature) return;
@@ -401,9 +434,10 @@
             html += `<path class="route-groupe-livre${route.provisoire ? " provisoire" : ""}" d="M ${route.A.x.toFixed(1)} ${route.A.y.toFixed(1)} Q ${C.x.toFixed(1)} ${C.y.toFixed(1)} ${route.B.x.toFixed(1)} ${route.B.y.toFixed(1)}"/>`;
             html += `<path class="croix-groupe-livre" d="M ${route.B.x - 9} ${route.B.y - 9} l 18 18 M ${route.B.x + 9} ${route.B.y - 9} l -18 18"/>`;
         }
-        if (ici && window.IMAGE_GROUPE_MONDE) {
-            const t = 78;
-            html += `<image class="pion-groupe-livre" href="${window.IMAGE_GROUPE_MONDE}" x="${(ici.x - t / 2).toFixed(1)}" y="${(ici.y - t * 0.82).toFixed(1)}" width="${t}" height="${t}"/>`;
+        // (v564) Le point doré qui clignote (plus le pion du groupe) : grimoire_regions.css.
+        if (ici) {
+            html += `<g class="point-groupe-livre" transform="translate(${ici.x.toFixed(1)} ${ici.y.toFixed(1)})">`
+                + `<circle class="point-groupe-halo" r="13"/><circle class="point-groupe-coeur" r="5.5"/></g>`;
         }
         svg.innerHTML = html;
     }
@@ -502,7 +536,6 @@
         if (!enPartie) {
             if (etaitEnPartie) {
                 etaitEnPartie = false; signature = ""; regions = []; ouvertureFaite = false;
-                if (typeof window.placerOutilsRegionDev === "function") window.placerOutilsRegionDev(false);
                 poserGroupeSurLeMonde(false);
                 rangerFenetresVoyage(null, false);
                 const jeu = $("ecran-jeu");
@@ -511,7 +544,6 @@
             }
             return;
         }
-        if (!etaitEnPartie && typeof window.placerOutilsRegionDev === "function") window.placerOutilsRegionDev(true);
         etaitEnPartie = true;
         construire();
         const pf = g.pageFlip();
@@ -527,8 +559,6 @@
         // la page garde son image, ses lieux et sa propre ombre.
         const rIci = lu ? regionOuverte() : null;
         if (vue) vue.classList.toggle("en-tourne", !!montee && !(lu && rIci && montee === rIci.numero));
-        const aideDev = $("dev-nouveau-region-aide");
-        if (aideDev) aideDev.style.display = montee ? "none" : "";
         const titre = $("region-titre-vivant");
         if (titre) titre.classList.toggle("en-tourne", !lu);
         const r = lu ? regionOuverte() : null;
@@ -615,22 +645,49 @@
 
     // Les boîtes de la carte du monde : la région (ou, en voyage, la destination).
     const actions = window.ACTIONS_ZONES_LIVRE = window.ACTIONS_ZONES_LIVRE || {};
-    Object.keys(ZONE_VERS_REGION).forEach(z => {
-        actions[z] = () => {
-            const n = ZONE_VERS_REGION[z];
-            if (typeof window.modeChoixCarte === "function" && window.modeChoixCarte() === "monde" && typeof window.surChoixRegionCarte === "function") {
-                window.surChoixRegionCarte(n);
-                return;
-            }
-            ouvrir(n);
-        };
-    });
+    const actionsPosees = new Set();
+    function poserActions() {
+        actionsPosees.forEach(z => { if (!ZONE_VERS_REGION[z]) { delete actions[z]; actionsPosees.delete(z); } });
+        Object.keys(ZONE_VERS_REGION).forEach(z => {
+            if (actionsPosees.has(z)) return;
+            actionsPosees.add(z);
+            actions[z] = () => {
+                const n = ZONE_VERS_REGION[z];
+                if (!n) return;
+                if (typeof window.modeChoixCarte === "function" && window.modeChoixCarte() === "monde" && typeof window.surChoixRegionCarte === "function") {
+                    window.surChoixRegionCarte(n);
+                    return;
+                }
+                ouvrir(n);
+            };
+        });
+    }
+    poserActions();
+    // (v564) Une boîte dit sa région (l'outil DEV des régions) : la table vivante suit, la même pour tout le jeu.
+    function relierZones() {
+        const zones = window.ZONES_LIVRE || {};
+        Object.keys(ZONE_VERS_REGION).forEach(k => delete ZONE_VERS_REGION[k]);
+        Object.assign(ZONE_VERS_REGION, ZONE_VERS_REGION_DEFAUT);
+        Object.values(zones).forEach(z => {
+            if (!z || z.region === null || z.region === undefined) return;
+            if (z.region > 0) ZONE_VERS_REGION[z.numero] = z.region; else delete ZONE_VERS_REGION[z.numero];
+        });
+        REGION_VERS_ZONE = {};
+        Object.keys(ZONE_VERS_REGION).map(Number).sort((a, b) => a - b).forEach(z => {
+            const r = ZONE_VERS_REGION[z];
+            // Une boîte qui dit sa région l'emporte sur la table d'avant.
+            if (!REGION_VERS_ZONE[r] || (zones[z] && zones[z].region > 0)) REGION_VERS_ZONE[r] = z;
+        });
+        poserActions();
+    }
+    window.addEventListener("zones-livre-maj", () => { relierZones(); veillerBientot(); });
 
     window.GRIMOIRE_REGIONS = {
         ZONE_VERS_REGION, actif: () => !!(G() && G().enPartie() && regions.length),
         regions: () => regions.map(r => ({ zone: r.zone, numero: r.numero, nom: r.nom, page: null, paysage: paysage(r) })),   // (v516) plus de page
         ouvrir, versLeMonde, pageDuGroupe, montee: () => montee, veiller, quitterLaLoupe, aLaLoupe: () => aLaLoupe,
-        versionVue: () => versionVue           // (v383) ce que porte la carte vivante a changé (loupe_cartes.js)
+        versionVue: () => versionVue,          // (v383) ce que porte la carte vivante a changé (loupe_cartes.js)
+        pointDuGroupe                          // (v564) le point doré du groupe dans la boîte de sa région
     };
     // (v383) LA VEILLE RÉAGIT AUX CHANGEMENTS au lieu de tout revoir 5 fois par seconde :
     // une page qui tourne (déjà écouté), une carte régionale ouverte ou fermée, des lieux

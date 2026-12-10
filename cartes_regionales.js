@@ -41,9 +41,8 @@
 //  manquent. (Les Nuages peints avant v286, l'Usure et la Coupe d'avant v332,
 //  restent en base, ignorés.)
 //
-//  LE DEV (le bouton rouge du bas, popup des régions) : sur une carte
-//  régionale, une case « Édition du titre » : le titre se déplace, le carré de
-//  son coin haut droit l'agrandit ou le rétrécit ; décocher l'enregistre.
+//  (v564) Plus d'outils DEV sur la carte régionale (Nico : « vire tout ce qui
+//  était en rapport avec les map régionales »).
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import {
@@ -192,9 +191,7 @@ window.appliquerCartesRegionalesDeLaBase = function(liste, options) {
     composerCartes();
     // La carte ouverte suit ce que la base vient de dire (un autre poste DEV
     // a déplacé le titre) — sauf ce qu'on est en train d'éditer.
-    if (etat.ouverte && avant) {
-        if (!etat.editionTitre) poserTitre();
-    }
+    if (etat.ouverte && avant) poserTitre();
     semerFichesManquantes();
     remettreANeufLesNouvellesCartes();
     // Un descriptif a pu changer ailleurs : sa fenêtre suit (descriptifs_regions.js).
@@ -273,8 +270,7 @@ const etat = {
     largeur: 0, hauteur: 0,   // l'image, en pixels
     zoom: 1, base: 1, panX: 0, panY: 0,
     cadrageMonde: null,       // le cadrage de la carte du monde avant la plongée
-    centreMonde: null,        // le centre de la boîte cliquée (carte du monde)
-    editionTitre: false
+    centreMonde: null         // le centre de la boîte cliquée (carte du monde)
 };
 window.carteRegionaleOuverte = () => etat.ouverte;
 // (v334) LA LOUPE (loupe_cartes.js) : la carte du livre s'ouvre en grand, sur tout
@@ -492,25 +488,15 @@ function brancherGestes(vue) {
         // à deux doigts, la carte garde le geste.
         if (etat.enGrand) e.stopPropagation();          // (v334) en grand, la carte garde tous ses gestes
         else if (etat.dansLeLivre) {
-            // (v331) Plus de zoom : sans outil, tous les doigts sont pour le livre (tourner la page).
-            const libre = !etat.editionTitre;
-            if (libre) { pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY, livre: true }); return; }
-            if (pointeurs.size === 1 && [...pointeurs.values()][0].livre && window.GRIMOIRE && window.GRIMOIRE.annulerPrise) window.GRIMOIRE.annulerPrise();
-            e.stopPropagation();
-            pointeurs.forEach((p, id) => { p.livre = false; try { vue.setPointerCapture(id); } catch (err) {} });
+            // (v331) Plus de zoom : tous les doigts sont pour le livre (tourner la page).
+            // (v564 : plus d'édition DEV du titre.)
+            pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY, livre: true });
+            return;
         }
         pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY });
         try { vue.setPointerCapture(e.pointerId); } catch (err) { /* pointeur déjà parti */ }
         if (pointeurs.size === 2) { commencerPincement(); return; }
         if (pointeurs.size > 2) return;
-        const titre = e.target.closest && e.target.closest("#carte-region-titre");
-        if (etat.editionTitre && titre) {
-            const poignee = e.target.classList.contains("carte-region-titre-poignee");
-            const carte = window.CARTES_REGIONALES[etat.ouverte];
-            geste = { type: poignee ? "taille" : "titre", x: e.clientX, y: e.clientY, depart: { ...carte.titre } };
-            e.preventDefault();
-            return;
-        }
         geste = { type: "glisser", x: e.clientX, y: e.clientY, panX: etat.panX, panY: etat.panY };
     });
     vue.addEventListener("pointermove", (e) => {
@@ -525,8 +511,6 @@ function brancherGestes(vue) {
             etat.panX = geste.panX + (e.clientX - geste.x);
             etat.panY = geste.panY + (e.clientY - geste.y);
             bornerPan(); poserCarte();
-        } else if (geste.type === "titre" || geste.type === "taille") {
-            suivreTitre(e.clientX - geste.x, e.clientY - geste.y);
         }
     });
     const lever = (e) => {
@@ -774,7 +758,6 @@ window.ouvrirCarteRegionale = async function(numero, options) {
         etat.ouverte = n;
         etat.largeur = (img && img.naturalWidth) || 1920;
         etat.hauteur = (img && img.naturalHeight) || 1080;
-        etat.editionTitre = false;
         const imageEl = $("carte-region-image");
         if (img && img.crossOrigin) imageEl.crossOrigin = "anonymous"; else imageEl.removeAttribute("crossorigin");
         imageEl.src = img ? img.src : url;
@@ -787,7 +770,6 @@ window.ouvrirCarteRegionale = async function(numero, options) {
         // Le bouton de retour (au-dessus de tout) attend que les nuages se
         // soient dissipés : il ne flotte pas sur l'écran blanc (v279).
         if (sansTransition && !livre) $("btn-retour-monde").style.display = "flex";
-        actualiserDev();
         signaler(true);
     };
 
@@ -827,9 +809,6 @@ window.fermerCarteRegionale = async function(options) {
     const sansTransition = !!(options && options.sansTransition) || !!(options && options.livre);
     if (etat.enGrand) window.rendreCarteRegionaleALaPage();     // (v334) la loupe se referme avec elle
     etat.enTransition = true;
-    // Un titre en cours d'édition s'enregistre en partant.
-    if (etat.editionTitre) window.basculerEditionTitreRegion(false);
-    actualiserDev();
     const vue = $("vue-carte-region");
     const mondeEl = $("carte-fond-jeu");
     const cadre = etat.cadrageMonde || (typeof window.cadrageCarteMonde === "function" ? window.cadrageCarteMonde() : { zoom: 1, panX: 0, panY: 0 });
@@ -841,7 +820,6 @@ window.fermerCarteRegionale = async function(options) {
         etat.ouverte = null;
         etat.dansLeLivre = false;
         vue.classList.remove("dans-le-livre");
-        actualiserDev();
         signaler(false, numero);
     };
     if (sansTransition) {
@@ -892,60 +870,9 @@ function poserTitre() {
     el.style.left = (carte.titre.x * etat.largeur) + "px";
     el.style.top = (carte.titre.y * etat.hauteur) + "px";
     el.style.fontSize = (carte.titre.taille * etat.hauteur) + "px";
-    el.classList.toggle("edition", etat.editionTitre);
 }
-function suivreTitre(dxEcran, dyEcran) {
-    const carte = window.CARTES_REGIONALES[etat.ouverte];
-    if (!carte || !geste) return;
-    if (geste.type === "titre") {
-        carte.titre.x = borne(geste.depart.x + dxEcran / etat.zoom / etat.largeur, 0, 1);
-        carte.titre.y = borne(geste.depart.y + dyEcran / etat.zoom / etat.hauteur, 0, 1);
-    } else {
-        // Le carré du coin haut droit : vers la droite ou vers le haut, plus grand.
-        const delta = (dxEcran - dyEcran) / etat.zoom / etat.hauteur;
-        carte.titre.taille = borne(geste.depart.taille + delta * 0.6, 0.015, 0.4);
-    }
-    poserTitre();
-}
-window.basculerEditionTitreRegion = function(oui) {
-    if (!etat.ouverte) return false;
-    const voulu = typeof oui === "boolean" ? oui : !etat.editionTitre;
-    if (voulu === etat.editionTitre) return voulu;
-    etat.editionTitre = voulu && estDev();
-    poserTitre();
-    actualiserDev();
-    // EN SORTANT DU MODE : on enregistre (Nico).
-    if (!etat.editionTitre) {
-        const carte = window.CARTES_REGIONALES[etat.ouverte];
-        const titre = { x: Math.round(carte.titre.x * 10000) / 10000, y: Math.round(carte.titre.y * 10000) / 10000,
-                        taille: Math.round(carte.titre.taille * 10000) / 10000 };
-        fichesBase[etat.ouverte] = Object.assign({}, fichesBase[etat.ouverte], { Titre: titre });
-        enregistrerFiche(etat.ouverte, { Titre: titre });
-    }
-    return etat.editionTitre;
-};
-
-// =========================================================================
-//  LA POPUP DEV (le bouton rouge du bas)
-// =========================================================================
-//  Sur la carte du monde : les boîtes (regions_carte.js). Sur une carte
-//  régionale : ses outils à elle.
-function actualiserDev() {
-    const monde = $("regions-dev-monde"), region = $("regions-dev-carte");
-    const ouverte = !!etat.ouverte;
-    if (monde) monde.style.display = ouverte ? "none" : "block";
-    if (region) region.style.display = ouverte ? "block" : "none";
-    const titrePopup = $("regions-dev-titre");
-    if (titrePopup) titrePopup.textContent = ouverte ? "Carte régionale" : "Régions de la carte";
-    if (!ouverte) return;
-    const carte = window.CARTES_REGIONALES[etat.ouverte];
-    const nom = $("regions-dev-carte-nom");
-    if (nom) nom.textContent = `${carte.numero} · ${carte.nom}`;
-    const caseTitre = $("case-region-titre");
-    if (caseTitre) caseTitre.checked = etat.editionTitre;
-    if (typeof window.actualiserDevVillages === "function") window.actualiserDevVillages();
-}
-window.actualiserDevCarteRegionale = actualiserDev;
+// (v564) Nico : « vire tout ce qui était en rapport avec les map régionales » :
+// plus d'édition DEV du titre, ni de popup DEV de la carte régionale.
 
 // --- AU CHARGEMENT ---------------------------------------------------------
 (function demarrer() {
@@ -959,21 +886,17 @@ window.actualiserDevCarteRegionale = actualiserDev;
     const lancer = () => {
         construireVue();
         if (typeof window.dessinerRegions === "function") window.dessinerRegions();
-        // Le mode DEV change : la popup suit, et on lâche l'édition du titre.
+        // Le mode DEV s'allume : les fiches qui manquent sont semées.
         const avant = window.actualiserRegionsDev;
         if (typeof avant === "function" && !avant.__cartesRegionales) {
             const enveloppe = function() {
                 const r = avant.apply(this, arguments);
-                if (!estDev()) {
-                    if (etat.editionTitre) window.basculerEditionTitreRegion(false);
-                } else semerFichesManquantes();
-                actualiserDev();
+                if (estDev()) semerFichesManquantes();
                 return r;
             };
             enveloppe.__cartesRegionales = true;
             window.actualiserRegionsDev = enveloppe;
         }
-        actualiserDev();
         const ecouter = () => {
             try {
                 onSnapshot(collection(db, COLLECTION), (snap) => {
