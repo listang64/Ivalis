@@ -35,6 +35,8 @@
 //  cerveau, avec ses dés ; les autres postes rejouent les étapes.
 // =========================================================================
 
+import "./images_service.js";
+import "./images_cloudinary.js";
 import { combattant, murEn } from './combat_etat.js';
 import { distanceHex, ligneDeVue, caseLibre, chanceFaceA, resisteA, gardeAnnule, esquiveDe, paradeDe,
          destinationPoussee, destinationTraction, traverserZones, brancherEffetsDeTotem, ETATS_RESISTIBLES,
@@ -82,8 +84,8 @@ export const EFFETS_TOTEM = {
 export const CARACS_TOTEM = { cha: "Charisme", sag: "Sagesse", int: "Intelligence" };
 
 // Les états posés par un totem : 2 manches, avec leur dessin quand le jeu en a un.
-const ICONE_BRULE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788181101/IMG_2087_q6chof.png";
-const ICONE_GLACE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788181888/IMG_2089_isgcrs.png";
+const ICONE_BRULE = globalThis.IMAGES.url("img:IMG_2087_q6chof.png");
+const ICONE_GLACE = globalThis.IMAGES.url("img:IMG_2089_isgcrs.png");
 const DETAILS_ETATS = {
     "Brûlé": { icone: ICONE_BRULE, desc: "-50% de soins reçus, et 8% des PV max en dégâts magiques à chaque fin de manche (défense magique appliquée)." },
     "Glacé": { icone: ICONE_GLACE, desc: "Coût en fatigue du mouvement doublé, et 20% de dégâts physiques subis en plus." },

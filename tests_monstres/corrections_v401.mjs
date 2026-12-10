@@ -34,6 +34,8 @@ const p = await b.newPage();
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
 await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
 await p.goto(base + '/vide.html');
+// (v566) Le service des images d'abord, comme dans index.html : les sons y prennent leur adresse.
+await p.addScriptTag({ url: base + '/images_service.js' }); await p.addScriptTag({ url: base + '/images_cloudinary.js' });
 await p.addScriptTag({ url: base + '/fabrique_sons.js' });
 
 // Rendre un son hors ligne, puis l'écouter : niveau, durée, hauteur (Goertzel), timbre.

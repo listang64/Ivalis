@@ -229,8 +229,7 @@ async function lirePartie() {
 const aLesCles = () => {
     const l = (k) => { try { return (localStorage.getItem(k) || "").trim(); } catch (e) { return ""; } };
     return !!(window.cleGemini ? window.cleGemini("combat") : l("ivalis_GEMINI_API_KEY"))
-        && !!l("ivalis_OPENAI_API_KEY") && !!l("ivalis_CLOUDINARY_CLOUD_NAME")
-        && !!l("ivalis_CLOUDINARY_API_KEY") && !!l("ivalis_CLOUDINARY_API_SECRET");
+        && !!l("ivalis_OPENAI_API_KEY") && globalThis.IMAGES.pret();   // (v566) le service des images
 };
 
 // =========================================================================
@@ -598,21 +597,8 @@ async function lireStyleCarte() {
 window.lireStyleCarteCombat = lireStyleCarte;
 window.promptCarteCombat = (style, lieu) => `${style}\n\n--- LE LIEU DU COMBAT (décrit par le MJ IA) ---\n${lieu && lieu.Titre ? lieu.Titre + " : " : ""}${(lieu && lieu.Description) || ""}`;
 
-async function sha1(message) {
-    const buffer = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(message));
-    return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
-async function deposerSurCloudinary(source, dossier) {
-    const l = (k) => (localStorage.getItem(k) || "").trim();
-    const cloud = l("ivalis_CLOUDINARY_CLOUD_NAME"), cle = l("ivalis_CLOUDINARY_API_KEY"), secret = l("ivalis_CLOUDINARY_API_SECRET");
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const form = new FormData();
-    form.append("file", source); form.append("api_key", cle); form.append("timestamp", timestamp);
-    form.append("signature", await sha1(`folder=${dossier}&timestamp=${timestamp}${secret}`)); form.append("folder", dossier);
-    const json = await (await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: "POST", body: form })).json();
-    if (!json.secure_url) throw new Error("Cloudinary : " + JSON.stringify(json).slice(0, 200));
-    return json.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
-}
+// (v566) Le service des images (images_service.js) : lève si le dépôt échoue.
+const deposerSurCloudinary = async (source, dossier) => (await globalThis.IMAGES.deposer(source, { dossier })).url;
 
 async function genererImageCarte(prompt) {
     const cle = (localStorage.getItem("ivalis_OPENAI_API_KEY") || "").trim();
@@ -652,7 +638,7 @@ async function dessinerLaCarte() {
     } catch (e) { console.error("🗺️ [Carte de combat] Dessin impossible :", e); }
     // SANS DESSIN, LE COMBAT A LIEU QUAND MÊME : sur la carte de l'arène.
     const arene = ((await getDoc(refVTT())).data() || {}).Arene_Sauvegarde || {};
-    if (!url) url = arene.URL_Map || "https://res.cloudinary.com/dlkjq4kvg/image/upload/w_1280,c_limit,q_auto,f_auto/v1789076932/arene_s5qs3e.png";
+    if (!url) url = arene.URL_Map || globalThis.IMAGES.url("img:arene_s5qs3e.png", 1280);
     const taille = Number(arene.Taille_Hex) || (window.PLATEAU_VTT && window.PLATEAU_VTT.hexSize) || 60;
     const opacite = arene.Opacite_Grille !== undefined ? Number(arene.Opacite_Grille) : 0.8;
     await setDoc(refVTT(), { URL_Map: url, Taille_Hex: taille, Opacite_Grille: opacite,
@@ -939,7 +925,7 @@ function chargerImage(url) {
         img.src = url;
     });
 }
-const urlAffichee = (url) => typeof window.redimensionnerImageCloudinary === "function" ? window.redimensionnerImageCloudinary(url, 2200) : url;
+const urlAffichee = (url) => globalThis.IMAGES.url(url, "plateau");   // (v566) le service des images
 
 // LES ZONES DU TERRAIN (v287). Nico : « l'IA qui génère les zones (murs,
 // terrain difficile) a fait n'importe quoi, fais un truc mieux ficelé ».
@@ -1409,7 +1395,7 @@ let combatConnu = null;
 function surveillerImagesDuCombat(c) {
     const partie = window.ID_PARTIE_COURANTE || "";
     let cles = false;
-    try { cles = !!(localStorage.getItem("ivalis_CLOUDINARY_API_SECRET") || "").trim(); } catch (e) {}
+    try { cles = globalThis.IMAGES.pret(); } catch (e) {}   // (v566) le service des images
     if (combatConnu && combatConnu.partie === partie && (!c || c.Id !== combatConnu.c.Id) && cles) effacerImagesDuCombat(combatConnu.c);
     combatConnu = c && c.Id ? { c, partie } : null;
 }

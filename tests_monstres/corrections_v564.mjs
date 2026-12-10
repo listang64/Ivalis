@@ -27,14 +27,13 @@ await section(async () => {
   verifier("terrains : plus d'édition (ils restent lus pour le voyage)", !/editionTerrainsRegion|basculerEditionTerrains|creerTerrainRegion|supprimerTerrainRegion/.test(tr) && /export function pointSurTerrainRegion|window\.pointSurTerrainRegion/.test(tr));
   verifier("carte régionale : plus d'édition du titre ; le voyage n'appelle plus l'édition des terrains", !/basculerEditionTitreRegion|actualiserDevCarteRegionale/.test(cr) && !/editionTerrainsRegion|basculerEditionTerrains/.test(vg));
   verifier("la carte du monde : plus d'outils régionaux glissés dans le popup DEV", !/placerOutilsRegion/.test(gc + lire("grimoire_regions.js")));
-  verifier("…ni leurs styles (pastilles, cercle de sélection, terrains, titre en édition)", !/pastille-village|village-cercle|terrain-forme|carte-region-titre\.edition/.test(lire("style.css")) && ix.includes("style.css?v=168"));
-  verifier("les modules touchés ont monté de version", ['cartes_regionales.js?v=28', 'villages_regionaux.js?v=21', 'terrains_regionaux.js?v=4', 'grimoire_carte.js?v=7', 'grimoire_regions.js?v=21', 'descriptifs_regions.js?v=3', 'decouvertes.js?v=2', 'poi_creation.js?v=8', 'ia_master.js?v=66', 'app.js?v=209'].every(x => ix.includes(x)) && (+(ix.match(/grimoire_parametres\.js\?v=(\d+)/) || [])[1] >= 12)); // (v565) grimoire_parametres a remonté depuis
+  verifier("…ni leurs styles (pastilles, cercle de sélection, terrains, titre en édition)", !/pastille-village|village-cercle|terrain-forme|carte-region-titre\.edition/.test(lire("style.css")) && +(ix.match(/style\.css\?v=(\d+)/) || [])[1] >= 168); // (v566) style.css a remonté depuis
+  verifier("les modules touchés ont monté de version", ['cartes_regionales.js?v=28', 'villages_regionaux.js?v=21', 'terrains_regionaux.js?v=4', 'grimoire_carte.js?v=7', 'grimoire_regions.js?v=21', 'descriptifs_regions.js?v=3', 'decouvertes.js?v=2', 'poi_creation.js?v=8', 'ia_master.js?v=66', 'app.js?v=209'].every(x => { const [f, v] = x.split("?v="); return +(ix.match(new RegExp(f.replace(".", "\\.") + "\\?v=(\\d+)")) || [])[1] >= +v; }) && (+(ix.match(/grimoire_parametres\.js\?v=(\d+)/) || [])[1] >= 12)); // (v565) grimoire_parametres a remonté depuis ; (v566) au moins ces versions, plusieurs ont remonté depuis
   const ia = lire("ia_master.js");
   verifier("le narrateur ne voit que les bâtiments du monde commun et ceux de sa partie", /b\.ID_Partie === idPartieCourante/.test(ia) && /b\.ID_Partie === idPartie\) batimentsExistants\.push/.test(ia));
   const gp = lire("grimoire_parametres.js");
-  verifier("Paramètres › L'atelier : « Simuler la migration du monde » (monde_service.js, chargé à la demande)", /"Simuler la migration du monde"/.test(gp) && /import\("\.\/monde_service\.js\?v=1"\)/.test(gp));
-  const ms = lire("monde_service.js");
-  verifier("le service du monde : la simulation ne lit que (getDocs), jamais setDoc/updateDoc/deleteDoc/writeBatch", /import \{ doc, collection, getDocs, runTransaction \}/.test(ms) && !/setDoc|updateDoc|deleteDoc|writeBatch|addDoc/.test(ms));
+  // (v566) Nico : « vire simuler migration » : l'entrée et la simulation sont parties.
+  verifier("(v566) plus de « Simuler la migration du monde » ; le service du monde n'écrit que par instancier (transaction)", !/Simuler la migration|simulerMigration/.test(gp + lire("monde_service.js")) && /import \{ doc, runTransaction \}/.test(lire("monde_service.js")) && !/setDoc|updateDoc|deleteDoc|writeBatch|addDoc/.test(lire("monde_service.js")));
   const regles = lire("firestore.rules.proposition"), fb = lire("firebase.json");
   verifier("la proposition de règles existe et n'est pas déployée (firebase.json ne pointe que vers firestore.rules)", /Membres_Joueurs/.test(regles) && /NE PAS PUBLIER/.test(regles) && !/proposition/.test(fb));
   verifier("app.js prévient quand la partie change (les lieux d'une partie ne se montrent qu'à elle)", (lire("app.js").match(/partie-courante-maj/g) || []).length === 2 && /partie-courante-maj/.test(vr));
@@ -353,7 +352,7 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("8. LE SERVICE DU MONDE : LE CONTRAT, L'INSTANCIATION, LA SIMULATION EN LECTURE SEULE (monde_service.js)");
+titre("8. LE SERVICE DU MONDE : LE CONTRAT, L'INSTANCIATION (monde_service.js)");
 // =========================================================================
 await section(async () => {
   const pur = await p.evaluate(async () => {
@@ -364,36 +363,7 @@ await section(async () => {
   });
   verifier("une fiche se montre à une partie si elle est commune ou à elle (ID_Partie, sinon Decouvert_Par)", pur.commun && pur.sien && !pur.autre && !pur.jadis, JSON.stringify(pur));
   verifier("une instance a toujours sa partie (champsInstance refuse une partie vide) ; préfixes L, B, PNJ_ ; modèles dans Monde_Modeles_*", pur.refus && pur.champs.ID_Partie === "P1" && pur.prefixes === "L,B,PNJ_" && pur.modeles === "Monde_Modeles_Lieux");
-  const c = await p.evaluate(async () => {
-    const M = await import("/monde_service.js?v=1");
-    return M.classerMonde({
-      lieux: { L_COMMUN: { Nom_Du_Lieu: "Kesh" }, L_P1: { ID_Partie: "P1" }, L_DEC: { Decouvert_Par: "P2" }, L_ORPHELIN: { Origine: "POI" }, L_FANTOME: { ID_Partie: "P_DISPARUE" } },
-      batiments: { B1: { ID_Lieu: "L_COMMUN" }, B2: { ID_Lieu: "L_P1" }, B3: { ID_Lieu: "L_RIEN" }, B4: { ID_Lieu: "L_COMMUN", ID_Partie: "P1" } },
-      pnj: { PNJ_A: { ID_Partie: "P1" }, PNJ_B: { Memoires: { P2: "un souvenir" } }, PNJ_C: {}, PNJ_D: { Memoires: { P1: "", P2: "" } }, PNJ_E: { ID_Lieu: "L_INCONNU" } },
-      parties: { P1: { Lieu_Actuel: "L_DEC" }, P2: { Lieu_Actuel: "L_DISPARU", Mission_En_Cours: { Lieu_Id: "L_P1" } } } });
-  });
-  const cl = (l) => Object.fromEntries(l.map(x => [x.id, x.classe + (x.partie ? ":" + x.partie : "")]));
-  const L = cl(c.lieux), B = cl(c.batiments), N = cl(c.pnj);
-  verifier("les lieux : commun → modèle ; ID_Partie → rattaché ; Decouvert_Par → instance ; un POI sans partie → ambigu",
-    L.L_COMMUN === "modele_probable" && L.L_P1 === "rattache:P1" && L.L_DEC === "instance_probable:P2" && L.L_ORPHELIN === "ambigu" && L.L_FANTOME === "rattache:P_DISPARUE", JSON.stringify(L));
-  verifier("les bâtiments : dans un lieu commun → ambigu ; dans un lieu d'une partie → instance de cette partie ; ID_Partie → rattaché",
-    B.B1 === "ambigu" && B.B2 === "instance_probable:P1" && B.B3 === "ambigu" && B.B4 === "rattache:P1", JSON.stringify(B));
-  verifier("les PNJ : ID_Partie → rattaché ; un seul souvenir de partie → instance ; aucun → modèle ; plusieurs → ambigu",
-    N.PNJ_A === "rattache:P1" && N.PNJ_B === "instance_probable:P2" && N.PNJ_C === "modele_probable" && N.PNJ_D === "ambigu" && N.PNJ_E === "modele_probable", JSON.stringify(N));
-  const pb = c.problemes.map(x => `${x.type}:${x.id}:${x.probleme}`);
-  verifier("les références à revoir : partie disparue, lieu introuvable, Lieu_Actuel/mission d'une autre partie ou introuvable",
-    ["lieu:L_FANTOME:partie disparue", "batiment:B3:lieu introuvable", "pnj:PNJ_E:lieu introuvable", "partie:P1:Lieu_Actuel appartient à une autre partie", "partie:P2:Lieu_Actuel introuvable", "partie:P2:Mission_En_Cours.Lieu_Id appartient à une autre partie"].every(x => pb.includes(x)) && pb.length === 6, JSON.stringify(pb));
-  verifier("les totaux par classe", c.totaux.lieux.rattache === 2 && c.totaux.batiments.ambigu === 2 && c.totaux.pnj.modele_probable === 2 && c.totaux.parties === 2 && c.lecture_seule === true, JSON.stringify(c.totaux));
-  // La simulation sur la (fausse) base : rien n'est écrit ; aucun mot de passe dans le rapport.
-  const sim = await p.evaluate(async () => {
-    const M = await import("/monde_service.js?v=1");
-    const avant = JSON.stringify(window.__docs); const lignes = [];
-    const r = await M.simulerMigration({ journal: (t) => lignes.push(t) });
-    return { inchange: JSON.stringify(window.__docs) === avant, json: JSON.stringify(r), lignes, lieux: r.lieux.length, pb: r.problemes.map(x => `${x.type}:${x.id}:${x.probleme}`) };
-  });
-  verifier("simulerMigration : rien n'est écrit dans la base", sim.inchange);
-  verifier("…le rapport ne contient ni mot de passe ni accroche du narrateur ; le journal dit ce qui est lu", !/MDP_SECRET_42|ACCROCHE_SECRETE/.test(sim.json) && sim.lignes.some(l => /Monde_Lieux : \d+ fiche/.test(l)) && sim.lieux >= 5, sim.lignes.join(" | "));
-  verifier("…il voit le lieu actuel de P2 chez P1 (L_NOTRE appartient à P1)", sim.pb.includes("partie:P2:Lieu_Actuel appartient à une autre partie"), JSON.stringify(sim.pb));
+  // (v566) La classification et la simulation de la migration sont parties avec l'entrée des Paramètres.
   // L'instanciation : une fois par partie et par modèle ; jamais sur une instance.
   const inst = await p.evaluate(async () => {
     const M = await import("/monde_service.js?v=1");

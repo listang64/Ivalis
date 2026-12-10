@@ -174,14 +174,15 @@ await section(async () => {
   // Le vrai ménage (loot.js) : l'arme rangée d'un AUTRE héros reste protégée.
   const r = await p.evaluate(async () => {
     const detruites = [];
-    const vrai = window.supprimerImageCloudinary;
-    window.supprimerImageCloudinary = async (u) => { detruites.push(u); };
-    localStorage.setItem("ivalis_CLOUDINARY_API_SECRET", "secret");
+    // (v566) La suppression passe par le service des images, prêt quand les trois clés du navigateur sont là.
+    const vrai = window.IMAGES.supprimer;
+    window.IMAGES.supprimer = async (u) => { detruites.push(u); return true; };
+    ["ivalis_CLOUDINARY_CLOUD_NAME", "ivalis_CLOUDINARY_API_KEY", "ivalis_CLOUDINARY_API_SECRET"].forEach(k => localStorage.setItem(k, "x"));
     const avant = window.PERSOS_PARTIE;
     window.PERSOS_PARTIE = [{ idPersonnage: "H9", camp: "Allié", equipStock: { image: "https://res.cloudinary.com/x/image/upload/v1/Objets/arc_range.png" } }];
     const garde = await window.oublierImages(["https://res.cloudinary.com/x/image/upload/v1/Objets/arc_range.png"], "essai");
     const part = await window.oublierImages(["https://res.cloudinary.com/x/image/upload/v1/Objets/arc_range.png"], "essai", { saufPersonnage: "H9" });
-    window.PERSOS_PARTIE = avant; window.supprimerImageCloudinary = vrai; localStorage.removeItem("ivalis_CLOUDINARY_API_SECRET");
+    window.PERSOS_PARTIE = avant; window.IMAGES.supprimer = vrai; ["ivalis_CLOUDINARY_CLOUD_NAME", "ivalis_CLOUDINARY_API_KEY", "ivalis_CLOUDINARY_API_SECRET"].forEach(k => localStorage.removeItem(k));
     return { garde, part, detruites };
   });
   verifier("l'arme rangée dans le stockage d'un héros vivant est épargnée", r.garde === 0, JSON.stringify(r));
@@ -198,7 +199,8 @@ await section(async () => {
     window.__oublies = [];
     window.oublierImages = async (urls, raison, o) => { window.__oublies.push({ urls, raison, o }); return urls.length; };
     window.REGLAGES_COMBAT_RP.effacerImagesApresMs = 10;
-    if (cles) localStorage.setItem("ivalis_CLOUDINARY_API_SECRET", "secret"); else localStorage.removeItem("ivalis_CLOUDINARY_API_SECRET");
+    // (v566) « Les clés » : celles que le service des images lit (images_cloudinary.js), les trois.
+    if (cles) ["ivalis_CLOUDINARY_CLOUD_NAME", "ivalis_CLOUDINARY_API_KEY", "ivalis_CLOUDINARY_API_SECRET"].forEach(k => localStorage.setItem(k, "x")); else ["ivalis_CLOUDINARY_CLOUD_NAME", "ivalis_CLOUDINARY_API_KEY", "ivalis_CLOUDINARY_API_SECRET"].forEach(k => localStorage.removeItem(k));
     // (entre deux essais : une autre partie, qui fait oublier le combat retenu sans rien effacer)
     window.ID_PARTIE_COURANTE = "__ailleurs"; window.appliquerCombatRPDeLaPartie({});
     await new Promise(r => setTimeout(r, 60));
@@ -235,8 +237,8 @@ titre("3. LE NOUVEAU FOND DU SOMMAIRE, PLUS PRÉSENT");
 await section(async () => {
   await pose();
   const r = await p.evaluate(() => [...document.querySelectorAll(".fond-sommaire")].map(f => { const st = getComputedStyle(f); return { img: st.backgroundImage, op: st.opacity }; }));
-  verifier("les deux moitiés montrent la nouvelle image (bxp3xw)", r.length === 2 && r.every(f => /v1794693462\/27006076-F2BA-4D58-A6B1-4CE047FD11C0_bxp3xw\.png/.test(f.img)), JSON.stringify(r));
-  verifier("…l'adresse sans l'espace glissé dans le lien (q_auto,f_auto/v1794693462)", /q_auto,f_auto\/v1794693462\//.test(lire("grimoire.js")));
+  verifier("les deux moitiés montrent la nouvelle image (bxp3xw)", r.length === 2 && r.every(f => /\/(v\d+\/)?27006076-F2BA-4D58-A6B1-4CE047FD11C0_bxp3xw\.png/.test(f.img)) /* (v566) sans numéro de version */, JSON.stringify(r));
+  verifier("…l'adresse sans l'espace glissé dans le lien (v566 : son identifiant, d'un seul tenant)", /"img:27006076-F2BA-4D58-A6B1-4CE047FD11C0_bxp3xw\.png"/.test(lire("grimoire.js")));
   verifier("…un peu plus opaque : 0,3 (0,2 avant)", r.every(f => f.op === "0.3"), r.map(f => f.op).join(", "));
   await cap("v397_sommaire");
 });
@@ -253,8 +255,8 @@ await section(async () => {
     const autre = window.classeDepuisDocument("CLASSE_CHAMAN", { Nom: "Chaman", Image_Fond: "https://res.cloudinary.com/dlkjq4kvg/image/upload/v1/autre_fond.png" });
     return { defInq: par("CLASSE_INQUISITEUR").imageFond, defBer: par("CLASSE_BERSERKER").imageFond, inq, ber, autre };
   });
-  verifier("l'Inquisiteur : la nouvelle image de fond (bv3d28)", /v1794693920\/8743B6D2-58F5-4E31-A322-5A8C7E6BBD80_bv3d28\.png/.test(r.defInq), r.defInq);
-  verifier("le Berserker : la nouvelle image de fond (gh6wwh)", /v1794693921\/139F7204-B75C-42AF-B084-20A541983F30_gh6wwh\.png/.test(r.defBer), r.defBer);
+  verifier("l'Inquisiteur : la nouvelle image de fond (bv3d28)", /\/(v\d+\/)?8743B6D2-58F5-4E31-A322-5A8C7E6BBD80_bv3d28\.png/.test(r.defInq), r.defInq);
+  verifier("le Berserker : la nouvelle image de fond (gh6wwh)", /\/(v\d+\/)?139F7204-B75C-42AF-B084-20A541983F30_gh6wwh\.png/.test(r.defBer), r.defBer);
   verifier("une base qui garde l'ancien fond de l'Inquisiteur prend le nouveau", /bv3d28/.test(r.inq.imageFond), r.inq.imageFond);
   verifier("…de même pour le Berserker (ancien document « Berzerker »)", /gh6wwh/.test(r.ber.imageFond) && r.ber.nom === "Berserker", JSON.stringify(r.ber));
   verifier("leur carte de tarot ne change pas", /inquisiteur_mtcrjp/.test(r.inq.imageTarot) && /beserker_h9l0fy/.test(r.ber.imageTarot));

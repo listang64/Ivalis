@@ -11,6 +11,13 @@
 // rejoués sur les vraies fonctions du jeu ; seul l'appel qui parle au réseau
 // est bouchonné — c'est lui qu'on compte.
 import fs from 'fs';
+// (v566) Le service des images (images_service.js) : le ménage y lit la clé d'une image et y supprime. Chaque monde
+// du banc reçoit le sien (passé comme globalThis) : prêt si la clé secrète est là, et sa suppression va au
+// supprimerImageCloudinary du monde, qui ne fait plus que noter ce qui part.
+import "../images_service.js";
+import "../images_cloudinary.js";
+const imagesDuBanc = (w, ls) => ({ IMAGES: { ...globalThis.IMAGES, pret: () => !!ls.getItem("ivalis_CLOUDINARY_API_SECRET"),
+                                    supprimer: async (u) => { await w.supprimerImageCloudinary(u); return true; } } });
 
 let echecs = 0;
 const verifier = (l, c, d = "") => { if (!c) echecs++; console.log(`  ${l.padEnd(62)} ${c ? "OK" : "ÉCHEC"} ${d}`); };
@@ -24,10 +31,7 @@ const extraire = (fichier, marqueur, finLigne = '};') => {
 };
 
 const SRC = [
-  extraire('ia_master.js', 'const estTransformationCloudinary = (seg) =>',
-           "    !seg.includes('.') && seg.split(',').every(part => /^[a-z]{1,3}_[^,/]+$/.test(part));"),
-  extraire('ia_master.js', 'function idPublicCloudinary(urlImage) {', '}'),
-  'window.idPublicCloudinary = idPublicCloudinary;',
+  // (v566) La clé d'une image et sa suppression viennent du service des images (imagesDuBanc, plus bas).
   extraire('loot.js', 'window.imagesEncoreUtilisees = function(options) {'),
   extraire('loot.js', 'window.oublierImages = async function(urls, raison, options) {'),
   extraire('loot.js', 'window.champsPourObjet = function(objet, main) {'),
@@ -78,8 +82,8 @@ function monde(extra) {
   const updateDoc = async (ref, maj) => { ecrites.push(maj); };
   const deleteField = () => "SUPPR";
   const document = { getElementById: () => null };
-  new Function('window', 'localStorage', 'console', 'document', 'db', 'doc', 'updateDoc', 'deleteField', SRC)(
-      w, localStorage, console, document, db, doc, updateDoc, deleteField);
+  new Function('globalThis', 'window', 'localStorage', 'console', 'document', 'db', 'doc', 'updateDoc', 'deleteField', SRC)(
+      imagesDuBanc(w, localStorage), w, localStorage, console, document, db, doc, updateDoc, deleteField);
   return { w, detruites, ecrites };
 }
 
@@ -215,8 +219,8 @@ console.log("\n8. SANS LES CLÉS CLOUDINARY, ON NE PRÉTEND PAS AVOIR FAIT LE M�
   const detruites = [];
   const w = { PERSOS_PARTIE: [], PARTIE_DATA: {}, RESERVE_CONNUE: {},
               supprimerImageCloudinary: async (u) => { detruites.push(u); } };
-  new Function('window', 'localStorage', 'console', SRC)(
-      w, { getItem: () => null }, { log: () => {}, warn: () => {}, error: () => {} });
+  new Function('globalThis', 'window', 'localStorage', 'console', SRC)(
+      imagesDuBanc(w, { getItem: () => null }), w, { getItem: () => null }, { log: () => {}, warn: () => {}, error: () => {} });
   const n = await w.oublierImages(img("orpheline"), "essai");
   verifier("rien n'est effacé", detruites.length === 0);
   verifier("et la fonction le dit : zéro image retirée", n === 0, String(n));

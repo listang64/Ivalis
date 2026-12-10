@@ -100,7 +100,7 @@ const FAUX_FIRESTORE = `
 
 titre("1. LES MUSIQUES (playlist.js)");
 await section(async () => {
-  const pl = lire("playlist.js"), urls = pl.match(/https:\/\/[^"]+/g) || [];
+  const pl = lire("playlist.js"), urls = pl.match(/IMAGES\.url\("musique:[^"]+"\)/g) || []; // (v566) des identifiants du service des images, plus d'adresses
   verifier("cinq musiques en tout : le thème, deux de combat, deux d'ambiance ; plus aucune ancienne", urls.length === 5 && /main_theme_zdyq3j\.mp4/.test(pl) && /combat_1_kln215/.test(pl) && /combat_2_tgmkyq/.test(pl) && /ambiant_1_d362an/.test(pl) && /ambiant_2_ya0ryy/.test(pl)
     && !/Pirates|Transformers|Ivalis_song|gemini_generated/.test(pl), urls.length + "");
 });

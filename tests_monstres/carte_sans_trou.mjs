@@ -10,6 +10,9 @@
 // Provocation. Ce banc fait tourner le VRAI code sur chaque état qu'une arme
 // peut porter, et fouille le résultat jusqu'au fond des tableaux.
 import fs from 'fs';
+// (v566) Le service des images (images_service.js) et son adaptateur : le jeu y prend ses adresses d'images.
+import "../images_service.js";
+import "../images_cloudinary.js";
 
 let echecs = 0;
 const verifier = (l, c, d = "") => { if (!c) echecs++; console.log(`  ${l.padEnd(64)} ${c ? "OK" : "ÉCHEC"} ${d}`); };

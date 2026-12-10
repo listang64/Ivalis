@@ -98,7 +98,10 @@ console.log("\n2. nettoyerCiblage LÈVE LE VERROU ET REND LA MAIN (v381 : plus d
 
 console.log("\n3. LE CLIC SUR SON PROPRE PION REPREND LA MAIN APRÈS L'ANNULATION");
 {
+    // (v566) Le service des images d'abord, comme dans index.html : le jeu y prend ses adresses d'images.
+    const SERVICE_IMAGES = ['images_service.js', 'images_cloudinary.js'].map(f => `<script>${fs.readFileSync('/home/user/Ivalis/' + f, 'utf-8')}</script>`).join('\n');
     const page = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
+${SERVICE_IMAGES}
 <div id="conteneur-tokens-vtt" style="position:relative;width:600px;height:400px;overflow:hidden"></div>
 <script>
 window.PLATEAU_VTT = { hexToPixel: (q,r) => ({ x: 100 + q*60, y: 100 + r*60 }),

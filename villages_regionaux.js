@@ -328,11 +328,11 @@ window.afficherApercuLieu = function(v) {
 // =========================================================================
 function lireCles() {
     const l = (k) => { try { return (localStorage.getItem(k) || "").trim(); } catch (e) { return ""; } };
-    return { gemini: l("ivalis_GEMINI_API_KEY"), openai: l("ivalis_OPENAI_API_KEY"), cloudName: l("ivalis_CLOUDINARY_CLOUD_NAME"),
-             cloudKey: l("ivalis_CLOUDINARY_API_KEY"), cloudSecret: l("ivalis_CLOUDINARY_API_SECRET") };
+    // (v566) Le dépôt des images : le service des images (images_service.js), serveur d'images ou clés du navigateur.
+    return { gemini: l("ivalis_GEMINI_API_KEY"), openai: l("ivalis_OPENAI_API_KEY"), images: !!(globalThis.IMAGES && globalThis.IMAGES.pret()) };
 }
-const clesManquantes = (cles) => [["gemini", "Gemini"], ["openai", "OpenAI"], ["cloudName", "Cloudinary (nom)"],
-    ["cloudKey", "Cloudinary (clé)"], ["cloudSecret", "Cloudinary (secret)"]].filter(([k]) => !cles[k]).map(([, nom]) => nom);
+const clesManquantes = (cles) => [["gemini", "Gemini"], ["openai", "OpenAI"], ["images", "Cloudinary (dépôt des images)"]]
+    .filter(([k]) => !cles[k]).map(([, nom]) => nom);
 
 // 2. LE CARRÉ, découpé dans l'image de la carte, agrandi au format du dessin.
 async function decouper(urlImage, o) {
@@ -459,23 +459,10 @@ window.composerCalqueVillage = function(dessin, toileCarre, coteFinal) {
     return { toile: final, gain };
 };
 
-// 5. CLOUDINARY (envoi signé, comme les autres MIA).
-async function sha1(texte) {
-    const tampon = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(texte));
-    return Array.from(new Uint8Array(tampon)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
+// 5. LE DÉPÔT (v566 : le service des images, images_service.js).
 async function heberger(cles, toile) {
-    const horodatage = Math.floor(Date.now() / 1000).toString();
-    const form = new FormData();
-    form.append("file", toile.toDataURL("image/png"));
-    form.append("api_key", cles.cloudKey);
-    form.append("timestamp", horodatage);
-    form.append("folder", DOSSIER_CLOUDINARY);
-    form.append("signature", await sha1(`folder=${DOSSIER_CLOUDINARY}&timestamp=${horodatage}${cles.cloudSecret}`));
-    const rep = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: form });
-    const json = await rep.json();
-    if (!json || !json.secure_url) throw new Error("Cloudinary n'a pas accepté le calque");
-    return json.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
+    try { return (await globalThis.IMAGES.deposer(toile.toDataURL("image/png"), { dossier: DOSSIER_CLOUDINARY })).url; }
+    catch (e) { throw new Error("Cloudinary n'a pas accepté le calque"); }
 }
 
 // Le calque d'un carré : découpé, dessiné, composé, hébergé.

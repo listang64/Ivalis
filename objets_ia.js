@@ -30,25 +30,18 @@ window.clesApiObjets = function() {
     const lire = (cle) => (localStorage.getItem(cle) || "").trim();
     return {
         gemini: lire("ivalis_GEMINI_API_KEY"),
-        openai: lire("ivalis_OPENAI_API_KEY"),
-        cloudName: lire("ivalis_CLOUDINARY_CLOUD_NAME"),
-        cloudKey: lire("ivalis_CLOUDINARY_API_KEY"),
-        cloudSecret: lire("ivalis_CLOUDINARY_API_SECRET")
+        openai: lire("ivalis_OPENAI_API_KEY")
+        // (v566) Plus de clés Cloudinary ici : le dépôt passe par le service des images (images_service.js).
     };
 };
 
-// Sans ces quatre-là, aucune image ne peut naître : autant le savoir avant
-// d'infliger un écran d'attente aux joueurs.
+// Sans OpenAI et le dépôt des images, aucune image ne peut naître : autant le savoir avant
+// d'infliger un écran d'attente aux joueurs. (v566) Le dépôt : le service des images
+// (images_service.js), avec le serveur d'images ou les clés du navigateur.
 window.peutIllustrerLesObjets = function() {
     const c = window.clesApiObjets();
-    return !!(c.openai && c.cloudName && c.cloudKey && c.cloudSecret);
+    return !!(c.openai && globalThis.IMAGES.pret());
 };
-
-async function signatureCloudinary(message) {
-    const data = new TextEncoder().encode(message);
-    const buffer = await crypto.subtle.digest("SHA-1", data);
-    return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
 
 // Le style graphique de la partie, celui qu'on a réglé une fois pour toutes
 // dans les paramètres et qui habille déjà les portraits de héros. Relu une
@@ -372,25 +365,8 @@ window.dessinerObjet = async function(prompt, cles) {
 // Pas de détourage ici : l'image entière part telle quelle, sol compris. Un
 // seul aller-retour Cloudinary, donc, contre deux pour les pions.
 window.hebergerImageObjet = async function(imageSource, cles) {
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const dossier = "Objets";
-    const signature = await signatureCloudinary(`folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`);
-
-    const form = new FormData();
-    form.append("file", imageSource);
-    form.append("api_key", cles.cloudKey);
-    form.append("timestamp", timestamp);
-    form.append("signature", signature);
-    form.append("folder", dossier);
-
-    try {
-        const res = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: form });
-        const json = await res.json();
-        if (json.secure_url) return json.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
-        console.error("[MIA_Objets] Cloudinary a refusé l'image :", json.error || json);
-    } catch (e) {
-        console.error("[MIA_Objets] Hébergement impossible :", e);
-    }
+    try { return (await globalThis.IMAGES.deposer(imageSource, { dossier: "Objets" })).url; }   // (v566) le service des images
+    catch (e) { console.error("[MIA_Objets] Hébergement impossible :", e); }
     return "";
 };
 
@@ -711,36 +687,12 @@ async function dessinerAvatarHabille(blobPersonnage, blobArmure, cles, prompt) {
 // Le pont Cloudinary puis le détourage, exactement comme pour le portrait de
 // base : le serveur de l'IA interdit la lecture des pixels depuis le navigateur,
 // il faut donc d'abord faire aspirer l'image par Cloudinary.
+// (v566) Les deux dépôts passent par le service des images (images_service.js).
 async function hebergerAvatarDetoure(imageSource, cles) {
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const dossier = "Accueil/Heros";
-
-    const envoyer = async (fichier, publicId) => {
-        const aSigner = publicId
-            ? `public_id=${publicId}&timestamp=${timestamp}${cles.cloudSecret}`
-            : `folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`;
-        const form = new FormData();
-        form.append("file", fichier);
-        form.append("api_key", cles.cloudKey);
-        form.append("timestamp", timestamp);
-        form.append("signature", await window.signatureCloudinaryIvalis(aSigner));
-        if (publicId) form.append("public_id", publicId);
-        else form.append("folder", dossier);
-        const res = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`,
-                                { method: "POST", body: form });
-        return await res.json();
-    };
-
     try {
-        const premier = await envoyer(imageSource, null);
-        if (!premier.secure_url) {
-            console.error("[Avatar] Cloudinary a refusé l'image :", premier.error || premier);
-            return "";
-        }
-        const detouree = await window.detourerFondMagenta(premier.secure_url);
-        const second = await envoyer(detouree, premier.public_id);
-        if (second.secure_url) return second.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
-        console.error("[Avatar] Détourage non enregistré :", second.error || second);
+        const premier = await globalThis.IMAGES.deposer(imageSource, { dossier: "Accueil/Heros" });
+        const detouree = await window.detourerFondMagenta(premier.original);
+        return (await globalThis.IMAGES.deposer(detouree, { remplacer: premier.cle })).url;
     } catch (e) {
         console.error("[Avatar] Hébergement impossible :", e);
     }

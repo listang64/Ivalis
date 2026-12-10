@@ -78,7 +78,8 @@ const R = window.REGLAGES_ILLUSTRATIONS = window.REGLAGES_ILLUSTRATIONS || {
 if (R.forcerApres === undefined) R.forcerApres = 0;
 
 const lireCles = () => (typeof window.clesApiIvalis === "function" ? window.clesApiIvalis() : {});
-const aLesCles = () => { const c = lireCles(); return !!(c.openai && c.cloudName && c.cloudKey && c.cloudSecret) && typeof window.fetchGemini === "function"; };
+// (v566) Le dépôt des images : le service des images (images_service.js), serveur d'images ou clés du navigateur.
+const aLesCles = () => { const c = lireCles(); return !!(c.openai && globalThis.IMAGES.pret()) && typeof window.fetchGemini === "function"; };
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 // v323 : un nom se reconnaît à ses mots. Le héros « A- Fargus » est « Fargus »
 // dans le récit : comparer le premier mot (« a- » contre « fargus ») le perdait,

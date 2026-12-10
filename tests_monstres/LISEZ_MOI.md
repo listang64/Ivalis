@@ -13154,6 +13154,56 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v566 — Le service des images (prêt pour R2 + Sharp, toujours sur Cloudinary) ; plus de « Simuler la migration du monde »
+
+Nico : « Oui vire simuler migration la. » Puis : « Je souhaite continuer à utiliser Cloudinary actuellement, mais je prévois de migrer ultérieurement vers Cloudflare R2 pour le stockage et Sharp pour les transformations d'images. Prépare l'architecture dès maintenant […]. Ne réalise pas encore la migration vers R2. Conserve toutes les fonctionnalités actuelles. »
+
+- **La migration simulée est partie.**
+  - Paramètres › L'atelier n'a plus « Simuler la migration du monde » (`grimoire_parametres.js`).
+  - `monde_service.js` perd `classerMonde`, `simulerMigration` et `telechargerRapport`.
+- **`images_service.js` (nouveau) : le service unique, `window.IMAGES`.**
+  - `url(ref, regle)` et `original(ref)`.
+  - `id(ref)` et `cle(ref)`.
+  - `deposer`, `deposerRetouchee` (le détourage en deux temps) et `supprimer` (ne lève jamais, rend vrai ou faux).
+  - `pret()`, `signer`, `remplirPage` et `variablesCss`.
+- **Les identifiants sont indépendants du fournisseur** : `img:<chemin>`, `son:<chemin>` et `musique:<chemin>`, sans compte, sans version, sans transformation.
+- **Les règles sont centralisées** dans `REGLES` :
+  - `standard` (compression et format auto) ;
+  - `pion` 700, `portrait` 900, `plateau` 2200 ;
+  - `loupe`, `png` et `aucune` (l'original) ;
+  - ou un objet `{ largeur, hauteur, ajustement: limite|remplir, rognage, qualite, format }`.
+- **Les anciennes adresses de Firestore restent lisibles.** Elles gardent leur compte et leur version ; leurs découpes restent ; une largeur déjà posée n'est plus réduite deux fois.
+- **`images_cloudinary.js` (nouveau) : l'adaptateur interchangeable.**
+  - Il contient `lire`, `ecrire`, `urlDe`, `deposer`, `supprimer` et la signature locale.
+  - Les comptes et les adresses Cloudinary ne sont écrits que là.
+  - Les 142 adresses écrites en dur dans le jeu sont devenues des identifiants (js, `index.html` en `data-image`, fonds de `style.css` et `grimoire.css` en `--image-…`).
+- **Tous les envois, détourages, suppressions et redimensionnements passent par le service** :
+  - `app.js`, `ia_master.js`, `combat_rp.js`, `objets_ia.js`, `illustration_competence.js`, `villages_regionaux.js` ;
+  - `loot.js`, `social.js`, `competences.js`, `grimoire_recit.js`, `remise_monde.js`, `camp_pur.js` ;
+  - `combat.js`, `cartes_regionales.js`, etc.
+  - Les anciennes fonctions globales (`supprimerImageCloudinary`, `signatureCloudinaryIvalis`, `idPublicCloudinary`, `redimensionnerImageCloudinary`…) sont parties.
+- **Les secrets restent au serveur.** `serveur_images/` (nouveau, non déployé) :
+  - `POST /signer` vérifie le jeton Firebase d'un compte validé, contrôle le dossier ou la clé, puis signe avec le secret pris dans l'environnement ;
+  - `comptes.js` donne le jeton (`jetonCompteIvalis`) ;
+  - le serveur se branche par `CONFIG.serveur`, ou par `ivalis_SERVEUR_IMAGES` pour l'essayer sur un appareil ;
+  - tant qu'il n'est pas déployé, les clés de l'écran des clés API signent encore, comme avant ;
+  - son LISEZ_MOI décrit le passage à R2 (envoi présigné, transformations Sharp, adaptateur « r2 »).
+- **Changements visibles :**
+  - les images fixes du jeu perdent leur numéro de version Cloudinary, donc les navigateurs les retéléchargent une fois ;
+  - les compteurs d'images effacées ne comptent plus que les suppressions réussies.
+- **Cache :** `index.html` monte les fichiers touchés, ajoute `images_service.js?v=1` et `images_cloudinary.js?v=1` (scripts et importmap) ; `camp_pur.js?v=34` dans ses importeurs ; `remise_monde.js?v=2` ; `trace_combat.js?v=435`.
+- **Bancs :**
+  - `corrections_v566.mjs` (nouveau) ;
+  - `corrections_v564` : plus de contrôle de la migration simulée (« (v566) ») ;
+  - `corrections_v565` : versions tolérantes, et les images passent par `window.IMAGES` (« (v566) ») ;
+  - les bancs qui lisaient des adresses écrites en dur lisent maintenant les identifiants, ou comparent sans numéro de version : `corrections_v278`, `v299`, `v397`, `v491`, `v521`, `v526`, `v543`, `choix_classe`, `map_arene_test` ;
+  - ceux qui remplaçaient les anciennes fonctions globales remplacent `IMAGES.supprimer` / `IMAGES.pret` : `corrections_v252`, `v256`, `v425`, `menage_images`, `suppression_perso` ;
+  - ceux qui chargent des modules sans `index.html` chargent aussi le service et l'adaptateur : `carte_sans_trou`, `barre_progression_creation`, `carte_grisee_sans_message`, `annuler_ciblage`, `corrections_v401`, `fouille_butin`, `jauge_token`, `reveil_arriere_plan`, `creation_equipee`, `images_objets` ;
+  - `corrections_v564` : versions tolérantes (« (v566) »).
+- **Au passage :**
+  - les cartes régionales reconnaissent l'ancienne image d'une fiche par sa clé de stockage, et plus par l'adresse exacte (l'adresse enregistrée garde son numéro de version) ;
+  - le jeu appelle `globalThis.IMAGES` (le même objet que `window.IMAGES` dans le navigateur), ce qui permet aux bancs Node de le charger.
+
 ## v565 — « Remettre le monde à zéro » : un bouton DEV qui efface les lieux, les PNJ et le récit de la partie en cours
 
 Nico : « Tu peux pas faire plutôt un bouton qui reset les lieux et PNJ dans la partie en cours ? Bien sûr on garde Thémès et les deux PNJ de mon camp, mais le reste peut être reboot et comme ça on répare propre sans avoir besoin de migration. » Ses choix : tous les lieux (Eraldur compris), le récit aussi, les images supprimées.

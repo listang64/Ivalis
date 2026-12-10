@@ -24,25 +24,25 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=33";
+import * as CP from "./camp_pur.js?v=34";
 
 // Les couches, du premier plan au plus éloigné (le document, « Le graphique du camp »).
 // (v513) Nico : « les nouvelles images des couches du camp — il y a moins d'images qu'avant, c'est voulu » : cinq plans
 // et le fond (1448 × 1086), compressés (q_auto,f_auto).
 export const COUCHES = [
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948437/IMG_2324_ejucad.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948437/IMG_2325_rq1nho.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948438/IMG_2326_aqdbjf.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948438/IMG_2327_kbyh8f.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948438/IMG_2328_fi2lts.png",
-    "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795948438/IMG_2329_mtrtvl.png"
+    globalThis.IMAGES.url("img:IMG_2324_ejucad.png"),
+    globalThis.IMAGES.url("img:IMG_2325_rq1nho.png"),
+    globalThis.IMAGES.url("img:IMG_2326_aqdbjf.png"),
+    globalThis.IMAGES.url("img:IMG_2327_kbyh8f.png"),
+    globalThis.IMAGES.url("img:IMG_2328_fi2lts.png"),
+    globalThis.IMAGES.url("img:IMG_2329_mtrtvl.png")
 ];
 const N = COUCHES.length;
 // Un encart posé sur une couche qui n'existe plus (il y en avait 9) passe sur la plus éloignée.
 const coucheDe = (e) => Math.min(N, Math.max(1, Number(e && e.couche) || 1));
 const zCouche = (c) => (N + 1 - c) * 10;
 // L'image de référence affichée dans un encart en mode DEV.
-export const IMAGE_REFERENCE_ENCART = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795380914/E782C57D-531F-4D37-9FD3-21BFC7B95CAF_sf6vn2.png";
+export const IMAGE_REFERENCE_ENCART = globalThis.IMAGES.url("img:E782C57D-531F-4D37-9FD3-21BFC7B95CAF_sf6vn2.png");
 export const TYPES_ENCART = { perso: "Personnage", compagnon_gros: "Compagnon au sol (gros)", compagnon_petit: "Compagnon au sol (petit)", compagnon_air: "Compagnon dans les airs" };
 // « COPIER LE CODE » : les encarts posés par Nico, collés ici, valent pour toutes les parties futures
 // (la base, Carte_Livre/Camp_Encarts, passe devant tant qu'elle en a).
@@ -82,14 +82,15 @@ let personnages = {};   // id → { id, nom, joueur, fiche, images }
 // ---------------------------------------------------------------------
 // (v513) Nico : « les images des boutons du camp » (le texte est peint dessus) ; « enlève Flâner dans le camp » ;
 // « un nouveau bouton Entraînement ». Réduites (600 px de large au plus) et compressées.
-const imageBouton = (v, n) => `https://res.cloudinary.com/dlkjq4kvg/image/upload/w_600,c_limit,q_auto,f_auto/${v}/${n}.png`;
+// (v566) Des identifiants du service des images (images_service.js), plus d'adresse écrite ici.
+const imageBouton = (n) => globalThis.IMAGES.url(`img:${n}.png`, 600);
 const IMAGE_BOUTON_LIVRE = new URL("./images/bouton-livre-camp-v2.webp", import.meta.url).href;
 const BOUTONS = [
-    ["conseil", "Former le conseil", imageBouton("v1796076108", "IMG_2330_os3ddj")],
-    ["gestion", "Gestion du camp", imageBouton("v1796076108", "IMG_2331_mbr9lq")],
-    ["entrainement", "Entraînement", imageBouton("v1796076107", "IMG_2332_k5baly")],
-    ["expedition", "Expédition", imageBouton("v1796076107", "IMG_2333_xzb7l9")],
-    ["deplacer", "Déplacer le camp", imageBouton("v1796076107", "IMG_2334_k7wk9f")]
+    ["conseil", "Former le conseil", imageBouton("IMG_2330_os3ddj")],
+    ["gestion", "Gestion du camp", imageBouton("IMG_2331_mbr9lq")],
+    ["entrainement", "Entraînement", imageBouton("IMG_2332_k5baly")],
+    ["expedition", "Expédition", imageBouton("IMG_2333_xzb7l9")],
+    ["deplacer", "Déplacer le camp", imageBouton("IMG_2334_k7wk9f")]
 ];
 function construire() {
     let e = $("ecran-camp");
@@ -258,8 +259,8 @@ function noter(texte) {
 // ---------------------------------------------------------------------
 //  LES PERSONNAGES
 // ---------------------------------------------------------------------
-// (v491) Toute image du camp passe compressée (q_auto,f_auto), les anciennes comprises.
-export const urlCamp = (u) => (/res\.cloudinary\.com\/.+\/upload\//.test(u || "") && !/\/upload\/([^/]*,)?q_auto/.test(u)) ? u.replace("/upload/", "/upload/q_auto,f_auto/") : u;
+// (v491) Toute image du camp passe compressée (q_auto,f_auto), les anciennes comprises. (v566) Le service des images.
+export const urlCamp = (u) => u ? globalThis.IMAGES.url(u) : u;
 async function lireFiche(id) {
     try { const s = await getDoc(doc(db, "Monde_PNJ", id)); return s.exists() ? s.data() : null; } catch (e) { return null; }
 }

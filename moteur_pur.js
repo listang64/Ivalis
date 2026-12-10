@@ -41,6 +41,8 @@
 //  venaient les dégâts comptés deux fois.
 // =========================================================================
 
+import "./images_service.js";
+import "./images_cloudinary.js";
 import { clonerEtat, combattant, creerDes, tomber, enSursis, encaisserBouclier, reductionInertie, MANCHES_RETOUR_PASSE,
          leaderActuel, reglerLeader, LEADER_DEFAUT, recompenserLeTueur } from './combat_etat.js';
 
@@ -1801,7 +1803,7 @@ export function vieillirZones(etat) {
 //  défense. Comme toute zone, une esquive (ou une parade) l'en sauve, et elle
 //  ne fait pas le tri entre les camps.
 export const POINTES_GLACE = { profondeur: 3, chance: 75, duree: 2, pourcentPvMax: 5, manches: 3 };
-const ICONE_GLACE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788181888/IMG_2089_isgcrs.png";
+const ICONE_GLACE = globalThis.IMAGES.url("img:IMG_2089_isgcrs.png");
 const DESC_GLACE = "Coût en fatigue du mouvement doublé, et 20% de dégâts physiques subis en plus.";
 // Un sixième de tour autour du centre (la même rotation que le ciblage, rotateHex).
 const tournerHex = (h, pas) => {
@@ -1877,7 +1879,7 @@ export function pointesDeGlace(etat, idLanceur, cases, des, plateau) {
 //  retire jamais) : qui y entre, ou s'y tient en fin de manche, la subit
 //  (esquive possible, comme toute zone).
 export const COULEE_LAVE = { longueur: 3, valeurBrute: 5, typeRes: "Magique", chance: 50, duree: 2 };
-const ICONE_BRULE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788181101/IMG_2087_q6chof.png";
+const ICONE_BRULE = globalThis.IMAGES.url("img:IMG_2087_q6chof.png");
 const DESC_BRULE = "-50% de soins reçus, et 8% des PV max en dégâts magiques à chaque fin de manche (défense magique appliquée).";
 export function ligneCouleeLave(origine, pas) {
     const cases = [];
@@ -2066,7 +2068,7 @@ export function protecteurRempart(etat, cible) {
 // des seules cibles : un poste ne choisit que qui il vise, jamais combien il
 // frappe. Le poison suit les règles de l'Assassin (maître au niveau 10).
 export const DEGATS_ASSAUT_MORTEL = 10;
-export const ICONE_POISON = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788096401/IMG_2083_pebnup.png";
+export const ICONE_POISON = globalThis.IMAGES.url("img:IMG_2083_pebnup.png");
 export function actionAssautMortel(idLanceur, cibles) {
     const liste = [...new Set(cibles || [])];
     return {
@@ -3426,7 +3428,7 @@ export function resoudreCarte(etat, action, plateau) {
     //  altération de carte — même règle de renouvellement (la plus longue des
     //  deux durées, jamais de cumul).
     const ICONE_SUITE_EQUIPEMENT =
-        "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png";
+        globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png");
     const poserSuiteEquipement = (idCible, nom, duree, bonusEquip, desc, plus) => {
         const cible = combattant(suivant, idCible);
         if (!cible || cible.aTerre) return;

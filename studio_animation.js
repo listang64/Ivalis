@@ -105,12 +105,12 @@ function imageDuHeros(p) {
     const pion = (window.TOKENS_VTT_DATA || {})[p.idPersonnage] || {};
     const url = pion.url || p.urlToken || p.urlCloudinary || "";
     if (!url) return PION_INCONNU;
-    return typeof window.redimensionnerImageCloudinary === "function" ? window.redimensionnerImageCloudinary(url, 700) : url;
+    return globalThis.IMAGES.url(url, "pion");
 }
 function imageEnnemi() {
     const url = window.IMAGE_TOKEN_ENNEMI || "";
     if (!url) return PION_INCONNU;
-    return typeof window.redimensionnerImageCloudinary === "function" ? window.redimensionnerImageCloudinary(url, 700) : url;
+    return globalThis.IMAGES.url(url, "pion");
 }
 
 // La case libre la plus proche du centre de la carte (ni gommée, ni mur), qui

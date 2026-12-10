@@ -16,6 +16,8 @@
 // =========================================================================
 
 import { chanceEclaireurLoin, distanceEclaireur, cleEmplacement } from "./exploration_pur.js?v=1";
+import "./images_service.js";
+import "./images_cloudinary.js";
 
 // « Au début d'une partie, le camp apparaît à un endroit aléatoire de la carte,
 // avec 100 drachmes dans la caisse du groupe et 28 provisions. »
@@ -1404,10 +1406,11 @@ export function bornesVisibles(l, h, alpha, seuil = 16) {
     let bas = h - 1; while (bas > haut && !ligneVisible(bas)) bas--;
     return { haut, bas };
 }
-// Le lien Cloudinary de l'image rognée (une transformation, rien à réenvoyer), compressée.
+// Le lien de l'image rognée (une transformation, rien à réenvoyer), compressée. (v566) La règle de rognage du
+// service des images (images_service.js) ; une adresse qui n'est pas à nous passe telle quelle.
 export function urlRognee(url, largeur, b) {
-    if (!b || !/res\.cloudinary\.com\/.+\/upload\//.test(url || "")) return url;
-    return url.replace(/\/upload\/(q_auto,f_auto\/)?/, `/upload/c_crop,x_0,y_${b.haut},w_${largeur},h_${b.bas - b.haut + 1}/q_auto,f_auto/`);
+    if (!b || !globalThis.IMAGES.id(url || "") || globalThis.IMAGES.estId(url)) return url;
+    return globalThis.IMAGES.url(url, { rognage: { x: 0, y: b.haut, largeur, hauteur: b.bas - b.haut + 1 } });
 }
 // Les données du portrait de Thémès pour le générateur des héros (app.js, genererEtStockerPortrait), d'après sa fiche.
 export function donneesPortraitThemes(f = {}) {

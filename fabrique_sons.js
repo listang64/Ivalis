@@ -296,7 +296,7 @@
     //  bruit de parchemin ? » — la page du grimoire qui se pose.
     const SOURCES_ECHANTILLONS = {
         // (v389) Nico : « on change juste le son quand la page se tourne, mets celui-là partout ».
-        "page-tourne": "https://res.cloudinary.com/dlkjq4kvg/video/upload/v1794584312/PAPRHndl_Pages_qu_on_tourne_7_ID_2214__LaSonotheque.fr_crk7oh.wav"
+        "page-tourne": globalThis.IMAGES.url("son:PAPRHndl_Pages_qu_on_tourne_7_ID_2214__LaSonotheque.fr_crk7oh.wav", "aucune")
     };
     const ECHANTILLONS = {};          // id → AudioBuffer décodé
     const BRUTS = {};                 // id → ArrayBuffer téléchargé, en attente du contexte

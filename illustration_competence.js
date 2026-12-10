@@ -178,7 +178,7 @@ function afficherBadge() {
 // -------------------------------------------------------------------------
 async function illustrer(commande, acquis = {}) {
     const cles = typeof window.clesApiIvalis === "function" ? window.clesApiIvalis() : {};
-    if (!cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) {
+    if (!cles.openai || !globalThis.IMAGES.pret()) {   // (v566) le dépôt : le service des images
         throw new Definitive("clés OpenAI / Cloudinary absentes");
     }
     const [snapComp, snapPerso] = await Promise.all([
@@ -206,7 +206,7 @@ async function illustrer(commande, acquis = {}) {
     const encore = await getDoc(doc(db, "Personnages", commande.idPerso, "Competences", commande.idComp))
         .catch(e => { throw new Saturee("lecture Firestore impossible (" + e.message + ")"); });
     if (!encore.exists() || annulees.has(cleCommande(commande))) {
-        if (typeof window.supprimerImageCloudinary === "function") await window.supprimerImageCloudinary(url);
+        if (globalThis.IMAGES) await globalThis.IMAGES.supprimer(url);   // (v566) le service des images
         throw new Definitive("compétence effacée pendant le dessin : image retirée de Cloudinary");
     }
     await updateDoc(doc(db, "Personnages", commande.idPerso, "Competences", commande.idComp),
@@ -429,25 +429,16 @@ async function recadrerAuFormat(image) {
     }
 }
 
+// (v566) Le dépôt et le recadrage au format de la carte passent par le service des images (images_service.js).
 async function hebergerIllustration(image, cles) {
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const dossier = "Competences";
-    const signature = await window.signatureCloudinaryIvalis(`folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`);
-    const form = new FormData();
-    form.append("file", image); form.append("api_key", cles.cloudKey);
-    form.append("timestamp", timestamp); form.append("signature", signature); form.append("folder", dossier);
-    let json;
-    try {
-        const res = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: form });
-        if (res.status === 429 || res.status >= 500) throw new Saturee(`Cloudinary saturé (HTTP ${res.status})`);
-        json = await res.json();
-    } catch (e) {
-        if (e instanceof Saturee) throw e;
-        throw new Saturee("Cloudinary injoignable (" + (e.message || e) + ")");
-    }
-    if (!json || !json.secure_url) throw new Definitive("Cloudinary n'a pas rendu d'adresse");
     const { largeur, hauteur } = window.FORMAT_ILLUSTRATION;
-    return json.secure_url.replace("/upload/", `/upload/c_fill,g_center,w_${largeur},h_${hauteur}/q_auto:best,f_auto/`);
+    try {
+        return (await globalThis.IMAGES.deposer(image, { dossier: "Competences", regle: { largeur, hauteur, ajustement: "remplir", qualite: "meilleure" } })).url;
+    } catch (e) {
+        if (e && e.refuse) throw new Definitive("Cloudinary n'a pas rendu d'adresse");
+        if (e && e.sature) throw new Saturee(e.message);
+        throw new Saturee("Cloudinary injoignable (" + ((e && e.message) || e) + ")");
+    }
 }
 
 // La carte déjà chargée prend son image tout de suite, et si elle est ouverte

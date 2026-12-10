@@ -1245,8 +1245,8 @@ window.chargerCompetencesCombat = function(idPersonnage, couleur) {
                 ${enPreparation() && !e.sansRelache ? `<button type="button" class="maintien-relacher" onclick="event.stopPropagation(); window.basculerRelacher('${persoActuel.idPersonnage}', '${idC}')">${relache ? "Le garder" : "Relâcher"}</button>` : ""}
             </div>`;
         });
-        const IMAGE_CADRE_NORMAL = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png";
-        const IMAGE_CADRE_EPUISE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1783286721/ban_epuis%C3%A9_otc70l.png";
+        const IMAGE_CADRE_NORMAL = globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png");
+        const IMAGE_CADRE_EPUISE = globalThis.IMAGES.url("img:ban_epuis%C3%A9_otc70l.png");
 
         // (v508) Nico : « pour ces bannières, le même visuel qu'elles ont dans la fiche personnage » : tracées à l'encre,
         // chacune la sienne, l'aquarelle de leur type au centre (grimoire_fiches.js). Les identifiants, la boîte de clic,
@@ -1305,7 +1305,7 @@ window.chargerCompetencesCombat = function(idPersonnage, couleur) {
             const enAttente = idCarte === "CLASSE_RETOUR_ARRIERE" && typeof window.retourArriereEnAttente === "function"
                 && window.retourArriereEnAttente(persoActuel);
             const urlCadreClasse = dejaJouee ? IMAGE_CADRE_EPUISE
-                : enAttente ? "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1783286721/ban_cible_pdpnad.png"
+                : enAttente ? globalThis.IMAGES.url("img:ban_cible_pdpnad.png")
                 : IMAGE_CADRE_NORMAL;
             const reutilisable = !!(window.TECHNIQUES_CLASSE && (window.TECHNIQUES_CLASSE[idCarte] || {}).reutilisable);   // (v511) le Totem
             const survol = reutilisable ? (dejaJouee ? ` title="Tous ses totems sont déjà sur le terrain"` : ` title="Technique de classe — à relancer quand un totem tombe"`)
@@ -1972,8 +1972,7 @@ window.actualiserHudHeros = function() {
         if (!url) {
             avatar.style.opacity = "0";
         } else {
-            const voulue = typeof window.redimensionnerImageCloudinary === "function"
-                ? window.redimensionnerImageCloudinary(url, 900) : url;
+            const voulue = globalThis.IMAGES.url(url, "portrait");
             if (avatar.dataset.url !== voulue) {
                 avatar.dataset.url = voulue;
                 avatar.src = voulue;
@@ -2010,9 +2009,9 @@ window.actualiserHudHeros = function() {
 //  INTERACTIONS AVEC LES CARTES (IMAGE ET JAUGE)
 // =========================================================================
 window.gererClicCarteCombat = function(idCarte) {
-    const IMAGE_CADRE_NORMAL = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png";
-    const IMAGE_CADRE_SELECTIONNE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1783286721/ban_cible_pdpnad.png";
-    const IMAGE_CADRE_EPUISE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1783286721/ban_epuis%C3%A9_otc70l.png";
+    const IMAGE_CADRE_NORMAL = globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png");
+    const IMAGE_CADRE_SELECTIONNE = globalThis.IMAGES.url("img:ban_cible_pdpnad.png");
+    const IMAGE_CADRE_EPUISE = globalThis.IMAGES.url("img:ban_epuis%C3%A9_otc70l.png");
 
     const persoActuel = window.COMBAT_PERSOS_JOUEUR[window.COMBAT_INDEX_PERSO];
     const fatigueMax = window.fatigueMaxCombattant(persoActuel);
@@ -2645,9 +2644,7 @@ window.appliquerTerrain = function(url, scale, opacity) {
     // Fond de carte de combat : souvent une image generee en tres haute resolution, inutile
     // de la faire decoder a taille reelle par l'iPad. On compare/assigne toujours CETTE
     // version (jamais l'URL brute) pour que le test anti-rechargement reste cohérent.
-    const url2 = url && typeof window.redimensionnerImageCloudinary === "function"
-        ? window.redimensionnerImageCloudinary(url, 2200)
-        : url;
+    const url2 = url && globalThis.IMAGES.url(url, "plateau");
 
     // Anti-scintillement global (URL, Taille, Opacité)
     if (urlsVTTIdentiques(imgEl.src, url2) && window.PLATEAU_VTT.hexSize === scale && Math.abs(window.PLATEAU_VTT.gridOpacity - opacity) < 0.001) return;
@@ -2700,7 +2697,7 @@ window.chargerMapTest = async function() {
     if (typeof window.jouerSonClic === "function") window.jouerSonClic();
     if (!window.ID_PARTIE_COURANTE) return;
 
-    const imgUrl = "https://res.cloudinary.com/dlkjq4kvg/image/upload/w_1280,c_limit,q_auto,f_auto/v1789076932/arene_s5qs3e.png";
+    const imgUrl = globalThis.IMAGES.url("img:arene_s5qs3e.png", 1280);
     const scale = window.PLATEAU_VTT ? window.PLATEAU_VTT.hexSize : 60;
     const opacity = window.PLATEAU_VTT ? window.PLATEAU_VTT.gridOpacity : 0.8;
     
@@ -3753,7 +3750,7 @@ window.construireIndicateursEtatsToken = function(etats, taille) {
 // Les documents Monstres de l'arène ne portent aucune URL : ce n'est pas une
 // donnée de la créature, c'est une décision d'affichage. Ceux des combats du
 // récit (v278) portent leur pion (URL_Token), qui passe avant.
-window.IMAGE_TOKEN_ENNEMI = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1789309136/IMG_2137_mxyexl.png";
+window.IMAGE_TOKEN_ENNEMI = globalThis.IMAGES.url("img:IMG_2137_mxyexl.png");
 
 // L'IMAGE DU PION D'UNE CRÉATURE, TELLE QUE LE PLATEAU LA MONTRE. La piste
 // d'initiative et la fenêtre de tour la reprennent : un zombie du Profanateur
@@ -3768,8 +3765,7 @@ window.imagePionCreature = function(perso, rappel) {
     // Une créature des combats du récit a son propre pion (v278).
     const brute = (perso.compagnonDe && (perso.urlToken || perso.urlCloudinary)) || perso.urlToken || window.IMAGE_TOKEN_ENNEMI;
     // La même URL que le plateau (taille 700) : c'est la clé du cache zombie.
-    const source = typeof window.redimensionnerImageCloudinary === "function"
-        ? window.redimensionnerImageCloudinary(brute, 700) : brute;
+    const source = globalThis.IMAGES.url(brute, "pion");
     if (!perso.zombie) return { url: source, provisoire: false };
     const id = perso.idPersonnage;
     const pret = typeof window.imageZombieEnCache === "function" ? window.imageZombieEnCache(source, id) : null;
@@ -3829,8 +3825,7 @@ window.fantomeAllieKO = function(idPerso, data, taille) {
                          border-radius: 50%;`;
     const img = document.createElement("img");
     img.className = "fantome-ko-portrait";
-    img.src = typeof window.redimensionnerImageCloudinary === "function"
-        ? window.redimensionnerImageCloudinary(data.url, 700) : data.url;
+    img.src = globalThis.IMAGES.url(data.url, "pion");
     img.style.cssText = `position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain;
                          opacity: ${window.OPACITE_FANTOME_KO}; filter: grayscale(70%);`;
     img.onerror = () => { img.style.display = "none"; };
@@ -4278,9 +4273,7 @@ window.appliquerTokensVTT = function(tokensMap) {
                 divToken.classList.add("token-leader");
                 divToken.appendChild(window.auraLeader());
             }
-            imgEnnemi.src = typeof window.redimensionnerImageCloudinary === "function"
-                ? window.redimensionnerImageCloudinary(imageDuPion, 700)
-                : imageDuPion;
+            imgEnnemi.src = globalThis.IMAGES.url(imageDuPion, "pion");
             imgEnnemi.style.position = "absolute";
             imgEnnemi.style.top = "0";
             imgEnnemi.style.left = "0";
@@ -4323,9 +4316,7 @@ window.appliquerTokensVTT = function(tokensMap) {
 
         const img = document.createElement("img");
         img.className = "token-img-main";
-        img.src = typeof window.redimensionnerImageCloudinary === "function"
-            ? window.redimensionnerImageCloudinary(data.url, 700)
-            : data.url;
+        img.src = globalThis.IMAGES.url(data.url, "pion");
         img.style.width = "100%";
         img.style.height = "100%";
         img.style.objectFit = "contain";
@@ -5544,11 +5535,11 @@ window.MODE_BOUTON_FINTOUR = "eteint";
 window.DELAI_FIN_DE_TOUR_MS = 1500;   // (v512)
 
 const IMG_FINTOUR = {
-    eteint:              "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1789309135/IMG_2134_nh3lfn.png",
-    choisir_competence:  "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1789309134/IMG_2131_pgtsas.png",
-    valider_deplacement: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1789309134/IMG_2130_hosju1.png",
-    lancer:              "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1789309134/IMG_2132_ldpmqq.png",
-    fin_de_tour:         "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1789309133/IMG_2124_afpicw.png"
+    eteint:              globalThis.IMAGES.url("img:IMG_2134_nh3lfn.png"),
+    choisir_competence:  globalThis.IMAGES.url("img:IMG_2131_pgtsas.png"),
+    valider_deplacement: globalThis.IMAGES.url("img:IMG_2130_hosju1.png"),
+    lancer:              globalThis.IMAGES.url("img:IMG_2132_ldpmqq.png"),
+    fin_de_tour:         globalThis.IMAGES.url("img:IMG_2124_afpicw.png")
 };
 
 // LA CARTE AFFICHÉE EN GRAND, ET SI ELLE PEUT ÊTRE RETENUE. Posée par
@@ -6121,7 +6112,7 @@ function contenuTuilePiste(entree, cestSonTour, choix, choixNeuf) {
         ? (pion ? pion.url : window.IMAGE_TOKEN_ENNEMI)
         : (((window.TOKENS_VTT_DATA || {})[perso.idPersonnage] || {}).url
            || perso.urlCloudinary
-           || "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786114507/Les_humains_h0ubwh.png");
+           || globalThis.IMAGES.url("img:Les_humains_h0ubwh.png"));
     const filtrePion = pion && pion.provisoire ? ` filter: ${window.FILTRE_ZOMBIE_PROVISOIRE};` : "";
 
     const portrait = `<div style="position: absolute; top: ${Math.round((H - L) / 2)}px; left: 0; width: ${L}px; height: ${L}px;
@@ -6966,7 +6957,7 @@ window.rafraichirVoileTour = function(queueParam, phaseParam) {
         const url = (estCreature && !estCompagnon && !pnjEnPied
             ? (pionCreature ? pionCreature.url : window.IMAGE_TOKEN_ENNEMI)
             : perso.urlCloudinary)
-            || "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786114507/Les_humains_h0ubwh.png";
+            || globalThis.IMAGES.url("img:Les_humains_h0ubwh.png");
         // Réécrire `src` à chaque battement relancerait le chargement de
         // l'image, et le pion clignoterait pendant tout le tour.
         if (elPion.dataset.url !== url) { elPion.dataset.url = url; elPion.src = url; }
@@ -7236,8 +7227,8 @@ window.actualiserBannieresEpuisees = function() {
     const liste = document.getElementById("combat-liste-competences");
     if (!liste) return;
 
-    const IMAGE_CADRE_NORMAL = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png";
-    const IMAGE_CADRE_EPUISE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1783286721/ban_epuis%C3%A9_otc70l.png";
+    const IMAGE_CADRE_NORMAL = globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png");
+    const IMAGE_CADRE_EPUISE = globalThis.IMAGES.url("img:ban_epuis%C3%A9_otc70l.png");
 
     Array.from(liste.querySelectorAll('.banniere-carte-combat')).forEach(ban => {
         const idCarte = ban.id.replace("combat-carte-", "");

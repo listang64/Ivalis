@@ -873,7 +873,7 @@ const SVG_TETE_PARLE = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class=
 // (v548) Le cadre du bouton noir : un trait d'encre tracé à la main, qui ne se referme pas tout à fait.
 const CADRE_MAIN = `<svg class="cadre-main" viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true"><path d="M7 9 C40 5 95 7 140 5.5 C163 4.8 182 6 194 8.5 C196.5 18 195.5 32 193 42.5 C150 45.5 95 44 52 45.2 C33 45.7 18 45 6.5 43.5 C4.5 33 5 20 8.5 7"/><path class="reprise" d="M186 4 C190 5 193.5 7.5 195 11"/></svg>`;
 // (v555) Le ruban du marque-page de gauche (l'image de Nico).
-const IMAGE_RUBAN = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1796542995/Marque-page_en_ruban_teal_brod%C3%A9_gibbep.png";
+const IMAGE_RUBAN = globalThis.IMAGES.url("img:Marque-page_en_ruban_teal_brod%C3%A9_gibbep.png");
 const SILHOUETTE = `<svg class="silhouette" viewBox="0 0 100 140" aria-hidden="true"><path d="M50 18 C64 18 70 30 69 42 C68 56 60 66 50 66 C40 66 32 56 31 42 C30 30 36 18 50 18 Z"/><path d="M14 136 C16 104 30 84 50 82 C70 84 84 104 86 136"/></svg>`;
 function creerElements() {
     const g = G();
@@ -1252,9 +1252,8 @@ async function supprimerChapitre(id) {
         for (const c of suivants) { c.Numero = (c.Numero || 0) - 1; await updateDoc(doc(db, "Recits_Chapitres", c.id), { Numero: c.Numero }); }
         etat.chapitres = etat.chapitres.filter(c => c.id !== id);
         if (etat.lecture && etat.lecture.id === id) etat.lecture = null;
-        if (typeof window.supprimerImageCloudinary === "function") {
-            for (const url of images) { try { await window.supprimerImageCloudinary(url); } catch (e) { console.warn("Le livre : une image du chapitre", e); } }
-        }
+        // (v566) Le service des images (images_service.js).
+        if (globalThis.IMAGES) for (const url of images) await globalThis.IMAGES.supprimer(url);
         console.log(`🗑️ [Le livre] Chapitre ${fiche.Numero} supprimé (DEV), ${images.length} image(s).`);
         rendre();
         return true;

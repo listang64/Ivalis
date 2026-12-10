@@ -46,11 +46,10 @@ window.TAILLE_POI = TAILLE_POI;
 
 function cles() {
     const l = (k) => { try { return (localStorage.getItem(k) || "").trim(); } catch (e) { return ""; } };
-    return { gemini: l("ivalis_GEMINI_API_KEY"), openai: l("ivalis_OPENAI_API_KEY"), cloudName: l("ivalis_CLOUDINARY_CLOUD_NAME"),
-             cloudKey: l("ivalis_CLOUDINARY_API_KEY"), cloudSecret: l("ivalis_CLOUDINARY_API_SECRET") };
+    return { gemini: l("ivalis_GEMINI_API_KEY"), openai: l("ivalis_OPENAI_API_KEY") };
 }
-// Ce poste peut-il créer un lieu (les cinq clés) ?
-window.peutCreerPoi = () => { const c = cles(); return !!(c.gemini && c.openai && c.cloudName && c.cloudKey && c.cloudSecret); };
+// Ce poste peut-il créer un lieu (Gemini, OpenAI et le dépôt des images : v566, le service des images) ?
+window.peutCreerPoi = () => { const c = cles(); return !!(c.gemini && c.openai && globalThis.IMAGES && globalThis.IMAGES.pret()); };
 
 // LES RÈGLES DE CRÉATION (Nico : « qu'il ne me sorte pas des trucs farfelus »).
 const REGLES = `RÈGLES DE CRÉATION (absolues) :

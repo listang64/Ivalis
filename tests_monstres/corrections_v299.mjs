@@ -96,7 +96,7 @@ const rectPage = (n) => p.evaluate((n) => { const r = document.getElementById("g
 titre("1. LE VIEUX PARCHEMIN : LA PAGE QUI SE POSE");
 // =========================================================================
 await section(async () => {
-  verifier("le son de parchemin de Nico est demandé, à son adresse exacte", demandes.includes(SON_PARCHEMIN), demandes.join(", ") || "aucune demande");
+  verifier("le son de parchemin de Nico est demandé, à son adresse exacte", demandes.some(u => u.replace(/\/v\d+\//, "/") === SON_PARCHEMIN.replace(/\/v\d+\//, "/")), demandes.join(", ") || "aucune demande"); // (v566) sans numéro de version
   await p.evaluate(() => { window.PARAMETRES_AUDIO = Object.assign(window.PARAMETRES_AUDIO || {}, { interface: 1, general: 1 }); window.jouerSonEvenement("page-prise"); });
   const pret = await attendreQue(() => p.evaluate(() => window.echantillonPret && window.echantillonPret("page-tourne")), 4000);
   verifier("une fois le son ouvert (au premier geste), il se décode", pret);

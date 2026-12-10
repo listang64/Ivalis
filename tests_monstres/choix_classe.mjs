@@ -146,7 +146,7 @@ console.log("\n2. LA GRILLE : 13 CARTES DE TAROT 7:12, BORDURE DORÉE, RANGÉES 
   verifier("la grille défile (plus haute que l'écran)", g.barre.deborde);
   verifier("sans barre de défilement visible", g.barre.scw === "none" && g.barre.largeur === 0, JSON.stringify(g.barre));
   verifier("les images passent par q_auto,f_auto (juste après /upload/)",
-           g.srcs.every(u => /\/image\/upload\/q_auto,f_auto\/v\d+\//.test(u)), g.srcs.find(u => !/q_auto,f_auto/.test(u)) || "");
+           g.srcs.every(u => /\/image\/upload\/q_auto,f_auto\/(v\d+\/)?[^/]+$/.test(u)) /* (v566) les identifiants du service des images n'ont plus de version */, g.srcs.find(u => !/q_auto,f_auto/.test(u)) || "");
   verifier("le nom est posé en bas de chaque carte", g.nomEnBas);
 }
 
@@ -174,7 +174,7 @@ console.log("\n3. LA FICHE DE CLASSE ET LA FLÈCHE COUDÉE");
   verifier("titre au milieu de la moitié gauche de l'image",
            Math.abs(f.centreTitre.x - 0.25) < 0.03 && Math.abs(f.centreTitre.y - 0.5) < 0.05 && f.centreTitre.droite <= 0.5,
            JSON.stringify(f.centreTitre));
-  verifier("le fond de la fiche aussi en q_auto,f_auto", /\/image\/upload\/q_auto,f_auto\/v\d+\//.test(f.src));
+  verifier("le fond de la fiche aussi en q_auto,f_auto", /\/image\/upload\/q_auto,f_auto\/(v\d+\/)?[^/]+$/.test(f.src) /* (v566) */);
   verifier("et le bouton de validation", f.valider);
   verifier("bouton retour rond, dans le coin haut gauche", f.bouton.gauche < 40 && f.bouton.haut < 40 && f.bouton.rond === "50%",
            JSON.stringify(f.bouton));

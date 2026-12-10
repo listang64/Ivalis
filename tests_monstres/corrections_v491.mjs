@@ -111,12 +111,12 @@ titre("1. LES IMAGES ALLÉGÉES (une largeur maximale au lien)");
 // =========================================================================
 await section(async () => {
   const vg = lire("voyage_groupe.js"), cb = lire("combat.js"), crp = lire("combat_rp.js"), ix = lire("index.html"), gr = lire("grimoire.js"), cr = lire("cartes_regionales.js");
-  verifier("les deux pions du groupe : 500 de large au plus", /upload\/w_500,c_limit,q_auto,f_auto\/v1792842687\//.test(vg) && /upload\/w_500,c_limit,q_auto,f_auto\/v1792842655\//.test(vg));
-  verifier("l'arène : 1280 au plus (combat.js, combat_rp.js)", /w_1280,c_limit,q_auto,f_auto\/v1789076932\/arene/.test(cb) && /w_1280,c_limit,q_auto,f_auto\/v1789076932\/arene/.test(crp));
-  verifier("le voile de tour de combat : 1000 au plus (son encart fait 760 au plus)", /w_1000,c_limit,q_auto,f_auto\/v1789309133\/IMG_2122/.test(ix));
-  verifier("la couverture du livre (1300) et le fond du sommaire (1100)", /w_1300,c_limit,q_auto,f_auto\/v1793823356\/IMG_2214/.test(gr) && /w_1100,c_limit,q_auto,f_auto\/v1794693462\//.test(gr));
+  verifier("les deux pions du groupe : 500 de large au plus", /IMAGES\.url\("img:B713FC3C-F7B3-4C38-B3DA-4040AC5D34F3_bfvzfg\.png", 500\)/.test(vg) && /IMAGES\.url\("img:41915054-FA63-4BFF-AEB0-6D95E07E47AA_xtlhvg\.png", 500\)/.test(vg)); // (v566) le service des images
+  verifier("l'arène : 1280 au plus (combat.js, combat_rp.js)", /IMAGES\.url\("img:arene_s5qs3e\.png", 1280\)/.test(cb) && /IMAGES\.url\("img:arene_s5qs3e\.png", 1280\)/.test(crp)); // (v566)
+  verifier("le voile de tour de combat : 1000 au plus (son encart fait 760 au plus)", /data-image="img:IMG_2122_kt97do\.png" data-image-regle="1000"/.test(ix)); // (v566)
+  verifier("la couverture du livre (1300) et le fond du sommaire (1100)", /IMAGES\.url\("img:IMG_2214_etfv11\.png", 1300\)/.test(gr) && /IMAGES\.url\("img:27006076-F2BA-4D58-A6B1-4CE047FD11C0_bxp3xw\.png", 1100\)/.test(gr)); // (v566)
   verifier("le village et le Hall de guilde ne sont plus chargés nulle part", !/IMG_2275_ncxeo8/.test(gr + ix + lire("grimoire_regions.js")) && !/Hall de guilde/.test(gr.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n")));
-  verifier("les cartes régionales : la page du livre à 900 ; un lien déjà « q_auto,f_auto » reçoit quand même sa largeur", /reduireCloudinary\(url, 900\)/.test(cr) && /\(q_auto,f_auto\\\/\)\?/.test(cr));
+  verifier("les cartes régionales : la page du livre à 900 ; un lien déjà « q_auto,f_auto » reçoit quand même sa largeur", /reduireCloudinary\(url, 900\)/.test(cr) && /reduireCloudinary = \(url, l\) => url \? globalThis\.IMAGES\.url\(url, l\) : url/.test(cr)); // (v566) le service fusionne la largeur avec q_auto,f_auto
 });
 
 // =========================================================================

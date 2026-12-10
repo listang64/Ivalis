@@ -7,6 +7,9 @@
 // plus de blocage, et le coût n'est pas réservé pour une carte qu'on ne peut
 // de toute façon pas lancer.
 import fs from 'fs';
+// (v566) Le service des images (images_service.js) et son adaptateur : le jeu y prend ses adresses d'images.
+import "../images_service.js";
+import "../images_cloudinary.js";
 
 const combat = fs.readFileSync('/home/user/Ivalis/combat.js', 'utf-8');
 const competences = fs.readFileSync('/home/user/Ivalis/competences.js', 'utf-8');

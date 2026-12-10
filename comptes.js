@@ -741,6 +741,12 @@ function brancherMenu() {
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", brancherMenu);
 else brancherMenu();
 
+// (v566) Le jeton du compte connecté (Firebase Auth), que le service des images présente au serveur d'images
+// (images_service.js, serveur_images/) : le serveur ne signe que pour un compte validé. "" sans compte.
+window.jetonCompteIvalis = async () => {
+    try { return sdk && sdk.auth.currentUser ? await sdk.auth.currentUser.getIdToken() : ""; } catch (e) { return ""; }
+};
+
 // Pour les bancs : l'état, sans rien à modifier.
 window.ComptesIvalis = {
     get phase() { return etat.phase; },

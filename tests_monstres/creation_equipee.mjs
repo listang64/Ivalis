@@ -37,6 +37,8 @@ const p = await b.newPage();
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
 await p.route('**', r => r.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }));
 await p.goto('https://banc.ivalis/');
+// (v566) Le service des images (images_service.js) et son adaptateur, chargés comme dans index.html.
+for (const f of ['images_service.js', 'images_cloudinary.js']) await p.addScriptTag({ content: fs.readFileSync('/home/user/Ivalis/' + f, 'utf-8') });
 
 const res = await p.evaluate(({ srcObjets, srcIA, srcApp }) => {
     const journal = { appels: [], ecritures: [], etapes: [], blobs: [] };

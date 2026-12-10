@@ -8,25 +8,25 @@ import { doc, getDoc, getDocs, collection, updateDoc, deleteDoc } from "https://
 // LES PEUPLES (v319 : une table, lue par l'écran des races et par le livre —
 // grimoire_creation.js). L'ordre est celui des onglets.
 window.DONNEES_RACES = [
-    { nom: "Humain", image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786114507/Les_humains_h0ubwh.png",
+    { nom: "Humain", image: globalThis.IMAGES.url("img:Les_humains_h0ubwh.png"),
       description: "Peuple le plus répandu d'Elyria, les Humains vivent sur presque tout le continent. Héritiers de l'ancienne humanité, ils sont aujourd'hui présents dans toutes les cultures et tous les milieux.",
       gameplay: "Adaptables et endurants, les Humains disposent d'une réserve de fatigue supérieure à celle des autres peuples, et d'une compétence supplémentaire dès la création.<div class='atout-race'><span style='color: #c2a878; font-weight: bold;'>Atout :</span> Fatigue de base : 110 • +1 compétence</div>" },
-    { nom: "Ondari", image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786218901/Ondaris_i6uxhm.png",
+    { nom: "Ondari", image: globalThis.IMAGES.url("img:Ondaris_i6uxhm.png"),
       description: "Peuple aquatique vivant principalement sur les mers, les îles et les côtes, les Ondaris sont d'excellents navigateurs et marchands. Leur intelligence et leur charisme compensent une force physique moindre, faisant d'eux de redoutables adversaires en mer.",
       gameplay: "Affinité avec les forces magiques et aquatiques, les Ondaris peuvent lancer leurs sorts à plus grande distance et craignent peu les brûlures.<div class='atout-race'><span style='color: #c2a878; font-weight: bold;'>Atout :</span> +1 portée des sorts magiques • Résiste à la brûlure (−25 % de chance d'être Brûlé, −15 % des sorts de feu)</div>" },
-    { nom: "Vargen", image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786220009/Vargens_npjuoa.png",
+    { nom: "Vargen", image: globalThis.IMAGES.url("img:Vargens_npjuoa.png"),
       description: "Peuple bestial puissant vivant en clans, les Vargens sont réputés pour leur force, leur endurance et leur instinct de survie. Méfiants envers les autres peuples, ils privilégient les solutions simples et la force brute plutôt que les raisonnements complexes.",
       gameplay: "Prédateurs rapides et instinctifs, les Vargens se déplacent avec une grande efficacité et savent éviter les attaques lorsqu'ils quittent le combat.<div class='atout-race'><span style='color: #c2a878; font-weight: bold;'>Atout :</span> Coût de déplacement réduit de 50 % • 50 % de chances d'éviter les attaques d'opportunité</div>" },
-    { nom: "Ankylar", image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786220393/Ankylars_tbaq8b.png",
+    { nom: "Ankylar", image: globalThis.IMAGES.url("img:Ankylars_tbaq8b.png"),
       description: "Robustes humanoïdes reptiliens, les Ankylars sont des guerriers endurants et des maîtres de la forge. Peuple dominant de Volcanisse, ils valorisent l'honneur, la discipline et le combat martial, tout en rejetant profondément la magie.",
       gameplay: "Robustes et résistants, les Ankylars encaissent particulièrement bien les dégâts physiques grâce à leur constitution naturelle, et leur carapace laisse peu de prise à ce qui cherche à leur faire perdre leur tour.<div class='atout-race'><span style='color: #c2a878; font-weight: bold;'>Atout :</span> +12 % de résistance physique • Résiste à l'Étourdissement (−25 % de chance d'être Étourdi)</div>" },
-    { nom: "Ophior", image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786221325/ophiors_zdmtjn.png",
+    { nom: "Ophior", image: globalThis.IMAGES.url("img:ophiors_zdmtjn.png"),
       description: "Êtres humanoïdes vivant en symbiose avec les champignons et la nature, les Ophiors ont une apparence aussi fascinante qu'inquiétante. Pacifiques par nature et profondément liés aux forêts, ils évitent les conflits mais savent se défendre lorsque cela devient nécessaire.",
       gameplay: "Profondément liés à la nature, les Ophiors possèdent une résistance naturelle aux énergies magiques, et leur symbiose avec les champignons referme lentement leurs blessures au fil du combat.<div class='atout-race'><span style='color: #c2a878; font-weight: bold;'>Atout :</span> +12 % de résistance magique • +3 PV soignés à chaque fin de manche</div>" },
-    { nom: "Gob", image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786221325/Gobs_wayc5p.png",
+    { nom: "Gob", image: globalThis.IMAGES.url("img:Gobs_wayc5p.png"),
       description: "Petits, agiles et particulièrement ingénieux, les Gobs sont des êtres curieux qui excelent dans le bricolage, l'invention et les tâches demandant de la précision. Souvent méprisés et réduits en esclavage par les autres peuples, ils survivent grâce à leur intelligence et leur débrouillardise.",
       gameplay: "Agiles et débrouillards, les Gobs sont difficiles à toucher et disposent d'une compétence supplémentaire dès la création.<div class='atout-race'><span style='color: #c2a878; font-weight: bold;'>Atout :</span> +5 % d'esquive • +1 compétence</div>" },
-    { nom: "Ethéré", image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786221325/%C3%89th%C3%A9r%C3%A9s_jflyo0.png",
+    { nom: "Ethéré", image: globalThis.IMAGES.url("img:%C3%89th%C3%A9r%C3%A9s_jflyo0.png"),
       description: "Peuple nomade du désert d'Etheria, les Éthérés sont des êtres mystérieux privés de la vue, mais dotés de sens extrêmement développés. Silencieux, précis et remarquablement habiles, ils se déplacent à travers le désert en clans, loin des autres civilisations.",
       gameplay: "Résistants et mystérieux, les Éthérés récupèrent davantage de santé grâce aux soins et leur organisme les protège naturellement du poison.<div class='atout-race'><span style='color: #c2a878; font-weight: bold;'>Atout :</span> +25 % aux soins reçus • Résiste au poison (−25 % de chance d'être Empoisonné)</div>" }
 ];
@@ -318,13 +318,10 @@ window.validerEtapeDescriptif = async function() {
 async function validerEtapeDescriptifUne() {
     // 🔻 SÉCURITÉ : VÉRIFICATION DES CLÉS API (OpenAI et Cloudinary pour l'image) 🔻
     const cles = {
-        openai: localStorage.getItem("ivalis_OPENAI_API_KEY"),
-        cloudName: localStorage.getItem("ivalis_CLOUDINARY_CLOUD_NAME"),
-        cloudKey: localStorage.getItem("ivalis_CLOUDINARY_API_KEY"),
-        cloudSecret: localStorage.getItem("ivalis_CLOUDINARY_API_SECRET")
+        openai: localStorage.getItem("ivalis_OPENAI_API_KEY")
     };
-
-    if (!cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) {
+    // (v566) Le dépôt du portrait : le service des images (images_service.js), serveur d'images ou clés du navigateur.
+    if (!cles.openai || !globalThis.IMAGES.pret()) {
         if (typeof window.afficherAlerteCles === "function") {
             window.afficherAlerteCles("L'incantation du portrait d'un Héros nécessite les clés API (OpenAI et Cloudinary) dans les paramètres.");
         } else {
@@ -349,7 +346,7 @@ async function validerEtapeDescriptifUne() {
         ecranLoad.style.zIndex = "15000"; 
         ecranLoad.style.display = "flex";
     }
-    if (imgLoad) imgLoad.src = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1781698939/ecran_chergement_personnage_nwimhq.png";
+    if (imgLoad) imgLoad.src = globalThis.IMAGES.url("img:ecran_chergement_personnage_nwimhq.png");
     if (titreLoad) titreLoad.innerText = "Création de personnage en cours ...";
     if (typeof window.demarrerBarreProgressionCreation === "function") window.demarrerBarreProgressionCreation();
 

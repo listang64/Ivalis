@@ -45,10 +45,10 @@ window.imagesEncoreUtilisees = function(options) {
     const { avecButin = true, avecReserve = true, saufPersonnage = null, seulementHeros = false } = options || {};
     const vivantes = new Set();
     // Les URL voyagent parfois avec des transformations (`q_auto,f_auto`) :
-    // c'est le même fichier hébergé. On compare donc sur l'identifiant public,
-    // que supprimerImageCloudinary sait extraire, et pas sur l'URL brute.
+    // c'est le même fichier hébergé. On compare donc sur sa clé de stockage
+    // (v566 : globalThis.IMAGES.cle, le service des images), et pas sur l'URL brute.
     const ajouter = (u) => {
-        const id = typeof window.idPublicCloudinary === "function" ? window.idPublicCloudinary(u) : "";
+        const id = globalThis.IMAGES ? globalThis.IMAGES.cle(u) : "";
         if (id) vivantes.add(id);
     };
     const ajouterObjet = (o) => { if (o) ajouter(o.image); };
@@ -85,39 +85,33 @@ window.imagesEncoreUtilisees = function(options) {
 window.oublierImages = async function(urls, raison, options) {
     const candidats = (Array.isArray(urls) ? urls : [urls]).filter(Boolean);
     if (candidats.length === 0) return 0;
-    if (typeof window.supprimerImageCloudinary !== "function") return 0;
-
-    // SANS LA LECTURE D'IDENTIFIANT, ON N'EFFACE RIEN. Elle vit dans
-    // ia_master.js, avec la suppression elle-même : si ce module n'est pas
-    // chargé, on ne peut pas savoir ce qui est encore utilisé — et on ne
+    // SANS LA LECTURE DE CLÉ, ON N'EFFACE RIEN. Elle vit dans le service des
+    // images (v566, images_service.js), avec la suppression elle-même : sans
+    // lui, on ne peut pas savoir ce qui est encore utilisé — et on ne
     // supprime jamais à l'aveugle.
-    if (typeof window.idPublicCloudinary !== "function") return 0;
+    if (!globalThis.IMAGES) return 0;
 
     const vivantes = window.imagesEncoreUtilisees(options);
     const aEffacer = [];
     const vus = new Set();
     candidats.forEach(url => {
-        const id = window.idPublicCloudinary(url);
+        const id = globalThis.IMAGES.cle(url);
         if (!id || vivantes.has(id) || vus.has(id)) return;
         vus.add(id);
         aEffacer.push(url);
     });
     if (aEffacer.length === 0) return 0;
 
-    // Sans les clés Cloudinary dans les réglages, la suppression ne fait rien.
+    // Sans serveur d'images ni clés dans les réglages, la suppression ne fait rien.
     // On le DIT, plutôt que de laisser croire que le ménage a eu lieu.
-    let aLesCles = false;
-    try { aLesCles = !!localStorage.getItem("ivalis_CLOUDINARY_API_SECRET"); } catch (e) {}
-    if (!aLesCles) {
-        console.warn(`[Cloudinary] ${aEffacer.length} image(s) conservée(s) (${raison || "ménage"})`
-                     + " : clés API absentes des réglages.");
+    if (!globalThis.IMAGES.pret()) {
+        console.warn(`[Images] ${aEffacer.length} image(s) conservée(s) (${raison || "ménage"})`
+                     + " : ni serveur d'images, ni clés dans les réglages.");
         return 0;
     }
 
-    for (const url of aEffacer) {
-        await window.supprimerImageCloudinary(url).catch(e => console.error(e));
-    }
-    console.log(`[Cloudinary] 🧹 ${aEffacer.length} image(s) effacée(s) — ${raison || "ménage"}`);
+    for (const url of aEffacer) await globalThis.IMAGES.supprimer(url);
+    console.log(`[Images] 🧹 ${aEffacer.length} image(s) effacée(s) — ${raison || "ménage"}`);
     return aEffacer.length;
 };
 

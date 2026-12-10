@@ -53,7 +53,8 @@ verifier("une seule écriture", res.setDocs.length === 1, JSON.stringify(res.set
 const ecriture = res.setDocs[0] || {};
 verifier("elle vise le document de combat de la partie en cours",
          ecriture.chemin === "Combat_VTT/PARTIE_TEST", ecriture.chemin);
-verifier("L'URL EST CELLE DE L'ARÈNE", ecriture.maj && ecriture.maj.URL_Map === URL_ARENE,
+verifier("L'URL EST CELLE DE L'ARÈNE", ecriture.maj && String(ecriture.maj.URL_Map).replace(/\/v\d+\//, "/") === URL_ARENE.replace(/\/v\d+\//, "/"), // (v566) sans numéro de version
+        
          ecriture.maj && ecriture.maj.URL_Map);
 verifier("plus l'ancienne carte du port", !(ecriture.maj && /IMG_2048_fhzyrz/.test(ecriture.maj.URL_Map)));
 verifier("elle garde l'échelle de grille en cours", ecriture.maj && ecriture.maj.Taille_Hex === 72,

@@ -1692,7 +1692,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Étourdi",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1787381297/ETOURDIT_2_j7w36h.png",
+                    icone: globalThis.IMAGES.url("img:ETOURDIT_2_j7w36h.png"),
                     desc: "-30% Esquive/Parade, 20% de chance d'échec d'attaque.",
                     chance: stunChance,
                     duree: stunDuree,
@@ -1766,7 +1766,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Immobilisation",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788081285/IMG_2076_vze0an.png",
+                    icone: globalThis.IMAGES.url("img:IMG_2076_vze0an.png"),
                     desc: "Ne peut plus se déplacer volontairement, gagne 20 fatigue par tour immobilisé.",
                     chance: immobilisationChance,
                     duree: 2, // Fixe, jamais modifiable par un bonus de durée
@@ -1819,7 +1819,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Confusion",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788081823/IMG_2078_mi79mz.png",
+                    icone: globalThis.IMAGES.url("img:IMG_2078_mi79mz.png"),
                     desc: "À chaque technique, un jet sur 100 : 40% de s'attaquer lui-même ou un allié autour de lui, 20% de s'enfuir (comme la Peur), 20% de ne plus être confus, 20% rien.",
                     chance: confusionChance,
                     duree: confusionDuree,
@@ -1859,7 +1859,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Empoisonnement",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788096401/IMG_2083_pebnup.png",
+                    icone: globalThis.IMAGES.url("img:IMG_2083_pebnup.png"),
                     desc: "10% de l'énergie max et 8% des PV max en dégâts bruts (aucune défense), en fin de manche. Pas de cumul.",
                     chance: poisonChance,
                     duree: 2,
@@ -1917,7 +1917,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Brûlé",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788181101/IMG_2087_q6chof.png",
+                    icone: globalThis.IMAGES.url("img:IMG_2087_q6chof.png"),
                     desc: "-50% de soins reçus, et 8% des PV max en dégâts magiques à chaque fin de manche (défense magique appliquée).",
                     chance: bruleChance,
                     bonusElement: chanceOfferte("Brûlé"),   // (v475) au-delà du grimoire : hors du multiplicateur de persistance
@@ -1971,7 +1971,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Glacé",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788181888/IMG_2089_isgcrs.png",
+                    icone: globalThis.IMAGES.url("img:IMG_2089_isgcrs.png"),
                     desc: "Coût en fatigue du mouvement doublé, et 20% de dégâts physiques subis en plus.",
                     chance: glaceChance,
                     bonusElement: chanceOfferte("Glacé"),   // (v475) au-delà du grimoire : hors du multiplicateur de persistance
@@ -2059,7 +2059,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Électrifié",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788088220/IMG_2081_p5xenm.png",
+                    icone: globalThis.IMAGES.url("img:IMG_2081_p5xenm.png"),
                     desc: "Subit 20% de dégâts magiques en plus tant qu'il dure.",
                     chance: electrifieChance,
                     bonusElement: chanceOfferte("Électrifié"),   // (v475) au-delà du grimoire : hors du multiplicateur de persistance
@@ -2103,7 +2103,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Poussée",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png",
+                    icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"),
                     desc: `${pousseeChance}% de chance de repousser la cible de 2 cases en ligne droite, `
                         + `dont 15% de la bousculer (-20% d'énergie).`,
                     chance: pousseeChance,
@@ -2158,7 +2158,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 indexTraction = idxAction;
                 alterationsExtraites.push({
                     nom: "Traction",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png",
+                    icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"),
                     desc: `${tractionChance}% de chance de tirer la cible de ${tractionCases || 3} cases vers soi.`,
                     chance: tractionChance,
                     duree: 0, // Instantané : jamais ajouté à Etats_Alteres
@@ -2207,7 +2207,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Peur",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png",
+                    icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"),
                     desc: `${peurChance}% de chance de faire fuir la cible de 4 cases.`,
                     chance: peurChance,
                     duree: 0, // Instantané : jamais ajouté à Etats_Alteres
@@ -2247,7 +2247,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Provocation",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png",
+                    icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"),
                     desc: "Ne peut viser que celui qui l'a provoqué tant que l'état dure.",
                     chance: provocationChance,
                     duree: 2, // Fixe, jamais modifiable par un bonus de durée
@@ -2287,7 +2287,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Absorption",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png", // NOTE: Remplace par le lien d'une belle icône Cloudinary !
+                    icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"), // NOTE: Remplace par le lien d'une belle icône Cloudinary !
                     desc: `Soigne de ${absorptionValeur}% des dégâts magiques subis (après la résistance magique). Dure 2 tours.`,
                     chance: 100, // Toujours 100% d'application pour un buff
                     // (v467) Nico : « Absorption et Contre : préciser qu'ils durent 2 tours ; vérifie que ce soit bien le cas
@@ -2326,7 +2326,7 @@ window.demarrerCiblage = async function(idCarte, options) {
                 if (indexPremierAutreEffet === -1) indexPremierAutreEffet = idxAction;
                 alterationsExtraites.push({
                     nom: "Contre",
-                    icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png",
+                    icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"),
                     desc: `Renvoie ${contreValeur}% des dégâts physiques subis (après l'armure) à l'attaquant. Dure 2 tours.`,
                     chance: 100,
                     duree: DUREE_CONTRE_ABSORPTION,   // (v467) 2 manches
@@ -3796,16 +3796,16 @@ const ICONE_SAIGNEMENT = "data:image/svg+xml," + encodeURIComponent(
 window.ICONE_SAIGNEMENT = ICONE_SAIGNEMENT;
 
 const GABARITS_ETATS_EQUIPEMENT = {
-    "Étourdi":        { duree: 2, icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1787381297/ETOURDIT_2_j7w36h.png", desc: "-30% Esquive/Parade, 20% de chance d'échec d'attaque." },
-    "Immobilisation": { duree: 2, icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788081285/IMG_2076_vze0an.png", desc: "Ne peut plus se déplacer volontairement, gagne 20 fatigue par tour immobilisé." },
-    "Empoisonnement": { duree: 2, icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788096401/IMG_2083_pebnup.png", desc: "10% de l'énergie max et 8% des PV max en dégâts bruts (aucune défense), en fin de manche. Pas de cumul.", estPoison: true, estDot: true },
-    "Brûlé":          { duree: 2, icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788181101/IMG_2087_q6chof.png", desc: "-50% de soins reçus, et 8% des PV max en dégâts magiques à chaque fin de manche (défense magique appliquée)." },
-    "Glacé":          { duree: 2, icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788181888/IMG_2089_isgcrs.png", desc: "Coût en fatigue du mouvement doublé, et 20% de dégâts physiques subis en plus." },
+    "Étourdi":        { duree: 2, icone: globalThis.IMAGES.url("img:ETOURDIT_2_j7w36h.png"), desc: "-30% Esquive/Parade, 20% de chance d'échec d'attaque." },
+    "Immobilisation": { duree: 2, icone: globalThis.IMAGES.url("img:IMG_2076_vze0an.png"), desc: "Ne peut plus se déplacer volontairement, gagne 20 fatigue par tour immobilisé." },
+    "Empoisonnement": { duree: 2, icone: globalThis.IMAGES.url("img:IMG_2083_pebnup.png"), desc: "10% de l'énergie max et 8% des PV max en dégâts bruts (aucune défense), en fin de manche. Pas de cumul.", estPoison: true, estDot: true },
+    "Brûlé":          { duree: 2, icone: globalThis.IMAGES.url("img:IMG_2087_q6chof.png"), desc: "-50% de soins reçus, et 8% des PV max en dégâts magiques à chaque fin de manche (défense magique appliquée)." },
+    "Glacé":          { duree: 2, icone: globalThis.IMAGES.url("img:IMG_2089_isgcrs.png"), desc: "Coût en fatigue du mouvement doublé, et 20% de dégâts physiques subis en plus." },
     "Saignement":     { duree: 2, icone: ICONE_SAIGNEMENT, desc: "8% des PV max en dégâts physiques à chaque fin de manche (armure appliquée), et chaque case de déplacement coûte 2 de fatigue de plus." },
-    "Poussée":        { duree: 0, icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png", desc: "", estPoussee: true },
-    "Traction":       { duree: 0, icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png", desc: "", estTraction: true },
-    "Peur":           { duree: 0, icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png", desc: "", estPeur: true },
-    "Provocation":    { duree: 2, icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png", desc: "Ne peut viser que celui qui l'a provoqué tant que l'état dure.", estProvocation: true }
+    "Poussée":        { duree: 0, icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"), desc: "", estPoussee: true },
+    "Traction":       { duree: 0, icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"), desc: "", estTraction: true },
+    "Peur":           { duree: 0, icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"), desc: "", estPeur: true },
+    "Provocation":    { duree: 2, icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"), desc: "Ne peut viser que celui qui l'a provoqué tant que l'état dure.", estProvocation: true }
 };
 window.GABARITS_ETATS_EQUIPEMENT = GABARITS_ETATS_EQUIPEMENT;
 
@@ -3971,7 +3971,7 @@ window.appliquerSuitesEquipement = async function(action, jeSuisLAuteur) {
         await poser(action.idLanceur, {
             nom: "Élan", duree: buff.tours || 2,
             bonusEquip: { initiative: buff.initiative || 0 },
-            icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png",
+            icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"),
             desc: `+${buff.initiative || 0} d'initiative sur les prochaines cartes.`
         });
     }
@@ -3991,7 +3991,7 @@ window.appliquerSuitesEquipement = async function(action, jeSuisLAuteur) {
                             beni.initiative ? `+${beni.initiative} d'initiative` : null].filter(Boolean).join(", ");
             for (const id of soignes) {
                 await poser(id, { nom: "Béni", duree: beni.tours || 1, bonusEquip: bonus,
-                                  icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png", desc: detail });
+                                  icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"), desc: detail });
             }
         }
     }
@@ -4001,7 +4001,7 @@ window.appliquerSuitesEquipement = async function(action, jeSuisLAuteur) {
     if (pasOfferts > 0) {
         await poser(action.idLanceur, {
             nom: "Repli", duree: 1, bonusEquip: { hexApresAttaque: pasOfferts },
-            icone: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png",
+            icone: globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png"),
             desc: `${pasOfferts} case(s) de déplacement gratuite(s) après avoir frappé.`
         });
     }

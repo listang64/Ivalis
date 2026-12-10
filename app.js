@@ -2973,16 +2973,10 @@ function ouvrirParametresDepuisAlerte() {
 //  GENERATION D'IMAGE 100% FRONT-END (OpenAI -> Cloudinary)
 //  Algorithme repris de brouillon_backend_images.js, adapte au navigateur :
 //   - cles lues dans le localStorage
-//   - signature Cloudinary via l'API Web Crypto (SHA-1)
+//   - (v566) le dépôt des images : le service des images (images_service.js)
 //   - directive de style lue dans Firestore (Cerveau_IA/INST_76839)
 // =========================================================================
 const dormir = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function sha1Hex(message) {
-  const data = new TextEncoder().encode(message);
-  const buffer = await crypto.subtle.digest("SHA-1", data);
-  return Array.from(new Uint8Array(buffer)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 async function recupererInstructionStyle() {
   try {
@@ -3122,47 +3116,14 @@ async function detourerFondMagenta(imageSource) {
 //  GÉNÉRATION DU PION TACTIQUE (VUE DE DESSUS) EN ARRIÈRE-PLAN
 // =========================================================================
 
-// Réécrit une URL Cloudinary pour forcer une livraison PNG.
-// f_auto peut renvoyer de l'AVIF, format refusé par l'API d'édition d'images.
+// Une livraison PNG de l'image originale : f_auto peut renvoyer de l'AVIF, format refusé par l'API d'édition
+// d'images. (v566) La règle « png » du service des images (images_service.js).
 function urlCloudinaryEnPng(url) {
-    const marqueur = "/upload/";
-    const position = url.indexOf(marqueur);
-    if (position === -1) return url;
-
-    const base = url.slice(0, position + marqueur.length);
-    const segments = url.slice(position + marqueur.length).split("/");
-
-    const premier = segments[0];
-    const estTransformation = segments.length > 1 && premier.includes("_") && !premier.includes(".") && !/^v\d+$/.test(premier);
-    if (estTransformation) segments.shift();
-
-    return base + "f_png/" + segments.join("/");
+    return url ? globalThis.IMAGES.url(globalThis.IMAGES.original(url), "png") : url;
 }
 
-// Insère une largeur maximale dans une URL Cloudinary (c_limit ne fait que réduire, jamais
-// agrandir). Évite à l'iPad de télécharger/décoder des images bien plus grandes que ce qui
-// est réellement affiché à l'écran (portraits, fonds de carte de combat générés en 1024px+).
-function redimensionnerImageCloudinary(url, largeurMax) {
-    if (!url) return url;
-    const marqueur = "/upload/";
-    const position = url.indexOf(marqueur);
-    if (position === -1) return url;
-
-    const base = url.slice(0, position + marqueur.length);
-    const segments = url.slice(position + marqueur.length).split("/");
-
-    const premier = segments[0];
-    const estTransformation = segments.length > 1 && premier.includes("_") && !premier.includes(".") && !/^v\d+$/.test(premier);
-
-    if (estTransformation) {
-        segments[0] = `w_${largeurMax},c_limit,` + premier;
-    } else {
-        segments.unshift(`w_${largeurMax},c_limit`);
-    }
-
-    return base + segments.join("/");
-}
-window.redimensionnerImageCloudinary = redimensionnerImageCloudinary;
+// (v566) La largeur maximale d'une image (c_limit ne fait que réduire) est une règle du service des images :
+// globalThis.IMAGES.url(url, "pion" | "portrait" | "plateau" | largeur) (images_service.js).
 
 // Prépare le portrait pour l'envoi binaire : PNG carré de 1024px sur fond magenta.
 // Ces trois outils servent aussi à objets_ia.js, qui rhabille les héros à chaque
@@ -3173,7 +3134,6 @@ window.detourerFondMagenta = (...a) => detourerFondMagenta(...a);
 window.televerserImageDetoureeIvalis = (...a) => televerserImageDetouree(...a);
 window.urlCloudinaryEnPng = (...a) => urlCloudinaryEnPng(...a);
 window.imageVersBlobPng = (...a) => portraitVersBlobPng(...a);
-window.signatureCloudinaryIvalis = (...a) => sha1Hex(...a);
 window.clesApiIvalis = () => lireClesApi();
 // Le style artistique du jeu (Cerveau_IA), que l'illustration des compétences
 // reprend pour ressembler aux portraits.
@@ -3260,7 +3220,7 @@ window.QUALITE_PION_ENNEMI = "low";
 window.fabriquerTokenIA = async function(options) {
     const o = options || {};
     const cles = lireClesApi();
-    if (!cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) return "";
+    if (!cles.openai || !globalThis.IMAGES.pret()) return "";
     const blobPortrait = o.portrait ? await portraitVersBlobPng(o.portrait).catch(() => null) : null;
     const sujet = o.sujet || (blobPortrait ? "character" : "creature");
     const prompt = blobPortrait ? promptPionMedaillon(sujet)
@@ -3324,7 +3284,7 @@ async function genererEtStockerTokenBackground(donnees, idPersonnage, urlPortrai
     const champ = options.champ || "URL_Token";
     console.log("🚁 [Token] Lancement de la génération du pion tactique...");
     const cles = lireClesApi();
-    if (!cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) return false;
+    if (!cles.openai || !globalThis.IMAGES.pret()) return false;
 
     // L'image de référence est envoyée en binaire : une URL dans le prompt est ignorée par le modèle.
     const blobPortrait = await portraitVersBlobPng(urlPortrait);
@@ -3415,57 +3375,18 @@ async function genererEtStockerTokenBackground(donnees, idPersonnage, urlPortrai
     // Récupération de l'image (format standard)
     let imageSource = jsonOpenAI.data[0].url || ("data:image/png;base64," + jsonOpenAI.data[0].b64_json);
 
-    // =========================================================================
-    // PASSAGE PAR CLOUDINARY (POUR DÉTOURAGE MAGENTA)
-    // =========================================================================
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const dossier = "Tokens"; 
-
-    let signature1 = await sha1Hex(`folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`);
-    let form1 = new FormData();
-    form1.append("file", imageSource); form1.append("api_key", cles.cloudKey);
-    form1.append("timestamp", timestamp); form1.append("signature", signature1); form1.append("folder", dossier);
-
-    let urlSecurisee = imageSource;
-    let publicIdAecraser = null;
-
+    // Le pont, le détourage du fond magenta, puis le dépôt final sous la même clé (v566 : le service des images).
+    const depot = await globalThis.IMAGES.deposerRetouchee(imageSource, { dossier: "Tokens", retoucher: detourerFondMagenta });
+    if (!depot || !depot.retouchee) return false;
     try {
-        const res1 = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: form1 });
-        const json1 = await res1.json();
-        if (json1.secure_url) {
-            urlSecurisee = json1.secure_url;
-            publicIdAecraser = json1.public_id;
-        }
+        console.log("✅ [Token] Pion généré avec succès !");
+        const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js");
+        await updateDoc(doc(db, "Personnages", idPersonnage), {
+            [champ]: depot.url
+        });
+        return true;
     } catch (e) {}
 
-    let imageDetoureeBase64 = await detourerFondMagenta(urlSecurisee);
-
-    let stringToSign2 = publicIdAecraser 
-        ? `public_id=${publicIdAecraser}&timestamp=${timestamp}${cles.cloudSecret}`
-        : `folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`;
-    
-    let signature2 = await sha1Hex(stringToSign2);
-    let form2 = new FormData();
-    form2.append("file", imageDetoureeBase64); form2.append("api_key", cles.cloudKey);
-    form2.append("timestamp", timestamp); form2.append("signature", signature2);
-    if (publicIdAecraser) form2.append("public_id", publicIdAecraser);
-    else form2.append("folder", dossier);
-
-    try {
-        const res2 = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: form2 });
-        const json2 = await res2.json();
-        if (json2.secure_url) {
-            const finalTokenUrl = json2.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
-            console.log("✅ [Token] Pion généré avec succès !");
-            
-            const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js");
-            await updateDoc(doc(db, "Personnages", idPersonnage), {
-                [champ]: finalTokenUrl
-            });
-            return true;
-        }
-    } catch (e) {}
-    
     return false;
 }
 
@@ -3562,38 +3483,23 @@ window.detourerFondBlancIvalis = detourerFondBlanc;
 // `options.fond` : "blanc" pour un dessin noir sur blanc (le blanc s'en va) ;
 // "aucun" pour une image pleine, déposée telle quelle ; sinon le fond magenta des
 // avatars et des pions.
+// (v566) Le service des images (images_service.js) dépose et signe ; `cles` ne sert plus (gardé pour les appels).
 async function televerserImageDetouree(imageSource, dossier, cles, options) {
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const form1 = new FormData();
-    form1.append("file", imageSource); form1.append("api_key", cles.cloudKey);
-    form1.append("timestamp", timestamp);
-    form1.append("signature", await sha1Hex(`folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`));
-    form1.append("folder", dossier);
-    let urlSecurisee = imageSource, publicId = null;
-    try {
-        const json1 = await (await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: form1 })).json();
-        if (json1.secure_url) { urlSecurisee = json1.secure_url; publicId = json1.public_id; }
-    } catch (e) { console.error("Compagnon : pont Cloudinary impossible :", e); }
     // (v346) Une image pleine (les illustrations du récit, avec leur décor) : pas de détourage.
-    if (options && options.fond === "aucun") return publicId ? urlSecurisee.replace("/upload/", "/upload/q_auto,f_auto/") : "";
-    const detouree = options && options.fond === "blanc" ? await detourerFondBlanc(urlSecurisee) : await detourerFondMagenta(urlSecurisee);
-    const form2 = new FormData();
-    form2.append("file", detouree); form2.append("api_key", cles.cloudKey);
-    form2.append("timestamp", timestamp);
-    form2.append("signature", await sha1Hex(publicId
-        ? `public_id=${publicId}&timestamp=${timestamp}${cles.cloudSecret}`
-        : `folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`));
-    if (publicId) form2.append("public_id", publicId); else form2.append("folder", dossier);
-    try {
-        const json2 = await (await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: form2 })).json();
-        if (json2.secure_url) return json2.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
-    } catch (e) { console.error("Compagnon : dépôt final impossible :", e); }
-    return urlSecurisee && !String(urlSecurisee).startsWith("data:") ? urlSecurisee.replace("/upload/", "/upload/q_auto,f_auto/") : "";
+    if (options && options.fond === "aucun") {
+        try { return (await globalThis.IMAGES.deposer(imageSource, { dossier })).url; }
+        catch (e) { console.error("Compagnon : pont Cloudinary impossible :", e); return ""; }
+    }
+    const depot = await globalThis.IMAGES.deposerRetouchee(imageSource, {
+        dossier, retoucher: options && options.fond === "blanc" ? detourerFondBlanc : detourerFondMagenta
+    });
+    if (depot) return depot.url;
+    return imageSource && !String(imageSource).startsWith("data:") ? imageSource : "";
 }
 
 async function genererCompagnonEnArrierePlan(donnees, idPersonnage) {
     const cles = lireClesApi();
-    if (!cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) return false;
+    if (!cles.openai || !globalThis.IMAGES.pret()) return false;
     console.log("🐾 [Compagnon] Dessin du compagnon...");
     const prompt = window.promptCompagnon(donnees.compagnon, await recupererInstructionStyle());
     const modeles = ["gpt-image-2", "gpt-image-1.5", "gpt-image-1"];
@@ -3704,7 +3610,7 @@ window.genererPortraitHeros = (donnees) => genererEtStockerPortrait(donnees);
 async function genererEtStockerPortrait(donnees) {
   // 1. Lecture des cles dans le localStorage
   const cles = lireClesApi();
-  if (!cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) {
+  if (!cles.openai || !globalThis.IMAGES.pret()) {
     afficherAlerteCles("Veuillez renseigner vos clés API dans les paramètres.");
     return donnees.urlCloudinary || "";
   }
@@ -3930,77 +3836,12 @@ async function genererEtStockerPortrait(donnees) {
   }
   console.log("Image générée par l'IA. Transfert vers Cloudinary pour débloquer la sécurité...");
 
-  const timestamp = Math.floor(Date.now() / 1000).toString();
-  const dossier = "Accueil/Heros";
-
-  // =========================================================================
-  // ÉTAPE 1 : PONT CLOUDINARY (Contourner le blocage de sécurité CORS)
-  // =========================================================================
-  // Le serveur de l'IA bloque la lecture des pixels. On demande au serveur de 
-  // Cloudinary d'aspirer l'image pour nous fournir une version manipulable !
-  let signature1 = await sha1Hex("folder=" + dossier + "&timestamp=" + timestamp + cles.cloudSecret);
-  
-  let form1 = new FormData();
-  form1.append("file", imageSource);
-  form1.append("api_key", cles.cloudKey);
-  form1.append("timestamp", timestamp);
-  form1.append("signature", signature1);
-  form1.append("folder", dossier);
-
-  let urlSecurisee = imageSource;
-  let publicIdAecraser = null;
-
-  try {
-    const res1 = await fetch("https://api.cloudinary.com/v1_1/" + cles.cloudName + "/image/upload", { method: "POST", body: form1 });
-    const json1 = await res1.json();
-    if (json1.secure_url) {
-        urlSecurisee = json1.secure_url;
-        publicIdAecraser = json1.public_id; // On mémorise l'ID pour écraser cette image ensuite
-        console.log("Image sécurisée récupérée. Découpage du fond Magenta...");
-    }
-  } catch (e) {
-    console.error("Échec du pont Cloudinary :", e);
-  }
-
-  // =========================================================================
-  // ÉTAPE 2 : LE DÉTOURAGE MAGIQUE SUR L'IMAGE SÉCURISÉE
-  // =========================================================================
-  let imageDetoureeBase64 = await detourerFondMagenta(urlSecurisee);
-
-  // =========================================================================
-  // ÉTAPE 3 : UPLOAD FINAL (On écrase l'image temporaire Magenta)
-  // =========================================================================
-  let stringToSign2 = publicIdAecraser 
-      ? "public_id=" + publicIdAecraser + "&timestamp=" + timestamp + cles.cloudSecret
-      : "folder=" + dossier + "&timestamp=" + timestamp + cles.cloudSecret;
-      
-  let signature2 = await sha1Hex(stringToSign2);
-  
-  let form2 = new FormData();
-  form2.append("file", imageDetoureeBase64);
-  form2.append("api_key", cles.cloudKey);
-  form2.append("timestamp", timestamp);
-  form2.append("signature", signature2);
-  
-  if (publicIdAecraser) {
-      form2.append("public_id", publicIdAecraser);
-  } else {
-      form2.append("folder", dossier);
-  }
-
-  try {
-    const res2 = await fetch("https://api.cloudinary.com/v1_1/" + cles.cloudName + "/image/upload", { method: "POST", body: form2 });
-    const json2 = await res2.json();
-    
-    if (json2.secure_url) {
-        console.log("SUCCES ! Portrait détouré et sauvegardé :", json2.secure_url);
-        return json2.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
-    }
-  } catch (e) {
-      console.error("ERREUR RESEAU CLOUDINARY FINAL :", e);
-  }
-
-  return urlSecurisee ? urlSecurisee.replace("/upload/", "/upload/q_auto,f_auto/") : "";
+  // Le serveur de l'IA bloque la lecture des pixels : l'image passe d'abord par le dépôt (le pont), qui en donne
+  // une version manipulable ; le fond magenta est découpé, puis l'image redéposée sous la même clé.
+  // (v566) Le service des images (images_service.js).
+  const depot = await globalThis.IMAGES.deposerRetouchee(imageSource, { dossier: "Accueil/Heros", retoucher: detourerFondMagenta });
+  if (depot && depot.retouchee) console.log("SUCCES ! Portrait détouré et sauvegardé :", depot.original);
+  return depot ? depot.url : (imageSource || "");
 }
 
 // =========================================================================
@@ -4623,8 +4464,9 @@ window.PRECHARGEMENT_INFO = { images: 0, ms: 0 };
 // la main serait fausse à la première image ajoutée.
 function imagesDeLaPage() {
     const urls = new Set();
-    document.querySelectorAll('img[src^="https://res.cloudinary.com"]')
-        .forEach(img => urls.add(img.src));
+    // (v566) Une image hébergée, c'est ce que le service des images reconnaît (images_service.js).
+    const hebergee = (u) => !!(u && globalThis.IMAGES && globalThis.IMAGES.id(u));
+    document.querySelectorAll('img[src]').forEach(img => { if (hebergee(img.src)) urls.add(img.src); });
     // Les fonds ne sont nulle part dans le DOM : ils vivent dans la feuille de
     // style, et c'est là que se trouve la plus lourde de toutes (la carte).
     for (const feuille of document.styleSheets) {
@@ -4634,9 +4476,16 @@ function imagesDeLaPage() {
         for (const regle of regles) {
             const fond = regle.style && regle.style.backgroundImage;
             if (!fond) continue;
-            const trouve = fond.match(/url\(["']?(https:\/\/res\.cloudinary\.com[^"')]+)/);
-            if (trouve) urls.add(trouve[1]);
+            const trouve = fond.match(/url\(["']?(https?:\/\/[^"')]+)/);
+            if (trouve && hebergee(trouve[1])) urls.add(trouve[1]);
         }
+    }
+    // Les fonds que le service pose en variables (--image-…, sur la racine de la page).
+    const racine = document.documentElement.style;
+    for (let i = 0; i < racine.length; i++) {
+        if (!racine[i].startsWith("--image-")) continue;
+        const m = racine.getPropertyValue(racine[i]).match(/url\(["']?([^"')]+)/);
+        if (m && hebergee(m[1])) urls.add(m[1]);
     }
     return [...urls];
 }
@@ -6590,7 +6439,7 @@ window.afficherStatsFinales = function(dataStats, idPersonnage) {
     let html = `
       <div class="bloc-stat-final${attendu ? " jet-demande" : ""}" data-carac="${c.id}"${attendu ? ` title="L'Arbitre des dés attend ce jet (difficulté ${attendu.difficulte})"` : ""} style="display: flex; align-items: center; gap: 15px; margin-bottom: 12px;">
         
-        <img src="https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782422251/IMG_1714_l0bco5.png" class="icone-d20-stat" alt="D20" onclick="jouerSonClic(); lancerJetDeCaracteristique('${c.id}', '${c.nom}', ${val}, ${mod})">
+        <img src="${globalThis.IMAGES.url("img:IMG_1714_l0bco5.png")}" class="icone-d20-stat" alt="D20" onclick="jouerSonClic(); lancerJetDeCaracteristique('${c.id}', '${c.nom}', ${val}, ${mod})">
         
         <div>
             <div class="titre-stat-final" style="margin-bottom: 4px;">${c.nom} (${val}) - (${modAff}) : <span style="font-weight: normal; color: #4a2e1b;">${c.desc}</span></div>

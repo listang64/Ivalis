@@ -19,10 +19,11 @@ titre("1. LE CODE");
 await section(async () => {
   const ix = lire("index.html"), gp = lire("grimoire_parametres.js"), rm = lire("remise_monde.js");
   const vTrace = Number((lire('trace_combat.js').match(/VERSION_IVALIS\s*=\s*(\d+)/) || [])[1]), vJson = JSON.parse(lire('version.json') || "{}").version;
-  verifier("version 565 (trace_combat.js, version.json)", vTrace === 565 && vJson === 565, `${vTrace} / ${vJson}`);
-  verifier("index.html : grimoire_parametres.js?v=13, trace_combat.js?v=434", ix.includes("grimoire_parametres.js?v=13") && ix.includes("trace_combat.js?v=434"));
+  // (v566) Les versions ont monté depuis : au moins celles de la v565.
+  verifier("version 565 ou plus (trace_combat.js, version.json)", vTrace >= 565 && vJson >= 565, `${vTrace} / ${vJson}`);
+  verifier("index.html : grimoire_parametres.js?v=13, trace_combat.js?v=434 ou plus", Number((ix.match(/grimoire_parametres\.js\?v=(\d+)/) || [])[1]) >= 13 && Number((ix.match(/trace_combat\.js\?v=(\d+)/) || [])[1]) >= 434);
   verifier("Paramètres › L'atelier : « Remettre le monde à zéro », en DEV seulement, module chargé à la demande",
-           /\["remise", "Remettre le monde à zéro", \(\) => montrer\("remise"\), \{ dev: true \}\]/.test(gp) && /import\("\.\/remise_monde\.js\?v=1"\)/.test(gp) && !/remise_monde\.js/.test(ix));
+           /\["remise", "Remettre le monde à zéro", \(\) => montrer\("remise"\), \{ dev: true \}\]/.test(gp) && /import\("\.\/remise_monde\.js\?v=\d+"\)/.test(gp) && !/remise_monde\.js/.test(ix));
   verifier("le module : une sauvegarde téléchargée avant le premier effacement", rm.indexOf("telechargerSauvegarde(sauvegarde(plan") > 0 && rm.indexOf("telechargerSauvegarde(sauvegarde(plan") < rm.indexOf("lot.delete("));
   verifier("…le mode DEV et la partie en cours exigés", /Le mode DEV est nécessaire/.test(rm) && /p !== window\.ID_PARTIE_COURANTE/.test(rm));
 });
@@ -110,6 +111,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="styles
         P.rempli(document.getElementById("g"), document.getElementById("d")); } };
     document.addEventListener("click", (ev) => { const c = ev.target.closest("[data-action]"); if (c && c.dataset.action.indexOf("param-") === 0) window.GRIMOIRE_PARAMETRES.agir(c); });
   </script>
+  <script src="images_service.js"></script><script src="images_cloudinary.js"></script>
   <script src="grimoire_parametres.js?v=13"></script></body></html>`;
 const FAUX_CONFIG = `export const db = {};`;
 const base = "http://banc.local";
@@ -137,7 +139,8 @@ await p.evaluate((IMG) => {
   window.PERSOS_PARTIE = [{ idPersonnage: "H1" }];
   window.DATE_EN_JEU_ACTUELLE = { jour: 12, annee: 3 };
   window.__images = [];
-  window.supprimerImageCloudinary = async (u) => { window.__images.push(u); };
+  // (v566) Les images passent par le service des images (images_service.js), chargé comme dans index.html.
+  window.IMAGES.supprimer = async (u) => { window.__images.push(u); return true; };
   const d = window.__docs = {};
   // La partie en cours : une expédition en route, un lieu, une mission, un voyage, des repères de l'éclaireur.
   d["Systeme_Parties/P1"] = { Mot_De_Passe: "MDP_SECRET_42", Lieu_Actuel: "L_ERALDUR", Situation: "Dans un lieu", Position_Groupe: { Region: 5, x: 0.2, y: 0.2 },

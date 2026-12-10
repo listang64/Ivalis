@@ -16,6 +16,9 @@
 // n'aveugle plus positionsProtegees indéfiniment, et (2) que le réveil de
 // l'onglet (visibilitychange) lève ces verrous et redessine immédiatement.
 import fs from 'fs';
+// (v566) Le service des images (images_service.js) et son adaptateur, en tête de la page comme dans index.html :
+// le jeu y prend ses adresses d'images.
+const SERVICE_IMAGES = ['images_service.js', 'images_cloudinary.js'].map(f => `<script>${fs.readFileSync('/home/user/Ivalis/' + f, 'utf-8')}</script>`).join('\n');
 
 let echecs = 0;
 const verifier = (l, c, d = "") => { if (!c) echecs++; console.log(`  ${l.padEnd(64)} ${c ? "OK" : "ÉCHEC"} ${d}`); };
@@ -68,6 +71,7 @@ console.log("1. UNE PROTECTION TROP VIEILLE N'AVEUGLE PLUS positionsProtegees");
 console.log("\n2. LE RÉVEIL DE L'ONGLET LÈVE LES VERROUS ET REDESSINE");
 {
     const page = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
+${SERVICE_IMAGES}
 <div id="conteneur-tokens-vtt" style="position:relative;width:600px;height:400px;overflow:hidden"></div>
 <script>
 window.PLATEAU_VTT = { hexToPixel: (q,r) => ({ x: 100 + q*60, y: 100 + r*60 }),

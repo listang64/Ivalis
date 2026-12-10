@@ -18,6 +18,9 @@ import * as MP from '../moteur_pur.js';
 import * as IA from '../ia_pure.js';
 import { construireEtatCombat } from '../combat_etat.js';
 import { jouerCreature } from '../cerveau_combat.js';
+// (v566) Le service des images (images_service.js) et son adaptateur : le jeu y prend ses adresses d'images.
+import "../images_service.js";
+import "../images_cloudinary.js";
 
 let echecs = 0;
 const verifier = (l, c, d = "") => { if (!c) echecs++; console.log(`  ${l.padEnd(74)} ${c ? "OK" : "ÉCHEC"} ${d}`); };
@@ -86,14 +89,11 @@ console.log("\n3. UN PERSONNAGE DÉTRUIT EMPORTE TOUTES SES IMAGES (compétences
         return lignes.slice(d, f + 1).join('\n');
     };
     const SRC_MENAGE = [
-        extraire('ia_master.js', 'const estTransformationCloudinary = (seg) =>',
-                 "    !seg.includes('.') && seg.split(',').every(part => /^[a-z]{1,3}_[^,/]+$/.test(part));"),
-        extraire('ia_master.js', 'function idPublicCloudinary(urlImage) {', '}'),
-        'window.idPublicCloudinary = idPublicCloudinary;',
+        // (v566) La clé d'une image et sa suppression : le service des images (images_service.js, importé en tête).
         extraire('loot.js', 'window.imagesEncoreUtilisees = function(options) {'),
         extraire('loot.js', 'window.oublierImages = async function(urls, raison, options) {')
     ].join('\n\n');
-    const U = (n) => `https://res.cloudinary.com/x/upload/v1/${n}.png`;
+    const U = (n) => `https://res.cloudinary.com/x/image/upload/v1/${n}.png`; // (v566) une vraie adresse d'image
     const base = {
         Personnages: { PERSO_1: { Prenom_Personnage: "Ysolde", ID_Partie: "", URL_Cloudinary: U("portrait"), URL_Avatar_Equipe: U("avatar"),
             URL_Token: U("pion"), Compagnon_Image: U("compagnon"), Compagnon_Token: U("compagnon_pion"),
@@ -116,9 +116,11 @@ console.log("\n3. UN PERSONNAGE DÉTRUIT EMPORTE TOUTES SES IMAGES (compétences
     const detruites = [], annulees = [];
     const w = { ID_PARTIE_COURANTE: null, PERSOS_PARTIE: [], PERSOS_JOUEURS_PARTIE: [], TOKENS_VTT_DATA: {}, SOURCE_COMBATTANTS: {},
                 CACHE_COMPETENCES_GLOBAL: {}, RESERVE_CONNUE: {}, PARTIE_DATA: {},
-                supprimerImageCloudinary: async (url) => { detruites.push(url); },
                 annulerIllustration: (p, c) => annulees.push(p + "/" + c) };
     const ls = { getItem: (k) => (k === "ivalis_CLOUDINARY_API_SECRET" ? "secret" : null), removeItem: () => {} };
+    // (v566) La suppression passe par le service des images : on l'intercepte là.
+    const I = globalThis.IMAGES, avant = { supprimer: I.supprimer, pret: I.pret };
+    I.supprimer = async (url) => { detruites.push(url); return true; }; I.pret = () => true;
     new Function('window', 'localStorage', 'console', SRC_MENAGE)(w, ls, console);
     const sauve = { window: global.window, localStorage: global.localStorage };
     global.window = w; global.localStorage = ls;
@@ -127,6 +129,7 @@ console.log("\n3. UN PERSONNAGE DÉTRUIT EMPORTE TOUTES SES IMAGES (compétences
         doc, getDoc, getDocs, deleteDoc, updateDoc, query, collection, where, writeBatch, () => null);
     await executer("PERSO_1");
     global.window = sauve.window; global.localStorage = sauve.localStorage;
+    Object.assign(I, avant);
     const noms = detruites.map(u => u.split("/").pop().replace(".png", ""));
     verifier("les illustrations de ses compétences quittent Cloudinary", noms.includes("illus_tir") && noms.includes("illus_volee"), noms.join(", "));
     verifier("les dessins de ses trois objets aussi", ["cotte", "arc", "carquois"].every(n => noms.includes(n)), noms.join(", "));

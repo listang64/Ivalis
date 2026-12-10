@@ -6,6 +6,9 @@
 // avec le vrai balisage et le vrai style, et vérifie les trois sorties : le
 // bouton, le délai maximum, et l'absence de clés qui saute l'étape d'emblée.
 import fs from 'fs';
+// (v566) Le service des images (images_service.js) et son adaptateur, en tête de la page comme dans index.html :
+// le jeu y prend ses adresses d'images.
+const SERVICE_IMAGES = ['images_service.js', 'images_cloudinary.js'].map(f => `<script>${fs.readFileSync('/home/user/Ivalis/' + f, 'utf-8')}</script>`).join('\n');
 
 const style = fs.readFileSync('/home/user/Ivalis/style.css', 'utf-8');
 const html = fs.readFileSync('/home/user/Ivalis/index.html', 'utf-8');
@@ -29,6 +32,7 @@ const verifier = (l, c, d = "") => { if (!c) echecs++; console.log(`  ${l.padEnd
 const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${style}
 :root{--app-h:100vh;}</style></head>
 <body style="margin:0;">
+${SERVICE_IMAGES}
 <div id="fenetre-combat" style="display:block; position:fixed; top:0; right:0; bottom:0; left:0; background:#1a1a1a; z-index:65;"></div>
 ${MARKUP_BUTIN}
 ${MARKUP_POPUP}

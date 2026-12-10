@@ -189,9 +189,11 @@ await p.route('**api.openai.com/**', async r => {
 });
 await p.route('**api.cloudinary.com/**', async r => {
   const d = r.request().postData() || "";
-  const dossier = (d.match(/name="folder"\r\n\r\n([^\r]*)/) || [])[1] || "divers";
+  // (v566) Le second dépôt d'un détourage remplace la même clé (public_id), comme le vrai Cloudinary.
+  const cle = (d.match(/name="public_id"\r\n\r\n([^\r]*)/) || [])[1];
+  const dossier = cle ? cle.split("/").slice(0, -1).join("/") : (d.match(/name="folder"\r\n\r\n([^\r]*)/) || [])[1] || "divers";
   cloudinary.push(dossier);
-  r.fulfill({ contentType: 'application/json', headers: {'Access-Control-Allow-Origin':'*'}, body: JSON.stringify({ secure_url: `https://res.cloudinary.com/dlkjq4kvg/image/upload/v1/${dossier}/image_${cloudinary.length}.png` }) });
+  r.fulfill({ contentType: 'application/json', headers: {'Access-Control-Allow-Origin':'*'}, body: JSON.stringify({ secure_url: cle ? `https://res.cloudinary.com/dlkjq4kvg/image/upload/v2/${cle}.png` : `https://res.cloudinary.com/dlkjq4kvg/image/upload/v1/${dossier}/image_${cloudinary.length}.png` }) });
 });
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
 const consoles = []; p.on('console', m => consoles.push(m.text()));
@@ -634,7 +636,7 @@ await section(async () => {
   // La carte ne vient pas (OpenAI en panne) : le combat a lieu sur celle de l'arène.
   const carte = await attendreQue(async () => !!((await crp()) || {}).Carte, 8000);
   const c = await crp();
-  verifier("sans dessin, la carte de l'arène sert de champ de bataille", carte && c.Carte === URL_ARENE, c && c.Carte);
+  verifier("sans dessin, la carte de l'arène sert de champ de bataille", carte && /\/w_1280,c_limit,q_auto,f_auto\/(v\d+\/)?arene_s5qs3e\.png$/.test(c.Carte), c && c.Carte); // (v566) l'arène du jeu, sans numéro de version
   // v313 : la grille est validée d'office ; les ennemis attendent d'être validés.
   await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); window.poursuivreCombatRP(); });
   const auto = await attendreQue(async () => !!((await crp()) || {}).Grille, 8000);

@@ -213,11 +213,6 @@ Si oui, utilise l'outil 'selectionnerPNJ'. Sinon, ne fais rien.`;
 //  OUTILS D'IMAGE (Utilisés par Bâtiments et PNJ)
 // =========================================================================
 
-async function genererSignatureCloudinary(message) {
-    const data = new TextEncoder().encode(message);
-    const buffer = await crypto.subtle.digest("SHA-1", data);
-    return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
 
 // NOUVEAU : Récupération du style graphique personnalisé depuis Firebase
 async function recupererInstructionStyleBackend() {
@@ -235,13 +230,9 @@ async function recupererInstructionStyleBackend() {
 // =========================================================================
 
 async function genererEtStockerImageBatiment(promptBatiment) {
-    const cles = {
-        openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim(),
-        cloudName: localStorage.getItem("ivalis_CLOUDINARY_CLOUD_NAME")?.trim(),
-        cloudKey: localStorage.getItem("ivalis_CLOUDINARY_API_KEY")?.trim(),
-        cloudSecret: localStorage.getItem("ivalis_CLOUDINARY_API_SECRET")?.trim()
-    };
-    if (!cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) return "";
+    const cles = { openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim() };
+    // (v566) Le dépôt passe par le service des images (images_service.js) : le serveur d'images, sinon les clés du navigateur.
+    if (!cles.openai || !globalThis.IMAGES.pret()) return "";
 
     console.log("🎨 [MIA_Batiment] Démarrage de la toile pour le bâtiment...");
     
@@ -273,24 +264,11 @@ async function genererEtStockerImageBatiment(promptBatiment) {
 
     let imageSource = jsonOpenAI.data[0].url || ("data:image/png;base64," + jsonOpenAI.data[0].b64_json);
 
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const dossier = "Batiments";
-    const signature = await genererSignatureCloudinary(`folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`);
-
-    const formCloudinary = new FormData();
-    formCloudinary.append("file", imageSource); formCloudinary.append("api_key", cles.cloudKey);
-    formCloudinary.append("timestamp", timestamp); formCloudinary.append("signature", signature);
-    formCloudinary.append("folder", dossier);
-
     try {
-        const resCloud = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: formCloudinary });
-        const jsonCloud = await resCloud.json();
-        if (jsonCloud.secure_url) {
-            console.log("✅ [MIA_Batiment] Concept Art généré avec succès !");
-            return jsonCloud.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
-        }
+        const { url } = await globalThis.IMAGES.deposer(imageSource, { dossier: "Batiments" });
+        console.log("✅ [MIA_Batiment] Concept Art généré avec succès !");
+        return url;
     } catch (e) { return ""; }
-    return "";
 }
 
 async function analyserDeplacementBatiment(idPartie, idLieuActuel, texteMJ) {
@@ -513,13 +491,9 @@ window.PORTRAITS_PNJ_EN_PAUSE = false;
 window.portraitPnjFaconAvatar = (description, race, tenue) => genererEtStockerImagePNJ(description, race, true, tenue);
 async function genererEtStockerImagePNJ(descriptionPhysique, racePNJ = "Humain", malgreLaPause = false, tenue = null) {
     if (!malgreLaPause && window.PORTRAITS_PNJ_EN_PAUSE !== false) return "";
-    const cles = {
-        openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim(),
-        cloudName: localStorage.getItem("ivalis_CLOUDINARY_CLOUD_NAME")?.trim(),
-        cloudKey: localStorage.getItem("ivalis_CLOUDINARY_API_KEY")?.trim(),
-        cloudSecret: localStorage.getItem("ivalis_CLOUDINARY_API_SECRET")?.trim()
-    };
-    if (!cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) return "";
+    const cles = { openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim() };
+    // (v566) Le dépôt passe par le service des images (images_service.js) : le serveur d'images, sinon les clés du navigateur.
+    if (!cles.openai || !globalThis.IMAGES.pret()) return "";
 
     console.log(`🎨 [MIA_PNJ] Incantation du portrait pour le nouveau PNJ (${racePNJ})...`);
     
@@ -593,55 +567,10 @@ async function genererEtStockerImagePNJ(descriptionPhysique, racePNJ = "Humain",
 
     let imageSource = jsonOpenAI.data[0].url || ("data:image/png;base64," + jsonOpenAI.data[0].b64_json);
 
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const dossier = "PNJ";
-
-    // ÉTAPE 1 : PONT CLOUDINARY (Contourner CORS)
-    const signature1 = await genererSignatureCloudinary(`folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`);
-    const form1 = new FormData();
-    form1.append("file", imageSource); form1.append("api_key", cles.cloudKey);
-    form1.append("timestamp", timestamp); form1.append("signature", signature1);
-    form1.append("folder", dossier);
-
-    let urlSecurisee = imageSource;
-    let publicIdAecraser = null;
-
-    try {
-        const res1 = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: form1 });
-        const json1 = await res1.json();
-        if (json1.secure_url) {
-            urlSecurisee = json1.secure_url;
-            publicIdAecraser = json1.public_id;
-        }
-    } catch (e) { }
-
-    // ÉTAPE 2 : DÉTOURAGE MAGIQUE SUR L'IMAGE SÉCURISÉE
-    let imageDetoureeBase64 = await detourerFondMagentaPNJ(urlSecurisee);
-
-    // ÉTAPE 3 : UPLOAD FINAL
-    let stringToSign2 = publicIdAecraser
-        ? "public_id=" + publicIdAecraser + "&timestamp=" + timestamp + cles.cloudSecret
-        : "folder=" + dossier + "&timestamp=" + timestamp + cles.cloudSecret;
-
-    const signature2 = await genererSignatureCloudinary(stringToSign2);
-
-    const form2 = new FormData();
-    form2.append("file", imageDetoureeBase64);
-    form2.append("api_key", cles.cloudKey);
-    form2.append("timestamp", timestamp);
-    form2.append("signature", signature2);
-    if (publicIdAecraser) form2.append("public_id", publicIdAecraser);
-    else form2.append("folder", dossier);
-
-    try {
-        const resCloud = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: form2 });
-        const jsonCloud = await resCloud.json();
-        if (jsonCloud.secure_url) {
-            console.log("✅ [MIA_PNJ] Portrait détouré avec succès !");
-            return jsonCloud.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
-        }
-    } catch (e) { }
-    return urlSecurisee ? urlSecurisee.replace("/upload/", "/upload/q_auto,f_auto/") : "";
+    // Le pont (une adresse lisible sans CORS), le détourage du fond magenta, puis le dépôt final sous la même clé.
+    const depot = await globalThis.IMAGES.deposerRetouchee(imageSource, { dossier: "PNJ", retoucher: detourerFondMagentaPNJ });
+    if (depot && depot.retouchee) console.log("✅ [MIA_PNJ] Portrait détouré avec succès !");
+    return depot ? depot.url : imageSource;
 }
 
 // =========================================================================
@@ -1449,89 +1378,9 @@ Si l'action est banale, ne fais rien.`;
 //  NOUVEAU : MIA_MORT (La Faucheuse de PNJ et d'images)
 // =========================================================================
 
-// L'IDENTIFIANT PUBLIC D'UNE IMAGE, ET UNE SEULE FAÇON DE LE LIRE.
-//
-// Une même image se présente sous plusieurs URL : avec ou sans transformations
-// (`q_auto,f_auto`), avec ou sans numéro de version (`v1789...`). C'est le même
-// fichier hébergé, et c'est cet identifiant-là qui le dit. Il sert à DEUX
-// choses — effacer l'image, et savoir si elle est encore utilisée ailleurs
-// (voir imagesEncoreUtilisees, loot.js). Deux lectures différentes de la même
-// URL, et le ménage effacerait une image encore portée par quelqu'un.
-//
-// UNE TRANSFORMATION SEULE N'EST PAS UN DOSSIER, et c'est ce qui clochait.
-// L'ancienne lecture ne reconnaissait une transformation qu'à sa VIRGULE :
-// `q_auto,f_auto` était bien écarté, mais `q_auto` tout seul se retrouvait dans
-// le chemin, et l'identifiant devenait « q_auto/mon_image ». La suppression ne
-// trouvait alors rien à effacer, en silence — ça ne s'est jamais vu parce que
-// le jeu écrit toujours ses URL avec les deux transformations à la fois. Le
-// ménage, lui, compare des URL venues d'un peu partout : il lui faut la vraie
-// règle, pas celle qui marche par chance.
-//
-// ON NE RETIRE QUE LES SEGMENTS DE TÊTE, et c'est ce qui rend la règle sûre.
-// Une URL Cloudinary s'écrit `/upload/<transformations>/<version>/<identifiant>` :
-// les transformations ne viennent JAMAIS après. Un filtre appliqué à tous les
-// segments se trompait de cible — `avatar_habille.png` a exactement la forme
-// d'une transformation (une clé, un tiret bas, une valeur), et se faisait
-// effacer du chemin ; l'identifiant devenait vide, et l'image survivait.
-//
-// Les clés de transformation tiennent en une à trois lettres (`w_2400`,
-// `c_limit`, `q_auto`, `dpr_2`) : un nom de fichier n'a pas cette forme, et un
-// point suffit d'ailleurs à le trahir.
-const estTransformationCloudinary = (seg) =>
-    !seg.includes('.') && seg.split(',').every(part => /^[a-z]{1,3}_[^,/]+$/.test(part));
-
-function idPublicCloudinary(urlImage) {
-    if (!urlImage) return "";
-    const parts = String(urlImage).split('/upload/');
-    if (parts.length < 2) return "";
-    const segments = parts[1].split('/').filter(Boolean);
-    while (segments.length > 1
-           && (estTransformationCloudinary(segments[0]) || /^v\d+$/.test(segments[0]))) {
-        segments.shift();
-    }
-    const cheminComplet = segments.join('/').split('?')[0];   // Ex: "PNJ/mon_image.webp"
-    const point = cheminComplet.lastIndexOf('.');
-    return point > 0 ? cheminComplet.substring(0, point) : cheminComplet;  // Ex: "PNJ/mon_image"
-}
-window.idPublicCloudinary = idPublicCloudinary;
-
-async function supprimerImageCloudinary(urlImage) {
-    if (!urlImage) return;
-    const cles = {
-        cloudName: localStorage.getItem("ivalis_CLOUDINARY_CLOUD_NAME")?.trim(),
-        cloudKey: localStorage.getItem("ivalis_CLOUDINARY_API_KEY")?.trim(),
-        cloudSecret: localStorage.getItem("ivalis_CLOUDINARY_API_SECRET")?.trim()
-    };
-    if (!cles.cloudName || !cles.cloudKey || !cles.cloudSecret) return;
-
-    try {
-        // 1. Isoler l'ID public depuis l'URL Cloudinary
-        const publicId = idPublicCloudinary(urlImage);
-        if (!publicId) return;
-
-        // 2. Préparer la signature de destruction
-        const timestamp = Math.floor(Date.now() / 1000).toString();
-        const signature = await genererSignatureCloudinary(`public_id=${publicId}&timestamp=${timestamp}${cles.cloudSecret}`);
-
-        // 3. Envoyer la roquette de destruction
-        const formData = new FormData();
-        formData.append("public_id", publicId);
-        formData.append("api_key", cles.cloudKey);
-        formData.append("timestamp", timestamp);
-        formData.append("signature", signature);
-
-        await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/destroy`, {
-            method: "POST",
-            body: formData
-        });
-        console.log(`[Cloudinary] 🧹 Image supprimée des serveurs : ${publicId}`);
-    } catch (e) {
-        console.error("[Cloudinary] Erreur lors de la suppression de l'image :", e);
-    }
-}
-
-// NOUVEAU : On exporte la fonction pour que la Fiche Personnage puisse s'en servir !
-window.supprimerImageCloudinary = supprimerImageCloudinary;
+// (v566) L'identifiant public d'une image (une seule façon de le lire : seuls les segments de tête sont des
+// transformations, `avatar_habille.png` reste un nom de fichier) et sa suppression vivent maintenant dans le service
+// des images : globalThis.IMAGES.cle(url) et globalThis.IMAGES.supprimer(url) (images_service.js, images_cloudinary.js).
 
 async function analyserMortsPNJ(nomsPnjPresents, texteMJ) {
     const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
@@ -1605,13 +1454,9 @@ Sinon, ne fais rien.`;
 // =========================================================================
 
 async function genererEtStockerImageLieu(promptLieu) {
-    const cles = {
-        openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim(),
-        cloudName: localStorage.getItem("ivalis_CLOUDINARY_CLOUD_NAME")?.trim(),
-        cloudKey: localStorage.getItem("ivalis_CLOUDINARY_API_KEY")?.trim(),
-        cloudSecret: localStorage.getItem("ivalis_CLOUDINARY_API_SECRET")?.trim()
-    };
-    if (!cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) return "";
+    const cles = { openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim() };
+    // (v566) Le dépôt passe par le service des images (images_service.js) : le serveur d'images, sinon les clés du navigateur.
+    if (!cles.openai || !globalThis.IMAGES.pret()) return "";
 
     console.log("🎨 [MIA_Carto] Peinture de la nouvelle région...");
     
@@ -1648,33 +1493,15 @@ async function genererEtStockerImageLieu(promptLieu) {
 
     let imageSource = jsonOpenAI.data[0].url || ("data:image/png;base64," + jsonOpenAI.data[0].b64_json);
 
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const dossier = "Lieux"; // NOUVEAU DOSSIER CLOUDINARY
-    const signature = await genererSignatureCloudinary(`folder=${dossier}&timestamp=${timestamp}${cles.cloudSecret}`);
-
-    const formCloudinary = new FormData();
-    formCloudinary.append("file", imageSource); formCloudinary.append("api_key", cles.cloudKey);
-    formCloudinary.append("timestamp", timestamp); formCloudinary.append("signature", signature);
-    formCloudinary.append("folder", dossier);
-
     try {
-        const resCloud = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: formCloudinary });
-        const jsonCloud = await resCloud.json();
-        if (jsonCloud.secure_url) {
-            console.log("✅ [MIA_Carto] Paysage généré avec succès !");
-            return jsonCloud.secure_url.replace("/upload/", "/upload/q_auto,f_auto/");
-        }
+        const { url } = await globalThis.IMAGES.deposer(imageSource, { dossier: "Lieux" });
+        console.log("✅ [MIA_Carto] Paysage généré avec succès !");
+        return url;
     } catch (e) { return ""; }
-    return "";
 }
 
 async function genererEtStockerIconeCarte(nomLieu, descriptionLieu) {
-    const cles = {
-        openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim(),
-        cloudName: localStorage.getItem("ivalis_CLOUDINARY_CLOUD_NAME")?.trim(),
-        cloudKey: localStorage.getItem("ivalis_CLOUDINARY_API_KEY")?.trim(),
-        cloudSecret: localStorage.getItem("ivalis_CLOUDINARY_API_SECRET")?.trim()
-    };
+    const cles = { openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim() };
     if (!cles.openai) return "";
 
     console.log("✒️ [MIA_Carto] Dessin de l'icône sur la carte avec gpt-image-1.5...");
@@ -1710,22 +1537,8 @@ async function genererEtStockerIconeCarte(nomLieu, descriptionLieu) {
 
     let imageSource = jsonOpenAI.data[0].url || ("data:image/png;base64," + jsonOpenAI.data[0].b64_json);
 
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const signature = await genererSignatureCloudinary(`folder=Icones_Cartes&timestamp=${timestamp}${cles.cloudSecret}`);
-
-    const formCloudinary = new FormData();
-    formCloudinary.append("file", imageSource); 
-    formCloudinary.append("api_key", cles.cloudKey);
-    formCloudinary.append("timestamp", timestamp); 
-    formCloudinary.append("signature", signature);
-    formCloudinary.append("folder", "Icones_Cartes");
-
-    try {
-        const resCloud = await fetch(`https://api.cloudinary.com/v1_1/${cles.cloudName}/image/upload`, { method: "POST", body: formCloudinary });
-        const jsonCloud = await resCloud.json();
-        if (jsonCloud.secure_url) return jsonCloud.secure_url.replace("/upload/", "/upload/q_auto,f_auto/"); 
-    } catch (e) { return ""; }
-    return "";
+    // (v566) Le service des images (images_service.js).
+    try { return (await globalThis.IMAGES.deposer(imageSource, { dossier: "Icones_Cartes" })).url; } catch (e) { return ""; }
 }
 
 // (v275) MIA_CARTO, qui inventait un lieu à chaque arrivée sur une case de la
@@ -1773,7 +1586,7 @@ window.regenererImagesLieuActuel = async function() {
     if (ecranCharge && titreCharge && imageCharge) {
         titreCharge.innerText = "Régénération de la région en cours...";
         imageCharge.dataset.oldSrc = imageCharge.src;
-        imageCharge.src = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782857488/voyage_yhokpd.png"; 
+        imageCharge.src = globalThis.IMAGES.url("img:voyage_yhokpd.png"); 
         ecranCharge.style.display = "flex";
     }
 
@@ -1818,7 +1631,7 @@ window.afficherEcranAttente = function(textePersonnalise) {
     texte.innerText = textePersonnalise || "En attente du maitre du jeu ...";
     texte.style.cssText = "color: white; font-family: serif; font-size: 2rem; margin-bottom: 20px; letter-spacing: 2px; text-shadow: 2px 2px 4px #000; text-align: center;";
     const image = document.createElement("img");
-    image.src = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782291884/attente_mj_rtmpv1.png";
+    image.src = globalThis.IMAGES.url("img:attente_mj_rtmpv1.png");
     image.style.cssText = "max-width: 80%; max-height: 60vh; border-radius: 10px; box-shadow: 0 0 30px rgba(255, 255, 255, 0.1);";
     overlay.appendChild(texte);
     overlay.appendChild(image);
@@ -2535,13 +2348,10 @@ window.declencherTourIA = async function(options) {
     // 🔻 SÉCURITÉ : VÉRIFICATION DES CLÉS API 🔻
     const cles = {
         gemini: localStorage.getItem("ivalis_GEMINI_API_KEY"),
-        openai: localStorage.getItem("ivalis_OPENAI_API_KEY"),
-        cloudName: localStorage.getItem("ivalis_CLOUDINARY_CLOUD_NAME"),
-        cloudKey: localStorage.getItem("ivalis_CLOUDINARY_API_KEY"),
-        cloudSecret: localStorage.getItem("ivalis_CLOUDINARY_API_SECRET")
+        openai: localStorage.getItem("ivalis_OPENAI_API_KEY")
     };
-    
-    if (!cles.gemini || !cles.openai || !cles.cloudName || !cles.cloudKey || !cles.cloudSecret) {
+    // (v566) Les images : le service (images_service.js), avec le serveur d'images ou les clés du navigateur.
+    if (!cles.gemini || !cles.openai || !globalThis.IMAGES.pret()) {
         if (typeof window.afficherAlerteCles === "function") {
             window.afficherAlerteCles("Le Maître du Jeu a besoin que toutes les clés API (Gemini, OpenAI et Cloudinary) soient renseignées dans les paramètres.");
         } else {

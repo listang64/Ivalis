@@ -287,7 +287,8 @@ export async function supprimerPnj(p, id, o = {}) {
     if (o.siSansNom && fiche && String(fiche.Nom_PNJ || "").trim()) return null;
     // (le PNJ d'une autre partie n'est pas à elle)
     if (fiche && fiche.ID_Partie && fiche.ID_Partie !== p) return null;
-    const images = fiche ? [...new Set(Object.values(fiche).filter(v => typeof v === "string" && /^https:\/\/res\.cloudinary\.com\//.test(v)))] : [];
+    // (v566) Une image hébergée : ce que le service des images reconnaît (images_service.js).
+    const images = fiche ? [...new Set(Object.values(fiche).filter(v => typeof v === "string" && /^https?:/.test(v) && !!globalThis.IMAGES && !!globalThis.IMAGES.id(v)))] : [];
     await oublierAme(p, id);
     if (fiche) await deleteDoc(doc(db, "Monde_PNJ", id));
     if (typeof window.oublierPnjDeLaPartieIvalis === "function") window.oublierPnjDeLaPartieIvalis(id);
@@ -297,9 +298,8 @@ export async function supprimerPnj(p, id, o = {}) {
         if (Array.isArray(suiveurs) && suiveurs.some(x => x && x.id === id)) await setDoc(doc(db, PARTIES, p), { Suiveurs: suiveurs.filter(x => !x || x.id !== id) }, { merge: true });
     } catch (e) { console.warn("[Fils invisibles] La compagnie :", e); }
     const effacees = [];
-    if (typeof window.supprimerImageCloudinary === "function") {
-        for (const url of images) { try { await window.supprimerImageCloudinary(url); effacees.push(url); } catch (e) { console.warn("[Fils invisibles] Une image du PNJ :", e); } }
-    }
+    // (v566) Le service des images (images_service.js) : seules les images vraiment effacées comptent.
+    if (globalThis.IMAGES) for (const url of images) { if (await globalThis.IMAGES.supprimer(url)) effacees.push(url); }
     journal(`${(fiche && fiche.Nom_PNJ) || id} est supprimé de la partie (fiche, âme, liens, souvenirs, ${effacees.length} image(s)).`);
     return { images: effacees };
 }

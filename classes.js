@@ -38,38 +38,38 @@ const C = (ordre, nom, imageTarot, imageFond) =>
     ({ id: identifiantClasse(nom), ordre, nom, imageTarot, imageFond });
 
 window.CLASSES_PAR_DEFAUT = [
-    C(1,  "Pisteur",           "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440203/IMG_2165_a6htgd.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438698/Pisteur_fond_lpv2kp.png"),
-    C(2,  "Assassin",          "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440203/IMG_2162_jo6qyh.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438697/assassin_fond_ztints.png"),
-    C(3,  "Chasseur de mages", "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440203/IMG_2161_t3uyul.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438697/Chasseur_de_mage_fond_hnp2gf.png"),
-    C(4,  "Sentinelle",        "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440202/IMG_2160_vbqfus.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438697/sentinelle_fond_k7utrw.png"),
-    C(6,  "Profanateur",       "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440202/IMG_2172_m1dgfp.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438696/Profanateur_fond_c3yyaz.png"),
-    C(7,  "Géomancien",        "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440202/IMG_2168_fmgyk1.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438698/G%C3%A9omancien_fond_b72j1c.png"),
-    C(8,  "Protecteur",           "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440202/IMG_2159_iligqv.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794173198/IMG_2257_ucdhvf.png"),
-    C(9,  "Oracle",            "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440202/IMG_2169_hbb5xu.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438698/Oracle_fond_n7togf.png"),
-    C(10, "Vampire",           "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440202/IMG_2173_yygc0q.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438696/Vampire_fond_wapbww.png"),
-    C(11, "Sorcier",           "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440202/IMG_2171_u2hda6.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438696/Necromancien_fond_duglq6.png"),
-    C(13, "Médicus",           "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790440201/IMG_2166_xcmkfp.jpg",
-                               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1790438697/Medicus_fond_nc0sv3.png"),
+    C(1,  "Pisteur",           globalThis.IMAGES.url("img:IMG_2165_a6htgd.jpg"),
+                               globalThis.IMAGES.url("img:Pisteur_fond_lpv2kp.png")),
+    C(2,  "Assassin",          globalThis.IMAGES.url("img:IMG_2162_jo6qyh.jpg"),
+                               globalThis.IMAGES.url("img:assassin_fond_ztints.png")),
+    C(3,  "Chasseur de mages", globalThis.IMAGES.url("img:IMG_2161_t3uyul.jpg"),
+                               globalThis.IMAGES.url("img:Chasseur_de_mage_fond_hnp2gf.png")),
+    C(4,  "Sentinelle",        globalThis.IMAGES.url("img:IMG_2160_vbqfus.jpg"),
+                               globalThis.IMAGES.url("img:sentinelle_fond_k7utrw.png")),
+    C(6,  "Profanateur",       globalThis.IMAGES.url("img:IMG_2172_m1dgfp.jpg"),
+                               globalThis.IMAGES.url("img:Profanateur_fond_c3yyaz.png")),
+    C(7,  "Géomancien",        globalThis.IMAGES.url("img:IMG_2168_fmgyk1.jpg"),
+                               globalThis.IMAGES.url("img:G%C3%A9omancien_fond_b72j1c.png")),
+    C(8,  "Protecteur",           globalThis.IMAGES.url("img:IMG_2159_iligqv.jpg"),
+                               globalThis.IMAGES.url("img:IMG_2257_ucdhvf.png")),
+    C(9,  "Oracle",            globalThis.IMAGES.url("img:IMG_2169_hbb5xu.jpg"),
+                               globalThis.IMAGES.url("img:Oracle_fond_n7togf.png")),
+    C(10, "Vampire",           globalThis.IMAGES.url("img:IMG_2173_yygc0q.jpg"),
+                               globalThis.IMAGES.url("img:Vampire_fond_wapbww.png")),
+    C(11, "Sorcier",           globalThis.IMAGES.url("img:IMG_2171_u2hda6.jpg"),
+                               globalThis.IMAGES.url("img:Necromancien_fond_duglq6.png")),
+    C(13, "Médicus",           globalThis.IMAGES.url("img:IMG_2166_xcmkfp.jpg"),
+                               globalThis.IMAGES.url("img:Medicus_fond_nc0sv3.png")),
     // (v343) Nico : « vire l'Élémentariste et le Mage du chaos ; ajoute Inquisiteur,
     // Chaman, Berzerker, Maudit et Prêtre de la lumière ». Une seule image chacune :
     // le fond de sa double page (elle sert aussi de carte dans l'ancienne grille).
     // (v397) Nico : « la nouvelle image de fond de la classe Inquisiteur », et celle du Berserker.
-    C(14, "Inquisiteur",          "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794360161/inquisiteur_mtcrjp.png", "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794693920/8743B6D2-58F5-4E31-A322-5A8C7E6BBD80_bv3d28.png"),
-    C(15, "Chaman",               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794360161/chaman_dbjpiw.png", "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794360161/chaman_dbjpiw.png"),
+    C(14, "Inquisiteur",          globalThis.IMAGES.url("img:inquisiteur_mtcrjp.png"), globalThis.IMAGES.url("img:8743B6D2-58F5-4E31-A322-5A8C7E6BBD80_bv3d28.png")),
+    C(15, "Chaman",               globalThis.IMAGES.url("img:chaman_dbjpiw.png"), globalThis.IMAGES.url("img:chaman_dbjpiw.png")),
     // (v360) « Berzerker » devient « Berserker » (Nico) : CLASSES_DOC_RENOMMEES.
-    C(16, "Berserker",            "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794360161/beserker_h9l0fy.png", "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794693921/139F7204-B75C-42AF-B084-20A541983F30_gh6wwh.png"),
-    C(17, "Maudit",               "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794360161/maudit_b6xsnz.png", "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794360161/maudit_b6xsnz.png"),
-    C(18, "Prêtre de la lumière", "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794360161/prete_lumi%C3%A8re_yfuwp3.png", "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794360161/prete_lumi%C3%A8re_yfuwp3.png")
+    C(16, "Berserker",            globalThis.IMAGES.url("img:beserker_h9l0fy.png"), globalThis.IMAGES.url("img:139F7204-B75C-42AF-B084-20A541983F30_gh6wwh.png")),
+    C(17, "Maudit",               globalThis.IMAGES.url("img:maudit_b6xsnz.png"), globalThis.IMAGES.url("img:maudit_b6xsnz.png")),
+    C(18, "Prêtre de la lumière", globalThis.IMAGES.url("img:prete_lumi%C3%A8re_yfuwp3.png"), globalThis.IMAGES.url("img:prete_lumi%C3%A8re_yfuwp3.png"))
 ];
 
 // =========================================================================
@@ -440,11 +440,8 @@ window.rendreDescriptifClasse = function(idClasse) {
 // choisis selon l'appareil (webp/avif), des images bien plus légères. Un lien
 // venu de la base sans ce réglage le reçoit ici ; un lien qui l'a déjà (ou qui
 // porte d'autres transformations) ne bouge pas.
-window.optimiserImageClasse = (url) => {
-    const u = String(url || "");
-    if (!/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(u)) return u;
-    return u.replace(/\/image\/upload\/(?!q_auto|f_auto)(v\d+\/)/, "/image/upload/q_auto,f_auto/$1");
-};
+// (v566) La règle « standard » du service des images (images_service.js).
+window.optimiserImageClasse = (url) => globalThis.IMAGES.url(String(url || ""));
 
 // Document de la base → classe du jeu. Un champ absent retombe sur la liste
 // écrite ici : une classe à moitié remplie en base s'affiche quand même.

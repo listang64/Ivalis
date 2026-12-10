@@ -4,6 +4,13 @@
 // ouverte à l'écran. Restaient derrière : son nom dans l'ordre d'initiative,
 // son pion sur le plateau, ses illusions, ses zones persistantes.
 import fs from 'fs';
+// (v566) Le service des images (images_service.js) : le ménage y lit la clé d'une image et y supprime. Chaque monde
+// du banc reçoit le sien (passé comme globalThis) : prêt si la clé secrète est là, et sa suppression va au
+// supprimerImageCloudinary du monde, qui ne fait plus que noter ce qui part.
+import "../images_service.js";
+import "../images_cloudinary.js";
+const imagesDuBanc = (w, ls) => ({ IMAGES: { ...globalThis.IMAGES, pret: () => !!ls.getItem("ivalis_CLOUDINARY_API_SECRET"),
+                                    supprimer: async (u) => { await w.supprimerImageCloudinary(u); return true; } } });
 
 const src = fs.readFileSync('/home/user/Ivalis/app.js','utf-8');
 const debut = src.indexOf('async function supprimerPersonnageBDD(idPersonnage) {');
@@ -22,10 +29,7 @@ const extraire = (fichier, marqueur, finLigne = '};') => {
   return lignes.slice(d, f + 1).join('\n');
 };
 const SRC_MENAGE = [
-  extraire('ia_master.js', 'const estTransformationCloudinary = (seg) =>',
-           "    !seg.includes('.') && seg.split(',').every(part => /^[a-z]{1,3}_[^,/]+$/.test(part));"),
-  extraire('ia_master.js', 'function idPublicCloudinary(urlImage) {', '}'),
-  'window.idPublicCloudinary = idPublicCloudinary;',
+  // (v566) La clé d'une image et sa suppression viennent du service des images (imagesDuBanc, plus bas).
   extraire('loot.js', 'window.imagesEncoreUtilisees = function(options) {'),
   extraire('loot.js', 'window.oublierImages = async function(urls, raison, options) {')
 ].join('\n\n');
@@ -42,14 +46,14 @@ function creerBase() {
       // les trois dessins de son équipement. Chacun est un fichier distinct sur
       // Cloudinary, et chacun était abandonné là.
       PERSO_1: { Prenom_Personnage:"Pliors", ID_Partie:"GAME_1", ID_Joueur:"P_01",
-                 URL_Cloudinary:"https://res.cloudinary.com/x/upload/v1/portrait.png",
-                 URL_Avatar_Equipe:"https://res.cloudinary.com/x/upload/v1/avatar_habille.png",
-                 URL_Token:"https://res.cloudinary.com/x/upload/v1/pion.png",
-                 Equip_Armure: { uid:"o1", nom:"Cotte", image:"https://res.cloudinary.com/x/upload/v1/cotte.png" },
-                 Equip_Main_Droite: { uid:"o2", nom:"Épée", image:"https://res.cloudinary.com/x/upload/v1/epee.png" },
-                 Equip_Main_Gauche: { uid:"o3", nom:"Écu", image:"https://res.cloudinary.com/x/upload/v1/ecu.png" },
+                 URL_Cloudinary:"https://res.cloudinary.com/x/image/upload/v1/portrait.png",
+                 URL_Avatar_Equipe:"https://res.cloudinary.com/x/image/upload/v1/avatar_habille.png",
+                 URL_Token:"https://res.cloudinary.com/x/image/upload/v1/pion.png",
+                 Equip_Armure: { uid:"o1", nom:"Cotte", image:"https://res.cloudinary.com/x/image/upload/v1/cotte.png" },
+                 Equip_Main_Droite: { uid:"o2", nom:"Épée", image:"https://res.cloudinary.com/x/image/upload/v1/epee.png" },
+                 Equip_Main_Gauche: { uid:"o3", nom:"Écu", image:"https://res.cloudinary.com/x/image/upload/v1/ecu.png" },
                  // (v397) l'arme rangée dans le stockage du livre
-                 Equip_Stock: { uid:"o4", nom:"Dague", image:"https://res.cloudinary.com/x/upload/v1/dague_stock.png" } },
+                 Equip_Stock: { uid:"o4", nom:"Dague", image:"https://res.cloudinary.com/x/image/upload/v1/dague_stock.png" } },
       PERSO_2: { Prenom_Personnage:"Jade", ID_Partie:"GAME_1", ID_Joueur:"P_02" },
       ILLUSION_a: { Est_Illusion:true, ID_Lanceur:"PERSO_1", ID_Partie:"GAME_1", Nom_Personnage:"Pliors" },
       ILLUSION_b: { Est_Illusion:true, ID_Lanceur:"PERSO_2", ID_Partie:"GAME_1", Nom_Personnage:"Jade" }
@@ -67,6 +71,7 @@ function creerBase() {
   return base;
 }
 
+// (v566) Les adresses du banc sont de vraies adresses d'images (…/image/upload/…), celles que le service reconnaît.
 function firestore(base) {
   const SUPPR = { __supprimer: true };
   const chemin = (...seg) => seg.slice(1).join("/");
@@ -120,18 +125,18 @@ async function supprimer({ partieOuverte, avecClesCloudinary = true }) {
     // ses propres images se protégeraient elles-mêmes et rien ne partirait.
     PERSOS_PARTIE: [
       { idPersonnage:"PERSO_1", statut:"Vivant",
-        urlCloudinary:"https://res.cloudinary.com/x/upload/v1/avatar_habille.png",
-        urlPortraitReference:"https://res.cloudinary.com/x/upload/v1/portrait.png",
-        urlAvatarEquipe:"https://res.cloudinary.com/x/upload/v1/avatar_habille.png",
-        urlToken:"https://res.cloudinary.com/x/upload/v1/pion.png",
-        equipArmure: { uid:"o1", image:"https://res.cloudinary.com/x/upload/v1/cotte.png" },
-        equipMainDroite: { uid:"o2", image:"https://res.cloudinary.com/x/upload/v1/epee.png" },
-        equipMainGauche: { uid:"o3", image:"https://res.cloudinary.com/x/upload/v1/ecu.png" } },
+        urlCloudinary:"https://res.cloudinary.com/x/image/upload/v1/avatar_habille.png",
+        urlPortraitReference:"https://res.cloudinary.com/x/image/upload/v1/portrait.png",
+        urlAvatarEquipe:"https://res.cloudinary.com/x/image/upload/v1/avatar_habille.png",
+        urlToken:"https://res.cloudinary.com/x/image/upload/v1/pion.png",
+        equipArmure: { uid:"o1", image:"https://res.cloudinary.com/x/image/upload/v1/cotte.png" },
+        equipMainDroite: { uid:"o2", image:"https://res.cloudinary.com/x/image/upload/v1/epee.png" },
+        equipMainGauche: { uid:"o3", image:"https://res.cloudinary.com/x/image/upload/v1/ecu.png" } },
       // Un camarade porte son propre matériel : rien de tout cela ne doit
       // partir avec le héros effacé.
       { idPersonnage:"PERSO_2", statut:"Vivant",
-        urlCloudinary:"https://res.cloudinary.com/x/upload/v1/portrait_jade.png",
-        equipArmure: { uid:"o9", image:"https://res.cloudinary.com/x/upload/v1/robe_jade.png" } }
+        urlCloudinary:"https://res.cloudinary.com/x/image/upload/v1/portrait_jade.png",
+        equipArmure: { uid:"o9", image:"https://res.cloudinary.com/x/image/upload/v1/robe_jade.png" } }
     ],
     PERSOS_JOUEURS_PARTIE: [], TOKENS_VTT_DATA: {}, SOURCE_COMBATTANTS: {}, CACHE_COMPETENCES_GLOBAL: {},
     RESERVE_CONNUE: {}, PARTIE_DATA: {},
@@ -143,7 +148,7 @@ async function supprimer({ partieOuverte, avecClesCloudinary = true }) {
   // Le vrai ménage, posé sur ce window : idPublicCloudinary, imagesEncoreUtilisees
   // et oublierImages tels qu'ils sont dans le jeu. APRÈS localStorage — il le
   // capture à la construction, et il en lit les clés Cloudinary.
-  new Function('window', 'localStorage', 'console', SRC_MENAGE)(w, global.localStorage, console);
+  new Function('globalThis', 'window', 'localStorage', 'console', SRC_MENAGE)(imagesDuBanc(w, global.localStorage), w, global.localStorage, console);
   const COL = { PERSONNAGES:"Personnages", CARACTERISTIQUES:"Caracteristiques", PARTIES:"Systeme_Parties" };
   const executer = new Function('window','db','COL','doc','getDoc','getDocs','deleteDoc','updateDoc',
                                 'query','collection','where','writeBatch','deleteField',
@@ -216,56 +221,56 @@ console.log("\n4. ON N'EFFACE JAMAIS UNE IMAGE ENCORE UTILISÉE");
       { idPersonnage:"H1",
         // Une arme à DEUX MAINS occupe les deux emplacements avec le même
         // dessin : le relever deux fois ne doit pas l'effacer deux fois.
-        equipMainDroite: { uid:"d", image:"https://res.cloudinary.com/x/upload/v1/hache.png" },
-        equipMainGauche: { uid:"d", image:"https://res.cloudinary.com/x/upload/v1/hache.png" },
+        equipMainDroite: { uid:"d", image:"https://res.cloudinary.com/x/image/upload/v1/hache.png" },
+        equipMainGauche: { uid:"d", image:"https://res.cloudinary.com/x/image/upload/v1/hache.png" },
         // (v397) une arme rangée dans le stockage du livre
-        equipStock: { uid:"s", image:"https://res.cloudinary.com/x/upload/v1/arc_range.png" } }
+        equipStock: { uid:"s", image:"https://res.cloudinary.com/x/image/upload/v1/arc_range.png" } }
     ],
     // Un objet du butin encore ouvert est à l'écran ; un objet resté en réserve
     // attend la rencontre suivante. Ni l'un ni l'autre n'est perdu.
-    PARTIE_DATA: { Butin: { pool: [{ uid:"p", image:"https://res.cloudinary.com/x/upload/v1/pool.png" }],
-                            parPersonnage: { H1: { items: [{ uid:"i", image:"https://res.cloudinary.com/x/upload/v1/lot.png" }] } } } },
-    RESERVE_CONNUE: { facile: { items: [{ uid:"r", image:"https://res.cloudinary.com/x/upload/v1/reserve.png" }] } },
+    PARTIE_DATA: { Butin: { pool: [{ uid:"p", image:"https://res.cloudinary.com/x/image/upload/v1/pool.png" }],
+                            parPersonnage: { H1: { items: [{ uid:"i", image:"https://res.cloudinary.com/x/image/upload/v1/lot.png" }] } } } },
+    RESERVE_CONNUE: { facile: { items: [{ uid:"r", image:"https://res.cloudinary.com/x/image/upload/v1/reserve.png" }] } },
     supprimerImageCloudinary: async (url) => { imagesDetruites.push(url); }
   };
   global.window = w;
   global.localStorage = { getItem: (k) => k === "ivalis_CLOUDINARY_API_SECRET" ? "secret" : null };
-  new Function('window', 'localStorage', 'console', SRC_MENAGE)(w, global.localStorage, console);
+  new Function('globalThis', 'window', 'localStorage', 'console', SRC_MENAGE)(imagesDuBanc(w, global.localStorage), w, global.localStorage, console);
 
   const essayer = async (url) => { imagesDetruites.length = 0;
                                    await w.oublierImages(url, "essai"); return imagesDetruites.length; };
 
   verifier("une arme encore en main est épargnée",
-           await essayer("https://res.cloudinary.com/x/upload/v1/hache.png") === 0);
+           await essayer("https://res.cloudinary.com/x/image/upload/v1/hache.png") === 0);
   verifier("(v397) une arme rangée dans le stockage d'un héros aussi",
-           await essayer("https://res.cloudinary.com/x/upload/v1/arc_range.png") === 0);
+           await essayer("https://res.cloudinary.com/x/image/upload/v1/arc_range.png") === 0);
   verifier("un objet du butin à l'écran aussi",
-           await essayer("https://res.cloudinary.com/x/upload/v1/pool.png") === 0);
+           await essayer("https://res.cloudinary.com/x/image/upload/v1/pool.png") === 0);
   verifier("un objet du lot d'un héros aussi",
-           await essayer("https://res.cloudinary.com/x/upload/v1/lot.png") === 0);
+           await essayer("https://res.cloudinary.com/x/image/upload/v1/lot.png") === 0);
   verifier("un objet gardé en réserve aussi",
-           await essayer("https://res.cloudinary.com/x/upload/v1/reserve.png") === 0);
+           await essayer("https://res.cloudinary.com/x/image/upload/v1/reserve.png") === 0);
   verifier("mais un dessin que plus personne ne porte s'en va",
-           await essayer("https://res.cloudinary.com/x/upload/v1/orphelin.png") === 1);
+           await essayer("https://res.cloudinary.com/x/image/upload/v1/orphelin.png") === 1);
 
   // LA MÊME IMAGE SOUS DEUX URL. Cloudinary sert le même fichier avec ou sans
   // transformations, avec ou sans numéro de version : comparer les URL brutes
   // aurait laissé passer une image encore portée.
   verifier("LA MÊME IMAGE SOUS UNE AUTRE URL EST RECONNUE",
-           await essayer("https://res.cloudinary.com/x/upload/q_auto,f_auto/v1789/hache.png") === 0);
+           await essayer("https://res.cloudinary.com/x/image/upload/q_auto,f_auto/v1789/hache.png") === 0);
 
   // Le butin qu'on referme ne protège plus ses objets : sinon chaque image du
   // lot se protégerait elle-même, et rien ne partirait jamais.
   imagesDetruites.length = 0;
-  await w.oublierImages("https://res.cloudinary.com/x/upload/v1/pool.png",
+  await w.oublierImages("https://res.cloudinary.com/x/image/upload/v1/pool.png",
                         "butin refermé", { avecButin: false });
   verifier("UNE FOIS LE BUTIN REFERMÉ, SES LAISSÉS-POUR-COMPTE PARTENT",
            imagesDetruites.length === 1, `(${imagesDetruites.length})`);
 
   // Deux fois la même URL dans un seul appel : une seule demande part.
   imagesDetruites.length = 0;
-  await w.oublierImages(["https://res.cloudinary.com/x/upload/v1/double.png",
-                         "https://res.cloudinary.com/x/upload/q_auto/v1/double.png"], "doublon");
+  await w.oublierImages(["https://res.cloudinary.com/x/image/upload/v1/double.png",
+                         "https://res.cloudinary.com/x/image/upload/q_auto/v1/double.png"], "doublon");
   verifier("et un doublon ne se demande qu'une fois", imagesDetruites.length === 1,
            `(${imagesDetruites.length})`);
 }

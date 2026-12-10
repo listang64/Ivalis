@@ -178,10 +178,11 @@ await section(async () => {
       const r = { image: cs.backgroundImage, taille: cs.backgroundSize, transform: cs.transform, inset: [cs.top, cs.left, cs.right, cs.bottom].join(" ") }; d.remove(); return r; };
     return { g: essai("gauche"), d: essai("droite") };
   });
-  verifier("page gauche : page_gauche (q_auto,f_auto), sans retournement", /q_auto,f_auto\/v1796507850\/page_gauche_hl12vn\.png/.test(r.g.image) && r.g.transform === "none", JSON.stringify(r.g));
-  verifier("page droite : page_droite (q_auto,f_auto)", /q_auto,f_auto\/v1796507850\/page_droite_kbgrbp\.png/.test(r.d.image), JSON.stringify(r.d));
+  verifier("page gauche : page_gauche (q_auto,f_auto), sans retournement", /q_auto,f_auto\/(v\d+\/)?page_gauche_hl12vn\.png/.test(r.g.image) && r.g.transform === "none", JSON.stringify(r.g));
+  verifier("page droite : page_droite (q_auto,f_auto)", /q_auto,f_auto\/(v\d+\/)?page_droite_kbgrbp\.png/.test(r.d.image), JSON.stringify(r.d));
   verifier("mêmes dimensions : étirée sur toute la page (100 % 100 %, inset 0)", r.g.taille === "100% 100%" && r.d.taille === "100% 100%" && r.g.inset === "0px 0px 0px 0px", r.g.taille + " / " + r.g.inset);
-  verifier("préchargées avec les images du livre (grimoire.js)", /pageGauche: "https:\/\/res\.cloudinary\.com\/[^"]+page_gauche_hl12vn\.png"/.test(lire("grimoire.js")) && /pageDroite: "https:\/\/res\.cloudinary\.com\/[^"]+page_droite_kbgrbp\.png"/.test(lire("grimoire.js")));
+  // (v566) Les images passent par le service des images (images_service.js) : des identifiants, sans numéro de version.
+  verifier("préchargées avec les images du livre (grimoire.js)", /pageGauche: globalThis\.IMAGES\.url\("img:page_gauche_hl12vn\.png"\)/.test(lire("grimoire.js")) && /pageDroite: globalThis\.IMAGES\.url\("img:page_droite_kbgrbp\.png"\)/.test(lire("grimoire.js")));
 });
 
 titre("5. LIVRAISON");

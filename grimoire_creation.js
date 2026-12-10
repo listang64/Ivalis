@@ -51,15 +51,16 @@ const COULEURS_RACES = {
 };
 // LES FONDS DES PEUPLES (v339). Nico : « on applique les fonds d'images des pages des
 // races, comme pour les pages des classes, avec le même dégradé sur les pages de gauche ».
-const CLOUD = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/";
+// (v566) Des identifiants du service des images (images_service.js), plus d'adresse écrite ici.
+const CLOUD = (chemin) => globalThis.IMAGES.url("img:" + chemin);
 const FONDS_RACES = {
-    "Humain":  CLOUD + "v1794172729/IMG_2249_jpyc1w.png",
-    "Ankylar": CLOUD + "v1794172729/IMG_2250_wackd6.png",
-    "Ethéré":  CLOUD + "v1794172729/IMG_2251_k796su.png",
-    "Gob":     CLOUD + "v1794172728/IMG_2252_l9cpn9.png",
-    "Ondari":  CLOUD + "v1794172728/IMG_2253_ldiw3i.png",
-    "Ophior":  CLOUD + "v1794172728/IMG_2254_exllln.png",
-    "Vargen":  CLOUD + "v1794172728/IMG_2255_b6q4ex.png"
+    "Humain":  CLOUD("IMG_2249_jpyc1w.png"),
+    "Ankylar": CLOUD("IMG_2250_wackd6.png"),
+    "Ethéré":  CLOUD("IMG_2251_k796su.png"),
+    "Gob":     CLOUD("IMG_2252_l9cpn9.png"),
+    "Ondari":  CLOUD("IMG_2253_ldiw3i.png"),
+    "Ophior":  CLOUD("IMG_2254_exllln.png"),
+    "Vargen":  CLOUD("IMG_2255_b6q4ex.png")
 };
 const fondRace = (r) => (r && (r.imageFond || FONDS_RACES[r.nom] || FONDS_RACES[sansAccent(r.nom).replace(/^\w/, c => c.toUpperCase())])) || "";
 // Le fond sur la double page : à gauche voilé en dégradé sous le texte, à droite entier

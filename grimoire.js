@@ -28,17 +28,17 @@
 (function () {
     const IMAGES = {
         // v314 : la nouvelle couverture de Nico (l'ancienne : images/grimoire/couverture.webp).
-        couverture: "https://res.cloudinary.com/dlkjq4kvg/image/upload/w_1300,c_limit,q_auto,f_auto/v1793823356/IMG_2214_etfv11.png",
+        couverture: globalThis.IMAGES.url("img:IMG_2214_etfv11.png", 1300),
         livre: "images/grimoire/livre_ouvert.webp?v=1",
         page: "images/grimoire/page.webp?v=1",
         // (v543) Les textures des pages, une par côté (grimoire.css, .page-papier) : préchargées avec le reste.
-        pageGauche: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1796507850/page_gauche_hl12vn.png",
-        pageDroite: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1796507850/page_droite_kbgrbp.png",
+        pageGauche: globalThis.IMAGES.url("img:page_gauche_hl12vn.png"),
+        pageDroite: globalThis.IMAGES.url("img:page_droite_kbgrbp.png"),
         // v305 : la table de bois, l'encrier et la plume (l'image de Nico).
-        table: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793777473/BG_tjiigl.png",
+        table: globalThis.IMAGES.url("img:BG_tjiigl.png"),
         // v312 : le fond du sommaire (l'image de Nico), à 20 %, étiré sur la double page.
         // (v397) Nico : « la nouvelle image à mettre en fond de page du sommaire, un peu plus opaque ».
-        sommaire: "https://res.cloudinary.com/dlkjq4kvg/image/upload/w_1100,c_limit,q_auto,f_auto/v1794693462/27006076-F2BA-4D58-A6B1-4CE047FD11C0_bxp3xw.png"
+        sommaire: globalThis.IMAGES.url("img:27006076-F2BA-4D58-A6B1-4CE047FD11C0_bxp3xw.png", 1100)
     };
     const LIVRE = { w: 2000, h: 1117 };
     const ZONE = { x: 251, y: 62, w: 1514, h: 984 };       // les deux pages
@@ -132,12 +132,13 @@
     // elles doivent remplir tout l'espace si possible, et centrées ».
     const PAGE_CARTE = 5;
     const IMAGES_CARTE = {
-        gauche: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793744008/IMG_2203_gvfqfv.png",
-        droite: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793744008/IMG_2207_sz48ll.png"
+        gauche: globalThis.IMAGES.url("img:IMG_2203_gvfqfv.png"),
+        droite: globalThis.IMAGES.url("img:IMG_2207_sz48ll.png")
     };
     // (v335) Sur les pages, une image légère (1600 de large) ; la loupe prend les originaux.
     // (v491) Un lien qui porte déjà q_auto,f_auto (mais pas de largeur) reçoit quand même la sienne.
-    const reduite = (url, l) => /\/upload\/[^/]*\bw_\d/.test(url) ? url : url.replace(/\/upload\/(q_auto,f_auto\/)?/, `/upload/w_${l},c_limit,q_auto,f_auto/`);
+    // (v566) Le service des images (images_service.js) : une largeur déjà posée reste.
+    const reduite = (url, l) => globalThis.IMAGES.url(url, l);
     const IMAGES_CARTE_PAGES = { gauche: reduite(IMAGES_CARTE.gauche, 1600), droite: reduite(IMAGES_CARTE.droite, 1600) };
     let pagesCarte = [];
     const pages = {};

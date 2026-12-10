@@ -18,10 +18,10 @@
        favicon.ico qui n'existe pas et salit la console d'un 404 à chaque ouverture. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1512'/%3E%3Cpath d='M16 5l9 4v7c0 6-4 9.5-9 11-5-1.5-9-5-9-11V9z' fill='none' stroke='%23c2a878' stroke-width='2'/%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=Cinzel:wght@400;700&family=IM+Fell+English:ital@0;1&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=168">
+  <link rel="stylesheet" href="style.css?v=169">
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
-  <link rel="stylesheet" href="grimoire.css?v=43">
+  <link rel="stylesheet" href="grimoire.css?v=44">
   <link rel="stylesheet" href="grimoire_recit.css?v=36">
   <link rel="stylesheet" href="grimoire_carte.css?v=5">
   <link rel="stylesheet" href="grimoire_regions.css?v=14">
@@ -418,7 +418,7 @@
        rien qui puisse mal se poser sur un écran qu'on n'a pas testé. -->
   <div id="ecran-sceau">
     <img id="sceau-ivalis" alt=""
-         src="https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1789891031/890A1717-F7D1-422B-93A8-887D13FC1926_mem1fw.jpg">
+         data-image="img:890A1717-F7D1-422B-93A8-887D13FC1926_mem1fw.jpg">
   </div>
 
   <!-- =========================================================
@@ -627,7 +627,7 @@
         </div>
 
         <!-- Bouton pour quitter le mode Combat (Désormais DANS la fenêtre) -->
-        <img src="https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786565146/menu_omlu8e.png"
+        <img data-image="img:menu_omlu8e.png"
              id="btn-fermer-combat"
              class="icone-menu"
              style="display: none; position: fixed; top: calc(3vh + var(--marge-haute)); right: 1.5vw; width: 3vw; z-index: 9000;"
@@ -871,7 +871,7 @@
                      n'a donc pas besoin de connaître le rapport de l'image pour
                      que la mise en page tombe juste. -->
                 <img id="voile-tour-fond"
-                     src="https://res.cloudinary.com/dlkjq4kvg/image/upload/w_1000,c_limit,q_auto,f_auto/v1789309133/IMG_2122_kt97do.png"
+                     data-image="img:IMG_2122_kt97do.png" data-image-regle="1000"
                      alt="">
 
                 <!-- TOUT CE QUI SUIT EST POSÉ EN POURCENTAGES DE L'IMAGE, ET PAS
@@ -1051,7 +1051,7 @@
             </div>
 
             <!-- L'image de fond (Éteinte par défaut et avec un ID pour la cibler) -->
-            <img id="img-hud-fintour" src="https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1786565146/FinTourEteind_exjtxp.png" style="width: 100%; display: block; pointer-events: none;">
+            <img id="img-hud-fintour" data-image="img:FinTourEteind_exjtxp.png" style="width: 100%; display: block; pointer-events: none;">
 
             <!-- LES DEUX ANCRES CHIFFRÉES, aux deux extrémités de l'anneau, chacune
                  dans la couleur de sa jauge. Leur boîte est la MÊME que celle de
@@ -1217,13 +1217,13 @@
         </div>
       </div>
       <div class="conteneur-volume-nav">
-        <img src="https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1781548169/volume_c53qqq.png" class="icone-nav" alt="Volume" onclick="jouerSonClic(); toggleBulleVolume(event)">
+        <img data-image="img:volume_c53qqq.png" class="icone-nav" alt="Volume" onclick="jouerSonClic(); toggleBulleVolume(event)">
         <div id="bulle-volume">
           <!-- v312 : les réglages du son sont passés dans les Paramètres (Nico). -->
         </div>
       </div>
-      <img src="https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1781472665/home_gsoldf.png" class="icone-nav" alt="Retour Menu" onclick="jouerSonClic(); demanderRetourMenu()">
-      <img src="https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1781472665/exit_rkpaeh.png" class="icone-nav" alt="Quitter" onclick="jouerSonClic(); demanderQuitterJeu()">
+      <img data-image="img:home_gsoldf.png" class="icone-nav" alt="Retour Menu" onclick="jouerSonClic(); demanderRetourMenu()">
+      <img data-image="img:exit_rkpaeh.png" class="icone-nav" alt="Quitter" onclick="jouerSonClic(); demanderQuitterJeu()">
     </div>
 
   <!-- LE SON DU PARCHEMIN AU SURVOL (remplacer le src par ton lien Cloudinary) -->
@@ -1335,7 +1335,7 @@
       </div>
       <div class="champ-cle-api">
         <label for="cle-cloud-name">CLOUDINARY_CLOUD_NAME</label>
-        <input type="password" id="cle-cloud-name" class="input-texte-parchemin" placeholder="ex : dlkjq4kvg" autocomplete="off">
+        <input type="password" id="cle-cloud-name" class="input-texte-parchemin" placeholder="le nom du compte Cloudinary" autocomplete="off">
       </div>
       <div class="champ-cle-api">
         <label for="cle-cloud-key">CLOUDINARY_API_KEY</label>
@@ -1706,7 +1706,7 @@
        ========================================================= -->
   <div id="ecran-chargement-ia">
     <div id="titre-chargement-ia">Création de personnage en cours ...</div>
-    <img id="image-chargement-ia" src="https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1781698939/ecran_chergement_personnage_nwimhq.png" alt="Incantation du portrait...">
+    <img id="image-chargement-ia" data-image="img:ecran_chergement_personnage_nwimhq.png" alt="Incantation du portrait...">
     <!-- 🔻 NOUVEAU : barre de progression + phrases humoristiques, pour faire
          patienter pendant la création de personnage (seul usage qui les affiche :
          les autres écrans de chargement partageant ce même conteneur les laissent
@@ -2171,8 +2171,22 @@
 <!-- NOUVEAU : On charge le cerveau IA ici -->
 <!-- La trace du combat, chargée avant tout le reste : elle doit être là quand
      les autres modules commencent à parler. copierTrace() dans la console. -->
+<!-- (v566) LE SERVICE DES IMAGES, avant tout le reste : toutes les images du jeu passent par lui (identifiants
+     « img:… » indépendants du fournisseur, règles de compression et de recadrage, dépôts et suppressions).
+     L'adaptateur Cloudinary s'y branche ; demain, R2 + Sharp prendront sa place sans toucher au reste. -->
+<script src="images_service.js?v=1"></script>
+<script src="images_cloudinary.js?v=1"></script>
+<script>
+  // Les images de la page (data-image) et les fonds des feuilles de style (--image-…, style.css et grimoire.css).
+  IMAGES.remplirPage();
+  IMAGES.variablesCss({
+    "--image-ecran-accueil": "img:F0DC91D3-E6F6-4F3C-86C3-11AF2385AB88_jowvo4.png",
+    "--image-page-gauche": "img:page_gauche_hl12vn.png",
+    "--image-page-droite": "img:page_droite_kbgrbp.png"
+  });
+</script>
 <script src="style_gravure.js?v=1"></script>
-<script src="trace_combat.js?v=434"></script>
+<script src="trace_combat.js?v=435"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2182,8 +2196,8 @@
 <!-- LE GRIMOIRE (v297) : StPageFlip 2.0.7 (MIT, dans vendor/), puis le livre -->
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
-<script src="grimoire.js?v=60"></script>
-<script src="grimoire_parametres.js?v=13"></script>
+<script src="grimoire.js?v=61"></script>
+<script src="grimoire_parametres.js?v=14"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=4"></script>
 <!-- LA CARTE DES IMPORTS : LE MÊME NUMÉRO DE VERSION POUR TOUT LE MONDE.
@@ -2199,15 +2213,17 @@
 <script type="importmap">
 { "imports": {
     "./combat_etat.js": "./combat_etat.js?v=66",
-    "./moteur_pur.js": "./moteur_pur.js?v=95",
+    "./moteur_pur.js": "./moteur_pur.js?v=96",
     "./mouvement_pur.js": "./mouvement_pur.js?v=30",
     "./ia_pure.js": "./ia_pure.js?v=16",
     "./cerveau_combat.js": "./cerveau_combat.js?v=83",
     "./spectateur_combat.js": "./spectateur_combat.js?v=9",
     "./depot_firestore.js": "./depot_firestore.js?v=11",
     "./pont_combat.js": "./pont_combat.js?v=62",
-    "./totems_pur.js": "./totems_pur.js?v=1",
-    "./playlist.js": "./playlist.js?v=2"
+    "./totems_pur.js": "./totems_pur.js?v=2",
+    "./playlist.js": "./playlist.js?v=3",
+    "./images_service.js": "./images_service.js?v=1",
+    "./images_cloudinary.js": "./images_cloudinary.js?v=1"
 } }
 </script>
 <!-- LA MISE À JOUR AUTOMATIQUE. Juste après la trace, parce qu'elle a besoin du
@@ -2222,7 +2238,7 @@
 <script type="module" src="combat_etat.js?v=66"></script>
 <!-- LE MOTEUR PUR : la chaîne de dégâts et le mouvement, extraits des 5 000
      lignes du moteur actuel et testables sans réseau ni navigateur. -->
-<script type="module" src="moteur_pur.js?v=95"></script>
+<script type="module" src="moteur_pur.js?v=96"></script>
 <script type="module" src="mouvement_pur.js?v=30"></script>
 <script type="module" src="ia_pure.js?v=16"></script>
 <!-- LE CERVEAU : un seul poste écrit, les autres lisent et animent. -->
@@ -2239,33 +2255,33 @@
 <!-- LE CHEF D'ORCHESTRE : le seul fichier qui voie toutes les pièces. -->
 <script type="module" src="regime_cerveau.js?v=58"></script>
 <!-- LES FILS INVISIBLES (v411) : les âmes des PNJ et des héros, leurs liens (social_pur.js calcule). -->
-<script type="module" src="social.js?v=23"></script>
+<script type="module" src="social.js?v=24"></script>
 <!-- LA COMPAGNIE (v418) : les PNJ qui suivent le groupe (groupe_pur.js calcule). -->
 <script type="module" src="groupe.js?v=10"></script>
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
 <script type="module" src="rencontres_recit.js?v=1"></script>
-<script type="module" src="ia_master.js?v=66"></script>
-<script type="module" src="illustrations_recit.js?v=20"></script>
-<script type="module" src="app.js?v=209"></script>
+<script type="module" src="ia_master.js?v=67"></script>
+<script type="module" src="illustrations_recit.js?v=21"></script>
+<script type="module" src="app.js?v=210"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
-<script type="module" src="comptes.js?v=6"></script>
+<script type="module" src="comptes.js?v=7"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
-<script type="module" src="grimoire_recit.js?v=49"></script>
+<script type="module" src="grimoire_recit.js?v=50"></script>
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
 <script type="module" src="vocal.js?v=9"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
 <script type="module" src="grimoire_carte.js?v=7"></script>
 <script src="grimoire_regions.js?v=21"></script>
-<script src="loupe_cartes.js?v=11"></script>
+<script src="loupe_cartes.js?v=12"></script>
 <script type="module" src="grimoire_fiches.js?v=37"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->
 <script type="module" src="grimoire_membres.js?v=5"></script>
-<script type="module" src="grimoire_lieux.js?v=1"></script>
+<script type="module" src="grimoire_lieux.js?v=2"></script>
 <script type="module" src="son_postit.js?v=3"></script>
 <!-- (v517) Les fiches des monstres en combat ; le style gravure des images (avatars du camp, lieux). -->
 <script type="module" src="fiches_monstres.js?v=1"></script>
-<script type="module" src="grimoire_creation.js?v=17"></script>
+<script type="module" src="grimoire_creation.js?v=18"></script>
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
 <script type="module" src="grimoire_combats.js?v=4"></script>
 <!-- LES FILS INVISIBLES DANS LE LIVRE (v414) : la fiche et le radar des âmes de la partie. -->
@@ -2277,7 +2293,7 @@
 <!-- LE GROUPE (v418) : la double page de la compagnie ; les Aventuriers en sont les sous-pages. -->
 <script type="module" src="grimoire_groupe.js?v=21"></script>
 <!-- LES MISSIONS (v442) : (v477) le créateur d'une mission et la mission en cours ; sa double page. -->
-<script type="module" src="missions_guilde.js?v=15"></script>
+<script type="module" src="missions_guilde.js?v=16"></script>
 <script type="module" src="grimoire_mission.js?v=7"></script>
 <!-- LA DISCUSSION PRIVÉE (v422) : parler en tête-à-tête avec un suiveur, depuis la page du Groupe. -->
 <script type="module" src="discussion_privee.js?v=9"></script>
@@ -2286,46 +2302,46 @@
 <!-- Les cartes régionales (v272) : la traversée des nuages, la carte de chaque région et son titre (plus de nuages dessus, v286). -->
 <!-- Les nuages réalistes (v279) : la carte graphique les calcule (la traversée entre les cartes). -->
 <script src="nuages_realistes.js?v=3"></script>
-<script type="module" src="cartes_regionales.js?v=28"></script>
+<script type="module" src="cartes_regionales.js?v=29"></script>
 <!-- Le lore du monde, par région (v273), puis les villages des cartes régionales et MIA_VILLAGE. -->
 <script src="lore_ivalis.js?v=6"></script>
-<script type="module" src="villages_regionaux.js?v=21"></script>
+<script type="module" src="villages_regionaux.js?v=22"></script>
 <!-- Les descriptifs RP des régions (v274) : le mode DEV et sa fenêtre pleine page. -->
 <script type="module" src="descriptifs_regions.js?v=3"></script>
 <!-- Le déplacement des PJ (v275) : les terrains praticables des cartes régionales,
      puis le groupe, son bouton voyage, les tracés, les votes, la marche et les nuits. -->
 <script type="module" src="terrains_regionaux.js?v=4"></script>
-<script type="module" src="voyage_groupe.js?v=34"></script>
+<script type="module" src="voyage_groupe.js?v=35"></script>
 <script type="module" src="decouvertes.js?v=2"></script>
 <script type="module" src="voyage_rp.js?v=1"></script>
 <!-- Où sont les héros (v276) : MIA_TERRAIN lit la carte autour du groupe, et le MJ reçoit le décor et la région. -->
 <script type="module" src="environnement_mj.js?v=7"></script>
 <!-- LE CAMP DU CLAN NOMADE (v478) : ses règles (camp_pur.js), sa place, Thémès, le bouton DEV. -->
-<script type="module" src="camp.js?v=39"></script>
+<script type="module" src="camp.js?v=40"></script>
 <!-- LA PAGE DU CAMP (v480) : les images en scène des membres (camp_avatars.js), l'image en 9 couches et ses encarts (camp_scene.js). -->
-<script type="module" src="camp_avatars.js?v=34"></script>
-<script type="module" src="camp_scene.js?v=40"></script>
+<script type="module" src="camp_avatars.js?v=35"></script>
+<script type="module" src="camp_scene.js?v=41"></script>
 <!-- (v512) Gestion du camp et Expédition sur deux feuilles de parchemin, devant le camp. -->
 <script type="module" src="camp_feuilles.js?v=4"></script>
 <!-- LA GESTION DU CAMP (v481) : la double page du livre (la caisse, les provisions, le bilan, les tâches, l'intendant). -->
 <script type="module" src="grimoire_gestion.js?v=21"></script>
 <!-- LES EXPÉDITIONS (v483) : monter l'expédition, ses places et ses suiveurs, son départ et son retour, le mode arène. -->
-<script type="module" src="expedition.js?v=34"></script>
+<script type="module" src="expedition.js?v=35"></script>
 <!-- LE RETOUR AU CAMP (v484) : les événements, les affinités, le rapport de l'intendant. -->
-<script type="module" src="retour_camp.js?v=27"></script>
+<script type="module" src="retour_camp.js?v=28"></script>
 <!-- LE CONSEIL AUTOUR DU FEU (v485) : son récit à part, ses post-its, ses votes, l'extraordinaire. -->
-<script type="module" src="conseil.js?v=27"></script>
+<script type="module" src="conseil.js?v=28"></script>
 <!-- LA TÂCHE EN COURS (v486) : la tâche acceptée dans le RP ou votée au conseil, ses récompenses pour la caisse du groupe. -->
-<script type="module" src="tache_en_cours.js?v=25"></script>
+<script type="module" src="tache_en_cours.js?v=26"></script>
 <!-- LE DÉPLACEMENT DU CAMP (v487) : le bouton après le vote, la route du clan, l'arrivée et la nouvelle jauge. -->
-<script type="module" src="deplacement_camp.js?v=24"></script>
+<script type="module" src="deplacement_camp.js?v=25"></script>
 <!-- LE RECRUTEMENT (v488) : les recrues vers le camp, les mercenaires, les personnages à 300 drachmes, le bouton DEV. -->
-<script type="module" src="recrutement.js?v=28"></script>
+<script type="module" src="recrutement.js?v=29"></script>
 <!-- Les points d'intérêt (v277) : leur catalogue (script simple), puis MIA_POI qui les fait naître. -->
 <script src="poi_catalogue.js?v=1"></script>
-<script type="module" src="poi_creation.js?v=8"></script>
+<script type="module" src="poi_creation.js?v=9"></script>
 <script src="jet_d20.js?v=3"></script>
-<script src="fabrique_sons.js?v=23"></script>
+<script src="fabrique_sons.js?v=24"></script>
 <!-- Les animations de combat (le catalogue, script simple), puis leur studio. -->
 <script src="animations_combat.js?v=12"></script>
 <script src="animations_catalogue.js?v=27"></script>
@@ -2338,18 +2354,18 @@
 <script src="talents.js?v=10"></script>
 <!-- Les blessures : la table et ses règles (script simple), puis l'écran. -->
 <script src="blessures.js?v=5"></script>
-<script type="module" src="creation_personnage.js?v=31"></script>
-<script type="module" src="classes.js?v=52"></script>
-<script type="module" src="competences.js?v=92"></script>
+<script type="module" src="creation_personnage.js?v=32"></script>
+<script type="module" src="classes.js?v=53"></script>
+<script type="module" src="competences.js?v=93"></script>
 <script type="module" src="talents_ui.js?v=2"></script>
 <script type="module" src="blessures_ui.js?v=9"></script>
 <!-- Les zones procédurales : le givre (v243), le brasier (v244), le poison et la foudre (v245), au Studio puis en jeu (v246) ; les gravats (v247) et les chausse-trappes (v248), au Studio puis en jeu (v249) ; la lumière du soin (v250), au Studio. -->
 <script src="zones_procedurales.js?v=7"></script>
-<script type="module" src="studio_animation.js?v=13"></script>
+<script type="module" src="studio_animation.js?v=14"></script>
 <!-- (v541) Le Grimoire des techniques : Paramètres et Forge -->
 <script type="module" src="grimoire_techniques.js?v=4"></script>
 <!-- L'illustration des compétences (prompt IA + image IA, en file) -->
-<script type="module" src="illustration_competence.js?v=10"></script>
+<script type="module" src="illustration_competence.js?v=11"></script>
 <!-- Le plateau porte désormais son ?v= comme les autres : sans lui, un iPad
      gardait l'ancien dessin en cache après une livraison (l'œil d'or en dépend). -->
 <script src="Plateau.js?v=4"></script>
@@ -2358,11 +2374,11 @@
 <script src="murs_terre.js?v=10"></script>
 <!-- (v368) Les totems du Chaman : la fenêtre des effets, la pose, le pion. -->
 <script type="module" src="totems.js?v=2"></script>
-<script type="module" src="combat.js?v=197"></script>
+<script type="module" src="combat.js?v=198"></script>
 <!-- 🔻 NOUVEAU : Le moteur de déplacement tactique 🔻 -->
 <script type="module" src="mouvement.js?v=41"></script>
 <!-- 🔻 NOUVEAU : Le Cœur du Réacteur des Combats 🔻 -->
-<script type="module" src="moteur_effets.js?v=122"></script>
+<script type="module" src="moteur_effets.js?v=123"></script>
 <!-- LES APPARITIONS (v268) : le tableau de Nico, son tirage, sa fenêtre de
      réglage. Avant monstres.js, qui le lit dès son chargement. -->
 <script src="apparitions.js?v=4"></script>
@@ -2372,10 +2388,10 @@
 <!-- 🔻 NOUVEAU : Inventaire, équipement et butin de fin de combat 🔻 -->
 <script type="module" src="objets.js?v=29"></script>
 <script src="variations_tenues.js?v=3"></script>
-<script type="module" src="objets_ia.js?v=19"></script>
-<script type="module" src="loot.js?v=39"></script>
+<script type="module" src="objets_ia.js?v=20"></script>
+<script type="module" src="loot.js?v=40"></script>
 <!-- LES COMBATS DU RÉCIT (v278) : la détection, la préparation, le retour au récit. -->
-<script type="module" src="combat_rp.js?v=33"></script>
+<script type="module" src="combat_rp.js?v=34"></script>
 
 <!-- ============================================================= -->
 <!--  GÉNÉRATION D'UNE RENCONTRE (bouton 💀 des options de combat)  -->

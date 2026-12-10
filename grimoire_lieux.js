@@ -26,7 +26,7 @@ const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === 
 const lieuxDuMonde = () => window.VILLAGES_REGIONAUX || {};
 const partie = () => window.PARTIE_DATA || {};
 const nomRegion = (n) => { const c = (window.CARTES_REGIONALES || {})[n]; return (c && c.nom) || (Number(n) > 0 ? `Région ${n}` : "Région inconnue"); };
-const reduire = (url, l) => (url && typeof window.reduireImageCloudinaryIvalis === "function" ? window.reduireImageCloudinaryIvalis(url, l) : url);
+const reduire = (url, l) => (url && globalThis.IMAGES ? globalThis.IMAGES.url(url, l) : url);   // (v566) le service des images
 const court = (t, n) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
 const FLEURON = `<svg class="fleuron" viewBox="0 0 200 24" aria-hidden="true"><path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/><circle cx="100" cy="12" r="2.2"/></svg>`;
 const TEINTE = { couleurs: ["#9a6a2a", "#b98a45", "#7a4f1c"], opacite: 0.3, nom: "lieux-connus" };

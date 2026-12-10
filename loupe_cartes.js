@@ -38,7 +38,7 @@
 //  Script simple (pas un module), chargé après grimoire_regions.js.
 // =========================================================================
 (function () {
-    const IMAGE_LOUPE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794006881/IMG_2235_e1zblf.png";
+    const IMAGE_LOUPE = globalThis.IMAGES.url("img:IMG_2235_e1zblf.png");
     // L'image (2416 × 1135) : le verre, centré en (567,8 ; 563,5), de rayon 433 (mesuré).
     const LOUPE = { l: 2416, h: 1135, cx: 567.8 / 2416, cy: 563.5 / 1135, r: 433 / 2416 };
     const LARGEUR_IMAGE = 600;                            // la taille de l'image à l'échelle 1
@@ -232,7 +232,8 @@
         // (v335) Les images des pages d'abord (déjà chargées : la glisse n'attend rien),
         // puis une version plus fine (3200 de large) pour le zoom, chargée à la demande.
         const g = G(), pagesImg = (g && (g.IMAGES_CARTE_PAGES || g.IMAGES_CARTE)) || {}, brutes = (g && g.IMAGES_CARTE) || {};
-        const fine = (u) => (u && /\/upload\//.test(u) && !/\/upload\/[a-z]_/.test(u)) ? u.replace("/upload/", "/upload/w_3200,c_limit,q_auto,f_auto/") : u;
+        // (v566) La règle « loupe » du service des images (images_service.js) : l'original, compressé.
+        const fine = (u) => u ? globalThis.IMAGES.url(u, "loupe") : u;
         el.planche.querySelectorAll("img").forEach((img, i) => {
             const cote = i === 0 ? "gauche" : "droite", fin = fine(brutes[cote]);
             if (!pagesImg[cote] || img.dataset.fine === fin) return;

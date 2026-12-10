@@ -339,7 +339,7 @@ await section(async () => {
   await G(() => window.GRIMOIRE_LIENS.ouvrir({ id: "PNJ_DOROS" })); await p.waitForTimeout(600);
   verifier("(v464) en mode DEV, sur la fiche de Doros : « Supprimer ce PNJ »", await G(() => /Supprimer ce PNJ/.test((document.querySelector("#grimoire-liens-g .supprimer-pnj-liens") || {}).textContent || "")));
   await cap("v464-supprimer");
-  await G(() => { window.__effacees = []; window.supprimerImageCloudinary = async (u) => { window.__effacees.push(u); }; window.__confirme = ""; window.confirm = (t) => { window.__confirme = t; return true; }; });
+  await G(() => { window.__effacees = []; window.IMAGES.supprimer = async (u) => { window.__effacees.push(u); return true; }; /* (v566) le service des images */ window.__confirme = ""; window.confirm = (t) => { window.__confirme = t; return true; }; });
   await toucher("#grimoire-liens-g .supprimer-pnj-liens");
   await attendreQue(() => G(() => !window.__docs["Monde_PNJ/PNJ_DOROS"]), 5000); await p.waitForTimeout(400);
   const r = await G(() => { const d = window.__docs, k = Object.keys(d);

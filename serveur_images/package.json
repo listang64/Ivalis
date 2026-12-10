@@ -1,0 +1,16 @@
+{
+  "name": "ivalis-serveur-images",
+  "private": true,
+  "type": "module",
+  "description": "Le serveur d'images d'Ivalis : signe les dépôts et suppressions d'images (le secret reste ici).",
+  "main": "serveur.js",
+  "scripts": {
+    "start": "node serveur.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  }
+}

@@ -119,8 +119,8 @@
 }
 /* (v543) Nico : « change les textures des pages du livre (en gardant les mêmes dimensions, change juste
    l'image) » : une image par côté, chacune son dos du bon côté (plus de retournement à gauche). */
-.page-papier.gauche::before { background-image: url('https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1796507850/page_gauche_hl12vn.png'); }
-.page-papier.droite::before { background-image: url('https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1796507850/page_droite_kbgrbp.png'); }
+.page-papier.gauche::before { background-image: var(--image-page-gauche); }   /* (v566) le service des images (index.html) */
+.page-papier.droite::before { background-image: var(--image-page-droite); }   /* (v566) le service des images (index.html) */
 /* (v544) Nico : « les anciennes images de fond de page, remets-les uniquement pour la double page map global » :
    la carte du monde (pageCarte, grimoire.js) garde l'ancienne texture, retournée à gauche comme avant. */
 .page-papier.page-carte.gauche::before, .page-papier.page-carte.droite::before { background-image: url('images/grimoire/page.webp?v=1'); }

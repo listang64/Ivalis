@@ -25,7 +25,9 @@ import { db } from "./firebase-config.js?v=2";
 import {
     doc, collection, getDoc, getDocs, query, where, writeBatch, updateDoc, addDoc, deleteField
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=33";
+import * as CP from "./camp_pur.js?v=34";
+import "./images_service.js";
+import "./images_cloudinary.js";
 
 const PARTIES = "Systeme_Parties";
 // Les sous-collections de la partie : effacées entières (le récit et ce qui en découle)…
@@ -41,7 +43,8 @@ const SITUATION_NATURE = "Dans la nature";
 const PAR_LOT = 400;
 
 // --- LES IMAGES -------------------------------------------------------------
-const estImage = (v) => typeof v === "string" && /^https:\/\/res\.cloudinary\.com\//.test(v);
+// (v566) Le service des images (images_service.js) dit ce qui est une image hébergée et sa clé de stockage.
+const estImage = (v) => typeof v === "string" && !!globalThis.IMAGES.id(v) && /^https?:/.test(v);
 // Toutes les images d'une fiche, à toute profondeur (un portrait, les images du camp, les illustrations d'un chapitre).
 export function imagesDe(v, sortie = new Set()) {
     if (estImage(v)) sortie.add(v);
@@ -49,14 +52,8 @@ export function imagesDe(v, sortie = new Set()) {
     else if (v && typeof v === "object") Object.values(v).forEach(x => imagesDe(x, sortie));
     return sortie;
 }
-// La même image, quelle que soit sa transformation (q_auto,f_auto…) ou sa version : son identifiant public.
-export function cleImage(url) {
-    const parts = String(url || "").split("/upload/");
-    if (parts.length < 2) return "";
-    const s = parts[1].split("?")[0].split("/").filter(Boolean);
-    while (s.length > 1 && (s[0].includes(",") || /^[a-z]{1,3}_[^/]*$/.test(s[0]) || /^v\d+$/.test(s[0]))) s.shift();
-    return s.join("/").replace(/\.[a-z0-9]+$/i, "");
-}
+// La même image, quelle que soit sa transformation (q_auto,f_auto…) ou sa version : sa clé de stockage.
+export const cleImage = (url) => globalThis.IMAGES.cle(url);
 
 // --- LE PLAN (pur) ------------------------------------------------------------
 // `entree` : { p, partie, parties, lieux, batiments, pnj, personnages, heros, sous, rpMessages, messages, chapitres,
@@ -244,9 +241,10 @@ export async function remettreAZero(p, { journal = () => {}, telechargerSauvegar
     });
     // 5. Les images.
     let effacees = 0;
-    if (typeof window.supprimerImageCloudinary === "function") {
+    // (v566) Le service des images (images_service.js) : seules les images vraiment effacées comptent.
+    if (globalThis.IMAGES) {
         for (const url of plan.images) {
-            try { await window.supprimerImageCloudinary(url); effacees++; } catch (e) { console.warn("[Remise à zéro] Une image :", e); }
+            if (await globalThis.IMAGES.supprimer(url)) effacees++;
             if (effacees % 20 === 0 && effacees) journal(`Images : ${effacees} / ${plan.images.length}.`);
         }
     }

@@ -47,7 +47,7 @@ export const DIFFICULTES = {
     normale: { nom: "normale", consigne: "des missions à la portée du groupe (escorter et protéger un PNJ, enquêter sur une disparition, retrouver un objet, chasser des bêtes, porter un message dangereux, démêler une petite intrigue…). Des combats mesurés, des adversaires à sa taille." },
     difficile: { nom: "difficile", consigne: "des missions dures, tant par leurs tâches que par leurs adversaires (un monstre redoutable, une bande organisée, une conspiration puissante, une expédition au cœur d'un lieu maudit). Des combats très dangereux, des choix lourds." }
 };
-export const IMAGE_SCEAU_DIFFICILE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1795128379/IMG_2294_ghiayl.png";
+export const IMAGE_SCEAU_DIFFICILE = globalThis.IMAGES.url("img:IMG_2294_ghiayl.png");
 // La difficulté d'une mission ; une mission d'avant v452 (un rang) : C normale, B et A difficiles.
 export const difficulteDe = (m) => (m && (m.Difficulte === "difficile" || m.Difficulte === "normale") ? m.Difficulte : (m && m.Rang && m.Rang !== "C" ? "difficile" : "normale"));
 // Les écritures à la main du mot du commanditaire (index.html : Google Fonts).

@@ -50,11 +50,11 @@ window.ID_PERSONNAGE_DECK = null;
 window.CARTES_MAX_PERSO = 0;
 window.CARTE_EN_APERCU = null;
 
-const IMAGE_CADRE_NORMAL = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1782669075/bandeau_carte_normal_qlziou.png";
-const IMAGE_CADRE_SELECTIONNE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1783286721/ban_cible_pdpnad.png";
+const IMAGE_CADRE_NORMAL = globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png");
+const IMAGE_CADRE_SELECTIONNE = globalThis.IMAGES.url("img:ban_cible_pdpnad.png");
 // La bannière grisée du combat (combat.js) : une technique que l'arme en main
 // empêche de lancer.
-const IMAGE_CADRE_EPUISE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1783286721/ban_epuis%C3%A9_otc70l.png";
+const IMAGE_CADRE_EPUISE = globalThis.IMAGES.url("img:ban_epuis%C3%A9_otc70l.png");
 
 // UNE TECHNIQUE QUE L'ARME EMPÊCHE NE RESTE PAS MÉMORISÉE. Retire du deck
 // équipé de ce héros toutes celles que ses armes en main bloquent, l'écrit en
@@ -407,9 +407,7 @@ window.supprimerCompetencePerso = async function(idCarte, titre) {
         //        et si elle était encore en file ou en train de se dessiner,
         //        la commande est annulée.
         if (typeof window.annulerIllustration === "function") window.annulerIllustration(idPersonnage, idCarte);
-        if (urlImage && typeof window.supprimerImageCloudinary === "function") {
-            window.supprimerImageCloudinary(urlImage);
-        }
+        if (urlImage && globalThis.IMAGES) globalThis.IMAGES.supprimer(urlImage);   // (v566) le service des images
 
         // 2. Le deck équipé, s'il la portait.
         if (Array.isArray(window.CARTES_SELECTIONNEES) && window.CARTES_SELECTIONNEES.includes(idCarte)) {
@@ -1003,7 +1001,7 @@ window.afficherApercuCarteHD = function(idCarte, isLocked = false) {
         ${typeof window.htmlIllustrationCarte === "function" ? window.htmlIllustrationCarte(data) : ""}
 
         <!-- COUCHE 2 : L'IMAGE DE LA CARTE (CONSERVÉE PROPREMENT) -->
-        <img src="https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1785866318/competance_carte_vy8omh.png" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none;">
+        <img src="${globalThis.IMAGES.url("img:competance_carte_vy8omh.png")}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none;">
         
         <!-- COUCHE 3 : LES DONNÉES -->
         <div class="titre-auto-reduit" data-taille-max="16" style="position: absolute; top: 18px; left: 50px; right: 80px; text-align: center; font-family: 'Cinzel', serif; font-size: 16px; font-weight: bold; color: #e0d0b0; text-transform: uppercase; text-shadow: 2px 2px 4px black; z-index: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;">

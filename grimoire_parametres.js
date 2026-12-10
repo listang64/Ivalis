@@ -67,8 +67,7 @@
               // (v540) Nico : « fais-moi cet export directement dans mon jeu, dans paramètres,
               // que je n'aie rien à installer » (export_firestore.js).
               ["export", "Exporter la base (anonymisée)", () => montrer("export")],
-              // (v564) Nico : « Lance la refonte des collections du monde, lance le chantier » (monde_service.js).
-              ["migration", "Simuler la migration du monde", () => montrer("migration")],
+              // (v566) Nico : « vire simuler migration » : l'entrée de la v564 est partie (la remise à zéro la remplace).
               // (v565) Nico : « un bouton qui reset les lieux et PNJ dans la partie en cours ; on garde Thémès et les PNJ de
               // mon camp, le reste peut être reboot » (remise_monde.js). En DEV seulement, dans une partie.
               ["remise", "Remettre le monde à zéro", () => montrer("remise"), { dev: true }]
@@ -275,50 +274,9 @@
         exportation.enCours = false;
         if (vue === "export" && actif()) montrer("export");
     }
-    // (v564) LA SIMULATION DE LA MIGRATION DU MONDE (monde_service.js, chargé seulement ici). Lecture seule : un rapport
-    // (lieux, bâtiments, PNJ classés ; références à revoir), téléchargeable en JSON. Rien n'est écrit ni effacé.
-    const migration = { enCours: false, lignes: [], rapport: null, erreur: "", module: null };
-    function htmlMigration() {
-        const m = migration, r = m.rapport;
-        const ligne = (nom, t) => `<li>${nom} : ${t.rattache} rattaché(s), ${t.instance_probable} instance(s) probable(s), ${t.modele_probable} modèle(s) probable(s), ${t.ambigu} ambigu(s)</li>`;
-        const bilan = r ? `<div class="sous-titre-rencontres">Rapport de simulation</div>
-               <ul class="journal-export" id="grimoire-migration-bilan">${ligne("Lieux", r.totaux.lieux)}${ligne("Bâtiments", r.totaux.batiments)}${ligne("PNJ", r.totaux.pnj)}<li>${r.totaux.parties} partie(s) ; ${r.problemes.length} référence(s) à revoir</li></ul>
-               ${bouton("grimoire-migration-telecharger", "Télécharger le rapport", "param-migration-telecharger")}` : "";
-        return [
-            `<div class="contenu-page page-parametres-g">
-               <div class="sur-titre-parametres">L'atelier</div>
-               <div class="titre-page-fiche titre-parametres">Migration du monde</div>
-               ${FLEURON}
-               <p class="texte-parametres">La refonte des collections du monde : le monde commun (les modèles) d'un côté, ce que chaque partie a fait naître (ses instances) de l'autre. Cette simulation lit les lieux, les bâtiments et les PNJ, devine à qui ils appartiennent et liste les références à revoir.</p>
-               <p class="texte-parametres discret">Lecture seule : rien n'est écrit, déplacé ni effacé. Le rapport reste sur cet appareil ; il ne contient ni mot de passe, ni compte, ni nom de joueur.</p>
-               <button type="button" class="lien-fiche revenir-parametres" data-action="param-menu">← Retour aux paramètres</button>
-             </div>`,
-            `<div class="contenu-page page-parametres-d defile-fiche">
-               ${m.enCours ? `<p class="texte-parametres discret">Lecture en cours…</p>` : bouton("grimoire-migration-lancer", "Simuler (lecture seule)", "param-migration-lancer")}
-               ${m.erreur ? `<p class="texte-parametres alerte-export">${echapper(m.erreur)}</p>` : ""}
-               ${bilan}
-               <ul class="journal-export" id="grimoire-migration-journal">${m.lignes.map(l => `<li>${echapper(l)}</li>`).join("")}</ul>
-             </div>`
-        ];
-    }
-    async function lancerMigration() {
-        if (migration.enCours) return;
-        Object.assign(migration, { enCours: true, lignes: [], rapport: null, erreur: "" });
-        montrer("migration");
-        const noter = (t) => { migration.lignes.push(String(t)); const ul = document.getElementById("grimoire-migration-journal"); if (ul) { const li = document.createElement("li"); li.textContent = String(t); ul.appendChild(li); } };
-        try {
-            migration.module = migration.module || await import("./monde_service.js?v=1");
-            migration.rapport = await migration.module.simulerMigration({ journal: noter });
-        } catch (e) {
-            console.error("Paramètres : la simulation de migration", e);
-            migration.erreur = "La simulation a échoué : " + ((e && e.message) || e);
-        }
-        migration.enCours = false;
-        if (vue === "migration" && actif()) montrer("migration");
-    }
     // (v565) REMETTRE LE MONDE À ZÉRO : l'aperçu (lecture seule), puis l'effacement confirmé, après la sauvegarde.
     const remise = { enCours: false, lignes: [], plan: null, erreur: "", fini: false, module: null };
-    const chargerRemise = async () => (remise.module = remise.module || await import("./remise_monde.js?v=1"));
+    const chargerRemise = async () => (remise.module = remise.module || await import("./remise_monde.js?v=2"));
     function htmlRemise() {
         const r = remise, pl = r.plan, t = pl && pl.totaux, p = window.ID_PARTIE_COURANTE || "";
         const liste = (noms, max = 12) => noms.length ? echapper(noms.slice(0, max).join(", ") + (noms.length > max ? ` … (+${noms.length - max})` : "")) : "aucun";
@@ -385,7 +343,6 @@
         if (vue === "verrou") return htmlVerrou();
         if (vue === "remise") return htmlRemise();
         if (vue === "export") return htmlExport();
-        if (vue === "migration") return htmlMigration();
         if (vue === "menu") return htmlMenu();
         if (vue === "rencontres") return htmlRencontres();
         return SOUS_PAGES[vue] ? htmlSousPage(vue) : htmlMenu();
@@ -529,11 +486,9 @@
         }
         if (a === "param-export-lancer") { son(); lancerExport(); return; }
         if (a === "param-export-telecharger") { son(); if (exportation.resultat) exportation.resultat.telecharger(); return; }
-        if (a === "param-migration-lancer") { son(); lancerMigration(); return; }
         if (a === "param-remise-apercu") { son(); apercuRemise(); return; }
         if (a === "param-remise-effacer") { son(); lancerRemise(); return; }
         if (a === "param-remise-recharger") { son(); location.reload(); return; }
-        if (a === "param-migration-telecharger") { son(); if (migration.rapport && migration.module) migration.module.telechargerRapport(migration.rapport); return; }
         if (a === "param-ouvrir") {
             son();
             const entree = CATEGORIES.flatMap(c => c.entrees).find(e => e[0] === cible.dataset.cle);

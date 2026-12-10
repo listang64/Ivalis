@@ -103,7 +103,7 @@ titre("1. LES IMAGES DU CAMP : COMPRESSÉES, ET CHARGÉES EN FOND");
 await section(async () => {
   const cs = lire("camp_scene.js"), cj = lire("camp.js");
   const couches = (cs.match(/export const COUCHES = \[([\s\S]*?)\];/) || [])[1] || "";
-  verifier("les six couches du camp et les boutons : q_auto,f_auto", (couches.match(/upload\/q_auto,f_auto\//g) || []).length === 6 && /const imageBouton = [^\n]*q_auto,f_auto/.test(cs));
+  verifier("les six couches du camp et les boutons : q_auto,f_auto", (couches.match(/IMAGES\.url\("img:[^"]+"\)/g) || []).length === 6 && /const imageBouton = [^\n]*IMAGES\.url\([^\n]*, 600\)/.test(cs)); // (v566) le service des images : la règle standard est q_auto,f_auto
   verifier("le noir attend les images jusqu'à 8 s (au lieu de 3)", /ATTENTE_IMAGES_MAX = 8000/.test(cs));
   verifier("camp.js lance le chargement en fond quand la partie a un camp", /prechargerEnFond\(\)/.test(cj) && /export async function prechargerEnFond/.test(cs));
 });

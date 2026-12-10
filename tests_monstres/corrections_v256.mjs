@@ -235,6 +235,8 @@ console.log("\n3c. LE PORTRAIT BLESSÉ : UNE IMAGE, LA MARQUE, RIEN D'AUTRE");
     };
     window.peutIllustrerLesObjets = () => true;
     window.clesApiObjets = () => ({ openai: "k", cloudName: "c", cloudKey: "k", cloudSecret: "s" });
+    // (v566) Le dépôt signe avec les clés du navigateur (images_cloudinary.js), en attendant le serveur d'images.
+    localStorage.setItem("ivalis_CLOUDINARY_CLOUD_NAME", "c"); localStorage.setItem("ivalis_CLOUDINARY_API_KEY", "k"); localStorage.setItem("ivalis_CLOUDINARY_API_SECRET", "s");
     window.imageVersBlobPng = async () => new Blob(["x"], { type: "image/png" });
     window.signatureCloudinaryIvalis = async () => "sig";
     window.detourerFondMagenta = async () => new Blob(["y"], { type: "image/png" });

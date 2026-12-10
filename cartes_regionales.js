@@ -60,19 +60,19 @@ const SEUIL_GLISSE = 5;
 
 // La liste de Nico : le numéro de la boîte cliquable, le nom, l'image.
 window.CARTES_REGIONALES_DEFAUT = {
-    1:  { nom: "La forêt des murmures",      image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793949573/IMG_2229_oi0hov.png" },
-    2:  { nom: "La vallée de souffre",       image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793949573/IMG_2230_p6phe7.png" },
-    3:  { nom: "Le mont Pletia",             image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2239_mkf3uo.png" },
+    1:  { nom: "La forêt des murmures",      image: globalThis.IMAGES.url("img:IMG_2229_oi0hov.png") },
+    2:  { nom: "La vallée de souffre",       image: globalThis.IMAGES.url("img:IMG_2230_p6phe7.png") },
+    3:  { nom: "Le mont Pletia",             image: globalThis.IMAGES.url("img:IMG_2239_mkf3uo.png") },
     4:  { nom: "Volcanisse",                 image: null },
-    5:  { nom: "Le désert d'Etheria",        image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793949572/IMG_2231_qn6rj9.png" },
-    6:  { nom: "L'enclave d'argenté",        image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057661/IMG_2238_gj4sns.png" },
-    7:  { nom: "L'île aux marchés",          image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2240_o0wrvi.png" },
-    8:  { nom: "Les doigts d'Atrium",        image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2242_uyv7l8.png" },
+    5:  { nom: "Le désert d'Etheria",        image: globalThis.IMAGES.url("img:IMG_2231_qn6rj9.png") },
+    6:  { nom: "L'enclave d'argenté",        image: globalThis.IMAGES.url("img:IMG_2238_gj4sns.png") },
+    7:  { nom: "L'île aux marchés",          image: globalThis.IMAGES.url("img:IMG_2240_o0wrvi.png") },
+    8:  { nom: "Les doigts d'Atrium",        image: globalThis.IMAGES.url("img:IMG_2242_uyv7l8.png") },
     9:  { nom: "Arcaï",                      image: null },
-    10: { nom: "La pointe des sentinelles",  image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2248_s7zmzs.png" },
-    11: { nom: "La province d'Aurelya",      image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057661/IMG_2244_gntmbs.png" },
-    12: { nom: "La crique du Pendu",         image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2241_jnjr6u.png" },
-    13: { nom: "Les îlots maudits",          image: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2243_oaglx4.png" }
+    10: { nom: "La pointe des sentinelles",  image: globalThis.IMAGES.url("img:IMG_2248_s7zmzs.png") },
+    11: { nom: "La province d'Aurelya",      image: globalThis.IMAGES.url("img:IMG_2244_gntmbs.png") },
+    12: { nom: "La crique du Pendu",         image: globalThis.IMAGES.url("img:IMG_2241_jnjr6u.png") },
+    13: { nom: "Les îlots maudits",          image: globalThis.IMAGES.url("img:IMG_2243_oaglx4.png") }
 };
 
 // LES NOUVELLES CARTES (v331). Nico : « on va changer les maps régionales ; je te
@@ -83,22 +83,25 @@ window.CARTES_REGIONALES_DEFAUT = {
 // attendant, on n'en tient pas compte. Les villages et les lieux, Nico les
 // supprime en DEV (villages_regionaux.js), et refait les frontières.
 window.NOUVELLES_CARTES_REGIONALES = {
-    1: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793949573/IMG_2229_oi0hov.png",   // la forêt des murmures
-    2: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793949573/IMG_2230_p6phe7.png",   // la vallée de souffre
-    5: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1793949572/IMG_2231_qn6rj9.png",   // le désert d'Etheria
+    1: globalThis.IMAGES.url("img:IMG_2229_oi0hov.png"),   // la forêt des murmures
+    2: globalThis.IMAGES.url("img:IMG_2230_p6phe7.png"),   // la vallée de souffre
+    5: globalThis.IMAGES.url("img:IMG_2231_qn6rj9.png"),   // le désert d'Etheria
     // (v338) Le reste des cartes, en pleine page de droite elles aussi.
-    3:  "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2239_mkf3uo.png",   // le mont Pletia
-    6:  "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057661/IMG_2238_gj4sns.png",   // l'enclave d'argenté
-    7:  "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2240_o0wrvi.png",   // l'île aux marchés
-    8:  "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2242_uyv7l8.png",   // les doigts d'Atrium
-    10: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2248_s7zmzs.png",   // la pointe des sentinelles
-    11: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057661/IMG_2244_gntmbs.png",   // la province d'Aurelya
-    12: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2241_jnjr6u.png",   // la crique du Pendu
-    13: "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1794057662/IMG_2243_oaglx4.png"    // les îlots maudits
+    3:  globalThis.IMAGES.url("img:IMG_2239_mkf3uo.png"),   // le mont Pletia
+    6:  globalThis.IMAGES.url("img:IMG_2238_gj4sns.png"),   // l'enclave d'argenté
+    7:  globalThis.IMAGES.url("img:IMG_2240_o0wrvi.png"),   // l'île aux marchés
+    8:  globalThis.IMAGES.url("img:IMG_2242_uyv7l8.png"),   // les doigts d'Atrium
+    10: globalThis.IMAGES.url("img:IMG_2248_s7zmzs.png"),   // la pointe des sentinelles
+    11: globalThis.IMAGES.url("img:IMG_2244_gntmbs.png"),   // la province d'Aurelya
+    12: globalThis.IMAGES.url("img:IMG_2241_jnjr6u.png"),   // la crique du Pendu
+    13: globalThis.IMAGES.url("img:IMG_2243_oaglx4.png")    // les îlots maudits
 };
 // La fiche parle-t-elle encore de l'ancienne image ?
 // (Une fiche qui ne nomme aucune image n'a rien de l'ancienne à oublier.)
-const ficheDeLAncienneImage = (n, fiche) => !!window.NOUVELLES_CARTES_REGIONALES[n] && !!(fiche || {}).Image && fiche.Image !== window.NOUVELLES_CARTES_REGIONALES[n];
+// (v566) Comparées par leur clé de stockage (images_service.js) : la fiche garde l'adresse d'avant, avec son numéro de
+// version et sa compression ; c'est pourtant la même image.
+const ficheDeLAncienneImage = (n, fiche) => !!window.NOUVELLES_CARTES_REGIONALES[n] && !!(fiche || {}).Image
+    && globalThis.IMAGES.cle(fiche.Image) !== globalThis.IMAGES.cle(window.NOUVELLES_CARTES_REGIONALES[n]);
 
 // Ce que la base a dit de chaque carte (sa fiche brute).
 let fichesBase = {};
@@ -116,12 +119,11 @@ const clic = () => { if (typeof window.jouerSonClic === "function") window.jouer
 // près de 90 Mo une fois décodée, et le livre en porte plusieurs. Les positions sont
 // toutes en fractions de l'image : rien ne bouge.
 // (v491) Un lien qui porte déjà q_auto,f_auto (v475) mais pas de largeur reçoit quand même la sienne (avant, il passait tel quel).
-const reduireCloudinary = (url, l) => (!url || !/res\.cloudinary\.com\/.+\/upload\//.test(url) || /\/upload\/[^/]*\bw_\d/.test(url))
-    ? url : url.replace(/\/upload\/(q_auto,f_auto\/)?/, `/upload/w_${l},c_limit,q_auto,f_auto/`);
+// (v566) Le service des images (images_service.js) : une largeur déjà posée reste.
+const reduireCloudinary = (url, l) => url ? globalThis.IMAGES.url(url, l) : url;
 window.urlImageCarteRegionale = (url) => reduireCloudinary(url, 3072);
 // (v335) L'image posée sur la page du livre : une demi-page, 1400 de large suffit. (v491) 900 : nette sur un écran de PC.
 window.urlPageCarteRegionale = (url) => reduireCloudinary(url, 900);
-window.reduireImageCloudinaryIvalis = reduireCloudinary;
 
 // --- LES FICHES ------------------------------------------------------------
 function composerCartes() {
