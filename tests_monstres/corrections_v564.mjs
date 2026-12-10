@@ -28,7 +28,7 @@ await section(async () => {
   verifier("carte régionale : plus d'édition du titre ; le voyage n'appelle plus l'édition des terrains", !/basculerEditionTitreRegion|actualiserDevCarteRegionale/.test(cr) && !/editionTerrainsRegion|basculerEditionTerrains/.test(vg));
   verifier("la carte du monde : plus d'outils régionaux glissés dans le popup DEV", !/placerOutilsRegion/.test(gc + lire("grimoire_regions.js")));
   verifier("…ni leurs styles (pastilles, cercle de sélection, terrains, titre en édition)", !/pastille-village|village-cercle|terrain-forme|carte-region-titre\.edition/.test(lire("style.css")) && ix.includes("style.css?v=168"));
-  verifier("les modules touchés ont monté de version", ['cartes_regionales.js?v=28', 'villages_regionaux.js?v=21', 'terrains_regionaux.js?v=4', 'grimoire_carte.js?v=7', 'grimoire_regions.js?v=21', 'descriptifs_regions.js?v=3', 'decouvertes.js?v=2', 'poi_creation.js?v=8', 'ia_master.js?v=66', 'app.js?v=209', 'grimoire_parametres.js?v=12'].every(x => ix.includes(x)));
+  verifier("les modules touchés ont monté de version", ['cartes_regionales.js?v=28', 'villages_regionaux.js?v=21', 'terrains_regionaux.js?v=4', 'grimoire_carte.js?v=7', 'grimoire_regions.js?v=21', 'descriptifs_regions.js?v=3', 'decouvertes.js?v=2', 'poi_creation.js?v=8', 'ia_master.js?v=66', 'app.js?v=209'].every(x => ix.includes(x)) && (+(ix.match(/grimoire_parametres\.js\?v=(\d+)/) || [])[1] >= 12)); // (v565) grimoire_parametres a remonté depuis
   const ia = lire("ia_master.js");
   verifier("le narrateur ne voit que les bâtiments du monde commun et ceux de sa partie", /b\.ID_Partie === idPartieCourante/.test(ia) && /b\.ID_Partie === idPartie\) batimentsExistants\.push/.test(ia));
   const gp = lire("grimoire_parametres.js");

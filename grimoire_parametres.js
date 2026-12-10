@@ -68,7 +68,10 @@
               // que je n'aie rien à installer » (export_firestore.js).
               ["export", "Exporter la base (anonymisée)", () => montrer("export")],
               // (v564) Nico : « Lance la refonte des collections du monde, lance le chantier » (monde_service.js).
-              ["migration", "Simuler la migration du monde", () => montrer("migration")]
+              ["migration", "Simuler la migration du monde", () => montrer("migration")],
+              // (v565) Nico : « un bouton qui reset les lieux et PNJ dans la partie en cours ; on garde Thémès et les PNJ de
+              // mon camp, le reste peut être reboot » (remise_monde.js). En DEV seulement, dans une partie.
+              ["remise", "Remettre le monde à zéro", () => montrer("remise"), { dev: true }]
           ] }
     ];
     // LES PAGES DÉDIÉES : chaque fenêtre de sous-menu (index.html), son titre, sa
@@ -128,7 +131,7 @@
         return `<button type="button" class="bouton-grimoire" id="${id}" data-action="${action}">${cadreMain}<span>${texte}</span></button>`;
     }
     function encart(cat) {
-        const entrees = cat.entrees.map(([id, texte]) =>
+        const entrees = cat.entrees.filter(e => !(e[3] && e[3].dev) || modeDev()).map(([id, texte]) =>
             `<button type="button" class="entree-parametre" id="grimoire-param-${id}" data-action="param-ouvrir" data-cle="${id}">${cadre("param-" + id, 1.1)}<span>${texte}</span></button>`).join("");
         const dev = cat.id === "atelier"
             ? `<button type="button" class="case-parametre${modeDev() ? " coche" : ""}" id="grimoire-param-dev" data-action="param-dev" aria-pressed="${modeDev()}">
@@ -313,8 +316,74 @@
         migration.enCours = false;
         if (vue === "migration" && actif()) montrer("migration");
     }
+    // (v565) REMETTRE LE MONDE À ZÉRO : l'aperçu (lecture seule), puis l'effacement confirmé, après la sauvegarde.
+    const remise = { enCours: false, lignes: [], plan: null, erreur: "", fini: false, module: null };
+    const chargerRemise = async () => (remise.module = remise.module || await import("./remise_monde.js?v=1"));
+    function htmlRemise() {
+        const r = remise, pl = r.plan, t = pl && pl.totaux, p = window.ID_PARTIE_COURANTE || "";
+        const liste = (noms, max = 12) => noms.length ? echapper(noms.slice(0, max).join(", ") + (noms.length > max ? ` … (+${noms.length - max})` : "")) : "aucun";
+        const bilan = pl ? `<div class="sous-titre-rencontres">${r.fini ? "Ce qui a été effacé" : "Ce qui partira"}</div>
+               <ul class="journal-export" id="grimoire-remise-bilan">
+                 <li>${t.lieux} lieu(x) : ${liste(pl.noms.lieux)}</li>
+                 <li>${t.batiments} bâtiment(s)</li>
+                 <li>${t.pnj} PNJ : ${liste(pl.noms.pnj)}</li>
+                 <li>Le récit : ${t.chapitres} chapitre(s), ${t.messages} message(s)</li>
+                 <li>Le registre des lieux connus (${t.registre}), ${t.ames} âme(s), ${t.liens} lien(s), ${t.souvenirs} souvenir(s)</li>
+                 <li>${t.images} image(s) sur Cloudinary</li>
+               </ul>
+               <div class="sous-titre-rencontres">Ce qui reste</div>
+               <ul class="journal-export" id="grimoire-remise-gardes">
+                 <li>Vos héros et le camp (ressources, tâches, réputation par région)</li>
+                 <li>${pl.gardes.pnj.length} PNJ du camp : ${liste(pl.gardes.pnj.map(x => x.nom))}${pl.gardes.autresCamps ? ` (et ${pl.gardes.autresCamps} des camps d'autres parties)` : ""}</li>
+                 <li>Les boîtes des régions et leurs descriptions</li>
+               </ul>` : "";
+        const actions = r.enCours ? `<p class="texte-parametres discret">${r.plan ? "Effacement en cours… ne ferme pas la page." : "Lecture en cours…"}</p>`
+            : r.fini ? `<p class="texte-parametres">C'est fait. Recharge la page (et demande aux autres joueurs de recharger la leur).</p>${bouton("grimoire-remise-recharger", "Recharger la page", "param-remise-recharger")}`
+            : !p ? `<p class="texte-parametres alerte-export">Charge d'abord la partie à remettre à zéro.</p>`
+            : (bouton("grimoire-remise-apercu", pl ? "Revoir l'aperçu" : "Voir ce qui partira (lecture seule)", "param-remise-apercu")
+               + (pl ? bouton("grimoire-remise-effacer", "Tout effacer", "param-remise-effacer") : ""));
+        return [
+            `<div class="contenu-page page-parametres-g">
+               <div class="sur-titre-parametres">L'atelier</div>
+               <div class="titre-page-fiche titre-parametres">Remettre le monde à zéro</div>
+               ${FLEURON}
+               <p class="texte-parametres">Pour la partie en cours : tous les lieux, les bâtiments et les PNJ du monde partent, avec le récit, le registre des lieux connus et leurs images. Restent vos héros, le camp, Thémès et les PNJ membres du camp. Le groupe se retrouve au camp et le livre repart de « Vous êtes au camp. ».</p>
+               <p class="texte-parametres discret">Avant d'effacer quoi que ce soit, une sauvegarde de tout ce qui part est téléchargée sur cet appareil. L'effacement ne se défait pas autrement.</p>
+               <button type="button" class="lien-fiche revenir-parametres" data-action="param-menu">← Retour aux paramètres</button>
+             </div>`,
+            `<div class="contenu-page page-parametres-d defile-fiche">
+               ${actions}
+               ${r.erreur ? `<p class="texte-parametres alerte-export">${echapper(r.erreur)}</p>` : ""}
+               ${bilan}
+               <ul class="journal-export" id="grimoire-remise-journal">${r.lignes.map(l => `<li>${echapper(l)}</li>`).join("")}</ul>
+             </div>`
+        ];
+    }
+    const noterRemise = (t) => { remise.lignes.push(String(t)); const ul = document.getElementById("grimoire-remise-journal"); if (ul) { const li = document.createElement("li"); li.textContent = String(t); ul.appendChild(li); } };
+    async function apercuRemise() {
+        if (remise.enCours) return;
+        Object.assign(remise, { enCours: true, lignes: [], plan: null, erreur: "", fini: false });
+        montrer("remise");
+        try { remise.plan = await (await chargerRemise()).apercu(window.ID_PARTIE_COURANTE, noterRemise); }
+        catch (e) { console.error("Paramètres : l'aperçu de la remise à zéro", e); remise.erreur = "L'aperçu a échoué : " + ((e && e.message) || e); }
+        remise.enCours = false;
+        if (vue === "remise" && actif()) montrer("remise");
+    }
+    async function lancerRemise() {
+        if (remise.enCours || !remise.plan) return;
+        const t = remise.plan.totaux;
+        const mot = window.prompt(`Effacer ${t.lieux} lieu(x), ${t.batiments} bâtiment(s), ${t.pnj} PNJ, le récit et ${t.images} image(s) ? Une sauvegarde sera téléchargée d'abord.\n\nPour confirmer, écris EFFACER :`);
+        if (String(mot || "").trim().toUpperCase() !== "EFFACER") { noterRemise("Rien n'a été effacé (pas de confirmation)."); return; }
+        Object.assign(remise, { enCours: true, lignes: [], erreur: "" });
+        montrer("remise");
+        try { remise.plan = await (await chargerRemise()).remettreAZero(window.ID_PARTIE_COURANTE, { journal: noterRemise }); remise.fini = true; }
+        catch (e) { console.error("Paramètres : la remise à zéro", e); remise.erreur = "La remise à zéro s'est arrêtée : " + ((e && e.message) || e); }
+        remise.enCours = false;
+        if (vue === "remise" && actif()) montrer("remise");
+    }
     function html() {
         if (vue === "verrou") return htmlVerrou();
+        if (vue === "remise") return htmlRemise();
         if (vue === "export") return htmlExport();
         if (vue === "migration") return htmlMigration();
         if (vue === "menu") return htmlMenu();
@@ -461,6 +530,9 @@
         if (a === "param-export-lancer") { son(); lancerExport(); return; }
         if (a === "param-export-telecharger") { son(); if (exportation.resultat) exportation.resultat.telecharger(); return; }
         if (a === "param-migration-lancer") { son(); lancerMigration(); return; }
+        if (a === "param-remise-apercu") { son(); apercuRemise(); return; }
+        if (a === "param-remise-effacer") { son(); lancerRemise(); return; }
+        if (a === "param-remise-recharger") { son(); location.reload(); return; }
         if (a === "param-migration-telecharger") { son(); if (migration.rapport && migration.module) migration.module.telechargerRapport(migration.rapport); return; }
         if (a === "param-ouvrir") {
             son();
