@@ -12,6 +12,10 @@
 // remplacés par de faux serveurs qui ENREGISTRENT ce qu'on leur envoie : on
 // vérifie la découpe, la consigne (le lore, le centre, le masque, « low »), le
 // calque composé (bords transparents, couleurs accordées), la fiche en base.
+//
+// (v564) Nico : « vire tout ce qui était en rapport avec les map régionales » : les pastilles, MIA_VILLAGE, le
+// choix, le redessin et la suppression en DEV sont partis ; le banc vérifie leur absence et ce qui reste (le lore,
+// l'affichage des lieux, le masque et l'accord des couleurs du calque).
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -146,87 +150,29 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("2. LES PASTILLES : AU HASARD, DÉPLAÇABLES, RÉGLABLES (v286 : plus de nuages à éviter)");
+titre("2-3. (v564) PLUS DE PASTILLES NI DE CRÉATION DE VILLAGES EN DEV");
 // =========================================================================
+// (v564) Nico : « vire tout ce qui était en rapport avec les map régionales ». Les pastilles rouges, « Générer les
+// villages », MIA_VILLAGE et « Patientez » sont partis avec l'outil DEV des cartes régionales. Restent l'affichage
+// des lieux (VILLAGES_REGIONAUX), le masque et l'accord des couleurs du calque (fabriquerCalqueLieu, pour les POI).
 await section(async () => {
-  await p.waitForTimeout(500);
-  const r0 = await p.evaluate(() => ({ bloc: getComputedStyle(document.getElementById("regions-dev-villages")).display }));
-  verifier("la partie « Villages » de la popup DEV paraît sur une carte régionale", r0.bloc === "block");
-  const r = await p.evaluate(() => {
-    const posees = window.genererPastillesVillages(5);
-    const c = window.cadrageCarteRegion();
-    const chevauche = posees.some((a, i) => posees.some((b, j) => i < j && Math.abs(a.x - b.x) * c.largeur < a.taille * c.hauteur && Math.abs(a.y - b.y) * c.hauteur < a.taille * c.hauteur));
-    const dedans = posees.every(p => p.x * c.largeur - p.taille * c.hauteur / 2 >= 0 && p.x * c.largeur + p.taille * c.hauteur / 2 <= c.largeur && p.y - p.taille / 2 >= 0 && p.y + p.taille / 2 <= 1);
-    return { n: posees.length, tailles: posees.map(p => p.taille), chevauche, dedans, elements: document.querySelectorAll(".pastille-village").length,
-             fond: getComputedStyle(document.querySelector(".pastille-village")).backgroundColor,
-             texte: document.getElementById("btn-valider-villages").textContent, actif: !document.getElementById("btn-valider-villages").disabled };
-  });
-  // v281 : 4 % (la moitié), le dessin occupant le carré presque entier.
-  verifier("« Générer » pose 5 pastilles carrées (4 % de la hauteur)", r.n === 5 && r.elements === 5 && r.tailles.every(t => t === 0.04));
-  verifier("rouges, semi-transparentes", /rgba\(214, 20, 20, 0\.35\)/.test(r.fond), r.fond);
-  verifier("aucune sur une autre, toutes entières sur la carte", !r.chevauche && r.dedans);
-  verifier("« Créer ces 5 villages » s'allume", r.actif && /5 villages/.test(r.texte), r.texte);
-  // Glisser une pastille : elle bouge, la carte non.
-  const avant = await p.evaluate(() => ({ p: window.pastillesVillages()[0], c: window.cadrageCarteRegion(), r: (() => { const b = document.querySelector('.pastille-village[data-id]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })() }));
-  await p.mouse.move(avant.r.x, avant.r.y); await p.mouse.down(); await p.mouse.move(avant.r.x - 40, avant.r.y + 30, { steps: 5 }); await p.mouse.up();
-  const apres = await p.evaluate(() => ({ p: window.pastillesVillages()[0], c: window.cadrageCarteRegion() }));
-  verifier("glissée, la pastille bouge (et la carte reste en place)",
-           Math.abs((apres.p.x - avant.p.x) * avant.c.largeur * avant.c.zoom + 40) < 2 && Math.abs((apres.p.y - avant.p.y) * avant.c.hauteur * avant.c.zoom - 30) < 2 && apres.c.panX === avant.c.panX,
-           JSON.stringify([avant.p, apres.p]));
-  const coin = await p.evaluate(() => { const b = document.querySelector('.pastille-village .pastille-village-poignee').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
-  await p.mouse.move(coin.x, coin.y); await p.mouse.down(); await p.mouse.move(coin.x + 20, coin.y - 20, { steps: 4 }); await p.mouse.up();
-  const grandie = await p.evaluate(() => window.pastillesVillages()[0].taille);
-  verifier("le carré du coin l'agrandit", grandie > 0.04 + 0.02, `${grandie.toFixed(3)}`);
-  // Retirer, puis n'en garder que deux pour la suite.
-  await p.evaluate(() => { window.retirerPastillesVillages(); });
-  const vide = await p.evaluate(() => window.pastillesVillages().length);
-  verifier("« Retirer les pastilles » les enlève toutes", vide === 0);
-  await p.evaluate(() => { let n = 7; window.genererPastillesVillages(2, () => { n = (n * 16807) % 2147483647; return n / 2147483647; }); });
+  const r = await p.evaluate(() => ({ bloc: !!document.getElementById("regions-dev-villages"), boutons: ["btn-generer-villages", "btn-valider-villages", "btn-retirer-pastilles"].filter(id => document.getElementById(id)),
+    fonctions: ["genererPastillesVillages", "pastillesVillages", "retirerPastillesVillages", "creerVillagesRegion"].filter(f => typeof window[f] === "function") }));
+  verifier("(v564) ni partie « Villages » dans la popup DEV, ni boutons des pastilles", !r.bloc && r.boutons.length === 0, JSON.stringify(r.boutons));
+  verifier("(v564) plus de fonctions des pastilles ni de création en lot", r.fonctions.length === 0, JSON.stringify(r.fonctions));
+  // Pour la suite : deux lieux déjà en base, avec leur calque.
+  heberges.village_1 = "data:image/png;base64," + dessinB64;
+  await p.evaluate(() => window.appliquerVillagesDeLaBase([
+    { id: "L_10001_Tharsys", data: { Nom_Du_Lieu: "Tharsys", Carte_Regionale: 1, Calque_Plein: true, Position_Region: { x: 0.3, y: 0.4, taille: 0.04 }, URL_Calque_Region: "https://res.cloudinary.com/demo/image/upload/v1/Villages_Regions/village_1.png" } },
+    { id: "L_10002_Ophyra", data: { Nom_Du_Lieu: "Ophyra", Carte_Regionale: 1, Calque_Plein: true, Position_Region: { x: 0.7, y: 0.6, taille: 0.04 }, URL_Calque_Region: "https://res.cloudinary.com/demo/image/upload/v1/Villages_Regions/village_1.png" } }]));
+  await p.waitForTimeout(300);
+  verifier("les lieux de la base paraissent toujours", await p.evaluate(() => document.querySelectorAll(".village-region").length === 2));
 });
 
 // =========================================================================
-titre("3. LA CRÉATION : PATIENTEZ, MIA_VILLAGE, LE CALQUE, LA FICHE");
-// =========================================================================
-let lot = [];
-await section(async () => {
-  lot = await p.evaluate(() => window.pastillesVillages());
-  await p.evaluate(() => { window.__ecrits = []; });
-  delaiDessin = 500;
-  const fin = p.evaluate(() => window.creerVillagesRegion());
-  await p.waitForTimeout(250);
-  const pendant = await p.evaluate(() => { const v = document.getElementById("attente-villages"); return v && { d: getComputedStyle(v).display, t: v.textContent, z: Number(getComputedStyle(v).zIndex) }; });
-  verifier("un grand « Patientez » au milieu de l'écran pendant la création", !!pendant && pendant.d === "flex" && /Patientez/.test(pendant.t) && /Village 1 sur 2/.test(pendant.t) && pendant.z >= 20000,
-           pendant && pendant.t);
-  const res = await fin;
-  delaiDessin = 0;
-  await p.waitForTimeout(500);
-  const r = await p.evaluate(() => ({ attente: getComputedStyle(document.getElementById("attente-villages")).display,
-    pastilles: window.pastillesVillages().length, ecrits: window.__ecrits.filter(e => /^Monde_Lieux\//.test(e.chemin)),
-    villages: [...document.querySelectorAll(".village-region")].map(e => e.dataset.id), etat: document.getElementById("villages-dev-etat").textContent }));
-  verifier("deux villages créés, sans échec ; le « Patientez » s'en va", res.crees.length === 2 && res.echecs.length === 0 && r.attente === "none", r.etat);
-  verifier("les pastilles validées disparaissent, les villages paraissent", r.pastilles === 0 && r.villages.length === 2);
-  const f = r.ecrits[0] && r.ecrits[0].data;
-  verifier("chaque village entre en base comme un lieu (Monde_Lieux/L_…)", r.ecrits.length === 2 && r.ecrits.every(e => /^Monde_Lieux\/L_\d{5}_/.test(e.chemin)), r.ecrits.map(e => e.chemin).join(" "));
-  verifier("…nommé, décrit, avec sa sécurité et son peuple (MIA_VILLAGE, Gemini)", !!f && f.Nom_Du_Lieu === "Tharsys" && /Gobs/.test(f.Description_Global) && f.Niveau_De_Securite === "Moyenne" && f.Peuple_Dominant === "Gobs" && f.Type_Lieu === "Village");
-  verifier("…rattaché à sa carte et à sa place (celle de la pastille)", !!f && f.Carte_Regionale === 1 && Math.abs(f.Position_Region.x - lot[0].x) < 1e-4 && Math.abs(f.Position_Region.y - lot[0].y) < 1e-4 && f.Position_Region.taille === lot[0].taille);
-  verifier("…avec son calque (Cloudinary), sans image de lieu pour le RP, hors de la carte du monde",
-           !!f && /res\.cloudinary\.com\/demo\/image\/upload\/q_auto,f_auto\/v1\/Villages_Regions\/village_1\.png/.test(f.URL_Calque_Region) && f.URL_Cloudinary === "" && !("Tuile_ID" in f));
-});
-
-// =========================================================================
-titre("4. CE QU'ON ENVOIE AUX IA");
+titre("4. LE MASQUE DU DESSIN (gardé pour les calques des POI)");
 // =========================================================================
 await section(async () => {
-  const g = appels.gemini[0] || {}, consigne = ((g.systemInstruction || {}).parts || [{}])[0].text || "";
-  verifier("Gemini reçoit le lore de la région (les Gobs, les contrebandiers) et l'Ordre d'Ivalis", /berceau des Gobs/.test(consigne) && /contrebandiers/.test(consigne) && /Ordre d'Ivalis/.test(consigne));
-  const g2 = appels.gemini[1] || {}, consigne2 = ((g2.systemInstruction || {}).parts || [{}])[0].text || "";
-  verifier("…et les noms déjà posés sur la carte (pas deux fois le même village)", /Tharsys/.test(consigne2));
-  const o = appels.openai[0] || { corps: "" };
-  const champ = (nom) => (o.corps.match(new RegExp(`name="${nom.replace(/[[\]]/g, "\\$&")}"(?:; filename="[^"]*")?\\r\\n(?:Content-Type: [^\\r]*\\r\\n)?\\r\\n([^\\r]*)`)) || [])[1];
-  verifier("OpenAI : une retouche (images/edits), gpt-image-2, qualité « low », 1024 × 1024", /\/v1\/images\/edits$/.test(o.url) && champ("model") === "gpt-image-2" && champ("quality") === "low" && champ("size") === "1024x1024");
-  verifier("…avec le carré découpé (image[]) et le masque du centre", /name="image\[\]"; filename="carte\.png"/.test(o.corps) && /name="mask"; filename="masque\.png"/.test(o.corps));
-  const prompt = champ("prompt") || "";
-  verifier("…une consigne : au centre, le style de la carte, les bords intacts, le visuel inventé", /CENTER/.test(prompt) && /art style of the map/.test(prompt) && /edges must stay identical/.test(prompt) && /mossy wooden huts/.test(prompt));
   // Le masque : transparent au cœur, opaque aux bords.
   const m = await p.evaluate(() => { const t = window.masqueCentreVillage(); const d = t.getContext("2d").getImageData(0, 0, 1024, 1024).data; const a = (x, y) => d[(y * 1024 + x) * 4 + 3]; return { centre: a(512, 512), bord: a(10, 512), coin: a(5, 5), mi: a(512, 250) }; });
   verifier("le masque : le cœur est à dessiner, les bords protégés", m.centre === 0 && m.mi === 0 && m.bord === 255 && m.coin === 255, JSON.stringify(m));
@@ -236,33 +182,26 @@ await section(async () => {
 titre("5. LE CALQUE : LES BORDS NE BOUGENT PAS, LES COULEURS S'ACCORDENT");
 // =========================================================================
 await section(async () => {
-  const r = await p.evaluate(async (b64) => {
-    const img = new Image(); img.src = b64; await img.decode();
-    const t = document.createElement("canvas"); t.width = img.width; t.height = img.height; const x = t.getContext("2d"); x.drawImage(img, 0, 0);
-    const n = img.width, a = (i, j) => x.getImageData(i, j, 1, 1).data;
-    const bande = []; for (let k = 0; k < n; k += Math.max(1, n >> 5)) { bande.push(a(k, 1)[3], a(1, k)[3], a(k, n - 2)[3], a(n - 2, k)[3]); }
-    return { n, centre: Array.from(a(n >> 1, n >> 1)), bandeMax: Math.max(...bande), sol: Array.from(a(Math.round(n * 0.3), Math.round(n * 0.5))) };
-  }, appels.cloudinary[0].fichier);
-  verifier("le calque est un carré", r.n >= 256 && r.n <= 1024, `${r.n} px`);
-  verifier("ses bords sont entièrement transparents : la carte d'origine s'y voit telle quelle", r.bandeMax === 0, `alpha max au bord ${r.bandeMax}`);
-  verifier("son centre est plein (le village dessiné)", r.centre[3] === 255, JSON.stringify(r.centre));
-  // L'accord des couleurs, mesuré à part : une carte grise (100) et un dessin
-  // trop clair (120) — le dessin est ramené à la carte.
+  // (v564) Mesuré directement sur la composition (plus de création en lot pour fournir un calque) : une carte grise (100)
+  // et un dessin trop clair (120) — le dessin est ramené à la carte ; les bords restent transparents.
   const g = await p.evaluate(() => {
     const plein = (v) => { const t = document.createElement("canvas"); t.width = t.height = 1024; const x = t.getContext("2d"); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(0, 0, 1024, 1024); return t; };
     const { toile, gain } = window.composerCalqueVillage(plein(120), plein(100), 512);
-    const d = toile.getContext("2d").getImageData(256, 256, 1, 1).data;
-    return { gain, centre: Array.from(d) };
+    const x = toile.getContext("2d"), n = toile.width, a = (i, j) => x.getImageData(i, j, 1, 1).data;
+    const bande = []; for (let k = 0; k < n; k += Math.max(1, n >> 5)) { bande.push(a(k, 1)[3], a(1, k)[3], a(k, n - 2)[3], a(n - 2, k)[3]); }
+    return { n, gain, centre: Array.from(a(n >> 1, n >> 1)), bandeMax: Math.max(...bande) };
   });
+  verifier("le calque est un carré", g.n >= 256 && g.n <= 1024, `${g.n} px`);
+  verifier("ses bords sont entièrement transparents : la carte d'origine s'y voit telle quelle", g.bandeMax === 0, `alpha max au bord ${g.bandeMax}`);
+  verifier("son centre est plein (le dessin)", g.centre[3] === 255, JSON.stringify(g.centre));
   verifier("les couleurs du dessin sont accordées à celles de la carte autour", g.gain.every(v => Math.abs(v - 100 / 120) < 0.01) && Math.abs(g.centre[0] - 100) <= 1, JSON.stringify(g));
-  // La découpe : le carré envoyé est bien le morceau de carte sous la pastille.
   const d = await p.evaluate(() => {
     const v = Object.values(window.VILLAGES_REGIONAUX)[0], c = window.cadrageCarteRegion();
     const el = document.querySelector(`.village-region[data-id="${v.id}"]`).getBoundingClientRect();
     return { attendu: { x: c.panX + v.x * c.largeur * c.zoom, y: c.panY + v.y * c.hauteur * c.zoom, cote: v.taille * c.hauteur * c.zoom },
              obtenu: { x: el.left + el.width / 2, y: el.top + el.height / 2, cote: el.width } };
   });
-  verifier("le calque est reposé exactement à la place de la pastille", Math.abs(d.attendu.x - d.obtenu.x) < 1 && Math.abs(d.attendu.y - d.obtenu.y) < 1 && Math.abs(d.attendu.cote - d.obtenu.cote) < 1, JSON.stringify(d));
+  verifier("le calque est posé exactement à la place du lieu", Math.abs(d.attendu.x - d.obtenu.x) < 1 && Math.abs(d.attendu.y - d.obtenu.y) < 1 && Math.abs(d.attendu.cote - d.obtenu.cote) < 1, JSON.stringify(d));
 });
 
 // =========================================================================
@@ -276,7 +215,7 @@ await section(async () => {
     el.dispatchEvent(new PointerEvent("pointerenter", { clientX: 300, clientY: 300 }));
     const tip = document.getElementById("tooltip-lieu-map");
     const sortie = { nom: v.nom, tip: tip && tip.style.display, texte: tip && document.getElementById("tooltip-lieu-nom").textContent, sansImage: !!tip && tip.classList.contains("sans-image") && tip.offsetHeight < 80, pastilles: document.querySelectorAll(".pastille-village").length,
-                     popup: getComputedStyle(document.getElementById("regions-dev-villages")).display };
+                     popup: !!document.getElementById("regions-dev-villages") };
     el.dispatchEvent(new PointerEvent("pointerleave"));
     sortie.apres = tip && tip.style.display;
     // Un village posé là où étaient des nuages (v286 : il n'y en a plus) : visible.
@@ -293,46 +232,28 @@ await section(async () => {
   });
   verifier("le survol d'un village dit son nom (l'infobulle des lieux, en étiquette sans image)", r.tip === "block" && r.texte === r.nom && r.sansImage, r.texte);
   verifier("…et s'efface en partant", r.apres === "none");
-  verifier("hors DEV : ni pastilles, ni outils de villages", r.pastilles === 0 && r.popup === "none");
+  verifier("hors DEV : ni pastilles, ni outils de villages", r.pastilles === 0 && !r.popup);
   verifier("(v286) plus de nuages régionaux : aucun village ne se cache", r.cache === false);
   verifier("le village d'une autre carte ne s'affiche pas ici", r.ailleurs === 0);
 });
 
 // =========================================================================
-titre("7. EN DEV : CHOISIR, REDESSINER, SUPPRIMER ; LES PANNES");
+titre("7. (v564) EN DEV : PLUS DE CHOIX, DE REDESSIN NI DE SUPPRESSION SUR LA CARTE RÉGIONALE");
 // =========================================================================
 await section(async () => {
   await p.evaluate(() => window.appliquerVillagesDeLaBase([{ id: "L_11111_Tharsys", data: { Nom_Du_Lieu: "Tharsys", Carte_Regionale: 1, Peuple_Dominant: "Gobs", Niveau_De_Securite: "Moyenne",
-    Visuel_Village: "huts", Position_Region: { x: 0.6, y: 0.5, taille: 0.1 }, URL_Calque_Region: "https://res.cloudinary.com/demo/image/upload/v1/Villages_Regions/village_1.png" } }]));
+    Visuel_Village: "huts", Calque_Plein: true, Position_Region: { x: 0.6, y: 0.5, taille: 0.1 }, URL_Calque_Region: "https://res.cloudinary.com/demo/image/upload/v1/Villages_Regions/village_1.png" } }]));
   const b = await p.evaluate(() => { const r = document.querySelector('.village-region[data-id="L_11111_Tharsys"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await p.evaluate(() => { window.__suppressions = []; window.__ecrits = []; });
   await p.mouse.click(b.x, b.y);
-  const r = await p.evaluate(() => ({ info: document.getElementById("villages-dev-selection").textContent, sel: document.querySelector(".village-region.selectionne") && document.querySelector(".village-region.selectionne").dataset.id,
-    redessiner: !document.getElementById("btn-village-redessiner").disabled, supprimer: !document.getElementById("btn-village-supprimer").disabled }));
-  verifier("un clic choisit le village (son nom, son peuple, sa sécurité)", r.sel === "L_11111_Tharsys" && /Tharsys/.test(r.info) && /Gobs/.test(r.info) && r.redessiner && r.supprimer, r.info);
-  const nAvant = appels.openai.length, gAvant = appels.gemini.length;
-  await p.evaluate(() => { window.__ecrits = []; return window.redessinerVillageRegion(); });
-  const r2 = await p.evaluate(() => ({ e: window.__ecrits.filter(e => e.chemin === "Monde_Lieux/L_11111_Tharsys").pop(), v: window.VILLAGES_REGIONAUX["L_11111_Tharsys"] }));
-  verifier("« Redessiner » : un nouveau dessin, le même village (pas de nouveau nom)", appels.openai.length === nAvant + 1 && appels.gemini.length === gAvant
-           && !!r2.e && r2.e.options && r2.e.options.merge && r2.v.calque === r2.e.data.URL_Calque_Region && r2.v.nom === "Tharsys"
-           // v281 : un village d'avant se redessine dans son nouveau carré (la moitié), le dessin le remplit.
-           && r2.e.data.Calque_Plein === true && r2.e.data.Position_Region.taille === 0.05 && r2.v.taille === 0.05 && r2.v.plein === true,
-           JSON.stringify(r2.e && r2.e.data));
-  await p.evaluate(() => window.supprimerVillageRegion());
-  const r3 = await p.evaluate(() => ({ s: window.__suppressions || [], reste: document.querySelectorAll('.village-region[data-id="L_11111_Tharsys"]').length }));
-  verifier("« Supprimer » : il quitte la carte et la base", r3.s.includes("Monde_Lieux/L_11111_Tharsys") && r3.reste === 0);
-  // Une panne de Gemini sur le premier : le second se fait, la pastille ratée reste.
-  geminiEnPanne = 1;
-  const res = await p.evaluate(async () => { let n = 3; window.genererPastillesVillages(2, () => { n = (n * 16807) % 2147483647; return n / 2147483647; }); return window.creerVillagesRegion(); });
-  const reste = await p.evaluate(() => window.pastillesVillages().length);
-  verifier("une panne n'arrête pas le lot : 1 créé, 1 échec, sa pastille reste à revalider", res.crees.length === 1 && res.echecs.length === 1 && reste === 1 && /Gemini a répondu 500/.test(res.echecs[0].erreur), JSON.stringify(res.echecs));
-  // Sans les clés : rien ne part.
-  const r4 = await p.evaluate(async () => { localStorage.removeItem("ivalis_OPENAI_API_KEY"); const n = window.pastillesVillages().length; const res = await window.creerVillagesRegion();
-    localStorage.setItem("ivalis_OPENAI_API_KEY", "cle"); return { res, n, etat: document.getElementById("villages-dev-etat").textContent }; });
-  verifier("sans clé OpenAI : rien n'est envoyé, la popup dit ce qui manque", r4.res.crees.length === 0 && /OpenAI/.test(r4.etat), r4.etat);
-  // En quittant la carte, les pastilles d'une carte ne la suivent pas ailleurs.
-  await p.evaluate(() => window.fermerCarteRegionale({ sansTransition: true }));
-  const r5 = await p.evaluate(() => window.pastillesVillages().length);
-  verifier("fermer la carte retire ses pastilles non validées", r5 === 0);
+  await p.waitForTimeout(200);
+  const r = await p.evaluate(() => ({ sel: !!document.querySelector(".village-region.selectionne"),
+    elements: ["villages-dev-selection", "btn-village-redessiner", "btn-village-supprimer", "villages-dev-etat"].filter(id => document.getElementById(id)),
+    fonctions: ["redessinerVillageRegion", "supprimerVillageRegion", "creerVillagesRegion"].filter(f => typeof window[f] === "function"),
+    ecrits: window.__ecrits.length, suppressions: (window.__suppressions || []).length }));
+  verifier("(v564) un clic en DEV ne choisit plus le village", !r.sel);
+  verifier("(v564) ni sélection, ni « Redessiner », ni « Supprimer » (boutons et fonctions)", r.elements.length === 0 && r.fonctions.length === 0, JSON.stringify([r.elements, r.fonctions]));
+  verifier("(v564) rien n'est écrit ni supprimé en base", r.ecrits === 0 && r.suppressions === 0, JSON.stringify(r));
 });
 
 // =========================================================================

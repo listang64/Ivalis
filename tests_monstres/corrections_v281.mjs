@@ -471,20 +471,22 @@ await section(async () => {
     const c = window.cadrageCarteRegion(), croix = document.getElementById("croix-groupe-region"), pion = document.getElementById("pion-groupe-region");
     const b = croix.getBoundingClientRect(), e = document.getElementById("carte-region").getBoundingClientRect();
     return { visible: getComputedStyle(croix).display, gauche: parseFloat(croix.style.left) / c.largeur, haut: parseFloat(croix.style.top) / c.hauteur,
-             largeurEcran: b.width, reglable: pion.classList.contains("reglable"), bouton: document.getElementById("btn-reglage-pion-region").textContent,
-             bloc: getComputedStyle(document.getElementById("reglage-pion-region")).display, curseurs: !!document.getElementById("decalage-pion-region-x") && !!document.getElementById("decalage-pion-region-y") };
+             largeurEcran: b.width, reglable: pion.classList.contains("reglable"),
+             // (v564) Le panneau DEV de la carte régionale est parti (Nico : « vire tout ce qui était en rapport avec les map régionales »).
+             bouton: !!document.getElementById("btn-reglage-pion-region"), bloc: !!document.getElementById("reglage-pion-region"),
+             curseurs: !!document.getElementById("decalage-pion-region-x") || !!document.getElementById("decalage-pion-region-y") };
   });
   verifier("bouton activé : une croix rouge, précisément à la place du groupe", r.visible === "block" && Math.abs(r.gauche - 0.4) < 1e-6 && Math.abs(r.haut - 0.5) < 1e-6, JSON.stringify(r));
   verifier("…d'une taille fixe à l'écran (lisible à tout zoom)", Math.abs(r.largeurEcran - 26) < 2, r.largeurEcran);
-  verifier("le panneau DEV : le bouton, les curseurs du décalage (et la taille, déjà là)", /Terminer le réglage/.test(r.bouton) && r.bloc === "block" && r.curseurs, r.bouton);
+  verifier("(v564) plus de panneau DEV régional (ni bouton, ni curseurs du décalage)", !r.bouton && !r.bloc && !r.curseurs, JSON.stringify([r.bouton, r.bloc, r.curseurs]));
   // Les curseurs : l'image se décale, la croix reste ; c'est enregistré pour toutes les parties.
   const s = await p.evaluate(() => {
     window.reglerDecalageGroupe("region", "y", -0.45, true); window.reglerDecalageGroupe("region", "x", 0.1, true);
     const c = window.cadrageCarteRegion(), pion = document.getElementById("pion-groupe-region"), cote = window.etatVoyageGroupe().reglages.tailleRegion * c.hauteur;
     return { mt: parseFloat(pion.style.marginTop) / cote, ml: parseFloat(pion.style.marginLeft) / cote, croix: parseFloat(document.getElementById("croix-groupe-region").style.left) / c.largeur,
-             base: window.__docs["Carte_Monde/Groupe"], valeur: document.getElementById("decalage-pion-region-y-valeur").textContent };
+             base: window.__docs["Carte_Monde/Groupe"] };
   });
-  verifier("un curseur : l'image se décale (en parts de sa largeur), la croix reste", Math.abs(s.mt + 0.45) < 1e-6 && Math.abs(s.ml - 0.1) < 1e-6 && Math.abs(s.croix - 0.4) < 1e-6 && s.valeur === "-45 %", JSON.stringify(s));
+  verifier("un curseur : l'image se décale (en parts de sa largeur), la croix reste", Math.abs(s.mt + 0.45) < 1e-6 && Math.abs(s.ml - 0.1) < 1e-6 && Math.abs(s.croix - 0.4) < 1e-6, JSON.stringify(s));
   verifier("…enregistré pour toutes les parties (Carte_Monde/Groupe)", s.base && s.base.Decalage_Region && s.base.Decalage_Region.y === -0.45 && s.base.Decalage_Region.x === 0.1, JSON.stringify(s.base && s.base.Decalage_Region));
   // Glisser l'image du doigt.
   const avant = await p.evaluate(() => { const b = document.getElementById("pion-groupe-region").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, d: { ...window.etatVoyageGroupe().reglages.decalageRegion }, panX: window.cadrageCarteRegion().panX }; });
@@ -499,10 +501,10 @@ await section(async () => {
     const d = { ...window.etatVoyageGroupe().reglages.decalageRegion };
     window.basculerReglagePionGroupe(false);
     return { d, croix: getComputedStyle(document.getElementById("croix-groupe-region")).display, reglable: document.getElementById("pion-groupe-region").classList.contains("reglable"),
-             bloc: getComputedStyle(document.getElementById("reglage-pion-region")).display, mt: parseFloat(document.getElementById("pion-groupe-region").style.marginTop) };
+             mt: parseFloat(document.getElementById("pion-groupe-region").style.marginTop) };
   });
   verifier("le décalage venu de la base s'applique", fin.d.x === 0 && fin.d.y === -0.5, JSON.stringify(fin.d));
-  verifier("bouton relâché : plus de croix, l'image ne se glisse plus, le décalage reste", fin.croix === "none" && !fin.reglable && fin.bloc === "none" && fin.mt < 0, JSON.stringify(fin));
+  verifier("bouton relâché : plus de croix, l'image ne se glisse plus, le décalage reste", fin.croix === "none" && !fin.reglable && fin.mt < 0, JSON.stringify(fin));
   // Sur la carte du monde aussi.
   const monde = await p.evaluate(() => { window.basculerReglagePionGroupe(true); const x = document.getElementById("croix-groupe-monde"), pm = document.getElementById("pion-groupe-monde");
     const r = { croix: x && getComputedStyle(x).display, memePlace: x && pm && x.style.left === pm.style.left && x.style.top === pm.style.top, boutonMonde: !!document.getElementById("btn-reglage-pion-monde") };

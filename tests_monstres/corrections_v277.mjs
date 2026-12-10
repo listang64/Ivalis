@@ -393,8 +393,12 @@ await section(async () => {
   verifier("le lieu naît et s'enregistre (Monde_Lieux)", ok && fiche && fiche.Nom_Du_Lieu === "Kalymnos" && fiche.Origine === "POI" && fiche.Carte_Regionale === 2
            && Math.abs(fiche.Position_Region.x - w.Poi.x) < 1e-4 && fiche.Position_Region.taille === 0.04 && fiche.Calque_Plein === true && /disparu/.test(fiche.Accroche_MJ)
            && fiche.Graine_POI && fiche.Graine_POI.typeNom, idLieu);
+  // (v564) Nico : « les bâtiments se créent quand les joueurs vont dedans en RP, pas à la création d'un lieu ».
+  // La fiche du lieu garde seulement ses bâtiments prévus (Batiments_Prevus) ; aucun Monde_Batiment à la naissance.
   const bat = await p.evaluate((id) => Object.entries(window.__docs).filter(([k, d]) => k.startsWith("Monde_Batiment/") && d.ID_Lieu === id).map(([, d]) => d.Nom_Batiment), idLieu);
-  verifier("…et ses bâtiments (Monde_Batiment)", bat.length === 2 && bat.includes("La meule d'Hestor"), JSON.stringify(bat));
+  const prevus = (fiche && fiche.Batiments_Prevus || []).map(b => b.Nom);
+  verifier("(v564) …ses bâtiments seulement prévus (Batiments_Prevus), aucun Monde_Batiment", bat.length === 0 && prevus.length === 2 && prevus.includes("La meule d'Hestor"),
+           JSON.stringify({ bat, prevus }));
   const forge = requetes.slice(n0).find(q => /MIA_POI/.test(q.systeme));
   verifier("MIA_POI reçoit la région, son descriptif, son lore, le terrain et la graine", forge && /La vallée de souffre/.test(forge.systeme) && /forges/.test(forge.systeme)
            && /La cité de Volcanisse/.test(forge.systeme) && /lisière d'une forêt de pins/.test(forge.systeme) && /LA GRAINE tirée au sort/.test(forge.systeme)
@@ -410,9 +414,7 @@ await section(async () => {
            `${f2.URL_Calque_Region} | ${f2.URL_Cloudinary}`);
   verifier("le dessin : le carré retouché au centre (« this small landmark »), au style de la carte", openai.some(o => /images\/edits/.test(o.url) && /this small landmark/.test(o.prompt)
            && /three small huts/.test(o.prompt)));
-  await attendreQue(async () => (await p.evaluate((id) => Object.entries(window.__docs).filter(([k, d]) => k.startsWith("Monde_Batiment/") && d.ID_Lieu === id && d.URL_Cloudinary).length, idLieu)) === 2, 6000);
-  const batImg = await p.evaluate((id) => Object.entries(window.__docs).filter(([k, d]) => k.startsWith("Monde_Batiment/") && d.ID_Lieu === id && d.URL_Cloudinary).length, idLieu);
-  verifier("les bâtiments ont aussi leur image", batImg === 2, batImg);
+  // (v564) Plus d'image de bâtiment à la naissance du lieu : elle se fait quand le groupe y entre (MIA_Batiment, corrections_v564).
 });
 
 // =========================================================================
@@ -570,11 +572,10 @@ titre("11. LE DEV : LA CHANCE D'UN POI PAR JOURNÉE");
 // =========================================================================
 await section(async () => {
   await p.evaluate(() => { window.basculerPopupRegions(true); window.__ecrits = []; });
-  const r = await p.evaluate(() => { const i = document.getElementById("chance-poi"); if (!i) return null;
-    i.value = "0.3"; i.dispatchEvent(new Event("input")); i.dispatchEvent(new Event("change"));
-    return { dans: !!document.querySelector("#regions-dev-carte #chance-poi"), valeur: document.getElementById("chance-poi-valeur").textContent,
-             ecrit: window.__ecrits.filter(x => x.chemin === "Carte_Monde/Groupe").map(x => x.data.Chance_POI).pop(), etat: window.etatVoyageGroupe().reglages.chancePoi }; });
-  verifier("un curseur sur la carte régionale, enregistré pour toutes les parties", r && r.dans && r.valeur === "30 %" && r.ecrit === 0.3 && r.etat === 0.3, JSON.stringify(r));
+  // (v564) Nico : « vire tout ce qui était en rapport avec les map régionales » : le curseur DEV de la carte régionale
+  // est parti ; la chance enregistrée (Carte_Monde/Groupe.Chance_POI) reste lue par le voyage.
+  const r = await p.evaluate(() => ({ curseur: !!document.getElementById("chance-poi"), etat: window.etatVoyageGroupe().reglages.chancePoi }));
+  verifier("(v564) plus de curseur sur la carte régionale ; la chance reste un réglage du voyage", r && !r.curseur && Number.isFinite(r.etat), JSON.stringify(r));
   await p.evaluate(() => window.basculerPopupRegions(false));
 });
 

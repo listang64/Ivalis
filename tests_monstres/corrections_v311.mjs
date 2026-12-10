@@ -269,7 +269,9 @@ await section(async () => {
              barre: popup.offsetWidth - popup.clientWidth - parseFloat(st.borderLeftWidth) - parseFloat(st.borderRightWidth), touch: st.touchAction };
   });
   verifier("la popup DEV rouge (onglet Nouveau) tient dans l'écran", !!d && d.haut >= -1 && d.bas <= d.h + 1, JSON.stringify(d));
-  verifier("… et défile, avec sa barre", !!d && d.defile === "auto" && d.sh > d.ch && d.descend && d.barre >= 6 && d.touch === "pan-y", JSON.stringify(d));
+  // (v564) Nico : « vire tout ce qui était en rapport avec les map régionales » : sans le bloc DEV régional, la popup
+  // peut tenir sans défiler ; elle défile dès que son contenu dépasse.
+  verifier("… et défile s'il le faut, avec sa barre", !!d && d.defile === "auto" && (d.sh <= d.ch || d.descend) && d.barre >= 6 && d.touch === "pan-y", JSON.stringify(d));
   await p.setViewportSize({ width: 1194, height: 834 });
   await p.waitForTimeout(600);
   await pose();

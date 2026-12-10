@@ -419,7 +419,8 @@ titre("8. LE BOUTON DEV : « CE QUE LE MJ VOIT » (DANS LA CONSOLE)");
 // =========================================================================
 await section(async () => {
   const r = await p.evaluate(() => ({ monde: !!document.querySelector("#regions-dev-monde .btn-tester-environnement"), region: !!document.querySelector("#regions-dev-carte .btn-tester-environnement") }));
-  verifier("un bouton dans la section « Le groupe », sur le monde et sur la carte régionale", r.monde && r.region);
+  // (v564) Nico : « vire tout ce qui était en rapport avec les map régionales » : le bloc DEV de la carte régionale n'existe plus.
+  verifier("un bouton dans la section « Le groupe », sur le monde ((v564) plus de bloc DEV régional)", r.monde && !r.region);
   const n0 = terrains().length, c0 = consoles.length;
   const texte = await p.evaluate(() => window.testerEnvironnementMJ());
   verifier("il relit le terrain (forcé) et écrit dans la console ce que le MJ recevrait", terrains().length === n0 + 1 && /DANS LA NATURE/.test(texte)

@@ -209,7 +209,9 @@ await section(async () => {
   });
   verifier("plus aucun bouton de brûlure, de ciseaux, d'usure (cartes régionales et carte du monde)", r.restes.length === 0, JSON.stringify(r.restes));
   verifier("plus aucun texte d'usure dans la fenêtre DEV", r.mots.length === 0, JSON.stringify(r.mots));
-  verifier("le reste des outils DEV est là (titre, villages et lieux, terrains)", r.titre && r.villages && r.terrains, JSON.stringify(r));
+  // (v564) Nico : « vire tout ce qui était en rapport avec les map régionales » : le titre, les villages et lieux et les
+  // terrains des cartes régionales sont partis à leur tour.
+  verifier("(v564) les outils DEV régionaux (titre, villages et lieux, terrains) sont partis eux aussi", !r.titre && !r.villages && !r.terrains, JSON.stringify(r));
 });
 
 console.log(erreurs.length ? "\nErreurs de page : " + erreurs.slice(0, 5).join(" | ") : "");

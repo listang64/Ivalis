@@ -233,9 +233,13 @@ titre("4. LA CARTE DU MONDE DU LIVRE : LE PION DU GROUPE, LA ROUTE D'UNE RÉGION
 await section(async () => {
   await p.evaluate(() => window.GRIMOIRE.allerALaCarte());
   await attendreQue(async () => (await page()) === 5, 6000); await pose(); await p.waitForTimeout(700);
-  const r = await p.evaluate(() => { const svg = document.getElementById("calque-groupe-livre"), im = svg && svg.querySelector("image");
-    return { vu: !!svg && svg.classList.contains("visible"), x: im ? Number(im.getAttribute("x")) + Number(im.getAttribute("width")) / 2 : null, y: im ? Number(im.getAttribute("y")) : null }; });
-  verifier("le pion du groupe sur la carte du monde, au centre de la boîte de sa région (le désert, zone 3)", r.vu && Math.abs(r.x - 450) < 1, JSON.stringify(r));
+  // (v564) Nico : « un petit point doré qui clignote à l'endroit où se trouve le groupe » : plus d'image de pion ; le point
+  // est posé à la place du groupe dans la boîte de sa région (GRIMOIRE_REGIONS.pointDuGroupe, corrections_v564).
+  const r = await p.evaluate(() => { const svg = document.getElementById("calque-groupe-livre"), g = svg && svg.querySelector(".point-groupe-livre");
+    const m = g && /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute("transform") || ""), att = window.GRIMOIRE_REGIONS.pointDuGroupe(5, 0.42, 0.55);
+    return { vu: !!svg && svg.classList.contains("visible"), image: !!(svg && svg.querySelector("image")), x: m ? Number(m[1]) : null, y: m ? Number(m[2]) : null, att }; });
+  verifier("(v564) le point doré du groupe sur la carte du monde, à sa place dans la boîte de sa région (le désert, zone 3)",
+           r.vu && !r.image && !!r.att && Math.abs(r.x - r.att.x) < 0.2 && Math.abs(r.y - r.att.y) < 0.2, JSON.stringify(r));
   await p.evaluate(() => window.appliquerVoyageDeLaPartie({ Position_Groupe: { Region: 5, x: 0.42, y: 0.55 },
     Voyage_Groupe: { Id: "V1", Type: "monde", Etat: "vote", Depart: { Region: 5 }, Arrivee: { Region: 1, Nom: "La forêt des murmures" }, Trace: [{ x: 1, y: 1 }, { x: 2, y: 2 }], Votes: {}, Jours: 0, Etapes: [1], Jour: 1 } }));
   await p.waitForTimeout(600);
