@@ -511,7 +511,7 @@ await section(async () => {
   const moins = await G(() => [...document.querySelectorAll(".moins-sommaire")].map(b => b.closest(".ligne-sommaire-dev").querySelector(".ligne-sommaire").dataset.recit));
   verifier("un toucher : un petit « − » rouge à côté de chaque chapitre fini (pas le chapitre en cours)", moins.length === 3 && moins.every(x => x.startsWith("chap:")), JSON.stringify(moins));
   await cap("v428_sommaire_dev");
-  await G(() => { window.__effacees = []; window.supprimerImageCloudinary = async (u) => { window.__effacees.push(u); }; window.confirm = () => true; });
+  await G(() => { window.__effacees = []; window.IMAGES.supprimer = async (u) => { window.__effacees.push(u); return true; }; /* (v566) le service des images */ window.confirm = () => true; });
   await cliquer(`.moins-sommaire[data-supprimer="${ids[1]}"]`);
   verifier("un toucher sur le « − » du chapitre II : il quitte la base (sa fiche et ses pages)", await attendreQue(() => G((id) => !window.__docs["Recits_Chapitres/" + id] && !window.__docs["Recits_Textes/" + id], ids[1]), 4000));
   verifier("…son croquis est effacé ; ni le portrait de Doros, ni l'image du lieu", JSON.stringify(await G(() => window.__effacees)) === JSON.stringify([URL_ILL(2)]), JSON.stringify(await G(() => window.__effacees)));

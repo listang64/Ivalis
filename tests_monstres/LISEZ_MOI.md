@@ -13197,7 +13197,7 @@ Nico : « Oui vire simuler migration la. » Puis : « Je souhaite continuer à u
   - `corrections_v564` : plus de contrôle de la migration simulée (« (v566) ») ;
   - `corrections_v565` : versions tolérantes, et les images passent par `window.IMAGES` (« (v566) ») ;
   - les bancs qui lisaient des adresses écrites en dur lisent maintenant les identifiants, ou comparent sans numéro de version : `corrections_v278`, `v299`, `v397`, `v491`, `v521`, `v526`, `v543`, `choix_classe`, `map_arene_test` ;
-  - ceux qui remplaçaient les anciennes fonctions globales remplacent `IMAGES.supprimer` / `IMAGES.pret` : `corrections_v252`, `v256`, `v425`, `menage_images`, `suppression_perso` ;
+  - ceux qui remplaçaient les anciennes fonctions globales remplacent `IMAGES.supprimer` / `IMAGES.pret` : `corrections_v252`, `v256`, `v425`, `v428`, `menage_images`, `suppression_perso` ;
   - ceux qui chargent des modules sans `index.html` chargent aussi le service et l'adaptateur : `carte_sans_trou`, `barre_progression_creation`, `carte_grisee_sans_message`, `annuler_ciblage`, `corrections_v401`, `fouille_butin`, `jauge_token`, `reveil_arriere_plan`, `creation_equipee`, `images_objets` ;
   - `corrections_v564` : versions tolérantes (« (v566) »).
 - **Au passage :**
