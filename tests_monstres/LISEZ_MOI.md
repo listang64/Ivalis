@@ -13154,6 +13154,31 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v568 — Le nouveau livre ouvert et les nouvelles pages, au même endroit que les anciens
+
+Nico : « J'aimerais que tu me changes les images du livre ouvert, et des pages utilisées dans le livre. Et que tu leur rajoutes dans leurs liens le q_auto,f_auto/ […] Fais bien attention à ce que tout soit à la même place qu'avec les anciennes pages et livres, quitte à déformer la taille des nouvelles pages. »
+
+- **Les pages.**
+  - Les deux nouvelles textures remplacent `page_gauche` et `page_droite` (`index.html`, variables `--image-page-gauche` et `--image-page-droite`, et le préchargement de `grimoire.js`).
+  - Elles passent par le service des images, donc leurs liens portent `q_auto,f_auto/`.
+  - Elles restent étirées sur toute la place des anciennes (`100% 100%`), d'où une légère déformation : 1086 × 1448 au lieu de 1122 × 1402.
+  - La double page de la carte du monde garde son ancienne texture (v544).
+- **Le livre ouvert.**
+  - Il ne vient plus de l'image locale `images/grimoire/livre_ouvert.webp`. C'est la nouvelle image de Cloudinary, en `q_auto,f_auto/` (`grimoire.js`).
+  - Toutes les mesures du livre restent celles de l'ancienne image : `LIVRE` 2000 × 1117, `ZONE`, `RELIURE` et marque-pages. Les pages tournantes, la taille du livre à l'écran et la table ne bougent donc pas.
+  - La nouvelle image (1678 × 937) est posée dans ce cadre (`grimoire.css`, `.grimoire-fond-livre`) pour que ses pages peintes tombent sur celles de l'ancienne. Leurs bords, x 197 → 1485,5 et y 44 → 889 dans la nouvelle, vont sur x 251 → 1764,5 et y 57 → 1050 de l'ancienne. Cela donne × 1,1746 en largeur, × 1,1751 en hauteur, et un décalage de 19,6 et 5,3 : left 0,98 %, top 0,474 %, width 98,551 %, height 98,578 %.
+  - Le rognage du liseré de l'ancienne image (`clip-path`) n'a plus lieu d'être et a été retiré.
+  - L'ancienne image locale n'est plus utilisée par le jeu ; elle reste dans `images/grimoire/`.
+- **Versions.** `version.json` et `trace_combat.js` passent à 568. Dans `index.html` : `grimoire.js` v63, `grimoire.css` v46, `trace_combat.js` v437.
+- **Bancs.**
+  - Nouveau : `corrections_v568.mjs`.
+    - Il vérifie les liens (`q_auto,f_auto`, les nouveaux identifiants).
+    - À quatre tailles d'écran, il vérifie que les pages peintes du nouveau livre tombent sur celles de l'ancien (écart < 1 px) et que les pages tournantes (`ZONE`) restent à leur place.
+    - Avec `CAPTURES=<dossier>`, il fait les captures avec les vraies images.
+  - `corrections_v297`, `v298` et `v305` sont adaptés : le cadre de l'ancienne image est maintenant la scène (et non plus l'image du livre), et `v298` laisse passer le nouveau livre pour mesurer la pliure.
+  - `corrections_v543` et `v544` sont adaptés aux nouveaux identifiants des textures.
+  - Les autres bancs relancés ont les mêmes résultats que la base v567.
+
 ## v567 — Les souvenirs du moment à part rangés chez celui qui dit « je » ; des retouches du livre, du camp et des règles
 
 Nico signale un aveu de sentiments, fait dans un RP privé, rangé dans les souvenirs du mauvais personnage (« … ça devrait plutôt être marqué dans les souvenirs de l'autre personnage »). Il demande aussi huit retouches.

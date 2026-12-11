@@ -75,12 +75,15 @@
 
 /* Le livre ouvert : derrière les pages, il n'apparaît qu'à l'ouverture. Son
    ombre tombe aussi en bas à droite, sur la table (v305). */
+/* (v568) Nico : « change l'image du livre ouvert […] que tout soit à la même place qu'avec l'ancien, quitte à
+   déformer ». Toutes les mesures du livre (LIVRE 2000 × 1117, ZONE, RELIURE, marque-pages) restent celles de
+   l'ancienne image ; la nouvelle (1678 × 937) y est posée pour que ses pages peintes tombent sur celles de
+   l'ancienne : leurs bords (x 197 → 1485,5 et y 44 → 889 dans la nouvelle) sur ceux de l'ancienne (x 251 → 1764,5,
+   y 57 → 1050), soit × 1,1746 en largeur et × 1,1751 en hauteur, décalée de 19,6 et 5,3. Plus de liseré à rogner. */
 .grimoire-fond-livre {
-  position: absolute; inset: 0; width: 100%; height: 100%;
+  position: absolute; left: 0.98%; top: 0.474%; width: 98.551%; height: 98.578%; max-width: none;
   pointer-events: none; opacity: 0; transition: opacity 0.5s ease 0.15s;
   filter: drop-shadow(calc(var(--u) * 3) calc(var(--u) * 4.6) calc(var(--u) * 3.4) rgba(0, 0, 0, 0.72));
-  /* Les deux dernières colonnes de l'image sont opaques (un liseré sombre) : rognées. */
-  clip-path: inset(-5% 0.12% -5% -5%);
 }
 .grimoire-scene.ouvert .grimoire-fond-livre { opacity: 1; }
 .grimoire-scene.ferme .grimoire-fond-livre { transition-delay: 0s; }

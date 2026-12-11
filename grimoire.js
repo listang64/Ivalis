@@ -29,11 +29,13 @@
     const IMAGES = {
         // v314 : la nouvelle couverture de Nico (l'ancienne : images/grimoire/couverture.webp).
         couverture: globalThis.IMAGES.url("img:IMG_2214_etfv11.png", 1300),
-        livre: "images/grimoire/livre_ouvert.webp?v=1",
+        // (v568) Nico : « change les images du livre ouvert et des pages […] avec q_auto,f_auto ; que tout soit à la
+        // même place qu'avec les anciens, quitte à déformer » : le nouveau livre est calé sur l'ancien (grimoire.css).
+        livre: globalThis.IMAGES.url("img:Livre_ancien_v4_nwd5ag.png"),
         page: "images/grimoire/page.webp?v=1",
         // (v543) Les textures des pages, une par côté (grimoire.css, .page-papier) : préchargées avec le reste.
-        pageGauche: globalThis.IMAGES.url("img:page_gauche_hl12vn.png"),
-        pageDroite: globalThis.IMAGES.url("img:page_droite_kbgrbp.png"),
+        pageGauche: globalThis.IMAGES.url("img:8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m.png"),   // (v568)
+        pageDroite: globalThis.IMAGES.url("img:31ECBF7F-6D3B-43EF-90F7-94E9DB4F1D8F_t92sst.png"),
         // v305 : la table de bois, l'encrier et la plume (l'image de Nico).
         table: globalThis.IMAGES.url("img:BG_tjiigl.png"),
         // v312 : le fond du sommaire (l'image de Nico), à 20 %, étiré sur la double page.

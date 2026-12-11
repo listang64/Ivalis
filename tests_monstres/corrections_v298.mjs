@@ -43,6 +43,8 @@ const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
 await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+// (v568) le livre ouvert vient maintenant de Cloudinary : il passe (la pliure se mesure sur ses pages peintes).
+await p.route(/Livre_ancien_v4_nwd5ag\.png/, r => r.continue());
 await p.route('**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_APP }));
 await p.route('**/firebase-firestore.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_FIRESTORE }));
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
@@ -54,7 +56,7 @@ const attendreQue = async (f, ms = 6000) => { for (let i = 0; i < ms / 100; i++)
 const cliquer = (sel) => p.evaluate((sel) => document.querySelector(sel).click(), sel);
 // Les pages bien posées sur le livre dessiné : la zone des pages de l'image (x 251 → 1765, y 62 → 1046 sur 2000 × 1117).
 const alignement = () => p.evaluate(() => {
-  const fond = document.querySelector(".grimoire-fond-livre").getBoundingClientRect();
+  const fond = document.getElementById("grimoire-scene").getBoundingClientRect();   // (v568) le cadre de l'ancienne image
   const k = fond.width / 2000;
   const g = document.getElementById("grimoire-page-1").getBoundingClientRect(), d = document.getElementById("grimoire-page-2").getBoundingClientRect();
   const attendu = { gauche: fond.left + 251 * k, dos: fond.left + 1008 * k, droite: fond.left + 1765 * k, haut: fond.top + 62 * k, bas: fond.top + 1046 * k };
@@ -95,7 +97,7 @@ await section(async () => {
   const duree = Date.now() - t0;
   await p.waitForTimeout(700);
   const r = await p.evaluate(() => {
-    const f = document.querySelector(".grimoire-fond-livre").getBoundingClientRect();
+    const f = document.getElementById("grimoire-scene").getBoundingClientRect();   // (v568) le cadre de l'ancienne image
     return { temps: window.GRIMOIRE_PAGEFLIP.getSettings().flippingTime, bas: innerHeight - f.bottom, haut: f.top, largeur: f.width, gauche: f.left, vw: innerWidth, vh: innerHeight,
              zoom: getComputedStyle(document.getElementById("grimoire-scene")).transitionDuration };
   });

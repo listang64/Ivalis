@@ -93,9 +93,10 @@ await section(async () => {
 titre("2. LES AUTRES PAGES GARDENT LES NOUVELLES TEXTURES (v543)");
 await section(async () => {
   const f = await fond();
-  verifier("page gauche ordinaire : page_gauche, sans retournement", /page_gauche_hl12vn\.png/.test(f.pageG.image) && f.pageG.transform === "none", JSON.stringify(f.pageG));
-  verifier("page droite ordinaire : page_droite", /page_droite_kbgrbp\.png/.test(f.pageD.image), JSON.stringify(f.pageD));
-  verifier("les pages d'une région ne sont pas la carte du monde : nouvelle texture", /page_gauche_hl12vn\.png/.test(f.regionG.image), JSON.stringify(f.regionG));
+  // (v568) Nico : « change les images […] des pages utilisées dans le livre » : les nouvelles textures.
+  verifier("page gauche ordinaire : page_gauche, sans retournement", /8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m\.png/.test(f.pageG.image) && f.pageG.transform === "none", JSON.stringify(f.pageG));
+  verifier("page droite ordinaire : page_droite", /31ECBF7F-6D3B-43EF-90F7-94E9DB4F1D8F_t92sst\.png/.test(f.pageD.image), JSON.stringify(f.pageD));
+  verifier("les pages d'une région ne sont pas la carte du monde : nouvelle texture", /8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m\.png/.test(f.regionG.image), JSON.stringify(f.regionG));
 });
 
 titre("3. LIVRAISON");

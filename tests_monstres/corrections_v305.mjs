@@ -88,7 +88,7 @@ const surLaTable = (p) => p.evaluate(() => {
   const tb = t.getBoundingClientRect(), W = t.naturalWidth, H = t.naturalHeight;
   const c = document.querySelector("#grimoire-page-0 img").getBoundingClientRect(), l = document.getElementById("grimoire-livre").getBoundingClientRect();
   const enTable = (r) => [(r.left - tb.left) / tb.width * 1672, (r.top - tb.top) / tb.height * 941, r.height / tb.height * 941];
-  const f = document.querySelector(".grimoire-fond-livre").getBoundingClientRect();
+  const f = document.getElementById("grimoire-scene").getBoundingClientRect();   // (v568) le cadre de l'ancienne image (2000 × 1117)
   const reliure = [(f.left + 68 / 2000 * f.width - tb.left) / tb.width * 1672, (f.top + 43 / 1117 * f.height - tb.top) / tb.height * 941, 1931 / 2000 * f.width / tb.width * 1672];
   return { couv: enTable(c), livre: enTable(l), reliure, table: [tb.left, tb.top, tb.right, tb.bottom], vw: innerWidth, vh: innerHeight, W, H };
 });

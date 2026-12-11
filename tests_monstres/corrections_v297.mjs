@@ -54,7 +54,7 @@ const attendreQue = async (f, ms = 6000) => { for (let i = 0; i < ms / 100; i++)
 const cliquer = (sel) => p.evaluate((sel) => document.querySelector(sel).click(), sel);
 // Les pages bien posées sur le livre dessiné : la zone des pages de l'image (x 251 → 1765, y 62 → 1046 sur 2000 × 1117).
 const alignement = () => p.evaluate(() => {
-  const fond = document.querySelector(".grimoire-fond-livre").getBoundingClientRect();
+  const fond = document.getElementById("grimoire-scene").getBoundingClientRect();   // (v568) le cadre de l'ancienne image
   const k = fond.width / 2000;
   const g = document.getElementById("grimoire-page-1").getBoundingClientRect(), d = document.getElementById("grimoire-page-2").getBoundingClientRect();
   const attendu = { gauche: fond.left + 251 * k, dos: fond.left + 1008 * k, droite: fond.left + 1765 * k, haut: fond.top + 62 * k, bas: fond.top + 1046 * k };
@@ -100,10 +100,11 @@ await section(async () => {
   const pendant = await p.evaluate(() => window.GRIMOIRE_PAGEFLIP.getState());
   await p.waitForTimeout(1400);
   const r = await p.evaluate(() => {
-    const scene = document.getElementById("grimoire-scene"), fond = document.querySelector(".grimoire-fond-livre").getBoundingClientRect();
+    // (v568) le cadre de l'ancienne image (2000 × 1117) : la scène ; le nouveau livre est calé dedans.
+    const scene = document.getElementById("grimoire-scene"), fond = scene.getBoundingClientRect();
     return { page: window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), ouvert: scene.classList.contains("ouvert"), zoom: getComputedStyle(scene).transform,
              livreVisible: getComputedStyle(document.querySelector(".grimoire-fond-livre")).opacity === "1", haut: fond.top, bas: innerHeight - fond.bottom, largeur: fond.width, gauche: fond.left, vw: innerWidth, vh: innerHeight,
-             image: /livre_ouvert\.webp/.test(document.querySelector(".grimoire-fond-livre").src) };
+             image: /q_auto,f_auto\/Livre_ancien_v4_nwd5ag\.png/.test(document.querySelector(".grimoire-fond-livre").src) };   // (v568) le nouveau livre de Nico
   });
   verifier("la couverture tourne avec StPageFlip (animation de page)", pendant === "flipping" || pendant === "fold_corner", pendant);
   verifier("le livre ouvert apparaît, sur la double page titre + journal", r.page === 1 && r.ouvert && r.livreVisible && r.image, JSON.stringify({ page: r.page, ouvert: r.ouvert }));
