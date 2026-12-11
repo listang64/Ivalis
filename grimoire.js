@@ -6,9 +6,8 @@
 //
 //  Après l'écran noir de connexion (comptes.js, accueillir), le grimoire
 //  remplace l'ancien menu (#ecran-menu) :
-//    · sur fond beige, le livre fermé — on ne voit que sa couverture ;
-//    · un toucher : la couverture tourne (StPageFlip, vendor/page-flip), le
-//      livre ouvert apparaît derrière et grossit, une petite marge en haut ;
+//    · le livre fermé, debout sur la table, déjà à sa taille de lecture ;
+//    · un toucher fait pivoter le plat rigide et les feuilles de garde ;
 //    · page de gauche : « Ivalis, le jeu de rôle » (v388 : sans les auteurs) ; page de droite, bordée à la plume : « Journal de » et
 //      le nom du joueur surligné, puis Nouvelle partie, Charger partie et
 //      Compte dans des cadres tracés à la main ;
@@ -36,8 +35,7 @@
         // (v543) Les textures des pages, une par côté (grimoire.css, .page-papier) : préchargées avec le reste.
         pageGauche: globalThis.IMAGES.url("img:8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m.png"),   // (v568)
         pageDroite: globalThis.IMAGES.url("img:31ECBF7F-6D3B-43EF-90F7-94E9DB4F1D8F_t92sst.png"),
-        // v305 : la table de bois, l'encrier et la plume (l'image de Nico).
-        table: globalThis.IMAGES.url("img:BG_tjiigl.png"),
+        table: "images/grimoire/salle_marbre.webp",
         // v312 : le fond du sommaire (l'image de Nico), à 20 %, étiré sur la double page.
         // (v397) Nico : « la nouvelle image à mettre en fond de page du sommaire, un peu plus opaque ».
         sommaire: globalThis.IMAGES.url("img:27006076-F2BA-4D58-A6B1-4CE047FD11C0_bxp3xw.png", 1100)
@@ -45,29 +43,6 @@
     const LIVRE = { w: 2000, h: 1117 };
     const ZONE = { x: 251, y: 62, w: 1514, h: 984 };       // les deux pages
     const PAGE = { w: ZONE.w / 2, h: ZONE.h };
-    // L'image de la couverture : ses proportions sont relues au chargement (v314 : la
-    // nouvelle n'a peut-être pas celles de l'ancienne, 1344 × 2000).
-    const COUVERTURE = { w: 1344, h: 2000 };
-    // LA TABLE (v305) : Nico, « voilà l'image que j'aimerais en background…
-    // le livre fermé posé dessus [comme sur l'exemple] ; quand on ouvre et que
-    // ça zoome un peu, la table suit le mouvement ; que l'image s'adapte à tous
-    // les écrans, le plus important c'est que le livre reste à la même place sur
-    // la table, peu importe où l'image est tronquée ». En pixels de l'image de
-    // la table (1672 × 941 ; sa vraie taille est relue au chargement) : la boîte
-    // de l'image de la couverture fermée, à gauche de l'encrier. Fermé, la table
-    // couvre l'écran (recadrée autour du livre) ; le livre y est posé ; la table
-    // est dans la scène, elle zoome avec lui à l'ouverture. Nico ensuite :
-    // « grossis un peu la taille du livre posé sur la table » (560 → 630).
-    const TABLE = { w: 1672, h: 941, livre: { x: 623, y: 150, h: 630 },
-    // v306 : Nico, « le zoom quand le livre s'ouvre ne va pas car les tailles
-    // diffèrent : le livre s'ouvre, dépasse de la table et est complètement sur
-    // la plume et l'encrier ». Les deux images ne s'accordent pas (une moitié du
-    // livre ouvert est presque carrée, la couverture étroite) : le livre ouvert a
-    // sa propre place sur la table — à gauche de l'encrier, sous la plume, à peu
-    // près de la hauteur du livre fermé. Sa reliure (x 68 → 1999, y 43 → 1080 de
-    // l'image du livre ouvert) va dans cette boîte ; la table glisse d'un cadrage
-    // à l'autre pendant l'ouverture, en même temps que le zoom.
-                    ouvert: { x: 200, y: 232, w: 905 } };
     const RELIURE = { x: 68, y: 43, w: 1931, h: 1037 };   // la reliure du livre ouvert, dans son image
     // v298 : Nico, « fais un peu plus rapide l'animation de tourner la page » ;
     // v299 : « accélère encore ».
@@ -341,46 +316,19 @@
     }
 
     // ---------------------------------------------------------------------
-    //  LA MISE EN PAGE : le livre ouvert remplit l'écran (petite marge en
-    //  haut) ; fermé, la couverture est plus petite et centrée.
+    //  Une seule échelle pour le livre fermé et la double page (v569).
+    //  À l'accueil on laisse voir la table sous la reliure. En partie,
+    //  on conserve la place du sous-bandeau et des commandes du jeu.
     // ---------------------------------------------------------------------
-    let tableTaille = { w: TABLE.w, h: TABLE.h };
-    // (v549) Nico : « adapte la taille du livre selon la taille des écrans : que les bords du livre (sans compter les
-    // marque-pages des deux côtés, que l'on retirera plus tard) aillent au bord de l'écran et/ou au bord du bandeau menu
-    // du haut ; compte quand même un espace entre le bandeau et le livre d'une taille de 1 bandeau de libre ».
-    // La reliure du livre ouvert (RELIURE) prend toute la place libre : la largeur de l'écran, et en hauteur du bas de
-    // l'écran jusqu'à une hauteur de bandeau sous le bandeau. Elle touche les côtés ou le haut et le bas de cette place,
-    // et se centre dans l'autre sens. Ce qui dépasse de la reliure (marque-pages, papiers) peut sortir de l'écran.
     function mesurer() {
         const vw = window.innerWidth, vh = window.innerHeight;
-        const bas = basDuMenu(), dessus = bas > 0 ? bas + hauteurDuMenu() : 0;
-        const libre = Math.max(1, vh - dessus);
-        const s = Math.min(vw / RELIURE.w, libre / RELIURE.h);
+        const bas = basDuMenu(), bandeau = hauteurDuMenu();
+        const dessus = bas + bandeau * (enPartie ? 1 : 0.35);
+        const pied = enPartie ? vh : vh * (vw <= vh ? 0.76 : 0.90);
+        const s = Math.min(vw / RELIURE.w, Math.max(1, pied - dessus) / RELIURE.h);
         const gauche = (vw - RELIURE.w * s) / 2 - RELIURE.x * s;
-        // Nico : « On le garde centré, et toujours collé vers le bas de l'écran » (v550) :
-        // la place libre sous le bandeau restera pour le futur sous-bandeau.
-        const haut = vh - RELIURE.h * s - RELIURE.y * s;
-        // La table, fermée : elle couvre l'écran ; recadrée autour du livre, sans
-        // jamais découvrir son bord (un écran extrême : le livre tient d'abord,
-        // le plancher sombre prolonge l'image).
-        const tw = tableTaille.w, th = tableTaille.h, r = tw / TABLE.w;
-        const bh = TABLE.livre.h * th / TABLE.h, bw = bh * COUVERTURE.w / COUVERTURE.h;
-        const bx = TABLE.livre.x * r, by = TABLE.livre.y * th / TABLE.h;
-        const k = Math.min(Math.max(vw / tw, vh / th), vh * 0.92 / bh, vw * 0.92 / bw);
-        let ox = vw / 2 - (bx + bw / 2) * k, oy = vh / 2 - (by + bh / 2) * k;
-        ox = tw * k >= vw ? Math.min(0, Math.max(vw - tw * k, ox)) : (vw - tw * k) / 2;
-        oy = th * k >= vh ? Math.min(0, Math.max(vh - th * k, oy)) : (vh - th * k) / 2;
-        // La couverture fermée (dans la scène : à droite du dos, la hauteur d'une
-        // page) va sur sa place de la table : l'échelle et le décalage de la scène fermée.
-        const lx = (ZONE.x + PAGE.w) * s, ly = ZONE.y * s, lh = PAGE.h * s;
-        const z = bh * k / lh;
-        const tx = ox + bx * k - gauche - z * lx, ty = oy + by * k - haut - z * ly;
-        // La table, dans la scène (elle suit le zoom de l'ouverture).
-        const table = { x: (ox - gauche - tx) / z, y: (oy - haut - ty) / z, w: tw * k / z, h: th * k / z };
-        // Ouvert (v306) : la table sous la reliure du livre ouvert, à sa place.
-        const u = RELIURE.w * s / (TABLE.ouvert.w * r);            // pixels de scène par pixel de table
-        const tableOuverte = { x: RELIURE.x * s - TABLE.ouvert.x * r * u, y: RELIURE.y * s - TABLE.ouvert.y * th / TABLE.h * u, w: tw * u, h: th * u };
-        return { s, gauche, haut, tx, ty, z, table, tableOuverte, vw, vh };
+        const haut = pied - (RELIURE.h + RELIURE.y) * s;
+        return { s, gauche, haut };
     }
     function poser() {
         if (!scene) return;
@@ -390,16 +338,6 @@
         scene.style.width = LIVRE.w * m.s + "px";
         scene.style.height = LIVRE.h * m.s + "px";
         scene.style.setProperty("--u", (PAGE.w * m.s / 100) + "px");   // 1 % de la largeur d'une page
-        scene.style.setProperty("--transform-ferme", `translate(${m.tx}px, ${m.ty}px) scale(${m.z})`);
-        const table = document.getElementById("grimoire-table");
-        if (table) {
-            // Posée à sa place « ouvert » ; fermée, une transformation la ramène sous la couverture.
-            const o = m.tableOuverte, f = m.table, sigma = f.w / o.w;
-            Object.assign(table.style, { left: o.x + "px", top: o.y + "px", width: o.w + "px", height: o.h + "px" });
-            scene.style.setProperty("--table-ferme", `translate(${f.x - o.x}px, ${f.y - o.y}px) scale(${sigma})`);
-        }
-        const ombre = document.getElementById("grimoire-ombre-couverture");
-        if (ombre) Object.assign(ombre.style, { left: (ZONE.x + PAGE.w) * m.s + "px", top: ZONE.y * m.s + "px", height: PAGE.h * m.s + "px" });
         scene.style.setProperty("--s", String(m.s));
         scene.style.setProperty("--marge-gauche", m.gauche + "px");   // (v306) la place à gauche du livre ouvert
         scene.style.setProperty("--place-haut", Math.max(0, m.haut) + "px");   // (v450) la place au-dessus du livre
@@ -568,9 +506,12 @@
         if (!ecran) return false;
         origine = { parent: ecran.parentNode, suivant: ecran.nextSibling };
         ecran.innerHTML = `
-          <div class="grimoire-scene ferme" id="grimoire-scene">
+          <picture>
+            <source media="(orientation: portrait)" srcset="images/grimoire/salle_marbre_portrait.webp">
             <img class="grimoire-table" id="grimoire-table" src="${IMAGES.table}" alt="" draggable="false">
-            <img class="grimoire-ombre-couverture" id="grimoire-ombre-couverture" src="${IMAGES.couverture}" alt="" draggable="false">
+          </picture>
+          <div class="grimoire-scene ferme" id="grimoire-scene">
+            <div class="grimoire-ombre" aria-hidden="true"></div>
             <img class="grimoire-fond-livre" src="${IMAGES.livre}" alt="" draggable="false">
             <!-- (v515) Quitter : un grand texte blanc, en gras, au milieu du livre ; un toucher ailleurs l'efface. -->
             <!-- (v532) Les deux choix, tous deux proposés, avec un effet magique sur le texte blanc. -->
@@ -579,15 +520,24 @@
               <button type="button" class="choix-quitter" id="grimoire-quitter-partie" data-action="quitter-partie" tabindex="-1"><span>Quitter la partie</span></button>
               <button type="button" class="choix-quitter" id="grimoire-quitter-jeu" data-action="quitter-jeu" tabindex="-1"><span>Quitter le jeu</span></button></div>
             <div class="grimoire-livre" id="grimoire-livre">
-              <div class="page-grimoire page-couverture" data-density="hard" id="grimoire-page-0">
-                <img src="${IMAGES.couverture}" alt="Les Chroniques d'Ivalis" draggable="false"></div>
+              <div class="page-grimoire page-dos" data-density="hard" id="grimoire-page-0"></div>
               <div class="page-grimoire page-papier gauche" id="grimoire-page-1"></div>
               <div class="page-grimoire page-papier droite" id="grimoire-page-2"></div>
               <div class="page-grimoire page-papier gauche" id="grimoire-page-3"></div>
               <div class="page-grimoire page-papier droite" id="grimoire-page-4"></div>
               <div class="page-grimoire page-dos" data-density="hard" id="grimoire-page-5"></div>
             </div>
-            <div class="grimoire-attrape" id="grimoire-attrape" role="button" aria-label="Ouvrir le grimoire"></div>
+            <div class="grimoire-ouverture" aria-hidden="true">
+              <div class="grimoire-plat">
+                <div class="page-couverture"><img src="${IMAGES.couverture}" alt="" draggable="false"></div>
+                <div class="grimoire-tranche"></div>
+                <div class="grimoire-interieur"><img class="grimoire-fond-livre" src="${IMAGES.livre}" alt="" draggable="false"></div>
+              </div>
+              <div class="grimoire-garde"></div>
+              <div class="grimoire-garde"></div>
+              <div class="grimoire-garde"><div class="page-papier gauche">${pageTitre()}</div></div>
+            </div>
+            <button type="button" class="grimoire-attrape" id="grimoire-attrape" aria-label="Ouvrir le grimoire"></button>
           </div>
           <p class="grimoire-invite" id="grimoire-invite">Touchez le grimoire pour l'ouvrir</p>
           ${htmlMenuLivre()}`;
@@ -602,14 +552,20 @@
         scene = document.getElementById("grimoire-scene");
         livre = document.getElementById("grimoire-livre");
         attrape = document.getElementById("grimoire-attrape");
-        // La table : sa vraie taille relue au chargement (le livre garde sa place).
-        const imgTable = document.getElementById("grimoire-table");
-        const tableChargee = () => { if (imgTable.naturalWidth > 0) { tableTaille = { w: imgTable.naturalWidth, h: imgTable.naturalHeight }; poser(); } };
-        if (imgTable.complete) tableChargee(); else imgTable.addEventListener("load", tableChargee, { once: true });
-        const imgCouv = livre.querySelector(".page-couverture img");
-        const couvChargee = () => { if (imgCouv.naturalWidth > 0) { COUVERTURE.w = imgCouv.naturalWidth; COUVERTURE.h = imgCouv.naturalHeight; poser(); } };
-        if (imgCouv) { if (imgCouv.complete) couvChargee(); else imgCouv.addEventListener("load", couvChargee, { once: true }); }
-        imgTable.addEventListener("error", () => imgTable.classList.add("absente"), { once: true });
+        // Si le service d'images est indisponible, le livre reste visible.
+        // Le double du plat utilise le même détourage que le fond.
+        scene.querySelectorAll(".page-couverture img, .grimoire-fond-livre").forEach(img => {
+            const fichier = img.classList.contains("grimoire-fond-livre") ? "livre_secours" : "couverture";
+            img.addEventListener("error", () => { img.srcset = "images/grimoire/" + fichier + ".webp"; }, { once: true });
+        });
+        const derniereGarde = scene.querySelector(".grimoire-garde:last-child");
+        const terminer = (ev) => {
+            if (ev.animationName !== "pivoter-plat") return;
+            scene.classList.remove("ouverture");
+            livre.inert = false;
+        };
+        derniereGarde.addEventListener("animationend", terminer);
+        derniereGarde.addEventListener("animationcancel", terminer);
         for (let i = 0; i <= 5; i++) pages[i] = document.getElementById("grimoire-page-" + i);
         dos = pages[5];
         vierges = Array.from({ length: NB_VIERGES }, (_, i) => {
@@ -825,8 +781,14 @@
     }
     function ouvrirLivre() {
         if (ouvert || !pageFlip) return;
-        etatOuvert(true);                       // le bruit de la couverture qui tourne suffit (v298)
-        try { pageFlip.flipNext("top"); } catch (e) { try { pageFlip.turnToPage(1); } catch (e2) {} }
+        // Le moteur affiche directement le journal sous le plat rigide.
+        // On garde StPageFlip pour les pages souples suivantes.
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            scene.classList.add("ouverture");
+            livre.inert = true;
+        }
+        etatOuvert(true);
+        pageFlip.turnToPage(1);
     }
     function surTourne(index) {
         if (defileEnCours) return;               // (v306) les feuillets qui passent ne comptent pas
@@ -1136,7 +1098,7 @@
             }
             return;
         }
-        if (!ouvert) etatOuvert(true);
+        if (!ouvert) ouvrirLivre();
         // (v548) Nico : « quand on clique de Carte à Récit, le bouton sélectionné sursaute vers Tâches ». Demandée pendant que le
         // livre bouge, la page voulue peut être une fonction : elle se calcule à l'arrivée, quand les pages entrées avant elle
         // entre-temps (combats, groupe…) comptent — un numéro gardé en attente tombait quelques pages trop tôt.
@@ -1293,7 +1255,7 @@
         if (action === "son-livre") { if (window.SON_POSTIT) window.SON_POSTIT.basculer(); return; }
         // (v312) Le marque-page du menu : la page principale (le journal), en partie ou non.
         if (action === "marque-menu") {
-            if (!pageFlip || !ouvert) return;
+            if (!ouvert) return ouvrirLivre();
             const ici = pageFlip.getCurrentPageIndex();
             if (ici !== 1 && ici !== 2) allerALaPage(1);
             return;
@@ -1384,10 +1346,17 @@
         }
         return true;
     };
-    // Les trois images se chargent dès la page prête : le grimoire est l'écran
+    // Les images se chargent dès la page prête : le grimoire est l'écran
     // qui suit la connexion, il doit apparaître d'un coup.
     window.addEventListener("load", () => {
-        Object.values(IMAGES).forEach(src => { const img = new Image(); img.decoding = "async"; img.src = src; });
+        Object.values(IMAGES).forEach(src => {
+            const img = new Image();
+            if (src === IMAGES.pageGauche || src === IMAGES.pageDroite) {
+                img.onerror = () => document.getElementById("ecran-grimoire")?.classList.add("papier-local");
+            }
+            img.decoding = "async";
+            img.src = src;
+        });
     });
     window.ouvrirGrimoire = ouvrirLivre;
     window.allerChapitreGrimoire = allerAuChapitre;

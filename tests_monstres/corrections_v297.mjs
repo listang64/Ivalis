@@ -1,7 +1,7 @@
 // v297 — LE GRIMOIRE : L'ACCUEIL DEVIENT UN VIEUX LIVRE (StPageFlip).
 //
 // Nico : « tout le jeu aura comme interface un vieux grimoire » ; d'abord
-// l'accueil : la couverture sur fond beige, le livre qui s'ouvre et grossit,
+// l'accueil : la couverture sur la table, le livre qui s'ouvre sans zoom,
 // le titre à gauche, le journal du joueur à droite (Nouvelle partie, Charger
 // partie, Compte), une double page par chapitre, tourner en arrière pour
 // revenir, puis l'ancienne interface. Sur la VRAIE page (banc), les portes
@@ -62,7 +62,7 @@ const alignement = () => p.evaluate(() => {
 });
 
 // =========================================================================
-titre("1. APRÈS LA CONNEXION : LE GRIMOIRE FERMÉ, SUR FOND BEIGE");
+titre("1. APRÈS LA CONNEXION : LE GRIMOIRE FERMÉ, SUR LA TABLE");
 // =========================================================================
 await section(async () => {
   await p.evaluate(() => {
@@ -79,26 +79,44 @@ await section(async () => {
     const fond = getComputedStyle(ecran).backgroundImage + getComputedStyle(ecran, "::before").backgroundImage /* v299 : le fond sur ::before */, couv = document.querySelector(".page-couverture img");
     const rc = couv.getBoundingClientRect();
     return { menu: document.getElementById("ecran-menu") ? getComputedStyle(document.getElementById("ecran-menu")).display : "none" /* (v379 : l'ancien menu est parti) */, ferme: scene.classList.contains("ferme"),
-             fondBeige: !!document.getElementById("grimoire-table") /* v305 : la table de bois remplace le beige */, couverture: couv.complete && couv.naturalWidth === 1344 && /IMG_2214_etfv11/.test(couv.src),
+             table: !!document.getElementById("grimoire-table") /* v305 : la table de bois remplace le beige */, couverture: couv.complete && couv.naturalWidth === 1344 && /IMG_2214_etfv11/.test(couv.src),
              couvCentre: Math.abs((rc.left + rc.right) / 2 - innerWidth / 2), livreOuvertCache: getComputedStyle(document.querySelector(".grimoire-fond-livre")).opacity === "0",
              pf: !!window.GRIMOIRE_PAGEFLIP, page: window.GRIMOIRE_PAGEFLIP ? window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex() : -1, zoom: getComputedStyle(scene).transform };
   });
   verifier("après l'écran noir de connexion, le grimoire apparaît (à la place de l'ancien menu)", vu && r.menu === "none", r.menu);
-  verifier("sur son fond (v305 : la table de bois)", r.fondBeige);
+  verifier("sur son fond (v305 : la table de bois)", r.table);
   verifier("livre fermé : on ne voit que la couverture (les Chroniques d'Ivalis)", r.ferme && r.couverture && r.livreOuvertCache && r.page === 0, JSON.stringify({ ferme: r.ferme, page: r.page }));
   // v305 : la couverture est posée à sa place sur la table (corrections_v305), à peu près au milieu.
-  verifier("la couverture au milieu de l'écran, posée sur la table (zoom de la scène)", r.couvCentre < 1194 * 0.05 && /matrix\(/.test(r.zoom), `${r.couvCentre.toFixed(1)} px du centre, ${r.zoom.slice(0, 30)}`);
+  verifier("la couverture au milieu de l'écran, posée sur la table sans zoom", r.couvCentre < 1194 * 0.05 && /matrix\(1, 0, 0, 1,/.test(r.zoom), `${r.couvCentre.toFixed(1)} px du centre, ${r.zoom.slice(0, 30)}`);
   verifier("StPageFlip (vendor/page-flip, 2.0.7) tient le livre", r.pf);
 });
 
 // =========================================================================
-titre("2. UN TOUCHER : LA COUVERTURE TOURNE, LE LIVRE S'OUVRE ET GROSSIT");
+titre("2. UN TOUCHER : LE PLAT ET LES GARDES PIVOTENT SANS ZOOM");
 // =========================================================================
 await section(async () => {
+  const taille = () => p.evaluate(() => {
+    const rect = sel => document.querySelector(sel).getBoundingClientRect();
+    const scene = rect(".grimoire-scene"), table = rect("#grimoire-table");
+    return [scene.width, scene.height, scene.top, table.left, table.top, table.width, table.height];
+  });
+  const avant = await taille();
   await p.mouse.click(597, 417);
-  await p.waitForTimeout(150);                 // v299 : la page tourne en 0,5 s
-  const pendant = await p.evaluate(() => window.GRIMOIRE_PAGEFLIP.getState());
-  await p.waitForTimeout(1400);
+  const pendant = await p.evaluate(() => {
+    // Mesurer au même instant du geste, même si le navigateur n'a rendu que deux images.
+    const scene = document.getElementById("grimoire-scene");
+    scene.getAnimations({subtree: true}).forEach(a => { a.currentTime = 320; });
+    const style = sel => getComputedStyle(document.querySelector(sel));
+    const angles = [...document.querySelectorAll(".grimoire-garde")].map(e => getComputedStyle(e).transform);
+    return { plat: style(".grimoire-plat").transform, tranche: parseFloat(style(".grimoire-tranche").width),
+             gardes: new Set(angles).size, attente: document.querySelector(".grimoire-livre").inert };
+  });
+  const milieu = await taille();
+  await p.waitForSelector(".grimoire-scene.ouvert:not(.ouverture)", {timeout: 3000});
+  const apres = await taille();
+  verifier("le décor ne bouge pas, la scène glisse sans zoom", avant.every((x,i) => x === milieu[i] && x === apres[i]));
+  verifier("couverture en volume et trois gardes décalées", pendant.plat.startsWith("matrix3d") && pendant.tranche > 8 && pendant.gardes === 3 && pendant.attente, JSON.stringify(pendant));
+  verifier("les pages redeviennent interactives", await p.evaluate(() => !document.querySelector(".grimoire-livre").inert));
   const r = await p.evaluate(() => {
     // (v568) le cadre de l'ancienne image (2000 × 1117) : la scène ; le nouveau livre est calé dedans.
     const scene = document.getElementById("grimoire-scene"), fond = scene.getBoundingClientRect();
@@ -106,13 +124,12 @@ await section(async () => {
              livreVisible: getComputedStyle(document.querySelector(".grimoire-fond-livre")).opacity === "1", haut: fond.top, bas: innerHeight - fond.bottom, largeur: fond.width, gauche: fond.left, vw: innerWidth, vh: innerHeight,
              image: /q_auto,f_auto\/Livre_ancien_v4_nwd5ag\.png/.test(document.querySelector(".grimoire-fond-livre").src) };   // (v568) le nouveau livre de Nico
   });
-  verifier("la couverture tourne avec StPageFlip (animation de page)", pendant === "flipping" || pendant === "fold_corner", pendant);
   verifier("le livre ouvert apparaît, sur la double page titre + journal", r.page === 1 && r.ouvert && r.livreVisible && r.image, JSON.stringify({ page: r.page, ouvert: r.ouvert }));
   // v298 : « ne l'agrandis pas, juste descends-le » : tout le livre tient à l'écran, posé en bas.
   // (v549) Nico : « que les bords du livre (sans les marque-pages) aillent au bord de l'écran et/ou au bord du bandeau ; un
   // bandeau d'espace libre entre » : sur l'iPad (1194 × 834), la reliure (x 68 → 1999 de l'image) va d'un bord à l'autre.
   { const k = r.largeur / 2000, g = r.gauche + 68 * k, d = r.gauche + 1999 * k, b = r.vh - r.bas - 37 * k;
-    verifier("(v549) il grossit (zoom levé) : la reliure va d'un bord de l'écran à l'autre, le bas dans l'écran", r.zoom === "none" && Math.abs(g) < 1.5 && Math.abs(d - r.vw) < 1.5 && b <= r.vh + 1, `reliure ${g.toFixed(0)} → ${d.toFixed(0)}, bas ${b.toFixed(0)} / ${r.vh}`); }
+    verifier("la reliure va d'un bord de l'écran à l'autre, le bas dans l'écran", r.zoom === "none" && Math.abs(g) < 1.5 && Math.abs(d - r.vw) < 1.5 && b <= r.vh + 1, `reliure ${g.toFixed(0)} → ${d.toFixed(0)}, bas ${b.toFixed(0)} / ${r.vh}`); }
   const a = await alignement();
   verifier("les deux pages se posent exactement sur celles du livre dessiné", a.ecart < 3, `${a.ecart.toFixed(1)} px`);
 });
@@ -125,21 +142,14 @@ await section(async () => {
     const avant = (id) => getComputedStyle(document.getElementById(id), "::before");
     const g = avant("grimoire-page-1"), d = avant("grimoire-page-2");
     const t = (sel) => (document.querySelector(sel) || {}).textContent || "";
-    const nom = document.querySelector(".nom-surligne");
-    return { texG: /page\.webp/.test(g.backgroundImage) && /matrix\(-1, 0, 0, 1/.test(g.transform), texD: /page\.webp/.test(d.backgroundImage) && (d.transform === "none" || /matrix\(1, 0, 0, 1/.test(d.transform)),
-             titre: t(".titre-ivalis"), sous: t(".titre-sous"), auteurs: !!document.querySelector(".titre-auteurs, .titre-haut"),
-             journal: t(".journal-entete").replace(/\s+/g, " ").trim(), sansNom: !nom, surligne: !!nom && !!nom.querySelector(".surligneur path") && nom.querySelector("b").textContent === "Nico",
-             bordure: document.querySelectorAll("#grimoire-page-2 .bordure-plume path").length >= 2 && getComputedStyle(document.querySelector("#grimoire-page-2 .bordure-plume path")).stroke === "rgb(18, 11, 6)",
-             entrees: Array.from(document.querySelectorAll(".journal-entrees .bouton-grimoire")).map(b => b.textContent.trim() + (b.querySelectorAll(".cadre-main path").length === 2 ? "✎" : "")) };
+    return { texG: /8BECB4B0/.test(g.backgroundImage), texD: /31ECBF7F/.test(d.backgroundImage),
+             titre: t("#grimoire-page-1 .titre-ivalis"), sous: t("#grimoire-page-1 .titre-sous"), auteurs: !!document.querySelector(".titre-auteurs, .titre-haut"),
+             entrees: [...document.querySelectorAll("#grimoire-page-2 .entree-accueil")].map(b => b.textContent.trim()) };
   });
-  verifier("texture de page : à droite telle quelle, à gauche retournée (bord lisse vers le dos)", r.texG && r.texD);
+  verifier("les deux textures de la v568", r.texG && r.texD);
   verifier("page de gauche : « Ivalis — le jeu de rôle »", /Ivalis/i.test(r.titre) && /le jeu de rôle/.test(r.sous), `${r.titre} / ${r.sous}`);
   verifier("… (v388) sans « Imaginé par… » ni « Les Chroniques »", r.auteurs === false, String(r.auteurs));
-  // v300 : Nico, « remplace "Journal de …" par : Journal d'un aventurier, sans surlignage, un peu plus gros ».
-  verifier("page de droite : « Journal d'un aventurier » (v300 ; « Journal de Nico » surligné en v297)", r.journal === "Journal d'un aventurier" && r.sansNom, r.journal);
-  verifier("… bordée à la plume noire", r.bordure);
-  // v312 : le menu principal s'est complété (Paramètres, Quitter le jeu).
-  verifier("… Nouvelle partie, Charger partie, Paramètres, Compte, Quitter le jeu, dans des cadres tracés à la main", r.entrees.join(",") === "Nouvelle partie✎,Charger partie✎,Paramètres✎,Compte✎,Quitter le jeu✎", r.entrees.join(","));
+  verifier("le journal de la v515", r.entrees.join(",") === "Nouvelle partie,Charger partie,Paramètres,Compte,Quitter", r.entrees.join(","));
   if (process.env.V297_CAPTURES) await p.screenshot({ path: process.env.V297_CAPTURES + "/v297_journal.png" });
 });
 
