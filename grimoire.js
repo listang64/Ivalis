@@ -317,15 +317,16 @@
 
     // ---------------------------------------------------------------------
     //  Une seule échelle pour le livre fermé et la double page (v569).
-    //  À l'accueil on laisse voir la table sous la reliure. En partie,
-    //  on conserve la place du sous-bandeau et des commandes du jeu.
+    //  Le cadrage fixe la taille. La marge au pied du livre ne change
+    //  que sa position, sans agrandir la couverture ni la double page.
     // ---------------------------------------------------------------------
     function mesurer() {
         const vw = window.innerWidth, vh = window.innerHeight;
         const bas = basDuMenu(), bandeau = hauteurDuMenu();
         const dessus = bas + bandeau * (enPartie ? 1 : 0.35);
-        const pied = enPartie ? vh : vh * (vw <= vh ? 0.76 : 0.90);
-        const s = Math.min(vw / RELIURE.w, Math.max(1, pied - dessus) / RELIURE.h);
+        const cadrage = enPartie ? vh : vh * (vw <= vh ? 0.76 : 0.90);
+        const s = Math.min(vw / RELIURE.w, Math.max(1, cadrage - dessus) / RELIURE.h);
+        const pied = vh - (enPartie ? 0 : Math.min(12, Math.max(5, vh * 0.012)));
         const gauche = (vw - RELIURE.w * s) / 2 - RELIURE.x * s;
         const haut = pied - (RELIURE.h + RELIURE.y) * s;
         return { s, gauche, haut };
@@ -335,6 +336,7 @@
         const m = mesurer();
         scene.style.left = m.gauche + "px";
         scene.style.top = m.haut + "px";
+        ecran.style.setProperty("--haut-reliure", (m.haut + RELIURE.y * m.s) + "px");
         scene.style.width = LIVRE.w * m.s + "px";
         scene.style.height = LIVRE.h * m.s + "px";
         scene.style.setProperty("--u", (PAGE.w * m.s / 100) + "px");   // 1 % de la largeur d'une page

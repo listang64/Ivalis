@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1280" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="encre" x2="1" y2="0.35">
+      <stop stop-color="#6c4827"/>
+      <stop offset=".26" stop-color="#96744d"/>
+      <stop offset=".54" stop-color="#64421f"/>
+      <stop offset=".81" stop-color="#956d46"/>
+      <stop offset="1" stop-color="#68431f"/>
+    </linearGradient>
+    <path id="coin" d="M32 0V27H9V9H24V19H17"/>
+  </defs>
+  <g fill="none" stroke="url(#encre)" stroke-width="2.5" opacity=".85">
+    <path d="M66 80L894 81V1198H66Z"/>
+    <use href="#coin" transform="translate(66 80)"/>
+    <use href="#coin" transform="translate(894 81) scale(-1 1)"/>
+    <use href="#coin" transform="translate(66 1198) scale(1 -1)"/>
+    <use href="#coin" transform="translate(894 1198) scale(-1 -1)"/>
+  </g>
+</svg>

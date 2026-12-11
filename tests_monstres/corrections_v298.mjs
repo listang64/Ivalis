@@ -106,7 +106,8 @@ await section(async () => {
   // (v549) Nico : « que les bords du livre aillent au bord de l'écran et/ou au bord du bandeau » : la reliure (x 68 → 1999) va d'un bord à l'autre.
   { const k = r.largeur / 2000, g = r.gauche + 68 * k, d = r.gauche + 1999 * k;
     verifier("(v549) la reliure va d'un bord de l'écran à l'autre (iPad)", Math.abs(g) < 1.5 && Math.abs(d - r.vw) < 1.5, `${g.toFixed(0)} → ${d.toFixed(0)} / ${r.vw}`); }
-  verifier("le livre repose sur la table", Math.abs(r.vh - r.bas - 37 * r.largeur / 2000 - r.vh * 0.9) < 1.5);
+  const marge = r.bas + 37 * r.largeur / 2000;
+  verifier("une fine marge sous la reliure", marge >= 5 && marge <= 12, marge.toFixed(1) + " px");
   const a = await alignement();
   verifier("les pages restent posées au pixel sur le livre dessiné", a.ecart < 3, `${a.ecart.toFixed(1)} px`);
 });

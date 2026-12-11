@@ -15,7 +15,7 @@ const RACINE = process.env.IVALIS_RACINE || '/home/user/Ivalis';
 let echecs = 0;
 const verifier = (l, c, d = "") => { if (!c) echecs++; console.log(`  ${l.padEnd(78)} ${c ? "OK" : "ÉCHEC"} ${d}`); };
 const lire = (f) => { try { return fs.readFileSync(path.join(RACINE, f), 'utf-8'); } catch (e) { return ""; } };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
+const TYPES = { '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 const serveur = http.createServer((req, res) => {
   const chemin = path.join(RACINE, decodeURIComponent(req.url.split('?')[0]));
   if (!chemin.startsWith(RACINE) || !fs.existsSync(chemin) || fs.statSync(chemin).isDirectory()) { res.writeHead(404); res.end('non trouvé'); return; }
@@ -101,6 +101,14 @@ await section(async () => {
     return [scene.width, scene.height, scene.top, table.left, table.top, table.width, table.height];
   });
   const avant = await taille();
+  const motifs = await p.evaluate(async () => {
+    const cadre = new Image();
+    cadre.src = "images/grimoire/cadre_meandre.svg";
+    await cadre.decode();
+    return ["#grimoire-page-1", "#grimoire-page-2", ".grimoire-garde"].every(sel =>
+      getComputedStyle(document.querySelector(sel)).backgroundImage.includes("cadre_meandre.svg"));
+  });
+  verifier("hors ligne, le cadre en méandre reste sur les deux pages et les gardes", motifs);
   await p.mouse.click(597, 417);
   const pendant = await p.evaluate(() => {
     // Mesurer au même instant du geste, même si le navigateur n'a rendu que deux images.
