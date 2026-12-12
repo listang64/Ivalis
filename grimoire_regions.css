@@ -47,9 +47,9 @@
 .route-groupe-livre { fill: none; stroke: #7a0d0d; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 12; opacity: 0.9; }
 .route-groupe-livre.provisoire { opacity: 0.55; }
 .croix-groupe-livre { fill: none; stroke: #7a0d0d; stroke-width: 4; stroke-linecap: round; }
-/* Une lueur courte suit le clignotement du point, sans anneau autour. */
+/* La lueur dorée se diffuse autour du point et suit son clignotement. */
 .point-groupe-coeur { fill: #ff1818; stroke: none;
-    filter: blur(1px) drop-shadow(0 0 2.5px rgba(255, 255, 255, 0.9));
+    filter: blur(1px) drop-shadow(0 0 3px #ffd45a) drop-shadow(0 0 5px rgba(255, 186, 36, 0.65));
     animation: point-groupe-clignote 1.2s ease-in-out infinite; }
 @keyframes point-groupe-clignote {
     0%, 25%, 100% { opacity: 1; }

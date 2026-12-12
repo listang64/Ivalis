@@ -284,8 +284,9 @@ await section(async () => {
       anim: st.animationName, duree: parseFloat(st.animationDuration), fill: st.fill, filtre: st.filter, rayon: +coeur.getAttribute("r"), images: document.querySelectorAll("#calque-groupe-livre image").length }; });
   const point = await lirePoint();
   verifier("sur la carte du monde, le point est au milieu de la boîte de la région du groupe", pose && point && /translate\(1000(\.0+)? 375(\.0+)?\)/.test(point.t), JSON.stringify(point));
-  verifier("un seul point rouge réduit de 20 %, sans contour, aux bords diffus et avec un halo blanc", point && point.cercles === 1 && point.contour === "none"
-    && point.fill === "rgb(255, 24, 24)" && point.filtre.includes("blur(") && point.filtre.includes("drop-shadow") && point.filtre.includes("255, 255, 255")
+  verifier("un seul point rouge réduit de 20 %, sans contour, aux bords diffus et avec un halo doré élargi", point && point.cercles === 1 && point.contour === "none"
+    && point.fill === "rgb(255, 24, 24)" && point.filtre.includes("blur(") && point.filtre.includes("255, 212, 90")
+    && point.filtre.includes("255, 186, 36") && point.filtre.includes("5px")
     && Math.abs(point.rayon - 6.8 * 0.8) < 0.001 && point.images === 0);
   verifier("le clignotement alterne entre un point vif et un point très atténué", point && point.anim === "point-groupe-clignote"
     && Math.min(...point.opacites) <= 0.25 && Math.max(...point.opacites) === 1);
