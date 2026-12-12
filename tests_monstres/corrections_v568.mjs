@@ -146,10 +146,10 @@ await section(async () => {
              vg: getComputedStyle(document.documentElement).getPropertyValue("--image-page-gauche"), vd: getComputedStyle(document.documentElement).getPropertyValue("--image-page-droite") };
   });
   verifier("le livre ouvert : Livre_ancien_v4 en q_auto,f_auto", /\/image\/upload\/q_auto,f_auto\/Livre_ancien_v4_nwd5ag\.png$/.test(r.livre), r.livre.replace(/cloudinary\.com\/[^/]+/, "…"));
-  verifier("la page de gauche : la nouvelle texture en q_auto,f_auto", /q_auto,f_auto\/8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m\.png/.test(r.vg) && /8BECB4B0/.test(r.g), r.g.replace(/cloudinary\.com\/[^/]+/, "…"));
-  verifier("la page de droite : la nouvelle texture en q_auto,f_auto", /q_auto,f_auto\/31ECBF7F-6D3B-43EF-90F7-94E9DB4F1D8F_t92sst\.png/.test(r.vd) && /31ECBF7F/.test(r.d), r.d.replace(/cloudinary\.com\/[^/]+/, "…"));
+  verifier("la page de gauche : la nouvelle texture en q_auto,f_auto", /q_auto,f_auto\/v1797002681\/3A860DB7-C59A-466C-96F3-89BA5A8939C4_latm2f\.png/.test(r.vg) && /3A860DB7/.test(r.g), r.g.replace(/cloudinary\.com\/[^/]+/, "…"));
+  verifier("la page de droite : la nouvelle texture en q_auto,f_auto", /q_auto,f_auto\/v1797002685\/page_droite_v2_qvgmzt\.png/.test(r.vd) && /page_dro/.test(r.d), r.d.replace(/cloudinary\.com\/[^/]+/, "…"));
   const g = lire("grimoire.js");
-  verifier("préchargées avec le livre (grimoire.js), plus l'ancien livre local", /livre: globalThis\.IMAGES\.url\("img:Livre_ancien_v4_nwd5ag\.png"\)/.test(g) && /pageGauche: globalThis\.IMAGES\.url\("img:8BECB4B0/.test(g) && /pageDroite: globalThis\.IMAGES\.url\("img:31ECBF7F/.test(g) && !/livre_ouvert\.webp/.test(g));
+  verifier("préchargées avec le livre (grimoire.js), plus l'ancien livre local", /livre: globalThis\.IMAGES\.url\("img:Livre_ancien_v4_nwd5ag\.png"\)/.test(g) && /pageGauche: globalThis\.IMAGES\.url\("img:v1797002681\/3A860DB7/.test(g) && /pageDroite: globalThis\.IMAGES\.url\("img:v1797002685\/page_dro/.test(g) && !/livre_ouvert\.webp/.test(g));
   verifier("plus les anciennes textures dans le jeu", !/page_gauche_hl12vn|page_droite_kbgrbp/.test(g + lire("index.html")));
 });
 
@@ -178,7 +178,7 @@ await section(async () => {
   await p.setViewportSize({ width: 1194, height: 834 }); await p.waitForTimeout(400);
   const css = lire("grimoire.css");
   verifier("les pages s'étirent toujours sur toute leur place (100 % × 100 %)", /\.page-papier::before \{[^}]*center \/ 100% 100% no-repeat/.test(css));
-  verifier("la carte du monde garde son ancienne texture (v544)", /\.page-papier\.page-carte\.gauche::before, \.page-papier\.page-carte\.droite::before \{ background-image: url\('images\/grimoire\/page\.webp\?v=1'\); \}/.test(css));
+  verifier("la loupe reprend le papier de chaque côté", ["gauche","droite"].every(c => lire("loupe_cartes.css").includes("var(--image-page-" + c + ")")));
 });
 
 titre("3. LE CODE");

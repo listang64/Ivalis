@@ -105,10 +105,15 @@ await section(async () => {
     const cadre = new Image();
     cadre.src = "images/grimoire/cadre_meandre.svg";
     await cadre.decode();
-    return ["#grimoire-page-1", "#grimoire-page-2", ".grimoire-garde"].every(sel =>
-      getComputedStyle(document.querySelector(sel)).backgroundImage.includes("cadre_meandre.svg"));
+    const recit = document.createElement("div");
+    recit.className = "page-papier gauche page-suite";
+    document.querySelector("#ecran-grimoire").append(recit);
+    const encadre = getComputedStyle(recit).backgroundImage.includes("cadre_meandre.svg");
+    recit.remove();
+    return encadre && ["#grimoire-page-1", "#grimoire-page-2", ".grimoire-garde"].every(sel =>
+      !getComputedStyle(document.querySelector(sel)).backgroundImage.includes("cadre_meandre.svg"));
   });
-  verifier("hors ligne, le cadre en méandre reste sur les deux pages et les gardes", motifs);
+  verifier("hors ligne, le cadre en méandre reste sur le récit seul", motifs);
   // v572 : certains PC signalent une réduction des animations. Le clic doit
   // quand même faire pivoter le plat et les trois gardes.
   await p.emulateMedia({ reducedMotion: "reduce" });
@@ -154,11 +159,11 @@ await section(async () => {
     const avant = (id) => getComputedStyle(document.getElementById(id), "::before");
     const g = avant("grimoire-page-1"), d = avant("grimoire-page-2");
     const t = (sel) => (document.querySelector(sel) || {}).textContent || "";
-    return { texG: /8BECB4B0/.test(g.backgroundImage), texD: /31ECBF7F/.test(d.backgroundImage),
+    return { texG: /3A860DB7/.test(g.backgroundImage), texD: /page_droite_v2_qvgmzt/.test(d.backgroundImage),
              titre: t("#grimoire-page-1 .titre-ivalis"), sous: t("#grimoire-page-1 .titre-sous"), auteurs: !!document.querySelector(".titre-auteurs, .titre-haut"),
              entrees: [...document.querySelectorAll("#grimoire-page-2 .entree-accueil")].map(b => b.textContent.trim()) };
   });
-  verifier("les deux textures de la v568", r.texG && r.texD);
+  verifier("les deux textures du sommaire de la v573", r.texG && r.texD);
   verifier("page de gauche : « Ivalis — le jeu de rôle »", /Ivalis/i.test(r.titre) && /le jeu de rôle/.test(r.sous), `${r.titre} / ${r.sous}`);
   verifier("… (v388) sans « Imaginé par… » ni « Les Chroniques »", r.auteurs === false, String(r.auteurs));
   verifier("le journal de la v515", r.entrees.join(",") === "Nouvelle partie,Charger partie,Paramètres,Compte,Quitter", r.entrees.join(","));

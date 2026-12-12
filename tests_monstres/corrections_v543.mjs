@@ -179,11 +179,11 @@ await section(async () => {
     return { g: essai("gauche"), d: essai("droite") };
   });
   // (v568) Nico : « change les images […] des pages utilisées dans le livre » : les nouvelles textures.
-  verifier("page gauche : page_gauche (q_auto,f_auto), sans retournement", /q_auto,f_auto\/(v\d+\/)?8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m\.png/.test(r.g.image) && r.g.transform === "none", JSON.stringify(r.g));
-  verifier("page droite : page_droite (q_auto,f_auto)", /q_auto,f_auto\/(v\d+\/)?31ECBF7F-6D3B-43EF-90F7-94E9DB4F1D8F_t92sst\.png/.test(r.d.image), JSON.stringify(r.d));
+  verifier("page gauche : page_gauche (q_auto,f_auto), sans retournement", /q_auto,f_auto\/v1797002681\/3A860DB7-C59A-466C-96F3-89BA5A8939C4_latm2f\.png/.test(r.g.image) && r.g.transform === "none", JSON.stringify(r.g));
+  verifier("page droite : page_droite (q_auto,f_auto)", /q_auto,f_auto\/v1797002685\/page_droite_v2_qvgmzt\.png/.test(r.d.image), JSON.stringify(r.d));
   verifier("mêmes dimensions : étirée sur toute la page (100 % 100 %, inset 0)", r.g.taille === "100% 100%" && r.d.taille === "100% 100%" && r.g.inset === "0px 0px 0px 0px", r.g.taille + " / " + r.g.inset);
-  // (v566) Les images passent par le service des images (images_service.js) : des identifiants, sans numéro de version.
-  verifier("préchargées avec les images du livre (grimoire.js)", /pageGauche: globalThis\.IMAGES\.url\("img:8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m\.png"\)/.test(lire("grimoire.js")) && /pageDroite: globalThis\.IMAGES\.url\("img:31ECBF7F-6D3B-43EF-90F7-94E9DB4F1D8F_t92sst\.png"\)/.test(lire("grimoire.js")));
+  // (v566) Les images passent par le service des images (images_service.js) : les identifiants incluent la version fournie.
+  verifier("préchargées avec les images du livre (grimoire.js)", /pageGauche: globalThis\.IMAGES\.url\("img:v1797002681\/3A860DB7-C59A-466C-96F3-89BA5A8939C4_latm2f\.png"\)/.test(lire("grimoire.js")) && /pageDroite: globalThis\.IMAGES\.url\("img:v1797002685\/page_droite_v2_qvgmzt\.png"\)/.test(lire("grimoire.js")));
 });
 
 titre("5. LIVRAISON");

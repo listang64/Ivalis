@@ -192,12 +192,12 @@
 .page-grimoire { overflow: hidden; }
 .page-dos { background: #2a1a12; }
 .page-papier { background: transparent; }
-/* Le papier de secours reprend les coins en méandre des deux textures.
-   Le même cadre suit les gardes. La carte garde son parchemin sans cadre. */
-.papier-local .page-papier:not(.page-carte), .papier-local .grimoire-garde {
-  background: url('images/grimoire/cadre_meandre.svg') center / 100% 100% no-repeat,
+/* Le cadre en méandre reste réservé au récit, même hors ligne. */
+.papier-local .page-papier, .papier-local .grimoire-garde {
+  background: var(--cadre-papier, none) center / 100% 100% no-repeat,
               url('images/grimoire/livre_secours.webp') var(--papier-x, 19.4%) 50% / 260% 111.9% no-repeat;
 }
+.papier-local .page-suite { --cadre-papier: url('images/grimoire/cadre_meandre.svg'); }
 .papier-local .page-papier.gauche { --papier-x: 19.4%; }
 .papier-local .page-papier.droite, .papier-local .grimoire-garde { --papier-x: 81.1%; }
 .page-papier::before {
@@ -208,10 +208,8 @@
    l'image) » : une image par côté, chacune son dos du bon côté (plus de retournement à gauche). */
 .page-papier.gauche::before { background-image: var(--image-page-gauche); }   /* (v566) le service des images (index.html) */
 .page-papier.droite::before { background-image: var(--image-page-droite); }   /* (v566) le service des images (index.html) */
-/* (v544) Nico : « les anciennes images de fond de page, remets-les uniquement pour la double page map global » :
-   la carte du monde (pageCarte, grimoire.js) garde l'ancienne texture, retournée à gauche comme avant. */
-.page-papier.page-carte.gauche::before, .page-papier.page-carte.droite::before { background-image: url('images/grimoire/page.webp?v=1'); }
-.page-papier.page-carte.gauche::before { transform: scaleX(-1); }
+.page-papier.page-suite.gauche::before { background-image: var(--image-recit-gauche); }
+.page-papier.page-suite.droite::before { background-image: var(--image-recit-droite); }
 /* LA PLIURE (v298). Nico : « il n'y a pas d'ombrage au centre du livre au
    niveau de la pliure ». Chaque page s'assombrit en approchant du dos — un
    creux, puis la lumière revient — et l'ombre tourne avec la page.

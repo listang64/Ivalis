@@ -76,15 +76,17 @@ const fond = () => p.evaluate(() => {
   return {
     carteG: essai("page-grimoire page-papier gauche page-carte"), carteD: essai("page-grimoire page-papier droite page-carte"),
     pageG: essai("page-grimoire page-papier gauche page-vierge"), pageD: essai("page-grimoire page-papier droite page-vierge"),
+    recitG: essai("page-papier gauche page-suite"), recitD: essai("page-papier droite page-suite"),
     regionG: essai("page-grimoire page-papier gauche page-region")
   };
 });
 
-titre("1. LA CARTE DU MONDE : L'ANCIENNE TEXTURE");
+titre("1. LA CARTE DU MONDE : LES NOUVELLES TEXTURES");
 await section(async () => {
   const f = await fond();
-  verifier("page gauche de la carte : images/grimoire/page.webp, retournée comme avant", /images\/grimoire\/page\.webp/.test(f.carteG.image) && /^matrix\(-1, 0, 0, 1/.test(f.carteG.transform), JSON.stringify(f.carteG));
-  verifier("page droite de la carte : images/grimoire/page.webp, à l'endroit", /images\/grimoire\/page\.webp/.test(f.carteD.image) && f.carteD.transform === "none", JSON.stringify(f.carteD));
+  verifier("carte gauche sans miroir", f.carteG.image === f.pageG.image && f.carteG.transform === "none");
+  verifier("carte droite sans miroir", f.carteD.image === f.pageD.image && f.carteD.transform === "none");
+  verifier("récit seul avec motifs", f.recitG.image.includes("q_auto,f_auto/8BECB4B0") && f.recitD.image.includes("q_auto,f_auto/31ECBF7F"));
   verifier("mêmes dimensions (100 % 100 %)", f.carteG.taille === "100% 100%" && f.carteD.taille === "100% 100%");
   const vraie = await p.evaluate(() => [...document.querySelectorAll(".page-carte")].map(e => e.className));
   verifier("la double page de la carte est bien celle de pageCarte (grimoire.js)", /el\.className = `page-grimoire page-papier \$\{cote\} page-carte`;/.test(lire("grimoire.js")), JSON.stringify(vraie));
@@ -94,9 +96,9 @@ titre("2. LES AUTRES PAGES GARDENT LES NOUVELLES TEXTURES (v543)");
 await section(async () => {
   const f = await fond();
   // (v568) Nico : « change les images […] des pages utilisées dans le livre » : les nouvelles textures.
-  verifier("page gauche ordinaire : page_gauche, sans retournement", /8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m\.png/.test(f.pageG.image) && f.pageG.transform === "none", JSON.stringify(f.pageG));
-  verifier("page droite ordinaire : page_droite", /31ECBF7F-6D3B-43EF-90F7-94E9DB4F1D8F_t92sst\.png/.test(f.pageD.image), JSON.stringify(f.pageD));
-  verifier("les pages d'une région ne sont pas la carte du monde : nouvelle texture", /8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m\.png/.test(f.regionG.image), JSON.stringify(f.regionG));
+  verifier("page gauche ordinaire : page_gauche, sans retournement", /v1797002681\/3A860DB7-C59A-466C-96F3-89BA5A8939C4_latm2f\.png/.test(f.pageG.image) && f.pageG.transform === "none", JSON.stringify(f.pageG));
+  verifier("page droite ordinaire : page_droite", /v1797002685\/page_droite_v2_qvgmzt\.png/.test(f.pageD.image), JSON.stringify(f.pageD));
+  verifier("les pages d'une région ne sont pas la carte du monde : nouvelle texture", /v1797002681\/3A860DB7-C59A-466C-96F3-89BA5A8939C4_latm2f\.png/.test(f.regionG.image), JSON.stringify(f.regionG));
 });
 
 titre("3. LIVRAISON");
