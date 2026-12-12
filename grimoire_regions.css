@@ -49,14 +49,15 @@
 .croix-groupe-livre { fill: none; stroke: #7a0d0d; stroke-width: 4; stroke-linecap: round; }
 /* Une lueur courte suit le clignotement du point, sans anneau autour. */
 .point-groupe-coeur { fill: #ff1818; stroke: none;
-    filter: drop-shadow(0 0 3px rgba(255, 10, 0, 0.75));
+    filter: blur(1px) drop-shadow(0 0 2.5px rgba(255, 255, 255, 0.9));
     animation: point-groupe-clignote 1.2s ease-in-out infinite; }
 @keyframes point-groupe-clignote {
     0%, 25%, 100% { opacity: 1; }
-    55%, 70% { opacity: 0.16; }
+    55%, 70% { opacity: var(--opacite-point-min, 0.16); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .point-groupe-coeur { animation: none; }
+    /* Le repère reste identifiable avec une variation de luminosité plus lente et plus douce. */
+    .point-groupe-coeur { animation-duration: 1.8s; --opacite-point-min: 0.38; }
 }
 
 /* (v339) Le descriptif RP de la région pour le MJ : un bouton à l'encre sous le titre, en DEV seulement. */

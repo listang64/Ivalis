@@ -275,18 +275,27 @@ await section(async () => {
   // La carte du monde : le point rouge, là où est le groupe (région 3, au milieu : la boîte 7).
   await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="carte"]').click());
   const pose = await attendreQue(() => p.evaluate(() => !!document.querySelector("#calque-groupe-livre.visible .point-groupe-livre")), 8000);
-  const point = await p.evaluate(() => { const g = document.querySelector("#calque-groupe-livre .point-groupe-livre"); if (!g) return null;
+  const lirePoint = () => p.evaluate(() => { const g = document.querySelector("#calque-groupe-livre .point-groupe-livre"); if (!g) return null;
     const coeur = g.querySelector("circle.point-groupe-coeur");
     if (!coeur) return null;
     const st = getComputedStyle(coeur), animation = coeur.getAnimations()[0];
     const opacites = animation ? animation.effect.getKeyframes().map(k => Number(k.opacity)) : [];
     return { t: g.getAttribute("transform"), cercles: g.querySelectorAll("circle").length, contour: st.stroke, opacites,
-      anim: st.animationName, fill: st.fill, filtre: st.filter, rayon: +coeur.getAttribute("r"), images: document.querySelectorAll("#calque-groupe-livre image").length }; });
+      anim: st.animationName, duree: parseFloat(st.animationDuration), fill: st.fill, filtre: st.filter, rayon: +coeur.getAttribute("r"), images: document.querySelectorAll("#calque-groupe-livre image").length }; });
+  const point = await lirePoint();
   verifier("sur la carte du monde, le point est au milieu de la boîte de la région du groupe", pose && point && /translate\(1000(\.0+)? 375(\.0+)?\)/.test(point.t), JSON.stringify(point));
-  verifier("un seul point rouge plus petit, sans contour, avec une lueur discrète", point && point.cercles === 1 && point.contour === "none"
-    && point.fill === "rgb(255, 24, 24)" && point.filtre.includes("drop-shadow") && point.rayon > 5.5 && point.rayon < 8 && point.images === 0);
+  verifier("un seul point rouge réduit de 20 %, sans contour, aux bords diffus et avec un halo blanc", point && point.cercles === 1 && point.contour === "none"
+    && point.fill === "rgb(255, 24, 24)" && point.filtre.includes("blur(") && point.filtre.includes("drop-shadow") && point.filtre.includes("255, 255, 255")
+    && Math.abs(point.rayon - 6.8 * 0.8) < 0.001 && point.images === 0);
   verifier("le clignotement alterne entre un point vif et un point très atténué", point && point.anim === "point-groupe-clignote"
     && Math.min(...point.opacites) <= 0.25 && Math.max(...point.opacites) === 1);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  try {
+    const doux = await lirePoint();
+    verifier("en mode animations réduites, le point continue de clignoter plus lentement et plus doucement",
+      doux && point && doux.anim === point.anim && doux.duree > point.duree && Math.min(...doux.opacites) > Math.min(...point.opacites)
+      && Math.min(...doux.opacites) < 0.5 && Math.max(...doux.opacites) === 1, JSON.stringify(doux));
+  } finally { await p.emulateMedia({ reducedMotion: "no-preference" }); }
 });
 
 // =========================================================================
