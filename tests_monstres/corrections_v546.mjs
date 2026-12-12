@@ -107,21 +107,32 @@ const etat = () => p.evaluate(() => {
     rangee: (() => { const o = menu && menu.querySelector(".menu-livre-onglets"); return o ? { sw: o.scrollWidth, cw: o.clientWidth } : null; })() };
 });
 
-titre("1. LE BANDEAU : SEPT ONGLETS ET LE HAUT-PARLEUR, EN HAUT DE L'ÉCRAN");
+titre("1. LE BANDEAU : HUIT ONGLETS ET LE HAUT-PARLEUR, EN HAUT DE L'ÉCRAN");
 await section(async () => {
   const r = await etat();
   verifier("le bandeau est là, collé en haut, sur toute la largeur", r.menu && Math.abs(r.haut) < 1 && Math.abs(r.gauche) < 1 && Math.abs(r.droite - r.vw) < 1, JSON.stringify(r).slice(0, 160));
   verifier("les onglets, dans l'ordre : " + ONGLETS, r.noms === ONGLETS, r.noms);
   verifier("chacun ouvre sa double page (sommaire, carte, récit, camp, mission, membres ; le glossaire rien)",
     r.actions === "marque-menu|marque-page|marque-lieux|marque-recit|camp-livre|marque-mission|marque-heros|glossaire", r.actions);
-  const hp = await p.evaluate(() => { const b = document.getElementById("menu-livre-son"), n = b && b.nextElementSibling; return b && { action: b.dataset.action, svg: !!b.querySelector("svg"), dernier: !!n && n.classList.contains("menu-livre-coin") && n === b.parentNode.lastElementChild }; });
-  verifier("à droite, le haut-parleur (pas de roue crantée, pas d'enveloppe)", hp && hp.action === "son-livre" && hp.svg && hp.dernier, JSON.stringify(hp));
-  const deco = await p.evaluate(() => { const m = document.getElementById("menu-livre"), c = [...m.querySelectorAll(".menu-livre-coin")];
-    return { fond: getComputedStyle(m).backgroundImage, coins: c.map(x => [x === m.firstElementChild || x === m.lastElementChild, x.querySelectorAll(".coin-or path").length, Math.round(x.getBoundingClientRect().width)]),
-             usure: !!document.querySelector("#usure-menu-livre feTurbulence"), ids: document.querySelectorAll("#or-menu-livre").length };
+  const hp = await p.evaluate(() => {
+    const b = document.getElementById("menu-livre-son");
+    return b && { action: b.dataset.action, svg: !!b.querySelector("svg"), dernier: b === b.parentNode.lastElementChild };
   });
-  verifier("la planche de bois : la texture veinée, dorures usées (bandeau_bois.webp)", /bandeau_bois\.webp/.test(deco.fond), deco.fond.slice(0, 120));
-  verifier("aux deux coins, un méandre grec doré, un peu usé (un seul jeu de définitions)", deco.coins.length === 2 && deco.coins.every(c => c[0] && c[1] === 1 && c[2] > 30 && c[2] < 80) && deco.usure && deco.ids === 1, JSON.stringify(deco.coins));
+  verifier("à droite, le haut-parleur (pas de roue crantée, pas d'enveloppe)", hp && hp.action === "son-livre" && hp.svg && hp.dernier, JSON.stringify(hp));
+  const deco = await p.evaluate(() => {
+    const m = document.getElementById("menu-livre");
+    const coins = [...m.querySelectorAll(".menu-livre-coin")].map(x => {
+      const r = x.getBoundingClientRect(), i = x.querySelector("svg").getBoundingClientRect();
+      return /medaillon\.webp/.test(getComputedStyle(x, "::before").backgroundImage)
+        && Math.abs(r.left + r.right - i.left - i.right) < 3 && i.top > r.top && i.bottom < r.bottom;
+    });
+    const icones = [...m.querySelectorAll(".insigne-livre")].map(x => getComputedStyle(x));
+    return { fond: getComputedStyle(m).backgroundImage, coins, ids: document.querySelectorAll("#or-menu-livre").length,
+      distincts: new Set(icones.filter(i => /insignes\.webp/.test(i.backgroundImage)).map(i => i.backgroundPosition)).size };
+  });
+  verifier("le bandeau en obsidienne", /bandeau_obsidienne\.webp/.test(deco.fond));
+  verifier("le sceau et le son centrés dans leurs médaillons", deco.coins.length === 2 && deco.coins.every(Boolean) && deco.ids === 1, JSON.stringify(deco.coins));
+  verifier("un insigne différent pour chacun des huit onglets", deco.distincts === 8, deco.distincts);
   verifier("le livre est posé sous le bandeau", r.hautLivre >= r.bas - 1, `livre ${Math.round(r.hautLivre)} / bandeau ${Math.round(r.bas)}`);
   await cap("1-hors-partie");
 });
@@ -143,12 +154,14 @@ await section(async () => {
   const r = await etat();
   verifier("allumés : sommaire, glossaire", r.allumes === "sommaire|glossaire", r.allumes);
   verifier("sur le journal (pages 1-2), « Sommaire » est l'onglet ouvert", [1, 2].includes(r.page) && r.actif === "sommaire", `page ${r.page}, actif ${r.actif}`);
-  // (v548) Nico : « l'onglet sélectionné, une forme un peu trapèze qui ressort et glisse d'un onglet à l'autre » : le cadre doré
-  // et son losange sont le curseur #menu-livre-curseur, posé sous l'onglet ouvert (corrections_v548).
-  const s = await p.evaluate(() => { const b = document.querySelector('.onglet-livre[data-onglet="sommaire"]'), c = document.getElementById("menu-livre-curseur"), rb = b.getBoundingClientRect(), rc = c.getBoundingClientRect();
-    return { bord: getComputedStyle(c.querySelector("path.bord")).stroke, ombre: getComputedStyle(c).filter, losange: !!c.querySelector(".losange") && c.classList.contains("visible") && Math.abs((rc.left + rc.right) / 2 - (rb.left + rb.right) / 2) < 3, courant: b.getAttribute("aria-current") }; });
-  verifier("l'onglet ouvert : un cadre doré qui luit, un losange dessous", s.bord !== "none" && s.ombre !== "none" && s.losange && s.courant === "page", JSON.stringify(s));
-  await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="glossaire"]').click()); await p.waitForTimeout(700);
+  const s = await p.evaluate(() => {
+    const b = document.querySelector('.onglet-livre[data-onglet="sommaire"]'), c = document.getElementById("menu-livre-curseur");
+    const rb = b.getBoundingClientRect(), rc = c.getBoundingClientRect();
+    return { cadre: getComputedStyle(c).backgroundImage, ombre: getComputedStyle(c).filter, visible: c.classList.contains("visible"),
+      centre: Math.abs((rc.left + rc.right - rb.left - rb.right) / 2) < 2, courant: b.getAttribute("aria-current") };
+  });
+  verifier("le cartouche est centré sur l'onglet courant", /cartouche\.webp/.test(s.cadre) && s.ombre !== "none" && s.visible && s.centre && s.courant === "page", JSON.stringify(s));
+  await p.click('[data-onglet="glossaire"] .insigne-livre'); await p.waitForTimeout(700);
   const g = await etat();
   verifier("le glossaire, pour l'instant, ne mène nulle part (le livre ne bouge pas)", g.page === r.page, `${r.page} → ${g.page}`);
 });
@@ -184,7 +197,7 @@ await section(async () => {
   await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="sommaire"]').click()); await p.waitForTimeout(2500);
   const s = await etat();
   verifier("« Sommaire » : les pages 1-2, l'onglet luit", [1, 2].includes(s.page) && s.actif === "sommaire", `page ${s.page}, actif ${s.actif}`);
-  await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="carte"]').click()); await p.waitForTimeout(3500);
+  await p.click('[data-onglet="carte"] .libelle-livre'); await p.waitForTimeout(3500);
   const k = await p.evaluate(() => ({ page: window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), carte: window.GRIMOIRE.indexDe(window.GRIMOIRE.pagesCarte()[0]),
     actif: [...document.querySelectorAll(".onglet-livre.actif")].map(b => b.dataset.onglet).join("|") }));
   verifier("« Carte » : la carte du monde, l'onglet luit", Math.abs(k.page - k.carte) <= 1 && k.actif === "carte", JSON.stringify(k));
@@ -202,7 +215,30 @@ for (const [l, h, nom] of [[390, 844, "téléphone"], [844, 390, "téléphone co
     verifier(`${nom} : le livre sous le bandeau, des lettres lisibles (${r.police} px)`, r.hautLivre >= r.bas - 1 && r.police >= 14, `livre ${Math.round(r.hautLivre)} / ${Math.round(r.bas)}`);
     if (l < 700) {
       const t = await p.evaluate(() => { const o = document.querySelector(".menu-livre-onglets"); o.scrollLeft = 0; const a = o.querySelector(".onglet-livre").getBoundingClientRect(); return { gauche: a.left, ow: o.getBoundingClientRect().left, deborde: o.scrollWidth > o.clientWidth, style: getComputedStyle(o).overflowX }; });
-      verifier(`${nom} : les onglets défilent sous le doigt, le premier visible à gauche`, t.style === "auto" && t.gauche >= t.ow - 1, JSON.stringify(t));
+      verifier(`${nom} : les onglets défilent sous le doigt, le premier visible à gauche`, t.deborde && t.style === "auto" && t.gauche >= t.ow - 1, JSON.stringify(t));
+      const mobile = await p.evaluate(async () => {
+        const piste = document.querySelector(".menu-livre-onglets"), son = document.getElementById("menu-livre-son");
+        const avant = son.getBoundingClientRect().left;
+        piste.scrollLeft = piste.scrollWidth;
+        await new Promise(r => setTimeout(r, 1650)); // une actualisation périodique
+        const auBout = Math.abs(piste.scrollLeft + piste.clientWidth - piste.scrollWidth) < 2;
+        return { auBout, fixe: son.getBoundingClientRect().left === avant };
+      });
+      verifier("le balayage reste en place et le son reste accessible", mobile.auBout && mobile.fixe);
+      await p.emulateMedia({ reducedMotion: "reduce" });
+      await p.click('[data-onglet="glossaire"] .insigne-livre');
+      const retour = await p.evaluate(() => {
+        document.querySelector('[data-onglet="carte"]').click();
+        const c = document.getElementById("menu-livre-curseur"), a = document.querySelector(".onglet-livre.actif");
+        const piste = document.querySelector(".menu-livre-onglets").getBoundingClientRect();
+        const rc = c.getBoundingClientRect(), ra = a.getBoundingClientRect();
+        return { visible: rc.left >= piste.left && rc.right <= piste.right, centre: Math.abs(rc.left + rc.right - ra.left - ra.right) < 4,
+          instant: getComputedStyle(c).transitionDuration === "0s" && getComputedStyle(a.querySelector(".reflet-livre"), "::after").animationName === "none" };
+      });
+      verifier("réduction des animations : retour immédiat à Carte, même hors champ", retour.visible && retour.centre && retour.instant, JSON.stringify(retour));
+      await p.emulateMedia({ reducedMotion: "no-preference" });
+    } else {
+      verifier(`${nom} : la rangée tient entière`, r.rangee.sw <= r.rangee.cw + 1, JSON.stringify(r.rangee));
     }
     await cap("4-" + l + "x" + h);
   });
@@ -212,11 +248,12 @@ titre("7. LIVRAISON");
 await section(async () => {
   const html = lire("index.html");
   const v = (f) => Number((new RegExp(f.replace(/\./g, "\\.") + "\\?v=(\\d+)").exec(html) || [])[1]);
-  verifier("la texture du bandeau est livrée", fs.existsSync(path.join(RACINE, "images/grimoire/bandeau_bois.webp")));
+  for (const nom of ["bandeau_obsidienne", "medaillon", "cartouche", "insignes"])
+    verifier("texture livrée : " + nom, fs.existsSync(path.join(RACINE, "images/grimoire", nom + ".webp")));
   verifier("menu_livre.css est chargé ; grimoire.css/js et son_postit.css/js ont changé de version",
-    v("menu_livre.css") >= 1 && v("grimoire.css") >= 41 && v("grimoire.js") >= 56 && v("son_postit.css") >= 8 && v("son_postit.js") >= 3);
+    v("menu_livre.css") >= 3 && v("grimoire.css") >= 41 && v("grimoire.js") >= 66 && v("son_postit.css") >= 8 && v("son_postit.js") >= 3);
   const version = JSON.parse(lire("version.json")).version, trace = Number((/VERSION_IVALIS = (\d+);/.exec(lire("trace_combat.js")) || [])[1]);
-  verifier("version 546 ou plus (version.json, trace_combat.js)", version >= 546 && trace >= 546, `${version} / ${trace}`);
+  verifier("version 571 ou plus (version.json, trace_combat.js)", version >= 571 && trace >= 571, `${version} / ${trace}`);
 });
 
 verifier("aucune erreur de page", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));

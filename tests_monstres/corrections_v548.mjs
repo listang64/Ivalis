@@ -169,8 +169,10 @@ const curseur = () => p.evaluate(() => {
   if (!c || !a) return null;
   const rc = c.getBoundingClientRect(), ra = a.getBoundingClientRect(), rm = m.getBoundingClientRect();
   return { visible: c.classList.contains("visible") && getComputedStyle(c).opacity !== "0", centre: Math.abs((rc.left + rc.right) / 2 - (ra.left + ra.right) / 2),
-    plusLarge: rc.width > ra.width, depasse: rc.bottom - rm.bottom, haut: rc.top - rm.top, trace: c.querySelector("path.bord").getAttribute("d") || "",
-    transition: getComputedStyle(c).transitionProperty, losange: !!c.querySelector(".losange") };
+    plusLarge: rc.width > ra.width, depasse: rc.bottom - rm.bottom, haut: rc.top - rm.top,
+    cadre: getComputedStyle(c).backgroundImage, transition: getComputedStyle(c).transitionProperty,
+    reflet: getComputedStyle(a.querySelector(".reflet-livre"), "::before").animationName,
+    eclat: getComputedStyle(a.querySelector(".reflet-livre"), "::after").animationName };
 });
 
 // =========================================================================
@@ -225,10 +227,8 @@ titre("2. LE CADRE EN TRAPÈZE, QUI GLISSE ; LE HAUT-PARLEUR SANS TRAITS");
 await section(async () => {
   const c = await curseur();
   verifier("un cadre visible, centré sous l'onglet allumé, un peu plus large que lui", c && c.visible && c.centre < 2 && c.plusLarge, JSON.stringify(c));
-  verifier("il ressort sous le bandeau, un losange doré au bas", c && c.depasse > 3 && c.haut > 0 && c.losange, JSON.stringify(c));
-  const pts = (c.trace.match(/-?[\d.]+/g) || []).map(Number);
-  // M (pente) 1.5 H (w - pente) … L (w) (h) H (0)… : le haut plus étroit que le bas.
-  verifier("un trapèze : le haut plus étroit que le bas", pts.length > 8 && pts[0] > 4 && /H 1\.2 L/.test(c.trace), c.trace.slice(0, 90));
+  verifier("le cartouche dépasse sous le bandeau", c && c.depasse > 3 && c.haut > 0 && /cartouche\.webp/.test(c.cadre), JSON.stringify(c));
+  verifier("un reflet sur le bronze puis un éclat sur la pointe", c && c.reflet === "reflet-bronze" && c.eclat === "eclat-ambre");
   verifier("il glisse (transition sur sa position et sa largeur)", /transform/.test(c.transition) && /width/.test(c.transition), c.transition);
   // Il glisse vraiment : pris en cours de route, il est entre l'ancien onglet et le nouveau.
   const x0 = await p.evaluate(() => document.getElementById("menu-livre-curseur").getBoundingClientRect().left);

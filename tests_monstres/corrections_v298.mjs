@@ -209,12 +209,22 @@ await section(async () => {
     el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch", clientX: r.left + 60, clientY: r.top + 40 })); });
   await p.waitForTimeout(150);
   verifier("un doigt qui glisse sur un bouton ne le déclenche pas", (await p.evaluate(() => window.__clics)) === 0 && (await p.evaluate(() => window.grimoireEtat().chapitre)) !== "nouvelle");
-  // La couverture : refermée, puis un toucher la rouvre aussitôt.
-  await p.evaluate(() => window.GRIMOIRE_PAGEFLIP.flipPrev("top"));
-  await p.waitForTimeout(1000);
-  // v312 : le livre ne se referme plus ; la couverture fermée (au tout début) s'ouvre toujours d'un toucher (corrections_v306).
-  const c = await p.evaluate(() => ({ etat: window.GRIMOIRE_PAGEFLIP.getState(), ouvert: window.grimoireEtat().ouvert, page: window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), clics: window.__clics }));
-  verifier("v312 : tourné vers la couverture, le livre reste ouvert (sans le son de clic)", c.ouvert && c.page === 1 && c.clics === 0, JSON.stringify(c));
+  // Le retour automatique comprend deux mouvements et une pause de 60 ms.
+  // Attendre le passage sur la couverture puis le repos sur le sommaire.
+  await p.evaluate(() => {
+    document.getElementById("ecran-grimoire").addEventListener("grimoire-page", e => {
+      window.__couvertureVue = e.detail.index === 0;
+    }, { once: true });
+    window.GRIMOIRE_PAGEFLIP.flipPrev("top");
+  });
+  await attendreQue(() => p.evaluate(() => window.__couvertureVue && window.GRIMOIRE_PAGEFLIP.getState() === "read"
+    && window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex() === 1), 3000);
+  const c = await p.evaluate(() => ({ etat: window.GRIMOIRE_PAGEFLIP.getState(), ouvert: window.grimoireEtat().ouvert,
+    couverture: window.__couvertureVue, page: window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), clics: window.__clics,
+    onglet: document.querySelector(".onglet-livre.actif")?.dataset.onglet }));
+  verifier("v312 : tourné vers la couverture, le livre reste ouvert (sans le son de clic)",
+    c.couverture && c.ouvert && c.etat === "read" && c.page === 1 && c.clics === 0, JSON.stringify(c));
+  verifier("le bandeau revient sur Sommaire", c.onglet === "sommaire", c.onglet);
   const css = await p.evaluate(() => [getComputedStyle(document.getElementById("grimoire-attrape")).touchAction, getComputedStyle(document.getElementById("grimoire-btn-nouvelle")).touchAction]);
   verifier("touch-action: manipulation sur la couverture et les boutons (pas d'attente du double-toucher)", css.every(x => x === "manipulation"), css.join(","));
 });

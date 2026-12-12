@@ -370,33 +370,33 @@
         ["personnages", "Personnages", "marque-heros"], // les membres du clan (l'ancien ruban violet)
         ["glossaire", "Glossaire", "glossaire"]         // rattaché à rien pour l'instant
     ];
-    const HAUT_PARLEUR_MENU = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 15.5 L13 15.5 L21 8.5 L21 31.5 L13 24.5 L7 24.5 Z"/>
-        <path d="M25.5 15 C27.8 17.6 27.8 22.4 25.5 25 M29 11.5 C33.4 16.2 33.4 23.8 29 28.5"/></svg>`;
-    // Nico : « de belles textures réalistes et imparfaites, avec des symboles grecs aux coins » : un méandre
-    // doré dans son cadre, un peu usé (le dégradé et le filtre d'usure ne sont posés qu'une fois, à gauche).
-    const DEFS_COIN_MENU = `<defs><linearGradient id="or-menu-livre" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#6e4a14"/><stop offset="0.3" stop-color="#e2bd66"/><stop offset="0.55" stop-color="#94661f"/>
-        <stop offset="0.78" stop-color="#ecd08a"/><stop offset="1" stop-color="#704c15"/></linearGradient>
-        <filter id="usure-menu-livre" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="grain"/>
-        <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.3" result="tremble"/>
-        <feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="3" seed="7" result="taches"/>
-        <feColorMatrix in="taches" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.4 0 0 0 2.05" result="reste"/>
-        <feComposite in="tremble" in2="reste" operator="in"/></filter></defs>`;
-    const coinMenu = (cote) => `<span class="menu-livre-coin ${cote}" aria-hidden="true"><svg viewBox="0 0 48 48">${cote === "gauche" ? DEFS_COIN_MENU : ""}
-        <g class="coin-ombre"><rect x="4" y="4" width="40" height="40"/><path d="M11 37 V11 H37 V33 H17 V17 H31 V27 H23 V22"/></g>
-        <g class="coin-or" filter="url(#usure-menu-livre)"><rect x="4" y="4" width="40" height="40"/><rect class="fin" x="7.5" y="7.5" width="33" height="33"/>
-        <path d="M11 37 V11 H37 V33 H17 V17 H31 V27 H23 V22"/></g></svg></span>`;
+    // Le sceau de la couverture et le son partagent les mêmes lauriers.
+    const SCEAU_IVALIS = `<svg viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="or-menu-livre" x1="0" x2="0.35" y1="0" y2="1">
+          <stop stop-color="#f8d180"/><stop offset=".25" stop-color="#fff5c3"/>
+          <stop offset=".55" stop-color="#c78738"/><stop offset=".75" stop-color="#ffdf91"/><stop offset="1" stop-color="#a56323"/>
+        </linearGradient></defs>
+        <path d="M24 5v32M5 6q19 15 38 0c0 27-38 27-38 0ZM12 25c0 16 24 16 24 0"/>
+        <circle cx="24" cy="5" r="2"/><circle cx="24" cy="42" r="1.8"/></svg>`;
+    const HAUT_PARLEUR_MENU = `<svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M4 15h6l10-8v26l-10-8H4Z"/>
+        <path class="onde" d="M25 14q5 6 0 12"/><path class="onde" d="M30 9q10 11 0 22"/></svg>`;
     function htmlMenuLivre() {
-        return `<nav class="menu-livre" id="menu-livre" aria-label="Le menu du livre">${coinMenu("gauche")}
-            <span class="menu-livre-curseur" id="menu-livre-curseur" aria-hidden="true"><svg preserveAspectRatio="none"><defs>
-                <linearGradient id="fond-curseur-menu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b2b12"/><stop offset="0.55" stop-color="#2e180a"/><stop offset="1" stop-color="#1a0c04"/></linearGradient>
-                <radialGradient id="lueur-curseur-menu" cx="0.5" cy="0.62" r="0.6"><stop offset="0" stop-color="#ffc25a" stop-opacity="0.34"/><stop offset="0.6" stop-color="#c77b22" stop-opacity="0.12"/><stop offset="1" stop-color="#c77b22" stop-opacity="0"/></radialGradient></defs>
-                <path class="fond"/><path class="lueur"/><path class="bord"/></svg><i class="losange"></i></span>
-            <div class="menu-livre-onglets">${ONGLETS_MENU.map(([cle, nom, action]) =>
-                `<button type="button" class="onglet-livre" data-onglet="${cle}" data-action="${action}">${nom}</button>`).join("")}</div>
-            <button type="button" class="menu-livre-son" id="menu-livre-son" data-action="son-livre" aria-label="Le son et le vocal"
-                    title="Le son et le vocal" aria-expanded="false">${HAUT_PARLEUR_MENU}</button>${coinMenu("droite")}</nav>`;
+        return `<nav class="menu-livre" id="menu-livre" aria-label="Le menu du livre">
+            <span class="menu-livre-coin" aria-hidden="true">${SCEAU_IVALIS}</span>
+            <div class="menu-livre-onglets">
+              <div class="menu-livre-rangee">
+                <span class="menu-livre-curseur" id="menu-livre-curseur" aria-hidden="true"></span>
+                ${ONGLETS_MENU.map(([cle, nom, action]) =>
+                    `<button type="button" class="onglet-livre" data-onglet="${cle}" data-action="${action}">
+                      <span class="insigne-livre" aria-hidden="true"></span><span class="libelle-livre">${nom}</span>
+                      <span class="reflet-livre" aria-hidden="true"></span>
+                    </button>`).join("")}
+              </div>
+            </div>
+            <button type="button" class="menu-livre-coin menu-livre-son" id="menu-livre-son" data-action="son-livre"
+                    aria-label="Le son et le vocal" title="Le son et le vocal" aria-expanded="false">${HAUT_PARLEUR_MENU}</button>
+          </nav>`;
     }
     // Les onglets qui ne servent qu'en partie s'éteignent dehors ; le camp, seulement quand le clan en a un.
     function majMenuLivre() {
@@ -458,36 +458,34 @@
     function allumerOnglet(actif) {
         const menu = document.getElementById("menu-livre");
         if (!menu) return;
+        const avant = menu.querySelector(".onglet-livre.actif");
+        // La mise à jour périodique ne doit ni rejouer le reflet ni contrarier le défilement au doigt.
+        if ((avant?.dataset.onglet || "") === actif) return;
         menu.querySelectorAll(".onglet-livre").forEach(b => {
             b.classList.toggle("actif", b.dataset.onglet === actif);
             if (b.dataset.onglet === actif) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
         });
         placerCurseur(menu);
     }
-    // (v548) Nico : « l'onglet sélectionné, une forme un peu trapèze qui ressort un peu, de manière fluide quand il
-    // bouge sur un autre onglet, exactement comme sur l'image » : un seul cadre doré, en trapèze, qui glisse
-    // sous l'onglet allumé et dépasse sous le bandeau, un losange doré au bas.
-    function placerCurseur(menu, sansGlisser) {
-        menu = menu || document.getElementById("menu-livre");
-        const curseur = menu && menu.querySelector(".menu-livre-curseur"), onglets = menu && menu.querySelector(".menu-livre-onglets");
-        if (!curseur || !onglets) return;
-        const b = onglets.querySelector(".onglet-livre.actif");
-        const rm = menu.getBoundingClientRect(), ro = onglets.getBoundingClientRect();
-        if (!b || !rm.width || !b.offsetWidth) { curseur.classList.remove("visible"); return; }
-        const deborde = Math.round(b.offsetWidth * 0.06) + 8;
-        const w = b.offsetWidth + 2 * deborde, h = curseur.offsetHeight || 1;
-        const x = ro.left - rm.left + b.offsetLeft - onglets.scrollLeft - deborde;
-        const pente = Math.min(h * 0.34, 18);
-        const svg = curseur.querySelector("svg");
-        svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-        const trace = `M ${pente + 1.5} 1.5 H ${w - pente - 1.5} Q ${w - pente + 0.8} 1.5 ${w - pente + 1.6} 3.5 L ${w - 1.2} ${h - 1.5} H 1.2 L ${pente - 1.6} 3.5 Q ${pente - 0.8} 1.5 ${pente + 1.5} 1.5 Z`;
-        svg.querySelectorAll("path").forEach(p => p.setAttribute("d", trace));
-        const premiere = !curseur.classList.contains("visible");
-        curseur.classList.toggle("sans-glisser", !!sansGlisser || premiere);
+    // Le cartouche fait partie de la rangée défilante. Ses coordonnées restent
+    // celles du bouton, même pendant un balayage ou un changement de direction.
+    function placerCurseur(menu, sansGlisser = false) {
+        const curseur = menu.querySelector(".menu-livre-curseur");
+        const b = menu.querySelector(".onglet-livre.actif");
+        if (!b || !b.offsetWidth) { curseur.classList.remove("visible"); return; }
+        const direct = sansGlisser || !curseur.classList.contains("visible");
+        const marge = 5;
+        const x = b.offsetLeft - marge, w = b.offsetWidth + 2 * marge;
+        curseur.classList.toggle("sans-glisser", direct);
         curseur.style.width = w + "px";
         curseur.style.transform = `translateX(${x}px)`;
-        if (premiere || sansGlisser) { void curseur.offsetWidth; curseur.classList.remove("sans-glisser"); }
+        if (direct) { void curseur.offsetWidth; curseur.classList.remove("sans-glisser"); }
         curseur.classList.add("visible");
+        const piste = menu.querySelector(".menu-livre-onglets");
+        if (x < piste.scrollLeft || x + w > piste.scrollLeft + piste.clientWidth) {
+            piste.scrollTo({ left: x + (w - piste.clientWidth) / 2,
+                behavior: sansGlisser || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        }
     }
     // La hauteur du bandeau (sa marge haute comprise) : le livre se pose dessous.
     function basDuMenu() {
@@ -543,13 +541,17 @@
           </div>
           <p class="grimoire-invite" id="grimoire-invite">Touchez le grimoire pour l'ouvrir</p>
           ${htmlMenuLivre()}`;
-        // (v548) Le cadre de l'onglet allumé suit son onglet : bandeau qui change de taille (écran, polices, onglets qui défilent sur un téléphone).
-        {
-            const menu = document.getElementById("menu-livre"), onglets = menu.querySelector(".menu-livre-onglets");
-            onglets.addEventListener("scroll", () => placerCurseur(menu, true), { passive: true });
-            if (typeof ResizeObserver === "function") new ResizeObserver(() => placerCurseur(menu, true)).observe(onglets);
-            else window.addEventListener("resize", () => placerCurseur(menu, true));
-            if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placerCurseur(menu, true)).catch(() => {});
+        // Recaler sans glissement après une rotation ou le chargement de la police.
+        const menu = document.getElementById("menu-livre");
+        const recaler = () => placerCurseur(menu, true);
+        if (typeof ResizeObserver === "function") {
+            const veilleMenu = new ResizeObserver(recaler);
+            veilleMenu.observe(menu.querySelector(".menu-livre-onglets"));
+            // Une police tardive peut redistribuer les largeurs sans changer celle de la rangée.
+            menu.querySelectorAll(".onglet-livre").forEach(b => veilleMenu.observe(b));
+        } else {
+            window.addEventListener("resize", recaler);
+            if (document.fonts) document.fonts.ready.then(recaler);
         }
         scene = document.getElementById("grimoire-scene");
         livre = document.getElementById("grimoire-livre");
