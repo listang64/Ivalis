@@ -191,8 +191,7 @@ await section(async () => {
   verifier("les boutons du camp : 12 px plus bas (max(14 px, la marge du haut) + 12)", Math.abs(r.top - r.attendu) < 1.5, JSON.stringify(r));
   const h = await p.evaluate(() => { const s = document.createElement("span"); s.className = "silhouette-camp"; const i = document.createElement("img"); s.appendChild(i); document.getElementById("decor-camp").appendChild(s);
     const f = getComputedStyle(i).filter; s.remove(); return f; });
-  verifier("les avatars : un léger halo blanc qui suit les pixels visibles (drop-shadow blanc), la teinte gardée",
-    /sepia\(0\.35\)/.test(h) && (h.match(/drop-shadow\(rgba\(255, 255, 255, [0-9.]+\)/g) || []).length === 2, h);
+  verifier("les avatars gardent leur teinte sans halo blanc (v579)", /sepia\(0\.35\)/.test(h) && !h.includes("drop-shadow"), h);
   await cap("v557-camp");
   await p.evaluate(() => window.CAMP_SCENE.fermer()); await p.waitForTimeout(3200);
   const apres = await p.evaluate(() => { const m = document.getElementById("menu-livre"), r = m.getBoundingClientRect(); return { top: r.top, n: m.getAnimations().length }; });

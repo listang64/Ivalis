@@ -174,6 +174,9 @@ class Plateau {
         // « oubliait ».
         const isEditingMode = isGommeMode || isMursMode || isDifficileMode || isSpawnMode;
         if (state.isDeleted && !isEditingMode && !isRevealMode) return;
+        // La grille de jeu peut disparaître sans cacher les cibles ni le terrain révélé par l’œil.
+        if (this.grilleMasquee && !isEditingMode && !state.isTargeted
+            && !(isRevealMode && (state.isBlocked || state.isDifficult || state.isDeleted))) return;
         const infranchissableRevele = isRevealMode && !isEditingMode && state.isDeleted;
 
         this.ctx.beginPath();

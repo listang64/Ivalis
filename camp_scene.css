@@ -34,10 +34,7 @@
    avatars, plus froids et plus pâles, sont d'abord réchauffés et un peu assombris pour rejoindre le décor. */
 .decor-camp::after { content: ""; position: absolute; inset: 0; z-index: 900; pointer-events: none;
   background: #a7773c; mix-blend-mode: color; opacity: 0.42; }
-/* (v557) Nico : « aux avatars de personnages du camp, ajoute un léger halo blanc sur leurs contours (fonction de pixel visible) » :
-   des drop-shadow blancs, qui suivent les pixels visibles de l'image (pas sa boîte). */
-.silhouette-camp img { filter: sepia(0.35) saturate(0.85) brightness(0.94) contrast(1.06)
-  drop-shadow(0 0 1.2px rgba(255, 255, 255, 0.8)) drop-shadow(0 0 3.5px rgba(255, 255, 255, 0.35)); }
+.silhouette-camp img { filter: sepia(0.35) saturate(0.85) brightness(0.94) contrast(1.06); }
 .couche-camp { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; pointer-events: none;
   -webkit-user-drag: none; }
 .encarts-camp { position: absolute; inset: 0; pointer-events: none; }
@@ -141,7 +138,7 @@
 
 /* (v533) Nico : « augmente légèrement la taille des boutons dans le camp » (de 5,4 à 6,2 % de la largeur, 94 px au plus). */
 .bouton-camp.image-bouton-camp img { height: clamp(40px, 6.2vw, 94px); max-width: 22vw; }
-/* (v567) Nico : « fais un halo blanc autour des boutons du camp » : comme les avatars (v557), des drop-shadow blancs qui
+/* (v567) Nico : « fais un halo blanc autour des boutons du camp » : des drop-shadow blancs qui
    suivent les pixels visibles de l'image ; l'ombre portée du bouton reste dessous. */
 .bouton-camp.image-bouton-camp img { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 5px rgba(255, 255, 255, 0.5)); }
 /* (v533) Le bouton DEV des encarts : un petit rond, un engrenage rouge dedans. */

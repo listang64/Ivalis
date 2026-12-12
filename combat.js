@@ -2137,6 +2137,7 @@ let startDragY = 0;
 window.initialiserPlateau = function() {
     if (!window.PLATEAU_VTT) {
         window.PLATEAU_VTT = new Plateau('plateau-canvas');
+        window.PLATEAU_VTT.grilleMasquee = true;
         
         // 🔻 AJOUT ICI : Coupe définitivement le glissement natif de l'écran sur cette zone
         const conteneur = document.getElementById("conteneur-plateau-vtt");
@@ -3999,8 +4000,38 @@ window.auraLeader = function() {
     return aura;
 };
 
+// La grille est une aide locale : son affichage ne modifie ni les cases ni l’opacité choisie par le MJ.
+function actualiserGrilleCombat(tokens, file, phase, attente) {
+    const plateau = window.PLATEAU_VTT;
+    if (!plateau || typeof plateau.renderMap !== "function") return;
+    const id = window.TOKEN_SELECTIONNE;
+    const partie = window.PARTIE_DATA || {};
+    const queue = file ?? partie.File_Attente_Combat ?? [];
+    const etape = phase ?? partie.Phase_Combat ?? "Preparation";
+    let visible = false;
+    const pion = id && tokens?.[id] && window.PERSOS_PARTIE?.some(p => p.idPersonnage === id);
+    if (pion && !window.estCombattantMort(id) && !(attente ?? window.sequenceTourEnAttente?.())) {
+        const disponible = h => h && !h.possede && !(partie.Combattants_Hors_Jeu || []).includes(h.idPersonnage)
+            && !window.herosATerre(h.idPersonnage);
+        const miens = window.COMBAT_PERSOS_JOUEUR || [];
+        if (etape === "Preparation") {
+            const prets = new Set(partie.Ont_Joue_Ce_Round || []);
+            queue.forEach(f => prets.add(f.idPersonnage));
+            visible = miens.some(h => disponible(h) && !prets.has(h.idPersonnage));
+        } else if (etape === "Resolution") {
+            const actif = queue[0]?.idPersonnage;
+            visible = !!actif && miens.some(h => h?.idPersonnage === actif && disponible(h))
+                && !window.competenceDejaJouee(actif);
+        }
+    }
+    if (plateau.grilleMasquee === !visible) return;
+    plateau.grilleMasquee = !visible;
+    plateau.renderMap();
+}
+
 window.appliquerTokensVTT = function(tokensMap) {
     if (!window.PLATEAU_VTT) return;
+    actualiserGrilleCombat(tokensMap);
     
     // VERROU ANTI-TÉLÉPORTATION : pendant qu'un pion marche, on ne redessine
     // pas la carte sous ses pieds. Mais un verrou levé depuis plus longtemps
@@ -5584,9 +5615,9 @@ window.actualiserBoutonFinTour = function(queueParam, phaseParam) {
     // Un tour déjà calculé qui attend les autres postes n'est plus à passer :
     // le bouton s'éteint, c'est la barrière de synchronisation qui prendra le
     // relais dès que tout le monde aura fini de rejouer (voir sequence_tour.js).
-    if (typeof window.sequenceTourEnAttente === "function" && window.sequenceTourEnAttente()) {
-        return poser("eteint", false);
-    }
+    const attente = typeof window.sequenceTourEnAttente === "function" && window.sequenceTourEnAttente();
+    actualiserGrilleCombat(window.TOKENS_VTT_DATA, queue, phase, attente);
+    if (attente) return poser("eteint", false);
 
     // === LA PRÉPARATION : RETENIR SA CARTE POUR LA MANCHE ===================
     // Le bouton ne s'allume que si une carte est ouverte en grand ET qu'elle

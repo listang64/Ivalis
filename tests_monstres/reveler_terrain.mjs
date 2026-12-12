@@ -22,7 +22,7 @@ import fs from 'fs';
 import http from 'http';
 import path from 'path';
 
-const RACINE = '/home/user/Ivalis';
+const RACINE = process.env.IVALIS_RACINE || '/home/user/Ivalis';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
                 '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 const serveur = http.createServer((req, res) => {
@@ -334,6 +334,64 @@ console.log("=========================================================");
   verifier("le pinceau des murs du MJ reste en noir presque plein (0.85)", fillsPinceau.includes(COULEUR_MUR_PINCEAU),
            JSON.stringify(fillsPinceau.slice(0, 4)));
 }
+// v579 : vérifier les traits réellement dessinés, y compris au changement de tour sans nouveau clic.
+{
+  const resultats = await p.evaluate(() => {
+    const controles = {};
+    const { ctx, canvas } = window.PLATEAU_VTT;
+    const grilleVisible = () => ctx.getImageData(canvas.width / 2 - 160, canvas.height / 2 - 160, 320, 320)
+      .data.some((v, i) => i % 4 === 3 && v > 0);
+    const heros = { idPersonnage: "H1", idJoueur: "J1", prenom: "Léon", PV_Max: 20, PV_Actuels: 20 };
+    const second = { ...heros, idPersonnage: "H2" };
+    const autre = { ...heros, idPersonnage: "H3", idJoueur: "J2" };
+    window.PERSOS_PARTIE = [heros, second, autre];
+    window.COMBAT_PERSOS_JOUEUR = [heros, second];
+    window.COMBAT_INDEX_PERSO = 0;
+    const partie = window.PARTIE_DATA = { Phase_Combat: "Preparation", File_Attente_Combat: [], Ont_Joue_Ce_Round: [] };
+    const pions = window.TOKENS_VTT_DATA = { H1: { q: 0, r: 0 }, H2: { q: 2, r: 0 }, H3: { q: 3, r: 0 } };
+    window.TOKEN_SELECTIONNE = null;
+    window.appliquerTokensVTT(pions);
+    controles["sans sélection la grille est cachée"] = !grilleVisible();
+    window.selectionnerEtCentrerPerso("H1");
+    controles["sélection pendant le choix des compétences"] = grilleVisible();
+    partie.File_Attente_Combat = [heros];
+    window.actualiserBoutonFinTour();
+    controles["le second héros doit encore choisir"] = grilleVisible();
+    partie.Ont_Joue_Ce_Round = ["H2"];
+    window.actualiserBoutonFinTour();
+    controles["les deux choix sont faits, la grille disparaît"] = !grilleVisible();
+    partie.Phase_Combat = "Resolution";
+    window.actualiserBoutonFinTour();
+    controles["le tour du joueur réaffiche la grille"] = grilleVisible();
+    partie.File_Attente_Combat = [autre, heros];
+    window.actualiserBoutonFinTour();
+    controles["le tour adverse masque la grille malgré la sélection"] = !grilleVisible();
+    partie.File_Attente_Combat = [heros];
+    window.actualiserBoutonFinTour();
+    window.TOKEN_SELECTIONNE = null;
+    window.appliquerTokensVTT(pions);
+    controles["désélection pendant notre tour"] = !grilleVisible();
+    window.selectionnerEtCentrerPerso("H1");
+    controles["nouvelle sélection pendant notre tour"] = grilleVisible();
+    heros.statut = "Mort";
+    window.appliquerTokensVTT(pions);
+    controles["un pion tombé ne maintient pas la grille"] = !grilleVisible();
+    delete heros.statut;
+    window.selectionnerEtCentrerPerso("H1");
+    window.sequenceTourEnAttente = () => true;
+    window.actualiserBoutonFinTour();
+    controles["attente de synchronisation entre joueurs"] = !grilleVisible();
+    window.sequenceTourEnAttente = () => false;
+    window.actualiserBoutonFinTour();
+    controles["retour au tour jouable"] = grilleVisible();
+    window.regimeDemande = { actif: () => true, enVol: id => id === "H1" };
+    window.actualiserBoutonFinTour();
+    controles["la grille disparaît dès l’envoi de l’action"] = !grilleVisible();
+    return controles;
+  });
+  for (const [message, ok] of Object.entries(resultats)) verifier(message, ok);
+}
+
 verifier("aucune erreur JavaScript pendant tout le banc", erreurs.length === 0, erreurs.slice(0, 2).join(" | "));
 
 await b.close();
