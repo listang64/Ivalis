@@ -785,12 +785,10 @@
     }
     function ouvrirLivre() {
         if (ouvert || !pageFlip) return;
-        // Le moteur affiche directement le journal sous le plat rigide.
-        // On garde StPageFlip pour les pages souples suivantes.
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            scene.classList.add("ouverture");
-            livre.inert = true;
-        }
+        // L'ouverture demandée par le joueur garde le même geste sur PC et tablette,
+        // même si le système réduit les animations. Le journal reste sous les gardes.
+        scene.classList.add("ouverture");
+        livre.inert = true;
         etatOuvert(true);
         pageFlip.turnToPage(1);
     }

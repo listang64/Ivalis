@@ -109,6 +109,9 @@ await section(async () => {
       getComputedStyle(document.querySelector(sel)).backgroundImage.includes("cadre_meandre.svg"));
   });
   verifier("hors ligne, le cadre en méandre reste sur les deux pages et les gardes", motifs);
+  // v572 : certains PC signalent une réduction des animations. Le clic doit
+  // quand même faire pivoter le plat et les trois gardes.
+  await p.emulateMedia({ reducedMotion: "reduce" });
   await p.mouse.click(597, 417);
   const pendant = await p.evaluate(() => {
     // Mesurer au même instant du geste, même si le navigateur n'a rendu que deux images.
@@ -121,9 +124,10 @@ await section(async () => {
   });
   const milieu = await taille();
   await p.waitForSelector(".grimoire-scene.ouvert:not(.ouverture)", {timeout: 3000});
+  await p.emulateMedia({ reducedMotion: "no-preference" });
   const apres = await taille();
   verifier("le décor ne bouge pas, la scène glisse sans zoom", avant.every((x,i) => x === milieu[i] && x === apres[i]));
-  verifier("couverture en volume et trois gardes décalées", pendant.plat.startsWith("matrix3d") && pendant.tranche > 8 && pendant.gardes === 3 && pendant.attente, JSON.stringify(pendant));
+  verifier("clic avec animations système réduites : couverture en volume et trois gardes décalées", pendant.plat.startsWith("matrix3d") && pendant.tranche > 8 && pendant.gardes === 3 && pendant.attente, JSON.stringify(pendant));
   verifier("les pages redeviennent interactives", await p.evaluate(() => !document.querySelector(".grimoire-livre").inert));
   const r = await p.evaluate(() => {
     // (v568) le cadre de l'ancienne image (2000 × 1117) : la scène ; le nouveau livre est calé dedans.
