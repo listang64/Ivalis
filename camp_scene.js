@@ -15,7 +15,7 @@
 //      toutes les parties futures (ENCARTS_DEFAUT).
 //    · À chaque ouverture, les personnages présents au camp (héros principaux
 //      compris, membres en expédition exclus) sont placés au hasard dans les
-//      encarts, une de leurs deux images en scène tirée au hasard.
+//      encarts, une de leurs images en scène tirée au hasard.
 //    · Cliquer sur un personnage : la discussion privée, sauf sur le sien et sur
 //      celui d'un autre joueur connecté.
 //    · Les cinq boutons, écrits sur une aquarelle : Former le conseil, Gestion du
@@ -24,7 +24,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=35";
+import * as CP from "./camp_pur.js?v=36";
 
 // Les couches, du premier plan au plus éloigné (le document, « Le graphique du camp »).
 // (v513) Nico : « les nouvelles images des couches du camp — il y a moins d'images qu'avant, c'est voulu » : cinq plans

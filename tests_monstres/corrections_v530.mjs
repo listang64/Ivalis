@@ -133,7 +133,7 @@ await section(async () => {
   verifier("le fond magenta d'un bord à l'autre, ni décor, ni camp, ni parchemin, ni cadre", /MAGENTA FLUO UNI \(#FF00FF\), d'un bord à l'autre/.test(pr) && /aucun camp, aucun parchemin, aucun cadre/.test(pr));
 });
 
-titre("2. UNE IMAGE PAS DÉTOURÉE (UN CARRÉ AVEC LE DÉCOR) EST JETÉE ET REDESSINÉE");
+titre("2. UNE IMAGE PAS DÉTOURÉE (UN CARRÉ AVEC LE DÉCOR) EST JETÉE ET REDESSINÉE EN MODE DEV");
 await section(async () => {
   const r = await p.evaluate(async () => {
     const A = window.CAMP_AVATARS;
@@ -145,15 +145,49 @@ await section(async () => {
     // le premier dessin revient en carré (décor), les suivants détourés
     window.hebergerDetoure = async () => window.__dessins === 1 ? "https://img/carre_1.svg" : `https://img/detoure_${window.__dessins}.svg`;
     window.oublierImages = async (urls) => { window.__oubliees.push(...urls); };
-    const images = await A.dessinerImagesCamp({ id: "PNJ_THEMES_P1", nom: "Thémès", reference: "https://img/THEMES_P1.png" });
+    const images = await A.dessinerImagesCamp({ id: "PNJ_THEMES_P1", nom: "Thémès", reference: "https://img/THEMES_P1.png" }, Math.random, true);
     // toujours en carré : on renonce (null), rien de carré n'est posé
     window.__heberges = 0; window.hebergerDetoure = async () => `https://img/carre_x${++window.__heberges}.svg`;
-    const rate = await A.dessinerImagesCamp({ id: "PNJ_THEMES_P1", nom: "Thémès", reference: "https://img/THEMES_P1.png" });
+    const rate = await A.dessinerImagesCamp({ id: "PNJ_THEMES_P1", nom: "Thémès", reference: "https://img/THEMES_P1.png" }, Math.random, true);
     return { pur, lus, images: images && images.map(i => i.url), oubliees: window.__oubliees, rate, essais: window.__heberges };
   });
   verifier("le contrôle : un bord opaque → pas détourée ; un bord transparent → détourée ; une image illisible → on ne bloque pas", JSON.stringify(r.pur) === "[false,true,true]" && JSON.stringify(r.lus) === "[false,true,null]", JSON.stringify([r.pur, r.lus]));
   verifier("le carré est jeté (effacé de Cloudinary) et redessiné : deux images détourées au bout du compte", r.images && r.images.length === 2 && r.images.every(u => /detoure_/.test(u)) && r.oubliees.includes("https://img/carre_1.svg"), JSON.stringify(r));
   verifier("toujours en carré après deux essais : on renonce (la veille réessaiera), aucun carré posé", r.rate === null && r.essais === 2, JSON.stringify([r.rate, r.essais]));
+});
+
+titre("v575. UN AVATAR À L’ARRIVÉE AU CAMP");
+await section(async () => {
+  const r = await p.evaluate(async () => {
+    const A = window.CAMP_AVATARS, docs = window.__docs;
+    const ara = docs["Monde_PNJ/PNJ_ARA"], bek = docs["Monde_PNJ/PNJ_BEK"];
+    const sauvegarde = JSON.parse(JSON.stringify([ara, bek]));
+    ara.Images_Camp = [];
+    bek.Images_Camp = [];
+    docs["Personnages/H1"] = { Images_Camp: [] };
+    window.PERSOS_JOUEURS_PARTIE = [{ idPersonnage: "H1", prenom: "Ben", urlCloudinary: "https://img/heros.png", imagesCamp: [] }];
+    window.peutIllustrerLesObjets = () => true;
+    window.__dessins = 0;
+    window.hebergerDetoure = async () => "https://img/detoure_test.svg";
+    const pnj = await A.veiller("PNJ_ARA"), heros = await A.veiller("H1");
+    await A.veiller("PNJ_ARA");
+    await A.veiller("H1"); // cache local du héros encore vide
+    await A.veiller("PNJ_THEMES_P1");
+    const valide = d => d.Images_Camp.length === 1 && !!d.Images_Camp[0].pose && !!d.Images_Camp[0].orientation;
+    const ok = pnj && heros && valide(docs["Monde_PNJ/PNJ_ARA"]) && valide(docs["Personnages/H1"]);
+    const compte = window.__dessins;
+    window.hebergerDetoure = async () => "https://img/carre_1.svg";
+    await A.veiller("PNJ_BEK");
+    await A.veiller("PNJ_BEK");
+    const echec = window.__dessins === compte + 1 && !docs["Monde_PNJ/PNJ_BEK"].Images_Camp.length;
+    [docs["Monde_PNJ/PNJ_ARA"], docs["Monde_PNJ/PNJ_BEK"]] = sauvegarde;
+    A.oublierPnj("PNJ_ARA"); A.oublierPnj("PNJ_BEK");
+    delete docs["Personnages/H1"];
+    window.PERSOS_JOUEURS_PARTIE = [];
+    return { ok, compte, echec, anciennes: docs["Monde_PNJ/PNJ_THEMES_P1"].Images_Camp.length };
+  });
+  verifier("un dessin par arrivant, sans doublon à la veille suivante, anciennes paires conservées", r.ok && r.compte === 2 && r.anciennes === 2, JSON.stringify(r));
+  verifier("un détourage raté ne déclenche pas une seconde génération", r.echec);
 });
 
 titre("3. LE BOUTON DEV : LES AVATARS DE TOUS LES PERSONNAGES DU CAMP");

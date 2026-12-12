@@ -1,5 +1,5 @@
 // v564 — LA REFONTE DES COLLECTIONS DU MONDE (LE SOCLE), LES BÂTIMENTS NÉS QUAND ON Y ENTRE, PLUS D'OUTILS DEV DES CARTES
-// RÉGIONALES, LES BOÎTES DES RÉGIONS DE LA CARTE DU MONDE ET LEUR DESCRIPTIF, LE POINT DORÉ DU GROUPE.
+// RÉGIONALES, LES BOÎTES DES RÉGIONS DE LA CARTE DU MONDE ET LEUR DESCRIPTIF, LE POINT ROUGE DU GROUPE.
 // Nico : « Lance la refonte des collections du monde, lance le chantier. » ; « Normalement les bâtiments se créent quand
 // les joueurs vont dedans en RP, pas à la création d'un lieu. » ; « Outils DEV : vire tout ce qui était en rapport avec
 // les maps régionales. » ; « un outil DEV pour la map principale, que je puisse faire des box par région, de ses limites,
@@ -263,7 +263,7 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("4. LE POINT DORÉ DU GROUPE, QUI CLIGNOTE, SUR LA CARTE DU MONDE (grimoire_regions.js)");
+titre("4. LE POINT ROUGE DU GROUPE, QUI CLIGNOTE, SUR LA CARTE DU MONDE (grimoire_regions.js)");
 // =========================================================================
 await section(async () => {
   const pts = await p.evaluate(() => { const R = window.GRIMOIRE_REGIONS; const z12 = window.ZONES_LIVRE[12].points; const xs = z12.map(q => q.x), ys = z12.map(q => q.y);
@@ -272,14 +272,14 @@ await section(async () => {
   verifier("la position du groupe (parts de sa région) se pose dans la boîte de la région", pts.a && Math.abs(pts.a.x - pts.attendu.x) < 0.5 && Math.abs(pts.a.y - pts.attendu.y) < 0.5, JSON.stringify(pts.a));
   verifier("sans position précise : au centre de la boîte ; une région sans boîte : rien", pts.c && Number.isFinite(pts.c.x) && pts.sans === null);
   verifier("un coin hors de la boîte (un triangle) : le point est ramené dedans", pts.t && pts.t.x + pts.t.y <= 800.5 && pts.t.x >= 500 && pts.t.y >= 100, JSON.stringify(pts.t));
-  // La carte du monde : le point doré, là où est le groupe (région 3, au milieu : la boîte 7).
+  // La carte du monde : le point rouge, là où est le groupe (région 3, au milieu : la boîte 7).
   await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="carte"]').click());
   const pose = await attendreQue(() => p.evaluate(() => !!document.querySelector("#calque-groupe-livre.visible .point-groupe-livre")), 8000);
   const point = await p.evaluate(() => { const g = document.querySelector("#calque-groupe-livre .point-groupe-livre"); if (!g) return null;
     const coeur = g.querySelector("circle.point-groupe-coeur"), halo = g.querySelector("circle.point-groupe-halo"), st = coeur && getComputedStyle(coeur);
-    return { t: g.getAttribute("transform"), coeur: !!coeur, halo: !!halo, anim: st && st.animationName, fill: st && st.fill, images: document.querySelectorAll("#calque-groupe-livre image").length }; });
-  verifier("sur la carte du monde, un point doré (cœur et halo) au milieu de la boîte de la région du groupe", pose && point && point.coeur && point.halo && /translate\(1000(\.0+)? 375(\.0+)?\)/.test(point.t), JSON.stringify(point));
-  verifier("…il clignote (animation), doré ; plus d'image de pion", point && point.anim === "point-groupe-clignote" && point.fill === "rgb(244, 207, 91)" && point.images === 0, JSON.stringify(point && { a: point.anim, f: point.fill }));
+    return { t: g.getAttribute("transform"), coeur: !!coeur, halo: !!halo, anim: st && st.animationName, fill: st && st.fill, filtre: st && st.filter, rayon: coeur && +coeur.getAttribute("r"), images: document.querySelectorAll("#calque-groupe-livre image").length }; });
+  verifier("sur la carte du monde, un point rouge (cœur et halo) au milieu de la boîte de la région du groupe", pose && point && point.coeur && point.halo && /translate\(1000(\.0+)? 375(\.0+)?\)/.test(point.t), JSON.stringify(point));
+  verifier("…il clignote en rouge avec une lueur ; plus d'image de pion", point && point.anim === "point-groupe-clignote" && point.fill === "rgb(255, 24, 24)" && point.filtre.includes("drop-shadow") && point.rayon > 5.5 && point.images === 0, JSON.stringify(point && { a: point.anim, f: point.fill }));
 });
 
 // =========================================================================

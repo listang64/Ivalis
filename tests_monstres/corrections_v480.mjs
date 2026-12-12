@@ -118,7 +118,8 @@ await section(async () => {
   for (let k = 0; k < 300; k++) { const [a, b] = CP.deuxPoses(); if (a === b || !CP.POSES_CAMP.includes(a) || !CP.POSES_CAMP.includes(b)) toujoursDeux = false; }
   verifier("deux poses tirées au hasard dans la liste, jamais deux fois la même", toujoursDeux && CP.deuxPoses(suite([0, 0])).join() === [CP.POSES_CAMP[0], CP.POSES_CAMP[1]].join());
   const deux = [{ url: "a" }, { url: "b" }];
-  verifier("les images sont à faire : il n'en a pas deux, ou son armure a changé", CP.imagesCampAFaire([], "", "") && CP.imagesCampAFaire([{ url: "a" }], "", "")
+  verifier("l'avatar est à faire si absent ou si l'armure a changé", CP.imagesCampAFaire([], "", "") && !CP.imagesCampAFaire([{ url: "a" }], "", "")
+    && CP.imagesCampAFaire([{ url: "a" }], "cuir", "maille") && CP.imagesCampAFaire([{}, null], "", "")
     && !CP.imagesCampAFaire(deux, "cuir", "cuir") && CP.imagesCampAFaire(deux, "cuir", "maille") && !CP.imagesCampAFaire(deux, "", ""));
   const camp = { Membres: { T: {}, P1: {}, H1: {} } };
   verifier("présents au camp : les membres et les héros principaux, sauf ceux partis en expédition",
@@ -430,13 +431,13 @@ await section(async () => {
   });
   verifier("le prompt : le personnage EN ENTIER, des pieds à la tête, dans sa pose, sur fond magenta (pour le détourage)",
     /EN ENTIER, DES PIEDS À LA TÊTE/.test(r.pr) && /fendre une bûche à la hache/.test(r.pr) && /MAGENTA/.test(r.pr) && /À L'IDENTIQUE/.test(r.pr) && /armure/.test(r.pr));
-  verifier("deux images, deux poses différentes, chacune hébergée détourée", r.imgs && r.imgs.length === 2 && r.imgs[0].pose !== r.imgs[1].pose && r.imgs.every(i => /heberge_/.test(i.url)), JSON.stringify(r.imgs));
-  verifier("…l'image actuelle du personnage et celle de son armure en référence", r.dessins.length === 2 && r.dessins.every(d => d.perso === "https://img/thorin.png" && d.armure === "https://img/armure.png"));
+  verifier("une image hébergée détourée, avec une pose et une orientation", r.imgs && r.imgs.length === 1 && r.imgs[0].pose && r.imgs[0].orientation && r.imgs.every(i => /heberge_/.test(i.url)), JSON.stringify(r.imgs));
+  verifier("…l'image actuelle du personnage et celle de son armure en référence", r.dessins.length === 1 && r.dessins.every(d => d.perso === "https://img/thorin.png" && d.armure === "https://img/armure.png"));
   // La veille : Ara n'a pas d'images → elle les reçoit ; Thorin change d'armure → refaites, les anciennes effacées.
   const v = await p.evaluate(async () => {
     window.PERSOS_JOUEURS_PARTIE.forEach(h => { h.imagesCamp = h.imagesCamp || []; });
     const h1 = window.PERSOS_JOUEURS_PARTIE.find(h => h.idPersonnage === "H1");
-    window.__docs["Personnages/H1"] = { Prenom: "Thorin" };
+    window.__docs["Personnages/H1"] = { Prenom: "Thorin", Images_Camp: h1.imagesCamp, Images_Camp_Armure: "vieille" };
     Object.keys(window.CAMP.lire().Membres).forEach(id => { if (id !== "PNJ_NU") { const f = window.__docs["Monde_PNJ/" + id]; if (f) f.Images_Camp_Armure = ""; } });
     window.PERSOS_JOUEURS_PARTIE.forEach(h => { h.imagesCampArmure = h.idPersonnage === "H1" ? "vieille" : ""; h.equipArmure = h.idPersonnage === "H1" ? { nom: "Cuirasse", uid: "neuve", image: "https://img/cuirasse.png" } : null; h.urlCloudinary = "https://img/" + h.idPersonnage + ".png"; });
     window.__dessins = []; window.__oubliees = []; window.__hebergees = [];
@@ -446,8 +447,8 @@ await section(async () => {
     const t1 = await window.CAMP_AVATARS.veiller();
     return { t0, t1, nu: apres1.nu, h1: window.__docs["Personnages/H1"], oubliees: window.__oubliees, dessins: window.__dessins.length };
   });
-  verifier("la veille : un membre sans images (« Nu ») reçoit ses deux images, le verrou relâché",
-    v.t0 === true && Array.isArray(v.nu.Images_Camp) && v.nu.Images_Camp.length === 2 && v.nu.Images_Camp_En_Cours === 0, JSON.stringify(v.nu).slice(0, 200));
+  verifier("la veille : un membre sans images (« Nu ») reçoit un seul avatar, le verrou relâché",
+    v.t0 === true && Array.isArray(v.nu.Images_Camp) && v.nu.Images_Camp.length === 1 && v.nu.Images_Camp_En_Cours === 0, JSON.stringify(v.nu).slice(0, 200));
   verifier("…un héros qui a changé d'armure : ses deux images refaites (l'armure notée), les anciennes effacées",
     v.t1 === true && v.h1 && v.h1.Images_Camp && v.h1.Images_Camp.length === 2 && v.h1.Images_Camp_Armure === "neuve" && v.oubliees.includes("https://img/H1_1.png") && v.oubliees.includes("https://img/H1_2.png"), JSON.stringify(v.h1).slice(0, 200));
   const gab = await p.evaluate(async () => {

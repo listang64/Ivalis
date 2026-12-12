@@ -141,10 +141,9 @@ export function deuxPoses(alea = Math.random) {
     if (b >= a) b++;
     return [POSES_CAMP[a], POSES_CAMP[b]];
 }
-// Les deux images d'un personnage sont à (re)faire : il n'en a pas deux, ou son armure a changé
-// (« si un personnage change d'armure, on efface ses deux images et on en crée deux nouvelles »).
+// (v575) Une seule pose suffit. Les anciennes paires restent utilisables.
 export function imagesCampAFaire(images, armureFaite, armureActuelle) {
-    const ok = Array.isArray(images) && images.filter(i => i && i.url).length >= 2;
+    const ok = Array.isArray(images) && images.some(i => i && i.url);
     if (!ok) return true;
     return String(armureFaite || "") !== String(armureActuelle || "");
 }

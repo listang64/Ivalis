@@ -25,7 +25,7 @@ import { db } from "./firebase-config.js?v=2";
 import {
     doc, collection, getDoc, getDocs, query, where, writeBatch, updateDoc, addDoc, deleteField
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=35";
+import * as CP from "./camp_pur.js?v=36";
 import "./images_service.js";
 import "./images_cloudinary.js";
 

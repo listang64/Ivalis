@@ -305,15 +305,16 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("6. LA CARTE DU MONDE : UNE RÉGION TOUCHÉE → LA LOUPE → LES LIEUX DE LA RÉGION (plus de carte régionale)");
+titre("6. LA CARTE DU MONDE : UNE RÉGION TOUCHÉE → LES LIEUX DE LA RÉGION (plus de carte régionale)");
 // =========================================================================
 await section(async () => {
   await p.evaluate(() => window.GRIMOIRE.allerALaCarte()); await pose(); await p.waitForTimeout(400);
   const zone = await p.evaluate(() => Object.keys(window.ZONE_VERS_REGION).find(z => window.ZONE_VERS_REGION[z] === 3));
-  await p.evaluate((z) => window.ACTIONS_ZONES_LIVRE[z](), zone);
-  const loupe = await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "ouverture" && window.LOUPE_CARTES.cible() && window.LOUPE_CARTES.cible().type === "lieux"), 1500);
-  verifier("la loupe sort, vers les lieux (pas une carte régionale en grand)", loupe);
-  await attendreQue(() => p.evaluate(() => window.LOUPE_CARTES.etat() === "repos"), 4000);
+  const direct = await p.evaluate(z => {
+    window.ACTIONS_ZONES_LIVRE[z]();
+    return window.LOUPE_CARTES.etat() === "repos" && window.GRIMOIRE_LIEUX.vue().region === 3;
+  }, zone);
+  verifier("v575 : sélection immédiate de la région, sans sortie de la loupe", direct);
   await pose(); await p.waitForTimeout(300);
   const ici = await p.evaluate(() => ({ region: window.GRIMOIRE_LIEUX.vue().region, fiche: window.GRIMOIRE_LIEUX.vue().fiche, carte: !!(window.carteRegionaleOuverte && window.carteRegionaleOuverte()) }));
   verifier("…puis le livre est sur les lieux de cette région, sans carte régionale montée", (await surLesLieux()) && ici.region === 3 && !ici.fiche && !ici.carte, JSON.stringify(ici));

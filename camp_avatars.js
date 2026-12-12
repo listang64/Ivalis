@@ -1,22 +1,15 @@
 // =========================================================================
 //  IVALIS — LES AVATARS DU CAMP (v480)
 // =========================================================================
-//  Le document « Ivalis — Le clan nomade » (CLAN_NOMADE.md, étape 3) :
-//    « Chaque personnage du camp, héros principaux compris, a deux images de lui
-//    en scène, en train de faire quelque chose. » On les crée à l'arrivée d'un
-//    PNJ dans le camp, à la création ou à l'achat d'un personnage, et au
-//    changement de héros principal s'il n'en a pas encore ; on les refait si
-//    l'armure change. « On réutilise l'image actuelle du personnage comme
-//    référence ; on donne aussi la référence de son armure, bas compris ; le
-//    personnage en entier, des pieds à la tête ; le même outil de découpe que
-//    l'avatar (fond magenta puis détourage) ; deux poses différentes, tirées au
-//    hasard dans la liste. »
+//  (v575) À son arrivée, chaque membre reçoit un seul avatar de camp, à partir
+//  de son portrait et de son armure. Les anciennes paires de poses restent valides.
+//  Le bouton DEV de renouvellement complet peut toujours refaire les deux poses.
 //
 //  Une veille s'en charge pour tout le camp : un membre à la fois, sur un poste
 //  qui a les clés (OpenAI, Cloudinary), avec un verrou de 10 minutes dans sa
 //  fiche (Images_Camp_En_Cours) pour que deux postes ne dessinent pas le même.
-//  Le résultat : Images_Camp: [{ url, pose }, { url, pose }] et
-//  Images_Camp_Armure (l'uid de l'armure qu'elles montrent), dans la fiche du
+//  Images_Camp contient les { url, pose, orientation } et Images_Camp_Armure
+//  indique l'armure représentée, dans la fiche du
 //  héros (Personnages) ou du PNJ (Monde_PNJ).
 //
 //  « À la création du compagnon, une IA détermine s'il est au sol (gros ou
@@ -24,8 +17,8 @@
 //  par la même veille pour un compagnon qui ne l'a pas encore.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
-import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=35";
+import { doc, getDoc, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import * as CP from "./camp_pur.js?v=36";
 
 const VERROU_MS = 10 * 60 * 1000;
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -117,10 +110,11 @@ export async function estDetouree(url) {
     } catch (e) { return null; }
 }
 const ESSAIS_DETOURAGE = 2;
-// LES DEUX IMAGES D'UN MEMBRE. `m` : { id, nom, collection ("Personnages" | "Monde_PNJ"),
-// reference (url), armure ({ uid, image } ou null), description }. Rend les deux images, ou null.
-export async function dessinerImagesCamp(m, alea = Math.random) {
-    const poses = CP.deuxPoses(alea), orientations = CP.deuxOrientations(alea);
+// À l'intégration, un seul dessin, même si le détourage échoue.
+export async function dessinerImagesCamp(m, alea = Math.random, paire = false) {
+    const choisir = liste => liste[Math.floor(alea() * liste.length) % liste.length];
+    const poses = paire ? CP.deuxPoses(alea) : [choisir(CP.POSES_CAMP)];
+    const orientations = paire ? CP.deuxOrientations(alea) : [choisir(CP.ORIENTATIONS_CAMP)];
     let blobPerso = null, blobArmure = null;
     if (m.reference && typeof window.imageVersBlobPng === "function") blobPerso = await window.imageVersBlobPng(m.reference);
     if (blobPerso && m.armure && m.armure.image) blobArmure = await window.imageVersBlobPng(m.armure.image);
@@ -128,15 +122,14 @@ export async function dessinerImagesCamp(m, alea = Math.random) {
     for (const [k, pose] of poses.entries()) {
         const prompt = promptImageCamp(m.nom, pose, !!blobPerso, m.description, m.trait, orientations[k]);
         let url = "";
-        // (v530) Une image qui n'est pas détourée (un décor carré) est jetée et redessinée ; deux échecs : on renonce (la
-        // veille réessaiera plus tard), plutôt que de poser un carré dans le camp.
-        for (let essai = 0; essai < ESSAIS_DETOURAGE && !url; essai++) {
+        const essais = paire ? ESSAIS_DETOURAGE : 1;
+        for (let essai = 0; essai < essais && !url; essai++) {
             const dessin = blobPerso ? await window.dessinerAvecReferences(blobPerso, blobArmure, prompt) : await dessinerSansReference(prompt);
             if (!dessin) return null;
             const brute = await window.hebergerDetoure(dessin);
             if (!brute) return null;
             if (await estDetouree(brute) === false) {
-                console.warn(`[Camp] L'image de ${m.nom} (${pose}) n'est pas détourée (un décor carré) : redessinée.`);
+                console.warn(`[Camp] L'image de ${m.nom} (${pose}) n'est pas détourée (un décor carré) : écartée.`);
                 if (typeof window.oublierImages === "function") Promise.resolve(window.oublierImages([brute], "image du camp non détourée")).catch(() => {});
                 continue;
             }
@@ -179,7 +172,7 @@ async function membresADessiner() {
         if (h && !h.librePourTous) {
             const armure = h.equipArmure && h.equipArmure.nom ? h.equipArmure : null;
             out.push({ id, nom: h.prenom || camp.Membres[id].Nom || "", collection: "Personnages", reference: h.urlPortraitReference || h.urlCloudinary || "",
-                       armure, images: h.imagesCamp, armureFaite: h.imagesCampArmure, armureActuelle: armure ? (armure.uid || armure.nom) : "", compagnon: h.compagnon || null,
+                       armure, images: h.imagesCamp, essai: h.imagesCampEssai, armureFaite: h.imagesCampArmure, armureActuelle: armure ? (armure.uid || armure.nom) : "", compagnon: h.compagnon || null,
                        trait: typeof window.traitsImposesRace === "function" ? window.traitsImposesRace(h.race) : "" });
             continue;
         }
@@ -188,7 +181,7 @@ async function membresADessiner() {
         out.push({ id, nom: f.Nom_PNJ || camp.Membres[id].Nom || "", collection: "Monde_PNJ", reference: f.URL_Cloudinary || "", armure: null,
                    description: [f.Race, f.Occupation, f.Description_Physique].filter(Boolean).join(", "),
                    trait: typeof window.traitsImposesRace === "function" ? window.traitsImposesRace(f.Race) : "",
-                   images: f.Images_Camp, armureFaite: f.Images_Camp_Armure || "", armureActuelle: "", enCours: f.Images_Camp_En_Cours });
+                   images: f.Images_Camp, essai: f.Images_Camp_Essai, armureFaite: f.Images_Camp_Armure || "", armureActuelle: "", enCours: f.Images_Camp_En_Cours });
     }
     return out;
 }
@@ -203,7 +196,7 @@ export const oublierPnj = (id) => cachePnj.delete(id);
 
 let occupe = false;
 // (v521) `seul` : l'identifiant du seul membre à dessiner (le bouton DEV de Thémès).
-export async function veiller(seul = "") {
+export async function veiller(seul = "", refairePaire = false) {
     if (occupe || document.hidden || !idPartie() || !peutDessiner()) return false;
     occupe = true;
     try {
@@ -214,19 +207,35 @@ export async function veiller(seul = "") {
             const g = await gabaritDuCompagnon(sansGabarit.compagnon).catch(() => "");
             if (g) { await updateDoc(doc(db, "Personnages", sansGabarit.id), { Compagnon_Gabarit: g }); sansGabarit.compagnon.gabarit = g; }
         }
-        const m = membres.find(x => (!seul || x.id === seul) && CP.imagesCampAFaire(x.images, x.armureFaite, x.armureActuelle) && !(x.enCours && Date.now() - Number(x.enCours) < VERROU_MS));
+        const m = membres.find(x => (!seul || x.id === seul) && !x.essai && CP.imagesCampAFaire(x.images, x.armureFaite, x.armureActuelle) && !(x.enCours && Date.now() - Number(x.enCours) < VERROU_MS));
         if (!m) return false;
         const ref = doc(db, m.collection, m.id);
-        // Le verrou : relu juste avant, pour ne pas dessiner deux fois le même membre.
-        const s = await getDoc(ref);
-        const d = s.exists() ? s.data() : {};
-        if (d.Images_Camp_En_Cours && Date.now() - Number(d.Images_Camp_En_Cours) < VERROU_MS) return false;
-        await updateDoc(ref, { Images_Camp_En_Cours: Date.now() });
-        const anciennes = (Array.isArray(m.images) ? m.images : []).map(i => i && i.url).filter(Boolean);
-        console.log(`🏕️ [Camp] Les deux images en scène de ${m.nom}…`);
-        const images = await dessinerImagesCamp(m);
-        if (!images) { await updateDoc(ref, { Images_Camp_En_Cours: 0 }); return false; }
-        await updateDoc(ref, { Images_Camp: images, Images_Camp_Armure: m.armureActuelle || "", Images_Camp_En_Cours: 0 });
+        // La veille, le recrutement et un second joueur peuvent arriver en même temps.
+        // Réserver la fiche à partir de son état réel, avant tout appel de dessin.
+        const anciennes = await runTransaction(db, async tx => {
+            const s = await tx.get(ref);
+            if (!s.exists()) return null;
+            const d = s.data();
+            if (d.Images_Camp_Essai || !CP.imagesCampAFaire(d.Images_Camp, d.Images_Camp_Armure, m.armureActuelle)) return null;
+            if (d.Images_Camp_En_Cours && Date.now() - Number(d.Images_Camp_En_Cours) < VERROU_MS) return null;
+            const urls = (Array.isArray(d.Images_Camp) ? d.Images_Camp : []).map(i => i && i.url).filter(Boolean);
+            // L'essai initial reste consommé même si l'onglet ferme ou si le détourage échoue.
+            // Seule une relance DEV peut alors le réinitialiser.
+            tx.update(ref, { Images_Camp_En_Cours: Date.now(), Images_Camp_Essai: !refairePaire && !urls.length });
+            return urls;
+        });
+        if (!anciennes) { oublierPnj(m.id); return false; }
+        const paire = refairePaire || anciennes.length >= 2;
+        const images = await dessinerImagesCamp(m, Math.random, paire).catch(e => {
+            console.error("[Camp] Dessin de " + m.nom, e);
+            return null;
+        });
+        if (!images) {
+            await updateDoc(ref, { Images_Camp_En_Cours: 0 });
+            oublierPnj(m.id);
+            return false;
+        }
+        await updateDoc(ref, { Images_Camp: images, Images_Camp_Armure: m.armureActuelle || "", Images_Camp_En_Cours: 0, Images_Camp_Essai: false });
         oublierPnj(m.id);
         // Les anciennes (une armure changée) : effacées.
         if (anciennes.length && typeof window.oublierImages === "function") Promise.resolve(window.oublierImages(anciennes, "images du camp refaites")).catch(() => {});
@@ -254,7 +263,7 @@ export async function refaireTout(o = {}) {
     // 1. Toutes les images du camp effacées (Thémès compris).
     for (const m of membres) {
         (Array.isArray(m.images) ? m.images : []).forEach(i => { if (i && i.url) anciennes.push(i.url); });
-        try { await updateDoc(doc(db, m.collection, m.id), { Images_Camp: [], Images_Camp_Armure: "", Images_Camp_En_Cours: 0 }); } catch (e) { console.warn("[Camp] Effacer les images de " + m.nom + " :", e); }
+        try { await updateDoc(doc(db, m.collection, m.id), { Images_Camp: [], Images_Camp_Armure: "", Images_Camp_En_Cours: 0, Images_Camp_Essai: false }); } catch (e) { console.warn("[Camp] Effacer les images de " + m.nom + " :", e); }
         oublierPnj(m.id);
     }
     if (anciennes.length && typeof window.oublierImages === "function") Promise.resolve(window.oublierImages(anciennes, "images du camp refaites (DEV)")).catch(() => {});
@@ -290,7 +299,7 @@ export async function refaireAvatarsCamp(o = {}) {
     const anciennes = [];
     for (const m of membres) {
         (Array.isArray(m.images) ? m.images : []).forEach(i => { if (i && i.url) anciennes.push(i.url); });
-        try { await updateDoc(doc(db, m.collection, m.id), { Images_Camp: [], Images_Camp_Armure: "", Images_Camp_En_Cours: 0 }); } catch (e) { console.warn("[Camp] Effacer les images de " + m.nom + " :", e); }
+        try { await updateDoc(doc(db, m.collection, m.id), { Images_Camp: [], Images_Camp_Armure: "", Images_Camp_En_Cours: 0, Images_Camp_Essai: false }); } catch (e) { console.warn("[Camp] Effacer les images de " + m.nom + " :", e); }
         oublierPnj(m.id);
     }
     if (anciennes.length && typeof window.oublierImages === "function") Promise.resolve(window.oublierImages(anciennes, "avatars du camp refaits (DEV)")).catch(() => {});
@@ -301,7 +310,7 @@ export async function refaireAvatarsCamp(o = {}) {
         try {
             for (const m of membres) {
                 while (occupe) await new Promise(r => setTimeout(r, 500));
-                const ok = await veiller(m.id);
+                const ok = await veiller(m.id, true);
                 if (ok) file.faits++; else file.echecs++;
                 suivre(fileAvatars());
                 if (!peutDessiner()) break;

@@ -365,8 +365,7 @@
         }
         return c;
     };
-    // (v564) LA PLACE DU GROUPE DANS SA RÉGION. Nico : « un petit point doré qui clignote à l'endroit où se trouve le
-    // groupe ». Position_Groupe { Region, x, y } est en fractions de la carte de la région : la boîte de la région (ses
+    // Position_Groupe { Region, x, y } est en fractions de la carte de la région : la boîte de la région (ses
     // limites, l'outil DEV des régions) les reçoit — x, y posés dans son cadre ; un point qui tombe hors de la forme se
     // rapproche de son centre jusqu'à y entrer. Sans x, y : le centre de la boîte.
     function pointDuGroupe(region, x, y) {
@@ -434,10 +433,10 @@
             html += `<path class="route-groupe-livre${route.provisoire ? " provisoire" : ""}" d="M ${route.A.x.toFixed(1)} ${route.A.y.toFixed(1)} Q ${C.x.toFixed(1)} ${C.y.toFixed(1)} ${route.B.x.toFixed(1)} ${route.B.y.toFixed(1)}"/>`;
             html += `<path class="croix-groupe-livre" d="M ${route.B.x - 9} ${route.B.y - 9} l 18 18 M ${route.B.x + 9} ${route.B.y - 9} l -18 18"/>`;
         }
-        // (v564) Le point doré qui clignote (plus le pion du groupe) : grimoire_regions.css.
+        // (v564) Le point rouge qui clignote (plus le pion du groupe) : grimoire_regions.css.
         if (ici) {
             html += `<g class="point-groupe-livre" transform="translate(${ici.x.toFixed(1)} ${ici.y.toFixed(1)})">`
-                + `<circle class="point-groupe-halo" r="13"/><circle class="point-groupe-coeur" r="5.5"/></g>`;
+                + `<circle class="point-groupe-halo" r="17"/><circle class="point-groupe-coeur" r="8"/></g>`;
         }
         svg.innerHTML = html;
     }
@@ -611,15 +610,10 @@
 
     // --- ALLER À UNE RÉGION, REVENIR AU MONDE ---------------------------------
     const attendre = (ms) => new Promise(r => setTimeout(r, ms));
-    // (v563) Nico : « il n'y aura que la map globale ; en cliquant sur une région, on garde l'animation de la loupe et ça
-    // ouvre la page listant les lieux, avec le lieu choisi ; les maps régionales disparaissent ». Une région touchée : la
-    // loupe sort du coin, va sur la région et s'efface ; dessous, le livre s'ouvre sur ses lieux (grimoire_lieux.js).
-    // (Avant, v516 : la carte vivante de la région, posée sous la carte du monde, ouverte en grand par la loupe.)
+    // (v575) La page des lieux se tourne directement vers la région choisie.
     async function ouvrir(numero) {
         const n = Number(numero), g = G();
         if (!(n > 0) || !g) return false;
-        const L = window.LOUPE_CARTES;
-        if (L && typeof L.versLesLieux === "function" && surLaCarteDuMonde()) return L.versLesLieux(n);
         return !!(window.GRIMOIRE_LIEUX && window.GRIMOIRE_LIEUX.ouvrir({ region: n }));
     }
     // La loupe refermée (ou la région quittée) : la carte vivante s'en va.
@@ -687,7 +681,7 @@
         regions: () => regions.map(r => ({ zone: r.zone, numero: r.numero, nom: r.nom, page: null, paysage: paysage(r) })),   // (v516) plus de page
         ouvrir, versLeMonde, pageDuGroupe, montee: () => montee, veiller, quitterLaLoupe, aLaLoupe: () => aLaLoupe,
         versionVue: () => versionVue,          // (v383) ce que porte la carte vivante a changé (loupe_cartes.js)
-        pointDuGroupe                          // (v564) le point doré du groupe dans la boîte de sa région
+        pointDuGroupe                          // (v564) le point rouge du groupe dans la boîte de sa région
     };
     // (v383) LA VEILLE RÉAGIT AUX CHANGEMENTS au lieu de tout revoir 5 fois par seconde :
     // une page qui tourne (déjà écouté), une carte régionale ouverte ou fermée, des lieux

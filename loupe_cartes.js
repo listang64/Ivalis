@@ -439,31 +439,6 @@
         return true;
     }
 
-    // (v563) Nico : « en cliquant sur une région, on garde l'animation de la loupe et ça ouvre la page listant les lieux,
-    // avec le lieu choisi » : la loupe sort du coin bas droit et glisse sur l'endroit touché ; puis elle grandit en
-    // s'effaçant pendant que le livre s'ouvre, dessous, sur les lieux de la région (grimoire_lieux.js). Plus de carte
-    // régionale en grand.
-    async function versLesLieux(numero) {
-        if (etat !== "repos" || !construire()) return false;
-        etat = "ouverture";
-        { const E0 = ecranTaille(); pointVise = dernierToucher && Date.now() - dernierToucher.t < 15000 ? { x: dernierToucher.x - E0.x, y: dernierToucher.y - E0.y } : null; }
-        cible = { type: "lieux", numero: Number(numero), page: -1 };
-        if (typeof window.jouerSonClic === "function") window.jouerSonClic();
-        el.ecran.classList.add("visible");
-        el.ecran.classList.remove("ouverte");
-        el.ecran.dataset.carte = "lieux";
-        el.bouton.classList.add("prise");
-        el.statique.style.display = "none";
-        el.planche.style.display = "none";
-        rendreGlisse(null, null, 0);
-        await jouer(DUREE.glisse, (t) => rendreGlisse(null, null, t), 1);
-        if (etat !== "ouverture") return false;
-        const ouvert = !!(window.GRIMOIRE_LIEUX && window.GRIMOIRE_LIEUX.ouvrir({ region: Number(numero) }));
-        await jouer(DUREE.plongee, (t) => { const C = centre(); poserImage(el.image, C, lerp(rayonCentre(), rayonTout(), t), 16, Math.max(0, 1 - t * 1.4)); }, 1);
-        if (etat === "ouverture") finir();
-        return ouvert;
-    }
-
     async function fermer() {
         if (etat !== "ouverte" || !el) return false;
         etat = "fermeture";
@@ -521,7 +496,6 @@
         if (!g.enPartie || !g.enPartie()) { if (el) { fermerVite(); el.bouton.classList.add("cachee"); } return; }
         if (!construire()) return;
         const ici = carteOuverte();
-        if (cible && cible.type === "lieux") return;      // (v563) la loupe vers les lieux : le livre tourne dessous, c'est voulu
         if (etat === "ouverte" || etat === "ouverture") {
             // Le livre a tourné sous la loupe (ou la carte s'est refermée) : elle se range.
             const pf = g.pageFlip(), pageIci = pf ? pf.getCurrentPageIndex() : -1, gauche = pageIci % 2 === 1 ? pageIci : pageIci - 1;
@@ -571,7 +545,6 @@
     window.LOUPE_CARTES = {
         ouvrir, fermer, fermerVite, etat: () => etat, cible: () => (cible ? { ...cible } : null),
         ouvrirRegion: (c) => ouvrir(c),   // (v516) grimoire_regions.js : un clic sur une région de la carte du monde
-        versLesLieux,                     // (v563) grimoire_regions.js : une région touchée → la loupe → les lieux de la région
         planche: () => ({ ...plan }), figer: (t) => { fige = (t === null || t === undefined) ? null : Math.max(0, Math.min(1, Number(t))); }, zoomerPlanche: (f, x, y) => { if (etat === "ouverte" && cible && cible.type === "monde") zoomerPlanche(f, x, y); },
         LOUPE, IMAGE_LOUPE
     };

@@ -47,13 +47,18 @@
 .route-groupe-livre { fill: none; stroke: #7a0d0d; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 12; opacity: 0.9; }
 .route-groupe-livre.provisoire { opacity: 0.55; }
 .croix-groupe-livre { fill: none; stroke: #7a0d0d; stroke-width: 4; stroke-linecap: round; }
-/* (v564) Nico : « un petit point doré qui clignote à l'endroit où se trouve le groupe » (plus le pion). */
-.point-groupe-coeur { fill: #f4cf5b; stroke: #7a4d0c; stroke-width: 1.6; filter: drop-shadow(0 0 3px rgba(255, 210, 90, 0.95));
+/* Le cœur reste visible même au creux du clignotement, sur terrain clair ou sombre. */
+.point-groupe-coeur { fill: #ff1818; stroke: #fff3da; stroke-width: 2;
+    filter: drop-shadow(0 0 2px #690000) drop-shadow(0 0 6px #ff0a00);
     animation: point-groupe-clignote 1.4s ease-in-out infinite; }
-.point-groupe-halo { fill: rgba(244, 207, 91, 0.35); stroke: rgba(201, 150, 40, 0.75); stroke-width: 1.2;
+.point-groupe-halo { fill: rgba(255, 18, 8, 0.45); stroke: #ff3020; stroke-width: 2;
     transform-box: fill-box; transform-origin: center; animation: point-groupe-halo 1.4s ease-out infinite; }
-@keyframes point-groupe-clignote { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes point-groupe-clignote { 0%, 100% { opacity: 1; } 50% { opacity: 0.8; } }
 @keyframes point-groupe-halo { 0% { transform: scale(0.45); opacity: 0.9; } 100% { transform: scale(1.35); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .point-groupe-coeur, .point-groupe-halo { animation: none; }
+    .point-groupe-halo { opacity: 0.55; }
+}
 
 /* (v339) Le descriptif RP de la région pour le MJ : un bouton à l'encre sous le titre, en DEV seulement. */
 .bouton-descriptif-region { display: none; margin-top: calc(var(--u) * 2.4); padding: calc(var(--u) * 0.9) calc(var(--u) * 2.6);

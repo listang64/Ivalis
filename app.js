@@ -220,8 +220,9 @@ function persoDocVersFront(id, d) {
     equipArmure: d.Equip_Armure || null,
     equipMainDroite: objetAuxRegles(d.Equip_Main_Droite),
     equipMainGauche: objetAuxRegles(d.Equip_Main_Gauche),
-    // (v480) Ses deux images en scène au camp (camp_avatars.js), et l'armure qu'elles montrent.
+    // (v480) Ses images en scène au camp (camp_avatars.js), et l'armure qu'elles montrent.
     imagesCamp: Array.isArray(d.Images_Camp) ? d.Images_Camp : [],
+    imagesCampEssai: !!d.Images_Camp_Essai,
     imagesCampArmure: d.Images_Camp_Armure || "",
     // (v490) Un personnage du camp qu'un joueur incarne (expedition.js, incarner) : jouable par tous, sa fiche de PNJ.
     librePourTous: d.Libre_Pour_Tous === true,
