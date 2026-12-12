@@ -324,8 +324,13 @@
     // ---------------------------------------------------------------------
     function mesurer() {
         const vw = window.innerWidth, vh = window.innerHeight;
-        const bas = basDuMenu(), bandeau = hauteurDuMenu();
-        const dessus = bas + bandeau * (enPartie ? 1 : 0.35);
+        // Le menu glisse hors de l'écran au camp. Sa hauteur reste stable pendant
+        // le mouvement. Réserver en partie un second bandeau sans doubler la marge iPad.
+        const menu = document.getElementById("menu-livre");
+        const hauteurMenu = menu ? menu.getBoundingClientRect().height : 0;
+        const margeHaute = menu ? parseFloat(getComputedStyle(menu).paddingTop) || 0 : 0;
+        const bandeau = Math.max(0, hauteurMenu - margeHaute);
+        const dessus = hauteurMenu + bandeau * (enPartie ? 1 : 0.35);
         const cadrage = enPartie ? vh : vh * (vw <= vh ? 0.76 : 0.90);
         const s = Math.min(vw / RELIURE.w, Math.max(1, cadrage - dessus) / RELIURE.h);
         const pied = vh - (enPartie ? 0 : Math.min(12, Math.max(5, vh * 0.012)));
@@ -488,18 +493,6 @@
             piste.scrollTo({ left: x + (w - piste.clientWidth) / 2,
                 behavior: sansGlisser || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
         }
-    }
-    // La hauteur du bandeau (sa marge haute comprise) : le livre se pose dessous.
-    function basDuMenu() {
-        const menu = document.getElementById("menu-livre");
-        if (!menu || !ecran || ecran.style.display === "none") return 0;
-        return Math.max(0, menu.getBoundingClientRect().bottom);
-    }
-    // (v549) La hauteur du bandeau lui-même, sans la marge de sécurité du haut (iPad).
-    function hauteurDuMenu() {
-        const menu = document.getElementById("menu-livre");
-        if (!menu) return 0;
-        return Math.max(0, menu.getBoundingClientRect().height - (parseFloat(getComputedStyle(menu).paddingTop) || 0));
     }
 
     function construire() {

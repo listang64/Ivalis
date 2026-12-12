@@ -192,7 +192,33 @@ for (const [w, h] of ECRANS) {
 }
 
 // =========================================================================
-titre("2. LE LIVRE RESTE UTILISABLE ; LIVRAISON");
+titre("2. AU RETOUR DU CAMP, MÊME RELIURE ET PLACE POUR LE SOUS-BANDEAU");
+await section(async () => {
+  await p.setViewportSize({ width: 1920, height: 1080 });
+  await p.evaluate(() => {
+    window.CAMP = { ...window.CAMP, lire: () => ({ Position: { Region: 5, x: .5, y: .5 }, Membres: {} }) };
+  });
+  await p.waitForTimeout(500);
+  await pose();
+  const avant = await reliure();
+  verifier("le camp s'ouvre", await p.evaluate(() => window.CAMP_SCENE.ouvrir()));
+  // La taille doit rester juste si le jeu recalcule les pages pendant que le menu est hors champ.
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.waitForTimeout(400);
+  await p.setViewportSize({ width: 1920, height: 1080 });
+  await p.waitForTimeout(400);
+  const camp = await reliure();
+  verifier("le menu a glissé hors de l'écran", camp.basMenu <= 0, JSON.stringify(camp));
+  verifier("le livre revient", await p.evaluate(() => window.CAMP_SCENE.fermer()));
+  const apres = await reliure();
+  const ecart = r => Math.max(...["g", "d", "h", "b"].map(k => Math.abs(r[k] - avant[k])));
+  verifier("les quatre bords restent à leur place pendant et après le camp", ecart(camp) < 1 && ecart(apres) < 1,
+    JSON.stringify({ avant, camp, apres }));
+  verifier("sous le menu, une hauteur de bandeau reste libre", apres.h - apres.basMenu >= apres.bandeau - 1,
+    (apres.h - apres.basMenu).toFixed(1) + " px");
+});
+
+titre("3. LE LIVRE RESTE UTILISABLE ; LIVRAISON");
 // =========================================================================
 await section(async () => {
   await p.setViewportSize({ width: 1194, height: 834 }); await p.waitForTimeout(700); await pose();
