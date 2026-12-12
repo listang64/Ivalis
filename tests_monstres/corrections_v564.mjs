@@ -276,10 +276,17 @@ await section(async () => {
   await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="carte"]').click());
   const pose = await attendreQue(() => p.evaluate(() => !!document.querySelector("#calque-groupe-livre.visible .point-groupe-livre")), 8000);
   const point = await p.evaluate(() => { const g = document.querySelector("#calque-groupe-livre .point-groupe-livre"); if (!g) return null;
-    const coeur = g.querySelector("circle.point-groupe-coeur"), halo = g.querySelector("circle.point-groupe-halo"), st = coeur && getComputedStyle(coeur);
-    return { t: g.getAttribute("transform"), coeur: !!coeur, halo: !!halo, anim: st && st.animationName, fill: st && st.fill, filtre: st && st.filter, rayon: coeur && +coeur.getAttribute("r"), images: document.querySelectorAll("#calque-groupe-livre image").length }; });
-  verifier("sur la carte du monde, un point rouge (cœur et halo) au milieu de la boîte de la région du groupe", pose && point && point.coeur && point.halo && /translate\(1000(\.0+)? 375(\.0+)?\)/.test(point.t), JSON.stringify(point));
-  verifier("…il clignote en rouge avec une lueur ; plus d'image de pion", point && point.anim === "point-groupe-clignote" && point.fill === "rgb(255, 24, 24)" && point.filtre.includes("drop-shadow") && point.rayon > 5.5 && point.images === 0, JSON.stringify(point && { a: point.anim, f: point.fill }));
+    const coeur = g.querySelector("circle.point-groupe-coeur");
+    if (!coeur) return null;
+    const st = getComputedStyle(coeur), animation = coeur.getAnimations()[0];
+    const opacites = animation ? animation.effect.getKeyframes().map(k => Number(k.opacity)) : [];
+    return { t: g.getAttribute("transform"), cercles: g.querySelectorAll("circle").length, contour: st.stroke, opacites,
+      anim: st.animationName, fill: st.fill, filtre: st.filter, rayon: +coeur.getAttribute("r"), images: document.querySelectorAll("#calque-groupe-livre image").length }; });
+  verifier("sur la carte du monde, le point est au milieu de la boîte de la région du groupe", pose && point && /translate\(1000(\.0+)? 375(\.0+)?\)/.test(point.t), JSON.stringify(point));
+  verifier("un seul point rouge plus petit, sans contour, avec une lueur discrète", point && point.cercles === 1 && point.contour === "none"
+    && point.fill === "rgb(255, 24, 24)" && point.filtre.includes("drop-shadow") && point.rayon > 5.5 && point.rayon < 8 && point.images === 0);
+  verifier("le clignotement alterne entre un point vif et un point très atténué", point && point.anim === "point-groupe-clignote"
+    && Math.min(...point.opacites) <= 0.25 && Math.max(...point.opacites) === 1);
 });
 
 // =========================================================================

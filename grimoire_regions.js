@@ -436,7 +436,7 @@
         // (v564) Le point rouge qui clignote (plus le pion du groupe) : grimoire_regions.css.
         if (ici) {
             html += `<g class="point-groupe-livre" transform="translate(${ici.x.toFixed(1)} ${ici.y.toFixed(1)})">`
-                + `<circle class="point-groupe-halo" r="17"/><circle class="point-groupe-coeur" r="8"/></g>`;
+                + `<circle class="point-groupe-coeur" r="6.8"/></g>`;
         }
         svg.innerHTML = html;
     }
