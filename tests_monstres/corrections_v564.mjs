@@ -122,8 +122,8 @@ const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
 await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
-const urlCarte = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1797173557/Ivalis/Cartes/monde-581-dafec3255033.webp";
-await p.route(urlCarte, r => r.fulfill({ path: path.join(RACINE, "images/grimoire/monde-581.webp"), contentType: "image/webp" }));
+const urlCarte = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1797175910/Ivalis/Cartes/monde-583-6875621fcd2e.webp";
+await p.route(urlCarte, r => r.fulfill({ path: path.join(RACINE, "images/grimoire/monde-583.webp"), contentType: "image/webp" }));
 await p.route('**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_APP }));
 await p.route('**/firebase-firestore.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_FIRESTORE }));
 // Gemini (MIA_POI, MIA_Batiment) : des réponses fixées ici ; les prompts sont gardés.
@@ -238,10 +238,10 @@ await section(async () => {
   await p.evaluate(() => { window.GRIMOIRE.pagesCarte()[0].querySelector(".image-carte").src += "?panne"; });
   await p.waitForFunction(() => window.GRIMOIRE.pagesCarte().every(page => {
     const i = page.querySelector(".image-carte");
-    return i.complete && i.naturalWidth && i.src.endsWith("/images/grimoire/monde-581.webp");
+    return i.complete && i.naturalWidth && i.src.endsWith("/images/grimoire/monde-583.webp");
   }), null, { timeout: 5000 });
   verifier("v582 : la carte locale assure aussi le secours pour la loupe",
-    await p.evaluate(() => window.GRIMOIRE.carteMonde === "images/grimoire/monde-581.webp"));
+    await p.evaluate(() => window.GRIMOIRE.carteMonde === "images/grimoire/monde-583.webp"));
 });
 
 titre("2. LES OUTILS DEV DES CARTES RÉGIONALES ONT DISPARU (en jeu)");
