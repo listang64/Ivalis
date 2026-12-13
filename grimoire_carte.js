@@ -35,7 +35,7 @@
 //  avec le choix de la région de la boîte. La boîte borne la région : le point
 //  rouge du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
-import { creerNomsCarte } from "./noms_carte.js?v=1";
+import { creerNomsCarte } from "./noms_carte.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 

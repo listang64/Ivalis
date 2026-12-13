@@ -100,14 +100,27 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         };
     }
 
-    // La poignée centrale est SUR la courbe : on déduit le point de contrôle
-    // de la Bézier quadratique en imposant B(1/2) = milieu.
+    // Deux arcs se rejoignent sur la poignée centrale, avec la même tangente
+    // parallèle à AB. À faible courbure, on retrouve la parabole d’origine
+    // coupée en deux. Pour un grand arc, élargir le sommet plutôt que le pincer.
+    function courbe([a, m, b]) {
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const longueur2 = dx * dx + dy * dy || 1;
+        const hauteurRelative = Math.abs(dx * (m.y - a.y) - dy * (m.x - a.x)) / longueur2;
+        const position = ((m.x - a.x) * dx + (m.y - a.y) * dy) / longueur2;
+        const arrondi = Math.max(0, Math.min(1, 4 * hauteurRelative - 1));
+        // Même si le sommet dépasse un bout, conserver une tangente des deux
+        // côtés de la poignée pour ne pas former un angle entre les lettres.
+        const part = Math.max(0.18, Math.min(0.82, position));
+        const portee = fraction => 0.25 * (1 - arrondi) + 0.9 * fraction * arrondi;
+        const gauche = portee(part), droite = portee(1 - part);
+        return `M${a.x} ${a.y} Q${m.x - gauche * dx} ${m.y - gauche * dy} ${m.x} ${m.y}`
+            + ` Q${m.x + droite * dx} ${m.y + droite * dy} ${b.x} ${b.y}`;
+    }
+
     function tracerNom(g, id, { texte, points }) {
-        const [a, m, b] = points;
-        const cx = 2 * m.x - (a.x + b.x) / 2;
-        const cy = 2 * m.y - (a.y + b.y) / 2;
         const chemin = el("path", { id: "courbe-" + id, class: "nom-courbe",
-            d: `M${a.x} ${a.y} Q${cx} ${cy} ${b.x} ${b.y}`, fill: "none" });
+            d: courbe(points), fill: "none" });
         g.appendChild(chemin);
         const longueur = chemin.getTotalLength();
         const taille = Math.min(46, Math.max(15, longueur / (texte.length * 0.64)));
@@ -166,17 +179,15 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         const points = nom.points.map(p => ({ ...p }));
         if (Number.isNaN(index)) {
             // Le déplacement du libellé conserve intégralement sa courbure.
-            dx = limiter(dx, 15 - points[0].x, largeur - 15 - points[2].x);
-            dy = limiter(dy, 55 - Math.min(...points.map(p => p.y)), hauteur - 22 - Math.max(...points.map(p => p.y)));
+            const xs = points.map(p => p.x), ys = points.map(p => p.y);
+            dx = limiter(dx, -Math.min(...xs), largeur - Math.max(...xs));
+            dy = limiter(dy, -Math.min(...ys), hauteur - Math.max(...ys));
             points.forEach(q => { q.x += dx; q.y += dy; });
         } else {
+            // Les trois poignées sont indépendantes sur toute la double page.
             const q = points[index];
-            q.y = limiter(q.y + dy, 55, hauteur - 22);
-            if (index === 0) q.x = limiter(q.x + dx, 15, points[2].x - 90);
-            if (index === 2) q.x = limiter(q.x + dx, points[0].x + 90, largeur - 15);
-            // Garder le texte dans le sens de lecture, sans boucle.
-            const quart = (points[2].x - points[0].x) / 4;
-            points[1].x = limiter(points[1].x + (index === 1 ? dx : 0), points[0].x + quart, points[2].x - quart);
+            q.x = limiter(q.x + dx, 0, largeur);
+            q.y = limiter(q.y + dy, 0, hauteur);
         }
         geste.apercu = { ...nom, points };
         const g = calque.querySelector(".choisi");

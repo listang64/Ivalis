@@ -41,8 +41,8 @@
 }
 .nom-texte {
   font-weight: 700; letter-spacing: .035em;
-  fill: #391907; stroke: #fffaf0db; stroke-width: 2.8px; stroke-linejoin: round;
-  paint-order: stroke fill; text-shadow: 0 0 5px white, 0 1px 5px white;
+  fill: #391907; stroke: rgba(255, 250, 240, .43); stroke-width: 2.8px; stroke-linejoin: round;
+  paint-order: stroke fill; text-shadow: 0 0 5px rgb(255 255 255 / 50%), 0 1px 5px rgb(255 255 255 / 50%);
 }
 .edition-noms .noms-carte { pointer-events: auto; touch-action: none; }
 .edition-noms [data-nom] { cursor: grab; }
@@ -52,6 +52,8 @@
 .edition-noms .nom-point { fill: #ffe4a0; stroke: #52270e; stroke-width: 3.5; }
 .edition-noms [data-poignee="1"] .nom-point { fill: #fffaf0; }
 #calque-zones-livre.edition-noms { touch-action: none; }
+/* Une notification de lieu en bas du livre ne doit pas intercepter une poignée. */
+body:has(#calque-zones-livre.visible.edition-noms) .note-lieu { pointer-events: none; }
 #editeur-noms-carte[hidden] { display: none; }
 #editeur-noms-carte {
   position: absolute; z-index: 74; top: calc(var(--bas-menu-livre) + 4px); left: 50%; transform: translateX(-50%);

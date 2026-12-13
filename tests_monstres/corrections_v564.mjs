@@ -405,11 +405,40 @@ await section(async () => {
   const [a, m, b] = (await noms())[0].points;
   verifier("le texte se déplace et chaque point déforme sa courbe", avant[1].x < 700 &&
     a.x < avant[0].x && m.y < avant[1].y && b.x > avant[2].x);
+  const milieu = '[data-poignee="1"] .nom-point';
+  const placerMilieu = async (x, y) => {
+    const actuel = (await noms())[0].points[1];
+    const echelle = await p.locator("#calque-zones-livre").evaluate(svg => {
+      const repere = svg.getScreenCTM();
+      return { x: repere.a, y: repere.d };
+    });
+    await glisser(milieu, (x - actuel.x) * echelle.x, (y - actuel.y) * echelle.y);
+    return (await noms())[0].points;
+  };
+  const [debut, haut, fin] = await placerMilieu(a.x + 24, 35);
+  verifier("arc vers le haut : sommet libre près du bord, sans déplacer les extrémités",
+    Math.abs(haut.y - 35) <= 1 && Math.abs(haut.x - a.x - 24) <= 1 &&
+    debut.x === a.x && debut.y === a.y && fin.x === b.x && fin.y === b.y);
+  const [, bas] = await placerMilieu(b.x - 24, 949);
+  verifier("même liberté en sens inverse", Math.abs(bas.y - 949) <= 1 && Math.abs(bas.x - b.x + 24) <= 1);
+  const [, sommet] = await placerMilieu((a.x + b.x) / 2, a.y - 235);
+  verifier("un grand arc passe par la poignée centrale et s’arrondit au sommet",
+    await p.locator(".choisi .nom-courbe").evaluate((arc, m) => {
+      const centre = arc.getTotalLength() / 2;
+      const p = arc.getPointAtLength(centre);
+      return Math.hypot(p.x - m.x, p.y - m.y) < 2 &&
+        [centre - 45, centre + 45].every(s => Math.abs(arc.getPointAtLength(s).y - m.y) < 10);
+    }, sommet));
+  verifier("les deux ombres blanches sont à mi-intensité et l’encre reste opaque",
+    await p.locator(".choisi .nom-texte").evaluate(t => {
+      const style = getComputedStyle(t);
+      return style.fill === "rgb(57, 25, 7)" && (style.textShadow.match(/rgba\(255, 255, 255, 0\.5\)/g) || []).length === 2;
+    }));
   await saisir("Les Hautes Terres");
   await cliquer(barre + " .nom-nouveau");
   await saisir("Deuxième nom");
   verifier("ajouter ne remplace ni le premier nom ni sa courbe", (await noms()).length === 2 &&
-    (await noms())[0].texte === "Les Hautes Terres" && (await noms())[0].points[1].y === m.y);
+    (await noms())[0].texte === "Les Hautes Terres" && (await noms())[0].points[1].y === sommet.y);
   p.once("dialog", d => d.accept());
   await cliquer(barre + " .nom-supprimer");
   await cliquer(barre + " .nom-fin");
