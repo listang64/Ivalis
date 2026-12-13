@@ -15,6 +15,7 @@
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
+import { isDeepStrictEqual } from 'node:util';
 
 const RACINE = process.env.IVALIS_RACINE || '/home/user/Ivalis';
 let echecs = 0;
@@ -388,6 +389,7 @@ await section(async () => {
 
   await clic("#btn-grimoire-forge"); await attendre(300);
   let f = await fenetre();
+  verifier("la sélection d’un héros ne propose pas la copie dans le Grimoire", await p.locator('[data-gt="copier"]').count() === 0);
   verifier("le bouton ouvre le Grimoire, au-dessus de la Forge, sans onglets ni « Nouvelle technique »",
     f.visible && f.onglets.length === 0 && !f.nouvelle && f.zIndex > Number(await p.evaluate(() => getComputedStyle(document.getElementById("modale-creation-competence")).zIndex)), String(f.zIndex));
   verifier("seulement ce que ce héros peut équiper : ni Tempête (cap), ni Voile (classe), ni Fendoir (arme lourde), ni créatures",
@@ -451,6 +453,53 @@ await section(async () => {
 });
 
 // =========================================================================
+titre("v586. COPIER UNE TECHNIQUE DANS UNE NOUVELLE FICHE");
+await section(async () => {
+  const [chemin, modele] = carte("T_DOUBLE", "Brume ardente II", "Magie", [
+    { baseEffetId: "EFF_ATT_MAG", element: "Feu", count: 2, mods: { EFF_PERSIST_T: 1 },
+      zoneHexes: [{ q: 1, r: 0 }], baseDuree: 1, modsDuree: { EFF_PERSIST_T: 1 } },
+    { baseEffetId: "EFF_ATT_MAG", element: "Glace" }
+  ], { Element: "Feu", Date_Creation: "2025-01-01", Date_Modification: "2025-01-02" });
+  const avant = await p.evaluate(([cle, source]) => {
+    window.__docs[cle] = source;
+    window.GRIMOIRE_TECHNIQUES.ouvrir();
+    return window.__ecrits.length;
+  }, [chemin, modele]);
+  const copier = '.gt-technique[data-id="T_DOUBLE"] [data-gt="copier"]';
+  await p.waitForSelector(copier, { timeout: 3000 });
+  verifier("Copier suit Modifier sur chaque fiche", await p.locator('[data-gt="modifier"] + [data-gt="copier"]').count() === (await fenetre()).noms.length);
+  await clic(copier);
+  const brouillon = await p.evaluate(() => {
+    const fs = window.forgeState;
+    fs.actions[0].zoneHexes[0].q = 3;
+    fs.actions[0].mods.EFF_PERSIST_T = 2;
+    fs.actions[0].modsDuree.EFF_PERSIST_T = 2;
+    window.fermerForgeCompetence();
+    return { nom: document.getElementById("forge-nom").value, arme: fs.armePrincipale,
+      mode: fs.modeGrimoire, actions: fs.actions.length, ecrits: window.__ecrits.length };
+  });
+  verifier("la copie est préremplie, sans identifiant ni date, et son annulation n'écrit rien",
+    brouillon.nom === modele.Nom && brouillon.arme === modele.Arme && brouillon.actions === 2 &&
+    brouillon.mode.id === null && brouillon.mode.dateCreation === null && brouillon.ecrits === avant);
+  await clic(copier);
+  await p.fill("#forge-nom", "Brume ardente III");
+  await clic("#btn-valider-forge");
+  const resultat = await p.evaluate(cle => ({ original: window.__docs[cle], ecrits: window.__ecrits }), chemin);
+  const copie = resultat.ecrits[avant];
+  verifier("une seule inscription distincte, sans modification de l'original",
+    resultat.ecrits.length === avant + 1 && copie.chemin.startsWith("Grimoire_Techniques/TECH_") &&
+    isDeepStrictEqual(resultat.original, modele) && copie.data.Date_Creation !== modele.Date_Creation &&
+    !copie.data.Date_Modification && copie.data.Nom === "Brume ardente III" && copie.data.Onglet === "joueurs");
+  verifier("les deux actions, éléments, quantités, zones, durées et sous-effets sont conservés",
+    isDeepStrictEqual(copie.data.Composants, modele.Composants), JSON.stringify(copie.data.Composants));
+  await clic('.gt-onglet[data-onglet="creatures"]');
+  await clic('[data-gt="copier"]');
+  verifier("la copie de créature reste dans son onglet", await p.evaluate(() =>
+    window.forgeState.modeGrimoire.onglet === "creatures" && window.forgeState.modeGrimoire.id === null));
+  await p.evaluate(() => window.fermerForgeCompetence());
+  await clic('[data-gt="fermer"]');
+});
+
 titre("7. LA FORGE SE CALCULE COMME AVANT (bilanDesActions)");
 // =========================================================================
 await section(async () => {

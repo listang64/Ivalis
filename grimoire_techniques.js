@@ -16,7 +16,7 @@
 //  Deux façons de l'ouvrir :
 //    · « atelier » (Paramètres › Le monde et ses règles) : les deux onglets ;
 //      « Nouvelle technique » ouvre la Forge sans héros (ouvrirForgeGrimoire,
-//      competences.js), qui l'inscrit ici ; chaque technique se retouche ou
+//      competences.js), qui l'inscrit ici ; chaque technique se copie, se retouche ou
 //      s'efface.
 //    · « forge » (le bouton Grimoire de la Forge) : l'onglet Joueurs / monstres
 //      seulement, recalculé pour le héros de la Forge ; « Choisir » remplit la
@@ -238,7 +238,9 @@ function htmlTechnique({ t, cout, valeurs }) {
     } else {
         gestes = etat.confirmer === t.id
             ? `<span class="gt-alerte">Effacer « ${echapper(t.Nom)} » du Grimoire ?</span><button type="button" class="btn-parametres gt-effacer" data-gt="effacer" data-id="${echapper(t.id)}" data-ok="1">Effacer</button><button type="button" class="gt-lien" data-gt="annuler">Garder</button>`
-            : `<button type="button" class="btn-parametres" data-gt="modifier" data-id="${echapper(t.id)}">Modifier</button><button type="button" class="gt-lien gt-rouge" data-gt="effacer" data-id="${echapper(t.id)}">Effacer</button>`;
+            : `<button type="button" class="btn-parametres" data-gt="modifier" data-id="${echapper(t.id)}">Modifier</button>
+               <button type="button" class="btn-parametres" data-gt="copier" data-id="${echapper(t.id)}" title="Créer une technique à partir de celle-ci">Copier</button>
+               <button type="button" class="gt-lien gt-rouge" data-gt="effacer" data-id="${echapper(t.id)}">Effacer</button>`;
     }
     return `<article class="gt-technique" data-id="${echapper(t.id)}">
         <div class="gt-technique-entete"><span class="gt-technique-nom">${echapper(t.Nom || "Sans nom")}</span>${els}${arme}
@@ -450,7 +452,11 @@ async function agir(c) {
     if (a === "effacer-filtres") { son(); effacerFiltres(); dessiner(); return; }
     if (a === "annuler") { son(); etat.confirmer = null; dessiner(); return; }
     if (a === "nouvelle") { son(); if (typeof window.ouvrirForgeGrimoire === "function") window.ouvrirForgeGrimoire({ onglet: etat.onglet }); return; }
-    if (a === "modifier" && tech) { son(); if (typeof window.ouvrirForgeGrimoire === "function") window.ouvrirForgeGrimoire({ onglet: tech.Onglet || "joueurs", technique: tech }); return; }
+    if ((a === "modifier" || a === "copier") && tech) {
+        son();
+        window.ouvrirForgeGrimoire?.({ onglet: tech.Onglet || "joueurs", technique: tech, copie: a === "copier" });
+        return;
+    }
     if (a === "effacer" && tech) {
         son();
         if (!c.dataset.ok) { etat.confirmer = tech.id; dessiner(); return; }

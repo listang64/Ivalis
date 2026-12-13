@@ -3341,8 +3341,10 @@ window.chargerTechniqueDansLaForge = function(tech) {
 };
 
 // La Forge du développeur, ouverte depuis le Grimoire : sans héros, pour
-// l'onglet donné ("joueurs" ou "creatures") ; `technique` : celle qu'on retouche.
-window.ouvrirForgeGrimoire = async function({ onglet = "joueurs", technique = null } = {}) {
+// l'onglet donné. Seule une modification reprend l'identité de la technique.
+// Une copie reprend les mêmes réglages dans une nouvelle fiche.
+window.ouvrirForgeGrimoire = async function({ onglet = "joueurs", technique = null, copie = false } = {}) {
+    const originale = copie ? null : technique;
     // Une Forge restée ouverte dans le livre : ses champs retournent à leur fenêtre.
     if (window.GRIMOIRE_FICHES && typeof window.GRIMOIRE_FICHES.rangerLaForge === "function") window.GRIMOIRE_FICHES.rangerLaForge();
     if (!window.EFFETS_BDD_CACHE || Object.keys(window.EFFETS_BDD_CACHE).length === 0) {
@@ -3351,16 +3353,21 @@ window.ouvrirForgeGrimoire = async function({ onglet = "joueurs", technique = nu
     const fs = window.forgeState;
     Object.assign(fs, {
         idPersonnage: null, statsPerso: {}, caracs: { ...CARACS_GRIMOIRE }, actions: [], isCapReached: false, armePrincipale: null,
-        modeGrimoire: { onglet, id: technique ? technique.id : null, dateCreation: technique ? technique.Date_Creation : null },
+        modeGrimoire: { onglet, id: originale?.id ?? null, dateCreation: originale?.Date_Creation ?? null },
         // Tous les effets, ceux des classes compris : le Grimoire les montre au héros qui y a droit.
         effetsBDD: effetsDeLaForge(id => !(typeof window.effetRetire === "function" && window.effetRetire(id, window.EFFETS_BDD_CACHE[id])))
     });
     document.getElementById("forge-nom").value = "";
     const btn = document.getElementById("btn-valider-forge");
-    if (btn) btn.innerText = LIBELLE_GRIMOIRE_FORGE;
+    if (btn) btn.innerText = copie ? "📖 Inscrire la copie au Grimoire" : LIBELLE_GRIMOIRE_FORGE;
     document.getElementById("overlay-jeu-modale").style.display = "block";
     document.getElementById("modale-creation-competence").style.display = "block";
-    if (!(technique && window.chargerTechniqueDansLaForge(technique))) window.rafraichirForge();
+    if (!technique) window.rafraichirForge();
+    else if (!window.chargerTechniqueDansLaForge(technique)) {
+        fs.modeGrimoire = null;
+        window.fermerForgeCompetence();
+        alert("Impossible de charger cette technique. Une action ou un effet est indisponible.");
+    }
 };
 
 // Le libellé du bouton de la Forge, au repos. Il restait sur « Forge en
@@ -3399,6 +3406,7 @@ window.sauvegarderCompetence = async function() {
     const coutPc = parseFrenchFloat(document.getElementById("forge-cout-pc").innerText.replace(" PC", ""));
 
     const btn = document.getElementById("btn-valider-forge");
+    const libelleInitial = btn.innerText;
     btn.innerText = "⏳ Forge en cours…";
     btn.disabled = true;
 
@@ -3447,7 +3455,7 @@ window.sauvegarderCompetence = async function() {
         } catch (e) {
             console.error("Grimoire des techniques : l'inscription", e);
             alert("Échec de l'inscription au Grimoire.");
-            btn.innerText = LIBELLE_GRIMOIRE_FORGE;
+            btn.innerText = libelleInitial;
             btn.disabled = false;
         }
         return;
