@@ -110,14 +110,14 @@
     const PAGE_CARTE = 5;
     // Une seule planche. Chaque feuille en emporte la moitié qui lui appartient.
     const CARTE_LOCALE = "images/grimoire/monde-581.webp";
-    const CARTE_CLOUD = "img:Ivalis/Cartes/monde-581-dafec3255033.webp";
-    let carteMonde = CARTE_LOCALE;
+    let carteMonde = globalThis.IMAGES.url("img:v1797173557/Ivalis/Cartes/monde-581-dafec3255033.webp");
     let pagesCarte = [];
     const pages = {};
-    function afficherCarteMonde(src) {
-        if (carteMonde === src) return;
-        carteMonde = src;
-        for (const page of pagesCarte) page.querySelector(".image-carte").src = src;
+    // Si le CDN est inaccessible, les deux moitiés basculent ensemble sur la copie du jeu.
+    function utiliserCarteLocale() {
+        if (carteMonde === CARTE_LOCALE) return;
+        carteMonde = CARTE_LOCALE;
+        for (const page of pagesCarte) page.querySelector(".image-carte").src = carteMonde;
     }
 
     // ---------------------------------------------------------------------
@@ -237,7 +237,7 @@
         el.id = "grimoire-carte-" + cote;
         el.innerHTML = `<div class="contenu-carte"><img class="image-carte" alt="La carte du monde" draggable="false"></div>`;
         const img = el.querySelector("img");
-        img.onerror = () => afficherCarteMonde(CARTE_LOCALE);
+        img.onerror = utiliserCarteLocale;
         img.src = carteMonde;
         return el;
     }
@@ -1402,7 +1402,7 @@
         pagesRegions: () => pagesRegions.slice(), annulerPrise: () => { if (brancherPrise.annuler) brancherPrise.annuler(); },
         // (v313) Le livre s'ouvre sur le sommaire, une seule fois : les cartes régionales
         // qui arrivent ensuite ne le ramènent plus nulle part.
-        ouvrirSurLeGroupe: () => {}, CARTE_LOCALE, CARTE_CLOUD, afficherCarteMonde,
+        ouvrirSurLeGroupe: () => {},
         get carteMonde() { return carteMonde; }, pagesCarte: () => pagesCarte.slice(), allerALaCarte, definirSuite, allerALaPage, unite: () => (scene ? parseFloat(scene.style.getPropertyValue("--u")) || 0 : 0)
     };
 })();

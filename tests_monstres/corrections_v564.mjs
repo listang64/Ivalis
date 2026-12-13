@@ -122,6 +122,8 @@ const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
 await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+const urlCarte = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1797173557/Ivalis/Cartes/monde-581-dafec3255033.webp";
+await p.route(urlCarte, r => r.fulfill({ path: path.join(RACINE, "images/grimoire/monde-581.webp"), contentType: "image/webp" }));
 await p.route('**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_APP }));
 await p.route('**/firebase-firestore.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_FIRESTORE }));
 // Gemini (MIA_POI, MIA_Batiment) : des réponses fixées ici ; les prompts sont gardés.
@@ -228,28 +230,18 @@ await section(async () => {
   verifier("la liaison et la suppression laissent l'ancienne carte intacte", boite.liee && boite.supprimee &&
     boite.ancienne === JSON.stringify({ Prochain_Numero: 80, Zones: { 79: { Region: 1 } } }), JSON.stringify(boite));
 
-  // Pas d'envoi réel. L'URL livrée doit être lisible avant que le jeu la partage.
-  await p.route("**/monde-581-dafec3255033.webp", r => r.fulfill({ path: path.join(RACINE, "images/grimoire/monde-581.webp"), contentType: "image/webp" }));
-  await p.evaluate(() => {
-    window.COMPTE_JOUEUR.admin = true;
-    window.GRIMOIRE_CARTE.dessiner();
-    window.__images = window.IMAGES;
-    window.IMAGES = { ...window.IMAGES, pret: () => true, deposer: async (blob, { remplacer }) => {
-      if (!blob.size || remplacer !== "Ivalis/Cartes/monde-581-dafec3255033") throw Error("Fichier ou clé");
-      return { cle: remplacer, original: window.IMAGES.url(window.GRIMOIRE.CARTE_CLOUD) };
-    }};
-    document.getElementById("btn-publier-carte").click();
-  });
-  await p.waitForFunction(() => !document.getElementById("btn-publier-carte").disabled, null, { timeout: 5000 });
-  const publiee = await p.evaluate(() => {
-    const doc = window.__docs["Carte_Livre/Zones_Monde_581"];
-    const url = window.GRIMOIRE.carteMonde;
-    window.IMAGES = window.__images;
-    window.COMPTE_JOUEUR.admin = false;
-    return { url, publiee: doc.CartePubliee, zones: Object.keys(doc.Zones).length };
-  });
-  verifier("Cloudinary simulé, compression automatique et boîtes conservées", publiee.publiee &&
-    publiee.url.includes("/upload/q_auto,f_auto/") && publiee.zones === 3, JSON.stringify(publiee));
+  const carte = await p.evaluate(() => window.GRIMOIRE.carteMonde);
+  verifier("v582 : la carte optimisée reste active après les mises à jour des zones",
+    carte === urlCarte && await p.evaluate(src => window.GRIMOIRE.pagesCarte().every(
+      page => page.querySelector(".image-carte").src === src), urlCarte), carte);
+  // Une panne sur une seule moitié doit déclencher le secours sur les deux.
+  await p.evaluate(() => { window.GRIMOIRE.pagesCarte()[0].querySelector(".image-carte").src += "?panne"; });
+  await p.waitForFunction(() => window.GRIMOIRE.pagesCarte().every(page => {
+    const i = page.querySelector(".image-carte");
+    return i.complete && i.naturalWidth && i.src.endsWith("/images/grimoire/monde-581.webp");
+  }), null, { timeout: 5000 });
+  verifier("v582 : la carte locale assure aussi le secours pour la loupe",
+    await p.evaluate(() => window.GRIMOIRE.carteMonde === "images/grimoire/monde-581.webp"));
 });
 
 titre("2. LES OUTILS DEV DES CARTES RÉGIONALES ONT DISPARU (en jeu)");

@@ -107,44 +107,6 @@ function pointDepuisEcran(x, y) {
 }
 window.pointZoneLivreDepuisEcran = pointDepuisEcran;
 
-// Le document partagé signale seulement la disponibilité du fichier connu.
-// Les justificatifs d'envoi restent gérés par le service d'images de ce poste.
-let cartePubliee = false;
-async function publierCarte() {
-    if (!estDev() || !window.COMPTE_JOUEUR?.admin || cartePubliee) return;
-    const bouton = document.getElementById("btn-publier-carte");
-    const info = document.getElementById("etat-publication-carte");
-    const images = window.IMAGES, g = G();
-    if (!images.pret()) {
-        info.textContent = "Configure d’abord Cloudinary dans les paramètres du jeu.";
-        return;
-    }
-    bouton.disabled = true;
-    info.textContent = "Envoi de la carte…";
-    try {
-        const rep = await fetch(g.CARTE_LOCALE);
-        if (!rep.ok) throw new Error("Carte introuvable");
-        const fichier = await rep.blob();
-        const cle = images.cle(g.CARTE_CLOUD);
-        const depot = await images.deposer(fichier, { remplacer: cle });
-        const src = images.url(g.CARTE_CLOUD);
-        if (depot.cle !== cle || new URL(depot.original).pathname.split("/")[1] !== new URL(src).pathname.split("/")[1])
-            throw new Error("Compte ou identifiant inattendu");
-        const essai = new Image();
-        essai.src = src;
-        await essai.decode();
-        await setDoc(ref(), { CartePubliee: true }, { merge: true });
-        cartePubliee = true;
-        g.afficherCarteMonde(src);
-        info.textContent = "Carte publiée sur Cloudinary.";
-        majPopup();
-    } catch {
-        info.textContent = "Publication impossible. La carte intégrée reste disponible.";
-    } finally {
-        bouton.disabled = false;
-    }
-}
-
 // --- LA BASE -----------------------------------------------------------------
 function lireDocument(data) {
     const zones = {};
@@ -160,9 +122,6 @@ function lireDocument(data) {
 const signaler = () => { try { window.dispatchEvent(new CustomEvent("zones-livre-maj")); } catch (e) { /* vieux navigateur */ } };
 function appliquer(data) {
     if (geste) { enAttente = data; return; }
-    cartePubliee = data?.CartePubliee === true;
-    const g = G();
-    if (g) g.afficherCarteMonde(cartePubliee ? window.IMAGES.url(g.CARTE_CLOUD) : g.CARTE_LOCALE);
     window.ZONES_LIVRE = lireDocument(data);
     const max = Math.max(0, ...Object.keys(window.ZONES_LIVRE).map(Number));
     prochainNumero = Math.max(Number(data && data.Prochain_Numero) || 1, max + 1);
@@ -388,8 +347,6 @@ function poserOnglets() {
         <button type="button" id="btn-zones-livre-supprimer" class="popup-regions-bouton secondaire" disabled>Supprimer cette boîte</button>
         <div id="zones-livre-total" class="popup-regions-total"></div>
         <p class="popup-regions-aide">Sur la double page de la carte du monde, une boîte par région, à ses limites : glissée, elle se déplace ; ses coins s'étirent ; un clic sur un bord ajoute un point, un double-clic sur un point l'enlève. Un clic sur la boîte ouvre sa région : son nom et son descriptif pour le MJ.</p>
-        <div id="publication-carte" hidden><button type="button" class="popup-regions-bouton" id="btn-publier-carte">Publier la carte sur Cloudinary</button></div>
-        <div id="etat-publication-carte" class="popup-regions-info" role="status"></div>
         <div class="popup-regions-sous-titre">⚔️ Le combat du récit</div>
         <button type="button" id="btn-passer-combat-rp" class="popup-regions-bouton">Passer le combat (compté gagné)</button>
         <p class="popup-regions-aide">(v307) Un combat lancé se termine aussitôt, comme une victoire : le Narrateur reprend le récit.</p>`;
@@ -405,7 +362,6 @@ function poserOnglets() {
     document.getElementById("case-zones-livre-visibles").addEventListener("change", (e) => afficher(e.target.checked));
     document.getElementById("btn-zones-livre-nouvelle").addEventListener("click", () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); creerZone(); });
     document.getElementById("btn-zones-livre-supprimer").addEventListener("click", () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); supprimerZone(); });
-    document.getElementById("btn-publier-carte").addEventListener("click", publierCarte);
     document.getElementById("btn-passer-combat-rp").addEventListener("click", (e) => {
         const actif = typeof window.combatRPActif === "function" && window.combatRPActif();
         if (!actif) { e.currentTarget.nextElementSibling.textContent = "Aucun combat du récit en cours."; return; }
@@ -429,8 +385,6 @@ function afficher(oui) {
     dessiner();
 }
 function majPopup() {
-    const publication = document.getElementById("publication-carte");
-    if (publication) publication.hidden = !window.COMPTE_JOUEUR?.admin || cartePubliee;
     const info = document.getElementById("zones-livre-selection");
     const suppr = document.getElementById("btn-zones-livre-supprimer");
     const total = document.getElementById("zones-livre-total");
