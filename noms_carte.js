@@ -104,7 +104,7 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         barre.setAttribute("aria-label", "Noms de la carte");
         barre.innerHTML = `
             <span class="nom-titre">Noms de la carte</span>
-            <input aria-label="Nom à inscrire" placeholder="Nom de la région" autocomplete="off" maxlength="60" required>
+            <input aria-label="Nom à inscrire" placeholder="Nom de la région" autocomplete="off" required>
             <button type="submit">Ajouter</button>
             <button type="button" class="nom-nouveau">＋ Nouveau</button>
             <button type="button" class="nom-supprimer">Supprimer</button>
@@ -166,9 +166,12 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         g.appendChild(chemin);
         const longueur = chemin.getTotalLength();
         const taille = Math.min(46, Math.max(15, longueur / (texte.length * 0.64)));
-        const t = el("text", { class: "nom-texte", "font-size": taille, dy: -6 });
-        const ligne = el("textPath", { href: "#" + chemin.id, startOffset: "50%", "text-anchor": "middle",
-            textLength: Math.max(1, longueur - 8), lengthAdjust: "spacingAndGlyphs" });
+        // Ajuster le nom entier sur <text> : certains navigateurs ignorent
+        // textLength sur <textPath>. Garder de la place aux deux extrémités.
+        const marge = Math.min(longueur * 0.04, Math.max(4, taille * 0.22));
+        const t = el("text", { class: "nom-texte", "font-size": taille, dy: -6,
+            textLength: Math.max(1, longueur - 2 * marge), lengthAdjust: "spacingAndGlyphs" });
+        const ligne = el("textPath", { href: "#" + chemin.id, startOffset: "50%", "text-anchor": "middle" });
         ligne.textContent = texte;
         t.appendChild(ligne);
         g.appendChild(t);

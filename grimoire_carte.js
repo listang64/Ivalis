@@ -36,7 +36,7 @@
 //  rouge du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
 import { JOURS_ECHELLE, LARGEUR_ECHELLE, PAS_JOUR } from "./distances_carte.js?v=2";
-import { creerNomsCarte } from "./noms_carte.js?v=3";
+import { creerNomsCarte } from "./noms_carte.js?v=4";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 

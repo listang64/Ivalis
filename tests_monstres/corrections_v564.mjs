@@ -435,9 +435,20 @@ await section(async () => {
       return style.fill === "rgb(57, 25, 7)" && style.stroke === "rgba(243, 217, 170, 0.43)" &&
         (style.textShadow.match(/rgba\(243, 217, 170, 0\.5\)/g) || []).length === 2;
     }));
+  const nomLong = "Les Hautes Terres de l’Ancien Royaume des Falaises du Septentrion";
+  await saisir(nomLong);
+  const complet = await p.locator(".choisi .nom-texte").evaluate(t => {
+    const n = t.getNumberOfChars(), fin = t.getExtentOfChar(n - 1);
+    return { texte: t.textContent, n, visible: fin.width > 0 && fin.height > 0,
+      ajuste: t.getComputedTextLength() < t.parentNode.querySelector(".nom-courbe").getTotalLength() };
+  });
+  verifier("renommer au-delà de 60 caractères garde la courbe et la dernière lettre visible",
+    (await noms())[0].texte === nomLong && (await noms())[0].points[1].y === sommet.y &&
+    complet.texte === nomLong && complet.n === nomLong.length && complet.visible && complet.ajuste, JSON.stringify(complet));
   await saisir("Les Hautes Terres");
   await cliquer(barre + " .nom-nouveau");
-  await saisir("Deuxième nom");
+  await saisir(nomLong + " et des Îles du Crépuscule");
+  verifier("un nouveau nom long est conservé en entier", (await noms())[1].texte === nomLong + " et des Îles du Crépuscule");
   verifier("ajouter ne remplace ni le premier nom ni sa courbe", (await noms()).length === 2 &&
     (await noms())[0].texte === "Les Hautes Terres" && (await noms())[0].points[1].y === sommet.y);
   await cliquer(barre + " .nom-exporter");
