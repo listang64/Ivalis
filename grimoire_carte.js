@@ -36,7 +36,8 @@
 //  rouge du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
 import { JOURS_ECHELLE, LARGEUR_ECHELLE, PAS_JOUR } from "./distances_carte.js?v=2";
-import { creerNomsCarte } from "./noms_carte.js?v=4";
+import { creerNomsCarte } from "./noms_carte.js?v=5";
+import { creerPinceau } from "./pinceau_carte.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -59,13 +60,15 @@ const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return
 const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* poste sans stockage */ } };
 const estDev = () => lire("ivalis_DEV_MODE") === "on";
 const visiblesCoche = () => lire(CLE_VISIBLES) === "on";
-const modeEdition = () => estDev() && visiblesCoche() && !nomsCarte.actif();
+const modeEdition = () => estDev() && visiblesCoche() && !nomsCarte.actif() && !pinceau.actif();
 window.modeEditionZonesLivre = modeEdition;
 const borner = (v, max) => Math.max(0, Math.min(max, Math.round(v)));
 const copie = (pts) => pts.map(p => ({ x: p.x, y: p.y }));
 const el = (nom, attrs) => { const e = document.createElementNS(SVG_NS, nom); Object.entries(attrs || {}).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
 
-const nomsCarte = creerNomsCarte({ largeur: LARGEUR, hauteur: HAUTEUR, el, estDev, pointDepuisEcran, dessiner, versLaCarte });
+const outilsCarte = { largeur: LARGEUR, hauteur: HAUTEUR, el, estDev, pointDepuisEcran, dessiner, versLaCarte };
+const nomsCarte = creerNomsCarte(outilsCarte);
+const pinceau = creerPinceau(outilsCarte);
 
 // La double page de la carte est-elle ouverte, posée ?
 function surLaCarte() {
@@ -269,6 +272,7 @@ function dessiner() {
     });
     if (vue) svg.appendChild(echelleMarche());
     nomsCarte.afficher(svg, vue);
+    pinceau.afficher(svg, vue);
     majPopup();
 }
 
@@ -381,7 +385,14 @@ function poserOnglets() {
     noms.className = "popup-regions-bouton";
     noms.textContent = "Éditer les noms de la carte";
     nomsCarte.installer(noms);
-    onglets.after(noms, ancien);
+    const retouches = document.createElement("button");
+    retouches.type = "button";
+    retouches.id = "btn-pinceau-carte";
+    retouches.className = "popup-regions-bouton";
+    pinceau.installer(retouches);
+    noms.addEventListener("click", () => { if (pinceau.actif()) pinceau.fermer(); }, true);
+    retouches.addEventListener("click", () => { if (nomsCarte.actif()) nomsCarte.fermer(); }, true);
+    onglets.after(noms, retouches, ancien);
     ancien.after(nouveau);
     onglets.addEventListener("click", (e) => {
         const b = e.target.closest("[data-onglet]");
@@ -410,6 +421,7 @@ function choisirOnglet(nom) {
 }
 function afficher(oui) {
     if (oui && nomsCarte.actif()) nomsCarte.fermer();
+    if (oui && pinceau.actif()) pinceau.fermer();
     ecrire(CLE_VISIBLES, oui ? "on" : "off");
     if (!oui) selection = null;
     if (oui) versLaCarte();
@@ -424,13 +436,18 @@ function majPopup() {
         noms.disabled = !G()?.enPartie();
         noms.textContent = nomsCarte.actif() ? "Terminer l’édition des noms" : "Éditer les noms de la carte";
     }
+    const retouches = document.getElementById("btn-pinceau-carte");
+    if (retouches) {
+        retouches.disabled = !G()?.enPartie();
+        retouches.textContent = pinceau.actif() ? "Terminer les retouches" : "Pinceau de la carte";
+    }
     const caseV = document.getElementById("case-zones-livre-visibles");
     const z = selection && window.ZONES_LIVRE[selection];
     const r = z && regionDe(z.numero), carte = r && (window.CARTES_REGIONALES || {})[r];
     if (info) info.textContent = z ? `Boîte n° ${z.numero} · ${carte ? carte.nom : (r ? "Région " + r : "sans région")} · ${z.points.length} points` : "Aucune boîte sélectionnée";
     if (suppr) suppr.disabled = !z;
     if (total) { const n = Object.keys(window.ZONES_LIVRE).length; total.textContent = n === 0 ? "Aucune boîte pour l'instant" : `${n} boîte${n > 1 ? "s" : ""} sur la carte du monde`; }
-    if (caseV) caseV.checked = visiblesCoche() && !nomsCarte.actif();
+    if (caseV) caseV.checked = visiblesCoche() && !nomsCarte.actif() && !pinceau.actif();
 }
 
 // --- AU CHARGEMENT, ET EN PARTIE ---------------------------------------------

@@ -388,6 +388,10 @@ await section(async () => {
   const zones = JSON.stringify(await docs("Carte_Livre/Zones"));
   await p.evaluate(() => { window.basculerDevMode(true); window.basculerPopupRegions(true); });
   await cliquer("#btn-noms-carte");
+  const { NOMS_MONDE } = await import(path.join(RACINE, "noms_monde.js"));
+  verifier("les 14 légendes sont disponibles sans données distantes",
+    Object.keys(NOMS_MONDE).length === 14 && JSON.stringify(await p.locator(".nom-texte").allTextContents()) ===
+      JSON.stringify(Object.values(NOMS_MONDE).map(n => n.texte)));
   await saisir("Col des loups");
   verifier("le nom sélectionné possède trois poignées", await p.locator(".noms-carte .nom-point").count() === 3);
   const glisser = async (selecteur, dx, dy) => {
@@ -397,7 +401,7 @@ await section(async () => {
     await p.mouse.move(x + width / 2 + dx, y + height / 2 + dy, { steps: 4 });
     await p.mouse.up();
   };
-  await glisser(".noms-carte .nom-texte", -125, 40);
+  await glisser(".noms-carte .choisi .nom-texte", -125, 40);
   const avant = (await noms())[0].points;
   await glisser('[data-poignee="1"] .nom-point', 0, -30);
   await glisser('[data-poignee="0"] .nom-point', -30, 0);
@@ -454,9 +458,9 @@ await section(async () => {
   await cliquer(barre + " .nom-exporter");
   const code = await p.inputValue(".export-noms-carte textarea");
   const sortie = JSON.parse(code);
-  verifier("export des deux noms et des trois points exacts dans les unités du livre",
+  verifier("export des 14 légendes et des deux ajouts avec leurs trois points exacts",
     sortie.largeur === 1514 && sortie.hauteur === 984 &&
-    JSON.stringify(sortie.noms) === JSON.stringify(await p.evaluate(c => window.__docs[c], chemin)));
+    JSON.stringify(sortie.noms) === JSON.stringify({ ...NOMS_MONDE, ...await p.evaluate(c => window.__docs[c], chemin) }));
   await p.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true,
     value: { writeText: async texte => { window.__copieNoms = texte; } } }));
   await cliquer(".nom-copier");
@@ -467,12 +471,60 @@ await section(async () => {
   await cliquer(barre + " .nom-supprimer");
   await cliquer(barre + " .nom-fin");
   verifier("suppression ciblée et retour au jeu sans poignée ni interception des clics", (await noms()).length === 1 &&
-    await p.evaluate(() => document.querySelector(".nom-texte").textContent === "Les Hautes Terres" &&
+    await p.evaluate(() => document.querySelectorAll(".nom-texte").length === 15 &&
+      [...document.querySelectorAll(".nom-texte")].some(t => t.textContent === "Les Hautes Terres") &&
       getComputedStyle(document.querySelector(".nom-texte")).pointerEvents === "none" && !document.querySelector(".nom-point")));
   await cliquer("#btn-noms-carte");
   await p.evaluate(() => window.basculerDevMode(false));
   verifier("couper DEV masque l'éditeur et préserve les zones", !await p.isVisible(barre) &&
     JSON.stringify(await docs("Carte_Livre/Zones")) === zones);
+});
+
+titre("v594. LE PINCEAU DE LA CARTE");
+await section(async () => {
+  const zones = JSON.stringify(await docs("Carte_Livre/Zones"));
+  const masque = () => p.evaluate(() => Array.from(document.querySelectorAll(".page-carte .image-carte"),
+    i => i.style.getPropertyValue("--masque-carte")));
+  await p.evaluate(() => { window.basculerDevMode(true); window.basculerPopupRegions(true); });
+  await cliquer("#btn-pinceau-carte");
+  await cliquer('#pinceau-carte [data-mode="effacer"]');
+  await p.locator("#pinceau-carte input").evaluate(i => { i.value = "104"; i.dispatchEvent(new Event("input")); });
+  const r = await p.locator(".surface-pinceau").boundingBox({ timeout: 2000 });
+  await p.mouse.move(r.x + 0.42 * r.width, r.y + 0.55 * r.height);
+  await p.mouse.down();
+  await p.mouse.move(r.x + 0.58 * r.width, r.y + 0.55 * r.height, { steps: 8 });
+  await p.mouse.up();
+  verifier("un seul masque traverse la reliure et révèle le parchemin", await attendreQue(() => p.evaluate(async () => {
+    const images = Array.from(document.querySelectorAll(".page-carte .image-carte"));
+    const url = images[0]?.style.getPropertyValue("--masque-carte");
+    if (!url || images.length < 2 || !images.every(i => getComputedStyle(i).maskImage === url)) return false;
+    const photo = new Image();
+    photo.src = url.match(/blob:[^")]+/)[0];
+    try { await photo.decode(); } catch { return false; }
+    const toile = document.createElement("canvas");
+    toile.width = 1514; toile.height = 984;
+    const ctx = toile.getContext("2d");
+    ctx.drawImage(photo, 0, 0);
+    const alpha = x => ctx.getImageData(x, 541, 1, 1).data[3];
+    return alpha(100) === 255 && [640, 757, 870].every(x => alpha(x) === 0);
+  })));
+  await cliquer(".pinceau-annuler");
+  verifier("annuler restaure la carte", (await masque()).every(m => !m) && await p.isDisabled(".pinceau-exporter"));
+  await cliquer(".pinceau-refaire");
+  await cliquer(".pinceau-exporter");
+  const code = await p.inputValue(".export-noms-carte textarea");
+  const { largeur, hauteur, traits } = JSON.parse(code);
+  verifier("le code du brouillon local conserve le mode, la taille et la trajectoire dans le repère du livre",
+    largeur === 1514 && hauteur === 984 && traits.length === 1 && traits[0].mode === "effacer" &&
+    traits[0].taille === 104 && traits[0].points[0] < 650 && traits[0].points.at(-2) > 855 &&
+    code === await p.evaluate(() => localStorage.getItem("ivalis_pinceau_monde_587_v1")));
+  await cliquer(".nom-fermer");
+  await cliquer(".pinceau-fin");
+  verifier("le brouillon reste visible dans DEV sans l’outil",
+    !await p.isVisible("#pinceau-carte") && await attendreQue(async () => (await masque()).some(Boolean)));
+  await p.evaluate(() => window.basculerDevMode(false));
+  verifier("aucun masque hors DEV et aucune modification des zones",
+    (await masque()).every(m => !m) && JSON.stringify(await docs("Carte_Livre/Zones")) === zones);
 });
 
 titre("5. LES LIEUX D'UNE PARTIE NE SE MONTRENT QU'À ELLE (villages_regionaux.js)");

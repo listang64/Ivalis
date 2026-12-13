@@ -1,11 +1,13 @@
 // Les légendes du monde sont communes à toutes les parties, indépendantes des
 // boîtes de navigation. Un champ par nom pour ne pas écraser les autres tracés.
+import { NOMS_MONDE } from "./noms_monde.js?v=1";
+import { exporterCarte } from "./export_carte.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran, dessiner, versLaCarte }) {
     const ref = () => doc(db, "Carte_Livre", "Noms_Monde_581");
-    const noms = new Map();
+    const noms = new Map(Object.entries(NOMS_MONDE));
     const limiter = (v, min, max) => Math.round(Math.max(min, Math.min(max, v)));
     let edition = false, selection = null, geste = null, barre, champ, svg, calque;
     const actif = () => edition && estDev();
@@ -13,7 +15,8 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
     function ecouter() {
         onSnapshot(ref(), snap => {
             noms.clear();
-            for (const [id, nom] of Object.entries(snap.data() || {})) {
+            // Les modifications partagées ont priorité, y compris les suppressions (null).
+            for (const [id, nom] of Object.entries({ ...NOMS_MONDE, ...snap.data() })) {
                 if (/^[\w-]+$/.test(id) && typeof nom?.texte === "string" &&
                     Array.isArray(nom.points) && nom.points.length === 3 &&
                     nom.points.every(p => Number.isFinite(p?.x) && Number.isFinite(p?.y))) noms.set(id, nom);
@@ -31,7 +34,8 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         choisir(nom ? id : null);
         tracer();
         try {
-            await setDoc(ref(), { [id]: nom || deleteField() }, { merge: true });
+            const valeur = nom || (Object.hasOwn(NOMS_MONDE, id) ? null : deleteField());
+            await setDoc(ref(), { [id]: valeur }, { merge: true });
         } catch (erreur) {
             if (avant) noms.set(id, avant);
             else noms.delete(id);
@@ -66,35 +70,8 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
             noms: Object.fromEntries([...noms].map(([id, { texte, points }]) =>
                 [id, { texte, points: points.map(({ x, y }) => ({ x, y })) }]))
         });
-        const boite = document.createElement("dialog");
-        boite.className = "export-noms-carte";
-        boite.setAttribute("aria-label", "Exporter les noms de la carte");
-        boite.innerHTML = `
-            <strong>Exporter les noms de la carte</strong>
-            <p>${noms.size} nom${noms.size > 1 ? "s" : ""} avec position et courbure. Copie ce code pour le partager.</p>
-            <textarea aria-label="Code des noms de la carte" readonly spellcheck="false"></textarea>
-            <p role="status"></p>
-            <div><button type="button" class="nom-copier">Copier le code</button>
-                <a download="ivalis-noms-carte.json">Télécharger le JSON</a>
-                <button type="button" class="nom-fermer">Fermer</button></div>`;
-        const zone = boite.querySelector("textarea"), statut = boite.querySelector('[role="status"]');
-        zone.value = code;
-        const url = URL.createObjectURL(new Blob([code], { type: "application/json" }));
-        boite.querySelector("a").href = url;
-        boite.querySelector(".nom-copier").onclick = async () => {
-            try {
-                await navigator.clipboard.writeText(code);
-                statut.textContent = "Code copié !";
-            } catch {
-                zone.focus();
-                zone.select();
-                statut.textContent = "Code sélectionné. Utilise la commande Copier de ton appareil.";
-            }
-        };
-        boite.querySelector(".nom-fermer").onclick = () => boite.close();
-        boite.onclose = () => { URL.revokeObjectURL(url); boite.remove(); };
-        document.body.appendChild(boite);
-        boite.showModal();
+        exporterCarte(code, "Exporter les noms de la carte",
+            `${noms.size} nom${noms.size > 1 ? "s" : ""} avec position et courbure.`, "ivalis-noms-carte.json");
     }
 
     function installer(bouton) {
