@@ -109,8 +109,8 @@
     // en partie seulement ; la suite (le récit) commence alors à la page 7.
     const PAGE_CARTE = 5;
     // Une seule planche. Chaque feuille en emporte la moitié qui lui appartient.
-    const CARTE_LOCALE = "images/grimoire/monde-584.webp";
-    let carteMonde = globalThis.IMAGES.url("img:v1797176595/Ivalis/Cartes/monde-584-9413dded677e.webp");
+    const CARTE_LOCALE = "images/grimoire/monde-587.webp";
+    let carteMonde = globalThis.IMAGES.url("img:v1797183603/Ivalis/Cartes/monde-587-8e88b1fb7052.png");
     let pagesCarte = [];
     const pages = {};
     // Si le CDN est inaccessible, les deux moitiés basculent ensemble sur la copie du jeu.
