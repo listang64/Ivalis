@@ -429,10 +429,11 @@ await section(async () => {
       return Math.hypot(p.x - m.x, p.y - m.y) < 2 &&
         [centre - 45, centre + 45].every(s => Math.abs(arc.getPointAtLength(s).y - m.y) < 10);
     }, sommet));
-  verifier("les deux ombres blanches sont à mi-intensité et l’encre reste opaque",
+  verifier("halo beige à mi-intensité, contour beige et encre brune opaque",
     await p.locator(".choisi .nom-texte").evaluate(t => {
       const style = getComputedStyle(t);
-      return style.fill === "rgb(57, 25, 7)" && (style.textShadow.match(/rgba\(255, 255, 255, 0\.5\)/g) || []).length === 2;
+      return style.fill === "rgb(57, 25, 7)" && style.stroke === "rgba(243, 217, 170, 0.43)" &&
+        (style.textShadow.match(/rgba\(243, 217, 170, 0\.5\)/g) || []).length === 2;
     }));
   await saisir("Les Hautes Terres");
   await cliquer(barre + " .nom-nouveau");

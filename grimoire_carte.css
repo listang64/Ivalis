@@ -41,8 +41,8 @@
 }
 .nom-texte {
   font-weight: 700; letter-spacing: .035em;
-  fill: #391907; stroke: rgba(255, 250, 240, .43); stroke-width: 2.8px; stroke-linejoin: round;
-  paint-order: stroke fill; text-shadow: 0 0 5px rgb(255 255 255 / 50%), 0 1px 5px rgb(255 255 255 / 50%);
+  fill: #391907; stroke: rgb(243 217 170 / 43%); stroke-width: 2.8px; stroke-linejoin: round;
+  paint-order: stroke fill; text-shadow: 0 0 5px rgb(243 217 170 / 50%), 0 1px 5px rgb(243 217 170 / 50%);
 }
 .edition-noms .noms-carte { pointer-events: auto; touch-action: none; }
 .edition-noms [data-nom] { cursor: grab; }
