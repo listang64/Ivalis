@@ -121,7 +121,9 @@ export async function creerCampDev(options) {
     const p = idPartie();
     if (!p) { avertir("Aucune partie chargée."); return null; }
     if (camp && !o.recreer && !(typeof window.confirm === "function" && window.confirm("Le camp existe déjà. Le recréer (Thémès compris) ?"))) return null;
-    const region = o.region || CP.regionNommee(window.CARTES_REGIONALES || {}, REGION_DEPART);
+    // Un renommage ne déplace pas le point de départ du camp DEV.
+    const region = o.region || CP.regionNommee(window.CARTES_REGIONALES_DEFAUT || {}, REGION_DEPART)
+        || CP.regionNommee(window.CARTES_REGIONALES || {}, REGION_DEPART);
     if (!region) { avertir(`La région « ${REGION_DEPART} » est introuvable : le camp n'a pas été créé.`, o.silencieux); return null; }
     const position = o.position || placeAuHasard(region);
     const heros = herosDeLaPartie();

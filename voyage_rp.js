@@ -494,7 +494,7 @@ async function reprendreLaScene(par) {
 // =========================================================================
 export function choisirRegionDuCamp() {
     const A = positionDepart();
-    const regions = Object.values(window.CARTES_REGIONALES || {}).filter(c => c && c.numero > 0 && (window.REGIONS_CARTE || {})[c.numero])
+    const regions = Object.values(window.CARTES_REGIONALES || {}).filter(c => c && c.numero > 0 && (positionLivre(c.numero) || window.REGIONS_CARTE?.[c.numero]))
         .sort((a, b) => (a.numero === (A && A.Region) ? -1 : b.numero === (A && A.Region) ? 1 : String(a.nom).localeCompare(String(b.nom), "fr")));
     let el = $("choix-region-rp");
     if (!el) {

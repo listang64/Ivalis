@@ -514,6 +514,81 @@ await section(async () => {
   verifier("l’éditeur des noms reste disponible sans le pinceau", etat.menu);
 });
 
+titre("v596. GÉRER ET EXPORTER LES RÉGIONS DU MONDE");
+await section(async () => {
+  const champ = "#gestion-regions input", valider = '#gestion-regions [type="submit"]';
+  const envoyer = async nom => {
+    await p.fill(champ, nom, { timeout: 2500 });
+    await cliquer(valider);
+  };
+  const ferme = () => attendreQue(() => p.evaluate(() => !document.getElementById("gestion-regions")));
+  const chemin = "Carte_Livre/Zones_Monde_581";
+  await p.evaluate(() => {
+    window.basculerDevMode(true);
+    window.GRIMOIRE_CARTE.choisirOnglet("nouveau");
+    window.basculerPopupRegions(true);
+    // Fiche créée entre-temps par un autre poste, absente de la liste locale.
+    window.__docs["Cartes_Regionales/14"] = { Numero: 14, Nom: "Les collines", Description: "À préserver" };
+  });
+  const avant = await p.evaluate(c => window.__docs[c], chemin);
+  await cliquer("#btn-gerer-regions");
+  await envoyer("  VOLCANISSE  ");
+  verifier("un doublon est signalé sans écrire", await p.isVisible("#gestion-regions [role=alert]") &&
+    !await p.evaluate(() => window.__docs["Cartes_Regionales/15"]));
+  await envoyer("  Îles du nord  ");
+  verifier("nouvelle région sans écraser un numéro pris ni modifier les boîtes", await ferme() &&
+    await p.evaluate(() => window.__docs["Cartes_Regionales/14"].Description === "À préserver" &&
+      window.CARTES_REGIONALES[15].nom === "Îles du nord") &&
+    JSON.stringify(avant) === JSON.stringify(await p.evaluate(c => window.__docs[c], chemin)));
+  await p.evaluate(() => { window.basculerPopupRegions(false); window.GRIMOIRE_CARTE.ouvrirRegionDeZone(12); });
+  await p.fill("#descriptif-region-texte", "Le volcan est éteint.");
+  await cliquer("#region-renommer");
+  await envoyer("Volcanisse & les brumes");
+  verifier("le renommage conserve le numéro, la liaison et le descriptif en cours", await ferme() &&
+    await p.evaluate(() => window.__docs["Cartes_Regionales/4"].Nom === "Volcanisse & les brumes" &&
+      window.ZONE_VERS_REGION[12] === 4 && window.__docs["Cartes_Regionales/4"].Description === "Le volcan est éteint." &&
+      document.querySelector("#descriptif-region-choix option:checked").textContent.includes("Volcanisse & les brumes")));
+  await cliquer("#region-creer");
+  // Une autre session a relié la boîte pendant la saisie.
+  await p.evaluate(c => { window.__docs[c].Zones[12].Region = 6; window.GRIMOIRE_CARTE.appliquer(window.__docs[c]); }, chemin);
+  await envoyer("Les rives de l’Aube");
+  verifier("une association concurrente est préservée sans créer de région orpheline",
+    await p.evaluate(() => window.ZONE_VERS_REGION[12] === 6 && !window.__docs["Cartes_Regionales/16"] &&
+      document.querySelector("#gestion-regions [role=alert]").textContent.includes("boîte a changé")));
+  await cliquer('#gestion-regions [type="button"]');
+  await ferme();
+  await p.evaluate(() => window.GRIMOIRE_CARTE.ouvrirRegionDeZone(12));
+  await cliquer("#region-creer");
+  await envoyer("Les rives de l’Aube");
+  verifier("création et association à la boîte sans changer ses points", await ferme() &&
+    await p.evaluate(({ c, points }) => window.__docs[c].Zones[12].Region === 16 && window.ZONE_VERS_REGION[12] === 16 &&
+      document.getElementById("descriptif-region-choix").value === "16" &&
+      JSON.stringify(points) === JSON.stringify(window.ZONES_LIVRE[12].points), { c: chemin, points: avant.Zones[12].Points }));
+  await p.evaluate(async () => {
+    await window.fermerDescriptifRegion();
+    await window.GRIMOIRE_CARTE.lierRegion(9, 0);
+    window.basculerPopupRegions(true);
+  });
+  await cliquer("#btn-exporter-zones");
+  const code = await p.inputValue(".export-noms-carte textarea", {timeout: 3000});
+  const sortie = JSON.parse(code);
+  const actuel = await p.evaluate(c => window.__docs[c], chemin);
+  verifier("export fidèle des tracés, y compris le triangle sans région, et des numéros réservés",
+    sortie.format === "Ivalis/Zones_Monde_581" && sortie.version === 1 && sortie.largeur === 1514 && sortie.hauteur === 984 &&
+    sortie.Prochain_Numero === actuel.Prochain_Numero && Object.keys(sortie.Zones).length === 3 &&
+    Object.values(actuel.Zones).every(z => sortie.Zones[z.Numero].Region === z.Region &&
+      JSON.stringify(sortie.Zones[z.Numero].Points) === JSON.stringify(z.Points)));
+  verifier("les noms actualisés figurent dans le code sans les descriptifs MJ ni les données privées",
+    sortie.Regions[4].Nom === "Volcanisse & les brumes" && sortie.Regions[15].Nom === "Îles du nord" &&
+    sortie.Regions[16].Nom === "Les rives de l’Aube" && !/Description|MDP_SECRET|Le volcan est éteint/.test(code));
+  const [fichier] = await Promise.all([p.waitForEvent("download", {timeout: 4000}), cliquer(".export-noms-carte a")]);
+  verifier("le JSON téléchargé et le code affiché sont identiques", fs.readFileSync(await fichier.path(), "utf8") === code);
+  await cliquer(".nom-fermer");
+  await p.evaluate(() => { window.basculerPopupRegions(false); window.basculerDevMode(false); });
+  await cliquer("#btn-gerer-regions");
+  verifier("gestion indisponible hors DEV", !await p.isVisible("#gestion-regions"));
+});
+
 titre("5. LES LIEUX D'UNE PARTIE NE SE MONTRENT QU'À ELLE (villages_regionaux.js)");
 // =========================================================================
 await section(async () => {

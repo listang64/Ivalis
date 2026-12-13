@@ -90,7 +90,9 @@ function construire() {
         </div>
         <div id="descriptif-region-zone" class="descriptif-region-zone" style="display: none;">
           <span id="descriptif-region-zone-numero"></span>
-          <label>Région de cette boîte : <select id="descriptif-region-choix"></select></label>
+          <label>Région de cette boîte <select id="descriptif-region-choix"></select></label>
+          <button type="button" class="descriptif-region-bouton" id="region-renommer">Renommer</button>
+          <button type="button" class="descriptif-region-bouton" id="region-creer">＋ Nouvelle région</button>
         </div>
         <textarea id="descriptif-region-texte" class="descriptif-region-texte" spellcheck="true"
                   placeholder="Le descriptif RP de la région : ses peuples, ses lieux, son histoire, ses tensions, ce que le maître du jeu doit savoir quand les joueurs y sont…"></textarea>
@@ -109,6 +111,8 @@ function construire() {
         fenetre.minuteur = setTimeout(() => { enregistrer(); }, DELAI_ENREGISTREMENT_MS);
     });
     el.querySelector("#descriptif-region-choix").addEventListener("change", (e) => { clic(); changerRegionDeLaZone(Number(e.target.value) || 0); });
+    $("region-renommer").onclick = () => modifierRegion(fenetre.numero);
+    $("region-creer").onclick = () => modifierRegion(0);
     el.querySelector("#btn-fermer-descriptif").addEventListener("click", () => { clic(); window.fermerDescriptifRegion(); });
     el.querySelector("#btn-fermer-descriptif-bas").addEventListener("click", () => { clic(); window.fermerDescriptifRegion(); });
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); window.fermerDescriptifRegion(); } });
@@ -159,6 +163,22 @@ function remplir(n) {
     if (bloc) bloc.style.display = fenetre.zone ? "flex" : "none";
     if (!fenetre.zone) return;
     $("descriptif-region-zone-numero").textContent = `Boîte n° ${fenetre.zone}`;
+    actualiserChoix();
+}
+async function modifierRegion(numero) {
+    const zone = fenetre.zone;
+    if (!estDev() || !zone) return;
+    await enregistrer();
+    if (fenetre.zone !== zone || fenetre.modifie) return;
+    const id = await window.GRIMOIRE_CARTE.gererRegions(zone, numero);
+    if (id && fenetre.zone === zone) {
+        remplir(id);
+        etat(numero ? "Région renommée" : "Nouvelle région associée à cette boîte");
+    }
+}
+function actualiserChoix() {
+    const n = fenetre.numero;
+    $("region-renommer").disabled = !window.CARTES_REGIONALES?.[n];
     const choix = $("descriptif-region-choix");
     const cartes = Object.values(window.CARTES_REGIONALES || {}).sort((a, b) => a.numero - b.numero);
     choix.innerHTML = `<option value="0">— aucune —</option>` + cartes.map(c =>
@@ -167,12 +187,23 @@ function remplir(n) {
 }
 // (v564) La boîte change de région : le texte en cours part avec l'ancienne, la nouvelle s'ouvre.
 async function changerRegionDeLaZone(n) {
-    if (!fenetre.zone) return false;
-    await enregistrer();
-    const C = window.GRIMOIRE_CARTE;
-    if (C && typeof C.lierRegion === "function") await C.lierRegion(fenetre.zone, n);
-    remplir(n > 0 ? n : 0);
-    return true;
+    const zone = fenetre.zone;
+    if (!zone) return false;
+    const choix = $("descriptif-region-choix");
+    const boutons = [choix, $("region-creer"), $("region-renommer")];
+    boutons.forEach(b => b.disabled = true);
+    try {
+        await enregistrer();
+        if (fenetre.zone !== zone || fenetre.modifie) return false;
+        const ok = await window.GRIMOIRE_CARTE.lierRegion(zone, n);
+        if (fenetre.zone !== zone) return false;
+        if (ok) remplir(n);
+        else etat("Association non enregistrée. Réessaie.");
+        return ok;
+    } finally {
+        boutons.forEach(b => b.disabled = false);
+        if (fenetre.zone) actualiserChoix();
+    }
 }
 window.ouvrirDescriptifRegion = function(numero, options) {
     // (v339) Depuis la page d'une région du livre (`direct`), le DEV suffit : plus
@@ -213,6 +244,7 @@ window.editerDescriptifRegion = (numero) => window.ouvrirDescriptifRegion(numero
     // Un autre poste a changé le descriptif ouvert : on le reprend, sauf si on
     // est en train d'y écrire.
     window.addEventListener("cartes-regionales-maj", () => {
+        if (fenetre.zone) actualiserChoix();
         if (!(fenetre.numero > 0) || fenetre.modifie) return;
         const d = window.descriptifRegion(fenetre.numero), zone = $("descriptif-region-texte");
         if (zone && zone.value !== d.texte) { zone.value = d.texte || ""; compter(); etat("Mis à jour depuis un autre poste"); }

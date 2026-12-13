@@ -266,6 +266,7 @@ function signaler(oui) {
 }
 window.addEventListener("lieu-decouvert", () => signaler(true));
 window.addEventListener("zones-livre-maj", () => maj(true));
+window.addEventListener("cartes-regionales-maj", () => maj(true));
 window.addEventListener("decouvertes-maj", () => { try { maj(); } catch (e) {} });
 
 // La veille : en partie, la double page est dans le livre et suit le registre.

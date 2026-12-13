@@ -257,7 +257,8 @@ async function enregistrerFiche(numero, champs) {
     const carte = window.CARTES_REGIONALES[numero];
     if (!carte) return false;
     try {
-        await setDoc(doc(db, COLLECTION, String(numero)), { Numero: numero, Nom: carte.nom, ...champs }, { merge: true });
+        // Une sauvegarde de descriptif ne doit pas annuler un renommage sur un autre poste.
+        await setDoc(doc(db, COLLECTION, String(numero)), { Numero: numero, ...champs }, { merge: true });
         return true;
     } catch (e) {
         console.error("Carte régionale " + numero + " :", e);

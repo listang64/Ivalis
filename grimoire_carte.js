@@ -36,6 +36,7 @@
 //  rouge du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
 import { JOURS_ECHELLE, LARGEUR_ECHELLE, PAS_JOUR } from "./distances_carte.js?v=2";
+import { exporterRegions, ouvrirGestion } from "./regions_monde.js?v=1";
 import { creerNomsCarte } from "./noms_carte.js?v=5";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -146,11 +147,20 @@ const regionDe = numero => window.ZONES_LIVRE[Number(numero)]?.region || null;
 async function lierRegion(numero, region) {
     const n = Number(numero), z = window.ZONES_LIVRE[n];
     if (!z || !estDev()) return false;
+    const avant = z.region;
     z.region = Math.max(0, Number(region) || 0);
     signaler();
     dessiner();
     try { await updateDoc(ref(), { ["Zones." + n + ".Region"]: z.region }); return true; }
-    catch (e) { console.error("Région de la boîte " + n + " :", e); return false; }
+    catch (e) {
+        if (window.ZONES_LIVRE[n] === z) {
+            z.region = avant;
+            signaler();
+            dessiner();
+        }
+        console.error("Région de la boîte " + n + " :", e);
+        return false;
+    }
 }
 // (v564) En édition, un clic sur une boîte : la fenêtre de sa région (son descriptif pour le MJ).
 function ouvrirRegionDeZone(numero) {
@@ -357,6 +367,7 @@ function marquerSelection() {
 }
 
 // --- LE BOUTON ROUGE : LES ONGLETS « ANCIEN » ET « NOUVEAU » -----------------
+const gererRegions = (zone, numero) => ouvrirGestion({ estDev, refZones: ref(), zone, numero });
 function poserOnglets() {
     const popup = document.getElementById("popup-regions-dev");
     if (!popup || document.getElementById("dev-onglets")) return;
@@ -378,6 +389,9 @@ function poserOnglets() {
         <div id="zones-livre-selection" class="popup-regions-info">Aucune boîte sélectionnée</div>
         <button type="button" id="btn-zones-livre-supprimer" class="popup-regions-bouton secondaire" disabled>Supprimer cette boîte</button>
         <div id="zones-livre-total" class="popup-regions-total"></div>
+        <button type="button" id="btn-gerer-regions" class="popup-regions-bouton">Gérer les régions</button>
+        <button type="button" id="btn-exporter-zones" class="popup-regions-bouton" disabled>Exporter les boîtes</button>
+        <div id="zones-livre-etat" class="popup-regions-info" role="status"></div>
         <p class="popup-regions-aide">Sur la double page de la carte du monde, une boîte par région, à ses limites : glissée, elle se déplace ; ses coins s'étirent ; un clic sur un bord ajoute un point, un double-clic sur un point l'enlève. Un clic sur la boîte ouvre sa région : son nom et son descriptif pour le MJ.</p>
         <div class="popup-regions-sous-titre">⚔️ Le combat du récit</div>
         <button type="button" id="btn-passer-combat-rp" class="popup-regions-bouton">Passer le combat (compté gagné)</button>
@@ -400,6 +414,15 @@ function poserOnglets() {
     document.getElementById("case-zones-livre-visibles").addEventListener("change", (e) => afficher(e.target.checked));
     document.getElementById("btn-zones-livre-nouvelle").addEventListener("click", () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); creerZone(); });
     document.getElementById("btn-zones-livre-supprimer").addEventListener("click", () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); supprimerZone(); });
+    document.getElementById("btn-gerer-regions").onclick = async () => {
+        const message = document.getElementById("zones-livre-etat");
+        message.textContent = "";
+        const n = await gererRegions();
+        if (n) message.textContent = "Région enregistrée · " + window.CARTES_REGIONALES[n].nom;
+    };
+    document.getElementById("btn-exporter-zones").onclick = () => {
+        if (estDev() && !geste) exporterRegions(LARGEUR, HAUTEUR, prochainNumero);
+    };
     document.getElementById("btn-passer-combat-rp").addEventListener("click", (e) => {
         const actif = typeof window.combatRPActif === "function" && window.combatRPActif();
         if (!actif) { e.currentTarget.nextElementSibling.textContent = "Aucun combat du récit en cours."; return; }
@@ -432,6 +455,8 @@ function majPopup() {
         noms.disabled = !G()?.enPartie();
         noms.textContent = nomsCarte.actif() ? "Terminer l’édition des noms" : "Éditer les noms de la carte";
     }
+    const exporter = document.getElementById("btn-exporter-zones");
+    if (exporter) exporter.disabled = !Object.keys(window.ZONES_LIVRE).length;
     const caseV = document.getElementById("case-zones-livre-visibles");
     const z = selection && window.ZONES_LIVRE[selection];
     const r = z && regionDe(z.numero), carte = r && (window.CARTES_REGIONALES || {})[r];
@@ -459,6 +484,7 @@ function entrer() {
 (function demarrer() {
     const lancer = () => {
         poserOnglets();
+        window.addEventListener("cartes-regionales-maj", () => { if (!geste) dessiner(); });
         const ecouter = () => {
             nomsCarte.ecouter();
             try { onSnapshot(ref(), (snap) => appliquer(snap && snap.exists() ? snap.data() : {}), (e) => console.error("Zones de la carte du livre :", e)); }
@@ -472,7 +498,7 @@ function entrer() {
 
 window.GRIMOIRE_CARTE = {
     entrer, dessiner, creerZone, supprimerZone, afficher, choisirOnglet, surClic,
-    regionDe, lierRegion, ouvrirRegionDeZone,            // (v564) la région de chaque boîte
+    regionDe, lierRegion, ouvrirRegionDeZone, gererRegions,            // (v564) la région de chaque boîte
     appliquer: (data) => appliquer(data || {}),
     selection: () => selection, surLaCarte, LARGEUR, HAUTEUR
 };
