@@ -418,21 +418,32 @@
             if (v && v.Type === "region") ici = centreZone(v.Arrivee && v.Arrivee.Region);
             else if (pos) ici = pointDuGroupe(pos.Region, pos.x === null ? NaN : Number(pos.x), pos.y === null ? NaN : Number(pos.y));
         }
-        const signature = JSON.stringify([route && [route.A, route.B, route.provisoire], ici && [Math.round(ici.x), Math.round(ici.y)]]);
-        if (svg.__signature === signature) return;
-        svg.__signature = signature;
-        let html = "";
-        if (route) {
-            const C = controle(route.A, route.B);
-            html += `<path class="route-groupe-livre${route.provisoire ? " provisoire" : ""}" d="M ${route.A.x.toFixed(1)} ${route.A.y.toFixed(1)} Q ${C.x.toFixed(1)} ${C.y.toFixed(1)} ${route.B.x.toFixed(1)} ${route.B.y.toFixed(1)}"/>`;
-            html += `<path class="croix-groupe-livre" d="M ${route.B.x - 9} ${route.B.y - 9} l 18 18 M ${route.B.x + 9} ${route.B.y - 9} l -18 18"/>`;
+        // La route et le repère ont des rythmes différents. Pendant la marche,
+        // déplacer le même groupe SVG pour que les ondes poursuivent leur cycle.
+        const signatureRoute = JSON.stringify(route);
+        if (svg.__signatureRoute !== signatureRoute) {
+            svg.__signatureRoute = signatureRoute;
+            svg.querySelector(".route-groupe-livre")?.remove();
+            svg.querySelector(".croix-groupe-livre")?.remove();
+            if (route) {
+                const C = controle(route.A, route.B);
+                svg.insertAdjacentHTML("afterbegin",
+                    `<path class="route-groupe-livre${route.provisoire ? " provisoire" : ""}" d="M ${route.A.x.toFixed(1)} ${route.A.y.toFixed(1)} Q ${C.x.toFixed(1)} ${C.y.toFixed(1)} ${route.B.x.toFixed(1)} ${route.B.y.toFixed(1)}"/>`
+                    + `<path class="croix-groupe-livre" d="M ${route.B.x - 9} ${route.B.y - 9} l 18 18 M ${route.B.x + 9} ${route.B.y - 9} l -18 18"/>`);
+            }
         }
-        // (v564) Le point rouge qui clignote (plus le pion du groupe) : grimoire_regions.css.
-        if (ici) {
-            html += `<g class="point-groupe-livre" transform="translate(${ici.x.toFixed(1)} ${ici.y.toFixed(1)})">`
-                + `<circle class="point-groupe-coeur" r="5.44"/></g>`;
+        let point = svg.querySelector(".point-groupe-livre");
+        if (!ici) { point?.remove(); return; }
+        if (!point) {
+            point = document.createElementNS(SVG_NS, "g");
+            point.setAttribute("class", "point-groupe-livre");
+            point.innerHTML = `<circle class="point-groupe-onde" r="7"/>
+                <circle class="point-groupe-onde" r="7"/>
+                <circle class="point-groupe-coeur" r="5.44"/>`;
+            svg.appendChild(point);
         }
-        svg.innerHTML = html;
+        const position = `translate(${ici.x.toFixed(1)} ${ici.y.toFixed(1)})`;
+        if (point.getAttribute("transform") !== position) point.setAttribute("transform", position);
     }
     window.poserGroupeSurLaCarteDuLivre = () => poserGroupeSurLeMonde(true);
     // (v383) Pendant la marche d'une région à l'autre, le pion du groupe suit l'animation

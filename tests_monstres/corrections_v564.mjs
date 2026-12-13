@@ -320,7 +320,7 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("4. LE POINT ROUGE DU GROUPE, QUI CLIGNOTE, SUR LA CARTE DU MONDE (grimoire_regions.js)");
+titre("4. LE POINT ROUGE FIXE ET SES ONDES SUR LA CARTE DU MONDE (grimoire_regions.js)");
 // =========================================================================
 await section(async () => {
   const pts = await p.evaluate(() => { const R = window.GRIMOIRE_REGIONS; const z12 = window.ZONES_LIVRE[12].points; const xs = z12.map(q => q.x), ys = z12.map(q => q.y);
@@ -332,27 +332,47 @@ await section(async () => {
   // La carte du monde : le point rouge, là où est le groupe (région 3, au milieu : la boîte 7).
   await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="carte"]').click());
   const pose = await attendreQue(() => p.evaluate(() => !!document.querySelector("#calque-groupe-livre.visible .point-groupe-livre")), 8000);
-  const lirePoint = () => p.evaluate(() => { const g = document.querySelector("#calque-groupe-livre .point-groupe-livre"); if (!g) return null;
-    const coeur = g.querySelector("circle.point-groupe-coeur");
+  const lirePoint = () => p.evaluate(() => {
+    const g = document.querySelector("#calque-groupe-livre .point-groupe-livre");
+    const coeur = g?.querySelector("circle.point-groupe-coeur");
     if (!coeur) return null;
-    const st = getComputedStyle(coeur), animation = coeur.getAnimations()[0];
-    const opacites = animation ? animation.effect.getKeyframes().map(k => Number(k.opacity)) : [];
-    return { t: g.getAttribute("transform"), cercles: g.querySelectorAll("circle").length, contour: st.stroke, opacites,
-      anim: st.animationName, duree: parseFloat(st.animationDuration), fill: st.fill, filtre: st.filter, rayon: +coeur.getAttribute("r"), images: document.querySelectorAll("#calque-groupe-livre image").length }; });
+    const st = getComputedStyle(coeur), centre = coeur.getBoundingClientRect();
+    const ondes = [...g.querySelectorAll(".point-groupe-onde")].map(o => {
+      const animation = o.getAnimations()[0];
+      if (!animation) return null;
+      const { duration, delay } = animation.effect.getTiming();
+      const mesures = [0.12, 0.55, 0.99].map(f => {
+        animation.currentTime = duration * f - delay;
+        const r = o.getBoundingClientRect();
+        return { largeur: r.width, opacite: Number(getComputedStyle(o).opacity),
+          centree: Math.abs(r.x + r.width / 2 - centre.x - centre.width / 2) < 0.1 &&
+                   Math.abs(r.y + r.height / 2 - centre.y - centre.height / 2) < 0.1 };
+      });
+      animation.currentTime = 0;
+      return { duration, delay, mesures };
+    });
+    return { t: g.getAttribute("transform"), coeurs: g.querySelectorAll(".point-groupe-coeur").length,
+      contour: st.stroke, opacite: st.opacity, anim: st.animationName, fill: st.fill, filtre: st.filter,
+      rayon: +coeur.getAttribute("r"), images: document.querySelectorAll("#calque-groupe-livre image").length, ondes };
+  });
   const point = await lirePoint();
   verifier("sur la carte du monde, le point est au milieu de la boîte de la région du groupe", pose && point && /translate\(1000(\.0+)? 375(\.0+)?\)/.test(point.t), JSON.stringify(point));
-  verifier("un seul point rouge réduit de 20 %, sans contour, aux bords diffus et avec un halo doré élargi", point && point.cercles === 1 && point.contour === "none"
-    && point.fill === "rgb(255, 24, 24)" && point.filtre.includes("blur(") && point.filtre.includes("255, 212, 90")
-    && point.filtre.includes("255, 186, 36") && point.filtre.includes("5px")
+  verifier("le cœur rouge et son halo doré restent fixes et sans contour", point && point.coeurs === 1 && point.contour === "none"
+    && point.anim === "none" && point.opacite === "1" && point.fill === "rgb(255, 24, 24)"
+    && point.filtre.includes("blur(") && point.filtre.includes("255, 212, 90") && point.filtre.includes("255, 186, 36")
     && Math.abs(point.rayon - 6.8 * 0.8) < 0.001 && point.images === 0);
-  verifier("le clignotement alterne entre un point vif et un point très atténué", point && point.anim === "point-groupe-clignote"
-    && Math.min(...point.opacites) <= 0.25 && Math.max(...point.opacites) === 1);
+  const ping = ({ ondes }) => ondes.length === 2 && ondes.every(o => o && o.mesures.every(m => m.centree) &&
+    o.mesures[0].largeur < o.mesures[1].largeur && o.mesures[1].largeur < o.mesures[2].largeur &&
+    o.mesures[0].opacite > o.mesures[1].opacite && o.mesures[1].opacite > o.mesures[2].opacite && o.mesures[2].opacite < .03) &&
+    Math.abs(ondes[0].delay - ondes[1].delay) === ondes[0].duration / 2;
+  verifier("deux ondes décalées grandissent et se dissipent autour du point", ping(point));
   await p.emulateMedia({ reducedMotion: "reduce" });
   try {
     const doux = await lirePoint();
-    verifier("en mode animations réduites, le point continue de clignoter plus lentement et plus doucement",
-      doux && point && doux.anim === point.anim && doux.duree > point.duree && Math.min(...doux.opacites) > Math.min(...point.opacites)
-      && Math.min(...doux.opacites) < 0.5 && Math.max(...doux.opacites) === 1, JSON.stringify(doux));
+    verifier("en mode animations réduites, les ondes sont plus lentes, plus discrètes et moins étendues",
+      doux.anim === "none" && ping(doux) && doux.ondes[0].duration > point.ondes[0].duration
+      && doux.ondes[0].mesures[0].opacite < point.ondes[0].mesures[0].opacite
+      && doux.ondes[0].mesures[2].largeur < point.ondes[0].mesures[2].largeur);
   } finally { await p.emulateMedia({ reducedMotion: "no-preference" }); }
 });
 
