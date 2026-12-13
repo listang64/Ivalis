@@ -39,7 +39,7 @@ const ARMES = [
 // Magie et Sans arme se forgent toujours, quelle que soit l'arme en main (la Forge).
 const ARMES_TOUJOURS = ["Magie", "Sans arme / Arme rp"];
 
-const etat = { mode: "atelier", onglet: "joueurs", techniques: null, erreur: "", filtres: new Set(), confirmer: null };
+const etat = { mode: "atelier", onglet: "joueurs", techniques: null, erreur: "", filtres: new Set(), bornes: {}, tri: "defaut", confirmer: null };
 
 const echapper = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Le texte d'un effet compilé (il porte quelques balises de mise en forme) : en texte seul.
@@ -107,9 +107,56 @@ function visibles() {
     }).filter(Boolean);
 }
 
+const PLAGES = [["fatigue", "Fatigue"], ["degats", "Dégâts"], ["soins", "Soins"]];
+
+const TRIS = [
+    ["defaut", "Effets seuls en tête · fatigue ↑"],
+    ["fatigue", "Fatigue ↑"],
+    ["degats", "Dégâts ↑"],
+    ["soins", "Soins ↑"],
+    ["puissance", "Dégâts et soins cumulés ↑"],
+    ["arme", "Par arme et élément"]
+];
+
+function effacerFiltres() {
+    etat.filtres.clear();
+    etat.bornes = {};
+}
+
+// Valeurs de la carte, avant surpuissance et équipement. Deux attaques élémentaires
+// s'additionnent. Un bouclier, une durée ou un pourcentage ne sont pas des PV.
+function valeursDeBase(t, cout) {
+    const fatigue = Number(String(cout.fatigue).replace(",", "."));
+    const valeurs = { fatigue: Number.isFinite(fatigue) ? fatigue : undefined };
+    const outils = window.outilsForge;
+    for (const action of t.Composants?.actions || []) {
+        const effet = window.EFFETS_BDD_CACHE?.[action.baseEffetId];
+        if (!effet || !outils || /bouclier|purification/i.test(effet.Nom)) continue;
+        let cle;
+        if (outils.estUnSoinDeBase(effet.Nom)) cle = "soins";
+        else if (outils.estUneAttaqueDeBase(effet.Nom) || /attaque/i.test(effet.Nom)) cle = "degats";
+        else continue;
+        const montant = outils.parseFrenchFloat(effet.Valeur) * (action.count || 1);
+        if (montant > 0) valeurs[cle] = Math.round(((valeurs[cle] || 0) + montant) * 100) / 100;
+    }
+    return valeurs;
+}
+
+function htmlPlages() {
+    return PLAGES.map(([cle, titre]) => {
+        const champ = (borne, label) => {
+            const id = cle + borne;
+            return `<input type="text" inputmode="decimal" autocomplete="off" data-borne="${id}" placeholder="${borne}"
+                aria-label="${titre} · ${label}" value="${echapper(etat.bornes[id])}">`;
+        };
+        return `<div class="gt-plage" role="group" aria-label="${titre}"><span class="gt-filtres-titre">${titre}</span>
+            ${champ("Min", "minimum")}<span>à</span>${champ("Max", "maximum")}</div>`;
+    }).join("");
+}
+
 function htmlFiltres(liste) {
     const presentes = new Set();
-    liste.forEach(({ t }) => etiquettesDe(t).forEach(e => presentes.add(e)));
+    liste.forEach(({ etiquettes }) => etiquettes.forEach(e => presentes.add(e)));
     // Un filtre coché reste visible, même s'il ne correspond plus à rien.
     etat.filtres.forEach(f => presentes.add(f));
     const puce = (cle, texte) => `<button type="button" class="gt-filtre${etat.filtres.has(cle) ? " actif" : ""}" data-gt="filtre" data-cle="${echapper(cle)}" aria-pressed="${etat.filtres.has(cle)}">${echapper(texte)}</button>`;
@@ -119,8 +166,8 @@ function htmlFiltres(liste) {
     const effets = [...presentes].filter(c => c.startsWith("effet:")).map(c => c.slice(6)).sort((a, b) => a.localeCompare(b, "fr"))
         .map(n => puce(`effet:${n}`, n));
     const tout = groupe("Armes", armes) + groupe("Éléments", elements) + groupe("Effets", effets);
-    if (!tout) return "";
-    return `<div class="gt-filtres">${tout}${etat.filtres.size ? `<button type="button" class="gt-lien" data-gt="effacer-filtres">Effacer les filtres</button>` : ""}</div>`;
+    return `<div class="gt-filtres"><div class="gt-plages">${htmlPlages()}</div>${tout}
+        <button type="button" class="gt-lien" data-gt="effacer-filtres" hidden>Effacer les filtres</button></div>`;
 }
 
 // (v542) Le dessin de la zone d'une action, sous ses effets, légendé du nom de l'action.
@@ -149,7 +196,10 @@ const texteDistanceArme = (desc) => {
     const reste = String(desc || "").replace(/^\s*Portée de l'arme\s*\+\s*/i, "+").trim();
     return reste && reste !== "+" ? `${reste} ${PORTEE_ARME}` : PORTEE_ARME;
 };
-function htmlTechnique({ t, cout }) {
+function htmlTechnique({ t, cout, valeurs }) {
+    const arme = etat.tri === "arme" || !t.Arme ? "" : `<span class="gt-arme">${echapper(t.Arme)}</span>`;
+    const puissance = PLAGES.slice(1).map(([cle, titre]) =>
+        valeurs[cle] ? `<span title="${titre} de base">${titre} ${valeurs[cle].toLocaleString("fr-FR")}</span>` : "").join("");
     const aDistance = String(t.Arme || "").includes("Distance");
     const ligne = (e, desc) => `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${echapper(e && e.nom)}</b> — ${echapper(desc)}</li>`;
     let effets = (t.Effets_Compiles || []).map(e => ligne(e, aDistance && e && e.nom === "Distance" ? texteDistanceArme(texteSeul(e.desc)) : texteSeul(e && e.desc))).join("");
@@ -167,17 +217,39 @@ function htmlTechnique({ t, cout }) {
             : `<button type="button" class="btn-parametres" data-gt="modifier" data-id="${echapper(t.id)}">Modifier</button><button type="button" class="gt-lien gt-rouge" data-gt="effacer" data-id="${echapper(t.id)}">Effacer</button>`;
     }
     return `<article class="gt-technique" data-id="${echapper(t.id)}">
-        <div class="gt-technique-entete"><span class="gt-technique-nom">${echapper(t.Nom || "Sans nom")}</span>${els}
-          <span class="gt-couts"><span title="Fatigue">⚡ ${echapper(cout.fatigue ?? "?")}</span><span title="Initiative">⏱ ${echapper(cout.initiative ?? "?")}</span></span></div>
+        <div class="gt-technique-entete"><span class="gt-technique-nom">${echapper(t.Nom || "Sans nom")}</span>${els}${arme}
+          <span class="gt-couts">${puissance}<span title="Fatigue">⚡ ${echapper(cout.fatigue ?? "?")}</span><span title="Initiative">⏱ ${echapper(cout.initiative ?? "?")}</span></span></div>
         ${effets ? `<ul class="gt-effets">${effets}</ul>` : ""}
         ${zones ? `<div class="gt-zones">${zones}</div>` : ""}
         <div class="gt-gestes">${gestes}</div>
       </article>`;
 }
 
-// Les sections : un type d'arme ; dans Magie, un type de magie.
+const parNom = (a, b) => String(a.t.Nom || "").localeCompare(String(b.t.Nom || ""), "fr");
+const parFatigue = (a, b) => (a.valeurs.fatigue ?? Infinity) - (b.valeurs.fatigue ?? Infinity) || parNom(a, b);
+
 function htmlListe(liste) {
-    const parNom = (a, b) => String(a.t.Nom || "").localeCompare(String(b.t.Nom || ""), "fr");
+    if (etat.tri === "arme") return htmlParArme(liste);
+    const section = (titre, cartes) => cartes.length
+        ? `<section class="gt-section"><h4>${titre} <span class="gt-compte">${cartes.length}</span></h4>${cartes.map(htmlTechnique).join("")}</section>` : "";
+    if (etat.tri === "defaut") {
+        const effets = [], autres = [];
+        for (const carte of liste) {
+            if (carte.valeurs.degats || carte.valeurs.soins) autres.push(carte);
+            else effets.push(carte);
+        }
+        return section("Effets seuls", effets.sort(parFatigue)) + section("Dégâts et soins", autres.sort(parFatigue));
+    }
+    // Un tri ne retire aucune carte. Celles qui n'ont pas la valeur demandée viennent en dernier.
+    const montant = ({ valeurs }) => etat.tri === "puissance"
+        ? ((valeurs.degats || 0) + (valeurs.soins || 0) || Infinity)
+        : valeurs[etat.tri] ?? Infinity;
+    liste.sort((a, b) => montant(a) - montant(b) || parFatigue(a, b));
+    return section("Toutes les techniques", liste);
+}
+
+// Classement historique par arme, puis par type de magie.
+function htmlParArme(liste) {
     const autres = liste.filter(x => !ARMES.some(([v]) => v === x.t.Arme));
     const sections = ARMES.map(([v, titre]) => {
         const ici = liste.filter(x => x.t.Arme === v);
@@ -195,9 +267,36 @@ function htmlListe(liste) {
     return sections + reste;
 }
 
-function html() {
-    const tous = visibles();
-    const filtrees = tous.filter(({ t }) => { const e = etiquettesDe(t); return [...etat.filtres].every(f => e.has(f)); });
+// Seuls le compteur et les résultats changent pendant la saisie, pour garder
+// le curseur et le clavier tactile dans le champ actif.
+function actualiserResultats(f, tous) {
+    const filtres = [...etat.filtres];
+    const plages = [];
+    let erreur = "";
+    for (const [cle, titre] of PLAGES) {
+        const bas = etat.bornes[cle + "Min"], haut = etat.bornes[cle + "Max"];
+        const invalide = [bas, haut].some(v => v && !/^\d+(?:[.,]\d*)?$/.test(v));
+        const min = bas ? Number(bas.replace(",", ".")) : 0;
+        const max = haut ? Number(haut.replace(",", ".")) : Infinity;
+        const message = invalide ? "Saisis un nombre positif ou nul."
+            : min > max ? "Le minimum dépasse le maximum." : "";
+        if (message && !erreur) erreur = titre + " · " + message;
+        for (const champ of f.querySelectorAll(`[data-borne^="${cle}"]`)) champ.setAttribute("aria-invalid", String(!!message));
+        if (bas || haut) plages.push({ cle, min, max });
+    }
+    const actif = filtres.length || plages.length;
+    f.querySelector('[data-gt="effacer-filtres"]').hidden = !actif;
+    const liste = erreur ? [] : tous.filter(({ etiquettes, valeurs }) =>
+        filtres.every(cle => etiquettes.has(cle)) &&
+        plages.every(({ cle, min, max }) => valeurs[cle] >= min && valeurs[cle] <= max));
+    const total = f.querySelector(".gt-total");
+    total.classList.toggle("gt-alerte", !!erreur);
+    total.textContent = erreur || `${liste.length} technique${liste.length > 1 ? "s" : ""}${actif ? ` sur ${tous.length}` : ""}`;
+    f.querySelector(".gt-liste").innerHTML = erreur ? "" : liste.length ? htmlListe(liste)
+        : `<p class="gt-vide">Aucune technique ne contient tous ces filtres.</p>`;
+}
+
+function html(tous) {
     const onglets = etat.mode === "forge" ? "" : `<div class="gt-onglets" role="tablist">${ONGLETS.map(([id, titre]) =>
         `<button type="button" role="tab" class="gt-onglet${etat.onglet === id ? " actif" : ""}" data-gt="onglet" data-onglet="${id}" aria-selected="${etat.onglet === id}">${titre}</button>`).join("")}</div>`;
     const intro = etat.mode === "forge"
@@ -210,8 +309,7 @@ function html() {
     if (etat.erreur) corps = `<p class="gt-vide gt-alerte">${echapper(etat.erreur)}</p>`;
     else if (etat.techniques === null) corps = `<p class="gt-vide">Le Grimoire s'ouvre…</p>`;
     else if (!tous.length) corps = `<p class="gt-vide">${etat.mode === "forge" ? "Aucune technique du Grimoire n'est à la portée de ce héros pour l'instant." : "Aucune technique dans cet onglet."}</p>`;
-    else if (!filtrees.length) corps = `<p class="gt-vide">Aucune technique ne contient tous ces filtres.</p>`;
-    else corps = htmlListe(filtrees);
+    else corps = "";
     // (v567) Nico : « dans le grimoire des techniques, rajoute en haut un compteur du nombre de techniques créées » (tous onglets).
     const n = (etat.techniques || []).length;
     const compteur = etat.techniques ? `<span class="gt-compteur" title="Les techniques créées dans le Grimoire (tous onglets)">${n} technique${n > 1 ? "s" : ""} créée${n > 1 ? "s" : ""}</span>` : "";
@@ -219,7 +317,9 @@ function html() {
         ${onglets}
         <div class="gt-corps">${intro}${nouvelle}
           ${etat.techniques && tous.length ? htmlFiltres(tous) : ""}
-          ${etat.techniques && tous.length ? `<div class="gt-total">${filtrees.length} technique${filtrees.length > 1 ? "s" : ""}${etat.filtres.size ? ` sur ${tous.length}` : ""}</div>` : ""}
+          ${tous.length ? `<div class="gt-resultats"><div class="gt-total" role="status"></div>
+            <label class="gt-tri">Trier par <select>${TRIS.map(([cle, texte]) =>
+                `<option value="${cle}"${cle === etat.tri ? " selected" : ""}>${texte}</option>`).join("")}</select></label></div>` : ""}
           <div class="gt-liste">${corps}</div></div>`;
 }
 
@@ -246,7 +346,23 @@ function dessiner() {
     if (!f || f.style.display === "none") return;
     const defile = f.querySelector(".gt-corps");
     const haut = defile ? defile.scrollTop : 0;
-    f.innerHTML = html();
+    const tous = visibles().map(({ t, cout }) => ({
+        t, cout, etiquettes: etiquettesDe(t), valeurs: valeursDeBase(t, cout)
+    }));
+    f.innerHTML = html(tous);
+    if (tous.length) {
+        actualiserResultats(f, tous);
+        f.querySelector(".gt-tri select").addEventListener("change", ({ target }) => {
+            etat.tri = target.value;
+            etat.confirmer = null;
+            actualiserResultats(f, tous);
+        });
+        f.querySelector(".gt-plages").addEventListener("input", ({ target }) => {
+            etat.bornes[target.dataset.borne] = target.value.trim();
+            etat.confirmer = null;
+            actualiserResultats(f, tous);
+        });
+    }
     const nouveau = f.querySelector(".gt-corps");
     if (nouveau) nouveau.scrollTop = haut;
 }
@@ -254,6 +370,7 @@ async function charger() {
     etat.techniques = null; etat.erreur = "";
     dessiner();
     try {
+        if (!Object.keys(window.EFFETS_BDD_CACHE || {}).length) await window.chargerCacheEffetsBDD?.();
         const snap = await getDocs(collection(db, COLLECTION));
         const liste = [];
         snap.forEach(d => liste.push({ id: d.id, ...d.data() }));
@@ -268,10 +385,11 @@ async function charger() {
 
 // `mode` : "atelier" (Paramètres) ou "forge" (le bouton de la Forge).
 function ouvrir({ mode = "atelier" } = {}) {
+    etat.tri = "defaut";
     etat.mode = mode === "forge" ? "forge" : "atelier";
     if (etat.mode === "forge") etat.onglet = "joueurs";
     etat.confirmer = null;
-    etat.filtres.clear();
+    effacerFiltres();
     const f = fenetre();
     f.classList.toggle("depuis-forge", etat.mode === "forge");
     f.style.display = "flex";
@@ -287,9 +405,9 @@ async function agir(c) {
     const a = c.dataset.gt, id = c.dataset.id;
     const tech = id ? (etat.techniques || []).find(t => t.id === id) : null;
     if (a === "fermer") { son(); fermer(); return; }
-    if (a === "onglet") { son(); etat.onglet = c.dataset.onglet === "creatures" ? "creatures" : "joueurs"; etat.filtres.clear(); etat.confirmer = null; dessiner(); return; }
+    if (a === "onglet") { son(); etat.onglet = c.dataset.onglet === "creatures" ? "creatures" : "joueurs"; effacerFiltres(); etat.confirmer = null; dessiner(); return; }
     if (a === "filtre") { son(); const k = c.dataset.cle; if (etat.filtres.has(k)) etat.filtres.delete(k); else etat.filtres.add(k); dessiner(); return; }
-    if (a === "effacer-filtres") { son(); etat.filtres.clear(); dessiner(); return; }
+    if (a === "effacer-filtres") { son(); effacerFiltres(); dessiner(); return; }
     if (a === "annuler") { son(); etat.confirmer = null; dessiner(); return; }
     if (a === "nouvelle") { son(); if (typeof window.ouvrirForgeGrimoire === "function") window.ouvrirForgeGrimoire({ onglet: etat.onglet }); return; }
     if (a === "modifier" && tech) { son(); if (typeof window.ouvrirForgeGrimoire === "function") window.ouvrirForgeGrimoire({ onglet: tech.Onglet || "joueurs", technique: tech }); return; }

@@ -31,6 +31,23 @@
   background: rgba(246,234,208,0.7); border: 1px solid rgba(168,132,31,0.6); border-radius: 10px; }
 .gt-filtres-groupe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .gt-filtres-titre { min-width: 72px; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: #6b5236; }
+.gt-plages { display: flex; flex-wrap: wrap; gap: 8px 20px; padding-bottom: 8px; margin-bottom: 2px;
+  border-bottom: 1px solid rgba(168,132,31,0.4); }
+.gt-plage { display: flex; align-items: center; gap: 6px; color: #6b5236; font-size: 14px; }
+.gt-plage input { box-sizing: border-box; width: 68px; min-width: 0; height: 34px; margin: 0; padding: 3px 4px;
+  color: #382417; font: inherit; font-size: 16px; text-align: center; font-variant-numeric: tabular-nums;
+  background: #fff7e2; border: 1px solid #aa8b62; border-radius: 6px; box-shadow: inset 0 1px 3px #60361420; }
+.gt-plage input::placeholder { color: #816442; font-size: 14px; }
+.gt-plage input:not(:placeholder-shown) { border-color: #78501b; background: #ffe6a9; }
+.gt-plage input:focus { outline: 2px solid #926318; outline-offset: 1px; }
+.gt-plage input[aria-invalid="true"] { border-color: #9b2c2c; background: #ffdfcd; }
+.gt-plage .gt-filtres-titre { width: 72px; }
+.gt-resultats, .gt-tri { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.gt-resultats { justify-content: space-between; }
+.gt-tri { color: #5c3a21; font-size: 14px; font-weight: bold; }
+.gt-tri select { width: auto; max-width: 100%; padding: 6px 9px; margin: 0; border-radius: 6px;
+  background: #fff7e2; border: 1px solid #aa8b62; font: inherit; color: #382417; cursor: pointer; }
+.gt-arme { color: #6b5236; font-size: 13px; }
 .gt-filtre {
   font-family: inherit; font-size: 13px; color: #4a2e1b; cursor: pointer; padding: 4px 10px; border-radius: 999px;
   background: #f6ead0; border: 1px solid rgba(92,58,33,0.45);
@@ -59,7 +76,7 @@
 .gt-technique-entete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .gt-technique-nom { font-size: 16px; font-weight: bold; color: #2c1e16; }
 .gt-element { font-size: 15px; }
-.gt-couts { margin-left: auto; display: flex; gap: 10px; font-size: 13px; font-weight: bold; color: #a14a06; }
+.gt-couts { flex-wrap: wrap; margin-left: auto; display: flex; gap: 10px; font-size: 13px; font-weight: bold; color: #a14a06; }
 .gt-effets { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: #4a2e1b; }
 .gt-effets li { margin: 1px 0; }
 .gt-effets li.gt-sous-effet { list-style: circle; color: #6b5236; }

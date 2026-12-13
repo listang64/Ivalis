@@ -149,9 +149,66 @@ await section(async () => {
 });
 
 // =========================================================================
+const borne = (cle, val) => p.fill(`[data-borne="${cle}"]`, String(val));
+const trier = cle => p.selectOption(".gt-tri select", cle);
+titre("v580. LES PLAGES ET LE TRI SUR TOUTES LES ARMES");
+await section(async () => {
+  // Ces cartes sont ajoutées à la vue seulement. Recharger retrouve le jeu de départ.
+  await p.evaluate(() => {
+    window.EFFETS_BDD_CACHE.TEST_SOIN = { Nom: "Soin", Valeur: "1,5" };
+    const ajouter = (Nom, Fatigue, actions) => window.GRIMOIRE_TECHNIQUES.inscrite({
+      id: Nom, Nom, Fatigue, Arme: "Magie", Composants: { actions: actions.map(baseEffetId => ({ baseEffetId })) }
+    });
+    ajouter("Mur", 22, ["EFF_PERSIST_T"]);
+    ajouter("Brume", 12, ["EFF_PERSIST_T"]);
+    ajouter("Double", 9, ["EFF_ATT_MAG", "EFF_ATT_MAG"]);
+    ajouter("Mixte", 2, ["EFF_ATT_MAG", "TEST_SOIN"]);
+    ajouter("Remède", 0, ["EFF_SOIN_T"]);
+  });
+  const noms = async () => (await fenetre()).noms;
+  const debut = (await noms()).slice(0, 5);
+  verifier("effets seuls en tête, puis dégâts et soins, par fatigue dans chaque groupe",
+    debut.join() === "Brume,Mur,Remède,Mixte,Double", debut.join());
+  await trier("fatigue");
+  verifier("fatigue croissante toutes armes et effets confondus", (await noms()).join() ===
+    "Remède,Mixte,Double,Brasier durable,Fendoir,Flammèche,Givre tenace,Lame vive,Main douce,Tempête de feu,Voile d'ombre,Brume,Mur");
+  await borne("fatigueMax", 0);
+  verifier("zéro est une borne valide", (await noms()).join() === "Remède");
+  await borne("fatigueMax", 9);
+  await borne("fatigueMin", 2);
+  verifier("les deux bornes sont incluses", (await noms()).join() === "Mixte,Double");
+  await borne("fatigueMin", 12);
+  verifier("intervalle inversé signalé", (await noms()).length === 0 && /minimum dépasse/.test((await fenetre()).total));
+  await clic('[data-gt="effacer-filtres"]');
+  await trier("degats");
+  const attaques = await noms();
+  verifier("tri des dégâts, effets sans dégâts conservés en fin de liste",
+    attaques.length === 13 && attaques[0] === "Mixte" && attaques[7] === "Double" && attaques[8] === "Tempête de feu");
+  await borne("degatsMin", 10);
+  verifier("deux attaques cumulées, puis une attaque à six crans", (await noms()).join() === "Double,Tempête de feu");
+  await clic('.gt-filtre[data-cle="element:Feu"]');
+  verifier("les puces se combinent avec les plages", (await noms()).join() === "Tempête de feu");
+  await clic('[data-gt="effacer-filtres"]');
+  await trier("soins");
+  verifier("tri des soins, puis fatigue à montants égaux", (await noms()).slice(0, 3).join() === "Mixte,Remède,Main douce");
+  await borne("soinsMax", "1,5");
+  verifier("soin décimal seul, sans les cartes qui ne soignent pas", (await noms()).join() === "Mixte");
+  await borne("degatsMin", 5);
+  await borne("fatigueMax", 2);
+  verifier("les trois plages ensemble, sans perdre le focus", (await noms()).join() === "Mixte"
+      && await p.evaluate(() => document.activeElement.dataset.borne === "fatigueMax"));
+  await trier("puissance");
+  verifier("changer de tri conserve les bornes", (await noms()).join() === "Mixte");
+  await clic('[data-gt="effacer-filtres"]');
+  const ensemble = await noms();
+  verifier("dégâts et soins cumulés, toutes armes mélangées", ensemble.indexOf("Mixte") === 8 && ensemble[9] === "Double");
+  await p.evaluate(() => window.GRIMOIRE_TECHNIQUES.recharger());
+});
+
 titre("2. CLASSÉES PAR TYPE D'ARME ; DANS MAGIE, PAR TYPE DE MAGIE");
 // =========================================================================
 await section(async () => {
+  await p.selectOption(".gt-tri select", "arme");
   const f = await fenetre();
   const titres = f.sections.map(s => s.titre);
   verifier("les sections suivent l'ordre des armes de la Forge", JSON.stringify(titres) === JSON.stringify(["🗡️ Arme légère", "🪓 Arme lourde", "✨ Magie"]), JSON.stringify(titres));
@@ -306,7 +363,15 @@ await section(async () => {
   verifier("la fatigue affichée est celle de CE héros", new RegExp(`⚡ ${attendu}\\b`).test(brasier), brasier);
   await clic('.gt-filtre[data-cle="element:Feu"]'); await attendre();
   f = await fenetre();
-  verifier("les filtres marchent aussi ici (Feu : Brasier, Flammèche)", JSON.stringify(f.noms) === JSON.stringify(["Brasier durable", "Flammèche"]), JSON.stringify(f.noms));
+  verifier("Feu, par fatigue croissante du héros", f.noms.join() === "Flammèche,Brasier durable", JSON.stringify(f.noms));
+  await borne("fatigueMin", attendu);
+  await borne("fatigueMax", attendu);
+  verifier("la plage utilise le coût de la Forge, pas celui de l'atelier", (await fenetre()).noms.join() === "Brasier durable");
+  await borne("degatsMax", 5);
+  verifier("la Forge cumule élément, fatigue et dégâts", (await fenetre()).noms.join() === "Brasier durable");
+  await borne("soinsMin", 1);
+  verifier("la Forge écarte une attaque sans soin", !(await fenetre()).noms.length);
+  await borne("soinsMin", "");
 
   // Choisir : la Forge se remplit, recalculée pour lui.
   await clic('.gt-technique[data-id="T_BRASIER"] [data-gt="choisir"]'); await attendre(300);

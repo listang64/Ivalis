@@ -126,6 +126,7 @@ await section(async () => {
 
 titre("2. LES TECHNIQUES SUR DEUX COLONNES");
 await section(async () => {
+  await p.selectOption(".gt-tri select", "arme");
   const pos = () => p.evaluate(() => [...document.querySelectorAll("#modale-grimoire-techniques .gt-section")]
     .find(s => /Arme légère/.test(s.querySelector("h4").textContent))
     .querySelectorAll(".gt-technique").length && [...[...document.querySelectorAll("#modale-grimoire-techniques .gt-section")]
