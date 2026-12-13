@@ -4,8 +4,8 @@
 // saignement (max 75 %), dure 2 tours. Inflige 8 % de dégâts physiques des PV
 // max de la cible ; le déplacement coûte 2 fatigue de plus par hexagone. » Et :
 // « regarde que le tableau dans effets de combat est bien à jour aussi avec
-// tous ces changements. » Le jeu n'écrit jamais seul dans le grimoire : un
-// bouton (provisoire) le propose au MJ, sur confirmation.
+// tous ces changements. » Le jeu n'écrit jamais seul dans le grimoire.
+// La migration historique reste testée, son bouton a été retiré.
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -190,7 +190,8 @@ console.log("\n5. LE GRIMOIRE (Combat_Effets) MIS À JOUR, SUR CONFIRMATION DU M
     return { ok, demande, ecrits: window.__ecrits, bouton: !!bouton && bouton.closest("#etape-gestion-effets") !== null };
   });
   const par = Object.fromEntries(r.ecrits.map(e => [e.chemin.split("/").pop(), e]));
-  verifier("le bouton est dans l'écran du Grimoire du moteur", r.bouton);
+  verifier("les boutons de mise à jour et d’export sont retirés de l’écran des effets", !r.bouton &&
+    !await p.locator('#etape-gestion-effets [onclick*="exporterEffetsBDD"]').count());
   verifier("le MJ voit la liste avant toute écriture", /EFF_SAIGNEMENT \(ajouté\)/.test(r.demande) && /EFF_CONFUSION/.test(r.demande), r.demande.slice(0, 120));
   verifier("10 effets écrits (Lumière, Ténèbres, Distorsion mentale compris), toujours en « merge »", r.ok === 10 && r.ecrits.every(e => e.options && e.options.merge === true),
            Object.keys(par).join(","));

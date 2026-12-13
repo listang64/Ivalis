@@ -32,3 +32,46 @@
   font-family: 'IM Fell English', 'Almendra', serif; font-size: 17px; color: #5c3a21; }
 .descriptif-region-zone select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid #a8741e; background: #fdf3dc; color: #3a220f; }
 .descriptif-region-texte:disabled { opacity: 0.55; }
+
+/* Les noms partagent le repère du livre et de sa loupe. Hors édition, tous les
+   gestes traversent l'encre pour atteindre les régions. */
+.noms-carte { pointer-events: none; }
+.nom-texte, .nom-texte textPath, #editeur-noms-carte .nom-titre {
+  font-family: 'Cinzel', Georgia, serif !important;
+}
+.nom-texte {
+  font-weight: 700; letter-spacing: .035em;
+  fill: #391907; stroke: #fffaf0db; stroke-width: 2.8px; stroke-linejoin: round;
+  paint-order: stroke fill; text-shadow: 0 0 5px white, 0 1px 5px white;
+}
+.edition-noms .noms-carte { pointer-events: auto; touch-action: none; }
+.edition-noms [data-nom] { cursor: grab; }
+.edition-noms .nom-prise { pointer-events: stroke; stroke: transparent; stroke-width: 34; }
+.edition-noms .choisi .nom-courbe { stroke: #542609; stroke-width: 3; filter: drop-shadow(0 1px 1px white); }
+.edition-noms [data-poignee] { cursor: move; }
+.edition-noms .nom-point { fill: #ffe4a0; stroke: #52270e; stroke-width: 3.5; }
+.edition-noms [data-poignee="1"] .nom-point { fill: #fffaf0; }
+#calque-zones-livre.edition-noms { touch-action: none; }
+#editeur-noms-carte[hidden] { display: none; }
+#editeur-noms-carte {
+  position: absolute; z-index: 74; top: calc(var(--bas-menu-livre) + 4px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+  width: max-content; max-width: calc(100% - 14px); margin: 0; padding: 5px 9px; box-sizing: border-box;
+  background: linear-gradient(#31251d, #160f0c); color: #f1d89f; border: 1px solid #b58842;
+  box-shadow: inset 0 0 0 2px #160e09, 0 3px 12px #0009; border-radius: 6px;
+}
+#editeur-noms-carte .nom-titre { font: bold 13px 'Cinzel', serif; padding: 0 8px; }
+#editeur-noms-carte :is(input, button) {
+  height: 34px; padding: 0 11px; margin: 0; border-radius: 4px; box-sizing: border-box;
+  font: bold 16px 'Almendra', Georgia, serif; border: 1px solid #96723f; line-height: 1;
+}
+#editeur-noms-carte input { width: clamp(165px, 18vw, 280px); background: #fff3d8; color: #391907; user-select: text; }
+#editeur-noms-carte button { background: #352319; color: #fff0cc; cursor: pointer; }
+#editeur-noms-carte .nom-supprimer { color: #ffc2a3; }
+#editeur-noms-carte .nom-fin { background: linear-gradient(#ffe1a0, #c49651); color: #301709; }
+#editeur-noms-carte button:hover:enabled { border-color: #ffe5a6; box-shadow: inset 0 0 7px #f4cb7844; }
+#editeur-noms-carte button:disabled { opacity: .48; cursor: default; }
+@media (max-width: 860px) {
+  #editeur-noms-carte .nom-titre { display: none; }
+  #editeur-noms-carte button { padding: 0 7px; }
+}

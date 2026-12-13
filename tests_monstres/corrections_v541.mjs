@@ -205,6 +205,39 @@ await section(async () => {
   await p.evaluate(() => window.GRIMOIRE_TECHNIQUES.recharger());
 });
 
+titre("v585. NIVEAU EN FIN DE NOM ET FAMILLES DE MAGIE");
+await section(async () => {
+  await p.evaluate(() => {
+    window.EFFETS_BDD_CACHE.TEST_DIST = { Nom: "Distorsion mentale", Valeur: 4 };
+    for (const [Nom, element, baseEffetId] of [["Trait I", "Foudre"], ["Trait II", "Feu"], ["Trait Ⅳ", "Glace"],
+            ["Trait IX", "Arcane"], ["Vague XIX", null, "TEST_DIST"], ["I sans rang", null, "EFF_SOIN_T"]]) {
+      window.GRIMOIRE_TECHNIQUES.inscrite({ id: Nom, Nom, Fatigue: 7, Arme: "Magie",
+        Composants: { actions: [{ element, baseEffetId: baseEffetId || "EFF_ATT_MAG" }] } });
+    }
+  });
+  const filtre = cle => clic(`.gt-filtre[data-cle="${cle}"]`);
+  for (const [niveau, nom] of [["I","Trait I"],["II","Trait II"],["IV","Trait Ⅳ"],["IX","Trait IX"],["XIX","Vague XIX"]]) {
+    await filtre("niveau:" + niveau);
+    verifier("seul le suffixe " + niveau, (await fenetre()).noms.join() === nom);
+  }
+  await filtre("niveau:sans");
+  const sans = (await fenetre()).noms;
+  verifier("sans niveau, même si le nom commence par un chiffre", sans.length === 9 && sans.includes("I sans rang"));
+  await filtre("magie:soin");
+  verifier("le soin et le niveau se combinent", (await fenetre()).noms.length === 2);
+  await filtre("niveau:sans");
+  await filtre("element:Foudre");
+  verifier("Électrique correspond à Foudre", (await fenetre()).noms.join() === "Trait I");
+  await filtre("magie:distorsion");
+  verifier("la distorsion remplace le filtre électrique", (await fenetre()).noms.join() === "Vague XIX");
+  await filtre("arme:Magie");
+  verifier("Tous exclut les deux armes physiques", (await fenetre()).noms.length === 12);
+  await filtre("arme:Arme lourde CAC");
+  verifier("une arme remplace le filtre de magie", (await fenetre()).noms.join() === "Fendoir");
+  await clic('[data-gt="effacer-filtres"]');
+  await p.evaluate(() => window.GRIMOIRE_TECHNIQUES.recharger());
+});
+
 titre("2. CLASSÉES PAR TYPE D'ARME ; DANS MAGIE, PAR TYPE DE MAGIE");
 // =========================================================================
 await section(async () => {
@@ -229,9 +262,10 @@ titre("3. LES FILTRES : FEU + PERSISTANCE TERRAIN N'AFFICHE QUE CE QUI CONTIENT 
 await section(async () => {
   let f = await fenetre();
   const cles = f.filtres.map(x => x.cle);
-  verifier("des filtres d'armes, d'éléments et d'effets, tirés des techniques de l'onglet",
-    ["arme:Magie", "arme:Arme légère CAC", "element:Feu", "element:Glace", "effet:Persistance terrain", "effet:Attaque Magique", "effet:Soin"].every(c => cles.includes(c))
-    && !cles.includes("element:Foudre"), JSON.stringify(cles));
+  verifier("les quatre armes, les magies et les effets sans les attaques de base",
+    ["arme:Magie", "arme:Arme légère CAC", "arme:Arme lourde CAC", "arme:Arme polyvalente", "arme:Arme légère Distance",
+     "element:Feu", "element:Glace", "element:Foudre", "element:Arcane", "magie:distorsion", "magie:soin", "effet:Persistance terrain"].every(c => cles.includes(c))
+    && !cles.some(c => /^effet:(Attaque|Soin)|^arme:Sans arme/.test(c)), JSON.stringify(cles));
   await clic('.gt-filtre[data-cle="element:Feu"]'); await attendre();
   f = await fenetre();
   verifier("Feu : les trois sorts de feu", JSON.stringify(f.noms) === JSON.stringify(["Brasier durable", "Flammèche", "Tempête de feu"]), JSON.stringify(f.noms));
@@ -358,6 +392,11 @@ await section(async () => {
     f.visible && f.onglets.length === 0 && !f.nouvelle && f.zIndex > Number(await p.evaluate(() => getComputedStyle(document.getElementById("modale-creation-competence")).zIndex)), String(f.zIndex));
   verifier("seulement ce que ce héros peut équiper : ni Tempête (cap), ni Voile (classe), ni Fendoir (arme lourde), ni créatures",
     JSON.stringify(f.noms.slice().sort()) === JSON.stringify(["Brasier durable", "Flammèche", "Givre tenace", "Lame vive", "Main douce"]), JSON.stringify(f.noms));
+  await clic('.gt-filtre[data-cle="niveau:II"]');
+  verifier("le niveau filtre aussi la Forge", !(await fenetre()).noms.length);
+  await clic('.gt-filtre[data-cle="niveau:sans"]');
+  verifier("la Forge garde ses contraintes en filtrant les techniques sans rang", (await fenetre()).noms.length === 5);
+  await clic('[data-gt="effacer-filtres"]');
   const brasier = await p.evaluate(() => (document.querySelector('.gt-technique[data-id="T_BRASIER"] .gt-couts') || {}).textContent || "");
   const attendu = await p.evaluate(() => window.techniquePourLaForge({ ...window.__docs["Grimoire_Techniques/T_BRASIER"] }).fatigue);
   verifier("la fatigue affichée est celle de CE héros", new RegExp(`⚡ ${attendu}\\b`).test(brasier), brasier);

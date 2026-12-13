@@ -357,6 +357,51 @@ await section(async () => {
 });
 
 // =========================================================================
+titre("v585. LES NOMS COURBÉS DU MONDE");
+await section(async () => {
+  const barre = "#editeur-noms-carte", chemin = "Carte_Livre/Noms_Monde_581";
+  const noms = () => p.evaluate(c => Object.values(window.__docs[c] || {}), chemin);
+  const saisir = async nom => {
+    await p.fill(barre + " input", nom, { timeout: 3000 });
+    await cliquer(barre + " [type=submit]");
+  };
+  const zones = JSON.stringify(await docs("Carte_Livre/Zones"));
+  await p.evaluate(() => { window.basculerDevMode(true); window.basculerPopupRegions(true); });
+  await cliquer("#btn-noms-carte");
+  await saisir("Col des loups");
+  verifier("le nom sélectionné possède trois poignées", await p.locator(".noms-carte .nom-point").count() === 3);
+  const glisser = async (selecteur, dx, dy) => {
+    const { x, y, width, height } = await p.locator(selecteur).boundingBox({ timeout: 2000 });
+    await p.mouse.move(x + width / 2, y + height / 2);
+    await p.mouse.down();
+    await p.mouse.move(x + width / 2 + dx, y + height / 2 + dy, { steps: 4 });
+    await p.mouse.up();
+  };
+  await glisser(".noms-carte .nom-texte", -125, 40);
+  const avant = (await noms())[0].points;
+  await glisser('[data-poignee="1"] .nom-point', 0, -30);
+  await glisser('[data-poignee="0"] .nom-point', -30, 0);
+  await glisser('[data-poignee="2"] .nom-point', 30, 0);
+  const [a, m, b] = (await noms())[0].points;
+  verifier("le texte se déplace et chaque point déforme sa courbe", avant[1].x < 700 &&
+    a.x < avant[0].x && m.y < avant[1].y && b.x > avant[2].x);
+  await saisir("Les Hautes Terres");
+  await cliquer(barre + " .nom-nouveau");
+  await saisir("Deuxième nom");
+  verifier("ajouter ne remplace ni le premier nom ni sa courbe", (await noms()).length === 2 &&
+    (await noms())[0].texte === "Les Hautes Terres" && (await noms())[0].points[1].y === m.y);
+  p.once("dialog", d => d.accept());
+  await cliquer(barre + " .nom-supprimer");
+  await cliquer(barre + " .nom-fin");
+  verifier("suppression ciblée et retour au jeu sans poignée ni interception des clics", (await noms()).length === 1 &&
+    await p.evaluate(() => document.querySelector(".nom-texte").textContent === "Les Hautes Terres" &&
+      getComputedStyle(document.querySelector(".nom-texte")).pointerEvents === "none" && !document.querySelector(".nom-point")));
+  await cliquer("#btn-noms-carte");
+  await p.evaluate(() => window.basculerDevMode(false));
+  verifier("couper DEV masque l'éditeur et préserve les zones", !await p.isVisible(barre) &&
+    JSON.stringify(await docs("Carte_Livre/Zones")) === zones);
+});
+
 titre("5. LES LIEUX D'UNE PARTIE NE SE MONTRENT QU'À ELLE (villages_regionaux.js)");
 // =========================================================================
 await section(async () => {

@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
   <link rel="stylesheet" href="grimoire.css?v=50">
   <link rel="stylesheet" href="grimoire_recit.css?v=37">
-  <link rel="stylesheet" href="grimoire_carte.css?v=5">
+  <link rel="stylesheet" href="grimoire_carte.css?v=6">
   <link rel="stylesheet" href="grimoire_regions.css?v=19">
   <link rel="stylesheet" href="loupe_cartes.css?v=10">
   <link rel="stylesheet" href="grimoire_fiches.css?v=24">
@@ -42,7 +42,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&family=Homemade+Apple&family=Indie+Flower&family=Kalam:wght@400;700&family=Satisfy&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="discussion_privee.css?v=9">
   <link rel="stylesheet" href="grimoire_parametres.css?v=4">
-  <link rel="stylesheet" href="grimoire_techniques.css?v=5">
+  <link rel="stylesheet" href="grimoire_techniques.css?v=6">
   <link rel="stylesheet" href="vocal.css?v=11">
   <link rel="stylesheet" href="son_postit.css?v=8">
   <link rel="stylesheet" href="menu_livre.css?v=3">
@@ -1514,12 +1514,6 @@
       <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #5c3a21; margin-bottom: 10px; padding-bottom: 10px;">
         <h2 style="margin: 0; border: none; padding: 0;">Grimoire du Moteur (Effets)</h2>
         <div style="display: flex; gap: 10px;">
-          <!-- 🔻 NOUVEAU BOUTON D'EXPORT 🔻 -->
-          <button class="btn-parametres" style="background-color: #9333ea; border-color: #7e22ce;" onclick="jouerSonClic(); window.exporterEffetsBDD()">Exporter BDD (Copier)</button>
-          <!-- PROVISOIRE : recopier les textes des règles changées dans le grimoire -->
-          <button id="btn-maj-grimoire" class="btn-parametres" style="background-color: #b45309; border-color: #92400e;" onclick="jouerSonClic(); window.mettreAJourGrimoireRegles()">🔄 Mettre à jour les règles</button>
-
-          
           <button class="btn-parametres" onclick="jouerSonClic(); window.fermerGestionEffets()">Retour</button>
         </div>
       </div>
@@ -2188,7 +2182,7 @@
   });
 </script>
 <script src="style_gravure.js?v=1"></script>
-<script src="trace_combat.js?v=453"></script>
+<script src="trace_combat.js?v=454"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2264,7 +2258,7 @@
 <script type="module" src="rencontres_recit.js?v=1"></script>
 <script type="module" src="ia_master.js?v=67"></script>
 <script type="module" src="illustrations_recit.js?v=21"></script>
-<script type="module" src="app.js?v=211"></script>
+<script type="module" src="app.js?v=212"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=7"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
@@ -2272,7 +2266,7 @@
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
 <script type="module" src="vocal.js?v=9"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
-<script type="module" src="grimoire_carte.js?v=9"></script>
+<script type="module" src="grimoire_carte.js?v=10"></script>
 <script src="grimoire_regions.js?v=25"></script>
 <script src="loupe_cartes.js?v=14"></script>
 <script type="module" src="grimoire_fiches.js?v=37"></script>
@@ -2365,7 +2359,7 @@
 <script src="zones_procedurales.js?v=7"></script>
 <script type="module" src="studio_animation.js?v=14"></script>
 <!-- (v541) Le Grimoire des techniques : Paramètres et Forge -->
-<script type="module" src="grimoire_techniques.js?v=6"></script>
+<script type="module" src="grimoire_techniques.js?v=7"></script>
 <!-- L'illustration des compétences (prompt IA + image IA, en file) -->
 <script type="module" src="illustration_competence.js?v=11"></script>
 <!-- Le plateau porte désormais son ?v= comme les autres : sans lui, un iPad

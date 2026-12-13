@@ -5303,10 +5303,7 @@ window.chargerCacheEffetsBDD = async function() {
 // =========================================================================
 //  PROVISOIRE : METTRE LE GRIMOIRE (Combat_Effets) À JOUR DES RÈGLES
 // =========================================================================
-//  Le jeu n'écrit jamais seul dans le grimoire. Ce bouton, dans l'écran du
-//  Grimoire du moteur, propose au MJ d'y recopier les textes des règles
-//  changées (et d'y ajouter le Saignement) ; rien ne part sans sa
-//  confirmation, et seuls les champs listés sont touchés (merge).
+//  Migration historique conservée hors de l’écran des effets.
 window.MAJ_GRIMOIRE_REGLES = [
     { id: "EFF_MOTS_DE_POUVOIRS", champs: {
         Nom: "Distorsion mentale",
@@ -5360,43 +5357,6 @@ window.mettreAJourGrimoireRegles = async function() {
     alert(`Grimoire mis à jour : ${ok}/${ecritures.length} effet(s).`);
     if (typeof window.chargerTableauEffets === "function") await window.chargerTableauEffets();
     return ok;
-};
-
-window.exporterEffetsBDD = async function() {
-    const btn = document.querySelector("#etape-gestion-effets button[onclick*='exporterEffetsBDD']");
-    if (!btn) return;
-    const originalText = btn.innerText;
-    btn.innerText = "⏳ Copie en cours...";
-
-    try {
-        const q = query(collection(db, "Combat_Effets"));
-        const snap = await getDocs(q);
-        
-        let exportData = [];
-        snap.forEach(docSnap => {
-            exportData.push({ id: docSnap.id, ...docSnap.data() });
-        });
-        
-        // Transforme le JSON en texte lisible et formaté
-        const dataStr = JSON.stringify(exportData, null, 2);
-        
-        // Copie magique dans le presse-papier
-        await navigator.clipboard.writeText(dataStr);
-        
-        btn.innerText = "✔️ Copié !";
-        btn.style.backgroundColor = "#1b6e3a";
-        alert("Les effets ont été copiés dans votre presse-papier ! Vous pouvez faire Ctrl+V / Coller pour les envoyer à l'IA.");
-        
-        setTimeout(() => {
-            btn.innerText = originalText;
-            btn.style.backgroundColor = "#9333ea";
-        }, 3000);
-
-    } catch (e) {
-        console.error("Erreur d'export :", e);
-        btn.innerText = "❌ Échec";
-        alert("Impossible de copier dans le presse-papier. Assurez-vous que le navigateur autorise l'accès au presse-papier.");
-    }
 };
 
 // =========================================================================
@@ -6091,6 +6051,7 @@ window.actualiserDevMode = function() {
     if (typeof window.actualiserLectureAutoDev === "function") window.actualiserLectureAutoDev();
     // Le bouton rouge des régions de la carte, en bas à droite (regions_carte.js).
     if (typeof window.actualiserRegionsDev === "function") window.actualiserRegionsDev();
+    window.GRIMOIRE_CARTE?.dessiner();
 
     if (isDev) { console.log("🛠️ Mode Développeur : ACTIVÉ"); } 
     else { console.log("🛠️ Mode Développeur : DÉSACTIVÉ"); }

@@ -35,6 +35,7 @@
 //  avec le choix de la région de la boîte. La boîte borne la région : le point
 //  rouge du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
+import { creerNomsCarte } from "./noms_carte.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -57,11 +58,13 @@ const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return
 const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* poste sans stockage */ } };
 const estDev = () => lire("ivalis_DEV_MODE") === "on";
 const visiblesCoche = () => lire(CLE_VISIBLES) === "on";
-const modeEdition = () => estDev() && visiblesCoche();
+const modeEdition = () => estDev() && visiblesCoche() && !nomsCarte.actif();
 window.modeEditionZonesLivre = modeEdition;
 const borner = (v, max) => Math.max(0, Math.min(max, Math.round(v)));
 const copie = (pts) => pts.map(p => ({ x: p.x, y: p.y }));
 const el = (nom, attrs) => { const e = document.createElementNS(SVG_NS, nom); Object.entries(attrs || {}).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+
+const nomsCarte = creerNomsCarte({ largeur: LARGEUR, hauteur: HAUTEUR, el, estDev, pointDepuisEcran, dessiner, versLaCarte });
 
 // La double page de la carte est-elle ouverte, posée ?
 function surLaCarte() {
@@ -245,6 +248,7 @@ function dessiner() {
         }
         svg.appendChild(g);
     });
+    nomsCarte.afficher(svg, vue);
     majPopup();
 }
 
@@ -351,7 +355,13 @@ function poserOnglets() {
         <button type="button" id="btn-passer-combat-rp" class="popup-regions-bouton">Passer le combat (compté gagné)</button>
         <p class="popup-regions-aide">(v307) Un combat lancé se termine aussitôt, comme une victoire : le Narrateur reprend le récit.</p>`;
     tete.after(onglets);
-    onglets.after(ancien);
+    const noms = document.createElement("button");
+    noms.type = "button";
+    noms.id = "btn-noms-carte";
+    noms.className = "popup-regions-bouton";
+    noms.textContent = "Éditer les noms de la carte";
+    nomsCarte.installer(noms);
+    onglets.after(noms, ancien);
     ancien.after(nouveau);
     onglets.addEventListener("click", (e) => {
         const b = e.target.closest("[data-onglet]");
@@ -379,6 +389,7 @@ function choisirOnglet(nom) {
     majPopup();
 }
 function afficher(oui) {
+    if (oui && nomsCarte.actif()) nomsCarte.fermer();
     ecrire(CLE_VISIBLES, oui ? "on" : "off");
     if (!oui) selection = null;
     if (oui) versLaCarte();
@@ -388,13 +399,18 @@ function majPopup() {
     const info = document.getElementById("zones-livre-selection");
     const suppr = document.getElementById("btn-zones-livre-supprimer");
     const total = document.getElementById("zones-livre-total");
+    const noms = document.getElementById("btn-noms-carte");
+    if (noms) {
+        noms.disabled = !G()?.enPartie();
+        noms.textContent = nomsCarte.actif() ? "Terminer l’édition des noms" : "Éditer les noms de la carte";
+    }
     const caseV = document.getElementById("case-zones-livre-visibles");
     const z = selection && window.ZONES_LIVRE[selection];
     const r = z && regionDe(z.numero), carte = r && (window.CARTES_REGIONALES || {})[r];
     if (info) info.textContent = z ? `Boîte n° ${z.numero} · ${carte ? carte.nom : (r ? "Région " + r : "sans région")} · ${z.points.length} points` : "Aucune boîte sélectionnée";
     if (suppr) suppr.disabled = !z;
     if (total) { const n = Object.keys(window.ZONES_LIVRE).length; total.textContent = n === 0 ? "Aucune boîte pour l'instant" : `${n} boîte${n > 1 ? "s" : ""} sur la carte du monde`; }
-    if (caseV) caseV.checked = visiblesCoche();
+    if (caseV) caseV.checked = visiblesCoche() && !nomsCarte.actif();
 }
 
 // --- AU CHARGEMENT, ET EN PARTIE ---------------------------------------------
@@ -416,6 +432,7 @@ function entrer() {
     const lancer = () => {
         poserOnglets();
         const ecouter = () => {
+            nomsCarte.ecouter();
             try { onSnapshot(ref(), (snap) => appliquer(snap && snap.exists() ? snap.data() : {}), (e) => console.error("Zones de la carte du livre :", e)); }
             catch (e) { console.error("Zones de la carte du livre :", e); }
         };

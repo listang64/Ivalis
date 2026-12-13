@@ -77,9 +77,28 @@ function effetsDe(t) {
     if (!noms.size) (t.Effets_Compiles || []).forEach(e => { if (e && e.nom) noms.add(String(e.nom).trim()); });
     return [...noms];
 }
-// Les étiquettes que les filtres comparent : « arme:… », « element:… », « effet:… ».
+// Seul un nombre romain entier, isolé à la fin du nom, indique un niveau.
+// NFKC accepte aussi les chiffres typographiques (Ⅳ, Ⅷ…) et les espaces insécables.
+const NIVEAUX = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "XIX"];
+function niveauDe(nom) {
+    const suffixe = String(nom || "").normalize("NFKC").trim().match(/(?:^|[\s(\[–—-])([IVXLCDM]+)[)\]]?$/i);
+    const n = suffixe?.[1].toUpperCase();
+    return n && /^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(n) ? n : "sans";
+}
+const MAGIES = [
+    ["arme:Magie", "Tous"], ["element:Feu", "Feu"], ["element:Glace", "Glace"],
+    ["element:Foudre", "Électrique"], ["element:Arcane", "Arcane"],
+    ["magie:distorsion", "Distorsion mentale"], ["magie:soin", "Soin"]
+];
 function etiquettesDe(t) {
-    return new Set([`arme:${t.Arme || ""}`, ...elementsDe(t).map(e => `element:${e.id}`), ...effetsDe(t).map(n => `effet:${n}`)]);
+    const tags = new Set([`arme:${t.Arme || ""}`, `niveau:${niveauDe(t.Nom)}`]);
+    for (const e of elementsDe(t)) tags.add(`element:${e.id}`);
+    for (const n of effetsDe(t)) {
+        if (window.estDistorsionMentale?.(n)) tags.add("magie:distorsion");
+        else if (window.outilsForge?.estUnSoinDeBase(n)) tags.add("magie:soin");
+        else if (!/^attaque(?:\s|$)/i.test(n) && !window.outilsForge?.estUneAttaqueDeBase(n)) tags.add(`effet:${n}`);
+    }
+    return tags;
 }
 // Le type de magie d'un sort : son élément, sinon sa première action (Soin, Distorsion mentale…).
 function typeDeMagie(t) {
@@ -159,14 +178,19 @@ function htmlFiltres(liste) {
     liste.forEach(({ etiquettes }) => etiquettes.forEach(e => presentes.add(e)));
     // Un filtre coché reste visible, même s'il ne correspond plus à rien.
     etat.filtres.forEach(f => presentes.add(f));
-    const puce = (cle, texte) => `<button type="button" class="gt-filtre${etat.filtres.has(cle) ? " actif" : ""}" data-gt="filtre" data-cle="${echapper(cle)}" aria-pressed="${etat.filtres.has(cle)}">${echapper(texte)}</button>`;
+    const puce = (cle, texte) => `<button type="button" class="gt-filtre${etat.filtres.has(cle) ? " actif" : ""}" data-gt="filtre"${cle === "niveau:sans" ? ' aria-label="Sans niveau" title="Sans niveau"' : ""} data-cle="${echapper(cle)}" aria-pressed="${etat.filtres.has(cle)}">${echapper(texte)}</button>`;
     const groupe = (titre, puces) => puces.length ? `<div class="gt-filtres-groupe"><span class="gt-filtres-titre">${titre}</span>${puces.join("")}</div>` : "";
-    const armes = ARMES.filter(([v]) => presentes.has(`arme:${v}`)).map(([v, t]) => puce(`arme:${v}`, t));
-    const elements = elementsMagiques().filter(e => presentes.has(`element:${e.id}`)).map(e => puce(`element:${e.id}`, `${e.icone} ${e.nom}`));
-    const effets = [...presentes].filter(c => c.startsWith("effet:")).map(c => c.slice(6)).sort((a, b) => a.localeCompare(b, "fr"))
-        .map(n => puce(`effet:${n}`, n));
-    const tout = groupe("Armes", armes) + groupe("Éléments", elements) + groupe("Effets", effets);
-    return `<div class="gt-filtres"><div class="gt-plages">${htmlPlages()}</div>${tout}
+    const armes = ARMES.filter(([v]) => !ARMES_TOUJOURS.includes(v)).map(([v, t]) => puce(`arme:${v}`, t));
+    const magies = MAGIES.map(([cle, titre]) => puce(cle, titre));
+    const effets = [...presentes].filter(c => c.startsWith("effet:")).sort((a, b) => a.localeCompare(b, "fr"))
+        .map(c => puce(c, c.slice(6)));
+    const niveaux = NIVEAUX.map(n => puce("niveau:" + n, n)).join("");
+    const sans = puce("niveau:sans", "⊘");
+    const tout = groupe("Arme", armes) + groupe("Magie", magies) + groupe("Effet", effets);
+    return `<div class="gt-filtres"><div class="gt-plages">${htmlPlages()}
+        <div class="gt-niveaux" role="group" aria-label="Niveau de compétence">
+            <span class="gt-filtres-titre">Niveau de compétence :</span>${niveaux}${sans}
+        </div></div>${tout}
         <button type="button" class="gt-lien" data-gt="effacer-filtres" hidden>Effacer les filtres</button></div>`;
 }
 
@@ -406,7 +430,23 @@ async function agir(c) {
     const tech = id ? (etat.techniques || []).find(t => t.id === id) : null;
     if (a === "fermer") { son(); fermer(); return; }
     if (a === "onglet") { son(); etat.onglet = c.dataset.onglet === "creatures" ? "creatures" : "joueurs"; effacerFiltres(); etat.confirmer = null; dessiner(); return; }
-    if (a === "filtre") { son(); const k = c.dataset.cle; if (etat.filtres.has(k)) etat.filtres.delete(k); else etat.filtres.add(k); dessiner(); return; }
+    if (a === "filtre") {
+        son();
+        const k = c.dataset.cle;
+        // Un niveau et une famille (arme ou magie) à la fois. Les effets se cumulent.
+        if (!etat.filtres.delete(k)) {
+            if (!k.startsWith("effet:")) {
+                for (const cle of etat.filtres) {
+                    if (cle.startsWith("effet:")) continue;
+                    if (cle.startsWith("niveau:") === k.startsWith("niveau:")) etat.filtres.delete(cle);
+                }
+            }
+            etat.filtres.add(k);
+        }
+        etat.confirmer = null;
+        dessiner();
+        return;
+    }
     if (a === "effacer-filtres") { son(); effacerFiltres(); dessiner(); return; }
     if (a === "annuler") { son(); etat.confirmer = null; dessiner(); return; }
     if (a === "nouvelle") { son(); if (typeof window.ouvrirForgeGrimoire === "function") window.ouvrirForgeGrimoire({ onglet: etat.onglet }); return; }
