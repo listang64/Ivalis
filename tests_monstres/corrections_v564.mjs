@@ -42,7 +42,7 @@ await section(async () => {
 // =========================================================================
 //  LE NAVIGATEUR
 // =========================================================================
-const TYPES = { '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg' };
+const TYPES = { '.png': 'image/png', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg' };
 const serveur = http.createServer((req, res) => {
   const chemin = path.join(RACINE, decodeURIComponent(req.url.split('?')[0]));
   if (!chemin.startsWith(RACINE) || !fs.existsSync(chemin) || fs.statSync(chemin).isDirectory()) { res.writeHead(404); res.end('non trouvé'); return; }
@@ -480,51 +480,38 @@ await section(async () => {
     JSON.stringify(await docs("Carte_Livre/Zones")) === zones);
 });
 
-titre("v594. LE PINCEAU DE LA CARTE");
+titre("v595. LES BORDS ESTOMPÉS DE LA CARTE");
 await section(async () => {
-  const zones = JSON.stringify(await docs("Carte_Livre/Zones"));
-  const masque = () => p.evaluate(() => Array.from(document.querySelectorAll(".page-carte .image-carte"),
-    i => i.style.getPropertyValue("--masque-carte")));
-  await p.evaluate(() => { window.basculerDevMode(true); window.basculerPopupRegions(true); });
-  await cliquer("#btn-pinceau-carte");
-  await cliquer('#pinceau-carte [data-mode="effacer"]');
-  await p.locator("#pinceau-carte input").evaluate(i => { i.value = "104"; i.dispatchEvent(new Event("input")); });
-  const r = await p.locator(".surface-pinceau").boundingBox({ timeout: 2000 });
-  await p.mouse.move(r.x + 0.42 * r.width, r.y + 0.55 * r.height);
-  await p.mouse.down();
-  await p.mouse.move(r.x + 0.58 * r.width, r.y + 0.55 * r.height, { steps: 8 });
-  await p.mouse.up();
-  verifier("un seul masque traverse la reliure et révèle le parchemin", await attendreQue(() => p.evaluate(async () => {
-    const images = Array.from(document.querySelectorAll(".page-carte .image-carte"));
-    const url = images[0]?.style.getPropertyValue("--masque-carte");
-    if (!url || images.length < 2 || !images.every(i => getComputedStyle(i).maskImage === url)) return false;
-    const photo = new Image();
-    photo.src = url.match(/blob:[^")]+/)[0];
-    try { await photo.decode(); } catch { return false; }
+  const etat = await p.evaluate(async () => {
+    const masques = () => window.GRIMOIRE.pagesCarte().map(page =>
+      getComputedStyle(page.querySelector(".image-carte")).maskImage);
+    const [gauche, droite] = masques();
+    const image = new Image();
+    image.src = "images/grimoire/masque-monde-595.png";
+    await image.decode();
     const toile = document.createElement("canvas");
-    toile.width = 1514; toile.height = 984;
+    toile.width = image.naturalWidth;
+    toile.height = image.naturalHeight;
     const ctx = toile.getContext("2d");
-    ctx.drawImage(photo, 0, 0);
-    const alpha = x => ctx.getImageData(x, 541, 1, 1).data[3];
-    return alpha(100) === 255 && [640, 757, 870].every(x => alpha(x) === 0);
-  })));
-  await cliquer(".pinceau-annuler");
-  verifier("annuler restaure la carte", (await masque()).every(m => !m) && await p.isDisabled(".pinceau-exporter"));
-  await cliquer(".pinceau-refaire");
-  await cliquer(".pinceau-exporter");
-  const code = await p.inputValue(".export-noms-carte textarea");
-  const { largeur, hauteur, traits } = JSON.parse(code);
-  verifier("le code du brouillon local conserve le mode, la taille et la trajectoire dans le repère du livre",
-    largeur === 1514 && hauteur === 984 && traits.length === 1 && traits[0].mode === "effacer" &&
-    traits[0].taille === 104 && traits[0].points[0] < 650 && traits[0].points.at(-2) > 855 &&
-    code === await p.evaluate(() => localStorage.getItem("ivalis_pinceau_monde_587_v1")));
-  await cliquer(".nom-fermer");
-  await cliquer(".pinceau-fin");
-  verifier("le brouillon reste visible dans DEV sans l’outil",
-    !await p.isVisible("#pinceau-carte") && await attendreQue(async () => (await masque()).some(Boolean)));
-  await p.evaluate(() => window.basculerDevMode(false));
-  verifier("aucun masque hors DEV et aucune modification des zones",
-    (await masque()).every(m => !m) && JSON.stringify(await docs("Carte_Livre/Zones")) === zones);
+    ctx.drawImage(image, 0, 0);
+    const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
+    window.basculerDevMode(true);
+    window.basculerPopupRegions(true);
+    const stable = masques().every(m => m === gauche);
+    const menu = !!document.querySelector("#btn-noms-carte") &&
+      !document.querySelector("#btn-pinceau-carte, #pinceau-carte, .surface-pinceau");
+    window.basculerPopupRegions(false);
+    window.basculerDevMode(false);
+    return {
+      partage: gauche === droite && gauche.includes(image.src) && stable && masques().every(m => m === gauche),
+      taille: toile.width === 1514 && toile.height === 984,
+      estompe: [alpha(10, 500), alpha(1500, 100), alpha(752, 8), alpha(900, 975)].every(a => a < 20),
+      centre: alpha(757, 492) === 255, menu
+    };
+  });
+  verifier("même masque sur les deux pages avec et sans DEV", etat.partage);
+  verifier("les quatre bords sont estompés et le centre est intact", etat.taille && etat.estompe && etat.centre);
+  verifier("l’éditeur des noms reste disponible sans le pinceau", etat.menu);
 });
 
 titre("5. LES LIEUX D'UNE PARTIE NE SE MONTRENT QU'À ELLE (villages_regionaux.js)");

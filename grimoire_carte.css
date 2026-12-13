@@ -57,10 +57,10 @@
 .edition-noms .nom-point { fill: #ffe4a0; stroke: #52270e; stroke-width: 3.5; }
 .edition-noms [data-poignee="1"] .nom-point { fill: #fffaf0; }
 #calque-zones-livre.edition-noms { touch-action: none; }
-/* Les notifications de lieu laissent passer les gestes des deux éditeurs. */
-body:has(#calque-zones-livre.visible:is(.edition-noms,.edition-pinceau)) .note-lieu { pointer-events: none; }
-:is(#editeur-noms-carte, #pinceau-carte)[hidden] { display: none; }
-:is(#editeur-noms-carte, #pinceau-carte) {
+/* Une notification de lieu en bas du livre ne doit pas intercepter une poignée. */
+body:has(#calque-zones-livre.visible.edition-noms) .note-lieu { pointer-events: none; }
+#editeur-noms-carte[hidden] { display: none; }
+#editeur-noms-carte {
   position: absolute; z-index: 74; top: calc(var(--bas-menu-livre) + 4px); left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
   width: max-content; max-width: calc(100% - 14px); margin: 0; padding: 5px 9px; box-sizing: border-box;
@@ -68,19 +68,19 @@ body:has(#calque-zones-livre.visible:is(.edition-noms,.edition-pinceau)) .note-l
   box-shadow: inset 0 0 0 2px #160e09, 0 3px 12px #0009; border-radius: 6px;
 }
 #editeur-noms-carte .nom-titre { font: bold 13px 'Cinzel', serif; padding: 0 8px; }
-:is(#editeur-noms-carte, #pinceau-carte) :is(input:not([type="range"]), button) {
+#editeur-noms-carte :is(input, button) {
   height: 34px; padding: 0 11px; margin: 0; border-radius: 4px; box-sizing: border-box;
   font: bold 16px 'Almendra', Georgia, serif; border: 1px solid #96723f; line-height: 1;
 }
 #editeur-noms-carte input { width: clamp(165px, 18vw, 280px); background: #fff3d8; color: #391907; user-select: text; }
-:is(#editeur-noms-carte, #pinceau-carte) button { background: #352319; color: #fff0cc; cursor: pointer; }
+#editeur-noms-carte button { background: #352319; color: #fff0cc; cursor: pointer; }
 #editeur-noms-carte .nom-supprimer { color: #ffc2a3; }
-#editeur-noms-carte .nom-fin, #pinceau-carte :is(.pinceau-fin, [aria-pressed="true"]) { background: linear-gradient(#ffe1a0, #c49651); color: #301709; }
-:is(#editeur-noms-carte, #pinceau-carte) button:hover:enabled { border-color: #ffe5a6; box-shadow: inset 0 0 7px #f4cb7844; }
-:is(#editeur-noms-carte, #pinceau-carte) button:disabled { opacity: .48; cursor: default; }
+#editeur-noms-carte .nom-fin { background: linear-gradient(#ffe1a0, #c49651); color: #301709; }
+#editeur-noms-carte button:hover:enabled { border-color: #ffe5a6; box-shadow: inset 0 0 7px #f4cb7844; }
+#editeur-noms-carte button:disabled { opacity: .48; cursor: default; }
 @media (max-width: 860px) {
   #editeur-noms-carte .nom-titre { display: none; }
-  :is(#editeur-noms-carte, #pinceau-carte) button { padding: 0 7px; }
+  #editeur-noms-carte button { padding: 0 7px; }
 }
 
 .export-noms-carte {
@@ -105,26 +105,8 @@ body:has(#calque-zones-livre.visible:is(.edition-noms,.edition-pinceau)) .note-l
 .export-noms-carte .nom-copier { color: #271709; background: linear-gradient(#ffe1a0, #c49651); }
 .export-noms-carte :is(a, button):hover { border-color: #ffe5a6; }
 
-/* Un seul masque pour la double page, y compris au niveau de la reliure. */
+/* Le même tracé sur la planche entière, sous les noms et le pli du livre. */
 .page-carte .image-carte, .loupe-moitie .image-carte {
   -webkit-mask: var(--masque-carte, none) center / 100% 100% no-repeat;
   mask: var(--masque-carte, none) center / 100% 100% no-repeat;
-}
-#calque-zones-livre.edition-pinceau { touch-action: none; }
-.surface-pinceau { pointer-events: all; cursor: crosshair; touch-action: none; }
-.curseur-pinceau {
-  fill: #f7e2aa21; stroke: #fff3cd; stroke-width: 1.5; pointer-events: none;
-  filter: drop-shadow(0 0 1.5px #210e01) drop-shadow(0 0 1px #311b0d);
-}
-#pinceau-carte :is(div, label) { display: flex; gap: 4px; align-items: center; }
-#pinceau-carte small { font: italic 15px 'Almendra', Georgia, serif; padding: 0 6px; }
-#pinceau-carte label { font: bold 16px 'Almendra', Georgia, serif; margin: 0 6px; gap: 8px; }
-#pinceau-carte output { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
-#pinceau-carte input { width: clamp(95px, 11vw, 175px); margin: 0; cursor: pointer; accent-color: #dfb475; }
-#pinceau-carte :is(.pinceau-annuler, .pinceau-refaire) { font: 22px Georgia, serif; }
-#pinceau-carte .pinceau-reset { color: #ffcab0; }
-#pinceau-carte .pinceau-exporter { color: #ffe2a0; border-color: #d3a758; }
-@media (max-width: 1100px) {
-  #pinceau-carte small { flex-basis: 100%; text-align: center; }
-  #pinceau-carte button { padding: 0 7px; }
 }
