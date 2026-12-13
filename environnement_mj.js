@@ -29,13 +29,13 @@
 //    · dans un lieu connu : la région et le lieu (sa fiche est déjà jointe) ;
 //    · dans les deux cas : le descriptif RP de la région et son lore.
 // =========================================================================
+import { distanceRegion, DISTANCE_JOUR } from "./distances_carte.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 const COTE_DECOUPE = 0.25;           // le carré, en part de la hauteur de la carte
 const COTE_ENVOI_MAX = 768;          // pixels envoyés à l'IA (au plus)
-// Les lieux connus plus loin ne sont pas cités. v281 : la journée passe de 30 %
-// à 20 % de la carte ; 3 jours gardent le même rayon (60 % de sa hauteur).
+// Les lieux connus à plus de trois jours de marche ne sont pas cités.
 const PROXIMITE_JOURS = 3;
 const SITUATION_NATURE = "Dans la nature";
 const DIRECTIONS = ["à l'est", "au sud-est", "au sud", "au sud-ouest", "à l'ouest", "au nord-ouest", "au nord", "au nord-est"];
@@ -43,7 +43,6 @@ const DIRECTIONS = ["à l'est", "au sud-est", "au sud", "au sud-ouest", "à l'ou
 const borne = (v, min, max) => Math.max(min, Math.min(max, v));
 const arrondi = (v) => Math.round(v * 1000) / 1000;
 const refPartie = () => doc(db, "Systeme_Parties", window.ID_PARTIE_COURANTE);
-const distanceJour = () => Number(window.DISTANCE_JOUR_VOYAGE) || 0.3;
 const aspect = (n) => (typeof window.aspectCarteRegionale === "function" ? window.aspectCarteRegionale(n) : 1.6);
 const carte = (n) => (window.CARTES_REGIONALES || {})[n] || null;
 
@@ -96,9 +95,10 @@ function lieuxProches(pos) {
         .filter(v => v.numero === pos.Region && Number.isFinite(v.x) && Number.isFinite(v.y))
         .map(v => {
             const dx = (v.x - pos.x) * asp, dy = v.y - pos.y;
-            return { v, jours: Math.hypot(dx, dy) / distanceJour(), dx, dy };
+            const distance = distanceRegion(pos.Region, pos, v) ?? Math.hypot(dx, dy);
+            return { v, jours: distance / DISTANCE_JOUR, dx, dy };
         })
-        .filter(o => o.jours <= PROXIMITE_JOURS)
+        .filter(o => o.jours <= PROXIMITE_JOURS + 1e-9)
         .sort((a, b) => a.jours - b.jours)
         .map(o => ({ id: o.v.id, nom: o.v.nom, type: o.v.type || "Village", jours: o.jours,
                      texte: `${o.v.nom} (${(o.v.type || "village").toLowerCase()}), ${tempsDeMarche(o.jours)} ${direction(o.dx, o.dy)}` }));
@@ -157,7 +157,9 @@ window.decouperTerrainGroupe = async (partie) => { const pos = positionDe(partie
 // --- MIA_TERRAIN -----------------------------------------------------------
 function promptTerrain(pos, lieux) {
     const nom = (carte(pos.Region) || {}).nom || `Région ${pos.Region}`;
-    const largeurJour = COTE_DECOUPE / distanceJour();
+    const largeur = COTE_DECOUPE / aspect(pos.Region);
+    const x = borne(pos.x - largeur / 2, 0, 1 - largeur);
+    const largeurJour = (distanceRegion(pos.Region, { x, y: pos.y }, { x: x + largeur, y: pos.y }) ?? COTE_DECOUPE) / DISTANCE_JOUR;
     return `Tu es MIA_TERRAIN, l'éclaireur d'Ivalis (un monde d'Antique Fantastique : mythologie, Antiquité magique).
 Voici un extrait de la carte dessinée de la région « ${nom} ». Le nord est en HAUT de l'image.
 Le POINT ROUGE cerclé de blanc marque l'endroit EXACT où se tient le groupe des héros.

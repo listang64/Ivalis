@@ -35,7 +35,8 @@
 //  avec le choix de la région de la boîte. La boîte borne la région : le point
 //  rouge du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
-import { creerNomsCarte } from "./noms_carte.js?v=2";
+import { PAS_JOUR } from "./distances_carte.js?v=1";
+import { creerNomsCarte } from "./noms_carte.js?v=3";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -217,6 +218,24 @@ function leCalque() {
     Object.assign(calque.style, { left: livre.style.left, top: livre.style.top, width: livre.style.width, height: livre.style.height });
     return calque;
 }
+// Repère gravé au bas de la mer, dans le même SVG que les zones et les noms.
+function echelleMarche() {
+    const largeur = 3 * PAS_JOUR;
+    const g = el("g", { class: "echelle-marche", transform: "translate(146 929)", "pointer-events": "none" });
+    const legende = el("text", { "text-anchor": "middle", y: -16 });
+    legende.textContent = "3 jours de marche";
+    g.appendChild(legende);
+    for (let i = 0; i < 3; i++) {
+        g.appendChild(el("rect", { x: i * PAS_JOUR - largeur / 2, y: -4, width: PAS_JOUR, height: 8,
+            fill: i === 1 ? "#422612" : "#f8dfa3", stroke: "#341d0c", "stroke-width": 2 }));
+    }
+    for (const x of [-largeur / 2, largeur / 2]) {
+        g.appendChild(el("path", { transform: `translate(${x} 0)`, d: "M0 -10 L5 0 0 10 -5 0Z",
+            fill: "#f8dfa3", stroke: "#341d0c", "stroke-width": 2 }));
+    }
+    return g;
+}
+
 function dessiner() {
     const svg = leCalque();
     if (!svg) { majPopup(); return; }
@@ -248,6 +267,7 @@ function dessiner() {
         }
         svg.appendChild(g);
     });
+    if (vue) svg.appendChild(echelleMarche());
     nomsCarte.afficher(svg, vue);
     majPopup();
 }

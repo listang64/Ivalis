@@ -46,6 +46,7 @@
 //  Taille_Monde (en pixels de la carte du monde), Taille_Region (en part de
 //  la hauteur de la carte régionale).
 // =========================================================================
+import { DISTANCE_JOUR, distanceRegion, positionLivre } from "./distances_carte.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import {
     doc, collection, onSnapshot, setDoc, updateDoc, addDoc, deleteField, runTransaction, getDoc
@@ -59,11 +60,6 @@ const LARGEUR_MONDE = 3840, HAUTEUR_MONDE = 2160;
 const TAILLE_MONDE_DEFAUT = 150;       // pixels de la carte du monde
 const TAILLE_REGION_DEFAUT = 0.07;     // part de la hauteur de la carte régionale
 const BORNES_MONDE = [40, 600], BORNES_REGION = [0.02, 0.25];
-// Une journée de marche : 20 % de la hauteur d'une carte régionale (Nico,
-// v276 : « de 45 % mets plutôt 30 % » ; v281 : « pour le temps de marche
-// avant la nuit, passe à 20 % »). (v475) Nico : « on double le temps en jours de
-// marche » : 10 % par jour, deux fois plus de jours pour la même route.
-const DISTANCE_JOUR = 0.10;
 window.DISTANCE_JOUR_VOYAGE = DISTANCE_JOUR;
 const TOLERANCE_JOUR = 0.1;            // un trajet de 1,05 jour se fait en un jour
 // (v475) Deux fois plus de jours pour la même route : une journée deux fois plus
@@ -231,7 +227,7 @@ function genererChemin(n, A, B) {
         if (dehors === 0) break;
     }
     const cumul = longueurs(meilleur.pts, asp);
-    return { trace: meilleur.pts, longueur: cumul[cumul.length - 1], aspect: asp, horsTerrain: meilleur.dehors };
+    return { trace: meilleur.pts, longueur: distanceRegion(n, A, B) ?? cumul[cumul.length - 1], aspect: asp, horsTerrain: meilleur.dehors };
 }
 window.genererCheminVoyage = genererChemin;
 function joursDeMarche(longueur) {
@@ -431,7 +427,7 @@ function cheminDetour(v, poi) {
     pts[0] = { x: arrondi(A.x), y: arrondi(A.y) };
     pts[N] = { x: arrondi(B.x), y: arrondi(B.y) };
     const cumul = longueurs(pts, asp);
-    return { trace: pts, longueur: arrondi(cumul[cumul.length - 1]) };
+    return { trace: pts, longueur: arrondi(distanceRegion(n, A, B) ?? cumul[cumul.length - 1]) };
 }
 function dureeDetour(poi) {
     return Math.round(borne(DUREE_DETOUR_MS[0] + (Number(poi.Longueur) || 0) / DISTANCE_JOUR * MARCHE_JOUR_MS, DUREE_DETOUR_MS[0], DUREE_DETOUR_MS[1]));
@@ -1795,8 +1791,8 @@ function surChangementChoix() {
 // LES RÉGIONS VOISINES (v313). Nico : « pour les déplacements inter-régions, on
 // ne peut pas aller dans une région qui n'est pas limitrophe : seulement sur une
 // région ou une île adjacente ». Deux régions sont voisines quand leurs contours
-// (la carte du monde, regions_carte.js ; à défaut les boîtes de la carte du
-// livre) se touchent ou presque — 3 % de la largeur de la carte : une île posée
+// (les boîtes liées du livre, à défaut les anciennes régions du monde)
+// se touchent ou presque — 3 % de la largeur de la carte : une île posée
 // près de la côte compte. Le DEV corrige à la main (Carte_Monde/Regions,
 // champ Voisins : { "3": { "7": true|false } }), dans les deux sens.
 const SEUIL_VOISINES = 0.03;
@@ -1823,13 +1819,16 @@ function distancePolygones(A, B) {
 // Les contours de chaque région, en fraction de la largeur de leur carte.
 function contoursRegions() {
     const res = {};
-    Object.values(window.REGIONS_CARTE || {}).forEach(r => { if (r && r.points && r.points.length >= 3) res[r.numero] = r.points.map(p => ({ x: p.x / 3840, y: p.y / 3840 })); });
-    if (Object.keys(res).length >= 2) return res;
-    const vers = window.ZONE_VERS_REGION || {};
-    Object.values(window.ZONES_LIVRE || {}).forEach(z => {
-        const n = Number(vers[z.numero] || z.numero);
-        if (z && z.points && z.points.length >= 3 && n > 0) res[n] = z.points.map(p => ({ x: p.x / 1514, y: p.y / 1514 }));
-    });
+    for (const z of Object.values(window.ZONES_LIVRE || {})) {
+        if (z?.region > 0 && z.points?.length >= 3)
+            res[z.region] = z.points.map(p => ({ x: p.x / 1514, y: p.y / 1514 }));
+    }
+    // Ne jamais superposer les coordonnées de deux cartes différentes.
+    if (!Object.keys(res).length) {
+        for (const r of Object.values(window.REGIONS_CARTE || {})) {
+            if (r?.points?.length >= 3) res[r.numero] = r.points.map(p => ({ x: p.x / 3840, y: p.y / 3840 }));
+        }
+    }
     return res;
 }
 window.VOISINES_DEV = window.VOISINES_DEV || {};
@@ -1884,6 +1883,16 @@ window.surChoixRegionCarte = function(numero) {
             annoncer(`${nomRegion(n)} n'est pas limitrophe : on ne voyage que vers une région ou une île voisine.`);
             return true;
         }
+    }
+    // Sur la carte du livre, valider le même voyage en deux étapes que depuis
+    // les lieux. L'ancien changement de région gratuit reste réservé à l'ancienne carte.
+    if (positionLivre(pos.Region) && positionLivre(n) && window.VOYAGE_RP) {
+        const trajet = window.VOYAGE_RP.construire({ mode: "aller", region: n, source: "carte" });
+        if (!trajet.prop) { annoncer(trajet.refus); return true; }
+        choix.proposition = { ...trajet.prop, cle: Date.now().toString(36), region: pos.Region };
+        clic();
+        dessinerTout();
+        return true;
     }
     const A = centreMonde(pos.Region), B = centreMonde(n);
     if (!A || !B) return true;
@@ -1989,8 +1998,9 @@ function actualiserBandeau() {
                 <div class="bandeau-voyage-boutons"><button type="button" data-action="annuler" class="secondaire">Annuler</button></div>`;
     } else {
         const p = choix.proposition;
-        const vers = p.type === "monde" ? p.arrivee.Nom : (p.arrivee.Nom || "ce point de la carte");
-        const duree = p.type === "monde" ? "Changement de région" : `≈ ${p.jours} jour${p.jours > 1 ? "s" : ""} de marche`;
+        const vers = p.rp?.Nom || p.arrivee.Nom || "ce point de la carte";
+        const jours = p.jours + (p.suite?.Jours || 0);
+        const duree = p.type === "monde" ? "Changement de région" : `≈ ${jours} jour${jours > 1 ? "s" : ""} de marche`;
         html = `<div class="bandeau-voyage-titre">🧭 Vers <b>${echapper(vers)}</b></div>
                 <div class="bandeau-voyage-aide">${duree} · touchez ailleurs pour changer de destination.</div>
                 <div class="bandeau-voyage-boutons"><button type="button" data-action="valider">Valider le voyage</button>
@@ -2388,7 +2398,7 @@ window.progressionVoyageGroupe = () => (anim ? { f: anim.f, de: anim.de, a: anim
 window.IMAGE_GROUPE_MONDE = IMAGE_GROUPE_MONDE;      // (v312) le pion du groupe, aussi sur la carte du monde du livre
 window.placerPionsVoyage = () => placerPions();       // (v478) le camp a bougé (camp.js)
 window.etatVoyageGroupe = () => ({
-    position: positionEffective(), voyage: voyage ? JSON.parse(JSON.stringify(voyage)) : null,
+    position: positionEffective(), place: placeEnVoyage(voyage), voyage: voyage ? JSON.parse(JSON.stringify(voyage)) : null,
     choix: window.choixVoyageGroupe(), anim: anim ? { cle: anim.cle, f: anim.f, de: anim.de, a: anim.a, duree: anim.duree, delai: anim.delai } : null,
     reglages: { ...reglages }
 });

@@ -440,6 +440,18 @@ await section(async () => {
   await saisir("Deuxième nom");
   verifier("ajouter ne remplace ni le premier nom ni sa courbe", (await noms()).length === 2 &&
     (await noms())[0].texte === "Les Hautes Terres" && (await noms())[0].points[1].y === sommet.y);
+  await cliquer(barre + " .nom-exporter");
+  const code = await p.inputValue(".export-noms-carte textarea");
+  const sortie = JSON.parse(code);
+  verifier("export des deux noms et des trois points exacts dans les unités du livre",
+    sortie.largeur === 1514 && sortie.hauteur === 984 &&
+    JSON.stringify(sortie.noms) === JSON.stringify(await p.evaluate(c => window.__docs[c], chemin)));
+  await p.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true,
+    value: { writeText: async texte => { window.__copieNoms = texte; } } }));
+  await cliquer(".nom-copier");
+  verifier("copie du code complet", await p.evaluate(() => window.__copieNoms) === code);
+  await p.evaluate(() => { delete navigator.clipboard; });
+  await cliquer(".nom-fermer");
   p.once("dialog", d => d.accept());
   await cliquer(barre + " .nom-supprimer");
   await cliquer(barre + " .nom-fin");

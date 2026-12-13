@@ -181,7 +181,7 @@ function maj(force) {
     const s = etat();
     const e = vue.fiche ? s.liste.find(x => x.id === vue.fiche) : null;
     if (vue.fiche && !e) vue.fiche = "";       // (aucune fiche inconnue : un id qui n'est pas au registre ne s'ouvre pas)
-    const signature = JSON.stringify([vue, s.liste, ici(), regionDuGroupe(), voyageEnCours(), estDev(), vue.batiment && batiments[vue.batiment]]);
+    const signature = JSON.stringify([vue, s.liste, ici(), partie().Position_Groupe, voyageEnCours(), estDev(), vue.batiment && batiments[vue.batiment]]);
     if (!force && signature === sig) return;
     sig = signature;
     // Le champ de recherche garde la main pendant qu'on écrit.
@@ -265,6 +265,7 @@ function signaler(oui) {
     if (b) b.classList.toggle("nouveaute", !!oui);
 }
 window.addEventListener("lieu-decouvert", () => signaler(true));
+window.addEventListener("zones-livre-maj", () => maj(true));
 window.addEventListener("decouvertes-maj", () => { try { maj(); } catch (e) {} });
 
 // La veille : en partie, la double page est dans le livre et suit le registre.

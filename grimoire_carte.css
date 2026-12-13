@@ -35,6 +35,11 @@
 
 /* Les noms partagent le repère du livre et de sa loupe. Hors édition, tous les
    gestes traversent l'encre pour atteindre les régions. */
+.echelle-marche { filter: drop-shadow(0 1px 2px #25150799); }
+.echelle-marche text {
+  font: bold 23px 'Almendra', Georgia, serif; fill: #ffebbf;
+  paint-order: stroke fill; stroke: #342213; stroke-width: 3px; stroke-linejoin: round;
+}
 .noms-carte { pointer-events: none; }
 .nom-texte, .nom-texte textPath, #editeur-noms-carte .nom-titre {
   font-family: 'Cinzel', Georgia, serif !important;
@@ -77,3 +82,25 @@ body:has(#calque-zones-livre.visible.edition-noms) .note-lieu { pointer-events: 
   #editeur-noms-carte .nom-titre { display: none; }
   #editeur-noms-carte button { padding: 0 7px; }
 }
+
+.export-noms-carte {
+  box-sizing: border-box; width: min(560px, 94vw); max-height: 92dvh; padding: 22px;
+  color: #ffebc1; background: linear-gradient(#35271d, #160f0c); border: 1px solid #c79c58;
+  border-radius: 9px; box-shadow: inset 0 0 0 4px #21170e, 0 10px 40px #000b;
+  font: 18px 'Almendra', Georgia, serif;
+}
+.export-noms-carte::backdrop { background: #0c080680; }
+.export-noms-carte strong { font: bold 18px 'Cinzel', Georgia, serif; }
+.export-noms-carte p { margin: 10px 0; }
+.export-noms-carte textarea {
+  box-sizing: border-box; width: 100%; height: clamp(80px, 22dvh, 185px); resize: vertical;
+  font: 14px/1.5 monospace !important; color: #361f0e; background: #f3dfb8; padding: 10px;
+  border-radius: 4px; user-select: text; -webkit-user-select: text;
+}
+.export-noms-carte div { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.export-noms-carte :is(a, button) {
+  font: bold 16px 'Almendra', Georgia, serif; border: 1px solid #aa844e; border-radius: 5px;
+  cursor: pointer; color: #ffebbf; background: #322216; padding: 9px 12px; text-decoration: none;
+}
+.export-noms-carte .nom-copier { color: #271709; background: linear-gradient(#ffe1a0, #c49651); }
+.export-noms-carte :is(a, button):hover { border-color: #ffe5a6; }

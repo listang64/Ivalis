@@ -410,12 +410,21 @@
                 route = { A, B, provisoire: v.Etat === "vote" };
                 ici = surArc(A, B, Math.max(0, Math.min(1, f)));
             }
+        } else if (choix?.proposition?.rp?.Source === "carte" || v?.RP?.Source === "carte") {
+            // Les deux étapes d’une marche vers une région voisine ne forment
+            // qu’un seul trajet sur la double page.
+            const p = choix?.proposition;
+            const depart = p?.depart || v.Depart;
+            const arrivee = p?.suite?.Arrivee || v?.Suite?.Arrivee || v?.Arrivee;
+            const A = pointDuGroupe(depart.Region, depart.x, depart.y);
+            const B = pointDuGroupe(arrivee.Region, arrivee.x, arrivee.y);
+            if (A && B) route = { A, B, provisoire: !!p || v.Etat === "vote" };
         } else if (choix && choix.proposition && choix.proposition.type === "monde") {
             const A = centreZone(choix.proposition.depart.Region), B = centreZone(choix.proposition.arrivee.Region);
             if (A && B) route = { A, B, provisoire: true };
         }
         if (!ici) {
-            if (v && v.Type === "region") ici = centreZone(v.Arrivee && v.Arrivee.Region);
+            if (v && v.Type === "region") ici = pointDuGroupe(v.Arrivee?.Region, ev.place?.x, ev.place?.y);
             else if (pos) ici = pointDuGroupe(pos.Region, pos.x === null ? NaN : Number(pos.x), pos.y === null ? NaN : Number(pos.y));
         }
         // La route et le repère ont des rythmes différents. Pendant la marche,

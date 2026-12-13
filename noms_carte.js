@@ -57,6 +57,46 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         dessiner();
     }
 
+    function exporter() {
+        if (!actif() || !noms.size) return;
+        // Trois points, en unités du livre, suffisent à restituer chaque courbe.
+        // Garder les identifiants même si deux régions portent le même nom.
+        const code = JSON.stringify({
+            format: "Ivalis/Noms_Monde_581", version: 1, largeur, hauteur,
+            noms: Object.fromEntries([...noms].map(([id, { texte, points }]) =>
+                [id, { texte, points: points.map(({ x, y }) => ({ x, y })) }]))
+        });
+        const boite = document.createElement("dialog");
+        boite.className = "export-noms-carte";
+        boite.setAttribute("aria-label", "Exporter les noms de la carte");
+        boite.innerHTML = `
+            <strong>Exporter les noms de la carte</strong>
+            <p>${noms.size} nom${noms.size > 1 ? "s" : ""} avec position et courbure. Copie ce code pour le partager.</p>
+            <textarea aria-label="Code des noms de la carte" readonly spellcheck="false"></textarea>
+            <p role="status"></p>
+            <div><button type="button" class="nom-copier">Copier le code</button>
+                <a download="ivalis-noms-carte.json">Télécharger le JSON</a>
+                <button type="button" class="nom-fermer">Fermer</button></div>`;
+        const zone = boite.querySelector("textarea"), statut = boite.querySelector('[role="status"]');
+        zone.value = code;
+        const url = URL.createObjectURL(new Blob([code], { type: "application/json" }));
+        boite.querySelector("a").href = url;
+        boite.querySelector(".nom-copier").onclick = async () => {
+            try {
+                await navigator.clipboard.writeText(code);
+                statut.textContent = "Code copié !";
+            } catch {
+                zone.focus();
+                zone.select();
+                statut.textContent = "Code sélectionné. Utilise la commande Copier de ton appareil.";
+            }
+        };
+        boite.querySelector(".nom-fermer").onclick = () => boite.close();
+        boite.onclose = () => { URL.revokeObjectURL(url); boite.remove(); };
+        document.body.appendChild(boite);
+        boite.showModal();
+    }
+
     function installer(bouton) {
         barre = document.createElement("form");
         barre.hidden = true;
@@ -68,6 +108,7 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
             <button type="submit">Ajouter</button>
             <button type="button" class="nom-nouveau">＋ Nouveau</button>
             <button type="button" class="nom-supprimer">Supprimer</button>
+            <button type="button" class="nom-exporter">Exporter les noms</button>
             <button type="button" class="nom-fin">Terminer</button>`;
         champ = barre.querySelector("input");
         barre.addEventListener("submit", e => {
@@ -86,6 +127,7 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         barre.querySelector(".nom-supprimer").onclick = () => {
             if (selection && confirm(`Supprimer « ${noms.get(selection).texte} » de la carte ?`)) sauver(selection, null);
         };
+        barre.querySelector(".nom-exporter").onclick = exporter;
         barre.querySelector(".nom-fin").onclick = fermer;
         bouton.onclick = () => {
             const livre = window.GRIMOIRE;
@@ -144,6 +186,7 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
     }
 
     function tracer() {
+        if (barre) barre.querySelector(".nom-exporter").disabled = !noms.size;
         calque?.remove();
         calque = el("g", { class: "noms-carte" });
         svg.appendChild(calque);

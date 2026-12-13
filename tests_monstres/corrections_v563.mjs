@@ -312,6 +312,12 @@ await section(async () => {
   await p.evaluate(() => window.GRIMOIRE_CARTE.appliquer({ Zones: {
     7: { Region: 3, Points: [{ x: 100, y: 120 }, { x: 175, y: 110 }, { x: 120, y: 225 }] }
   } }));
+  const echelle = await p.locator("#calque-zones-livre .echelle-marche").evaluate(g => ({
+    legende: g.textContent, segments: [...g.querySelectorAll("rect")].map(r => r.width.baseVal.value),
+    clics: getComputedStyle(g).pointerEvents
+  }));
+  verifier("trois segments d’un jour en bas de la carte, sans intercepter les clics",
+    echelle.legende === "3 jours de marche" && echelle.segments.join() === "32,32,32" && echelle.clics === "none");
   const zone = await p.evaluate(() => Object.keys(window.ZONE_VERS_REGION).find(z => window.ZONE_VERS_REGION[z] === 3));
   const direct = await p.evaluate(z => {
     window.ACTIONS_ZONES_LIVRE[z]();
@@ -325,6 +331,52 @@ await section(async () => {
 });
 
 // =========================================================================
+titre("v591. LES DISTANCES DU LIVRE");
+await section(async () => {
+  const r = await p.evaluate(() => {
+    const rect = (Region, x, largeur, hauteur) => ({ Region, Points: [
+      { x, y: 100 }, { x: x + largeur, y: 100 }, { x: x + largeur, y: 100 + hauteur }, { x, y: 100 + hauteur }
+    ] });
+    const carte = (largeur, voisin) => window.GRIMOIRE_CARTE.appliquer({ Zones: {
+      7: rect(3, 100, largeur, 384), 12: rect(4, voisin, 160, 384), 4: rect(0, 1100, 50, 50)
+    } });
+    const trajet = cibleId => {
+      const o = { mode: "aller", cibleId }, r = window.VOYAGE_RP.construire(o);
+      return [window.VOYAGE_RP.estimerJours(o), r.jours, r.prop?.etapes.length + (r.prop?.suite?.Etapes.length || 0)];
+    };
+    const anciennes = window.REGIONS_CARTE;
+    try {
+      window.REGIONS_CARTE = { 3: { numero: 3, points: rect(3, 2000, 100, 100).Points },
+        4: { numero: 4, points: rect(4, 100, 100, 100).Points } };
+      carte(800, 920);
+      const horizontal = trajet("L_KESH"), vertical = trajet("L_LOIN");
+      const proches = window.lieuxProchesDuGroupe().find(v => v.id === "L_KESH")?.jours;
+      carte(400, 520);
+      const reduit = trajet("L_KESH"), voisin = trajet("L_AUTRE");
+      const libre = window.regionsVoisines(3, 4);
+      window.basculerModeVoyage(true);
+      window.surChoixRegionCarte(4);
+      window.poserGroupeSurLaCarteDuLivre();
+      const prop = window.choixVoyageGroupe()?.proposition;
+      const carteJours = prop?.jours + prop?.suite?.Jours;
+      const route = !!document.querySelector(".route-groupe-livre.provisoire");
+      window.quitterChoixVoyage();
+      carte(400, 820);
+      const loin = !window.regionsVoisines(3, 4);
+      return { horizontal, vertical, proches, reduit, voisin, libre, loin, carteJours, route };
+    } finally {
+      window.REGIONS_CARTE = anciennes;
+      window.GRIMOIRE_CARTE.appliquer({ Zones: { 7: rect(3, 100, 300, 240) } });
+    }
+  });
+  verifier("96 unités valent trois jours sur chaque axe, estimation, trajet et étapes compris",
+    r.horizontal.join() === "3,3,3" && r.vertical.join() === "3,3,3" && Math.abs(r.proches - 3) < 1e-6, JSON.stringify(r));
+  verifier("redimensionner la boîte actualise le trajet ; autre région à 300 unités",
+    r.reduit.join() === "2,2,2" && r.voisin.join() === "10,10,10", JSON.stringify(r));
+  verifier("depuis la carte, une région voisine affiche son trajet et compte les deux étapes", r.route && r.carteJours === 10, JSON.stringify(r));
+  verifier("les boîtes liées priment sur les anciens contours pour les régions voisines", r.libre && r.loin);
+});
+
 titre("7. LE VOYAGE DÉCIDÉ DANS LE RP (voyage_rp.js)");
 // =========================================================================
 await section(async () => {

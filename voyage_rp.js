@@ -24,6 +24,7 @@
 //    actions (le vote vient juste après la narration, apresLeMJ).
 //  · LES LIEUX CITÉS dans la narration (apresLeMJ, MIA_LIEUX) entrent au registre des lieux connus (decouvertes.js).
 // =========================================================================
+import { distanceMarche, distanceRegion, positionLivre } from "./distances_carte.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, addDoc, collection, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import * as EX from "./exploration_pur.js?v=1";
@@ -46,7 +47,6 @@ const voyageEnCours = () => { const v = partie().Voyage_Groupe; return v && v.Id
 const lieux = () => window.VILLAGES_REGIONAUX || {};
 export const nomRegion = (n) => { const c = (window.CARTES_REGIONALES || {})[n]; return (c && c.nom) || (Number(n) > 0 ? `Région ${n}` : "une région inconnue"); };
 const aspect = (n) => (typeof window.aspectCarteRegionale === "function" ? window.aspectCarteRegionale(n) : 1.6);
-const distanceJour = () => Number(window.DISTANCE_JOUR_VOYAGE) || 0.1;
 const campDuClan = () => (window.CAMP && typeof window.CAMP.lire === "function" ? window.CAMP.lire() : null);
 const auCamp = () => !!(window.CAMP && typeof window.CAMP.auCamp === "function" && window.CAMP.auCamp());
 
@@ -105,31 +105,51 @@ const centreMonde = (n) => { const r = (window.REGIONS_CARTE || {})[n]; return r
 const voisines = (a, b) => (typeof window.regionsVoisines === "function" ? window.regionsVoisines(a, b) : true);
 // Le passage d'une région à sa voisine : où l'on sort de l'une, où l'on entre dans l'autre (du côté de chacune).
 function frontieres(a, b) {
-    const ca = centreMonde(a), cb = centreMonde(b);
+    const pa = positionLivre(a), pb = positionLivre(b);
+    const ca = pa && pb ? pa : centreMonde(a), cb = pa && pb ? pb : centreMonde(b);
     const d = ca && cb ? { dx: cb.x - ca.x, dy: cb.y - ca.y } : { dx: 0, dy: 0 };
     const arrivee = (n, dir) => (typeof window.pointArriveeRegion === "function" ? window.pointArriveeRegion(n, dir) : centreTerrain(n));
     const s = arrivee(a, d), e = arrivee(b, { dx: -d.dx, dy: -d.dy });
     return { sortie: { Region: a, x: arrondi(s.x), y: arrondi(s.y) }, entree: { Region: b, x: arrondi(e.x), y: arrondi(e.y) } };
 }
+// Mesurer le voyage entier avant de répartir les jours entre les deux
+// régions. Le passage de frontière conserve au moins un jour par étape.
+function passage(A, B) {
+    const f = frontieres(A.Region, B.Region);
+    const a = positionLivre(A.Region, A), b = positionLivre(B.Region, B);
+    if (!a || !b) return f;
+    const longueur = distanceMarche(a, b);
+    const jours = Math.max(2, window.joursDeMarcheVoyage(longueur));
+    const sortie = positionLivre(A.Region, f.sortie), entree = positionLivre(B.Region, f.entree);
+    const demiPassage = distanceMarche(sortie, entree) / 2;
+    const avant = distanceMarche(a, sortie) + demiPassage, apres = distanceMarche(entree, b) + demiPassage;
+    const part = avant + apres > 0 ? avant / (avant + apres) : 0.5;
+    const premiere = borne(Math.round(jours * part), 1, jours - 1);
+    return { ...f, jours, avant: { longueur: longueur * part, jours: premiere },
+        apres: { longueur: longueur * (1 - part), jours: jours - premiere } };
+}
+
 // Une étape dans une région : sa route (les courbes de voyage_groupe.js), ses jours.
-function etape(n, A, B) {
+function etape(n, A, B, mesure) {
     const c = window.genererCheminVoyage(n, A, B);
-    const jours = window.joursDeMarcheVoyage(c.longueur);
+    const longueur = mesure?.longueur ?? c.longueur;
+    const jours = mesure?.jours ?? window.joursDeMarcheVoyage(longueur);
     return { depart: { Region: n, x: arrondi(A.x), y: arrondi(A.y) },
              arrivee: { Region: n, x: arrondi(B.x), y: arrondi(B.y), Lieu: B.Lieu || null, Nom: B.Nom || "" },
-             trace: c.trace, aspect: arrondi(c.aspect), longueur: arrondi(c.longueur), jours,
+             trace: c.trace, aspect: arrondi(c.aspect), longueur: arrondi(longueur), jours,
              etapes: Array.from({ length: jours }, (_, i) => arrondi((i + 1) / jours)) };
 }
 // L'étape de la recherche : la route jusqu'à la zone (Z), puis trois journées à battre la campagne autour d'elle.
-function etapeRecherche(n, A, Z) {
+function etapeRecherche(n, A, Z, mesure) {
     const asp = aspect(n), gen = window.genererCheminVoyage;
     let trace = [{ x: arrondi(A.x), y: arrondi(A.y) }], L = 0, ici = { x: A.x, y: A.y }, joursApproche = 0;
     const fins = [];
-    if (Math.hypot((Z.x - A.x) * asp, Z.y - A.y) > 0.03) {
+    if (mesure || Math.hypot((Z.x - A.x) * asp, Z.y - A.y) > 0.03) {
         const c = gen(n, A, Z);
-        joursApproche = window.joursDeMarcheVoyage(c.longueur);
-        for (let i = 1; i <= joursApproche; i++) fins.push((c.longueur * i) / joursApproche);
-        trace = c.trace.slice(); L = c.longueur; ici = { x: Z.x, y: Z.y };
+        L = mesure?.longueur ?? c.longueur;
+        joursApproche = mesure?.jours ?? window.joursDeMarcheVoyage(L);
+        for (let i = 1; i <= joursApproche; i++) fins.push((L * i) / joursApproche);
+        trace = c.trace.slice(); ici = { x: Z.x, y: Z.y };
     }
     for (let i = 0; i < EX.JOURS_RECHERCHE_MAX; i++) {
         const P = pointDansRegion(n, { autour: Z, rayon: 0.12, rayonMin: 0.04 });
@@ -197,7 +217,7 @@ export function construire(o = {}) {
                 const P = o.direction ? pointVers(A, o.direction, 0.3) : null;
                 if (!P) return { refus: `Le groupe est déjà en ${nomRegion(n)}.` };
                 B = { ...P, Lieu: null, Nom: "" }; rp.Nom = `${nomRegion(n)}, vers le ${vecteurDirection(o.direction).nom}`;
-            } else { B = { ...pointDansRegion(n), Lieu: null, Nom: nomRegion(n) }; rp.Nom = nomRegion(n); }
+            } else { B = { ...(o.source === "carte" ? { Region: n, ...centreTerrain(n) } : pointDansRegion(n)), Lieu: null, Nom: nomRegion(n) }; rp.Nom = nomRegion(n); }
             rp.Region = n;
         } else if (o.direction) {
             const P = pointVers(A, o.direction, 0.3);
@@ -228,9 +248,9 @@ export function construire(o = {}) {
     let e1, e2 = null;
     if (arriveeRegion !== A.Region) {
         if (!voisines(A.Region, arriveeRegion)) return { refus: `${nomRegion(arriveeRegion)} est trop loin d'ici : il faut d'abord passer par une région voisine de ${nomRegion(A.Region)}.` };
-        const f = frontieres(A.Region, arriveeRegion);
-        e1 = etape(A.Region, A, f.sortie);
-        e2 = recherche ? etapeRecherche(arriveeRegion, f.entree, recherche) : etape(arriveeRegion, f.entree, B);
+        const f = passage(A, recherche || B);
+        e1 = etape(A.Region, A, f.sortie, f.avant);
+        e2 = recherche ? etapeRecherche(arriveeRegion, f.entree, recherche, f.apres) : etape(arriveeRegion, f.entree, B, f.apres);
     } else {
         if (!recherche && Math.hypot((B.x - A.x) * aspect(A.Region), B.y - A.y) < 0.02) return { refus: "Le groupe y est déjà.", ici: true };
         e1 = recherche ? etapeRecherche(A.Region, A, recherche) : etape(A.Region, A, B);
@@ -245,15 +265,16 @@ export function construire(o = {}) {
 export function estimerJours(o = {}) {
     const A = positionDepart();
     if (!A) return 0;
-    const jours = (n, P, Q) => Math.max(1, Math.ceil((Math.hypot((Q.x - P.x) * aspect(n), Q.y - P.y) * 1.25) / distanceJour() - 0.1));
+    const jours = (n, P, Q) => window.joursDeMarcheVoyage(distanceRegion(n, P, Q)
+        ?? Math.hypot((Q.x - P.x) * aspect(n), Q.y - P.y) * 1.25);
     let B = null;
     if (o.position) B = o.position;
     else if (o.cibleId && lieux()[o.cibleId]) { const v = lieux()[o.cibleId]; B = { Region: v.numero, x: v.x, y: v.y }; }
     else if (Number(o.region) > 0) B = { Region: Number(o.region), ...centreTerrain(Number(o.region)) };
-    if (!B) return 0;
+    if (!B || !(Number(B.Region) > 0) || !Number.isFinite(B.x) || !Number.isFinite(B.y)) return 0;
     if (Number(B.Region) === A.Region) return jours(A.Region, A, B);
-    const f = frontieres(A.Region, Number(B.Region));
-    return jours(A.Region, A, f.sortie) + jours(Number(B.Region), f.entree, B);
+    const f = passage(A, B);
+    return f.jours ?? (jours(A.Region, A, f.sortie) + jours(Number(B.Region), f.entree, B));
 }
 
 // =========================================================================

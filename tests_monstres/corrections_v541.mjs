@@ -154,6 +154,8 @@ const borne = (cle, val) => p.fill(`[data-borne="${cle}"]`, String(val));
 const trier = cle => p.selectOption(".gt-tri select", cle);
 titre("v580. LES PLAGES ET LE TRI SUR TOUTES LES ARMES");
 await section(async () => {
+  verifier("tri initial par arme et éléments en DEV", await p.inputValue(".gt-tri select") === "arme");
+  await trier("defaut");
   // Ces cartes sont ajoutées à la vue seulement. Recharger retrouve le jeu de départ.
   await p.evaluate(() => {
     window.EFFETS_BDD_CACHE.TEST_SOIN = { Nom: "Soin", Valeur: "1,5" };
@@ -389,6 +391,7 @@ await section(async () => {
 
   await clic("#btn-grimoire-forge"); await attendre(300);
   let f = await fenetre();
+  verifier("tri initial par arme et éléments à la Forge", await p.inputValue(".gt-tri select") === "arme");
   verifier("la sélection d’un héros ne propose pas la copie dans le Grimoire", await p.locator('[data-gt="copier"]').count() === 0);
   verifier("le bouton ouvre le Grimoire, au-dessus de la Forge, sans onglets ni « Nouvelle technique »",
     f.visible && f.onglets.length === 0 && !f.nouvelle && f.zIndex > Number(await p.evaluate(() => getComputedStyle(document.getElementById("modale-creation-competence")).zIndex)), String(f.zIndex));
@@ -403,6 +406,9 @@ await section(async () => {
   const attendu = await p.evaluate(() => window.techniquePourLaForge({ ...window.__docs["Grimoire_Techniques/T_BRASIER"] }).fatigue);
   verifier("la fatigue affichée est celle de CE héros", new RegExp(`⚡ ${attendu}\\b`).test(brasier), brasier);
   await clic('.gt-filtre[data-cle="element:Feu"]'); await attendre();
+  f = await fenetre();
+  verifier("Feu reste classé par nom dans le tri par arme", f.noms.join() === "Brasier durable,Flammèche");
+  await trier("fatigue");
   f = await fenetre();
   verifier("Feu, par fatigue croissante du héros", f.noms.join() === "Flammèche,Brasier durable", JSON.stringify(f.noms));
   await borne("fatigueMin", attendu);

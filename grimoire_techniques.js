@@ -39,7 +39,8 @@ const ARMES = [
 // Magie et Sans arme se forgent toujours, quelle que soit l'arme en main (la Forge).
 const ARMES_TOUJOURS = ["Magie", "Sans arme / Arme rp"];
 
-const etat = { mode: "atelier", onglet: "joueurs", techniques: null, erreur: "", filtres: new Set(), bornes: {}, tri: "defaut", confirmer: null };
+const TRI_INITIAL = "arme";
+const etat = { mode: "atelier", onglet: "joueurs", techniques: null, erreur: "", filtres: new Set(), bornes: {}, tri: TRI_INITIAL, confirmer: null };
 
 const echapper = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Le texte d'un effet compilé (il porte quelques balises de mise en forme) : en texte seul.
@@ -129,12 +130,12 @@ function visibles() {
 const PLAGES = [["fatigue", "Fatigue"], ["degats", "Dégâts"], ["soins", "Soins"]];
 
 const TRIS = [
+    ["arme", "Par arme et éléments"],
     ["defaut", "Effets seuls en tête · fatigue ↑"],
     ["fatigue", "Fatigue ↑"],
     ["degats", "Dégâts ↑"],
     ["soins", "Soins ↑"],
-    ["puissance", "Dégâts et soins cumulés ↑"],
-    ["arme", "Par arme et élément"]
+    ["puissance", "Dégâts et soins cumulés ↑"]
 ];
 
 function effacerFiltres() {
@@ -411,7 +412,7 @@ async function charger() {
 
 // `mode` : "atelier" (Paramètres) ou "forge" (le bouton de la Forge).
 function ouvrir({ mode = "atelier" } = {}) {
-    etat.tri = "defaut";
+    etat.tri = TRI_INITIAL;
     etat.mode = mode === "forge" ? "forge" : "atelier";
     if (etat.mode === "forge") etat.onglet = "joueurs";
     etat.confirmer = null;
