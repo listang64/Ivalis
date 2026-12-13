@@ -27,10 +27,8 @@
 //  Script simple (pas un module), chargé après grimoire_carte.js.
 // =========================================================================
 (function () {
-    // (v564) La table d'avant, pour les boîtes qui ne disent pas leur région (Carte_Livre/Zones, champ Region :
-    // l'outil DEV des régions de la carte du monde, grimoire_carte.js). ZONE_VERS_REGION est la table vivante.
-    const ZONE_VERS_REGION_DEFAUT = { 1: 1, 2: 2, 3: 5, 4: 6, 5: 10, 6: 11, 7: 3, 8: 7, 9: 8, 10: 13, 11: 12 };
-    const ZONE_VERS_REGION = { ...ZONE_VERS_REGION_DEFAUT };
+    // La nouvelle carte ne déduit jamais une région du numéro de boîte.
+    const ZONE_VERS_REGION = {};
     window.ZONE_VERS_REGION = ZONE_VERS_REGION;      // (v313) les régions voisines (voyage_groupe.js)
     // Les marges de la carte sur sa page (fractions de la page).
     // v331 — Nico : « les nouvelles maps régionales en pleine page de droite, sans
@@ -335,17 +333,13 @@
         ["left", "top", "width", "height"].forEach(k => { vue.style[k] = ""; });
     }
 
-    // (v373) Nico : « sur toutes mes pages map une ombre carrée disgracieuse : enlève-les,
-    // pas besoin d'ombrage sur ces maps ». L'ombre de la pliure posée sur la carte vivante
-    // (v310, coupée à la carte en v346 : le carré) n'existe plus ; les pages des cartes
-    // n'ont plus l'ombre du dos (grimoire_regions.css).
     // LE GROUPE SUR LA CARTE DU MONDE DU LIVRE (v312). Nico : « rebranche sur la map
     // globale le token de là où se trouve le groupe, et les traces de déplacement
     // d'une région à l'autre ». La carte du livre a ses propres boîtes (Carte_Livre,
     // grimoire_carte.js) : le groupe se pose au centre de la boîte de sa région ; un
     // voyage d'une région à l'autre trace sa route en pointillé, d'une boîte à
     // l'autre, et le groupe y avance (la même marche que l'ancienne carte).
-    let REGION_VERS_ZONE = Object.fromEntries(Object.entries(ZONE_VERS_REGION).map(([z, r]) => [r, Number(z)]));
+    let REGION_VERS_ZONE = {};
     const LIVRE_L = 1514, LIVRE_H = 984, SVG_NS = "http://www.w3.org/2000/svg";
     const zoneDe = (region) => {
         const z = (window.ZONES_LIVRE || {})[REGION_VERS_ZONE[Number(region)]];
@@ -656,24 +650,18 @@
             };
         });
     }
-    poserActions();
-    // (v564) Une boîte dit sa région (l'outil DEV des régions) : la table vivante suit, la même pour tout le jeu.
     function relierZones() {
-        const zones = window.ZONES_LIVRE || {};
         Object.keys(ZONE_VERS_REGION).forEach(k => delete ZONE_VERS_REGION[k]);
-        Object.assign(ZONE_VERS_REGION, ZONE_VERS_REGION_DEFAUT);
-        Object.values(zones).forEach(z => {
-            if (!z || z.region === null || z.region === undefined) return;
-            if (z.region > 0) ZONE_VERS_REGION[z.numero] = z.region; else delete ZONE_VERS_REGION[z.numero];
-        });
         REGION_VERS_ZONE = {};
-        Object.keys(ZONE_VERS_REGION).map(Number).sort((a, b) => a - b).forEach(z => {
-            const r = ZONE_VERS_REGION[z];
-            // Une boîte qui dit sa région l'emporte sur la table d'avant.
-            if (!REGION_VERS_ZONE[r] || (zones[z] && zones[z].region > 0)) REGION_VERS_ZONE[r] = z;
-        });
+        for (const z of Object.values(window.ZONES_LIVRE || {})) {
+            if (z?.region > 0) {
+                ZONE_VERS_REGION[z.numero] = z.region;
+                REGION_VERS_ZONE[z.region] = z.numero;
+            }
+        }
         poserActions();
     }
+    relierZones();
     window.addEventListener("zones-livre-maj", () => { relierZones(); veillerBientot(); });
 
     window.GRIMOIRE_REGIONS = {

@@ -107,20 +107,18 @@
     const premiereDeLaSuite = () => PAGE_CARTE + 2 + (enPartie ? pagesRegions.length + pagesLieux.length + pagesGroupe.length + pagesGestion.length + pagesMembres.length + pagesFiches.length + pagesLiens.length + pagesCombats.length + pagesMission.length + pagesPrive.length : 0);
     // LA CARTE DU MONDE (v302) : sa double page vient juste après l'index (5-6),
     // en partie seulement ; la suite (le récit) commence alors à la page 7.
-    // Nico : « page de gauche cette partie de la map, page de droite celle-là ;
-    // elles doivent remplir tout l'espace si possible, et centrées ».
     const PAGE_CARTE = 5;
-    const IMAGES_CARTE = {
-        gauche: globalThis.IMAGES.url("img:IMG_2203_gvfqfv.png"),
-        droite: globalThis.IMAGES.url("img:IMG_2207_sz48ll.png")
-    };
-    // (v335) Sur les pages, une image légère (1600 de large) ; la loupe prend les originaux.
-    // (v491) Un lien qui porte déjà q_auto,f_auto (mais pas de largeur) reçoit quand même la sienne.
-    // (v566) Le service des images (images_service.js) : une largeur déjà posée reste.
-    const reduite = (url, l) => globalThis.IMAGES.url(url, l);
-    const IMAGES_CARTE_PAGES = { gauche: reduite(IMAGES_CARTE.gauche, 1600), droite: reduite(IMAGES_CARTE.droite, 1600) };
+    // Une seule planche. Chaque feuille en emporte la moitié qui lui appartient.
+    const CARTE_LOCALE = "images/grimoire/monde-581.webp";
+    const CARTE_CLOUD = "img:Ivalis/Cartes/monde-581-dafec3255033.webp";
+    let carteMonde = CARTE_LOCALE;
     let pagesCarte = [];
     const pages = {};
+    function afficherCarteMonde(src) {
+        if (carteMonde === src) return;
+        carteMonde = src;
+        for (const page of pagesCarte) page.querySelector(".image-carte").src = src;
+    }
 
     // ---------------------------------------------------------------------
     //  LE TRAIT À LA MAIN : des tracés irréguliers, toujours les mêmes pour
@@ -237,7 +235,10 @@
         const el = document.createElement("div");
         el.className = `page-grimoire page-papier ${cote} page-carte`;
         el.id = "grimoire-carte-" + cote;
-        el.innerHTML = `<div class="contenu-carte"><img class="image-carte" src="${IMAGES_CARTE_PAGES[cote]}" alt="La carte du monde" draggable="false"></div>`;
+        el.innerHTML = `<div class="contenu-carte"><img class="image-carte" alt="La carte du monde" draggable="false"></div>`;
+        const img = el.querySelector("img");
+        img.onerror = () => afficherCarteMonde(CARTE_LOCALE);
+        img.src = carteMonde;
         return el;
     }
 
@@ -1401,6 +1402,7 @@
         pagesRegions: () => pagesRegions.slice(), annulerPrise: () => { if (brancherPrise.annuler) brancherPrise.annuler(); },
         // (v313) Le livre s'ouvre sur le sommaire, une seule fois : les cartes régionales
         // qui arrivent ensuite ne le ramènent plus nulle part.
-        ouvrirSurLeGroupe: () => {}, IMAGES_CARTE, IMAGES_CARTE_PAGES, pagesCarte: () => pagesCarte.slice(), allerALaCarte, definirSuite, allerALaPage, unite: () => (scene ? parseFloat(scene.style.getPropertyValue("--u")) || 0 : 0)
+        ouvrirSurLeGroupe: () => {}, CARTE_LOCALE, CARTE_CLOUD, afficherCarteMonde,
+        get carteMonde() { return carteMonde; }, pagesCarte: () => pagesCarte.slice(), allerALaCarte, definirSuite, allerALaPage, unite: () => (scene ? parseFloat(scene.style.getPropertyValue("--u")) || 0 : 0)
     };
 })();

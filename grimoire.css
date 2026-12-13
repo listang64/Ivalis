@@ -365,10 +365,15 @@
 .note-index.visible { opacity: 1; }
 #ecran-grimoire > #menu-navigation-bas { position: absolute; }
 
-/* LA CARTE DU MONDE (v302) : ses deux images remplissent les pages, centrées. */
-.page-carte .contenu-carte { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 1; }
-.page-carte .image-carte { width: 100%; height: 100%; object-fit: contain; object-position: center; pointer-events: none;
-  -webkit-user-drag: none; user-select: none; }
+/* La planche entière est étirée sur la double page, y compris pendant la tourne.
+   Même découpe dans la loupe pour garder le calque des régions aligné. */
+.page-carte .contenu-carte { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
+.page-carte .image-carte, .loupe-moitie .image-carte {
+  position: absolute; top: 0; width: 200%; max-width: none; height: 100%; object-fit: fill;
+  pointer-events: none; -webkit-user-drag: none; user-select: none;
+}
+.page-carte.gauche .image-carte, .loupe-moitie.gauche .image-carte { left: 0; }
+.page-carte.droite .image-carte, .loupe-moitie.droite .image-carte { right: 0; }
 /* LE VILLAGE (v398) : un seul dessin sur les deux pages, coupé à la reliure (grimoire.js, boiteVillage). */
 /* (v563) Plus de marque-page de la marche : les voyages se décident dans le RP (voyage_rp.js). */
 

@@ -309,6 +309,9 @@ titre("6. LA CARTE DU MONDE : UNE RÉGION TOUCHÉE → LES LIEUX DE LA RÉGION (
 // =========================================================================
 await section(async () => {
   await p.evaluate(() => window.GRIMOIRE.allerALaCarte()); await pose(); await p.waitForTimeout(400);
+  await p.evaluate(() => window.GRIMOIRE_CARTE.appliquer({ Zones: {
+    7: { Region: 3, Points: [{ x: 100, y: 120 }, { x: 175, y: 110 }, { x: 120, y: 225 }] }
+  } }));
   const zone = await p.evaluate(() => Object.keys(window.ZONE_VERS_REGION).find(z => window.ZONE_VERS_REGION[z] === 3));
   const direct = await p.evaluate(z => {
     window.ACTIONS_ZONES_LIVRE[z]();

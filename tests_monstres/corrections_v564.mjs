@@ -42,7 +42,7 @@ await section(async () => {
 // =========================================================================
 //  LE NAVIGATEUR
 // =========================================================================
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg' };
+const TYPES = { '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg' };
 const serveur = http.createServer((req, res) => {
   const chemin = path.join(RACINE, decodeURIComponent(req.url.split('?')[0]));
   if (!chemin.startsWith(RACINE) || !fs.existsSync(chemin) || fs.statSync(chemin).isDirectory()) { res.writeHead(404); res.end('non trouvé'); return; }
@@ -156,10 +156,10 @@ await p.evaluate(() => {
   window.__docs["Systeme_Parties/P1"] = { Position_Groupe: { Region: 3, x: 0.5, y: 0.5 }, Decouvertes_Amorcees: 1, Mot_De_Passe: "MDP_SECRET_42", Lieu_Actuel: "L_KESH",
     Camp: { Position: { Region: 3, x: 0.5, y: 0.5 }, Caisse: 50, Provisions: 20, Membres: { PNJ_THEMES_P1: { Narrateur: true, Moral: 60 }, H1: { Type: "heros", Joueur: "J1", Moral: 60 } } } };
   window.__docs["Systeme_Parties/P2"] = { Mot_De_Passe: "MDP_SECRET_42", Lieu_Actuel: "L_NOTRE" };
-  // Les boîtes de la carte du monde : la 7 (sans région : la table d'avant, région 3), la 12 (région 4), la 9 (un triangle).
+  // Les boîtes de la carte du monde : la 7 (région 3), la 12 (région 4), la 9 (un triangle).
   const rect = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
-  window.__docs["Carte_Livre/Zones"] = { Prochain_Numero: 13, Zones: { "7": { Numero: 7, Points: rect(900, 300, 1100, 450) }, "12": { Numero: 12, Points: rect(100, 100, 300, 250), Region: 4 },
-    "9": { Numero: 9, Points: [{ x: 500, y: 100 }, { x: 700, y: 100 }, { x: 500, y: 300 }] } } };
+  window.__docs["Carte_Livre/Zones_Monde_581"] = { Prochain_Numero: 13, Zones: { "7": { Numero: 7, Region: 3, Points: rect(900, 300, 1100, 450) }, "12": { Numero: 12, Points: rect(100, 100, 300, 250), Region: 4 },
+    "9": { Numero: 9, Region: 8, Points: [{ x: 500, y: 100 }, { x: 700, y: 100 }, { x: 500, y: 300 }] } } };
   window.PORTES_GRIMOIRE = { verifierCle: async () => true, creerPartie: async () => "P_NEUVE", verifierMdpPartie: async (id, m) => ({ ok: m === "sel" }),
     entrerDansPartie: (id) => { window.ID_PARTIE_COURANTE = id; document.getElementById("ecran-jeu").style.display = "block"; } };
   const appliquerVoyage = window.appliquerVoyageDeLaPartie;
@@ -180,13 +180,78 @@ await p.evaluate(() => {
   window.ID_PARTIE_COURANTE = "P1";
   window.appliquerVillagesDeLaBase(window.__lieux);
   window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"])));
-  window.GRIMOIRE_CARTE.appliquer(JSON.parse(JSON.stringify(window.__docs["Carte_Livre/Zones"])));
+  window.GRIMOIRE_CARTE.appliquer(JSON.parse(JSON.stringify(window.__docs["Carte_Livre/Zones_Monde_581"])));
 });
 await p.waitForTimeout(800);
 const attendreQue = async (f, ms = 5000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await p.waitForTimeout(100); } return false; };
 const docs = (prefixe) => p.evaluate((prefixe) => Object.fromEntries(Object.entries(window.__docs).filter(([k]) => k.startsWith(prefixe)).map(([k, v]) => [k.slice(prefixe.length), JSON.parse(JSON.stringify(v))])), prefixe);
 
 // =========================================================================
+titre("v581. LA CARTE SUR TOUTE LA DOUBLE PAGE ET LES NOUVELLES BOÎTES");
+await section(async () => {
+  const etat = await p.evaluate(async () => {
+    const pages = window.GRIMOIRE.pagesCarte();
+    const images = pages.map(page => page.querySelector(".image-carte"));
+    await Promise.all(images.map(i => i.decode()));
+    const [g, d] = images.map(i => i.getBoundingClientRect());
+    const [a, b] = pages.map(page => page.getBoundingClientRect());
+    return {
+      identiques: images[0].src === images[1].src && images.every(i => getComputedStyle(i).objectFit === "fill"),
+      ecart: Math.max(Math.abs(g.left - a.left), Math.abs(g.right - b.right), Math.abs(d.left - g.left),
+          Math.abs(d.right - g.right), Math.abs(g.height - a.height), Math.abs(d.height - b.height)),
+      pli: pages.every(pg => getComputedStyle(pg, "::after").display !== "none" && getComputedStyle(pg, "::after").backgroundImage.includes("gradient"))
+    };
+  });
+  verifier("une seule image, étirée d’un bord à l’autre sans décalage", etat.identiques && etat.ecart < 1, JSON.stringify(etat));
+  verifier("le pli est visible sur les deux feuilles", etat.pli);
+  const boite = await p.evaluate(async () => {
+    const c = window.GRIMOIRE_CARTE, docs = window.__docs, chemin = "Carte_Livre/Zones_Monde_581";
+    const exemple = docs[chemin];
+    docs["Carte_Livre/Zones"] = { Prochain_Numero: 80, Zones: { 79: { Region: 1 } } };
+    delete docs[chemin];
+    localStorage.setItem("ivalis_DEV_MODE", "on");
+    c.appliquer({});
+    const vide = !Object.keys(window.ZONES_LIVRE).length && !Object.keys(window.ZONE_VERS_REGION).length;
+    const numero = await c.creerZone();
+    const vierge = !c.regionDe(numero) && !window.ACTIONS_ZONES_LIVRE[numero];
+    await c.lierRegion(numero, 3);
+    const liee = docs[chemin]?.Zones[numero].Region === 3 && !!window.ACTIONS_ZONES_LIVRE[numero];
+    await c.supprimerZone(numero, { sansConfirmer: true });
+    const supprimee = !window.ACTIONS_ZONES_LIVRE[numero] && !docs[chemin]?.Zones[numero];
+    const ancienne = JSON.stringify(docs["Carte_Livre/Zones"]);
+    docs[chemin] = exemple;
+    c.appliquer(exemple);
+    c.afficher(false);
+    return { vide, numero, vierge, liee, supprimee, ancienne };
+  });
+  verifier("aucun ancien lien, la première boîte repart à 1 sans région", boite.vide && boite.numero === 1 && boite.vierge, JSON.stringify(boite));
+  verifier("la liaison et la suppression laissent l'ancienne carte intacte", boite.liee && boite.supprimee &&
+    boite.ancienne === JSON.stringify({ Prochain_Numero: 80, Zones: { 79: { Region: 1 } } }), JSON.stringify(boite));
+
+  // Pas d'envoi réel. L'URL livrée doit être lisible avant que le jeu la partage.
+  await p.route("**/monde-581-dafec3255033.webp", r => r.fulfill({ path: path.join(RACINE, "images/grimoire/monde-581.webp"), contentType: "image/webp" }));
+  await p.evaluate(() => {
+    window.COMPTE_JOUEUR.admin = true;
+    window.GRIMOIRE_CARTE.dessiner();
+    window.__images = window.IMAGES;
+    window.IMAGES = { ...window.IMAGES, pret: () => true, deposer: async (blob, { remplacer }) => {
+      if (!blob.size || remplacer !== "Ivalis/Cartes/monde-581-dafec3255033") throw Error("Fichier ou clé");
+      return { cle: remplacer, original: window.IMAGES.url(window.GRIMOIRE.CARTE_CLOUD) };
+    }};
+    document.getElementById("btn-publier-carte").click();
+  });
+  await p.waitForFunction(() => !document.getElementById("btn-publier-carte").disabled, null, { timeout: 5000 });
+  const publiee = await p.evaluate(() => {
+    const doc = window.__docs["Carte_Livre/Zones_Monde_581"];
+    const url = window.GRIMOIRE.carteMonde;
+    window.IMAGES = window.__images;
+    window.COMPTE_JOUEUR.admin = false;
+    return { url, publiee: doc.CartePubliee, zones: Object.keys(doc.Zones).length };
+  });
+  verifier("Cloudinary simulé, compression automatique et boîtes conservées", publiee.publiee &&
+    publiee.url.includes("/upload/q_auto,f_auto/") && publiee.zones === 3, JSON.stringify(publiee));
+});
+
 titre("2. LES OUTILS DEV DES CARTES RÉGIONALES ONT DISPARU (en jeu)");
 // =========================================================================
 await section(async () => {
@@ -204,7 +269,7 @@ titre("3. LES BOÎTES DES RÉGIONS DE LA CARTE DU MONDE, ET LEUR DESCRIPTIF (gri
 // =========================================================================
 await section(async () => {
   const r0 = await p.evaluate(() => ({ r7: window.GRIMOIRE_CARTE.regionDe(7), r12: window.GRIMOIRE_CARTE.regionDe(12), z12: window.ZONE_VERS_REGION[12], z7: window.ZONE_VERS_REGION[7] }));
-  verifier("une boîte sans région suit la table d'avant (7 → région 3) ; une boîte qui a la sienne la garde (12 → 4)", r0.r7 === 3 && r0.r12 === 4 && r0.z12 === 4 && r0.z7 === 3, JSON.stringify(r0));
+  verifier("les boîtes suivent les régions choisies (7 → région 3, 12 → 4)", r0.r7 === 3 && r0.r12 === 4 && r0.z12 === 4 && r0.z7 === 3, JSON.stringify(r0));
   // Le mode édition (DEV + « Afficher les boîtes ») : un clic sur la boîte 12 ouvre sa région.
   await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); window.GRIMOIRE_CARTE.afficher(true); });
   const dessinee = await attendreQue(() => p.evaluate(() => !!document.querySelector('#calque-zones-livre .region[data-numero="12"] polygon')), 6000);
@@ -230,7 +295,7 @@ await section(async () => {
   await p.evaluate(() => { const s = document.getElementById("descriptif-region-choix"); s.value = "6"; s.dispatchEvent(new Event("change", { bubbles: true })); });
   await p.waitForTimeout(400);
   f = await fenetre();
-  const apres = await p.evaluate(() => ({ base: window.__docs["Carte_Livre/Zones"].Zones["12"].Region, r: window.GRIMOIRE_CARTE.regionDe(12), z: window.ZONE_VERS_REGION[12] }));
+  const apres = await p.evaluate(() => ({ base: window.__docs["Carte_Livre/Zones_Monde_581"].Zones["12"].Region, r: window.GRIMOIRE_CARTE.regionDe(12), z: window.ZONE_VERS_REGION[12] }));
   verifier("choisir la région 6 : la boîte la garde en base (Zones.12.Region) ; la fenêtre passe sur la région 6", apres.base === 6 && apres.r === 6 && apres.z === 6 && f.titre === nom6 && f.choix === "6", JSON.stringify(apres));
   // Le descriptif : écrit, puis enregistré à la fermeture dans la fiche de la région.
   await p.evaluate(() => { const t = document.getElementById("descriptif-region-texte"); t.value = "Des collines de bruyère où rôdent des loups."; t.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -243,7 +308,7 @@ await section(async () => {
   await p.evaluate(() => { const s = document.getElementById("descriptif-region-choix"); s.value = "0"; s.dispatchEvent(new Event("change", { bubbles: true })); });
   await p.waitForTimeout(400);
   f = await fenetre();
-  const sans = await p.evaluate(() => ({ base: window.__docs["Carte_Livre/Zones"].Zones["12"].Region, r: window.GRIMOIRE_CARTE.regionDe(12), z: window.ZONE_VERS_REGION[12] }));
+  const sans = await p.evaluate(() => ({ base: window.__docs["Carte_Livre/Zones_Monde_581"].Zones["12"].Region, r: window.GRIMOIRE_CARTE.regionDe(12), z: window.ZONE_VERS_REGION[12] }));
   verifier("« — aucune — » : la boîte n'a plus de région (0 en base) ; « Boîte sans région », le texte fermé", sans.base === 0 && sans.r === null && sans.z === undefined && f.titre === "Boîte sans région" && f.desactive, JSON.stringify({ sans, f }));
   await p.evaluate(() => { const s = document.getElementById("descriptif-region-choix"); s.value = "4"; s.dispatchEvent(new Event("change", { bubbles: true })); });
   await p.waitForTimeout(300);
@@ -259,7 +324,7 @@ await section(async () => {
   await p.evaluate(() => { window.GRIMOIRE_CARTE.afficher(false); });
   verifier("hors édition (boîtes masquées), la popup ne s'ouvre pas", await p.evaluate(() => !window.modeEditionZonesLivre()) && !(await fenetre()).ouverte);
   await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); });
-  verifier("sans le mode DEV, la région d'une boîte ne se change pas", await p.evaluate(async () => (await window.GRIMOIRE_CARTE.lierRegion(12, 9)) === false && window.__docs["Carte_Livre/Zones"].Zones["12"].Region === 4));
+  verifier("sans le mode DEV, la région d'une boîte ne se change pas", await p.evaluate(async () => (await window.GRIMOIRE_CARTE.lierRegion(12, 9)) === false && window.__docs["Carte_Livre/Zones_Monde_581"].Zones["12"].Region === 4));
 });
 
 // =========================================================================

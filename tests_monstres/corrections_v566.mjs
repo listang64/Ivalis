@@ -45,7 +45,7 @@ titre("1. LE CODE : plus d'adresse Cloudinary écrite dans le jeu, plus de migra
 await section(async () => {
   const ix = lire("index.html");
   const vTrace = Number((lire('trace_combat.js').match(/VERSION_IVALIS\s*=\s*(\d+)/) || [])[1]), vJson = JSON.parse(lire('version.json') || "{}").version;
-  verifier("version 566 (trace_combat.js, version.json)", vTrace === 566 && vJson === 566, `${vTrace} / ${vJson}`);
+  verifier("version 566 ou plus, identique dans trace_combat.js et version.json", vTrace >= 566 && vTrace === vJson, `${vTrace} / ${vJson}`);
   const iService = ix.indexOf('<script src="images_service.js?v=1">'), iAdapt = ix.indexOf('<script src="images_cloudinary.js?v=1">');
   const iPremier = ix.search(/<script (type="module" )?src="(?!images_)/);
   verifier("index.html : le service puis l'adaptateur, chargés avant les autres scripts", iService > 0 && iAdapt > iService && iAdapt < iPremier, `${iService} ${iAdapt} ${iPremier}`);

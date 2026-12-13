@@ -33,10 +33,8 @@
 .vue-carte-region.dans-le-livre #carte-region-table, .vue-carte-region.dans-le-livre .table-ombre,
 .vue-carte-region.dans-le-livre #carte-region-dessus { display: none !important; }
 .vue-carte-region.dans-le-livre.en-tourne { visibility: hidden; }
-/* (v373) Plus d'ombre sur les cartes (Nico : « pas besoin d'ombrage sur ces maps ») : ni la
-   pliure par-dessus la carte vivante (retirée), ni l'ombre du dos sur les pages qui portent
-   une carte (la page de droite des régions, la double page du monde). */
-.page-region.droite::after, .page-region.paysage::after, .page-carte::after { display: none; }
+/* La carte du monde retrouve la pliure des pages. La vue régionale reste sans ombre. */
+.page-region.droite::after, .page-region.paysage::after { display: none; }
 .region-titre-livre { position: absolute; left: 0; top: 0; width: 50%; height: 100%; z-index: 45; pointer-events: none; }
 .region-titre-livre.en-tourne { visibility: hidden; }
 /* (v310) Le bouton du voyage n'est plus sur le livre : le marque-page de la marche le remplace (grimoire.css). */

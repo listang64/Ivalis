@@ -23,24 +23,24 @@
 //      une action (ACTIONS_ZONES_LIVRE[numéro], à venir) la jouera au clic.
 //  Les boîtes vivent sur la double page entière, en unités de l'image du
 //  livre (les deux pages : 1514 × 984 ; la page de gauche de 0 à 757).
-//  La base : Carte_Livre/Zones — { Prochain_Numero, Zones: { "<n>":
+//  La base : Carte_Livre/Zones_Monde_581 — { Prochain_Numero, Zones: { "<n>":
 //  { Numero, Points: [{ x, y }, …], Region } } }, écouté par tous les postes.
 //
 //  (v564) LES RÉGIONS DE LA CARTE DU MONDE. Nico : « un outil DEV pour la map
 //  principale, que je puisse faire des boîtes par région, de ses limites, et
 //  qu'ensuite, en mode édition, en cliquant sur la boîte, ça ouvre une popup
 //  pour rentrer la description de cette région ». Chaque boîte porte sa région
-//  (Region : le numéro de sa fiche, Cartes_Regionales/{n} ; 0 = aucune ; absent
-//  = la table d'avant, grimoire_regions.js). En édition, un clic sur une boîte
+//  (Region : le numéro de sa fiche, Cartes_Regionales/{n} ; 0 = aucune). En édition, un clic sur une boîte
 //  (sans la glisser) ouvre la fenêtre du descriptif (descriptifs_regions.js),
 //  avec le choix de la région de la boîte. La boîte borne la région : le point
-//  doré du groupe s'y pose (grimoire_regions.js).
+//  rouge du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 const LARGEUR = 1514, HAUTEUR = 984;
-const CHEMIN = ["Carte_Livre", "Zones"];
+// Nouveau tracé indépendant : les anciennes boîtes restent dans Carte_Livre/Zones.
+const CHEMIN = ["Carte_Livre", "Zones_Monde_581"];
 const CLE_VISIBLES = "ivalis_ZONES_LIVRE_VISIBLES";
 const CLE_ONGLET = "ivalis_DEV_ONGLET";
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -107,14 +107,51 @@ function pointDepuisEcran(x, y) {
 }
 window.pointZoneLivreDepuisEcran = pointDepuisEcran;
 
+// Le document partagé signale seulement la disponibilité du fichier connu.
+// Les justificatifs d'envoi restent gérés par le service d'images de ce poste.
+let cartePubliee = false;
+async function publierCarte() {
+    if (!estDev() || !window.COMPTE_JOUEUR?.admin || cartePubliee) return;
+    const bouton = document.getElementById("btn-publier-carte");
+    const info = document.getElementById("etat-publication-carte");
+    const images = window.IMAGES, g = G();
+    if (!images.pret()) {
+        info.textContent = "Configure d’abord Cloudinary dans les paramètres du jeu.";
+        return;
+    }
+    bouton.disabled = true;
+    info.textContent = "Envoi de la carte…";
+    try {
+        const rep = await fetch(g.CARTE_LOCALE);
+        if (!rep.ok) throw new Error("Carte introuvable");
+        const fichier = await rep.blob();
+        const cle = images.cle(g.CARTE_CLOUD);
+        const depot = await images.deposer(fichier, { remplacer: cle });
+        const src = images.url(g.CARTE_CLOUD);
+        if (depot.cle !== cle || new URL(depot.original).pathname.split("/")[1] !== new URL(src).pathname.split("/")[1])
+            throw new Error("Compte ou identifiant inattendu");
+        const essai = new Image();
+        essai.src = src;
+        await essai.decode();
+        await setDoc(ref(), { CartePubliee: true }, { merge: true });
+        cartePubliee = true;
+        g.afficherCarteMonde(src);
+        info.textContent = "Carte publiée sur Cloudinary.";
+        majPopup();
+    } catch {
+        info.textContent = "Publication impossible. La carte intégrée reste disponible.";
+    } finally {
+        bouton.disabled = false;
+    }
+}
+
 // --- LA BASE -----------------------------------------------------------------
 function lireDocument(data) {
     const zones = {};
     Object.entries((data && data.Zones) || {}).forEach(([cle, z]) => {
         const numero = Number((z && z.Numero) || cle);
         const points = Array.isArray(z && z.Points) ? z.Points.map(p => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) : [];
-        // (v564) La région de la boîte : un numéro de fiche, 0 (aucune), ou null (la table d'avant).
-        const region = z && z.Region !== undefined && z.Region !== null && Number.isFinite(Number(z.Region)) ? Math.max(0, Number(z.Region)) : null;
+        const region = Math.max(0, Number(z?.Region) || 0);
         if (numero > 0 && points.length >= 3) zones[numero] = { numero, points, region };
     });
     return zones;
@@ -123,6 +160,9 @@ function lireDocument(data) {
 const signaler = () => { try { window.dispatchEvent(new CustomEvent("zones-livre-maj")); } catch (e) { /* vieux navigateur */ } };
 function appliquer(data) {
     if (geste) { enAttente = data; return; }
+    cartePubliee = data?.CartePubliee === true;
+    const g = G();
+    if (g) g.afficherCarteMonde(cartePubliee ? window.IMAGES.url(g.CARTE_CLOUD) : g.CARTE_LOCALE);
     window.ZONES_LIVRE = lireDocument(data);
     const max = Math.max(0, ...Object.keys(window.ZONES_LIVRE).map(Number));
     prochainNumero = Math.max(Number(data && data.Prochain_Numero) || 1, max + 1);
@@ -130,12 +170,7 @@ function appliquer(data) {
     signaler();
     dessiner();
 }
-// (v564) La région d'une boîte (celle qu'on lui a donnée, sinon la table d'avant).
-const regionDe = (numero) => {
-    const n = Number(numero), z = window.ZONES_LIVRE[n];
-    if (z && z.region !== null && z.region !== undefined) return z.region > 0 ? z.region : null;
-    return (window.ZONE_VERS_REGION && Number(window.ZONE_VERS_REGION[n])) || null;
-};
+const regionDe = numero => window.ZONES_LIVRE[Number(numero)]?.region || null;
 // (v564) Donner sa région à une boîte (0 : aucune).
 async function lierRegion(numero, region) {
     const n = Number(numero), z = window.ZONES_LIVRE[n];
@@ -173,10 +208,10 @@ async function creerZone() {
             const data = snap.exists() ? snap.data() : {};
             const existants = Object.keys(data.Zones || {}).map(Number);
             numero = Math.max(Number(data.Prochain_Numero) || 1, Math.max(0, ...existants) + 1, prochainNumero);
-            tx.set(ref(), { Prochain_Numero: numero + 1, Zones: { [numero]: { Numero: numero, Points: points } } }, { merge: true });
+            tx.set(ref(), { Prochain_Numero: numero + 1, Zones: { [numero]: { Numero: numero, Points: points, Region: 0 } } }, { merge: true });
         });
     } catch (e) { console.error("Nouvelle zone de la carte du livre :", e); }
-    window.ZONES_LIVRE[numero] = { numero, points: copie(points) };
+    window.ZONES_LIVRE[numero] = { numero, points: copie(points), region: 0 };
     prochainNumero = Math.max(prochainNumero, numero + 1);
     selection = numero;
     if (!visiblesCoche()) afficher(true);
@@ -188,6 +223,7 @@ async function supprimerZone(numero, options) {
     if (!n || !window.ZONES_LIVRE[n]) return false;
     if (!(options && options.sansConfirmer) && !confirm(`Supprimer la boîte n° ${n} ? Son numéro ne resservira pas.`)) return false;
     delete window.ZONES_LIVRE[n];
+    signaler();
     if (selection === n) selection = null;
     dessiner();
     try { await updateDoc(ref(), { ["Zones." + n]: deleteField() }); }
@@ -352,6 +388,8 @@ function poserOnglets() {
         <button type="button" id="btn-zones-livre-supprimer" class="popup-regions-bouton secondaire" disabled>Supprimer cette boîte</button>
         <div id="zones-livre-total" class="popup-regions-total"></div>
         <p class="popup-regions-aide">Sur la double page de la carte du monde, une boîte par région, à ses limites : glissée, elle se déplace ; ses coins s'étirent ; un clic sur un bord ajoute un point, un double-clic sur un point l'enlève. Un clic sur la boîte ouvre sa région : son nom et son descriptif pour le MJ.</p>
+        <div id="publication-carte" hidden><button type="button" class="popup-regions-bouton" id="btn-publier-carte">Publier la carte sur Cloudinary</button></div>
+        <div id="etat-publication-carte" class="popup-regions-info" role="status"></div>
         <div class="popup-regions-sous-titre">⚔️ Le combat du récit</div>
         <button type="button" id="btn-passer-combat-rp" class="popup-regions-bouton">Passer le combat (compté gagné)</button>
         <p class="popup-regions-aide">(v307) Un combat lancé se termine aussitôt, comme une victoire : le Narrateur reprend le récit.</p>`;
@@ -367,6 +405,7 @@ function poserOnglets() {
     document.getElementById("case-zones-livre-visibles").addEventListener("change", (e) => afficher(e.target.checked));
     document.getElementById("btn-zones-livre-nouvelle").addEventListener("click", () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); creerZone(); });
     document.getElementById("btn-zones-livre-supprimer").addEventListener("click", () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); supprimerZone(); });
+    document.getElementById("btn-publier-carte").addEventListener("click", publierCarte);
     document.getElementById("btn-passer-combat-rp").addEventListener("click", (e) => {
         const actif = typeof window.combatRPActif === "function" && window.combatRPActif();
         if (!actif) { e.currentTarget.nextElementSibling.textContent = "Aucun combat du récit en cours."; return; }
@@ -390,6 +429,8 @@ function afficher(oui) {
     dessiner();
 }
 function majPopup() {
+    const publication = document.getElementById("publication-carte");
+    if (publication) publication.hidden = !window.COMPTE_JOUEUR?.admin || cartePubliee;
     const info = document.getElementById("zones-livre-selection");
     const suppr = document.getElementById("btn-zones-livre-supprimer");
     const total = document.getElementById("zones-livre-total");
@@ -415,9 +456,6 @@ function suivreLeLivre() {
 }
 function entrer() {
     suivreLeLivre();
-    // Les deux images de la carte se chargent tout de suite (la page ne doit pas attendre).
-    const g = G();
-    if (g && (g.IMAGES_CARTE_PAGES || g.IMAGES_CARTE)) Object.values(g.IMAGES_CARTE_PAGES || g.IMAGES_CARTE).forEach(src => { const i = new Image(); i.decoding = "async"; i.src = src; });
     dessiner();
 }
 (function demarrer() {
