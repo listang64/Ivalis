@@ -46,7 +46,7 @@
 //  Taille_Monde (en pixels de la carte du monde), Taille_Region (en part de
 //  la hauteur de la carte régionale).
 // =========================================================================
-import { DISTANCE_JOUR, distanceRegion, positionLivre } from "./distances_carte.js?v=1";
+import { DISTANCE_JOUR, distanceRegion, positionLivre } from "./distances_carte.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import {
     doc, collection, onSnapshot, setDoc, updateDoc, addDoc, deleteField, runTransaction, getDoc

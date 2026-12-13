@@ -35,7 +35,7 @@
 //  avec le choix de la région de la boîte. La boîte borne la région : le point
 //  rouge du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
-import { PAS_JOUR } from "./distances_carte.js?v=1";
+import { JOURS_ECHELLE, LARGEUR_ECHELLE, PAS_JOUR } from "./distances_carte.js?v=2";
 import { creerNomsCarte } from "./noms_carte.js?v=3";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -220,14 +220,14 @@ function leCalque() {
 }
 // Repère gravé au bas de la mer, dans le même SVG que les zones et les noms.
 function echelleMarche() {
-    const largeur = 3 * PAS_JOUR;
+    const largeur = LARGEUR_ECHELLE;
     const g = el("g", { class: "echelle-marche", transform: "translate(146 929)", "pointer-events": "none" });
     const legende = el("text", { "text-anchor": "middle", y: -16 });
-    legende.textContent = "3 jours de marche";
+    legende.textContent = `${JOURS_ECHELLE} jours de marche`;
     g.appendChild(legende);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < JOURS_ECHELLE; i++) {
         g.appendChild(el("rect", { x: i * PAS_JOUR - largeur / 2, y: -4, width: PAS_JOUR, height: 8,
-            fill: i === 1 ? "#422612" : "#f8dfa3", stroke: "#341d0c", "stroke-width": 2 }));
+            fill: i % 2 === 1 ? "#422612" : "#f8dfa3", stroke: "#341d0c", "stroke-width": 2 }));
     }
     for (const x of [-largeur / 2, largeur / 2]) {
         g.appendChild(el("path", { transform: `translate(${x} 0)`, d: "M0 -10 L5 0 0 10 -5 0Z",

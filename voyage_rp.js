@@ -24,7 +24,7 @@
 //    actions (le vote vient juste après la narration, apresLeMJ).
 //  · LES LIEUX CITÉS dans la narration (apresLeMJ, MIA_LIEUX) entrent au registre des lieux connus (decouvertes.js).
 // =========================================================================
-import { distanceMarche, distanceRegion, positionLivre } from "./distances_carte.js?v=1";
+import { distanceMarche, distanceRegion, positionLivre } from "./distances_carte.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, addDoc, collection, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import * as EX from "./exploration_pur.js?v=1";

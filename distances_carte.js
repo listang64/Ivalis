@@ -1,7 +1,11 @@
 // La règle du livre et la marche partagent les mêmes unités, indépendantes du zoom.
-// Longueur reste dans les unités historiques des voyages enregistrés (0,10 par jour).
-export const PAS_JOUR = 32; // unités du viewBox 1514 × 984
-export const DISTANCE_JOUR = 0.1;
+// Les 96 unités du livre correspondent toujours à 0,30 dans les voyages
+// enregistrés. Seule la distance parcourue en une journée change.
+export const LARGEUR_ECHELLE = 96;
+export const JOURS_ECHELLE = 5;
+const LONGUEUR_ECHELLE = 0.30;
+export const PAS_JOUR = LARGEUR_ECHELLE / JOURS_ECHELLE;
+export const DISTANCE_JOUR = LONGUEUR_ECHELLE / JOURS_ECHELLE;
 
 // Même projection que le point rouge, y compris pour les régions non rectangulaires.
 // Relire à chaque calcul : le DEV peut déplacer, redimensionner ou relier une boîte.
@@ -10,7 +14,7 @@ export function positionLivre(n, point) {
 }
 
 export function distanceMarche(a, b) {
-    return Math.hypot(b.x - a.x, b.y - a.y) / PAS_JOUR * DISTANCE_JOUR;
+    return Math.hypot(b.x - a.x, b.y - a.y) / LARGEUR_ECHELLE * LONGUEUR_ECHELLE;
 }
 
 // Une région sans boîte garde sa mesure régionale. Les lacets aléatoires de

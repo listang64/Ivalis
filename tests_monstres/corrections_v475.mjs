@@ -371,12 +371,16 @@ await section(async () => {
 titre("5. LE VOYAGE : PLUS DE NUIT, LES JOURS DÉFILENT PENDANT LA MARCHE, LA DATE QUI ROULE");
 // =========================================================================
 await section(async () => {
-  const d = await p.evaluate(() => ({ dist: window.DISTANCE_JOUR_VOYAGE, j: [0.09, 0.1, 0.25, 0.45].map(l => window.joursDeMarcheVoyage(l)) }));
-  verifier("deux fois plus de jours pour la même route (10 % de carte par jour)", d.dist === 0.1 && JSON.stringify(d.j) === "[1,1,3,5]", JSON.stringify(d));
+  const d = await p.evaluate(() => ({ dist: window.DISTANCE_JOUR_VOYAGE, j: [0.06, 0.12, 0.3, 0.6].map(l => window.joursDeMarcheVoyage(l)) }));
+  verifier("une longueur de 0,30 prend cinq jours de marche", d.dist === 0.06 && JSON.stringify(d.j) === "[1,2,5,10]", JSON.stringify(d));
+  // La moitié d’une boîte de 192 unités correspond exactement à la règle de la carte.
+  await p.evaluate(() => window.GRIMOIRE_CARTE.appliquer({ Zones: { 7: { Region: 2, Points: [
+    { x: 100, y: 120 }, { x: 292, y: 120 }, { x: 292, y: 320 }, { x: 100, y: 320 }
+  ] } } }));
   await p.evaluate(() => { window.__docs["Date_En_Jeu/actuelle"] = { Jour: "99", Annee: "3" }; window.DATE_EN_JEU_ACTUELLE = { jour: "99", annee: "3" }; });
-  await lancerVoyageRegional({ x: 0.25, y: 0.6 }, { x: 0.75, y: 0.45 });
+  await lancerVoyageRegional({ x: 0.25, y: 0.6 }, { x: 0.75, y: 0.6 });
   const v0 = await v();
-  verifier("le départ : la marche du jour 1", v0 && v0.Etat === "marche" && v0.Jour === 1 && v0.Jours >= 3, JSON.stringify(v0 && [v0.Etat, v0.Jour, v0.Jours]));
+  verifier("le départ : la marche du jour 1", v0 && v0.Etat === "marche" && v0.Jour === 1 && v0.Jours === 5 && v0.Etapes.join() === "0.2,0.4,0.6,0.8,1", JSON.stringify(v0 && [v0.Etat, v0.Jour, v0.Jours]));
   const etats = [];
   let dates = [];
   for (let i = 0; i < 12; i++) {
@@ -402,7 +406,7 @@ await section(async () => {
     }
     if (!apres) break;
   }
-  verifier("jamais de nuit ni de campement, jusqu'à l'arrivée", etats.length >= 3 && !etats.some(e => /nuit/.test(e)) && etats[etats.length - 1] === "fin", etats.join());
+  verifier("jamais de nuit ni de campement, jusqu'à l'arrivée", etats.join() === "marche2,marche3,marche4,marche5,fin", etats.join());
   verifier("un jour de plus à chaque journée de marche (Jours − 1 en tout)", Number(dates[dates.length - 1]) === 99 + v0.Jours - 1, JSON.stringify(dates));
   verifier("plus de « JOUR 2 » en grand", !/annoncerJour\(k\)/.test(lire("voyage_groupe.js").replace(/function annoncerJour\(k\)/, "")));
   const ici = await p.evaluate(() => ({ fin: window.__docs["Systeme_Parties/P1"].Voyage_Termine, lieu: window.__docs["Systeme_Parties/P1"].Situation }));

@@ -29,7 +29,7 @@
 //    · dans un lieu connu : la région et le lieu (sa fiche est déjà jointe) ;
 //    · dans les deux cas : le descriptif RP de la région et son lore.
 // =========================================================================
-import { distanceRegion, DISTANCE_JOUR } from "./distances_carte.js?v=1";
+import { distanceRegion, DISTANCE_JOUR } from "./distances_carte.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 

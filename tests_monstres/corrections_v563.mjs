@@ -313,11 +313,15 @@ await section(async () => {
     7: { Region: 3, Points: [{ x: 100, y: 120 }, { x: 175, y: 110 }, { x: 120, y: 225 }] }
   } }));
   const echelle = await p.locator("#calque-zones-livre .echelle-marche").evaluate(g => ({
-    legende: g.textContent, segments: [...g.querySelectorAll("rect")].map(r => r.width.baseVal.value),
+    legende: g.textContent, segments: [...g.querySelectorAll("rect")].map(r => ({
+      x: r.x.baseVal.value, largeur: r.width.baseVal.value, couleur: r.getAttribute("fill")
+    })),
     clics: getComputedStyle(g).pointerEvents
   }));
-  verifier("trois segments d’un jour en bas de la carte, sans intercepter les clics",
-    echelle.legende === "3 jours de marche" && echelle.segments.join() === "32,32,32" && echelle.clics === "none");
+  verifier("la règle conserve ses deux extrémités et affiche cinq segments alternés sans intercepter les clics",
+    echelle.legende === "5 jours de marche" && echelle.clics === "none" && echelle.segments.length === 5 &&
+    echelle.segments.every((s, i, liste) => Math.abs(s.x - (i * 19.2 - 48)) < 0.001 &&
+      Math.abs(s.largeur - 19.2) < 0.001 && (!i || s.couleur !== liste[i - 1].couleur)));
   const zone = await p.evaluate(() => Object.keys(window.ZONE_VERS_REGION).find(z => window.ZONE_VERS_REGION[z] === 3));
   const direct = await p.evaluate(z => {
     window.ACTIONS_ZONES_LIVRE[z]();
@@ -331,7 +335,7 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("v591. LES DISTANCES DU LIVRE");
+titre("v592. LES DISTANCES DU LIVRE");
 await section(async () => {
   const r = await p.evaluate(() => {
     const rect = (Region, x, largeur, hauteur) => ({ Region, Points: [
@@ -350,6 +354,8 @@ await section(async () => {
         4: { numero: 4, points: rect(4, 100, 100, 100).Points } };
       carte(800, 920);
       const horizontal = trajet("L_KESH"), vertical = trajet("L_LOIN");
+      const tropLoin = !window.lieuxProchesDuGroupe().some(v => v.id === "L_KESH");
+      carte(480, 600);
       const proches = window.lieuxProchesDuGroupe().find(v => v.id === "L_KESH")?.jours;
       carte(400, 520);
       const reduit = trajet("L_KESH"), voisin = trajet("L_AUTRE");
@@ -363,17 +369,18 @@ await section(async () => {
       window.quitterChoixVoyage();
       carte(400, 820);
       const loin = !window.regionsVoisines(3, 4);
-      return { horizontal, vertical, proches, reduit, voisin, libre, loin, carteJours, route };
+      return { horizontal, vertical, tropLoin, proches, reduit, voisin, libre, loin, carteJours, route };
     } finally {
       window.REGIONS_CARTE = anciennes;
       window.GRIMOIRE_CARTE.appliquer({ Zones: { 7: rect(3, 100, 300, 240) } });
     }
   });
-  verifier("96 unités valent trois jours sur chaque axe, estimation, trajet et étapes compris",
-    r.horizontal.join() === "3,3,3" && r.vertical.join() === "3,3,3" && Math.abs(r.proches - 3) < 1e-6, JSON.stringify(r));
+  verifier("96 unités valent cinq jours sur chaque axe, estimation, trajet et étapes compris",
+    r.horizontal.join() === "5,5,5" && r.vertical.join() === "5,5,5", JSON.stringify(r));
+  verifier("le narrateur retient le lieu à trois jours, mais pas à cinq", r.tropLoin && Math.abs(r.proches - 3) < 1e-6);
   verifier("redimensionner la boîte actualise le trajet ; autre région à 300 unités",
-    r.reduit.join() === "2,2,2" && r.voisin.join() === "10,10,10", JSON.stringify(r));
-  verifier("depuis la carte, une région voisine affiche son trajet et compte les deux étapes", r.route && r.carteJours === 10, JSON.stringify(r));
+    r.reduit.join() === "3,3,3" && r.voisin.join() === "16,16,16", JSON.stringify(r));
+  verifier("depuis la carte, une région voisine affiche son trajet et compte les deux étapes", r.route && r.carteJours === 16, JSON.stringify(r));
   verifier("les boîtes liées priment sur les anciens contours pour les régions voisines", r.libre && r.loin);
 });
 
