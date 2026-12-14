@@ -3,12 +3,9 @@
    =========================================================================
    L'image pleine page en 9 couches, bord à bord, le bas collé au bas de
    l'écran ; les encarts des personnages glissés entre les couches ; les cinq
-   boutons Laurier en haut et le retour au récit en bas.
+   actions du sous-menu.
    ========================================================================= */
 .ecran-camp {
-  /* Les images mesurent 540 × 248. Réserver la place des emblèmes dès le chargement. */
-  --largeur-bouton-camp: min(18.65vw, 20vw - 12px, 280px);
-  --hauteur-barre-camp: calc(var(--largeur-bouton-camp) * 248 / 540);
   position: fixed; inset: 0; z-index: 32; display: none; overflow: hidden; background: #000;
   opacity: 0; transition: opacity 0.6s ease;
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
@@ -27,8 +24,20 @@
 #ecran-grimoire.camp-dessous::before { opacity: 0; }
 #ecran-grimoire.camp-dessous.camp-noir::before { opacity: 1; }   /* le retour : le noir revient, le livre devant */
 #ecran-grimoire.camp-ouvert { visibility: hidden; }
+#ecran-grimoire.camp-ouvert :is(.menu-livre, .bandeau-son.ouvert) { visibility: visible; pointer-events: auto; }
+#ecran-grimoire.vers-le-camp:not(.camp-ouvert) #sous-menu-livre { visibility: hidden; pointer-events: none; opacity: 0; }
+#ecran-grimoire.vers-le-camp #grimoire-scene { pointer-events: none; }
 
 /* LE DÉCOR : un contexte d'empilement, où couches et encarts s'intercalent (z-index posés par le script). */
+/* En portrait, prolonger le paysage sous le menu sans déplacer les personnages. */
+@media (max-aspect-ratio: 4/3) {
+  .ecran-camp::before {
+    content: ""; position: absolute; inset: -12px; pointer-events: none;
+    background: linear-gradient(#110b0799, #24150447), var(--paysage-camp) center / cover;
+    filter: blur(7px);
+  }
+  .decor-camp { mask-image: linear-gradient(transparent, black 12%); }
+}
 .decor-camp { position: absolute; z-index: 0; }
 /* (v532) Nico : « active un filtre sur l'image du camp et des avatars, ce n'est toujours pas la même couleur : un filtre ou
    des réglages de couleur pour harmoniser toutes les teintes ». Un voile de teinte par-dessus tout le décor (couches et
@@ -68,38 +77,6 @@
 .outils-encarts-camp button, .outils-encarts-camp select { padding: 5px 9px; border-radius: 5px; border: 1px solid rgba(243, 233, 214, 0.5); background: #2a1d12;
   color: #f3e9d6; font: inherit; cursor: pointer; }
 
-/* LES CINQ BOUTONS, ÉCRITS SUR UNE AQUARELLE. */
-/* (v491) Les boutons s'espacent sur toute la largeur de l'écran. */
-/* (v557) Nico : « descends un peu les boutons du camp, pour laisser une petite marge » : 12 px de plus. */
-.barre-camp { position: absolute; top: calc(max(14px, var(--marge-haute)) + 12px); left: 16px; right: 16px; z-index: 200;
-  display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 0 6px; }
-@media (max-width: 680px) {
-  /* Trois actions puis deux, centrées. La croix des feuilles reste sous la seconde rangée. */
-  .ecran-camp {
-    --largeur-bouton-camp: calc((100vw - 46px) / 3);
-    --hauteur-barre-camp: calc(2 * var(--largeur-bouton-camp) * 248 / 540);
-  }
-}
-.bouton-camp { position: relative; background: none; border: 0; padding: 0; cursor: pointer;
-  width: var(--largeur-bouton-camp); line-height: 0; transition: transform 0.15s ease; }
-.bouton-camp img { display: block; width: 100%; height: auto; pointer-events: none; -webkit-user-drag: none; }
-.bouton-camp:focus-visible { outline: 2px solid #fff4d2; outline-offset: 1px; box-shadow: 0 0 0 4px #183829; }
-.bouton-camp:hover { transform: translateY(-1px) scale(1.03); }
-.bouton-camp.eteint { opacity: 0.6; }
-
-/* LE RETOUR AU LIVRE ET LA NOTE. */
-.retour-livre-camp {
-  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 200;
-  display: grid; place-items: center; width: clamp(108px, 13vw, 150px); aspect-ratio: 1;
-  padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent; transition: transform 0.18s ease;
-}
-.retour-livre-camp img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
-  filter: drop-shadow(0 4px 3px #241204ce) drop-shadow(0 0 1px #241204); }
-@media (hover: hover) { .retour-livre-camp:hover { transform: scale(1.06); } }
-.retour-livre-camp:active { transform: scale(0.96); }
-.retour-livre-camp:focus-visible { outline: 2px solid #e2b44c; outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { .retour-livre-camp { transition: none; } }
 .note-camp { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); z-index: 220; margin: 0; padding: 8px 16px; border-radius: 6px;
   max-width: calc(100vw - 32px); background: rgba(244, 232, 208, 0.95); color: #24150a; font-family: 'Almendra', serif; font-size: 16px;
   opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
@@ -126,7 +103,7 @@
 .feuilles-camp:not(.sorties) .feuille-camp { transition-timing-function: cubic-bezier(0.55, 0, 0.75, 0.2); transition-duration: 0.5s; }
 .page-feuille-camp { position: absolute; inset: 0; overflow: hidden; }
 .page-feuille-camp::after { display: none; }   /* pas de pliure : une feuille seule */
-.fermer-feuilles-camp { position: absolute; top: calc(14px + var(--marge-haute)); right: 16px; z-index: 2; pointer-events: auto; width: 40px; height: 40px; border-radius: 50%;
+.fermer-feuilles-camp { position: absolute; top: calc(10px + var(--bas-frise)); right: 16px; z-index: 2; pointer-events: auto; width: 40px; height: 40px; border-radius: 50%;
   border: 2px solid #c99a3a; background: rgba(40, 22, 10, 0.85); color: #f3e6c8; font-size: 20px; cursor: pointer;
   opacity: 0; transition: opacity 0.4s ease 0.3s; }
 .feuilles-camp.sorties .fermer-feuilles-camp { opacity: 1; }
@@ -143,10 +120,7 @@
 .dev-encarts-camp svg { width: 100%; height: 100%; fill: #b3261e; fill-rule: evenodd; transition: transform 0.4s ease; }
 .dev-encarts-camp:hover svg { transform: rotate(60deg); }
 
-/* (v536) Les feuilles du camp, calées en bas, sous les boutons (camp_feuilles.js, largeurFeuille) ; la barre des boutons
-   reste au-dessus du voile, pour passer d'une double page à l'autre. */
 .feuille-camp { bottom: 2vh; }
-#ecran-camp:has(.feuilles-camp) .barre-camp { z-index: 250; }
 /* (v536) Nico : « l'ombre sous les pieds des personnages, fais-la en hachures, pour qu'elle colle au reste de l'image ».
    Des traits d'encre obliques, serrés, qui s'éclaircissent vers le bord de l'ellipse (un masque elliptique). */
 .silhouette-camp::after { height: 9%;
@@ -154,7 +128,3 @@
   -webkit-mask-image: radial-gradient(ellipse at center, #000 0%, rgba(0, 0, 0, 0.85) 38%, rgba(0, 0, 0, 0) 72%);
   mask-image: radial-gradient(ellipse at center, #000 0%, rgba(0, 0, 0, 0.85) 38%, rgba(0, 0, 0, 0) 72%); }
 .perso-camp.compagnon .silhouette-camp::after { height: 11%; }
-/* (v536) La barre au-dessus du voile ne capte que ses boutons ; la croix des feuilles descend juste sous elle. */
-#ecran-camp:has(.feuilles-camp) .barre-camp { pointer-events: none; }
-#ecran-camp:has(.feuilles-camp) .barre-camp > * { pointer-events: auto; }
-.fermer-feuilles-camp { top: calc(max(14px, var(--marge-haute)) + 12px + var(--hauteur-barre-camp) + 14px); }   /* (v557) + 12 px, sous la barre descendue */

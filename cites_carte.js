@@ -1,18 +1,46 @@
-import { CITES, imageCite } from "./cites_monde.js?v=3";
+import { CITES, imageCite } from "./cites_monde.js?v=4";
 import { exporterCarte } from "./export_carte.js?v=1";
 
 const CLE = "ivalis_brouillon_cites_602";
 const format = "Ivalis/Cites_Monde_600";
 const secours = (c, nom) => "images/cites/" + c.cle + (nom ? "-nom" : "") + ".webp";
 
+// Réutiliser le nœud décodé, y compris si le joueur ouvre la cité en cours de chargement.
+const panoramas = new Map();
+function vueCite(c) {
+    const url = imageCite(c, window.VILLAGES_REGIONAUX?.[c.id]?.image);
+    const avant = panoramas.get(c.id);
+    if (avant?.url === url) return avant.image;
+    const image = new Image();
+    image.alt = "Vue de " + c.nom;
+    image.draggable = false;
+    image.addEventListener("error", () => {
+        image.src = secours(c, false) + (c.id === "L-ARCAI" ? "?v=601" : "");
+    }, { once: true });
+    image.src = url;
+    panoramas.set(c.id, { url, image });
+    image.decode?.().catch(() => {});
+    return image;
+}
+function prechargerCites() {
+    if (window.GRIMOIRE?.ouvert()) CITES.forEach(vueCite);
+}
+window.addEventListener("livre-ouvert", prechargerCites);
+window.addEventListener("villages-regionaux-maj", prechargerCites);
+prechargerCites();
+
 function panorama(c) {
     const fenetre = document.createElement("dialog");
     fenetre.className = "panorama-cite";
     fenetre.setAttribute("aria-label", c.nom);
     fenetre.innerHTML = `
-        <img draggable="false" alt="Vue de ${c.nom}">
         <div class="cartouche-cite">${c.nom}</div>
-        <button type="button" class="fermer-cite" aria-label="Fermer">×</button>
+        <button type="button" class="fermer-cite" aria-label="Fermer">
+          <svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+            <path d="M5 5l6 3 5 6 5-6 6-3-3 6-6 5 6 5 3 6-6-3-5-6-5 6-6 3 3-6 6-5-6-5z"/>
+            <path d="M16 1l2 3-2 3-2-3zM16 25l2 3-2 3-2-3zM1 16l3-2 3 2-3 2zM25 16l3-2 3 2-3 2z"/>
+          </svg>
+        </button>
         <button type="button" class="loupe-cite" title="Ouvrir la fiche de ${c.nom}" aria-label="Ouvrir la fiche de ${c.nom}">
           <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
             <circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="8" stroke-width="1"/>
@@ -20,9 +48,7 @@ function panorama(c) {
             <path d="m24 24 11 11" stroke-linecap="round" stroke-width="5"/>
           </svg>
         </button>`;
-    const image = fenetre.querySelector("img");
-    image.addEventListener("error", () => { image.src = secours(c, false) + (c.id === "L-ARCAI" ? "?v=601" : ""); }, { once: true });
-    image.src = imageCite(c, window.VILLAGES_REGIONAUX?.[c.id]?.image);
+    fenetre.prepend(vueCite(c));
     fenetre.querySelector(".fermer-cite").onclick = () => fenetre.close();
     fenetre.onclick = e => { if (e.target === fenetre) fenetre.close(); };
     fenetre.onclose = () => fenetre.remove();

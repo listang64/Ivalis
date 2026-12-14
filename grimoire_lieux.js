@@ -12,7 +12,7 @@
 //  « Y aller » / « Chercher ce lieu » : la proposition de voyage habituelle (voyage_rp.js, le vote des joueurs
 //  connectés) ; jamais un téléport (sauf l'outil DEV).
 // =========================================================================
-import { citeDe, imageCite } from "./cites_monde.js?v=3";
+import { citeDe, imageCite } from "./cites_monde.js?v=4";
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import * as EX from "./exploration_pur.js?v=1";

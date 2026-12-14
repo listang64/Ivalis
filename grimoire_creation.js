@@ -12,9 +12,7 @@
 //    · LES CLASSES : une double page par classe — l'image de fond de la classe
 //      sur toute la double page, voilée en dégradé sous le texte de gauche (le
 //      descriptif, les paliers, le choix) ;
-//    · sur le bord droit du livre, de petits marque-pages au nom de chaque race
-//      (puis de chaque classe), à l'aquarelle de sa couleur, pas tous alignés :
-//      un toucher mène à sa page ; seuls ceux de la partie où l'on est sortent ;
+//    · le sous-bandeau mène aux pages des peuples puis des classes.
 //    · LE COMPAGNON DU PISTEUR : une double page à lui (son nom, son allure), et
 //      à droite un loup à la plume, en emblème ;
 //    · LES CHAMPS À REMPLIR : deux doubles pages (l'identité ; le visage ; le
@@ -38,12 +36,6 @@ const echapper = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "
 const son = () => { try { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); } catch (e) {} };
 const modeDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-function hasard(graine) {
-    let s = 2166136261 >>> 0;
-    for (const c of String(graine)) { s ^= c.charCodeAt(0); s = Math.imul(s, 16777619) >>> 0; }
-    return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
 // LES COULEURS (Nico : « une couleur aquarelle correspondant à cette race »).
 const COULEURS_RACES = {
     "Humain": "#c09a52", "Ondari": "#3f8f8a", "Vargen": "#9a5a2e", "Ankylar": "#b8452a",
@@ -68,13 +60,6 @@ const fondRace = (r) => (r && (r.imageFond || FONDS_RACES[r.nom] || FONDS_RACES[
 // (v341) L'adresse attend dans data-src : prechargerAutour() la pose à l'avance (voir plus bas).
 const htmlFond = (url, cote) => url ? `<div class="fond-classe ${cote}" aria-hidden="true"><img data-src="${echapper(url)}" alt="" draggable="false" decoding="async"></div>` : "";
 window.FONDS_RACES_LIVRE = FONDS_RACES;
-const COULEURS_CLASSES = {
-    "Pisteur": "#5f7d3a", "Assassin": "#4f4f5a", "Chasseur de mages": "#4f6d8a", "Sentinelle": "#b0884a",
-    "Profanateur": "#6b2e4a", "Géomancien": "#8a6a3e", "Protecteur": "#a87a3a", "Oracle": "#c4ac52",
-    "Vampire": "#8a1f2a", "Sorcier": "#5a3f7a", "Médicus": "#4f9a84",
-    // (v343) les nouvelles classes
-    "Inquisiteur": "#7a5a2a", "Chaman": "#4f7a4a", "Berzerker": "#9a3a24", "Maudit": "#3f3a5a", "Prêtre de la lumière": "#c8a640"
-};
 const nuance = (hex, f) => {
     const n = parseInt(String(hex).slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     return "#" + c.map(v => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)).toString(16).padStart(2, "0")).join("");
@@ -91,7 +76,7 @@ const pg = {};                  // clé → page
 let sections = { races: [], classes: [] };   // [{ cle, nom, page }]
 let avecCompagnon = false;
 let avecTotem = false;          // (v512) le Chaman choisit son premier totem
-let onglets = null;             // le conteneur des marque-pages du bord droit
+let sectionOuverte = null, pageOnglet = null;
 const ranges = new Map();       // élément rangé dans le livre → { parent, suivant }
 const crochets = {};            // les fonctions d'origine, le temps de la création
 
@@ -367,7 +352,7 @@ function construire() {
         g.dataset.race = r.nom;
         g.innerHTML = htmlRace(r, i, races.length); d.innerHTML = htmlRaceDroite(r);
         pages.push(g, d);
-        sections.races.push({ cle: r.nom, nom: r.nom, page: g, couleur: COULEURS_RACES[r.nom] || "#a08060" });
+        sections.races.push({ cle: r.nom, nom: r.nom, page: g });
     });
     const classes = listeClasses();
     classes.forEach((c, i) => {
@@ -375,7 +360,7 @@ function construire() {
         g.dataset.classe = c.id;
         g.innerHTML = htmlClasseGauche(c, i, classes.length); d.innerHTML = htmlClasseDroite(c);
         pages.push(g, d);
-        sections.classes.push({ cle: c.id, nom: c.nom, page: g, couleur: COULEURS_CLASSES[c.nom] || "#7a6a5a", classe: c });
+        sections.classes.push({ cle: c.id, nom: c.nom, page: g, classe: c });
     });
     const cg = page("compagnon-g", "gauche", "page-compagnon"), cd = page("compagnon-d", "droite", "page-compagnon");
     cg.innerHTML = htmlCompagnonGauche(); cd.innerHTML = htmlCompagnonDroite();
@@ -408,78 +393,34 @@ function reecrireClasses() {
 }
 
 // ---------------------------------------------------------------------
-//  LES MARQUE-PAGES DU BORD DROIT
-// ---------------------------------------------------------------------
-// Glissés sous les pages (Nico : « comme s'ils sortaient »), ils passent sur la
-// tranche et dépassent de la couverture, à droite ;
-// pas tous alignés (Nico : « pour plus de naturel »). En unités de l'image du
-// livre (2000 × 1117) : la tranche va de x 1765 à x 1999.
-function creerOnglets() {
-    retirerOnglets();
-    const g = G(), scene = g && g.scene && g.scene(), livre = g && g.livre && g.livre();
-    if (!scene || !livre) return;
-    onglets = document.createElement("div");
-    onglets.className = "onglets-creation";
-    onglets.id = "onglets-creation";
-    const groupe = (nom, liste, haut, bas) => {
-        const n = liste.length, pas = (bas - haut) / n, h = Math.min(96, pas * 0.86);
-        return `<div class="groupe-onglets" data-groupe="${nom}">${liste.map((s, i) => {
-            const r = hasard("onglet-" + nom + s.cle);
-            // La racine sous la page de droite (bord à x 1765), le bout au-delà de la
-            // couverture (x ≈ 1960) ; un sur trois à peu près droit, les autres penchés.
-            const x = 1694 + r() * 34, y = haut + i * pas + (pas - h) / 2 + (r() * 2 - 1) * Math.min(10, pas * 0.12);
-            const signe = r() < 0.5 ? -1 : 1, droit = r() < 0.35, penche = nom === "classes" ? 2 + r() * 2.2 : 2.6 + r() * 3.4;
-            const a = (droit ? (r() * 2 - 1) * 0.8 : signe * penche).toFixed(2);
-            return `<button type="button" class="onglet-creation" data-cle="${echapper(s.cle)}" title="${echapper(s.nom)}"
-                style="--x:${x.toFixed(0)};--y:${y.toFixed(0)};--h:${h.toFixed(0)};--a:${a}deg;--bord:${(1765 - x).toFixed(0)};--taille:${nom === "classes" ? 23 : 28}">
-                <span class="papier-onglet">${lavis(teinteDe(s.couleur, "onglet", 0.55), "onglet-" + s.cle)}<span class="nom-onglet"><span>${echapper(nom === "classes" ? nomAffiche(s.classe) : s.nom)}</span></span></span></button>`;
-        }).join("")}</div>`;
-    };
-    onglets.innerHTML = groupe("races", sections.races, 92, 1010) + groupe("classes", sections.classes, 80, 1030);
-    scene.insertBefore(onglets, livre);
-    ajusterNoms();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajusterNoms).catch(() => {});
-    onglets.addEventListener("click", (ev) => {
-        const b = ev.target.closest(".onglet-creation");
-        if (!b) return;
-        ev.stopPropagation();
-        const s = [...sections.races, ...sections.classes].find(x => x.cle === b.dataset.cle);
-        if (s) { son(); aller(s.page); }
-    });
+//  Accès direct aux doubles pages. Ne pas dérouler les sections intermédiaires
+//  lorsque l'on feuillette plusieurs pages d'un seul geste.
+function retirerOnglets() {
+    if (sectionOuverte) window.SOUS_MENU.afficher(sectionOuverte);
+    sectionOuverte = pageOnglet = null;
 }
-// Le nom prend toute la place du marque-page (Nico : « en plus gros, qu'il prenne
-// tout l'espace ») : la hauteur du papier d'abord, puis réduit juste assez pour
-// tenir en largeur (« Chasseur de mages »). Le rapport ne dépend pas de l'échelle
-// du livre ; on le refait quand les écritures sont chargées.
-function ajusterNoms() {
-    if (!onglets) return false;
-    let fait = true;
-    onglets.querySelectorAll(".onglet-creation").forEach(b => {
-        const n = b.querySelector(".nom-onglet"), t = n && n.firstElementChild;
-        if (!t) return;
-        b.style.setProperty("--ajuste", "1");
-        const place = n.clientWidth, long = t.offsetWidth;
-        if (!place || !long) { fait = false; return; }
-        if (long > place) b.style.setProperty("--ajuste", (place / long * 0.97).toFixed(3));
-    });
-    if (fait) onglets.dataset.ajuste = "1";
-    return fait;
-}
-function retirerOnglets() { if (onglets && onglets.parentNode) onglets.parentNode.removeChild(onglets); onglets = null; }
-// Seuls sortent les marque-pages de la partie où l'on est ; celui de la page ouverte un peu plus.
 function majOnglets() {
-    if (!onglets) return;
-    if (onglets.dataset.ajuste !== "1") ajusterNoms();
-    const g = G(), pf = g && g.pageFlip && g.pageFlip();
-    const ici = pf ? pf.getCurrentPageIndex() : -1;
-    const dans = (liste) => { const idx = liste.map(s => g.indexDe(s.page)).filter(i => i >= 0); return idx.length && ici >= Math.min(...idx) - 1 && ici <= Math.max(...idx) + 1; };
-    const section = dans(sections.races) ? "races" : dans(sections.classes) ? "classes" : "";
-    onglets.querySelectorAll(".groupe-onglets").forEach(gr => gr.classList.toggle("sorti", gr.dataset.groupe === section));
-    onglets.querySelectorAll(".onglet-creation").forEach(b => {
-        const s = [...sections.races, ...sections.classes].find(x => x.cle === b.dataset.cle);
-        const i = s ? g.indexDe(s.page) : -1;
-        b.classList.toggle("ouvert", i >= 0 && (ici === i || ici === i + 1));
-    });
+    const g = G(), pf = g?.pageFlip();
+    if (!pf || g.defileEnCours() || pf.getState() !== "read") return;
+    const ici = pf.getCurrentPageIndex();
+    for (const section of ["races", "classes"]) {
+        const liste = sections[section];
+        const courante = liste.find(s => {
+            const i = g.indexDe(s.page);
+            return i > 0 && (ici === i || ici === i + 1);
+        });
+        if (!courante) continue;
+        if (sectionOuverte !== section) retirerOnglets();
+        if (pageOnglet === courante.page) return;
+        pageOnglet = courante.page;
+        sectionOuverte = section;
+        window.SOUS_MENU.afficher(section, liste.map(s => ({
+            id: s.cle, nom: s.classe ? nomAffiche(s.classe) : s.nom,
+            agir: () => { son(); aller(s.page); }
+        })), courante.cle);
+        return;
+    }
+    retirerOnglets();
 }
 
 // ---------------------------------------------------------------------
@@ -550,7 +491,6 @@ function agir(cible) {
             if (champ) champ.value = "";
         }
         reecrireClasses();
-        creerOnglets();
         const premiere = sections.classes.find(s => !etatClasse(s.classe).bloquee) || sections.classes[0];
         if (premiere) setTimeout(() => aller(premiere.page), 30);
         return;
@@ -647,7 +587,6 @@ function commencer(o = {}) {
     const suite = () => {
         construire();
         if (pourPnj) reecrireClasses();
-        creerOnglets();
         setTimeout(() => aller(pourPnj ? premiereClasse() : (sections.races[0] && sections.races[0].page)), 60);
         if (sections.races[1]) chargerFonds(sections.races[1].page);   // (v341) la suivante, déjà prête
     };
@@ -668,7 +607,7 @@ function terminer() {
     if (F() && F().poser) F().poser();
 }
 
-// La veille : les marque-pages suivent la page ouverte ; hors partie, tout s'efface.
+// La veille : les sous-onglets suivent la page ouverte ; hors partie, tout s'efface.
 // (v385) Endormie quand l'onglet est caché.
 setInterval(() => {
     try {

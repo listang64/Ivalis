@@ -25,14 +25,17 @@ export const ouvertes = () => !!etat;
 
 // (v520) Nico : « sur un écran large 4K, les feuilles un peu plus grosses ». Plafond de 640 px jusqu'à un écran de
 // 1280 px de haut ; au-delà, la moitié de la hauteur (1080 px sur un 4K à 100 %). iPad et PC 1080p : inchangés.
-// (v536) Nico : « dans le camp, baisse légèrement les pages, pour qu'elles ne soient pas au-dessus des boutons ». Les
-// feuilles tiennent entre le bas des boutons du camp et le bas de l'écran (calées en bas, camp_scene.css).
-function largeurFeuille() {
-    const barre = document.querySelector("#ecran-camp .barre-camp"), rb = barre && barre.getBoundingClientRect();
-    const haut = rb && rb.height ? rb.bottom + 14 : 0;
+// Réserver la hauteur finale de la frise même pendant son glissement.
+function dimensionner(el) {
+    const barre = document.getElementById("sous-menu-livre");
+    const bas = barre ? barre.offsetTop + barre.offsetHeight : 0;
+    el.style.setProperty("--bas-frise", bas + "px");
+    const haut = bas + 14;
     const dispo = window.innerHeight * 0.98 - haut;
     const l = Math.min(window.innerWidth * 0.46, window.innerHeight * 0.86 * 0.76, Math.max(640, window.innerHeight * 0.5), dispo * 0.769);
-    return Math.max(280, Math.round(l));
+    const largeur = Math.max(1, Math.floor(l));
+    el.style.setProperty("--l", largeur + "px");
+    el.style.setProperty("--u", (largeur / 100) + "px");
 }
 export function ouvrir(quoi) {
     const m = MODULES[quoi] && MODULES[quoi]();
@@ -41,7 +44,7 @@ export function ouvrir(quoi) {
     // arrivent à leur place ». Les feuilles ouvertes redescendent ; puis (un autre bouton) les nouvelles montent.
     if (etat) {
         const avant = etat.quoi;
-        fermer().then(() => { if (avant !== quoi && !etat) ouvrir(quoi); });
+        fermer().then(() => { if (avant !== quoi && !etat && !window.CAMP_SCENE?.enTransition()) ouvrir(quoi); });
         return true;
     }
     const camp = document.getElementById("ecran-camp") || document.body;
@@ -49,9 +52,7 @@ export function ouvrir(quoi) {
     el.className = "feuilles-camp";
     el.id = "feuilles-camp";
     el.dataset.quoi = quoi;
-    const l = largeurFeuille();
-    el.style.setProperty("--l", l + "px");
-    el.style.setProperty("--u", (l / 100) + "px");
+    dimensionner(el);
     // (v513) Nico : « ça s'assombrit, la croix apparaît, mais les pages n'apparaissent pas. » Les pages déjà posées
     // dans le livre portent les classes du tourne-page (stf__item : display none, --left, --simple…) : jamais recopiées.
     const classes = (typeof m.classesPages === "function" ? m.classesPages() : "page-papier page-fiches").split(/\s+/)
@@ -67,6 +68,7 @@ export function ouvrir(quoi) {
     if (quoi === "expedition" && typeof m.lire === "function") Promise.resolve(m.lire(true)).catch(() => {});
     el.addEventListener("click", (ev) => surClic(ev));
     etat = { quoi, el };
+    window.CAMP_SCENE?.majBoutons();
     void el.offsetWidth;   // posées hors champ, puis elles montent
     el.classList.add("sorties");
     return true;
@@ -75,6 +77,7 @@ export function fermer(net) {
     if (!etat) return Promise.resolve();
     const { quoi, el } = etat;
     etat = null;
+    window.CAMP_SCENE?.majBoutons();
     const m = MODULES[quoi] && MODULES[quoi]();
     el.classList.remove("sorties");
     return new Promise(r => setTimeout(() => {
@@ -107,9 +110,7 @@ function surClic(ev) {
 const son = () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); };
 window.addEventListener("resize", () => {
     if (!etat) return;
-    const l = largeurFeuille();
-    etat.el.style.setProperty("--l", l + "px");
-    etat.el.style.setProperty("--u", (l / 100) + "px");
+    dimensionner(etat.el);
 });
 
-window.CAMP_FEUILLES = { ouvrir, fermer, ouvertes };
+window.CAMP_FEUILLES = { ouvrir, fermer, ouvertes, active: () => etat?.quoi };

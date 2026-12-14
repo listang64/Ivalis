@@ -22,19 +22,19 @@
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
   <link rel="stylesheet" href="grimoire.css?v=52">
-  <link rel="stylesheet" href="grimoire_recit.css?v=38">
-  <link rel="stylesheet" href="grimoire_carte.css?v=13">
+  <link rel="stylesheet" href="grimoire_recit.css?v=39">
+  <link rel="stylesheet" href="grimoire_carte.css?v=14">
   <link rel="stylesheet" href="grimoire_regions.css?v=23">
   <link rel="stylesheet" href="loupe_cartes.css?v=11">
   <link rel="stylesheet" href="grimoire_fiches.css?v=25">
   <link rel="stylesheet" href="grimoire_lieux.css?v=1">
-  <link rel="stylesheet" href="grimoire_creation.css?v=12">
+  <link rel="stylesheet" href="grimoire_creation.css?v=13">
   <link rel="stylesheet" href="grimoire_combats.css?v=3">
   <link rel="stylesheet" href="grimoire_liens.css?v=8">
   <link rel="stylesheet" href="liens_forts.css?v=1">
   <link rel="stylesheet" href="rp_prive.css?v=4">
   <link rel="stylesheet" href="grimoire_groupe.css?v=15">
-  <link rel="stylesheet" href="camp_scene.css?v=19">
+  <link rel="stylesheet" href="camp_scene.css?v=20">
   <link rel="stylesheet" href="grimoire_gestion.css?v=11">
   <link rel="stylesheet" href="conseil.css?v=5">
 <link rel="stylesheet" href="missions_guilde.css?v=8">
@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="grimoire_techniques.css?v=6">
   <link rel="stylesheet" href="vocal.css?v=11">
   <link rel="stylesheet" href="son_postit.css?v=8">
-  <link rel="stylesheet" href="menu_livre.css?v=4">
+  <link rel="stylesheet" href="menu_livre.css?v=5">
   <link rel="stylesheet" href="voyage_rp.css?v=1">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
 
@@ -2189,7 +2189,7 @@
   });
 </script>
 <script src="style_gravure.js?v=1"></script>
-<script src="trace_combat.js?v=471"></script>
+<script src="trace_combat.js?v=472"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2199,7 +2199,8 @@
 <!-- LE GRIMOIRE (v297) : StPageFlip 2.0.7 (MIT, dans vendor/), puis le livre -->
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
-<script src="grimoire.js?v=76"></script>
+<script src="sous_menu.js?v=1"></script>
+<script src="grimoire.js?v=77"></script>
 <script src="grimoire_parametres.js?v=16"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=4"></script>
@@ -2265,26 +2266,26 @@
 <script type="module" src="rencontres_recit.js?v=1"></script>
 <script type="module" src="ia_master.js?v=68"></script>
 <script type="module" src="illustrations_recit.js?v=21"></script>
-<script type="module" src="app.js?v=216"></script>
+<script type="module" src="app.js?v=217"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=7"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
-<script type="module" src="grimoire_recit.js?v=51"></script>
+<script type="module" src="grimoire_recit.js?v=52"></script>
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
 <script type="module" src="vocal.js?v=9"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
-<script type="module" src="grimoire_carte.js?v=22"></script>
+<script type="module" src="grimoire_carte.js?v=23"></script>
 <script src="grimoire_regions.js?v=29"></script>
 <script src="loupe_cartes.js?v=14"></script>
 <script type="module" src="grimoire_fiches.js?v=38"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->
 <script type="module" src="grimoire_membres.js?v=6"></script>
-<script type="module" src="grimoire_lieux.js?v=7"></script>
+<script type="module" src="grimoire_lieux.js?v=8"></script>
 <script type="module" src="son_postit.js?v=3"></script>
 <!-- (v517) Les fiches des monstres en combat ; le style gravure des images (avatars du camp, lieux). -->
 <script type="module" src="fiches_monstres.js?v=1"></script>
-<script type="module" src="grimoire_creation.js?v=18"></script>
+<script type="module" src="grimoire_creation.js?v=19"></script>
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
 <script type="module" src="grimoire_combats.js?v=4"></script>
 <!-- LES FILS INVISIBLES DANS LE LIVRE (v414) : la fiche et le radar des âmes de la partie. -->
@@ -2315,7 +2316,7 @@
      puis le groupe, son bouton voyage, les tracés, les votes, la marche et les nuits. -->
 <script type="module" src="terrains_regionaux.js?v=4"></script>
 <script type="module" src="voyage_groupe.js?v=37"></script>
-<script type="module" src="decouvertes.js?v=5"></script>
+<script type="module" src="decouvertes.js?v=6"></script>
 <script type="module" src="voyage_rp.js?v=4"></script>
 <!-- Où sont les héros (v276) : MIA_TERRAIN lit la carte autour du groupe, et le MJ reçoit le décor et la région. -->
 <script type="module" src="environnement_mj.js?v=9"></script>
@@ -2323,9 +2324,9 @@
 <script type="module" src="camp.js?v=43"></script>
 <!-- LA PAGE DU CAMP (v480) : les images en scène des membres (camp_avatars.js), l'image en 9 couches et ses encarts (camp_scene.js). -->
 <script type="module" src="camp_avatars.js?v=37"></script>
-<script type="module" src="camp_scene.js?v=44"></script>
+<script type="module" src="camp_scene.js?v=45"></script>
 <!-- (v512) Gestion du camp et Expédition sur deux feuilles de parchemin, devant le camp. -->
-<script type="module" src="camp_feuilles.js?v=4"></script>
+<script type="module" src="camp_feuilles.js?v=5"></script>
 <!-- LA GESTION DU CAMP (v481) : la double page du livre (la caisse, les provisions, le bilan, les tâches, l'intendant). -->
 <script type="module" src="grimoire_gestion.js?v=22"></script>
 <!-- LES EXPÉDITIONS (v483) : monter l'expédition, ses places et ses suiveurs, son départ et son retour, le mode arène. -->

@@ -19,10 +19,7 @@
 //    · le post-it « Narrateur », sur le côté droit, lance la séquence du MJ
 //      (l'Arbitre des dés d'abord) ; pendant qu'il écrit, et pendant que les
 //      dés demandés attendent, le parchemin rentre dans le livre chez tous ;
-//    · une note par jet demandé sort du haut du livre ; le joueur du héros
-//      touche le dé, le jet part, la note rentre ; dans la marge du récit, un
-//      petit dé garde le résultat, à côté de l'action. Les dés lancés, le
-//      Narrateur repart tout seul ;
+//    · les jets et le combat apparaissent dans le sous-bandeau du récit.
 //    · le Destin et le Maître du Temps s'écrivent aussi dans la voix du
 //      Narrateur ;
 //    · un nom (héros ou PNJ) touché : une bande de papier sort du haut de la
@@ -1407,7 +1404,7 @@ function majInterface() {
     elts.postit.disabled = narrateurOccupe || etat.envoi;
     elts.notes.classList.toggle("visible", !!(etat.actif && g && g.ouvert() && pf && pf.getCurrentPageIndex() > 0));
     majNotes(attente);
-    majNoteCombat();
+    if (!fige) majActionsRecit(recit, attente);
     // Une page encore en mouvement : on regarde de nouveau quand elle s'est posée
     // (l'événement de StPageFlip peut arriver avant son état « read »).
     clearTimeout(etat.revoir);
@@ -1513,82 +1510,47 @@ function forcerLecturePourTous() {
     console.log(`📖 [DEV] Lecture forcée pour : ${lecture.manquants.join(", ")}`);
 }
 
-// LE COMBAT DU RÉCIT (v278, combat_rp.js) : son bouton vivait dans l'ancien
-// parchemin du MJ ; dans le livre, une note rouge sort du haut du livre —
-// « le destin hésite », puis COMBATTRE (ou rejoindre la bataille).
-function majNoteCombat() {
-    const c = etat.combat;
-    // v304 : Nico, « je ne devrais pas voir "le destin hésite" : soit j'ai un lancé
-    // à faire, soit rien ». La note ne sort que quand le combat est là.
-    const voulu = c && ["preparation", "en_cours"].includes(c.Etat) ? c.Etat : null;
-    let el = etat.notes.__combat;
-    if (!voulu) {
-        if (el) { delete etat.notes.__combat; el.classList.remove("sortie"); setTimeout(() => el.remove(), 700); }
-        return;
+// Le sous-bandeau suit la page du récit. Un joueur voit aussi les jets
+// attendus de ses compagnons, mais seul le propriétaire peut lancer le dé.
+function majActionsRecit(visible, attente) {
+    const actions = [];
+    if (visible && ["preparation", "en_cours"].includes(etat.combat?.Etat)) {
+        actions.push({ id: "combat", nom: "Rejoindre le combat", icone: "combat", agir: () => {
+            son("gong-blessure", .6);
+            window.rejoindreCombatRP?.();
+        } });
     }
-    if (!el) {
-        el = document.createElement("div");
-        el.className = "note-de note-combat";
-        el.style.setProperty("--penche", "-3deg");
-        elts.notes.prepend(el);
-        etat.notes.__combat = el;
-        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("sortie")));
+    if (visible && attente.manquants.length) {
+        const equipe = herosDeLaPartie();
+        for (const d of attente.manquants) {
+            const id = cleDemande(d);
+            const perso = equipe.find(p => p.idPersonnage === d.idPerso);
+            const aMoi = !!perso && perso.idJoueur === moi();
+            const jet = [d.heros || perso?.prenom, nomCaracJoli(d.caracteristique), d.difficulte].filter(Boolean).join(" · ");
+            const inactif = !aMoi || etat.lances.has(id);
+            actions.push({ id, icone: "de", nom: (inactif ? "En attente" : "Lancer le dé") + " · " + jet,
+                aide: d.action, inactif, agir: () => lancerLeDe(d) });
+        }
     }
-    if (el.dataset.etat === voulu) return;
-    el.dataset.etat = voulu;
-    // (v512) Nico : « le post-it Aux armes, il y a beaucoup trop de texte : ne mets pas la description, et mets le bouton
-    // Rejoindre pour tout le monde » : le titre et le bouton, rien d'autre.
-    // v313 : Nico, « revois le post-it qui apparaît quand un combat commence : pas
-    // d'animation qui bouge sur Combattre, plus joli, dans le style du livre ».
-    // Deux glaives croisés à l'encre, le titre à la main, l'adversaire, et le
-    // bouton tracé à la plume, scellé d'une goutte de cire. Rien ne palpite.
-    const GLAIVES = `<svg class="glaives-combat" viewBox="0 0 64 44" aria-hidden="true">
-        <path d="M 10 40 L 46 6 M 54 40 L 18 6"/><path class="garde" d="M 13 31 L 19 37 M 51 31 L 45 37"/>
-        <path class="lame" d="M 46 6 L 50 3 L 48 8 Z M 18 6 L 14 3 L 16 8 Z"/>
-        <circle cx="9" cy="41" r="1.8"/><circle cx="55" cy="41" r="1.8"/></svg>`;
-    el.innerHTML = voulu === "detection"
-        ? `<div class="papier-note"><div class="note-heros">⚔️</div><div class="note-jet"><i>Le destin hésite…</i></div></div>`
-        : `<div class="papier-note">${GLAIVES}
-             <div class="titre-note-combat">${voulu === "en_cours" ? "La mêlée gronde" : "Aux armes !"}</div>
-             <button type="button" class="note-combattre"><svg class="trait-combattre" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
-               <path d="M 3 6 Q 50 2 97 5 L 96 25 Q 50 28 4 26 Z"/><path class="leger" d="M 5 4 Q 52 4 95 7 L 98 24 Q 48 30 2 24 Z"/></svg>
-               <span>Rejoindre</span><i class="cire-combattre" aria-hidden="true"></i></button></div>`;
-    const b = el.querySelector(".note-combattre");
-    if (b) toucherVite(b, () => { son("gong-blessure", 0.6); if (typeof window.rejoindreCombatRP === "function") window.rejoindreCombatRP(); });
+    window.SOUS_MENU.afficher("recit", actions);
 }
+
 function majNotes(attente) {
-    const voulues = new Map(attente.manquants.map(d => [cleDemande(d), d]));
-    (attente.paiements || []).forEach(p => voulues.set("paie-" + p.idMessage, { ...p, paiement: true }));
+    const voulues = new Map(attente.paiements.map(p => ["paie-" + p.idMessage, p]));
     Object.keys(etat.notes).forEach(cle => {
-        if (voulues.has(cle) || cle === "__combat") return;
+        if (voulues.has(cle)) return;
         const el = etat.notes[cle];
         delete etat.notes[cle];
         el.classList.remove("sortie");
         setTimeout(() => el.remove(), 700);
     });
-    const id = moi();
     voulues.forEach((d, cle) => {
         if (etat.notes[cle]) return;
         const perso = herosDeLaPartie().find(p => p.idPersonnage === d.idPerso);
-        const aMoi = d.paiement ? (d.joueur ? d.joueur === id : !!(perso && perso.idJoueur === id)) : !!(perso && perso.idJoueur === id);
-        const r = hasard(cle);
+        const aMoi = d.joueur ? d.joueur === moi() : !!perso && perso.idJoueur === moi();
         const el = document.createElement("div");
-        if (d.paiement) { notePaiement(el, d, aMoi, r); etat.notes[cle] = el; return; }
-        el.className = "note-de" + (aMoi ? " a-moi" : "");
-        el.dataset.cle = cle;
-        el.style.setProperty("--penche", ((r() * 2 - 1) * 7).toFixed(1) + "deg");
-        el.style.setProperty("--decale", ((r() * 2 - 1) * 4).toFixed(1));
-        el.innerHTML = `<div class="papier-note">
-            <div class="note-heros">${echapper(d.heros)}</div>
-            <div class="note-jet">jet de ${echapper(nomCaracJoli(d.caracteristique))} · <i>${echapper(d.difficulte || "")}</i></div>
-            ${d.action ? `<div class="note-action">${echapper(d.action)}</div>` : ""}
-            <button type="button" class="note-lancer" ${aMoi ? "" : "disabled"} aria-label="Lancer le dé">${SVG_DE("note-de-svg", "20")}</button>
-          </div>`;
-        elts.notes.appendChild(el);
+        notePaiement(el, d, aMoi, hasard(cle));
         etat.notes[cle] = el;
-        if (aMoi) toucherVite(el.querySelector(".note-lancer"), () => lancerLeDe(d, el));
-        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("sortie")));
-        son("page-prise", 0.5);
     });
 }
 // (v561) LE POST-IT DU MERCENAIRE. Nico : « pour payer, faut sortir un post-it du livre comme pour lancer les dés, pour
@@ -1632,17 +1594,16 @@ function notePaiement(el, d, aMoi, r) {
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("sortie")));
     son("page-prise", 0.5);
 }
-async function lancerLeDe(d, el) {
+async function lancerLeDe(d) {
     const cle = cleDemande(d);
     if (etat.lances.has(cle)) return;
     etat.lances.add(cle);
-    el.classList.add("lance");
+    majInterface();
     try {
-        if (typeof window.lancerJetPourHeros !== "function" || !(await window.lancerJetPourHeros(d.idPerso, d.caracteristique))) {
-            etat.lances.delete(cle);
-            el.classList.remove("lance");
-        }
-    } catch (e) { console.error("Le livre : le dé", e); etat.lances.delete(cle); el.classList.remove("lance"); }
+        if (await window.lancerJetPourHeros?.(d.idPerso, d.caracteristique)) return;
+    } catch (e) { console.error("Le livre : le dé", e); }
+    etat.lances.delete(cle);
+    majInterface();
 }
 
 // LE POST-IT : le Narrateur écrit la suite (l'Arbitre des dés d'abord).
@@ -2176,6 +2137,7 @@ function sortir() {
     rendrePlume();
     annoncerLecture(false);
     etat.actif = false;
+    window.SOUS_MENU.afficher("recit");
     clearInterval(etat.minuteur); etat.minuteur = null;
     const g = G();
     if (g && g.ecran()) g.ecran().removeEventListener("grimoire-page", majInterface);

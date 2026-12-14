@@ -227,7 +227,7 @@ titre("2. LE CADRE EN TRAPÈZE, QUI GLISSE ; LE HAUT-PARLEUR SANS TRAITS");
 await section(async () => {
   const c = await curseur();
   verifier("un cadre visible, centré sous l'onglet allumé, un peu plus large que lui", c && c.visible && c.centre < 2 && c.plusLarge, JSON.stringify(c));
-  verifier("le cartouche dépasse sous le bandeau", c && c.depasse > 3 && c.haut > 0 && /cartouche\.webp/.test(c.cadre), JSON.stringify(c));
+  verifier("le cartouche dépasse sous le bandeau", c && c.depasse > 3 && c.haut > 0 && /cartouche(?:-\d+)?\.webp/.test(c.cadre), JSON.stringify(c));
   verifier("un reflet sur le bronze puis un éclat sur la pointe", c && c.reflet === "reflet-bronze" && c.eclat === "eclat-ambre");
   verifier("il glisse (transition sur sa position et sa largeur)", /transform/.test(c.transition) && /width/.test(c.transition), c.transition);
   // Il glisse vraiment : pris en cours de route, il est entre l'ancien onglet et le nouveau.

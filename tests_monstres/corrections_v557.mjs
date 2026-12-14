@@ -1,9 +1,4 @@
-// v557 — LE CAMP : le bandeau du haut monte en glissant avec le livre ; les boutons un peu plus bas ; un léger halo blanc
-// autour des avatars ; LA GESTION : plus de ressources naturelles alentour ; LES MEMBRES DU CLAN : les titres des tâches
-// plus gros, gras, vert foncé, et l'avatar sans fond sur toute la hauteur de chaque encart, fondu en bas.
-// Nico : « quand on va sur le camp, fais que le bandeau du haut monte en glissant vers le haut pour disparaître en même
-// temps que le livre glisse » ; « sous les avatars des personnages dans le camp, mets un léger effet halo blanc sur leurs
-// contours (fonction pixel visible) » ; « descends un peu les boutons du camp, histoire de laisser une petite marge » ;
+// v603 — Le bandeau reste au camp.
 // « dans gestion du camp, enlève les ressources naturelles alentour, vire cette mécanique » ; « dans la page membres du
 // camp, mets les titres de tâches en plus gros, gras et vert foncé » ; « dans les pages les membres du clan, plutôt que
 // les bulles de personnages, mets dans toute la hauteur de chaque encart l'avatar sans fond, avec un léger dégradé
@@ -168,7 +163,7 @@ await p.evaluate(() => window.ouvrirGrimoire());
 await p.waitForTimeout(1200);
 await p.evaluate(() => { window.__marges = getComputedStyle(document.documentElement).getPropertyValue("--marge-haute"); });
 const menuAvant = await p.evaluate(() => { const m = document.getElementById("menu-livre"); const r = m && m.getBoundingClientRect(); return m ? { top: r.top, h: r.height } : null; });
-// la transition : le bandeau monte pendant que le livre descend
+// Seul le livre descend.
 const pendant = p.evaluate(() => window.CAMP_SCENE.ouvrir());
 await p.waitForFunction(() => document.getElementById("ecran-grimoire").classList.contains("camp-dessous"), null, { timeout: 12000 });
 await p.waitForTimeout(600 + 450);
@@ -181,21 +176,25 @@ await pendant; await p.waitForTimeout(800);
 
 const cap = async (nom) => { if (process.env.CAPTURES) await p.screenshot({ path: process.env.CAPTURES + "/" + nom + ".png" }); };
 
-titre("2. LE CAMP : LE BANDEAU MONTE AVEC LE LIVRE ; LES BOUTONS PLUS BAS ; LE HALO DES AVATARS");
+titre("2. LE CAMP ET SES DEUX BANDEAUX");
 await section(async () => {
-  verifier("avant : le bandeau en haut de l'écran", menuAvant && Math.abs(menuAvant.top) < 1 && menuAvant.h > 20, JSON.stringify(menuAvant));
-  verifier("pendant que le livre glisse, le bandeau monte en glissant", milieu.n >= 1 && milieu.top < -5 && milieu.livreHaut > 60, JSON.stringify(milieu));
-  verifier("le livre parti, le bandeau a disparu en haut (son ombre comprise)", fin.n >= 1 && fin.bas <= -10, JSON.stringify(fin));
-  const r = await p.evaluate(() => { const b = document.querySelector(".barre-camp"), m = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--marge-haute")) || 0;
-    return { top: b.getBoundingClientRect().top, attendu: Math.max(14, m) + 12, croix: getComputedStyle(document.querySelector(".fermer-feuilles-camp") || b).top }; });
-  verifier("les boutons du camp : 12 px plus bas (max(14 px, la marge du haut) + 12)", Math.abs(r.top - r.attendu) < 1.5, JSON.stringify(r));
+  verifier("le livre descend sans emporter le menu", menuAvant && Math.abs(milieu.top) < 1 && milieu.livreHaut > 60 && Math.abs(fin.top) < 1, JSON.stringify(milieu));
+  const r = await p.evaluate(() => {
+    const m = document.getElementById("menu-livre"), s = document.getElementById("sous-menu-livre");
+    const a = m.getBoundingClientRect(), b = s.getBoundingClientRect();
+    return { visible: getComputedStyle(m).visibility === "visible" && getComputedStyle(s).visibility === "visible",
+      centre: Math.abs(b.left + b.right - innerWidth) < 2, sous: Math.abs(b.top-a.bottom) < 4,
+      ids: [...s.querySelectorAll("[data-camp]")].map(x => x.dataset.camp), ancien: !!document.querySelector(".barre-camp, .retour-livre-camp") };
+  });
+  verifier("frise centrée sous le menu et cinq actions sans doublons", r.visible && r.centre && r.sous && !r.ancien &&
+    r.ids.join() === "conseil,gestion,entrainement,expedition,deplacer", JSON.stringify(r));
   const h = await p.evaluate(() => { const s = document.createElement("span"); s.className = "silhouette-camp"; const i = document.createElement("img"); s.appendChild(i); document.getElementById("decor-camp").appendChild(s);
     const f = getComputedStyle(i).filter; s.remove(); return f; });
   verifier("les avatars gardent leur teinte sans halo blanc (v579)", /sepia\(0\.35\)/.test(h) && !h.includes("drop-shadow"), h);
   await cap("v557-camp");
   await p.evaluate(() => window.CAMP_SCENE.fermer()); await p.waitForTimeout(3200);
   const apres = await p.evaluate(() => { const m = document.getElementById("menu-livre"), r = m.getBoundingClientRect(); return { top: r.top, n: m.getAnimations().length }; });
-  verifier("au retour, le bandeau redescend avec le livre", Math.abs(apres.top) < 1 && apres.n === 0, JSON.stringify(apres));
+  verifier("au retour, le bandeau est resté en haut", Math.abs(apres.top) < 1 && apres.n === 0, JSON.stringify(apres));
 });
 
 titre("3. LA GESTION : PLUS DE RESSOURCES NATURELLES ALENTOUR");

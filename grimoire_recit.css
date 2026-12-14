@@ -168,21 +168,6 @@
 }
 .note-heros { font-family: 'Almendra', serif; font-weight: 700; font-size: calc(var(--u) * 3.2); }
 .note-jet { font-size: calc(var(--u) * 2.5); }
-.note-action { font-size: calc(var(--u) * 2.1); font-style: italic; color: #5c3a21; margin-top: calc(var(--u) * 0.3); }
-.note-lancer {
-  position: absolute; right: calc(var(--u) * 0.8); top: calc(var(--u) * 0.6); width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4);
-  padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-}
-.note-lancer[disabled] { cursor: default; opacity: 0.55; }
-.note-de-svg { width: 100%; height: 100%; overflow: visible; }
-.note-de-svg path { fill: rgba(255, 246, 222, 0.85); stroke: #2a170b; stroke-width: 2.2; stroke-linejoin: round; }
-.note-de-svg path.facette { fill: none; stroke-width: 1; }
-.note-de-svg text { font-family: 'Cinzel', serif; font-weight: 700; font-size: 13px; text-anchor: middle; fill: #2a170b; }
-.note-de.a-moi .note-lancer { animation: de-appelle 1.6s ease-in-out infinite; }
-.note-de.a-moi .note-de-svg path:first-child { stroke: #8a5a10; }
-.note-de.lance .note-lancer { animation: de-roule 0.6s linear infinite; }
-@keyframes de-appelle { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(-12deg) scale(1.12); } }
-@keyframes de-roule { to { transform: rotate(360deg); } }
 /* (v561) Le post-it du mercenaire : payer de sa bourse ou refuser (le joueur du héros qui engage). */
 .note-paiement .papier-note { padding-right: calc(var(--u) * 1.6); }
 .note-prix { font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.6); color: #6b4310; margin-top: calc(var(--u) * 0.4); }
@@ -256,15 +241,6 @@
 .poussiere-texte span { display: inline-block; }
 .grain-poussiere { position: absolute; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: rgba(40, 22, 8, 0.75); }
 
-/* La note du combat (v278, combat_rp.js) : rouge sang, avec son bouton. */
-.note-combat .papier-note { padding-right: calc(var(--u) * 1.6); background: var(--image-interface-page) 40% 50% / 420% auto, #e2c49a; box-shadow: inset 0 0 calc(var(--u) * 2) rgba(120, 20, 10, 0.45); }
-.note-combat .note-heros { color: #6b120a; }
-.note-combattre {
-  margin-top: calc(var(--u) * 1.4); padding: calc(var(--u) * 0.8) calc(var(--u) * 2); border: calc(var(--u) * 0.3) solid #6b120a; border-radius: calc(var(--u) * 0.5);
-  background: rgba(139, 26, 16, 0.12); color: #6b120a; font-family: 'Cinzel', serif; font-weight: 700; font-size: calc(var(--u) * 2.8); letter-spacing: 0.08em;
-  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; animation: de-appelle 1.8s ease-in-out infinite;
-}
-
 /* v304 : les noms des héros, juste en gras (ils ne s'ouvrent pas). */
 /* (v556) LES DEUX FLÈCHES DU BAS (grimoire_recit.js, #recit-fleches) : au milieu du livre (sous le dos, x 1008), sur
    le bas de la couverture (y 1046 → 1080, le bas de l'écran), toutes petites, blanches ; seulement en récit, en fondu. */
@@ -291,31 +267,6 @@
 .ecriture-micro.ecoute svg path { stroke: #8b1a10; }
 .ecriture-micro.ecoute svg path.plein { fill: rgba(139, 26, 16, 0.18); }
 @keyframes micro-ecoute { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
-
-/* v313 — LA NOTE DU COMBAT, refaite à l'encre (Nico : « pas d'animation qui bouge
-   sur Combattre, plus joli, dans le style graphique du livre »). */
-.note-combat .papier-note { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.6);
-  padding: calc(var(--u) * 2) calc(var(--u) * 2.4) calc(var(--u) * 2.2) !important;
-  background: var(--image-interface-page) 40% 50% / 420% auto, #e6cfa3 !important;
-  box-shadow: inset 0 0 calc(var(--u) * 2.2) rgba(92, 52, 16, 0.55) !important; }
-.glaives-combat { width: calc(var(--u) * 9); height: auto; overflow: visible; }
-.glaives-combat path { fill: none; stroke: #1b1009; stroke-width: 2.4; stroke-linecap: round; }
-.glaives-combat .garde { stroke-width: 2.8; }
-.glaives-combat .lame { fill: #1b1009; stroke-width: 1; }
-.glaives-combat circle { fill: #1b1009; }
-.titre-note-combat { font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive !important; font-weight: var(--poids-titres, 400);
-  font-size: calc(var(--u) * 4.2 * var(--echelle-titres, 1)); color: #24150a; line-height: 1.1; text-align: center; }
-.adversaires-note-combat { font-style: italic; font-size: calc(var(--u) * 2.6); color: #4a2e1b; text-align: center; max-width: calc(var(--u) * 26); }
-.note-combat .note-combattre { position: relative; animation: none !important; border: 0 !important; background: none !important; box-shadow: none !important;
-  margin-top: calc(var(--u) * 1); padding: calc(var(--u) * 1) calc(var(--u) * 3.4) calc(var(--u) * 1) calc(var(--u) * 2.4) !important;
-  color: #6b120a !important; font-family: 'Almendra', serif; font-size: calc(var(--u) * 3) !important; letter-spacing: 0.04em; font-weight: 700; transition: transform 0.15s ease; }
-.note-combat .note-combattre span { position: relative; }
-.note-combat .note-combattre:active { transform: scale(0.97); }
-.trait-combattre { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.trait-combattre path { fill: rgba(139, 26, 16, 0.06); stroke: #6b120a; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.trait-combattre .leger { fill: none; stroke-width: 0.8; opacity: 0.5; }
-.cire-combattre { position: absolute; right: calc(var(--u) * -1.2); top: 50%; width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.2); transform: translateY(-50%) rotate(-12deg);
-  border-radius: 46% 54% 50% 48%; background: radial-gradient(circle at 38% 32%, #c0473a, #7a1610 68%, #5a0e08); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
 
 /* =========================================================================
    v314 — LES PAPIERS VIEILLIS ET LES TACHES DE CAFÉ. Nico : « le post-it où les

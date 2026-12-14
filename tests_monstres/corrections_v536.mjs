@@ -164,25 +164,24 @@ await p.waitForTimeout(2600);
 
 const cap = async (nom) => { if (process.env.CAPTURES) await p.screenshot({ path: process.env.CAPTURES + "/" + nom + ".png" }); };
 
-titre("1. LE CAMP : LE BOUTON DU LIVRE, ROND ET DORÉ, EN BAS À DROITE ; L'OMBRE HACHURÉE");
+titre("1. LE CAMP : RETOUR PAR LE MENU ET OMBRE HACHURÉE");
 await section(async () => {
-  const r = await p.evaluate(() => { const b = document.querySelector(".retour-livre-camp"), rb = b.getBoundingClientRect(), cs = getComputedStyle(b);
+  const r = await p.evaluate(() => {
     const s = document.querySelector(".silhouette-camp") || (() => { const x = document.createElement("span"); x.className = "silhouette-camp"; document.getElementById("decor-camp").appendChild(x); return x; })();
     const o = getComputedStyle(s, "::after");
-    return { droite: Math.round(innerWidth - rb.right), bas: Math.round(innerHeight - rb.bottom), w: Math.round(rb.width), livre: b.querySelector("img")?.src, secours: b.querySelector("img")?.currentSrc, largeur: b.querySelector("img")?.naturalWidth, texte: b.textContent.trim(),
+    return { ancien: !!document.querySelector(".retour-livre-camp"),
       ombre: o.backgroundImage, masque: o.webkitMaskImage || o.maskImage }; });
-  verifier("le livre Laurier est chargé dans le coin inférieur droit", r.droite <= 20 && r.bas <= 20 && r.w === 150 &&
-    r.largeur === 348 && r.livre.includes("/image/upload/q_auto,f_auto/") && r.secours === base + "/images/camp-laurier-livre.webp" && r.texte === "", JSON.stringify(r));
+  verifier("le livre en bas du camp a disparu", !r.ancien);
   verifier("l'ombre sous les pieds : des hachures d'encre, fondues en ellipse", /repeating-linear-gradient/.test(r.ombre) && /radial-gradient/.test(r.masque), r.ombre.slice(0, 80));
 });
 
 titre("2. LES FEUILLES DU CAMP : SOUS LES BOUTONS ; UN AUTRE BOUTON LES REMPLACE");
 await section(async () => {
   await p.click('[data-camp="gestion"]'); await p.waitForTimeout(1500);
-  const r = await p.evaluate(() => { const f = [...document.querySelectorAll("#feuilles-camp .feuille-camp")].map(x => x.getBoundingClientRect()), barre = document.querySelector(".barre-camp").getBoundingClientRect();
-    return { haut: Math.round(Math.min(...f.map(x => x.top))), barreBas: Math.round(barre.bottom), bas: Math.round(innerHeight - Math.max(...f.map(x => x.bottom))), zBarre: getComputedStyle(document.querySelector(".barre-camp")).zIndex }; });
+  const r = await p.evaluate(() => { const f = [...document.querySelectorAll("#feuilles-camp .feuille-camp")].map(x => x.getBoundingClientRect()), barre = document.querySelector("#sous-menu-livre").getBoundingClientRect();
+    return { haut: Math.round(Math.min(...f.map(x => x.top))), barreBas: Math.round(barre.bottom), bas: Math.round(innerHeight - Math.max(...f.map(x => x.bottom))), accessible: document.elementFromPoint(innerWidth / 2, barre.top + barre.height / 2)?.closest("#sous-menu-livre") !== null }; });
   verifier("les feuilles ne montent plus au-dessus des boutons du camp", r.haut >= r.barreBas, JSON.stringify(r));
-  verifier("…calées en bas de l'écran ; la barre des boutons reste au-dessus du voile", r.bas >= 0 && r.bas < 40 && r.zBarre === "250", JSON.stringify(r));
+  verifier("…calées en bas de l'écran ; la barre des boutons reste au-dessus du voile", r.bas >= 0 && r.bas < 40 && r.accessible, JSON.stringify(r));
   await cap("v536-feuilles");
   await p.click('[data-camp="expedition"]'); await p.waitForTimeout(300);
   const pendant = await p.evaluate(() => { const f = document.getElementById("feuilles-camp"); return f ? [f.dataset.quoi, f.classList.contains("sorties")] : null; });

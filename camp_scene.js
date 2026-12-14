@@ -18,9 +18,7 @@
 //      encarts, une de leurs images en scène tirée au hasard.
 //    · Cliquer sur un personnage : la discussion privée, sauf sur le sien et sur
 //      celui d'un autre joueur connecté.
-//    · Les cinq boutons, écrits sur une aquarelle : Former le conseil, Gestion du
-//      camp, Flâner dans le camp, Expédition, Déplacer le camp. Et le menu « Mon
-//      héros principal ».
+//    · Les cinq actions du camp sont dans le sous-menu du livre.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -80,42 +78,26 @@ let personnages = {};   // id → { id, nom, joueur, fiche, images }
 // ---------------------------------------------------------------------
 //  L'ÉCRAN
 // ---------------------------------------------------------------------
-// Les mêmes adresses optimisées servent au préchargement et à l'affichage.
-const IMAGE_BOUTON_LIVRE = globalThis.IMAGES.url("img:v1797245721/czbg0rj7hzvchg8sxbcm.png");
-const BOUTONS = [
-    ["conseil", "Former le conseil", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-conseil-598.png")],
-    ["gestion", "Gestion du camp", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-gestion-598.png")],
-    ["entrainement", "Entraînement", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-entrainement-598.png")],
-    ["expedition", "Expédition", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-expedition-598.png")],
-    ["deplacer", "Déplacer le camp", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-deplacement-598.png")],
-];
-const IMAGES_CAMP = [...COUCHES, IMAGE_BOUTON_LIVRE, ...BOUTONS.map(b => b[2])];
+const ACTIONS = [
+    ["conseil", "Former le conseil"], ["gestion", "Gestion du camp"],
+    ["entrainement", "Entraînement"], ["expedition", "Expédition"], ["deplacer", "Déplacer le camp"]
+].map(([id, nom]) => ({ id, nom, icone: id, agir: () => agirCamp(id) }));
 function construire() {
     let e = $("ecran-camp");
     if (e) return e;
     e = document.createElement("div");
     e.id = "ecran-camp";
     e.className = "ecran-camp";
+    e.style.setProperty("--paysage-camp", `url("${COUCHES[N-1]}")`);
     e.innerHTML = `
       <div class="decor-camp" id="decor-camp">
         ${COUCHES.map((u, i) => `<img class="couche-camp" data-couche="${i + 1}" src="${u}" alt="" draggable="false" style="z-index:${zCouche(i + 1)}">`).join("")}
         <div class="encarts-camp" id="encarts-camp"></div>
       </div>
-      <div class="barre-camp">${BOUTONS.map(([id, t, img]) => `<button type="button" class="bouton-camp image-bouton-camp" data-camp="${id}" aria-label="${t}" title="${t}"><img src="${img}" alt="${t}" width="540" height="248" draggable="false"></button>`).join("")}</div>
-      <button type="button" class="retour-livre-camp" data-camp="rp" title="Le livre (le récit en cours)" aria-label="Le livre">
-        <img src="${IMAGE_BOUTON_LIVRE}" alt="" width="348" height="348" draggable="false">
-      </button>
       <p class="note-camp" id="note-camp" aria-live="polite"></p>
       <!-- (v533) Nico : « le bouton Encarts DEV dans le camp : juste un petit rond, avec un engrenage rouge dedans ». -->
       <button type="button" class="dev-encarts-camp" data-camp="dev" aria-label="Encarts (DEV)" title="Encarts (DEV)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6c.7.2 1.3.5 1.9.9l2.3-1.3 2.4 2.4-1.3 2.3c.4.6.7 1.2.9 1.9l2.6.5v3.4l-2.6.5c-.2.7-.5 1.3-.9 1.9l1.3 2.3-2.4 2.4-2.3-1.3c-.6.4-1.2.7-1.9.9l-.5 2.6h-3.4l-.5-2.6c-.7-.2-1.3-.5-1.9-.9l-2.3 1.3-2.4-2.4 1.3-2.3c-.4-.6-.7-1.2-.9-1.9L2 13.7v-3.4l2.6-.5c.2-.7.5-1.3.9-1.9L4.2 5.6l2.4-2.4 2.3 1.3c.6-.4 1.2-.7 1.9-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>
       <div class="outils-encarts-camp" id="outils-encarts-camp"></div>`;
-    // Garder les actions accessibles si le CDN ne répond pas.
-    e.querySelectorAll(".barre-camp img, .retour-livre-camp img").forEach(img => {
-        const id = img.closest("button").dataset.camp;
-        img.addEventListener("error", () => {
-            img.srcset = new URL(`./images/camp-laurier-${id === "rp" ? "livre" : id}.webp`, import.meta.url).href;
-        }, { once: true });
-    });
     // (v494) Dans le même conteneur que le livre (en partie, l'écran de jeu) : sinon le livre, pris dans l'écran de jeu,
     // ne peut pas passer devant le camp pendant qu'il glisse, et la transition ne se voit pas.
     conteneurDuLivre().appendChild(e);
@@ -155,11 +137,6 @@ function glisserLivre(versLeBas) {
         glissements.forEach(a => { try { a.cancel(); } catch (e) {} });
         glissements = [...s.children].filter(el => !el.classList.contains("grimoire-table") && typeof el.animate === "function")
             .map(el => el.animate([{ translate: "0 0" }, { translate: "0 120vh" }], { duration: 750, easing: "cubic-bezier(0.5, 0, 0.75, 0.3)", fill: "forwards" }));
-        // (v557) Nico : « en allant au camp, fais glisser le bandeau du haut vers le haut, qu'il disparaisse en même temps
-        // que le livre glisse » ; au retour, il redescend avec lui (la même animation, à l'envers).
-        const menu = $("menu-livre");
-        if (menu && typeof menu.animate === "function")
-            glissements.push(menu.animate([{ translate: "0 0" }, { translate: "0 calc(-100% - 24px)" }], { duration: 750, easing: "cubic-bezier(0.5, 0, 0.75, 0.3)", fill: "forwards" }));
         return;
     }
     glissements.forEach(a => { try { a.updatePlaybackRate(1); a.reverse(); a.onfinish = () => { try { a.cancel(); } catch (e) {} }; } catch (e) {} });
@@ -187,7 +164,6 @@ export async function ouvrir() {
     await Promise.race([pret, attendre(ATTENTE_IMAGES_MAX)]);
     e.classList.add("affiche", "sans-fondu", "visible");   // le camp, prêt, sous le noir
     cadrer();
-    majBoutons();
     if (g) g.classList.add("camp-dessous");          // 2. le noir s'efface : le camp apparaît, derrière le livre
     await attendre(FONDU);
     glisserLivre(true);                               // 3. puis le livre se baisse
@@ -195,14 +171,17 @@ export async function ouvrir() {
     if (g) g.classList.add("camp-ouvert");           // le livre parti ne retient plus rien
     e.classList.remove("sans-fondu");
     ouvert = true; enTransition = false;
+    window.GRIMOIRE?.majMenuLivre();
+    majBoutons();
     // (v502) Le conseil extraordinaire attendait que l'on vienne au camp (conseil.js, veiller).
     setTimeout(() => { try { if (window.CONSEIL && window.CONSEIL.veiller) window.CONSEIL.veiller(); } catch (err) {} }, 400);
     return true;
 }
 export async function fermer(puis) {
     if (!ouvert || enTransition) return false;
-    if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvertes()) await window.CAMP_FEUILLES.fermer();   // (v512)
     enTransition = true;
+    window.SOUS_MENU.afficher("camp");
+    if (window.CAMP_FEUILLES?.ouvertes()) await window.CAMP_FEUILLES.fermer();
     const e = $("ecran-camp"), g = $("ecran-grimoire");
     quitterEdition();
     if (g) g.classList.remove("camp-ouvert");
@@ -216,15 +195,16 @@ export async function fermer(puis) {
     e.classList.remove("visible", "affiche");
     if (g) g.classList.remove("camp-dessous", "camp-noir");
     if (g) g.classList.remove("vers-le-camp");       // 3. l'écran derrière le livre revient
-    ouvert = false; enTransition = false;
+    ouvert = false;
     await attendre(FONDU);
+    enTransition = false;
     e.classList.remove("sans-fondu");
     if (typeof puis === "function") { try { puis(); } catch (err) { console.error("[Camp] Retour au livre :", err); } }
     return true;
 }
 // Les couches et les avatars placés : chargés et décodés avant d'apparaître.
 export function precharger() {
-    const urls = [...IMAGES_CAMP, ...Object.values(placement).map(p => p && p.image).filter(Boolean)];
+    const urls = [...COUCHES, ...Object.values(placement).map(p => p && p.image).filter(Boolean)];
     return Promise.all(urls.map(u => new Promise(r => {
         const i = new Image();
         i.crossOrigin = "anonymous";
@@ -233,7 +213,7 @@ export function precharger() {
         i.src = u;
     })));
 }
-// (v521) En fond, une fois par partie, quelques secondes après son chargement : les couches, les boutons et toutes les
+// (v521) En fond, une fois par partie, quelques secondes après son chargement : les couches et toutes les
 // images des avatars du camp entrent dans le cache du navigateur avant la première ouverture.
 let prechargeDe = "";
 export async function prechargerEnFond() {
@@ -243,7 +223,7 @@ export async function prechargerEnFond() {
     try { await preparerPersonnages(); } catch (e) {}
     if (ouvert || enTransition) return true;
     const images = Object.values(personnages).flatMap(p => p.images || []).concat(Object.values(placement).map(p => p && p.image).filter(Boolean));
-    await Promise.all([...new Set([...IMAGES_CAMP, ...images])].map(u => new Promise(r => {
+    await Promise.all([...new Set([...COUCHES, ...images])].map(u => new Promise(r => {
         const i = new Image(); i.crossOrigin = "anonymous"; i.onload = i.onerror = () => r(); i.src = u;
     })));
     return true;
@@ -369,7 +349,7 @@ export function toucherPerso(x, y) {
 function surSurvol(ev) {
     if (edition || !ouvert) return;
     const e = $("ecran-camp");
-    if (!e || ev.target.closest(".barre-camp, .retour-livre-camp, .outils-encarts-camp, .dev-encarts-camp, #feuilles-camp")) { if (e) e.classList.remove("sur-perso"); return; }
+    if (!e || ev.target.closest(".outils-encarts-camp, .dev-encarts-camp, #feuilles-camp")) { if (e) e.classList.remove("sur-perso"); return; }
     e.classList.toggle("sur-perso", !!toucherPerso(ev.clientX, ev.clientY));
 }
 async function surClic(ev) {
@@ -383,11 +363,12 @@ async function surClic(ev) {
     }
     if (b.dataset.perso) return parlerA(b.dataset.perso);
     if (b.dataset.outil) return outil(b.dataset.outil);
-    const quoi = b.dataset.camp;
+    return agirCamp(b.dataset.camp);
+}
+function agirCamp(quoi) {
+    if (!ouvert || enTransition) return;
     // (v536) Les feuilles ouvertes et un bouton qui n'en a pas (le conseil, le déplacement) : elles redescendent.
     if ((quoi === "conseil" || quoi === "deplacer") && window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvertes && window.CAMP_FEUILLES.ouvertes()) window.CAMP_FEUILLES.fermer();
-    // (v513) Nico : « le bouton Livre devient RP : il ouvre le récit en cours » (ce que faisait Flâner dans le camp).
-    if (quoi === "rp" || quoi === "livre") { son(); return fermer(() => { if (window.GRIMOIRE_RECIT) (window.GRIMOIRE_RECIT.allerAuRecit || window.GRIMOIRE_RECIT.marqueDuRecit)(); }); }
     if (quoi === "dev") { son(); return edition ? quitterEdition() : entrerEdition(); }
     // (v512) Gestion et Expédition sortent sur deux feuilles de parchemin, devant le camp (camp_feuilles.js).
     if (quoi === "gestion") { son(); if (!window.GESTION_CAMP) return noter("La gestion du camp se prépare.");
@@ -418,8 +399,9 @@ async function parlerA(id) {
 }
 function majBoutons() {
     const e = $("ecran-camp");
-    if (!e) return;
-    const dep = e.querySelector('[data-camp="deplacer"]');
+    if (!e || !ouvert || enTransition) return;
+    window.SOUS_MENU.afficher("camp", ACTIONS, window.CAMP_FEUILLES?.active());
+    const dep = document.querySelector('#sous-menu-livre [data-camp="deplacer"]');
     const r = window.DEPLACEMENT_CAMP && window.DEPLACEMENT_CAMP.peutDeplacer ? window.DEPLACEMENT_CAMP.peutDeplacer() : "pas encore";
     if (dep) dep.classList.toggle("eteint", !!r);
     const dev = e.querySelector(".dev-encarts-camp");
@@ -545,6 +527,8 @@ function ecouter() {
 // Le héros principal change, le mode DEV aussi : la page suit.
 // La partie quittée (ou le camp disparu) : la page du camp s'efface d'un coup, le livre revient.
 function toutFermer() {
+    window.SOUS_MENU.afficher("camp");
+    window.CAMP_FEUILLES?.fermer(true);
     const e = $("ecran-camp"), g = $("ecran-grimoire");
     quitterEdition();
     if (e) e.classList.remove("visible", "affiche");
@@ -560,5 +544,5 @@ setInterval(() => {
     majBoutons();
 }, 1500);
 
-window.CAMP_SCENE = { ouvrir, fermer, ouvert: () => ouvert, preparerPersonnages, personnages: () => personnages, codeDesEncarts, encarts: () => encarts, placement: () => placement,
+window.CAMP_SCENE = { ouvrir, fermer, majBoutons, enTransition: () => enTransition, ouvert: () => ouvert, preparerPersonnages, personnages: () => personnages, codeDesEncarts, encarts: () => encarts, placement: () => placement,
                       entrerEdition, quitterEdition, COUCHES, IMAGE_REFERENCE_ENCART, TYPES_ENCART, lireEncarts, toucherPerso, precharger, prechargerEnFond, urlCamp };

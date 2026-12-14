@@ -1,0 +1,92 @@
+// Une seule frise pour le livre et le camp. Une mise à jour des autres pages
+// ne doit ni déplacer le défilement ni dérober le focus au joueur.
+(() => {
+    const groupes = new Map();
+    const titres = { camp: "Actions du camp", races: "Peuples", classes: "Classes", recit: "Actions du récit" };
+    const icones = {
+        conseil: "M3 9 12 3l9 6H3ZM4 19h16M2 22h20M6 11v6m4-6v6m4-6v6m4-6v6",
+        gestion: "M3 19 12 4l9 15H3ZM9 19l3-7 3 7M10 2l2 2 2-2M3 15v6m18-6v6",
+        entrainement: "M12 2 21 5v6q0 7-9 11Q3 18 3 11V5l9-3Zm0 5 3 5-3 5-3-5Z",
+        expedition: "M12 2 14 10 22 12 14 14 12 22 10 14 2 12 10 10ZM5 8a8 8 0 0 1 3-3m8 0a8 8 0 0 1 3 3m0 8a8 8 0 0 1-3 3m-8 0a8 8 0 0 1-3-3",
+        deplacer: "M2 6 8 3l8 3 6-3v15l-6 3-8-3-6 3ZM8 3v15m8-12v15M4 13l7-3 3 3 6-3",
+        de: "M12 2 21 7v10l-9 5-9-5V7ZM3 7l9-1 9 1-4 9-5 6-5-6ZM7 16h10L12 6Z",
+        combat: "M5 22V2m1 2c5-5 7 4 15 0l-3 5 3 4c-8 4-10-5-15 0"
+    };
+    let nav, piste, gauche, droite, signature, choix = [];
+    function ajuster() {
+        const fin = piste.scrollWidth - piste.clientWidth;
+        gauche.disabled = piste.scrollLeft < 2;
+        droite.disabled = fin - piste.scrollLeft < 2;
+        nav.classList.toggle("defilable", fin > 1);
+    }
+    function centrer() {
+        const b = piste.querySelector('[aria-current="page"]');
+        if (b) piste.scrollLeft = b.offsetLeft + (b.offsetWidth - piste.clientWidth) / 2;
+        ajuster();
+    }
+    function installer(el) {
+        nav = el;
+        piste = nav.querySelector(".piste-frise");
+        [gauche, droite] = nav.querySelectorAll(".fleche-frise");
+        const defiler = sens => piste.scrollBy({ left: sens * piste.clientWidth * .78,
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        gauche.onclick = () => defiler(-1);
+        droite.onclick = () => defiler(1);
+        piste.onscroll = ajuster;
+        piste.onclick = e => {
+            const b = e.target.closest("[data-sous-onglet]");
+            if (b && !b.disabled) choix[Number(b.dataset.sousOnglet)]?.agir(b);
+        };
+        new ResizeObserver(centrer).observe(piste);
+        document.fonts?.ready.then(centrer);
+        rendre();
+    }
+    function rendre() {
+        if (!nav) return;
+        const source = ["camp", "races", "classes", "recit"].find(k => groupes.has(k));
+        if (!source) {
+            nav.classList.remove("sorti");
+            nav.setAttribute("aria-hidden", "true");
+            nav.inert = true;
+            return;
+        }
+        const { elements, actif } = groupes.get(source);
+        choix = elements;
+        const cle = JSON.stringify([source, elements]);
+        const changement = cle !== signature;
+        if (!changement && nav.dataset.actif === (actif || "") && !nav.inert) return;
+        if (changement) {
+            signature = cle;
+            nav.dataset.section = source;
+            nav.setAttribute("aria-label", titres[source]);
+            piste.replaceChildren(...choix.map(({ id, nom, icone, aide, inactif }, i) => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.dataset.sousOnglet = i;
+                if (source === "camp") b.dataset.camp = id;
+                else b.dataset.cle = id;
+                if (aide) b.title = aide;
+                b.disabled = !!inactif;
+                if (icones[icone]) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icones[icone]}"/></svg>`;
+                b.append(document.createTextNode(nom));
+                return b;
+            }));
+            piste.scrollLeft = 0;
+        }
+        nav.dataset.actif = actif || "";
+        [...piste.children].forEach((b, i) => {
+            if (choix[i].id === actif) b.setAttribute("aria-current", "page");
+            else b.removeAttribute("aria-current");
+        });
+        centrer();
+        nav.inert = false;
+        nav.setAttribute("aria-hidden", "false");
+        nav.classList.add("sorti");
+    }
+    function afficher(source, elements = [], actif) {
+        if (elements.length) groupes.set(source, { elements, actif });
+        else if (!groupes.delete(source)) return;
+        rendre();
+    }
+    window.SOUS_MENU = { installer, afficher };
+})();

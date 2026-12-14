@@ -144,7 +144,7 @@ await p.goto(base + '/index.html'); await p.waitForTimeout(1500);
 titre("v602. LE MONDE DE RÉFÉRENCE");
 await section(async () => {
   const etat = await p.evaluate(async () => {
-    const { CITES } = await import("./cites_monde.js?v=3");
+    const { CITES } = await import("./cites_monde.js?v=4");
     const { positionLivre } = await import("./distances_carte.js?v=2");
     const zones = Object.values(window.ZONES_LIVRE);
     return {
@@ -474,7 +474,7 @@ await section(async () => {
 titre("v600. LES DEUX CITÉS DU MONDE");
 await section(async () => {
   const etat = await p.evaluate(async () => {
-    const { installerCites } = await import("./cites_monde.js?v=3");
+    const { installerCites } = await import("./cites_monde.js?v=4");
     const docs = window.__docs;
     await installerCites("P_CITES", { Nom_Du_Groupe: "Voyageurs" });
     const cle = "Systeme_Parties/P_CITES/Decouvertes/";
@@ -495,7 +495,7 @@ await section(async () => {
   verifier("deux lieux communs et deux découvertes localisées à la création", etat.connues);
   verifier("rouvrir le monde préserve les visites et les bâtiments, sans doublon", etat.conserve);
   const images = await p.evaluate(async () => {
-    const { citeDe, installerCites, imageCite } = await import("./cites_monde.js?v=3");
+    const { citeDe, installerCites, imageCite } = await import("./cites_monde.js?v=4");
     const cite = citeDe("L-ARCAI");
     const lieu = window.__docs["Monde_Lieux/L-ARCAI"];
     const volcanisse = window.__docs["Monde_Lieux/L-VOLCANISSE"];
@@ -504,12 +504,12 @@ await section(async () => {
     const attendue = globalThis.IMAGES.url(cite.image);
     lieu.URL_Cloudinary = precedente;
     lieu.Reputations = { libre: 7 };
-    await installerCites("P_CITES");
+    await installerCites("P_CITES_2", { Nom_Du_Groupe: "Voyageurs II" });
     const migree = attendue !== precedente && lieu.URL_Cloudinary === attendue && lieu.Reputations.libre === 7 &&
       JSON.stringify(volcanisse) === intact && imageCite(cite, precedente) === attendue;
     const perso = "https://exemple.test/ma-cite.jpg";
     lieu.URL_Cloudinary = perso;
-    await installerCites("P_CITES");
+    await installerCites("P_CITES_3", { Nom_Du_Groupe: "Voyageurs III" });
     const conserve = lieu.URL_Cloudinary === perso && imageCite(cite, perso) === perso;
     lieu.URL_Cloudinary = attendue;
     return { migree, conserve, optimisee: attendue.includes("/q_auto,f_auto/") };

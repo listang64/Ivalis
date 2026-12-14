@@ -14,7 +14,7 @@
 //  du navigateur, puis lues au moment de generer un portrait.
 // =========================================================================
 
-import { installerCites } from "./cites_monde.js?v=3";
+import { installerCites } from "./cites_monde.js?v=4";
 import { db } from "./firebase-config.js?v=2";
 import { THEME_PRINCIPAL, MUSIQUES_COMBAT, MUSIQUES_AMBIANCE } from "./playlist.js";
 import {

@@ -50,14 +50,12 @@ export function decouverteCite(c, avant, fiche = ficheCite(c)) {
     }, Date.now());
 }
 
-// Toute la création est atomique. Deux postes peuvent aussi ouvrir une ancienne
-// partie simultanément sans remplacer une fiche modifiée ou effacer une visite.
-export function installerCites(partie, creation = null) {
+// Réservé à la création atomique d'un monde. La connexion lit le registre sans écrire.
+export function installerCites(partie, creation) {
+    if (!creation) return;
     const monde = doc(db, "Systeme_Parties", partie);
     return runTransaction(db, async tx => {
-        const partieExiste = (await tx.get(monde)).exists();
-        if (creation && partieExiste) throw new Error("Cette partie existe déjà.");
-        if (!creation && !partieExiste) return;
+        if ((await tx.get(monde)).exists()) throw new Error("Cette partie existe déjà.");
         const lignes = await Promise.all(CITES.map(async c => {
             const lieu = doc(db, "Monde_Lieux", c.id);
             const entree = doc(db, "Systeme_Parties", partie, "Decouvertes", c.id);
@@ -68,7 +66,7 @@ export function installerCites(partie, creation = null) {
             const avant = d.exists() ? d.data() : null;
             return { c, lieu, entree, nouveau: !l.exists(), fiche, avant, apres: decouverteCite(c, avant, fiche) };
         }));
-        if (creation) tx.set(monde, creation);
+        tx.set(monde, creation);
         for (const l of lignes) {
             if (l.nouveau) tx.set(l.lieu, l.fiche);
             else if (ancienPanorama(l.c, l.fiche.URL_Cloudinary)) {

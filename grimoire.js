@@ -332,8 +332,7 @@
     // ---------------------------------------------------------------------
     function mesurer() {
         const vw = window.innerWidth, vh = window.innerHeight;
-        // Le menu glisse hors de l'écran au camp. Sa hauteur reste stable pendant
-        // le mouvement. Réserver en partie un second bandeau sans doubler la marge iPad.
+        // Réserver la place des deux bandeaux sans doubler la marge iPad.
         const menu = document.getElementById("menu-livre");
         const hauteurMenu = menu ? menu.getBoundingClientRect().height : 0;
         const margeHaute = menu ? parseFloat(getComputedStyle(menu).paddingTop) || 0 : 0;
@@ -449,6 +448,7 @@
         setTimeout(guetter, 80);
     }
     function majOngletActif() {
+        if (window.CAMP_SCENE?.ouvert?.()) return allumerOnglet("camp");
         if (ongletChoisi) { allumerOnglet(ongletChoisi.cle); return; }
         if (defileEnCours) return;
         let actif = "";
@@ -544,7 +544,15 @@
             <button type="button" class="grimoire-attrape" id="grimoire-attrape" aria-label="Ouvrir le grimoire"></button>
           </div>
           <p class="grimoire-invite" id="grimoire-invite">Touchez le grimoire pour l'ouvrir</p>
-          ${htmlMenuLivre()}`;
+          ${htmlMenuLivre()}
+          <nav id="sous-menu-livre" aria-hidden="true" inert>
+            <div class="frise-livre">
+              <button type="button" class="fleche-frise" aria-label="Défiler vers la gauche"></button>
+              <div class="piste-frise"></div>
+              <button type="button" class="fleche-frise" aria-label="Défiler vers la droite"></button>
+            </div>
+          </nav>`;
+        window.SOUS_MENU.installer(document.getElementById("sous-menu-livre"));
         // Recaler sans glissement après une rotation ou le chargement de la police.
         const menu = document.getElementById("menu-livre");
         const recaler = () => placerCurseur(menu, true);
@@ -786,6 +794,7 @@
     // ---------------------------------------------------------------------
     function etatOuvert(o) {
         ouvert = o;
+        if (o) window.dispatchEvent(new Event("livre-ouvert"));
         scene.classList.toggle("ferme", !o);
         scene.classList.toggle("ouvert", o);
         attrape.style.display = o ? "none" : "block";
@@ -1243,6 +1252,16 @@
     function agir(cible) {
         if (!cible || cible.disabled) return;
         const action = cible.dataset.action;
+        if (cible.classList.contains("onglet-livre") && window.CAMP_SCENE?.enTransition?.()) return;
+        if (cible.classList.contains("onglet-livre") && window.CAMP_SCENE?.ouvert?.()) {
+            if (action === "camp-livre" || action === "glossaire") return;
+            return window.CAMP_SCENE.fermer(() => {
+                if (action === "marque-recit") {
+                    choisirOnglet("recit");
+                    window.GRIMOIRE_RECIT.allerAuRecit();
+                } else agir(cible);
+            });
+        }
         if (cible.classList.contains("onglet-livre")) choisirOnglet(cible.dataset.onglet);   // (v548) l'onglet touché reste allumé
         // (v313) Les pages des Aventuriers ont leurs propres gestes (grimoire_fiches.js).
         if (action === "fiches") { if (window.GRIMOIRE_FICHES) window.GRIMOIRE_FICHES.agir(cible); return; }
@@ -1378,7 +1397,7 @@
     // Pour le récit (grimoire_recit.js) : la scène, les pages, la suite.
     window.GRIMOIRE = {
         ecran: () => ecran, scene: () => scene, livre: () => livre, pageFlip: () => pageFlip,
-        enPartie: () => enPartie, ouvert: () => ouvert, nbPages: () => nbPages, defileEnCours: () => defileEnCours,
+        majMenuLivre, enPartie: () => enPartie, ouvert: () => ouvert, nbPages: () => nbPages, defileEnCours: () => defileEnCours,
         premiereDeLaSuite, PAGE_CARTE,
         // (v308) les cartes régionales : leurs pages, la prise du doigt à rendre (un pincement sur la carte)
         definirRegions: (els) => { pagesRegions = (els || []).slice(); if (enPartie) definirSuite(suite); },

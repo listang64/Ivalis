@@ -162,3 +162,66 @@
   .menu-livre *, .menu-livre *::before, .menu-livre *::after { animation: none !important; transition: none !important; }
 }
 #ecran-grimoire .bandeau-son { top: var(--bas-menu-livre); padding-top: 1.1vw; }
+
+/* Le métal biseauté de la frise passe derrière la corniche du menu. */
+#sous-menu-livre {
+  --biseau: clamp(14px, 1.6vw, 29px);
+  --decoupe: polygon(0 0, 100% 0, calc(100% - var(--biseau)) 100%, var(--biseau) 100%);
+  position: absolute; z-index: 68; top: calc(var(--bas-menu-livre) - 2px); left: 50%;
+  height: clamp(40px, calc(.85 * var(--haut-menu-livre)), 60px);
+  width: max-content; max-width: 97%; filter: drop-shadow(0 4px 5px #090503b8);
+  transform: translate(-50%, -105%); visibility: hidden; opacity: 0; pointer-events: none;
+  transition: transform .32s ease-in, opacity .22s ease-in, visibility 0s .33s;
+}
+#sous-menu-livre.sorti {
+  transform: translate(-50%, 0); visibility: visible; opacity: 1; pointer-events: auto;
+  transition: transform .48s cubic-bezier(.16,.85,.25,1), opacity .25s ease-out;
+}
+.frise-livre {
+  position: relative; isolation: isolate; display: flex; padding: 2px var(--biseau) 3px; height: 100%; box-sizing: border-box;
+  background: linear-gradient(115deg,#533418,#f8d58c 6%,#846038 21%,#ffe4a0 50%,#846038 79%,#f8d58c 94%,#533418);
+  clip-path: var(--decoupe);
+}
+.frise-livre::before, .frise-livre::after {
+  content: ""; z-index: -1; position: absolute; inset: 0 3px 2px; clip-path: var(--decoupe);
+  background: linear-gradient(#090502bb,transparent 50%,#08030480),
+    var(--image-interface-bandeau-obsidienne) center bottom 4px / auto 150% repeat-x, #171411;
+}
+.frise-livre::after {
+  inset: 0 7px 5px; background: linear-gradient(90deg, #714221, #f8cf82 22%, #815321 38%, #f7dc9f, #815321 62%, #f8cf82 78%, #714221);
+  mask: linear-gradient(#000 0 0) bottom / 100% 1px no-repeat; opacity: .8;
+}
+.frise-livre button {
+  appearance: none; flex: none; height: 100%; position: relative; cursor: pointer; display: flex; align-items: center;
+  justify-content: center; gap: .55em; padding: 0 1.18em; border: 0; border-radius: 0; background: none;
+  color: #f0dfb8; font: 700 clamp(13px, 1.04vw, 20px)/1 'Cinzel', Georgia, serif !important;
+  letter-spacing: .035em; font-variant: small-caps !important; text-shadow: 0 2px 3px #000; white-space: nowrap;
+  transition: color .2s, text-shadow .2s; touch-action: manipulation;
+}
+.frise-livre svg { flex: none; width: 1.44em; stroke: #efc273; fill: none; stroke-width: 1.55; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 2px 2px black); }
+.piste-frise { position: relative; min-width: 0; display: flex; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.piste-frise::-webkit-scrollbar { display: none; }
+.piste-frise button + button::before {
+  content: ""; position: absolute; left: 0; width: 1px; height: 55%;
+  background: linear-gradient(transparent,#dfb36c,transparent);
+}
+.piste-frise button::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .27s;
+  background: linear-gradient(90deg,transparent,#711b0d7a 15% 85%,transparent), radial-gradient(ellipse at bottom,#a63a16,transparent 74%);
+  border-image: linear-gradient(90deg,transparent,#ffda87,transparent) 1; border-bottom: 2px solid;
+}
+.piste-frise button:disabled { opacity: .65; cursor: default; }
+.piste-frise button.eteint { color: #b7a789; }
+.piste-frise button:is([aria-current],:enabled:hover,:focus-visible) { color: #ffebac; text-shadow: 0 1px 2px #160600,0 0 8px #f7b75566; }
+.piste-frise button:enabled:hover::after { opacity: .54; }
+.piste-frise button[aria-current]::after, .piste-frise button:active::after { opacity: 1; }
+.frise-livre button:focus-visible { outline: 1px solid #ffdc8a; outline-offset: -3px; }
+.frise-livre .fleche-frise { width: clamp(30px, 2.45vw, 52px); padding: 0; }
+.fleche-frise::after { content: ""; width: 7px; height: 7px; transform: rotate(45deg);
+  background: linear-gradient(135deg,#ffe4a1,#976232); box-shadow: 0 0 0 2px #241209,0 0 0 3px #ad8147; }
+.defilable .fleche-frise::after { width: 10px; height: 10px; background: none; border: solid #ffd687; border-width: 0 0 2px 2px; box-shadow: none; }
+.defilable .fleche-frise:last-child::after { transform: rotate(225deg); }
+.defilable .fleche-frise:disabled { opacity: .3; }
+.fleche-frise:disabled { cursor: default; }
+@media (max-width: 1100px) { .piste-frise button { padding: 0 .76em; } }
+@media (prefers-reduced-motion: reduce) { #sous-menu-livre, #sous-menu-livre.sorti { transition: none; } }

@@ -189,43 +189,36 @@ await section(async () => {
   const r = await p.evaluate(() => {
     const e = document.getElementById("ecran-camp");
     const couches = [...e.querySelectorAll(".couche-camp")].map(i => ({ src: i.getAttribute("src"), z: Number(i.style.zIndex) }));
-    const boutons = [...e.querySelectorAll(".barre-camp [data-camp]")].map(b => ({ id: b.dataset.camp, img: (b.querySelector("img") || {}).getAttribute ? b.querySelector("img").getAttribute("src") : "", label: b.getAttribute("aria-label"), texte: b.textContent.trim() }));
+    const boutons = [...document.querySelectorAll("#sous-menu-livre [data-camp]")].map(b => ({ id: b.dataset.camp, nom: b.textContent.trim(), icone: !!b.querySelector("svg") }));
     const rp = e.querySelector(".retour-livre-camp");
     return { ouvert: window.CAMP_SCENE.ouvert(), couches, boutons, rp: rp && [rp.dataset.camp, rp.textContent.trim()] };
   });
   const attendues = ["IMG_2324_ejucad", "IMG_2325_rq1nho", "IMG_2326_aqdbjf", "IMG_2327_kbyh8f", "IMG_2328_fi2lts", "IMG_2329_mtrtvl"];
   verifier("six couches, du premier plan au fond, dans l'ordre donné, compressées", r.couches.length === 6 && r.couches.every((c, i) => c.src.includes(attendues[i]) && c.src.includes("/upload/q_auto,f_auto/")), JSON.stringify(r.couches.map(c => c.src.slice(-22))));
   verifier("…le premier plan devant, le fond derrière", r.couches.every((c, i) => i === 0 || c.z < r.couches[i - 1].z));
-  verifier("cinq boutons Laurier dans l’ordre prévu, chargés depuis le jeu",
+  verifier("cinq sous-onglets avec icône et titre, sans l’ancien livre en bas", !r.rp &&
     r.boutons.map(b => b.id).join() === "conseil,gestion,entrainement,expedition,deplacer" &&
-    r.boutons.every(b => b.img.includes("/image/upload/q_auto,f_auto/") && b.img.includes("/Ivalis/Camp/laurier-" + (b.id === "deplacer" ? "deplacement" : b.id) + "-")), JSON.stringify(r.boutons.map(b => b.img)));
+    r.boutons.every(b => b.icone && b.nom));
   const taille = p.viewportSize();
   for (const [width, height] of [[1448, 960], [1194, 834], [834, 1194], [390, 844]]) {
     await p.setViewportSize({ width, height });
-    const vue = await p.evaluate(async () => {
-      const boutons = [...document.querySelectorAll(".barre-camp button")];
-      await Promise.all(boutons.map(b => b.querySelector("img").decode()));
-      const rects = boutons.map(b => b.getBoundingClientRect());
-      return {
-        lignes: new Set(rects.map(r => r.top)).size,
-        secours: boutons.every(b => b.querySelector("img").currentSrc.endsWith("/images/camp-laurier-" + b.dataset.camp + ".webp")),
-        visibles: rects.every((r, i) => r.left >= 0 && r.right <= innerWidth && r.height >= 44 &&
-          Math.abs(r.width * 248 / 540 - r.height) < 1 &&
-          document.elementFromPoint(r.left + r.width / 2, r.top + r.height * .72)?.closest("button") === boutons[i])
-      };
+    await p.waitForTimeout(250);
+    const vue = await p.evaluate(() => {
+      const nav = document.getElementById("sous-menu-livre"), piste = nav.querySelector(".piste-frise");
+      const r = nav.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && (piste.scrollWidth <= piste.clientWidth ||
+        !nav.querySelector(".fleche-frise:last-child").disabled);
     });
-    verifier("titres et emblèmes accessibles à " + width + " px", vue.secours && vue.visibles && vue.lignes === (width <= 680 ? 2 : 1), JSON.stringify(vue));
+    verifier("titres accessibles à " + width + " px", vue);
   }
   await p.setViewportSize(taille);
-  verifier("plus de « Flâner dans le camp » ; les noms restent lus (aria-label)", !r.boutons.some(b => b.id === "flaner") && r.boutons.every(b => b.label));
-  /* (v536) le bouton du livre : rond et doré, un livre ouvert dessiné (plus de texte « RP ») */
-  verifier("le bouton du livre (v536 : un livre ouvert dessiné)", r.rp && r.rp[0] === "rp", JSON.stringify(r.rp));
   const enc = await p.evaluate(() => { window.CAMP_SCENE.lireEncarts({ Encarts: { 1: { x: 0.4, y: 0.5, cote: 0.1, couche: 9, type: "perso" } } }); return window.CAMP_SCENE.encarts()[1].couche; });
   verifier("un encart posé sur une couche disparue (9) reste lisible", enc === 9 && !erreurs.length, erreurs.join(" | ").slice(0, 160));
-  await p.click('[data-camp="rp"]');
+  // Ce banc ouvre directement le camp hors partie. Le parcours en partie est joué dans corrections_v546.
+  await p.evaluate(() => window.CAMP_SCENE.fermer());
   await p.waitForTimeout(2600);
   const apres = await p.evaluate(() => ({ ouvert: window.CAMP_SCENE.ouvert(), recit: window.__recit }));
-  verifier("« RP » referme le camp et ouvre le récit en cours", !apres.ouvert && apres.recit === 1, JSON.stringify(apres));
+  verifier("la fermeture du camp range le sous-bandeau", !apres.ouvert && !await p.isVisible("#sous-menu-livre"));
 });
 
 titre("4. LES FEUILLES : LE BUG, ENTRAÎNEMENT, LE CLIC AU-DEHORS");
@@ -244,9 +237,9 @@ await section(async () => {
   verifier("les feuilles de la gestion se voient, même quand les pages du livre portent les classes du tourne-page",
     r.n === 2 && r.affiche.every(d => d === "block") && r.h.every(h => h > 300) && r.classes.every(c => !/stf__|--left|--simple/.test(c)), JSON.stringify(r));
   verifier("« ‹ Le camp » n'est plus sur les feuilles", r.retour.length > 0 && r.retour.every(d => d === "none"), JSON.stringify(r.retour));
-  // Un clic hors des feuilles (sur la barre des boutons du camp, sous le voile) : elles redescendent, rien d'autre ne s'ouvre.
+  // Le sous-onglet du conseil reste au-dessus du voile.
   const avantConseil = await p.evaluate(() => { window.__conseil = 0; window.CONSEIL = { ouvrir: () => { window.__conseil++; }, peutOuvrir: () => "" }; return true; });
-  await p.mouse.click(120, 30);
+  await p.click('[data-camp="conseil"]');
   await p.waitForTimeout(900);
   const ferme = await p.evaluate(() => ({ feuilles: !!document.getElementById("feuilles-camp"), conseil: window.__conseil, camp: window.CAMP_SCENE.ouvert() }));
   /* (v536) Nico : « quand deux pages sont ouvertes, cliquer sur un autre bouton : les pages partent, les nouvelles arrivent ».

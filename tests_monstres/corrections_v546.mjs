@@ -244,6 +244,59 @@ for (const [l, h, nom] of [[390, 844, "téléphone"], [844, 390, "téléphone co
   });
 }
 
+titre("v603. LE SOUS-BANDEAU DU CAMP, DU RÉCIT ET DE LA CRÉATION");
+await section(async () => {
+  await p.setViewportSize({width: 1194, height: 834});
+  const frise = p.locator("#sous-menu-livre");
+  const boutons = frise.locator(".piste-frise button");
+  const sectionActive = section => p.waitForSelector('#sous-menu-livre.sorti[data-section="' + section + '"]', {timeout: 10000});
+  await p.click('[data-onglet="camp"]');
+  await sectionActive("camp");
+  await p.waitForTimeout(600);
+  verifier("les cinq actions du camp restent sous le menu", await boutons.count() === 5 && await p.isVisible("#menu-livre"));
+  await p.click('[data-onglet="recit"]');
+  await p.waitForFunction(() => !window.CAMP_SCENE.ouvert() && !window.CAMP_SCENE.enTransition());
+  await p.evaluate(() => {
+    window.PERSOS_JOUEURS_PARTIE = [{prenom:"Hector", idPersonnage:"H1", idJoueur:"J1"}, {prenom:"Etha", idPersonnage:"H2", idJoueur:"J2"}];
+    window.__jets = [];
+    window.lancerJetPourHeros = (...args) => { window.__jets.push(args); return true; };
+    window.__combat = 0;
+    window.rejoindreCombatRP = () => window.__combat++;
+    window.livreRecitMessages([
+      {id:"a", Auteur_ID:"Narrateur", Est_Narration_IA:true, Texte:"Le soleil se lève sur la baie d’Arcaï.", Timestamp:1},
+      {id:"b", Auteur_ID:"ARBITRE_DES", Timestamp:2, Jets_Demandes:[
+        {idPerso:"H1", heros:"Hector", caracteristique:"Force", difficulte:"15"},
+        {idPerso:"H2", heros:"Etha", caracteristique:"Agilité", difficulte:"12"}
+      ]}
+    ], {initial:true});
+  });
+  await sectionActive("recit");
+  verifier("un dé par demande, le jet de l'autre joueur est désactivé", await boutons.count() === 2 && await boutons.last().isDisabled());
+  await boutons.first().click();
+  await p.evaluate(() => window.livreRecitPartie({ Combat_RP:{ Etat:"preparation" } }));
+  await boutons.first().click();
+  verifier("un seul jet et une entrée en combat", await p.evaluate(() => JSON.stringify(window.__jets) === '[["H1","Force"]]' && window.__combat === 1));
+  await p.evaluate(() => { window.livreRecitPartie({}); window.livreRecitMessages([], {initial:true}); });
+  await frise.waitFor({state:"hidden", timeout:4000});
+  verifier("plus d'action, le sous-bandeau se range", await frise.getAttribute("aria-hidden") === "true");
+  await p.evaluate(() => { window.CLASSES_CACHE = window.CLASSES_PAR_DEFAUT; window.GRIMOIRE_CREATION.commencer(); });
+  await sectionActive("races");
+  verifier("un accès par peuple", await boutons.count() === await p.evaluate(() => window.DONNEES_RACES.length));
+  await boutons.nth(1).click();
+  await frise.locator('[aria-current="page"][data-cle="Ondari"]').waitFor({timeout:5000});
+  await p.locator('.page-race [data-ca="race"]:visible').first().click();
+  await sectionActive("classes");
+  verifier("la liste des classes déborde et propose les flèches", await boutons.count() === await p.evaluate(() => window.CLASSES_CACHE.length)
+    && await frise.locator(".fleche-frise").last().isEnabled());
+  await frise.locator(".fleche-frise").last().click();
+  await boutons.last().click();
+  await p.waitForFunction(() => document.querySelector("#sous-menu-livre .piste-frise button:last-child[aria-current]"), null, {timeout:6000});
+  verifier("la classe active reste visible", await boutons.last().evaluate(b => {
+    const r = b.getBoundingClientRect(), piste = b.parentNode.getBoundingClientRect();
+    return r.left >= piste.left - 1 && r.right <= piste.right + 1;
+  }));
+});
+
 titre("7. LIVRAISON");
 await section(async () => {
   const html = lire("index.html");
