@@ -37,7 +37,7 @@
 // =========================================================================
 import { JOURS_ECHELLE, LARGEUR_ECHELLE, PAS_JOUR } from "./distances_carte.js?v=2";
 import { exporterRegions, ouvrirGestion } from "./regions_monde.js?v=1";
-import { creerNomsCarte } from "./noms_carte.js?v=5";
+import { creerNomsCarte } from "./noms_carte.js?v=6";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -285,8 +285,19 @@ function dessiner() {
         }
         svg.appendChild(g);
     });
-    if (vue) svg.appendChild(echelleMarche());
-    nomsCarte.afficher(svg, vue);
+    // Une seule source pour les deux feuilles. Seuls la loupe et l’éditeur
+    // ont besoin d’afficher le dessin directement sur le calque interactif.
+    const encre = el("g", {});
+    if (vue && (nomsCarte.actif() || svg.closest("#loupe-ecran"))) {
+        svg.appendChild(encre);
+    } else {
+        const defs = el("defs", {});
+        encre.id = "legendes-monde";
+        defs.appendChild(encre);
+        svg.appendChild(defs);
+    }
+    encre.appendChild(echelleMarche());
+    nomsCarte.afficher(svg, vue, encre);
     majPopup();
 }
 
@@ -467,14 +478,14 @@ function majPopup() {
 }
 
 // --- AU CHARGEMENT, ET EN PARTIE ---------------------------------------------
-let suivi = false, revoir = null;
+let suivi = false;
 function suivreLeLivre() {
     const g = G();
     if (suivi || !g || !g.ecran() || !g.pageFlip()) return;
     suivi = true;
-    const voir = () => { dessiner(); clearTimeout(revoir); const pf = g.pageFlip(); if (pf && pf.getState() !== "read") revoir = setTimeout(voir, 120); };
-    g.ecran().addEventListener("grimoire-page", voir);
-    g.pageFlip().on("changeState", voir);
+    g.ecran().addEventListener("grimoire-page", dessiner);
+    // La bibliothèque envoie changeState juste avant de modifier getState().
+    g.pageFlip().on("changeState", () => queueMicrotask(dessiner));
     window.addEventListener("resize", () => setTimeout(dessiner, 200));
 }
 function entrer() {

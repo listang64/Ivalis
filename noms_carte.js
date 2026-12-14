@@ -1,6 +1,6 @@
 // Les légendes du monde sont communes à toutes les parties, indépendantes des
 // boîtes de navigation. Un champ par nom pour ne pas écraser les autres tracés.
-import { NOMS_MONDE } from "./noms_monde.js?v=1";
+import { NOMS_MONDE, TITRE_MONDE } from "./noms_monde.js?v=2";
 import { exporterCarte } from "./export_carte.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -9,14 +9,21 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
     const ref = () => doc(db, "Carte_Livre", "Noms_Monde_581");
     const noms = new Map(Object.entries(NOMS_MONDE));
     const limiter = (v, min, max) => Math.round(Math.max(min, Math.min(max, v)));
-    let edition = false, selection = null, geste = null, barre, champ, svg, calque;
+    let edition = false, selection = null, geste = null, barre, champ, svg, support, calque;
     const actif = () => edition && estDev();
 
     function ecouter() {
         onSnapshot(ref(), snap => {
             noms.clear();
             // Les modifications partagées ont priorité, y compris les suppressions (null).
-            for (const [id, nom] of Object.entries({ ...NOMS_MONDE, ...snap.data() })) {
+            const partages = { ...NOMS_MONDE, ...snap.data() };
+            // Un ancien cache peut encore contenir le titre précédent. Un renommage
+            // volontaire depuis la v597 reste prioritaire, même vers cet ancien nom.
+            const titre = partages[TITRE_MONDE];
+            if (titre?.texte === "Elyria" && !titre.revision) {
+                partages[TITRE_MONDE] = { ...titre, texte: NOMS_MONDE[TITRE_MONDE].texte };
+            }
+            for (const [id, nom] of Object.entries(partages)) {
                 if (/^[\w-]+$/.test(id) && typeof nom?.texte === "string" &&
                     Array.isArray(nom.points) && nom.points.length === 3 &&
                     nom.points.every(p => Number.isFinite(p?.x) && Number.isFinite(p?.y))) noms.set(id, nom);
@@ -34,7 +41,8 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         choisir(nom ? id : null);
         tracer();
         try {
-            const valeur = nom || (Object.hasOwn(NOMS_MONDE, id) ? null : deleteField());
+            const valeur = nom && id === TITRE_MONDE ? { ...nom, revision: 597 }
+                : nom || (Object.hasOwn(NOMS_MONDE, id) ? null : deleteField());
             await setDoc(ref(), { [id]: valeur }, { merge: true });
         } catch (erreur) {
             if (avant) noms.set(id, avant);
@@ -152,7 +160,7 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         ligne.textContent = texte;
         t.appendChild(ligne);
         g.appendChild(t);
-        if (!actif()) return;
+        if (!actif() || barre.hidden) return;
         // La prise transparente élargit la cible du doigt sans grossir les trois points.
         const prise = el("path", { class: "nom-prise", d: chemin.getAttribute("d"), fill: "none" });
         g.appendChild(prise);
@@ -169,8 +177,8 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         if (barre) barre.querySelector(".nom-exporter").disabled = !noms.size;
         calque?.remove();
         calque = el("g", { class: "noms-carte" });
-        svg.appendChild(calque);
-        if (actif()) calque.appendChild(el("rect", { width: largeur, height: hauteur, fill: "transparent", class: "nom-fond" }));
+        support.appendChild(calque);
+        if (actif() && !barre.hidden) calque.appendChild(el("rect", { width: largeur, height: hauteur, fill: "transparent", class: "nom-fond" }));
         function ajouter(nom, id) {
             const g = el("g", { "data-nom": id });
             calque.appendChild(g);
@@ -224,7 +232,8 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         if (e.type === "pointerup" && apercu && actif()) sauver(selection, apercu);
         else tracer();
     }
-    function afficher(cible, visible) {
+    function afficher(cible, visible, encre) {
+        support = encre;
         if (svg !== cible) {
             svg = cible;
             svg.addEventListener("pointerdown", commencer);

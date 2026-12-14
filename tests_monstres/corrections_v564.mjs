@@ -377,6 +377,44 @@ await section(async () => {
 });
 
 // =========================================================================
+titre("v597. LES INSCRIPTIONS SUIVENT LES FEUILLES DE LA CARTE");
+await section(async () => {
+  const etat = () => p.evaluate(() => {
+    const source = document.querySelector("#calque-zones-livre > defs > #legendes-monde");
+    const pages = window.GRIMOIRE.pagesCarte();
+    return {
+      etat: window.GRIMOIRE_PAGEFLIP.getState(),
+      noms: source?.querySelectorAll(".nom-texte").length,
+      titre: source?.querySelector('[data-nom="6ac4e6cb-c4b1-480f-8842-3d6df56bbfb0"] text')?.textContent,
+      fixe: !!document.querySelector("#calque-zones-livre > g .nom-texte, #calque-zones-livre > .noms-carte"),
+      feuilles: pages.every((page, i) => {
+        const encre = page.querySelector(".contenu-carte .encre-carte");
+        const use = encre?.querySelector("use");
+        return encre?.getAttribute("viewBox") === [757 * i, 0, 757, 984].join(" ") &&
+          use?.getAttribute("href") === "#legendes-monde" && use.getBBox().width > 1300 &&
+          getComputedStyle(encre).pointerEvents === "none";
+      })
+    };
+  });
+  const repos = await etat();
+  verifier("14 noms, dont Ivalis, partagés entre les deux feuilles sans texte fixe",
+    repos.noms === 14 && repos.titre === "Ivalis" && repos.feuilles && !repos.fixe, JSON.stringify(repos));
+  const livre = await p.locator("#grimoire-livre").boundingBox();
+  const tirer = (x, y) => p.mouse.move(livre.x + livre.width * x, livre.y + livre.height * y);
+  await tirer(.985, .84);
+  await p.mouse.down();
+  await tirer(.70, .69);
+  await p.waitForTimeout(150);
+  const pli = await etat();
+  await tirer(.98, .83);
+  await p.mouse.up();
+  verifier("la prise du coin conserve les tracés dans les feuilles", pli.etat === "user_fold" &&
+    pli.feuilles && !pli.fixe && pli.noms === 14, JSON.stringify(pli));
+  verifier("après un geste annulé, les noms et les zones restent disponibles", await attendreQue(() =>
+    p.evaluate(() => window.GRIMOIRE_CARTE.surLaCarte() && document.querySelector("#calque-zones-livre.visible") !== null)) &&
+    (await etat()).feuilles);
+});
+
 titre("v585. LES NOMS COURBÉS DU MONDE");
 await section(async () => {
   const barre = "#editeur-noms-carte", chemin = "Carte_Livre/Noms_Monde_581";

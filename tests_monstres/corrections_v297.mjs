@@ -143,10 +143,9 @@ await section(async () => {
   });
   verifier("le livre ouvert apparaît, sur la double page titre + journal", r.page === 1 && r.ouvert && r.livreVisible && r.image, JSON.stringify({ page: r.page, ouvert: r.ouvert }));
   // v298 : « ne l'agrandis pas, juste descends-le » : tout le livre tient à l'écran, posé en bas.
-  // (v549) Nico : « que les bords du livre (sans les marque-pages) aillent au bord de l'écran et/ou au bord du bandeau ; un
-  // bandeau d'espace libre entre » : sur l'iPad (1194 × 834), la reliure (x 68 → 1999 de l'image) va d'un bord à l'autre.
-  { const k = r.largeur / 2000, g = r.gauche + 68 * k, d = r.gauche + 1999 * k, b = r.vh - r.bas - 37 * k;
-    verifier("la reliure va d'un bord de l'écran à l'autre, le bas dans l'écran", r.zoom === "none" && Math.abs(g) < 1.5 && Math.abs(d - r.vw) < 1.5 && b <= r.vh + 1, `reliure ${g.toFixed(0)} → ${d.toFixed(0)}, bas ${b.toFixed(0)} / ${r.vh}`); }
+  // v597 : la reliure reste centrée avec un peu de table de chaque côté.
+  { const k = r.largeur / 2000, g = r.gauche + 52 * k, d = r.gauche + 1964 * k, b = r.vh - r.bas - 37 * k;
+    verifier("la reliure garde deux petites marges égales, le bas dans l'écran", r.zoom === "none" && g >= 14 && g <= 19 && Math.abs(g - (r.vw - d)) < 1.5 && b <= r.vh + 1, `reliure ${g.toFixed(0)} → ${d.toFixed(0)}, bas ${b.toFixed(0)} / ${r.vh}`); }
   const a = await alignement();
   verifier("les deux pages se posent exactement sur celles du livre dessiné", a.ecart < 3, `${a.ecart.toFixed(1)} px`);
 });

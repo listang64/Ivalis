@@ -45,7 +45,8 @@
     const LIVRE = { w: 2000, h: 1117 };
     const ZONE = { x: 251, y: 62, w: 1514, h: 984 };       // les deux pages
     const PAGE = { w: ZONE.w / 2, h: ZONE.h };
-    const RELIURE = { x: 68, y: 43, w: 1931, h: 1037 };   // la reliure du livre ouvert, dans son image
+    // Bords visibles du livre ouvert, autour de la charnière x = 1008.
+    const RELIURE = { x: 52, y: 43, w: 1912, h: 1037 };
     // v298 : Nico, « fais un peu plus rapide l'animation de tourner la page » ;
     // v299 : « accélère encore ».
     const DUREE_TOURNE = 500;
@@ -235,7 +236,14 @@
         const el = document.createElement("div");
         el.className = `page-grimoire page-papier ${cote} page-carte`;
         el.id = "grimoire-carte-" + cote;
-        el.innerHTML = `<div class="contenu-carte"><img class="image-carte" alt="La carte du monde" draggable="false"></div>`;
+        // Les légendes et la règle suivent exactement la découpe de chaque feuille,
+        // y compris quand StPageFlip la plie ou la duplique pendant le geste.
+        const x = cote === "gauche" ? 0 : PAGE.w;
+        el.innerHTML = `<div class="contenu-carte">
+            <img class="image-carte" alt="La carte du monde" draggable="false">
+            <svg class="encre-carte" viewBox="${x} 0 ${PAGE.w} ${PAGE.h}" preserveAspectRatio="none" aria-hidden="true">
+                <use href="#legendes-monde"></use>
+            </svg></div>`;
         const img = el.querySelector("img");
         img.onerror = utiliserCarteLocale;
         img.src = carteMonde;
@@ -333,7 +341,8 @@
         const bandeau = Math.max(0, hauteurMenu - margeHaute);
         const dessus = hauteurMenu + bandeau * (enPartie ? 1 : 0.35);
         const cadrage = enPartie ? vh : vh * (vw <= vh ? 0.76 : 0.90);
-        const s = Math.min(vw / RELIURE.w, Math.max(1, cadrage - dessus) / RELIURE.h);
+        const marge = Math.min(24, Math.max(10, vw * 0.0135));
+        const s = Math.min(Math.max(1, vw - 2 * marge) / RELIURE.w, Math.max(1, cadrage - dessus) / RELIURE.h);
         const pied = vh - (enPartie ? 0 : Math.min(12, Math.max(5, vh * 0.012)));
         const gauche = (vw - RELIURE.w * s) / 2 - RELIURE.x * s;
         const haut = pied - (RELIURE.h + RELIURE.y) * s;

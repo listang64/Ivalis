@@ -1,4 +1,4 @@
-// v549 — LA TAILLE DU LIVRE SUIT L'ÉCRAN : SA RELIURE VA AUX BORDS DE L'ÉCRAN, UN BANDEAU D'ESPACE SOUS LE MENU.
+// v549 — LA TAILLE DU LIVRE SUIT L'ÉCRAN : SA RELIURE GARDE DE FINES MARGES LATÉRALES, UN BANDEAU D'ESPACE SOUS LE MENU.
 // Nico : « adapte la taille du livre selon la taille des écrans : que les bords du livre (sans compter les
 // marque-pages des deux côtés, que l'on retirera plus tard) aillent au bord de l'écran et/ou au bord du bandeau
 // menu du haut ; compte quand même un espace entre le bandeau et le livre d'une taille de 1 bandeau de libre ».
@@ -166,17 +166,17 @@ const curseur = () => p.evaluate(() => {
     transition: getComputedStyle(c).transitionProperty, losange: !!c.querySelector(".losange") };
 });
 
-// La reliure du livre ouvert (grimoire.js, RELIURE : x 68, y 43, 1931 × 1037 dans l'image de 2000 de large).
+// La reliure du livre ouvert (grimoire.js, RELIURE : x 52, y 43, 1912 × 1037 dans l'image de 2000 de large).
 const reliure = () => p.evaluate(() => {
   const sc = document.getElementById("grimoire-scene").getBoundingClientRect(), s = sc.width / 2000;
   const m = document.getElementById("menu-livre"), rm = m.getBoundingClientRect(), bandeau = rm.height - (parseFloat(getComputedStyle(m).paddingTop) || 0);
-  return { g: sc.left + 68 * s, d: sc.left + (68 + 1931) * s, h: sc.top + 43 * s, b: sc.top + (43 + 1037) * s, vw: innerWidth, vh: innerHeight,
-           basMenu: rm.bottom, bandeau, ratio: (1931 * s) / (1037 * s) };
+  return { g: sc.left + 52 * s, d: sc.left + (52 + 1912) * s, h: sc.top + 43 * s, b: sc.top + (43 + 1037) * s, vw: innerWidth, vh: innerHeight,
+           basMenu: rm.bottom, bandeau, ratio: (1912 * s) / (1037 * s) };
 });
 const ECRANS = [[1920, 1080], [2560, 1080], [1440, 900], [1366, 768], [1194, 834], [1024, 1366], [834, 1194], [3840, 2160], [1280, 1024]];
 
 // =========================================================================
-titre("1. LA RELIURE AUX BORDS DE L'ÉCRAN, UN BANDEAU D'ESPACE SOUS LE MENU");
+titre("1. LA RELIURE AVEC DE FINES MARGES LATÉRALES, UN BANDEAU D'ESPACE SOUS LE MENU");
 // =========================================================================
 for (const [w, h] of ECRANS) {
   await section(async () => {
@@ -184,11 +184,13 @@ for (const [w, h] of ECRANS) {
     const r = await reliure();
     const dessus = r.basMenu + r.bandeau, tol = 1.5;
     const dedans = r.g >= -tol && r.d <= r.vw + tol && r.h >= dessus - tol && r.b <= r.vh + tol;
-    const cotes = Math.abs(r.g) <= tol && Math.abs(r.d - r.vw) <= tol, hautBas = Math.abs(r.h - dessus) <= tol && Math.abs(r.b - r.vh) <= tol;
+    const det = JSON.stringify({ g: Math.round(r.g), d: Math.round(r.d), h: Math.round(r.h), b: Math.round(r.b), dessus: Math.round(dessus), bandeau: Math.round(r.bandeau) });
+    const marge = Math.min(24, Math.max(10, w * 0.0135));
+    verifier(`${w} × ${h} : une marge des deux côtés de la reliure`, Math.min(r.g, r.vw - r.d) >= marge - tol, det);
+    const cotes = Math.abs(r.g - marge) <= tol && Math.abs(r.vw - r.d - marge) <= tol, hautBas = Math.abs(r.h - dessus) <= tol && Math.abs(r.b - r.vh) <= tol;
     // (v550) limité par la largeur, le livre n'est plus centré en hauteur : collé en bas.
     const centre = cotes ? Math.abs(r.b - r.vh) <= tol : Math.abs(r.g - (r.vw - r.d)) <= tol;
-    const det = JSON.stringify({ g: Math.round(r.g), d: Math.round(r.d), h: Math.round(r.h), b: Math.round(r.b), dessus: Math.round(dessus), bandeau: Math.round(r.bandeau) });
-    verifier(`${w} × ${h} : la reliure tient sous le bandeau + 1 bandeau, et touche les côtés ou le haut et le bas`, dedans && (cotes || hautBas), det);
+    verifier(`${w} × ${h} : la reliure tient sous le bandeau + 1 bandeau, et atteint la marge ou le haut et le bas`, dedans && (cotes || hautBas), det);
     verifier(`${w} × ${h} : centrée en largeur ou collée en bas ; l'espace sous le bandeau vaut au moins un bandeau`, centre && r.h - r.basMenu >= r.bandeau - tol && r.bandeau > 30, det);
     if (w === 1194) await cap("v549_ipad");
     if (w === 1920) await cap("v549_pc");

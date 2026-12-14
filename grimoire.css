@@ -42,7 +42,7 @@
 .grimoire-scene {
   position: absolute;
   --charniere: 50.4%; /* x 1008 dans le cadre 2000 × 1117 */
-  --decalage: -18.975%; /* centre du plat fermé sur le centre de la reliure ouverte */
+  --decalage: -20.25%; /* centre du plat fermé sur le centre de la reliure ouverte */
   --duree-plat: 850ms;
   --pivot: var(--duree-plat) cubic-bezier(.36, .08, .28, 1);
 }
@@ -157,7 +157,7 @@
 @keyframes ombre-plat { from { opacity: 1; } to { opacity: 0; } }
 
 /* (v568) Nico : « change l'image du livre ouvert […] que tout soit à la même place qu'avec l'ancien, quitte à
-   déformer ». Toutes les mesures du livre (LIVRE 2000 × 1117, ZONE, RELIURE, marque-pages) restent celles de
+   déformer ». Les mesures des pages (LIVRE 2000 × 1117, ZONE) restent celles de
    l'ancienne image ; la nouvelle (1678 × 937) y est posée pour que ses pages peintes tombent sur celles de
    l'ancienne : leurs bords (x 197 → 1485,5 et y 44 → 889 dans la nouvelle) sur ceux de l'ancienne (x 251 → 1764,5,
    y 57 → 1050), soit × 1,1746 en largeur et × 1,1751 en hauteur, décalée de 19,6 et 5,3. Plus de liseré à rogner. */
@@ -368,6 +368,7 @@
 /* La planche entière est étirée sur la double page, y compris pendant la tourne.
    Même découpe dans la loupe pour garder le calque des régions aligné. */
 .page-carte .contenu-carte { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
+.page-carte .encre-carte { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .page-carte .image-carte, .loupe-moitie .image-carte {
   position: absolute; top: 0; width: 200%; max-width: none; height: 100%; object-fit: fill;
   pointer-events: none; -webkit-user-drag: none; user-select: none;

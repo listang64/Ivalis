@@ -103,9 +103,9 @@ await section(async () => {
   });
   verifier("une page tourne en 0,7 s au plus (au lieu de 1,1 s)", r.temps <= 700 && duree < 1100, `${r.temps} ms réglés, ouverture faite en ${duree} ms`);
   verifier("pas de transition de zoom", parseFloat(r.zoom) === 0, r.zoom);
-  // (v549) Nico : « que les bords du livre aillent au bord de l'écran et/ou au bord du bandeau » : la reliure (x 68 → 1999) va d'un bord à l'autre.
-  { const k = r.largeur / 2000, g = r.gauche + 68 * k, d = r.gauche + 1999 * k;
-    verifier("(v549) la reliure va d'un bord de l'écran à l'autre (iPad)", Math.abs(g) < 1.5 && Math.abs(d - r.vw) < 1.5, `${g.toFixed(0)} → ${d.toFixed(0)} / ${r.vw}`); }
+  // v597 : la reliure reste centrée avec un peu de table de chaque côté.
+  { const k = r.largeur / 2000, g = r.gauche + 52 * k, d = r.gauche + 1964 * k;
+    verifier("la reliure garde deux petites marges égales (iPad)", g >= 14 && g <= 19 && Math.abs(g - (r.vw - d)) < 1.5, `${g.toFixed(0)} → ${d.toFixed(0)} / ${r.vw}`); }
   const marge = r.bas + 37 * r.largeur / 2000;
   verifier("une fine marge sous la reliure", marge >= 5 && marge <= 12, marge.toFixed(1) + " px");
   const a = await alignement();
