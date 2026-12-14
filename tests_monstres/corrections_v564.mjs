@@ -437,6 +437,64 @@ await section(async () => {
   verifier("aucun triangle en l’absence de camp ou de boîte de région", essais.sansZone && essais.absent);
 });
 
+titre("v600. LES DEUX CITÉS DU MONDE");
+await section(async () => {
+  const etat = await p.evaluate(async () => {
+    const { installerCites } = await import("./cites_monde.js?v=1");
+    const docs = window.__docs;
+    await installerCites("P_CITES", { Nom_Du_Groupe: "Voyageurs" });
+    const cle = "Systeme_Parties/P_CITES/Decouvertes/";
+    const a = docs[cle + "L-ARCAI"], v = docs[cle + "L-VOLCANISSE"];
+    const connues = a.Etat === "localise" && v.Etat === "localise" && a.Region === 10 && v.Region === 2 &&
+      [a, v].every(e => {
+        const lieu = docs["Monde_Lieux/" + e.ID_Lieu];
+        return !lieu.ID_Partie && lieu.Carte_Regionale === e.Region && lieu.Nom_Du_Lieu === e.Nom_Connu &&
+          e.Position.x === lieu.Position_Region.x && lieu.URL_Cloudinary.includes("/q_auto,f_auto/");
+      });
+    a.Etat = "visite";
+    a.Batiments_Connus = [{ Id: "B1", Nom: "Temple" }];
+    await installerCites("P_CITES");
+    const visite = docs[cle + "L-ARCAI"];
+    return { connues, conserve: visite.Etat === "visite" && visite.Batiments_Connus[0].Nom === "Temple" &&
+      Object.keys(docs).filter(k => k.startsWith(cle)).length === 2 };
+  });
+  verifier("deux lieux communs et deux découvertes localisées à la création", etat.connues);
+  verifier("rouvrir le monde préserve les visites et les bâtiments, sans doublon", etat.conserve);
+  const cibles = "#calque-zones-livre [data-cite]";
+  verifier("seules les deux cités ont chacune un nom et un carré", await p.locator(cibles).count() === 4);
+  for (const [id, nom] of [["L-VOLCANISSE", "Volcanisse"], ["L-ARCAI", "Arcaï"]]) {
+    for (const piece of ["carre", "titre"]) {
+      await p.click(cibles + '[data-cite="' + id + '"][data-piece="' + piece + '"]', { timeout: 2500 });
+      verifier(nom + " par le " + piece, await p.locator("dialog.panorama-cite[open]").getAttribute("aria-label") === nom);
+      await cliquer(".fermer-cite");
+    }
+  }
+  await p.evaluate(() => window.basculerDevMode(true));
+  await cliquer("#btn-cites-carte");
+  const prendre = async () => {
+    await cliquer("#btn-export-cites");
+    const json = JSON.parse(await p.locator("dialog[open] textarea").inputValue());
+    await cliquer("dialog[open] .nom-fermer");
+    return json;
+  };
+  const avant = await prendre();
+  const cible = p.locator(cibles + '[data-cite="L-ARCAI"][data-piece="titre"]');
+  const r = await cible.boundingBox();
+  await p.mouse.move(r.x + r.width/2, r.y + r.height/2);
+  await p.mouse.down();
+  await p.mouse.move(r.x + r.width/2 + 20, r.y + r.height/2 - 30, { steps: 4 });
+  await p.mouse.up();
+  await p.fill("#editeur-cites input", "135");
+  const apres = await prendre();
+  const a = apres.cites["L-ARCAI"], initial = avant.cites["L-ARCAI"];
+  verifier("le code exporté distingue les tailles et positions des quatre éléments", apres.largeur === 1514 && apres.hauteur === 984 &&
+    a.titre.x > initial.titre.x && a.titre.y < initial.titre.y && a.titre.taille === 135 &&
+    JSON.stringify(a.carre) === JSON.stringify(initial.carre) &&
+    JSON.stringify(apres.cites["L-VOLCANISSE"]) === JSON.stringify(avant.cites["L-VOLCANISSE"]));
+  await cliquer(".fin-cites");
+  await p.evaluate(() => window.basculerDevMode(false));
+});
+
 titre("v597. LES INSCRIPTIONS SUIVENT LES FEUILLES DE LA CARTE");
 await section(async () => {
   const etat = () => p.evaluate(() => {

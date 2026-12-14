@@ -12,6 +12,7 @@
 //  « Y aller » / « Chercher ce lieu » : la proposition de voyage habituelle (voyage_rp.js, le vote des joueurs
 //  connectés) ; jamais un téléport (sauf l'outil DEV).
 // =========================================================================
+import { citeDe } from "./cites_monde.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import * as EX from "./exploration_pur.js?v=1";
@@ -66,8 +67,12 @@ const reelDe = (e) => lieuxDuMonde()[e.ID_Lieu || e.id] || null;
 const ici = () => partie().Lieu_Actuel || "";
 const regionDuGroupe = () => Number((partie().Position_Groupe || {}).Region) || 0;
 const voyageEnCours = () => { const v = partie().Voyage_Groupe; return !!(v && v.Id && v.Etat); };
-// L'image, seulement une fois le lieu visité (cahier § 09 : l'image à la première visite).
-const imageDe = (e) => (e.Etat === "visite" ? ((reelDe(e) || {}).image || "") : "");
+// Les deux panoramas publics font exception à la règle de la première visite.
+function imageDe(e) {
+    const cite = citeDe(e.ID_Lieu || e.id);
+    if (cite) return reelDe(e)?.image || globalThis.IMAGES.url(cite.image);
+    return e.Etat === "visite" ? reelDe(e)?.image || "" : "";
+}
 function joursJusqua(e) {
     if (EX.rangEtat(e.Etat) < 2 || !window.VOYAGE_RP || typeof window.VOYAGE_RP.estimerJours !== "function") return 0;
     if (ici() && ici() === (e.ID_Lieu || e.id)) return 0;
@@ -154,7 +159,7 @@ function htmlFicheGauche(e) {
           ${[e.Type_Connu, e.Region ? nomRegion(e.Region) : (rang < 2 ? "On ne sait pas où" : "")].filter(Boolean).map(echapper).join(" · ")}</p>
         ${(e.Alias || []).length ? `<p class="alias-lieu">Aussi appelé : ${e.Alias.map(echapper).join(", ")}</p>` : ""}
         ${rang < 2 ? `<p class="fiche-attente">Le groupe en a seulement entendu parler : il ne sait pas où le trouver.</p>` : ""}
-        ${e.Description_Connue ? `<div class="sous-titre-groupe">Ce que le groupe en a vu</div><p class="description-lieu">${echapper(e.Description_Connue)}</p>` : ""}
+        ${e.Description_Connue ? `<div class="sous-titre-groupe">${visite ? "Ce que le groupe en a vu" : "Ce que le groupe en sait"}</div><p class="description-lieu">${echapper(e.Description_Connue)}</p>` : ""}
         ${visite && (r.securite || r.peuple) ? `<p class="details-lieu">${[r.peuple ? `Peuple : ${r.peuple}` : "", r.securite ? `Sécurité : ${r.securite}` : ""].filter(Boolean).map(echapper).join(" · ")}</p>` : ""}
         ${indices.length ? `<div class="sous-titre-groupe">Ce qu'on en dit</div><ul class="indices-lieu">${indices.map(i => `<li class="${i.Fiabilite === "fiable" ? "fiable" : "incertain"}">${echapper(i.Texte)}</li>`).join("")}</ul>` : ""}
         ${htmlActions(e)}

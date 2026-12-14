@@ -142,3 +142,57 @@ body:has(#calque-zones-livre.visible.edition-noms) .note-lieu { pointer-events: 
 #gestion-regions [type="submit"] { color: #271709; background: linear-gradient(#ffe1a0, #c49651); }
 #gestion-regions button:disabled { opacity: .6; cursor: wait; }
 #gestion-regions button:hover { border-color: #ffe5a6; }
+
+/* Les deux cités connues. Le parchemin derrière l'encre la détache du relief. */
+.encre-cite {
+  fill: #090602; pointer-events: none;
+  filter: drop-shadow(0 0 1.5px #ffeaba) drop-shadow(0 0 3px #ffe5b6);
+}
+#calque-zones-livre [data-cite] { pointer-events: all; cursor: pointer; fill: transparent; outline: none; }
+#calque-zones-livre [data-cite]:focus-visible rect,
+#calque-zones-livre.edition-cites [data-cite].choisi rect {
+  stroke: #643714; stroke-dasharray: 6 3; stroke-width: 2; filter: drop-shadow(0 0 2px #fff3c9);
+}
+#calque-zones-livre.edition-cites [data-cite] { cursor: grab; touch-action: none; }
+#calque-zones-livre .fond-cites { pointer-events: all; fill: transparent; cursor: crosshair; touch-action: none; }
+#editeur-cites:not([hidden]) {
+  position: absolute; top: calc(var(--bas-menu-livre) + 5px); left: 50%; transform: translateX(-50%); z-index: 74;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 6px 9px;
+  width: max-content; max-width: calc(100% - 14px); box-sizing: border-box;
+  background: linear-gradient(#35271a, #170e08); border: 1px solid #c7934b; border-radius: 6px;
+  box-shadow: inset 0 0 0 2px #160e09, 0 3px 12px #0009;
+  color: #ffe4ab; font: bold 16px 'Almendra', Georgia, serif;
+}
+#editeur-cites :is(select,button) {
+  font: inherit; margin: 0; height: 35px; cursor: pointer; padding: 0 10px;
+  background: #322319; color: #ffe5b2; border: 1px solid #96723f; border-radius: 4px;
+}
+#editeur-cites [aria-pressed=true], #editeur-cites .fin-cites {
+  background: linear-gradient(#ffe1a0, #c49651); color: #301709;
+}
+#editeur-cites label { display: flex; gap: 5px; align-items: center; margin: 0 5px; }
+#editeur-cites input { width: clamp(90px, 12vw, 165px); accent-color: #efbd68; cursor: pointer; }
+#editeur-cites output { min-width: 3ch; text-align: center; }
+
+.panorama-cite {
+  position: fixed; inset: 0; margin: auto; padding: 0; width: min(90vw, 145vh, 1254px);
+  background: #1d1008; border: 2px solid #ddaf64; border-radius: 6px; overflow: hidden;
+  color: #ffe5ad; box-shadow: 0 0 0 4px #2c1c10, 0 0 0 5px #946731, 0 25px 80px #000e;
+}
+.panorama-cite::backdrop { background: #0e0906bc; backdrop-filter: blur(4px); }
+.panorama-cite img { display: block; width: 100%; height: auto; }
+.panorama-cite button {
+  position: absolute; top: 12px; width: clamp(42px, 5vw, 60px); aspect-ratio: 1;
+  background: radial-gradient(ellipse at 50% 20%, #463226, #130a03); border: 2px solid #e8ba72; border-radius: 50%;
+  box-shadow: inset 0 0 0 3px #1e1007, inset 0 0 0 4px #947041, 0 3px 10px #000b;
+  color: #ffda84; padding: 0; cursor: pointer; display: grid; place-items: center;
+}
+.panorama-cite button:is(:hover,:focus-visible) { color: #fff1be; border-color: #fff1be; box-shadow: 0 0 13px #ffda77; }
+.panorama-cite .loupe-cite { right: 12px; }
+.loupe-cite svg { width: 65%; }
+.panorama-cite .fermer-cite { left: 12px; font: 30px Georgia, serif; }
+.cartouche-cite {
+  position: absolute; inset: auto 0 0; padding: 6% 0 1.6%; text-align: center;
+  font: 700 clamp(18px, 2.3vw, 34px) 'Cinzel', Georgia, serif; letter-spacing: .1em;
+  background: linear-gradient(transparent, #100703e8); text-shadow: 0 2px 6px black;
+}

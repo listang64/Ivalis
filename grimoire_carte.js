@@ -37,6 +37,7 @@
 // =========================================================================
 import { JOURS_ECHELLE, LARGEUR_ECHELLE, PAS_JOUR } from "./distances_carte.js?v=2";
 import { exporterRegions, ouvrirGestion } from "./regions_monde.js?v=1";
+import { creerCitesCarte } from "./cites_carte.js?v=1";
 import { creerNomsCarte } from "./noms_carte.js?v=6";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -71,12 +72,13 @@ const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return
 const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* poste sans stockage */ } };
 const estDev = () => lire("ivalis_DEV_MODE") === "on";
 const visiblesCoche = () => lire(CLE_VISIBLES) === "on";
-const modeEdition = () => estDev() && visiblesCoche() && !nomsCarte.actif();
+const modeEdition = () => estDev() && visiblesCoche() && !nomsCarte.actif() && !citesCarte.actif();
 window.modeEditionZonesLivre = modeEdition;
 const borner = (v, max) => Math.max(0, Math.min(max, Math.round(v)));
 const copie = (pts) => pts.map(p => ({ x: p.x, y: p.y }));
 const el = (nom, attrs) => { const e = document.createElementNS(SVG_NS, nom); Object.entries(attrs || {}).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
 
+const citesCarte = creerCitesCarte({ largeur: LARGEUR, hauteur: HAUTEUR, el, estDev, pointDepuisEcran, dessiner, versLaCarte });
 const nomsCarte = creerNomsCarte({ largeur: LARGEUR, hauteur: HAUTEUR, el, estDev, pointDepuisEcran, dessiner, versLaCarte });
 
 // La double page de la carte est-elle ouverte, posée ?
@@ -216,7 +218,7 @@ async function supprimerZone(numero, options) {
 }
 // Le clic en jeu (à venir) : ACTIONS_ZONES_LIVRE[numéro] = (numero) => {…}.
 function surClic(numero) {
-    if (modeEdition()) return false;
+    if (modeEdition() || citesCarte.actif()) return false;
     const action = window.ACTIONS_ZONES_LIVRE[numero];
     if (typeof action !== "function") return false;
     try { action(numero); } catch (e) { console.error("Action de la zone " + numero + " :", e); }
@@ -301,6 +303,7 @@ function dessiner() {
     }
     encre.appendChild(echelleMarche());
     nomsCarte.afficher(svg, vue, encre);
+    citesCarte.afficher(svg, vue, encre, edition || nomsCarte.actif());
     majPopup();
 }
 
@@ -418,6 +421,11 @@ function poserOnglets() {
     noms.textContent = "Éditer les noms de la carte";
     nomsCarte.installer(noms);
     onglets.after(noms, ancien);
+    noms.addEventListener("click", () => { if (citesCarte.actif()) citesCarte.fermer(); }, true);
+    citesCarte.installer(noms, () => {
+        if (nomsCarte.actif()) nomsCarte.fermer();
+        if (visiblesCoche()) afficher(false);
+    });
     ancien.after(nouveau);
     onglets.addEventListener("click", (e) => {
         const b = e.target.closest("[data-onglet]");
@@ -455,6 +463,7 @@ function choisirOnglet(nom) {
 }
 function afficher(oui) {
     if (oui && nomsCarte.actif()) nomsCarte.fermer();
+    if (oui && citesCarte.actif()) citesCarte.fermer();
     ecrire(CLE_VISIBLES, oui ? "on" : "off");
     if (!oui) selection = null;
     if (oui) versLaCarte();
@@ -477,7 +486,7 @@ function majPopup() {
     if (info) info.textContent = z ? `Boîte n° ${z.numero} · ${carte ? carte.nom : (r ? "Région " + r : "sans région")} · ${z.points.length} points` : "Aucune boîte sélectionnée";
     if (suppr) suppr.disabled = !z;
     if (total) { const n = Object.keys(window.ZONES_LIVRE).length; total.textContent = n === 0 ? "Aucune boîte pour l'instant" : `${n} boîte${n > 1 ? "s" : ""} sur la carte du monde`; }
-    if (caseV) caseV.checked = visiblesCoche() && !nomsCarte.actif();
+    if (caseV) caseV.checked = visiblesCoche() && !nomsCarte.actif() && !citesCarte.actif();
 }
 
 // --- AU CHARGEMENT, ET EN PARTIE ---------------------------------------------

@@ -14,6 +14,7 @@
 //  du navigateur, puis lues au moment de generer un portrait.
 // =========================================================================
 
+import { installerCites } from "./cites_monde.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { THEME_PRINCIPAL, MUSIQUES_COMBAT, MUSIQUES_AMBIANCE } from "./playlist.js";
 import {
@@ -2295,7 +2296,7 @@ async function creerNouvellePartie(nomGroupe, mdpGroupe) {
     estUnique = !snap.exists();
   }
 
-  await setDoc(doc(db, COL.PARTIES, nouvelID), {
+  await installerCites(nouvelID, {
     ID_Partie: nouvelID,
     Mot_De_Passe: mdpGroupe,
     Liste_ID_Personnage: "",
