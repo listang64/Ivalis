@@ -11,7 +11,7 @@ export const CITES = [
         image: "img:v1797267079/Ivalis/Cites/volcanisse-600.jpg",
         lettrage: "img:v1797267077/Ivalis/Cites/volcanisse-nom-600.png", aspect: 490 / 1536,
         position: { x: .51, y: .62 },
-        carre: { x: 224, y: 205, taille: 15 }, titre: { x: 195, y: 165, taille: 166 }
+        carre: { x: 296, y: 197, taille: 15 }, titre: { x: 223, y: 201, taille: 125 }
     },
     {
         id: "L-ARCAI", nom: "Arcaï", region: 10, cle: "arcai",
@@ -21,7 +21,7 @@ export const CITES = [
         ancienPanorama: "Ivalis/Cites/arcai-600",
         lettrage: "img:v1797267078/Ivalis/Cites/arcai-nom-600.png", aspect: 488 / 1290,
         position: { x: .48, y: .78 },
-        carre: { x: 1061, y: 782, taille: 15 }, titre: { x: 1136, y: 782, taille: 105 }
+        carre: { x: 867, y: 626, taille: 15 }, titre: { x: 885, y: 589, taille: 105 }
     }
 ];
 export const citeDe = id => CITES.find(c => c.id === id);

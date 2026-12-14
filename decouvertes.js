@@ -16,7 +16,7 @@
 //  · une notification discrète à chaque nouveauté (« Nouvelle connaissance », « Lieu localisé », « Lieu visité ») ;
 //  · les repères de l'éclaireur du camp deviennent de vrais lieux, « localisés » (resoudreReperes).
 // =========================================================================
-import { CITES, installerCites, decouverteCite } from "./cites_monde.js?v=2";
+import { CITES, installerCites, decouverteCite } from "./cites_monde.js?v=3";
 import { db } from "./firebase-config.js?v=2";
 import { doc, collection, onSnapshot, runTransaction, getDocs, getDoc, updateDoc, query, where } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import * as EX from "./exploration_pur.js?v=1";

@@ -54,18 +54,26 @@
 }
 .calque-groupe-livre { --periode-groupe: 2.4s; }
 .point-groupe-onde { --periode: var(--periode-groupe); stroke: #ff3820; }
-.point-camp-onde { --periode: calc(3 * var(--periode-groupe)); stroke: #00a747; }
+/* Le rouge démarre une onde par demi-cycle. Le camp en lance une toutes
+   les trois demi-périodes, dont deux pour l'expansion et une de pause. */
+.point-camp-onde { --periode: calc(1.5 * var(--periode-groupe)); stroke: #00a747; }
 .onde-repere {
     fill: none; stroke-width: 1.8px; vector-effect: non-scaling-stroke;
     transform-box: fill-box; transform-origin: center; opacity: 0;
     animation: onde-groupe var(--periode) linear infinite;
 }
+.onde-repere.point-camp-onde { animation-name: onde-camp; }
 .onde-repere + .onde-repere { animation-delay: calc(var(--periode) / -2); }
 .calque-groupe-livre:not(.visible) .onde-repere { animation-play-state: paused; }
 @keyframes onde-groupe {
     0% { transform: scale(1); opacity: 0; }
     12% { opacity: var(--intensite, .95); }
     100% { transform: scale(var(--portee, 5.5)); opacity: 0; }
+}
+@keyframes onde-camp {
+    0% { transform: scale(1); opacity: 0; }
+    8% { opacity: var(--intensite, .95); }
+    66.666667%, 100% { transform: scale(var(--portee, 5.5)); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
     .calque-groupe-livre { --periode-groupe: 3.6s; --portee: 3; --intensite: .5; }

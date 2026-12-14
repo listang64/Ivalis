@@ -1,7 +1,7 @@
-import { CITES, imageCite } from "./cites_monde.js?v=2";
+import { CITES, imageCite } from "./cites_monde.js?v=3";
 import { exporterCarte } from "./export_carte.js?v=1";
 
-const CLE = "ivalis_brouillon_cites_600";
+const CLE = "ivalis_brouillon_cites_602";
 const format = "Ivalis/Cites_Monde_600";
 const secours = (c, nom) => "images/cites/" + c.cle + (nom ? "-nom" : "") + ".webp";
 
@@ -41,12 +41,8 @@ export function creerCitesCarte({ largeur, hauteur, el, estDev, pointDepuisEcran
     const actif = () => edition && estDev();
     const limiter = (n, min, max) => Math.round(Math.max(min, Math.min(n, max)));
     const bornes = type => type === "carre" ? [5, 65] : [45, 390];
-    const defauts = () => Object.fromEntries(CITES.map(c => {
-        const p = window.GRIMOIRE_REGIONS?.pointDuGroupe(c.region, c.position.x, c.position.y) || c.carre;
-        const carre = { x: Math.round(p.x), y: Math.round(p.y), taille: c.carre.taille };
-        const titre = { x: carre.x + c.titre.x - c.carre.x, y: carre.y + c.titre.y - c.carre.y, taille: c.titre.taille };
-        return [c.id, { carre, titre: ajuster(c, "titre", titre) }];
-    }));
+    // Les carrés et les lettrages sont calibrés sur le livre, indépendamment des tracés.
+    const defauts = () => Object.fromEntries(CITES.map(c => [c.id, { carre: c.carre, titre: c.titre }]));
     function ajuster(c, type, p) {
         const taille = limiter(p.taille, ...bornes(type));
         const dx = Math.ceil(taille / 2), dy = Math.ceil(dx * (type === "titre" ? c.aspect : 1));

@@ -44,6 +44,7 @@
 //  (v564) Plus d'outils DEV sur la carte régionale (Nico : « vire tout ce qui
 //  était en rapport avec les map régionales »).
 // =========================================================================
+import { REGIONS_MONDE } from "./zones_monde.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import {
     collection, doc, onSnapshot, setDoc, deleteField
@@ -57,23 +58,6 @@ const DUREE_PLONGEE_MS = 950;
 const DUREE_ARRIVEE_MS = 1300;
 const TITRE_DEFAUT = { x: 0.5, y: 0.09, taille: 0.075 };
 const SEUIL_GLISSE = 5;
-
-// La liste de Nico : le numéro de la boîte cliquable, le nom, l'image.
-window.CARTES_REGIONALES_DEFAUT = {
-    1:  { nom: "La forêt des murmures",      image: globalThis.IMAGES.url("img:IMG_2229_oi0hov.png") },
-    2:  { nom: "La vallée de souffre",       image: globalThis.IMAGES.url("img:IMG_2230_p6phe7.png") },
-    3:  { nom: "Le mont Pletia",             image: globalThis.IMAGES.url("img:IMG_2239_mkf3uo.png") },
-    4:  { nom: "Volcanisse",                 image: null },
-    5:  { nom: "Le désert d'Etheria",        image: globalThis.IMAGES.url("img:IMG_2231_qn6rj9.png") },
-    6:  { nom: "L'enclave d'argenté",        image: globalThis.IMAGES.url("img:IMG_2238_gj4sns.png") },
-    7:  { nom: "L'île aux marchés",          image: globalThis.IMAGES.url("img:IMG_2240_o0wrvi.png") },
-    8:  { nom: "Les doigts d'Atrium",        image: globalThis.IMAGES.url("img:IMG_2242_uyv7l8.png") },
-    9:  { nom: "Arcaï",                      image: null },
-    10: { nom: "La pointe des sentinelles",  image: globalThis.IMAGES.url("img:IMG_2248_s7zmzs.png") },
-    11: { nom: "La province d'Aurelya",      image: globalThis.IMAGES.url("img:IMG_2244_gntmbs.png") },
-    12: { nom: "La crique du Pendu",         image: globalThis.IMAGES.url("img:IMG_2241_jnjr6u.png") },
-    13: { nom: "Les îlots maudits",          image: globalThis.IMAGES.url("img:IMG_2243_oaglx4.png") }
-};
 
 // LES NOUVELLES CARTES (v331). Nico : « on va changer les maps régionales ; je te
 // donne les nouvelles images, en pleine page de droite, sans zoom ». Elles priment
@@ -96,6 +80,10 @@ window.NOUVELLES_CARTES_REGIONALES = {
     12: globalThis.IMAGES.url("img:IMG_2241_jnjr6u.png"),   // la crique du Pendu
     13: globalThis.IMAGES.url("img:IMG_2243_oaglx4.png")    // les îlots maudits
 };
+// Une région sans illustration garde sa fiche et peut ouvrir son registre de lieux.
+window.CARTES_REGIONALES_DEFAUT = Object.fromEntries(Object.values(REGIONS_MONDE).map(({ Numero, Nom }) =>
+    [Numero, { nom: Nom, image: window.NOUVELLES_CARTES_REGIONALES[Numero] || null }]
+));
 // La fiche parle-t-elle encore de l'ancienne image ?
 // (Une fiche qui ne nomme aucune image n'a rien de l'ancienne à oublier.)
 // (v566) Comparées par leur clé de stockage (images_service.js) : la fiche garde l'adresse d'avant, avec son numéro de

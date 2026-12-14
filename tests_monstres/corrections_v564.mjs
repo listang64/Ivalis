@@ -141,6 +141,26 @@ await p.route(/generativelanguage\.googleapis\.com/, r => {
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
 await p.goto(base + '/index.html'); await p.waitForTimeout(1500);
 // La partie P1 : le groupe en région 3 ; des lieux du monde commun et d'autres parties ; un bâtiment commun.
+titre("v602. LE MONDE DE RÉFÉRENCE");
+await section(async () => {
+  const etat = await p.evaluate(async () => {
+    const { CITES } = await import("./cites_monde.js?v=3");
+    const { positionLivre } = await import("./distances_carte.js?v=2");
+    const zones = Object.values(window.ZONES_LIVRE);
+    return {
+      zones: zones.length, points: zones.reduce((n, z) => n + z.points.length, 0),
+      liens: zones.every(z => window.ZONE_VERS_REGION[z.numero] === z.region &&
+        typeof window.ACTIONS_ZONES_LIVRE[z.numero] === "function" && window.CARTES_REGIONALES[z.region]),
+      nord: window.CARTES_REGIONALES[14]?.nom,
+      arrivees: CITES.map(c => positionLivre(c.region, c.position))
+    };
+  });
+  verifier("les 12 boîtes et 310 sommets sont actifs sans attendre Firestore", etat.zones === 12 &&
+    etat.points === 310 && etat.liens && etat.nord === "Les terres givrées", JSON.stringify(etat));
+  verifier("les trajets vers les cités aboutissent aux carrés exportés",
+    JSON.stringify(etat.arrivees) === JSON.stringify([{ x: 296, y: 197 }, { x: 867, y: 626 }]));
+});
+
 await p.evaluate(() => {
   window.jouerSonClic = () => {}; window.alert = () => {}; window.jouerSonEvenement = () => true; window.fermerToutesLesFenetres = () => {};
   localStorage.setItem("ID_JOUEUR_COURANT", "J1");
@@ -383,8 +403,22 @@ await section(async () => {
     const svg = document.getElementById("calque-groupe-livre");
     const triangle = svg.querySelector(".point-camp-coeur");
     const rouge = svg.querySelector(".point-groupe-coeur");
-    const ondes = [...svg.querySelectorAll(".point-camp-onde")].map(o => o.getAnimations()[0].effect.getTiming());
-    const duree = svg.querySelector(".point-groupe-onde").getAnimations()[0].effect.getTiming().duration;
+    const vertes = [...svg.querySelectorAll(".point-camp-onde")];
+    const rouges = [...svg.querySelectorAll(".point-groupe-onde")];
+    const verte = vertes[0].getAnimations()[0], rougeOnde = rouges[0].getAnimations()[0];
+    const periode = verte.effect.getTiming().duration, duree = rougeOnde.effect.getTiming().duration;
+    const intervalle = Math.abs(rouges[1].getAnimations()[0].effect.getTiming().delay);
+    const mesure = (onde, temps) => {
+      const animation = onde.getAnimations()[0];
+      animation.currentTime = temps;
+      return [onde.getBoundingClientRect().width, Number(getComputedStyle(onde).opacity)];
+    };
+    const memesOndes = [.12, .5, .95].every(f => {
+      const [l, o] = mesure(vertes[0], f * duree), [largeur, opacite] = mesure(rouges[0], f * duree);
+      return Math.abs(l - largeur) < .1 && Math.abs(o - opacite) < .001 && o > 0;
+    });
+    const pause = [.70, .83, .99].every(f => mesure(vertes[0], f * periode)[1] === 0);
+    verte.currentTime = rougeOnde.currentTime = 0;
     const t = triangle.getBoundingClientRect(), r = rouge.getBoundingClientRect();
     const st = getComputedStyle(triangle);
     // Les boîtes SVG excluent le contour, qui ajoute une demi-épaisseur de chaque côté.
@@ -393,17 +427,17 @@ await section(async () => {
       creux: st.fill === "none" && st.stroke === "rgb(0, 133, 58)" && st.animationName === "none",
       taille: Math.abs(forme.width + trait - point.width) < .01 && Math.abs(forme.height + trait - point.height) < .01,
       distinct: t.bottom < r.top || t.top > r.bottom || t.right < r.left || t.left > r.right,
-      rythme: ondes.length === 2 && ondes.every(o => Math.abs(o.duration - 3 * duree) < .01) &&
-        Math.abs(Math.abs(ondes[0].delay - ondes[1].delay) - ondes[0].duration / 2) < .01
+      rythme: vertes.length === 1 && rouges.length === 2 && Math.abs(periode - 3 * intervalle) < .01 &&
+        memesOndes && pause
     };
   });
   const vue = await lireCamp();
   verifier("au même emplacement, triangle vert creux et point rouge restent distincts et de même taille",
     vue.creux && vue.taille && vue.distinct, JSON.stringify(vue));
-  verifier("le camp émet des ondes trois fois plus lentes", vue.rythme);
+  verifier("une onde verte pour trois rouges, avec la même expansion puis une pause", vue.rythme);
   await p.emulateMedia({ reducedMotion: "reduce" });
   try {
-    verifier("le rapport des vitesses reste le même en animations réduites", (await lireCamp()).rythme);
+    verifier("la pause et la cadence restent correctes en animations réduites", (await lireCamp()).rythme);
   } finally { await p.emulateMedia({ reducedMotion: "no-preference" }); }
   const essais = await p.evaluate(() => {
     const lire = window.CAMP.lire, voyage = window.etatVoyageGroupe;
@@ -440,7 +474,7 @@ await section(async () => {
 titre("v600. LES DEUX CITÉS DU MONDE");
 await section(async () => {
   const etat = await p.evaluate(async () => {
-    const { installerCites } = await import("./cites_monde.js?v=2");
+    const { installerCites } = await import("./cites_monde.js?v=3");
     const docs = window.__docs;
     await installerCites("P_CITES", { Nom_Du_Groupe: "Voyageurs" });
     const cle = "Systeme_Parties/P_CITES/Decouvertes/";
@@ -461,7 +495,7 @@ await section(async () => {
   verifier("deux lieux communs et deux découvertes localisées à la création", etat.connues);
   verifier("rouvrir le monde préserve les visites et les bâtiments, sans doublon", etat.conserve);
   const images = await p.evaluate(async () => {
-    const { citeDe, installerCites, imageCite } = await import("./cites_monde.js?v=2");
+    const { citeDe, installerCites, imageCite } = await import("./cites_monde.js?v=3");
     const cite = citeDe("L-ARCAI");
     const lieu = window.__docs["Monde_Lieux/L-ARCAI"];
     const volcanisse = window.__docs["Monde_Lieux/L-VOLCANISSE"];
@@ -500,6 +534,11 @@ await section(async () => {
     return json;
   };
   const avant = await prendre();
+  verifier("les deux carrés et les lettrages ont leurs positions et tailles définitives", JSON.stringify(avant.cites) ===
+    JSON.stringify({
+      "L-VOLCANISSE": { carre: { x: 296, y: 197, taille: 15 }, titre: { x: 223, y: 201, taille: 125 } },
+      "L-ARCAI": { carre: { x: 867, y: 626, taille: 15 }, titre: { x: 885, y: 589, taille: 105 } }
+    }));
   const cible = p.locator(cibles + '[data-cite="L-ARCAI"][data-piece="titre"]');
   const r = await cible.boundingBox();
   await p.mouse.move(r.x + r.width/2, r.y + r.height/2);

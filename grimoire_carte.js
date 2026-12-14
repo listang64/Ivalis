@@ -37,7 +37,9 @@
 // =========================================================================
 import { JOURS_ECHELLE, LARGEUR_ECHELLE, PAS_JOUR } from "./distances_carte.js?v=2";
 import { exporterRegions, ouvrirGestion } from "./regions_monde.js?v=1";
-import { creerCitesCarte } from "./cites_carte.js?v=2";
+import { ZONES_MONDE } from "./zones_monde.js?v=1";
+import { CITES } from "./cites_monde.js?v=3";
+import { creerCitesCarte } from "./cites_carte.js?v=3";
 import { creerNomsCarte } from "./noms_carte.js?v=6";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -62,9 +64,9 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const TAILLE_NOUVELLE = { l: 220, h: 150 };
 const SEUIL_GLISSE = 4;
 
-window.ZONES_LIVRE = window.ZONES_LIVRE || {};
+window.ZONES_LIVRE = lireDocument(ZONES_MONDE);
 window.ACTIONS_ZONES_LIVRE = window.ACTIONS_ZONES_LIVRE || {};
-let prochainNumero = 1, selection = null, geste = null, enAttente = null, calque = null;
+let prochainNumero = ZONES_MONDE.Prochain_Numero, selection = null, geste = null, enAttente = null, calque = null;
 
 const G = () => window.GRIMOIRE || null;
 const ref = () => doc(db, ...CHEMIN);
@@ -138,6 +140,19 @@ function lireDocument(data) {
 }
 // (v564) Les boîtes ont changé : leurs régions suivent (grimoire_regions.js).
 const signaler = () => { try { window.dispatchEvent(new CustomEvent("zones-livre-maj")); } catch (e) { /* vieux navigateur */ } };
+// En l'absence de document partagé, initialiser toutes les boîtes ensemble pour
+// que la première modification DEV ne fasse pas disparaître les onze autres.
+async function recevoirZones(snap) {
+    if (snap.exists()) return appliquer(snap.data());
+    appliquer(ZONES_MONDE);
+    if (snap.metadata?.fromCache) return;
+    try {
+        await runTransaction(db, async tx => {
+            const cible = ref();
+            if (!(await tx.get(cible)).exists()) tx.set(cible, ZONES_MONDE);
+        });
+    } catch (e) { console.error("Initialisation des boîtes du monde :", e); }
+}
 function appliquer(data) {
     if (geste) { enAttente = data; return; }
     window.ZONES_LIVRE = lireDocument(data);
@@ -506,11 +521,12 @@ function entrer() {
 }
 (function demarrer() {
     const lancer = () => {
+        signaler();
         poserOnglets();
         window.addEventListener("cartes-regionales-maj", () => { if (!geste) dessiner(); });
         const ecouter = () => {
             nomsCarte.ecouter();
-            try { onSnapshot(ref(), (snap) => appliquer(snap && snap.exists() ? snap.data() : {}), (e) => console.error("Zones de la carte du livre :", e)); }
+            try { onSnapshot(ref(), recevoirZones, (e) => console.error("Zones de la carte du livre :", e)); }
             catch (e) { console.error("Zones de la carte du livre :", e); }
         };
         if (window.PorteJoueur) window.PorteJoueur.quand(ecouter); else ecouter();
@@ -519,7 +535,15 @@ function entrer() {
     else lancer();
 })();
 
+// Les coordonnées régionales des parties restent valables. À destination, le
+// groupe et les calculs de marche utilisent le carré exact, même sur une frontière.
+function pointCite(region, x, y) {
+    const cite = CITES.find(c => c.region === Number(region) && c.position.x === x && c.position.y === y);
+    return cite ? { x: cite.carre.x, y: cite.carre.y } : null;
+}
+
 window.GRIMOIRE_CARTE = {
+    pointCite,
     entrer, dessiner, creerZone, supprimerZone, afficher, choisirOnglet, surClic,
     regionDe, lierRegion, ouvrirRegionDeZone, gererRegions,            // (v564) la région de chaque boîte
     appliquer: (data) => appliquer(data || {}),

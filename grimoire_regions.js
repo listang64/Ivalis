@@ -366,6 +366,8 @@
         const z = zoneDe(region), c = centreZone(region);
         if (!z || !c) return null;
         if (!Number.isFinite(x) || !Number.isFinite(y)) return c;
+        const cite = window.GRIMOIRE_CARTE?.pointCite(region, x, y);
+        if (cite) return cite;
         const xs = z.points.map(p => p.x), ys = z.points.map(p => p.y);
         const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
         const fx = Math.max(0, Math.min(1, x)), fy = Math.max(0, Math.min(1, y));
@@ -412,7 +414,7 @@
             point.setAttribute("role", "img");
             point.setAttribute("aria-label", nom === "camp" ? "Camp" : "Groupe");
             const onde = `<circle class="onde-repere point-${nom}-onde" r="7"/>`;
-            point.innerHTML = onde + onde + coeur;
+            point.innerHTML = (nom === "camp" ? onde : onde + onde) + coeur;
             svg.appendChild(point);
         }
         const t = `translate(${position.x.toFixed(1)} ${position.y.toFixed(1)})`;
