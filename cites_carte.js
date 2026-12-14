@@ -1,4 +1,4 @@
-import { CITES } from "./cites_monde.js?v=1";
+import { CITES, imageCite } from "./cites_monde.js?v=2";
 import { exporterCarte } from "./export_carte.js?v=1";
 
 const CLE = "ivalis_brouillon_cites_600";
@@ -21,8 +21,8 @@ function panorama(c) {
           </svg>
         </button>`;
     const image = fenetre.querySelector("img");
-    image.addEventListener("error", () => { image.src = secours(c, false); }, { once: true });
-    image.src = globalThis.IMAGES.url(window.VILLAGES_REGIONAUX?.[c.id]?.image || c.image);
+    image.addEventListener("error", () => { image.src = secours(c, false) + (c.id === "L-ARCAI" ? "?v=601" : ""); }, { once: true });
+    image.src = imageCite(c, window.VILLAGES_REGIONAUX?.[c.id]?.image);
     fenetre.querySelector(".fermer-cite").onclick = () => fenetre.close();
     fenetre.onclick = e => { if (e.target === fenetre) fenetre.close(); };
     fenetre.onclose = () => fenetre.remove();

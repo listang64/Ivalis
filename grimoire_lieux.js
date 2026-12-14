@@ -12,7 +12,7 @@
 //  « Y aller » / « Chercher ce lieu » : la proposition de voyage habituelle (voyage_rp.js, le vote des joueurs
 //  connectés) ; jamais un téléport (sauf l'outil DEV).
 // =========================================================================
-import { citeDe } from "./cites_monde.js?v=1";
+import { citeDe, imageCite } from "./cites_monde.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import * as EX from "./exploration_pur.js?v=1";
@@ -70,7 +70,7 @@ const voyageEnCours = () => { const v = partie().Voyage_Groupe; return !!(v && v
 // Les deux panoramas publics font exception à la règle de la première visite.
 function imageDe(e) {
     const cite = citeDe(e.ID_Lieu || e.id);
-    if (cite) return reelDe(e)?.image || globalThis.IMAGES.url(cite.image);
+    if (cite) return imageCite(cite, reelDe(e)?.image);
     return e.Etat === "visite" ? reelDe(e)?.image || "" : "";
 }
 function joursJusqua(e) {

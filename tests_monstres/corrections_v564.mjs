@@ -440,7 +440,7 @@ await section(async () => {
 titre("v600. LES DEUX CITÉS DU MONDE");
 await section(async () => {
   const etat = await p.evaluate(async () => {
-    const { installerCites } = await import("./cites_monde.js?v=1");
+    const { installerCites } = await import("./cites_monde.js?v=2");
     const docs = window.__docs;
     await installerCites("P_CITES", { Nom_Du_Groupe: "Voyageurs" });
     const cle = "Systeme_Parties/P_CITES/Decouvertes/";
@@ -460,6 +460,28 @@ await section(async () => {
   });
   verifier("deux lieux communs et deux découvertes localisées à la création", etat.connues);
   verifier("rouvrir le monde préserve les visites et les bâtiments, sans doublon", etat.conserve);
+  const images = await p.evaluate(async () => {
+    const { citeDe, installerCites, imageCite } = await import("./cites_monde.js?v=2");
+    const cite = citeDe("L-ARCAI");
+    const lieu = window.__docs["Monde_Lieux/L-ARCAI"];
+    const volcanisse = window.__docs["Monde_Lieux/L-VOLCANISSE"];
+    const intact = JSON.stringify(volcanisse);
+    const precedente = globalThis.IMAGES.url("img:v1797267081/Ivalis/Cites/arcai-600.jpg");
+    const attendue = globalThis.IMAGES.url(cite.image);
+    lieu.URL_Cloudinary = precedente;
+    lieu.Reputations = { libre: 7 };
+    await installerCites("P_CITES");
+    const migree = attendue !== precedente && lieu.URL_Cloudinary === attendue && lieu.Reputations.libre === 7 &&
+      JSON.stringify(volcanisse) === intact && imageCite(cite, precedente) === attendue;
+    const perso = "https://exemple.test/ma-cite.jpg";
+    lieu.URL_Cloudinary = perso;
+    await installerCites("P_CITES");
+    const conserve = lieu.URL_Cloudinary === perso && imageCite(cite, perso) === perso;
+    lieu.URL_Cloudinary = attendue;
+    return { migree, conserve, optimisee: attendue.includes("/q_auto,f_auto/") };
+  });
+  verifier("le panorama d'origine d'Arcaï est actualisé sans modifier Volcanisse ni les réputations", images.migree && images.optimisee);
+  verifier("une image personnalisée est conservée", images.conserve);
   const cibles = "#calque-zones-livre [data-cite]";
   verifier("seules les deux cités ont chacune un nom et un carré", await p.locator(cibles).count() === 4);
   for (const [id, nom] of [["L-VOLCANISSE", "Volcanisse"], ["L-ARCAI", "Arcaï"]]) {

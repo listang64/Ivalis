@@ -37,7 +37,7 @@
 // =========================================================================
 import { JOURS_ECHELLE, LARGEUR_ECHELLE, PAS_JOUR } from "./distances_carte.js?v=2";
 import { exporterRegions, ouvrirGestion } from "./regions_monde.js?v=1";
-import { creerCitesCarte } from "./cites_carte.js?v=1";
+import { creerCitesCarte } from "./cites_carte.js?v=2";
 import { creerNomsCarte } from "./noms_carte.js?v=6";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot, setDoc, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
