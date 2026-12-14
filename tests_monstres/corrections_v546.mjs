@@ -123,14 +123,14 @@ await section(async () => {
     const m = document.getElementById("menu-livre");
     const coins = [...m.querySelectorAll(".menu-livre-coin")].map(x => {
       const r = x.getBoundingClientRect(), i = x.querySelector("svg").getBoundingClientRect();
-      return /medaillon\.webp/.test(getComputedStyle(x, "::before").backgroundImage)
+      return /medaillon(?:-\d+)?\.webp/.test(getComputedStyle(x, "::before").backgroundImage)
         && Math.abs(r.left + r.right - i.left - i.right) < 3 && i.top > r.top && i.bottom < r.bottom;
     });
     const icones = [...m.querySelectorAll(".insigne-livre")].map(x => getComputedStyle(x));
     return { fond: getComputedStyle(m).backgroundImage, coins, ids: document.querySelectorAll("#or-menu-livre").length,
-      distincts: new Set(icones.filter(i => /insignes\.webp/.test(i.backgroundImage)).map(i => i.backgroundPosition)).size };
+      distincts: new Set(icones.filter(i => /insignes(?:-\d+)?\.webp/.test(i.backgroundImage)).map(i => i.backgroundPosition)).size };
   });
-  verifier("le bandeau en obsidienne", /bandeau_obsidienne\.webp/.test(deco.fond));
+  verifier("le bandeau en obsidienne", /bandeau_obsidienne(?:-\d+)?\.webp/.test(deco.fond));
   verifier("le sceau et le son centrés dans leurs médaillons", deco.coins.length === 2 && deco.coins.every(Boolean) && deco.ids === 1, JSON.stringify(deco.coins));
   verifier("un insigne différent pour chacun des huit onglets", deco.distincts === 8, deco.distincts);
   verifier("le livre est posé sous le bandeau", r.hautLivre >= r.bas - 1, `livre ${Math.round(r.hautLivre)} / bandeau ${Math.round(r.bas)}`);
@@ -160,7 +160,7 @@ await section(async () => {
     return { cadre: getComputedStyle(c).backgroundImage, ombre: getComputedStyle(c).filter, visible: c.classList.contains("visible"),
       centre: Math.abs((rc.left + rc.right - rb.left - rb.right) / 2) < 2, courant: b.getAttribute("aria-current") };
   });
-  verifier("le cartouche est centré sur l'onglet courant", /cartouche\.webp/.test(s.cadre) && s.ombre !== "none" && s.visible && s.centre && s.courant === "page", JSON.stringify(s));
+  verifier("le cartouche est centré sur l'onglet courant", /cartouche(?:-\d+)?\.webp/.test(s.cadre) && s.ombre !== "none" && s.visible && s.centre && s.courant === "page", JSON.stringify(s));
   await p.click('[data-onglet="glossaire"] .insigne-livre'); await p.waitForTimeout(700);
   const g = await etat();
   verifier("le glossaire, pour l'instant, ne mène nulle part (le livre ne bouge pas)", g.page === r.page, `${r.page} → ${g.page}`);

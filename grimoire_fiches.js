@@ -465,7 +465,7 @@ function ajusterNom(el) {
 function htmlAvatar(h) {
     const url = h.urlCloudinary || h.urlPortraitReference || "";
     return `<div class="contenu-page page-avatar-heros">
-        ${url ? `<img class="avatar-heros" src="${echapper(url)}" alt="" draggable="false">` : `<div class="avatar-absent">Pas encore de portrait</div>`}
+        ${url ? `<img class="avatar-heros" src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false">` : `<div class="avatar-absent">Pas encore de portrait</div>`}
         <div class="pied-avatar"></div>
         <div class="nom-heros-fiche" id="fiche-nom-heros">${echapper(nomHeros(h))}</div>
       </div>`;
@@ -1225,7 +1225,7 @@ function htmlObjet(h, cle, titre, objet, actions) {
     return `<div class="encart-fiche encart-objet objet-${cle}${rempli ? "" : " vide"}">${cadre("objet-" + cle + "-" + h.idPersonnage)}
         <div class="titre-encart">${titre}</div>
         <div class="objet-corps">
-          <div class="objet-image">${rempli && objet.image ? `<img src="${echapper(objet.image)}" alt="" draggable="false">` : `<span class="objet-icone">${icone}</span>`}</div>
+          <div class="objet-image">${rempli && objet.image ? `<img src="${echapper(globalThis.IMAGES.url(objet.image))}" alt="" draggable="false">` : `<span class="objet-icone">${icone}</span>`}</div>
           <div class="objet-texte">
             <div class="objet-nom">${rempli ? echapper(objet.nom) : (cle === "stock" ? "Rien de rangé" : "Emplacement vide")}</div>
             ${etiquette ? `<div class="objet-rarete" style="color:${(window.COULEUR_RARETE || {})[objet.rarete] || "#5c3a21"}">${etiquette}</div>` : ""}

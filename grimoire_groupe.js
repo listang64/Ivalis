@@ -94,7 +94,7 @@ async function lire(force) {
 // ---------------------------------------------------------------------
 const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join("");
 // (v428) L'avatar en pied (héros à gauche, suiveurs à droite) ; sans image, ses initiales.
-const avatarEnPied = (url, nom, classe) => `<span class="${classe}${url ? "" : " sans-image"}">${url ? `<img src="${echapper(url)}" alt="" draggable="false">` : `<span class="initiales-liens">${echapper(initiales(nom))}</span>`}</span>`;
+const avatarEnPied = (url, nom, classe) => `<span class="${classe}${url ? "" : " sans-image"}">${url ? `<img src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false">` : `<span class="initiales-liens">${echapper(initiales(nom))}</span>`}</span>`;
 function motReputation(v) {
     if (v == null) return "inconnue";
     if (v >= 7) return "adulés"; if (v >= 3) return "bien vus"; if (v > -3) return "inconnus ou neutres"; if (v > -7) return "mal vus"; return "honnis";
@@ -387,7 +387,7 @@ function ouvrirBulles(o) {
     const bulle = (id, g) => {
         const url = portraitDe(id), pris = g.pris ? g.pris(id) : false, detail = g.detail ? g.detail(id) : professionDe(id);
         return `<button type="button" class="bulle-expedition${pris ? " prise" : ""}" data-action="groupe" data-gp="${o.geste}" data-id="${echapper(id)}"${pris ? " disabled" : ""} style="--i:${n++}">
-            <span class="rond-bulle-expedition">${url ? `<img src="${echapper(url)}" alt="" draggable="false">` : `<span>${echapper(String(nomMembre(id)).slice(0, 1).toUpperCase())}</span>`}</span>
+            <span class="rond-bulle-expedition">${url ? `<img src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false">` : `<span>${echapper(String(nomMembre(id)).slice(0, 1).toUpperCase())}</span>`}</span>
             <span class="nom-bulle-expedition">${echapper(nomMembre(id))}</span>${detail ? `<span class="profession-bulle-expedition">${echapper(detail)}</span>` : ""}</button>`;
     };
     const groupes = o.groupes.filter(g => g.ids.length || g.vide);

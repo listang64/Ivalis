@@ -196,9 +196,27 @@ await section(async () => {
   const attendues = ["IMG_2324_ejucad", "IMG_2325_rq1nho", "IMG_2326_aqdbjf", "IMG_2327_kbyh8f", "IMG_2328_fi2lts", "IMG_2329_mtrtvl"];
   verifier("six couches, du premier plan au fond, dans l'ordre donné, compressées", r.couches.length === 6 && r.couches.every((c, i) => c.src.includes(attendues[i]) && c.src.includes("/upload/q_auto,f_auto/")), JSON.stringify(r.couches.map(c => c.src.slice(-22))));
   verifier("…le premier plan devant, le fond derrière", r.couches.every((c, i) => i === 0 || c.z < r.couches[i - 1].z));
-  const imgs = { conseil: "IMG_2330_os3ddj", gestion: "IMG_2331_mbr9lq", entrainement: "IMG_2332_k5baly", expedition: "IMG_2333_xzb7l9", deplacer: "IMG_2334_k7wk9f" };
-  verifier("cinq boutons en images (conseil, gestion, entraînement, expédition, déplacer), réduites et compressées",
-    r.boutons.map(b => b.id).join() === "conseil,gestion,entrainement,expedition,deplacer" && r.boutons.every(b => b.img.includes(imgs[b.id]) && b.img.includes("w_600,c_limit,q_auto,f_auto")), JSON.stringify(r.boutons.map(b => b.id)));
+  verifier("cinq boutons Laurier dans l’ordre prévu, chargés depuis le jeu",
+    r.boutons.map(b => b.id).join() === "conseil,gestion,entrainement,expedition,deplacer" &&
+    r.boutons.every(b => b.img.includes("/image/upload/q_auto,f_auto/") && b.img.includes("/Ivalis/Camp/laurier-" + (b.id === "deplacer" ? "deplacement" : b.id) + "-")), JSON.stringify(r.boutons.map(b => b.img)));
+  const taille = p.viewportSize();
+  for (const [width, height] of [[1448, 960], [1194, 834], [834, 1194], [390, 844]]) {
+    await p.setViewportSize({ width, height });
+    const vue = await p.evaluate(async () => {
+      const boutons = [...document.querySelectorAll(".barre-camp button")];
+      await Promise.all(boutons.map(b => b.querySelector("img").decode()));
+      const rects = boutons.map(b => b.getBoundingClientRect());
+      return {
+        lignes: new Set(rects.map(r => r.top)).size,
+        secours: boutons.every(b => b.querySelector("img").currentSrc.endsWith("/images/camp-laurier-" + b.dataset.camp + ".webp")),
+        visibles: rects.every((r, i) => r.left >= 0 && r.right <= innerWidth && r.height >= 44 &&
+          Math.abs(r.width * 248 / 540 - r.height) < 1 &&
+          document.elementFromPoint(r.left + r.width / 2, r.top + r.height * .72)?.closest("button") === boutons[i])
+      };
+    });
+    verifier("titres et emblèmes accessibles à " + width + " px", vue.secours && vue.visibles && vue.lignes === (width <= 680 ? 2 : 1), JSON.stringify(vue));
+  }
+  await p.setViewportSize(taille);
   verifier("plus de « Flâner dans le camp » ; les noms restent lus (aria-label)", !r.boutons.some(b => b.id === "flaner") && r.boutons.every(b => b.label));
   /* (v536) le bouton du livre : rond et doré, un livre ouvert dessiné (plus de texte « RP ») */
   verifier("le bouton du livre (v536 : un livre ouvert dessiné)", r.rp && r.rp[0] === "rp", JSON.stringify(r.rp));

@@ -78,7 +78,7 @@ function listeEnPaquets(ids, cle, titre, camp, tache) {
 function ligne(id, camp) {
     const i = infos[id] || {}, mb = ((camp || {}).Membres || {})[id] || {};
     const nom = i.nom || mb.Nom || id;
-    const portrait = i.portrait ? `<img src="${echapper(i.portrait)}" alt="" draggable="false">` : `<span>${echapper(String(nom).slice(0, 1).toUpperCase())}</span>`;
+    const portrait = i.portrait ? `<img src="${echapper(globalThis.IMAGES.url(i.portrait))}" alt="" draggable="false">` : `<span>${echapper(String(nom).slice(0, 1).toUpperCase())}</span>`;
     return `<li class="membre-clan">
         <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}" title="Ses fils invisibles">${portrait}</button>
         <button type="button" class="ligne-clan" data-action="membres" data-mb="fiche" data-id="${echapper(id)}"><b>${echapper(nom)}</b> — ${echapper(i.classe || "sans classe")} — niv. ${Number(i.niveau) || 1}</button></li>`;

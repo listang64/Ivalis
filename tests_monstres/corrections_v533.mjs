@@ -196,14 +196,14 @@ await section(async () => {
 titre("3. LE CAMP : DES BOUTONS UN PEU PLUS GRANDS ; LE BOUTON DEV EN PETIT ROND À ENGRENAGE ROUGE");
 await section(async () => {
   const r = await p.evaluate(() => {
-    const b = document.createElement("button"); b.className = "bouton-camp image-bouton-camp"; const i = document.createElement("img"); b.appendChild(i);
+    const b = document.createElement("button"); b.className = "bouton-camp image-bouton-camp"; const i = document.createElement("img"); i.width = 540; i.height = 248; b.appendChild(i);
     const d = document.createElement("div"); d.innerHTML = `<button type="button" class="dev-encarts-camp" style="display:block">x</button>`;
-    document.body.append(b, d);
+    const camp = document.createElement("div"); camp.className = "ecran-camp affiche"; camp.appendChild(b); document.body.append(camp, d);
     const h = parseFloat(getComputedStyle(i).height), dv = d.firstChild, cs = getComputedStyle(dv);
     const o = { h, vw: innerWidth, rond: cs.borderRadius, l: dv.getBoundingClientRect().width, ht: dv.getBoundingClientRect().height };
-    b.remove(); d.remove(); return o;
+    camp.remove(); d.remove(); return o;
   });
-  verifier("les boutons du camp : 6,2 % de la largeur (au lieu de 5,4), 94 px au plus", Math.abs(r.h - Math.min(94, Math.max(40, r.vw * 0.062))) < 1.5, JSON.stringify(r));
+  verifier("les boutons Laurier gardent leurs proportions sur tablette", Math.abs(r.h - r.vw * 0.1865 * 248 / 540) < 1.5, JSON.stringify(r));
   verifier("le bouton DEV des encarts : un petit rond", r.rond === "50%" && r.l === 40 && r.ht === 40, JSON.stringify(r));
   const cs = lire("camp_scene.js");
   verifier("…avec un engrenage rouge dedans (plus de texte « Encarts (DEV) » affiché)", /class="dev-encarts-camp" data-camp="dev" aria-label="Encarts \(DEV\)" title="Encarts \(DEV\)"><svg viewBox="0 0 24 24"/.test(cs) && /\.dev-encarts-camp svg \{[^}]*fill: #b3261e/.test(lire("camp_scene.css")));

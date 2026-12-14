@@ -12,7 +12,7 @@
   display: flex; justify-content: space-between;
   background:
     linear-gradient(90deg, #03030780, transparent 12% 88%, #03030780),
-    url("images/grimoire/bandeau_obsidienne.webp") center bottom / calc(6 * var(--h)) var(--h) repeat-x,
+    var(--image-interface-bandeau-obsidienne) center bottom / calc(6 * var(--h)) var(--h) repeat-x,
     #0a0d11;
   box-shadow: inset 0 1px #e6b36577, 0 1px 2px #0f0602, 0 5px 14px #000b;
 }
@@ -29,7 +29,7 @@
 }
 .menu-livre-coin::before {
   content: ""; position: absolute; inset: 3% 0 -7%;
-  background: url("images/grimoire/medaillon.webp") center / auto 96% no-repeat;
+  background: var(--image-interface-medaillon) center / auto 96% no-repeat;
   filter: drop-shadow(0 2px 2px #000c);
 }
 .menu-livre-coin svg {
@@ -80,7 +80,7 @@
 .onglet-livre.actif::before, .onglet-livre.actif + .onglet-livre::before { opacity: 0; }
 .insigne-livre {
   width: calc(.5 * var(--h)); aspect-ratio: 1; flex: none;
-  background: url("images/grimoire/insignes.webp") no-repeat 0 0 / 400% 200%;
+  background: var(--image-interface-insignes) no-repeat 0 0 / 400% 200%;
   filter: saturate(.72) drop-shadow(0 2px 1px #000);
   transition: transform .36s cubic-bezier(.2,.8,.25,1), filter .28s;
 }
@@ -111,7 +111,7 @@
    le cartouche à l'arrivée, puis la pierre en pointe capte la lumière. */
 .menu-livre-curseur {
   position: absolute; left: 0; top: 4%; height: 103%; opacity: 0; pointer-events: none;
-  background: url("images/grimoire/cartouche.webp") center / 100% 140% no-repeat;
+  background: var(--image-interface-cartouche) center / 100% 140% no-repeat;
   filter: drop-shadow(0 3px 3px #000c);
   transition: transform .48s cubic-bezier(.23,.77,.21,1), width .48s cubic-bezier(.23,.77,.21,1), opacity .2s;
 }

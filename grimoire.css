@@ -202,7 +202,7 @@
 .papier-local .page-papier.droite, .papier-local .grimoire-garde { --papier-x: 81.1%; }
 .page-papier::before {
   content: ""; position: absolute; inset: 0;
-  background: url('images/grimoire/page.webp?v=1') center / 100% 100% no-repeat;
+  background: var(--image-interface-page) center / 100% 100% no-repeat;
 }
 /* (v543) Nico : « change les textures des pages du livre (en gardant les mêmes dimensions, change juste
    l'image) » : une image par côté, chacune son dos du bon côté (plus de retournement à gauche). */
@@ -331,7 +331,7 @@
 }
 .marque-papier {
   position: absolute; inset: 0; display: block;
-  background: url('images/grimoire/page.webp?v=1') 30% 20% / 420% auto, #e2cfa4;
+  background: var(--image-interface-page) 30% 20% / 420% auto, #e2cfa4;
   box-shadow: inset 0 0 calc(var(--u) * 1.2) rgba(92, 54, 18, 0.55), inset calc(var(--u) * -0.4) 0 calc(var(--u) * 0.6) rgba(92, 54, 18, 0.3);
   /* le bout taillé en queue d'aronde */
   clip-path: polygon(0 0, 50% 9%, 100% 0, 100% 100%, 0 100%);

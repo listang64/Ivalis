@@ -125,7 +125,7 @@
             const v = voile();
             v.innerHTML = `<div class="carte-niveau" role="dialog" aria-label="Montée de niveau">
                 <div class="niveau-titre">Niveau supérieur</div>
-                <div class="niveau-portrait">${image ? `<img src="${echapper(image)}" alt="${echapper(nom)}">` : ""}</div>
+                <div class="niveau-portrait">${image ? `<img src="${echapper(globalThis.IMAGES.url(image))}" alt="${echapper(nom)}">` : ""}</div>
                 <div class="niveau-nom">${echapper(nom)}</div>
                 <div class="niveau-medaillon"><span class="niveau-mot">Niveau</span><span class="niveau-romain">${window.chiffreRomain(de)}</span></div>
                 <div class="niveau-jauge"><div class="niveau-jauge-remplie"></div></div>

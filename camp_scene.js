@@ -80,18 +80,16 @@ let personnages = {};   // id → { id, nom, joueur, fiche, images }
 // ---------------------------------------------------------------------
 //  L'ÉCRAN
 // ---------------------------------------------------------------------
-// (v513) Nico : « les images des boutons du camp » (le texte est peint dessus) ; « enlève Flâner dans le camp » ;
-// « un nouveau bouton Entraînement ». Réduites (600 px de large au plus) et compressées.
-// (v566) Des identifiants du service des images (images_service.js), plus d'adresse écrite ici.
-const imageBouton = (n) => globalThis.IMAGES.url(`img:${n}.png`, 600);
-const IMAGE_BOUTON_LIVRE = new URL("./images/bouton-livre-camp-v2.webp", import.meta.url).href;
+// Les mêmes adresses optimisées servent au préchargement et à l'affichage.
+const IMAGE_BOUTON_LIVRE = globalThis.IMAGES.url("img:v1797245721/czbg0rj7hzvchg8sxbcm.png");
 const BOUTONS = [
-    ["conseil", "Former le conseil", imageBouton("IMG_2330_os3ddj")],
-    ["gestion", "Gestion du camp", imageBouton("IMG_2331_mbr9lq")],
-    ["entrainement", "Entraînement", imageBouton("IMG_2332_k5baly")],
-    ["expedition", "Expédition", imageBouton("IMG_2333_xzb7l9")],
-    ["deplacer", "Déplacer le camp", imageBouton("IMG_2334_k7wk9f")]
+    ["conseil", "Former le conseil", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-conseil-598.png")],
+    ["gestion", "Gestion du camp", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-gestion-598.png")],
+    ["entrainement", "Entraînement", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-entrainement-598.png")],
+    ["expedition", "Expédition", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-expedition-598.png")],
+    ["deplacer", "Déplacer le camp", globalThis.IMAGES.url("img:v1797245728/Ivalis/Camp/laurier-deplacement-598.png")],
 ];
+const IMAGES_CAMP = [...COUCHES, IMAGE_BOUTON_LIVRE, ...BOUTONS.map(b => b[2])];
 function construire() {
     let e = $("ecran-camp");
     if (e) return e;
@@ -103,14 +101,21 @@ function construire() {
         ${COUCHES.map((u, i) => `<img class="couche-camp" data-couche="${i + 1}" src="${u}" alt="" draggable="false" style="z-index:${zCouche(i + 1)}">`).join("")}
         <div class="encarts-camp" id="encarts-camp"></div>
       </div>
-      <div class="barre-camp">${BOUTONS.map(([id, t, img]) => `<button type="button" class="bouton-camp image-bouton-camp" data-camp="${id}" aria-label="${t}" title="${t}"><img src="${img}" alt="${t}" draggable="false"></button>`).join("")}</div>
+      <div class="barre-camp">${BOUTONS.map(([id, t, img]) => `<button type="button" class="bouton-camp image-bouton-camp" data-camp="${id}" aria-label="${t}" title="${t}"><img src="${img}" alt="${t}" width="540" height="248" draggable="false"></button>`).join("")}</div>
       <button type="button" class="retour-livre-camp" data-camp="rp" title="Le livre (le récit en cours)" aria-label="Le livre">
-        <img src="${IMAGE_BOUTON_LIVRE}" alt="" width="256" height="256" draggable="false">
+        <img src="${IMAGE_BOUTON_LIVRE}" alt="" width="348" height="348" draggable="false">
       </button>
       <p class="note-camp" id="note-camp" aria-live="polite"></p>
       <!-- (v533) Nico : « le bouton Encarts DEV dans le camp : juste un petit rond, avec un engrenage rouge dedans ». -->
       <button type="button" class="dev-encarts-camp" data-camp="dev" aria-label="Encarts (DEV)" title="Encarts (DEV)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6c.7.2 1.3.5 1.9.9l2.3-1.3 2.4 2.4-1.3 2.3c.4.6.7 1.2.9 1.9l2.6.5v3.4l-2.6.5c-.2.7-.5 1.3-.9 1.9l1.3 2.3-2.4 2.4-2.3-1.3c-.6.4-1.2.7-1.9.9l-.5 2.6h-3.4l-.5-2.6c-.7-.2-1.3-.5-1.9-.9l-2.3 1.3-2.4-2.4 1.3-2.3c-.4-.6-.7-1.2-.9-1.9L2 13.7v-3.4l2.6-.5c.2-.7.5-1.3.9-1.9L4.2 5.6l2.4-2.4 2.3 1.3c.6-.4 1.2-.7 1.9-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>
       <div class="outils-encarts-camp" id="outils-encarts-camp"></div>`;
+    // Garder les actions accessibles si le CDN ne répond pas.
+    e.querySelectorAll(".barre-camp img, .retour-livre-camp img").forEach(img => {
+        const id = img.closest("button").dataset.camp;
+        img.addEventListener("error", () => {
+            img.srcset = new URL(`./images/camp-laurier-${id === "rp" ? "livre" : id}.webp`, import.meta.url).href;
+        }, { once: true });
+    });
     // (v494) Dans le même conteneur que le livre (en partie, l'écran de jeu) : sinon le livre, pris dans l'écran de jeu,
     // ne peut pas passer devant le camp pendant qu'il glisse, et la transition ne se voit pas.
     conteneurDuLivre().appendChild(e);
@@ -219,7 +224,7 @@ export async function fermer(puis) {
 }
 // Les couches et les avatars placés : chargés et décodés avant d'apparaître.
 export function precharger() {
-    const urls = [...COUCHES, IMAGE_BOUTON_LIVRE, ...BOUTONS.map(b => b[2]), ...Object.values(placement).map(p => p && p.image).filter(Boolean)];
+    const urls = [...IMAGES_CAMP, ...Object.values(placement).map(p => p && p.image).filter(Boolean)];
     return Promise.all(urls.map(u => new Promise(r => {
         const i = new Image();
         i.crossOrigin = "anonymous";
@@ -238,7 +243,7 @@ export async function prechargerEnFond() {
     try { await preparerPersonnages(); } catch (e) {}
     if (ouvert || enTransition) return true;
     const images = Object.values(personnages).flatMap(p => p.images || []).concat(Object.values(placement).map(p => p && p.image).filter(Boolean));
-    await Promise.all([...new Set([...COUCHES, ...BOUTONS.map(b => b[2]), ...images])].map(u => new Promise(r => {
+    await Promise.all([...new Set([...IMAGES_CAMP, ...images])].map(u => new Promise(r => {
         const i = new Image(); i.crossOrigin = "anonymous"; i.onload = i.onerror = () => r(); i.src = u;
     })));
     return true;

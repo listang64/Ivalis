@@ -42,7 +42,7 @@ window.FORMAT_ILLUSTRATION = { largeur: 1250, hauteur: 1000 };
 // recompressées en JPEG avant l'envoi, puis encore par Cloudinary (q_auto).
 // Elles sont maintenant dessinées en paysage (le format d'un plan de cinéma,
 // moins rogné pour la fenêtre 5:4) et en qualité moyenne, envoyées en PNG
-// sans perte, et livrées en q_auto:best.
+// sans perte, et livrées en q_auto,f_auto.
 window.DESSIN_ILLUSTRATION = { taille: "1536x1024", qualite: "medium" };
 
 const dormir = (ms) => new Promise(r => setTimeout(r, ms));
@@ -433,7 +433,7 @@ async function recadrerAuFormat(image) {
 async function hebergerIllustration(image, cles) {
     const { largeur, hauteur } = window.FORMAT_ILLUSTRATION;
     try {
-        return (await globalThis.IMAGES.deposer(image, { dossier: "Competences", regle: { largeur, hauteur, ajustement: "remplir", qualite: "meilleure" } })).url;
+        return (await globalThis.IMAGES.deposer(image, { dossier: "Competences", regle: { largeur, hauteur, ajustement: "remplir" } })).url;
     } catch (e) {
         if (e && e.refuse) throw new Definitive("Cloudinary n'a pas rendu d'adresse");
         if (e && e.sature) throw new Saturee(e.message);
@@ -488,7 +488,7 @@ window.styleIllustrationCarte = function(r = window.REGLAGE_ILLUSTRATION_CARTE) 
 window.htmlIllustrationCarte = function(data) {
     if (!data || !data.URL_Image) return "";
     const st = window.styleIllustrationCarte();
-    return `<div class="illustration-carte-hd" style="${st.cadre}"><img src="${data.URL_Image}" alt="" style="${st.image}"></div>`;
+    return `<div class="illustration-carte-hd" style="${st.cadre}"><img src="${globalThis.IMAGES.url(data.URL_Image)}" alt="" style="${st.image}"></div>`;
 };
 
 // Au démarrage : ce qui attendait dans la file reprend.

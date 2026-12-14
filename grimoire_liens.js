@@ -135,7 +135,7 @@ function medaillon(id, classe) {
     const url = portraitDe(id), nom = nomDe(id);
     // (les initiales dessous : une image qui ne se charge pas s'efface et les laisse voir)
     return `<span class="medaillon-liens ${classe || ""}${estMort(id) ? " mort" : ""}${(ames()[id] || {}).type === "heros" ? " heros" : ""}"><span class="initiales-liens">${echapper(initiales(nom))}</span>${url
-        ? `<img src="${echapper(url)}" alt="" draggable="false" onerror="this.remove()">` : ""}</span>`;
+        ? `<img src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false" onerror="this.remove()">` : ""}</span>`;
 }
 
 // (v415) Nico : « les âmes de la partie, mets-les dans une liste déroulante, sinon il y en

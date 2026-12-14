@@ -245,7 +245,7 @@ await section(async () => {
   const ruban = (rc.match(/\.ruban-image \{[\s\S]*?\}/) || [""])[0];
   verifier("le marque-page : une seconde ombre portée, légère, vers la droite (sur la page)", (ruban.match(/drop-shadow\(/g) || []).length === 2 && /drop-shadow\(calc\(var\(--u\) \* 0\.9\) calc\(var\(--u\) \* 0\.15\) calc\(var\(--u\) \* 0\.9\) rgba\(40, 20, 5, 0\.38\)\)/.test(ruban), ruban.slice(-200));
   verifier("les deux flèches du bas plus écartées (1,4 → 4)", /\.fleches-recit \{[^}]*gap: calc\(var\(--u\) \* 4\)/.test(rc));
-  verifier("les boutons du camp : un halo blanc qui suit leurs pixels", /\.bouton-camp\.image-bouton-camp img \{ filter: drop-shadow\(0 0 1\.5px rgba\(255, 255, 255, 0\.9\)\) drop-shadow\(0 0 5px rgba\(255, 255, 255, 0\.5\)\); \}/.test(cs));
+  verifier("le médaillon du livre Laurier garde son ombre foncée", /\.retour-livre-camp img \{[^}]*drop-shadow\(0 4px 3px #241204ce\)/.test(cs));
   verifier("Personnages : plus de fondu en bas des avatars", /\.portrait-clan img \{ -webkit-mask-image: none; mask-image: none; \}/.test(gc));
   verifier("…le fleuron sous « Les membres du clan » centré", /\.page-membres-gauche > \.fleuron \{[^}]*margin-left: auto; margin-right: auto;/.test(gc));
   // Dans la page : le style calculé des boutons du camp et des avatars du clan.
@@ -259,7 +259,7 @@ await section(async () => {
                   fleuron: (() => { const f = zone.querySelector(".fleuron").getBoundingClientRect(), c = zone.querySelector(".page-membres-gauche").getBoundingClientRect(); return Math.abs((f.left + f.width / 2) - (c.left + c.width / 2)); })() };
     zone.remove(); return res;
   });
-  verifier("…dans la page : le halo blanc des boutons du camp", /drop-shadow/.test(r.halo) && /255, 255, 255/.test(r.halo), r.halo);
+  verifier("…dans la page : les boutons Laurier utilisent leur ombre intégrée sans halo blanc", r.halo === "none", r.halo);
   verifier("…dans la page : l'avatar du clan sans masque", r.masque === "none", r.masque);
   verifier("…dans la page : le fleuron au milieu de la page (écart < 2 px)", r.fleuron < 2, String(r.fleuron));
 });

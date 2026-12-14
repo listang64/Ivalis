@@ -316,7 +316,7 @@ window.afficherApercuLieu = function(v) {
         document.body.appendChild(el);
     }
     if (!v) { el.classList.remove("visible"); return false; }
-    el.querySelector(".apercu-lieu-image").src = v.image || "";
+    el.querySelector(".apercu-lieu-image").src = globalThis.IMAGES.url(v.image) || "";
     el.querySelector(".apercu-lieu-nom").textContent = v.nom || "";
     el.querySelector(".apercu-lieu-type").textContent = v.type || "";
     el.classList.add("visible");

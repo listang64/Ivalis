@@ -172,7 +172,7 @@ body:not(.loupe-voyage) #ecran-jeu.livre-carte > #annonce-jour-voyage { visibili
    (Nico : « tu peux laisser la popup, mais en mode bout de papier parchemin »). */
 body.loupe-voyage #bandeau-voyage, body.loupe-voyage #boite-voyage, body.loupe-voyage .attente-poi-carte, body.loupe-voyage #annonce-voyage {
   background: radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(110, 64, 20, 0.32) 100%),
-              url('images/grimoire/page.webp?v=1') 60% 70% / 260% auto, #e2cd9f !important;
+              var(--image-interface-page) 60% 70% / 260% auto, #e2cd9f !important;
   border: 0 !important; border-radius: 0 !important; color: #24150a !important;
   box-shadow: none !important;
   clip-path: polygon(0 4%, 6% 1%, 14% 3%, 23% 0, 35% 2.5%, 47% 0.5%, 58% 3%, 70% 0.8%, 81% 2.6%, 92% 0.4%, 100% 2.5%, 99% 30%, 100% 62%, 98.6% 100%,

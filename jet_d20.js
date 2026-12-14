@@ -322,7 +322,7 @@
         s.chiffre.textContent = String(1 + Math.floor(Math.random() * 20));
         const url = avatarDuLanceur(donnees);
         s.avatar.style.display = url ? "block" : "none";
-        if (url) s.avatar.src = url;
+        if (url) s.avatar.src = globalThis.IMAGES.url(url);
         h.style.display = "block";
         void h.offsetWidth;                 // le fondu part de zéro
         h.classList.add("d20-visible");

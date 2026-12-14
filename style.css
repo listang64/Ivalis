@@ -40,6 +40,15 @@
      --app-dalle-h hauteur physique de la dalle, uniquement pour etaler le fond de html.
    Le script en tete de index.html mesure les deux ; les valeurs ci-dessous sont des replis. */
 :root {
+  /* Secours hors ligne. Les adresses optimisées sont posées sur la racine par IMAGES. */
+  --image-interface-bandeau-obsidienne: url("images/grimoire/bandeau_obsidienne.webp");
+  --image-interface-cartouche: url("images/grimoire/cartouche.webp");
+  --image-interface-insignes: url("images/grimoire/insignes.webp");
+  --image-interface-medaillon: url("images/grimoire/medaillon.webp");
+  --image-interface-page: url("images/grimoire/page.webp");
+  --image-interface-parchemin-carte: url("images/grimoire/parchemin_carte.webp");
+  --image-interface-sable: url("images/sable.jpg");
+
   --app-h: 100%;
   --app-dalle-h: 100%;
   --marge-haute: env(safe-area-inset-top, 0px);   /* (v519) la place laissée en haut de l'écran ; iPad : la bande noire (plus bas) */
@@ -1887,7 +1896,7 @@ textarea.input-texte-parchemin {
 #volet-contenu { transform-origin: 50% 50%;
     transform: translate(var(--volet-x-replie, -100%), var(--volet-y-replie, 60vh)) rotate(var(--volet-rot-replie, 16deg)); }
 .page-volet { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: pointer; pointer-events: auto;
-    background: url('images/grimoire/page.webp?v=1') center / 100% 100% no-repeat;
+    background: var(--image-interface-page) center / 100% 100% no-repeat;
     filter: drop-shadow(4px 6px 8px rgba(0, 0, 0, 0.55)); }
 
 .volet-ouvre {
@@ -5179,7 +5188,7 @@ textarea.input-texte-parchemin {
    ========================================================================= */
 .sol-carte { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; pointer-events: none; }
 .sol-carte::before { content: ""; position: absolute; left: -200%; top: -200%; width: 500%; height: 500%;
-  background-image: url('images/sable.jpg?v=1'); background-size: auto 20%; background-repeat: repeat; }
+  background-image: var(--image-interface-sable); background-size: auto 20%; background-repeat: repeat; }
 /* L'ombre du parchemin posé sur le sable (v290) : sa silhouette exacte (le
    masque du parchemin, bords déchirés et trous de brûlure compris — recopié
    par bords_parchemin.js), floutée et portée vers le bas à droite (la
@@ -5273,7 +5282,7 @@ textarea.input-texte-parchemin {
 .validation-ennemis-rp { position: absolute; inset: 0; z-index: 36; display: none; align-items: center; justify-content: center;
   background: rgba(15, 8, 4, 0.55); }
 .feuille-ennemis { width: min(860px, 94vw); max-height: 88vh; overflow-y: auto; box-sizing: border-box; padding: 22px 26px 18px;
-  background: url('images/grimoire/page.webp?v=1') 50% 50% / cover, #e6cfa3; color: #2b1a0e;
+  background: var(--image-interface-page) 50% 50% / cover, #e6cfa3; color: #2b1a0e;
   border-radius: 3px 9px 5px 11px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), inset 0 0 40px rgba(92, 52, 16, 0.45); }
 .titre-feuille-ennemis { font-family: var(--police-titres, 'Almendra'), 'Almendra', cursive !important; font-weight: var(--poids-titres, 400);
   font-size: calc(34px * var(--echelle-titres, 1)); text-align: center; color: #24150a; }

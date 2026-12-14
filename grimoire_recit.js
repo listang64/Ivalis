@@ -488,7 +488,7 @@ function htmlCroquis(para) {
     // d'une demi-page de haut (grimoire_recit.css), l'image centrée dedans.
     const penche = ((r() * 2 - 1) * 2.2).toFixed(1);
     return `<figure class="croquis-recit demi-page place-${place}${neuf ? " neuf" : ""}" data-e="${echapper(para.e)}" style="--penche:${penche}deg">`
-        + `<img src="${echapper(im.Url)}" alt="" draggable="false"></figure>`;
+        + `<img src="${echapper(globalThis.IMAGES.url(im.Url))}" alt="" draggable="false"></figure>`;
 }
 function htmlPortraitPleinePage(para) {
     const im = para.image;
@@ -499,7 +499,7 @@ function htmlPortraitPleinePage(para) {
     const neuf = !etat.croquisVus.has(para.e);
     if (neuf) setTimeout(() => etat.croquisVus.add(para.e), 4000);
     return `<figure class="portrait-pleine-page${neuf ? " neuf" : ""}" data-e="${echapper(para.e)}">`
-        + `<img src="${echapper(im.Url)}" alt="${echapper(im.Nom || "")}" draggable="false"><figcaption>${echapper(im.Nom || "")}</figcaption></figure>`;
+        + `<img src="${echapper(globalThis.IMAGES.url(im.Url))}" alt="${echapper(im.Nom || "")}" draggable="false"><figcaption>${echapper(im.Nom || "")}</figcaption></figure>`;
 }
 // LES ILLUSTRATIONS EN DOUBLE PAGE (v346). Nico : « les images vont se mettre en pleine
 // double page avec la transition en dégradé, comme les fonds des classes et des races ;
@@ -510,6 +510,7 @@ function htmlPortraitPleinePage(para) {
 // voiles que les classes (grimoire_creation.css, .fond-classe).
 etat.fondsPrets = etat.fondsPrets || new Set();     // les images déjà chargées : plus de fondu
 function imgDuFond(url, alt) {
+    url = globalThis.IMAGES.url(url);
     const u = echapper(url), a = echapper(alt || "");
     return etat.fondsPrets.has(url) ? `<img class="pret" src="${u}" alt="${a}" draggable="false">`
         : `<img data-src="${u}" alt="${a}" draggable="false" decoding="async">`;
@@ -1117,7 +1118,8 @@ function remplirPapier(idImage, idNom, nom, h) {
     const cadre = document.getElementById(idImage);
     // (v555) Nico : « un flou gaussien en bas de l'avatar pour qu'on ne voie pas la démarcation du bas » : l'image
     // nette s'efface vers le bas, une copie floutée prend le relais, puis s'efface à son tour.
-    const voulu = url ? `<img class="net" src="${echapper(url)}" alt="${echapper(nom)}" draggable="false"><img class="flou" src="${echapper(url)}" alt="" aria-hidden="true" draggable="false">` : SILHOUETTE;
+    const source = echapper(globalThis.IMAGES.url(url));
+    const voulu = url ? `<img class="net" src="${source}" alt="${echapper(nom)}" draggable="false"><img class="flou" src="${source}" alt="" aria-hidden="true" draggable="false">` : SILHOUETTE;
     if (cadre.__voulu !== voulu) { cadre.innerHTML = voulu; cadre.__voulu = voulu; }
     // (v555) le prénom seul : il s'écrit à la verticale, une lettre sous l'autre
     const el = document.getElementById(idNom), texte = h ? (h.prenom || `${h.prenom} ${h.nom || ""}`).trim() : nom;

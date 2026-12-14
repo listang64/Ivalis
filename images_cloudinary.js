@@ -73,8 +73,9 @@
         if (r.rognage) ajouter(`c_crop,x_${Math.round(r.rognage.x || 0)},y_${Math.round(r.rognage.y || 0)},w_${Math.round(r.rognage.largeur)},h_${Math.round(r.rognage.hauteur)}`);
         if (r.ajustement === "remplir" && r.largeur && r.hauteur) ajouter(`c_fill,g_center,w_${Math.round(r.largeur)},h_${Math.round(r.hauteur)}`);
         if (r.ajustement === "limite" && r.largeur && !livraison.w) { livraison.w = `w_${Math.round(r.largeur)}`; livraison.c = "c_limit"; }
-        if (r.qualite && !livraison.q && QUALITES[r.qualite]) livraison.q = QUALITES[r.qualite];
-        if (r.format && !livraison.f) livraison.f = `f_${r.format}`;
+        // Les anciennes URL peuvent figer une qualité ou un format. Appliquer la règle demandée.
+        if (r.qualite && QUALITES[r.qualite]) livraison.q = QUALITES[r.qualite];
+        if (r.format) livraison.f = `f_${r.format}`;
         const comp = ["w", "h", "c", "q", "f", "dpr"].filter(k => livraison[k]).map(k => livraison[k]).join(",");
         return comp ? [...structure, comp] : structure;
     }

@@ -31,13 +31,12 @@
         // (v568) Nico : « change les images du livre ouvert et des pages […] avec q_auto,f_auto ; que tout soit à la
         // même place qu'avec les anciens, quitte à déformer » : le nouveau livre est calé sur l'ancien (grimoire.css).
         livre: globalThis.IMAGES.url("img:Livre_ancien_v4_nwd5ag.png"),
-        page: "images/grimoire/page.webp?v=1",
         // (v543) Les textures des pages, une par côté (grimoire.css, .page-papier) : préchargées avec le reste.
         pageGauche: globalThis.IMAGES.url("img:v1797002681/3A860DB7-C59A-466C-96F3-89BA5A8939C4_latm2f.png"),
         pageDroite: globalThis.IMAGES.url("img:v1797002685/page_droite_v2_qvgmzt.png"),
         recitGauche: globalThis.IMAGES.url("img:8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m.png"),   // (v568)
         recitDroite: globalThis.IMAGES.url("img:31ECBF7F-6D3B-43EF-90F7-94E9DB4F1D8F_t92sst.png"),
-        table: "images/grimoire/salle_marbre.webp",
+        table: globalThis.IMAGES.url("img:v1797245768/Ivalis/Interface/salle_marbre-598.webp"),
         // v312 : le fond du sommaire (l'image de Nico), à 20 %, étiré sur la double page.
         // (v397) Nico : « la nouvelle image à mettre en fond de page du sommaire, un peu plus opaque ».
         sommaire: globalThis.IMAGES.url("img:27006076-F2BA-4D58-A6B1-4CE047FD11C0_bxp3xw.png", 1100)
@@ -512,7 +511,7 @@
         origine = { parent: ecran.parentNode, suivant: ecran.nextSibling };
         ecran.innerHTML = `
           <picture>
-            <source media="(orientation: portrait)" srcset="images/grimoire/salle_marbre_portrait.webp">
+            <source media="(orientation: portrait)" srcset="${globalThis.IMAGES.url('img:v1797245770/Ivalis/Interface/salle_marbre_portrait-598.webp')}">
             <img class="grimoire-table" id="grimoire-table" src="${IMAGES.table}" alt="" draggable="false">
           </picture>
           <div class="grimoire-scene ferme" id="grimoire-scene">
@@ -561,6 +560,11 @@
         scene = document.getElementById("grimoire-scene");
         livre = document.getElementById("grimoire-livre");
         attrape = document.getElementById("grimoire-attrape");
+        const table = ecran.querySelector("#grimoire-table");
+        table.addEventListener("error", () => {
+            table.parentElement.querySelector("source").srcset = "images/grimoire/salle_marbre_portrait.webp";
+            table.src = "images/grimoire/salle_marbre.webp";
+        }, { once: true });
         // Si le service d'images est indisponible, le livre reste visible.
         // Le double du plat utilise le même détourage que le fond.
         scene.querySelectorAll(".page-couverture img, .grimoire-fond-livre").forEach(img => {

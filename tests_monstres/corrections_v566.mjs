@@ -46,10 +46,10 @@ await section(async () => {
   const ix = lire("index.html");
   const vTrace = Number((lire('trace_combat.js').match(/VERSION_IVALIS\s*=\s*(\d+)/) || [])[1]), vJson = JSON.parse(lire('version.json') || "{}").version;
   verifier("version 566 ou plus, identique dans trace_combat.js et version.json", vTrace >= 566 && vTrace === vJson, `${vTrace} / ${vJson}`);
-  const iService = ix.indexOf('<script src="images_service.js?v=1">'), iAdapt = ix.indexOf('<script src="images_cloudinary.js?v=1">');
+  const iService = ix.indexOf('<script src="images_service.js?v=1">'), iAdapt = ix.indexOf('<script src="images_cloudinary.js?v=2">');
   const iPremier = ix.search(/<script (type="module" )?src="(?!images_)/);
   verifier("index.html : le service puis l'adaptateur, chargés avant les autres scripts", iService > 0 && iAdapt > iService && iAdapt < iPremier, `${iService} ${iAdapt} ${iPremier}`);
-  verifier("…et dans l'importmap (les modules purs les importent)", ix.includes('"./images_service.js": "./images_service.js?v=1"') && ix.includes('"./images_cloudinary.js": "./images_cloudinary.js?v=1"'));
+  verifier("…et dans l'importmap (les modules purs les importent)", ix.includes('"./images_service.js": "./images_service.js?v=1"') && ix.includes('"./images_cloudinary.js": "./images_cloudinary.js?v=2"'));
 
   // Aucun fichier du jeu (hors l'adaptateur) ne contient d'adresse Cloudinary ni de nom de compte.
   const jeu = fs.readdirSync(RACINE).filter(f => /\.(js|html|css)$/.test(f) && f !== "images_cloudinary.js");
@@ -93,6 +93,8 @@ await section(async () => {
   verifier("une ancienne adresse garde son compte et sa version", I.url(ancienne) === ancienne, I.url(ancienne));
   verifier("…son original : sans transformation, version gardée", I.original(ancienne) === `${H}autrecompte/image/upload/v1712345/PNJ/abc.webp`, I.original(ancienne));
   verifier("…son identifiant et sa clé : indépendants du compte et de la version", I.id(ancienne) === "img:PNJ/abc.webp" && I.cle(ancienne) === "PNJ/abc");
+  verifier("le service actualise aussi les anciennes qualités et formats fixes",
+    I.url(ancienne.replace("q_auto,f_auto", "q_80,f_jpg")) === ancienne);
   const brute = `${H}autrecompte/image/upload/v1/Lieux/x.png`;
   verifier("une adresse brute reçoit la compression (et la largeur demandée)", I.url(brute, 900) === `${H}autrecompte/image/upload/w_900,c_limit,q_auto,f_auto/v1/Lieux/x.png`, I.url(brute, 900));
   const reduite = `${H}autrecompte/image/upload/w_500,c_limit,q_auto,f_auto/v1/Lieux/x.png`;

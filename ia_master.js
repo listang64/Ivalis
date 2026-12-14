@@ -1891,7 +1891,7 @@ function formaterTexteMJ(texteBrut, pnjs) {
         safeNom = regexSansAccent(safeNom);
         const regex = new RegExp("(?<=^|[^a-zA-ZÀ-ÿ])" + safeNom + "(?=[^a-zA-ZÀ-ÿ]|$)(?![^<]*>)", "gi");
         if (pnj.URL_Cloudinary && pnj.URL_Cloudinary !== "") {
-            texteAffiche = texteAffiche.replace(regex, `<span class="pnj-chat-hover"><strong>$&</strong><img src="${pnj.URL_Cloudinary}" class="pnj-hover-img"></span>`);
+            texteAffiche = texteAffiche.replace(regex, `<span class="pnj-chat-hover"><strong>$&</strong><img src="${globalThis.IMAGES.url(pnj.URL_Cloudinary)}" class="pnj-hover-img"></span>`);
         } else {
             texteAffiche = texteAffiche.replace(regex, `<strong style="color: #e8d5a5;">$&</strong>`);
         }

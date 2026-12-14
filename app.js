@@ -314,7 +314,7 @@ window.afficherEmplacementEquipement = function(suffixe, objet) {
     if (nom) nom.innerText = rempli ? objet.nom : "Emplacement vide";
     if (effet) effet.innerText = rempli ? (objet.effetTexte || "") : "";
     const aUneImage = rempli && objet.image;
-    if (image) { image.src = aUneImage ? objet.image : ""; image.style.display = aUneImage ? "block" : "none"; }
+    if (image) { image.src = aUneImage ? globalThis.IMAGES.url(objet.image) : ""; image.style.display = aUneImage ? "block" : "none"; }
     if (icone) {
         icone.style.display = aUneImage ? "none" : "flex";
         if (rempli && typeof window.iconeParEmplacement === "function") icone.innerText = window.iconeParEmplacement(objet);
@@ -4501,7 +4501,16 @@ async function prechargerImages(urls, front = 6) {
             const url = urls[i++];
             await new Promise(resolve => {
                 const img = new Image();
-                img.onload = img.onerror = () => resolve();
+                img.onload = () => resolve();
+                img.onerror = () => {
+                    // Rétablir uniquement le fond local correspondant en cas de panne du CDN.
+                    const style = document.documentElement.style;
+                    for (let j = style.length - 1; j >= 0; j--) {
+                        const nom = style[j];
+                        if (nom.startsWith("--image-interface-") && style.getPropertyValue(nom).includes(url)) style.removeProperty(nom);
+                    }
+                    resolve();
+                };
                 img.src = url;
             });
         }
@@ -5523,7 +5532,7 @@ async function ouvrirFichePerso(idPersonnage, prenomPerso, nomPerso, couleurPers
 
   if (donneesServeur) {
       if (donneesServeur.urlCloudinary) {
-          document.getElementById("image-portrait-perso").src = donneesServeur.urlCloudinary;
+          document.getElementById("image-portrait-perso").src = globalThis.IMAGES.url(donneesServeur.urlCloudinary);
           document.getElementById("image-portrait-perso").style.display = "block";
           document.getElementById("texte-aucun-portrait").style.display = "none";
       }
@@ -6738,7 +6747,7 @@ window.afficherTooltipLieu = function(nom, urlImage, evenement) {
     
     const imgEl = document.getElementById("tooltip-lieu-image");
     if (urlImage && urlImage !== "") {
-        imgEl.src = urlImage;
+        imgEl.src = globalThis.IMAGES.url(urlImage);
         imgEl.style.display = "block";
     } else {
         imgEl.style.display = "none";

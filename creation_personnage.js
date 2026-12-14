@@ -78,7 +78,7 @@ window.changerRaceSelection = function(race) {
 
     // 3. Mise à jour des images, du lore et du gameplay (window.DONNEES_RACES)
     const fiche = window.DONNEES_RACES.find(r => r.nom === race);
-    bgImage.src = fiche ? fiche.image : "";
+    bgImage.src = fiche ? globalThis.IMAGES.url(fiche.image) : "";
     texteDesc = fiche ? fiche.description : "";
     texteGameplay = fiche ? fiche.gameplay : "";
 
@@ -481,14 +481,15 @@ window.remplirBlasonApercu = function(el, urlToken, initiale) {
         el.textContent = initiale;
     };
     if (!urlToken) { remettreInitiale(); return; }
+    const source = globalThis.IMAGES.url(urlToken);
     const deja = el.querySelector("img.apercu-blason-token");
-    if (deja && deja.getAttribute("src") === urlToken) { deja.alt = initiale; return; }
+    if (deja && deja.getAttribute("src") === source) { deja.alt = initiale; return; }
     const img = document.createElement("img");
     img.className = "apercu-blason-token";
     img.alt = initiale;
     img.draggable = false;
     img.onerror = () => { if (img.parentNode === el) remettreInitiale(); };
-    img.src = urlToken;
+    img.src = source;
     el.textContent = "";
     el.appendChild(img);
     el.classList.add("avec-token");

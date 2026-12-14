@@ -1729,7 +1729,7 @@ window.afficherEquipementActuelButin = function(mesPersonnages) {
     const carre = (objet, icone) => {
         if (objet && objet.nom) {
             const index = window.OBJETS_DETAIL_BUTIN.push(objet) - 1;
-            const img = objet.image ? `<img src="${objet.image}" alt="${objet.nom}" style="display:block;">` : icone;
+            const img = objet.image ? `<img src="${globalThis.IMAGES.url(objet.image)}" alt="${objet.nom}" style="display:block;">` : icone;
             // Cliquable : on veut voir les stats de ce qu'on porte déjà avant
             // de décider si le butin vaut mieux.
             return `<div class="mini-carre-equip" title="${objet.nom} — ${objet.effetTexte || ""}"
@@ -1756,7 +1756,7 @@ window.afficherDetailObjetEquipe = function(index) {
     if (typeof window.jouerSonClic === "function") window.jouerSonClic();
 
     const icone = typeof window.iconeParEmplacement === "function" ? window.iconeParEmplacement(objet) : "⚔️";
-    const image = objet.image ? `<img src="${objet.image}" alt="${objet.nom}" style="display:block;">`
+    const image = objet.image ? `<img src="${globalThis.IMAGES.url(objet.image)}" alt="${objet.nom}" style="display:block;">`
                                : `<div class="icone-emplacement-vide">${icone}</div>`;
     const couleur = (window.COULEUR_RARETE && window.COULEUR_RARETE[objet.rarete]) || "#5c3a21";
 
@@ -1932,7 +1932,7 @@ window.rendreVuePersonnelleButin = function(butin, mesPersonnages, herosCourant)
 window.rendreCarteLootPersonnel = function(idPersonnage, item, bloc) {
     const decision = bloc.decisions ? bloc.decisions[item.uid] : undefined;
     const icone = window.iconeParEmplacement(item);
-    const image = item.image ? `<img src="${item.image}" alt="${item.nom}" style="display:block;">`
+    const image = item.image ? `<img src="${globalThis.IMAGES.url(item.image)}" alt="${item.nom}" style="display:block;">`
                               : `<div class="icone-emplacement-vide">${icone}</div>`;
 
     // Un objet dont on n'a pas la carac se prend quand même... mais ne peut pas
@@ -2060,7 +2060,7 @@ window.remplirComparaisonEquip = function(actuels, nouveau) {
                     <div class="nom-objet-equipe">Rien d'équipé</div>`;
         }
         const icone = window.iconeParEmplacement(objet);
-        const image = objet.image ? `<img src="${objet.image}" alt="${objet.nom}" style="display:block;">`
+        const image = objet.image ? `<img src="${globalThis.IMAGES.url(objet.image)}" alt="${objet.nom}" style="display:block;">`
                                    : `<div class="icone-emplacement-vide">${icone}</div>`;
         const couleur = (window.COULEUR_RARETE && window.COULEUR_RARETE[objet.rarete]) || "#5c3a21";
         return `<div class="carre-equipement">${image}</div>
@@ -2174,7 +2174,7 @@ window.rendreVuePartageButin = function(butin, mesIds) {
 
 window.rendreCarteLootPool = function(item, mesIds, dejaValide) {
     const icone = window.iconeParEmplacement(item);
-    const image = item.image ? `<img src="${item.image}" alt="${item.nom}" style="display:block;">`
+    const image = item.image ? `<img src="${globalThis.IMAGES.url(item.image)}" alt="${item.nom}" style="display:block;">`
                               : `<div class="icone-emplacement-vide">${icone}</div>`;
     const candidats = item.candidats || [];
     const jeSuisDedans = mesIds.some(id => candidats.includes(id));
@@ -2347,7 +2347,7 @@ window.rendreVueFinButin = function(butin, mesIds) {
     }
     conteneur.innerHTML = butin.pool.map(item => {
         const icone = window.iconeParEmplacement(item);
-        const image = item.image ? `<img src="${item.image}" alt="${item.nom}" style="display:block;">`
+        const image = item.image ? `<img src="${globalThis.IMAGES.url(item.image)}" alt="${item.nom}" style="display:block;">`
                                   : `<div class="icone-emplacement-vide">${icone}</div>`;
         const gagnantPerso = item.gagnant ? (window.PERSOS_PARTIE || []).find(p => p.idPersonnage === item.gagnant) : null;
         const statut = gagnantPerso

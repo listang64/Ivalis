@@ -436,7 +436,7 @@
 .grimoire-scene.ferme .marque-refermer { opacity: 0; pointer-events: none; }
 .papier-refermer { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-start; isolation: isolate; overflow: hidden;
   padding-top: calc(var(--u) * 2.4); box-sizing: border-box;
-  background: url('images/grimoire/page.webp?v=1') 40% 30% / 420% auto, #e2cfa4;
+  background: var(--image-interface-page) 40% 30% / 420% auto, #e2cfa4;
   box-shadow: inset 0 0 calc(var(--u) * 1.2) rgba(92, 54, 18, 0.55);
   clip-path: polygon(0 4%, 22% 0, 48% 3%, 74% 0, 100% 3%, 100% 100%, 0 100%); }
 .papier-refermer > .lavis { left: 0; top: 0; width: 100%; height: 62%; z-index: 0; }
@@ -492,7 +492,7 @@
 .parchemin-recrue { position: absolute; z-index: 58; left: calc(1008px * var(--s, 1)); top: calc(520px * var(--s, 1)); width: calc(860px * var(--s, 1)); box-sizing: border-box; padding: calc(var(--u) * 5) calc(var(--u) * 5) calc(var(--u) * 4.4);
   opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0s linear 0.3s;
   display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); text-align: center; color: #24150a;
-  background: url('images/grimoire/page.webp?v=1') 30% 70% / 340% auto, #dcc394;
+  background: var(--image-interface-page) 30% 70% / 340% auto, #dcc394;
   clip-path: polygon(1% 0, 99% 1%, 100% 20%, 98.5% 48%, 100% 78%, 98% 99%, 70% 100%, 40% 98%, 12% 100%, 0 97%, 1.5% 66%, 0 34%);
   box-shadow: inset 0 0 calc(var(--u) * 3) rgba(92, 52, 16, 0.7); filter: drop-shadow(0 calc(var(--u) * 1.4) calc(var(--u) * 1.6) rgba(0, 0, 0, 0.5)); transform: translate(-50%, -50%) rotate(-1.4deg); }
 .parchemin-recrue.visible { opacity: 1; visibility: visible; transition: opacity 0.3s ease; }

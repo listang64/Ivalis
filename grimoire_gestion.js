@@ -257,7 +257,7 @@ function htmlMembre(id, camp, partis, bloque) {
     const moral = Number.isFinite(Number(mb.Moral)) ? Number(mb.Moral) : 60;
     const themes = P.estThemes(id, mb), parti = !themes && (partis.includes(id) || enExpe(camp).includes(id));
     // (v514) Nico : « cache les avatars des membres en expédition » : leur portrait ne s'affiche pas (le tampon reste).
-    const portrait = parti ? "" : i.portrait ? `<img src="${echapper(i.portrait)}" alt="" draggable="false">` : `<span>${echapper(String(nomDe(id, camp)).slice(0, 1).toUpperCase())}</span>`;
+    const portrait = parti ? "" : i.portrait ? `<img src="${echapper(globalThis.IMAGES.url(i.portrait))}" alt="" draggable="false">` : `<span>${echapper(String(nomDe(id, camp)).slice(0, 1).toUpperCase())}</span>`;
     // (v514) Nico : « le nom de mes propres personnages en rouge ».
     const mien = !!i.joueur && i.joueur === moi() && (i.heros || i.incarne);
     // (v494) À qui appartient le héros ; son joueur en fait son personnage principal d'une case (les siens seulement).

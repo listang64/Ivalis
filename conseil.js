@@ -472,7 +472,7 @@ function avatar(m) {
     const idA = m.Auteur_ID === "THEMES" ? (CP.idThemesDuCamp(camp() || {}) || "") : m.Auteur_ID;
     if (m.Type === "joueur") { const h = persos().find(x => x.idJoueur === m.Auteur_ID && nomHeros(x) === m.Auteur_Nom) || persos().find(x => x.idJoueur === m.Auteur_ID); url = h ? (h.urlCloudinary || h.urlPortraitReference || "") : ""; }
     else if (idA && infos[idA]) url = infos[idA].portrait || (((infos[idA].fiche || {}).Images_Camp || [])[0] || {}).url || "";
-    return url ? `<img class="avatar-conseil" src="${echapper(url)}" alt="" draggable="false">` : `<span class="avatar-conseil sans-image">${echapper(String(m.Auteur_Nom || "?").slice(0, 1).toUpperCase())}</span>`;
+    return url ? `<img class="avatar-conseil" src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false">` : `<span class="avatar-conseil sans-image">${echapper(String(m.Auteur_Nom || "?").slice(0, 1).toUpperCase())}</span>`;
 }
 export function rendre() {
     if (!ouverte) return;

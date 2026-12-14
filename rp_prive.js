@@ -250,7 +250,7 @@ function maj(force) {
     const url = (s.fiche || {}).URL_Cloudinary || "";
     pages.g.innerHTML = `<div class="contenu-page page-prive-gauche">
         <div class="entete-groupe">${lavis(TEINTE, "prive-titre")}<span class="titre-page-fiche">Un moment à part</span></div>${FLEURON}
-        <div class="portrait-prive">${url ? `<img src="${echapper(url)}" alt="" draggable="false">` : `<span>${echapper(String(s.nomPnj).slice(0, 1).toUpperCase())}</span>`}</div>
+        <div class="portrait-prive">${url ? `<img src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false">` : `<span>${echapper(String(s.nomPnj).slice(0, 1).toUpperCase())}</span>`}</div>
         <div class="nom-prive">${echapper(s.nomPnj)}</div>
         <p class="avec-prive">avec ${echapper(nomHeros(s.heros))}, à l'écart du camp</p>
         <p class="discret-prive">Ce moment n'appartient qu'à toi : les autres joueurs ne le voient pas.</p>

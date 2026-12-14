@@ -47,7 +47,10 @@ const masqueCarte = new Image();
 masqueCarte.onload = () => {
     document.documentElement.style.setProperty("--masque-carte", 'url("' + masqueCarte.src + '")');
 };
-masqueCarte.src = "images/grimoire/masque-monde-595.png";
+masqueCarte.addEventListener("error", () => {
+    masqueCarte.src = "images/grimoire/masque-monde-595.png";
+}, { once: true });
+masqueCarte.src = globalThis.IMAGES.url("img:v1797245771/Ivalis/Interface/masque-monde-595-598.png");
 
 const LARGEUR = 1514, HAUTEUR = 984;
 // Nouveau tracé indépendant : les anciennes boîtes restent dans Carte_Livre/Zones.

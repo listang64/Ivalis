@@ -3552,7 +3552,7 @@ window.imageEtat = function(etat, taille) {
     if (!etat.icone || /bandeau_carte_normal/.test(String(etat.icone))) {
         return typeof window.medaillonEtat === "function" ? window.medaillonEtat(etat, taille) : "";
     }
-    const img = `<img src="${etat.icone}" style="width: ${taille}px; height: auto; border: none;`
+    const img = `<img src="${globalThis.IMAGES.url(etat.icone)}" style="width: ${taille}px; height: auto; border: none;`
          + ` background: transparent; box-shadow: none;`
          + ` filter: drop-shadow(0 ${taille > 30 ? 4 : 2}px ${taille > 30 ? 6 : 4}px rgba(0,0,0,0.85));">`;
     const rond = typeof window.ronDeCumul === "function" ? window.ronDeCumul(etat, taille) : "";
@@ -6148,7 +6148,7 @@ function contenuTuilePiste(entree, cestSonTour, choix, choixNeuf) {
 
     const portrait = `<div style="position: absolute; top: ${Math.round((H - L) / 2)}px; left: 0; width: ${L}px; height: ${L}px;
                        border-radius: 50%; overflow: hidden; z-index: 1;">
-               <img src="${imgUrl}"${perso.zombie ? ' class="piste-zombie"' : ""} style="width: 100%; height: 100%; object-fit: contain;${filtrePion}">
+               <img src="${globalThis.IMAGES.url(imgUrl)}"${perso.zombie ? ' class="piste-zombie"' : ""} style="width: 100%; height: 100%; object-fit: contain;${filtrePion}">
            </div>`;
 
     // (v395) Nico : « sur la piste d'initiative, enlève la bulle avec le chiffre
@@ -6367,7 +6367,7 @@ window.lancerTechniqueClasse = function(idCarte, idLanceur) {
         <div class="choix-rempart-texte">${allies.length ? question : personne}</div>
         <div class="choix-rempart-liste">${allies.map(a => `
             <button type="button" class="choix-rempart-allie" onclick="window.choisirAllieRempart('${echapper(a.idPersonnage)}')">
-                ${(a.urlToken || a.urlCloudinary) && (mordre || charmer || echanger) ? `<img src="${echapper(a.urlToken || a.urlCloudinary)}" alt="">` : a.urlCloudinary ? `<img src="${echapper(a.urlCloudinary)}" alt="">` : ""}<span>${echapper(a.prenom || a.nom || a.idPersonnage)}</span>
+                ${(a.urlToken || a.urlCloudinary) && (mordre || charmer || echanger) ? `<img src="${echapper(globalThis.IMAGES.url(a.urlToken || a.urlCloudinary))}" alt="">` : a.urlCloudinary ? `<img src="${echapper(globalThis.IMAGES.url(a.urlCloudinary))}" alt="">` : ""}<span>${echapper(a.prenom || a.nom || a.idPersonnage)}</span>
             </button>`).join("")}</div>
         <button type="button" class="choix-rempart-annuler" onclick="window.fermerChoixRempart()">Annuler</button>`;
     fenetre.style.display = "flex";
@@ -6991,7 +6991,7 @@ window.rafraichirVoileTour = function(queueParam, phaseParam) {
             || globalThis.IMAGES.url("img:Les_humains_h0ubwh.png");
         // Réécrire `src` à chaque battement relancerait le chargement de
         // l'image, et le pion clignoterait pendant tout le tour.
-        if (elPion.dataset.url !== url) { elPion.dataset.url = url; elPion.src = url; }
+        if (elPion.dataset.url !== url) { elPion.dataset.url = url; elPion.src = globalThis.IMAGES.url(url); }
         const filtre = pionCreature && pionCreature.provisoire ? window.FILTRE_ZOMBIE_PROVISOIRE : "";
         if (elPion.style.filter !== filtre) elPion.style.filter = filtre;
     }

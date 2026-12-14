@@ -1898,7 +1898,7 @@ function montrerReplique(r) {
         const f = document.createElement("div");
         f.className = "discussion-privee replique-combat";
         f.dataset.tour = "pnj";
-        f.innerHTML = (r.image ? `<img class="avatar-dp pnj" src="${echapper(r.image)}" alt="" draggable="false">`
+        f.innerHTML = (r.image ? `<img class="avatar-dp pnj" src="${echapper(globalThis.IMAGES.url(r.image))}" alt="" draggable="false">`
                                : `<div class="avatar-dp pnj sans-image"><span>${echapper(String(r.nom).charAt(0))}</span></div>`)
             + `<div class="encart-dp pnj"><div class="nom-dp">${echapper(r.nom)}</div><div class="texte-dp">${htmlPhrase(r.texte)}</div>`
             + `<div class="suite-dp">Toucher pour continuer</div></div>`;

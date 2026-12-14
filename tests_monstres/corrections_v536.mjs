@@ -169,9 +169,10 @@ await section(async () => {
   const r = await p.evaluate(() => { const b = document.querySelector(".retour-livre-camp"), rb = b.getBoundingClientRect(), cs = getComputedStyle(b);
     const s = document.querySelector(".silhouette-camp") || (() => { const x = document.createElement("span"); x.className = "silhouette-camp"; document.getElementById("decor-camp").appendChild(x); return x; })();
     const o = getComputedStyle(s, "::after");
-    return { droite: Math.round(innerWidth - rb.right), bas: Math.round(innerHeight - rb.bottom), w: Math.round(rb.width), rond: cs.borderRadius, bord: cs.borderTopColor, livre: !!b.querySelector("svg path"), texte: b.textContent.trim(),
+    return { droite: Math.round(innerWidth - rb.right), bas: Math.round(innerHeight - rb.bottom), w: Math.round(rb.width), livre: b.querySelector("img")?.src, secours: b.querySelector("img")?.currentSrc, largeur: b.querySelector("img")?.naturalWidth, texte: b.textContent.trim(),
       ombre: o.backgroundImage, masque: o.webkitMaskImage || o.maskImage }; });
-  verifier("le bouton du livre : rond (58 px), doré, un livre ouvert, dans le coin en bas à droite", r.droite <= 20 && r.bas <= 20 && r.w === 58 && r.rond === "50%" && r.bord === "rgb(226, 180, 76)" && r.livre && r.texte === "", JSON.stringify(r));
+  verifier("le livre Laurier est chargé dans le coin inférieur droit", r.droite <= 20 && r.bas <= 20 && r.w === 174 &&
+    r.largeur === 348 && r.livre.includes("/image/upload/q_auto,f_auto/") && r.secours === base + "/images/camp-laurier-livre.webp" && r.texte === "", JSON.stringify(r));
   verifier("l'ombre sous les pieds : des hachures d'encre, fondues en ellipse", /repeating-linear-gradient/.test(r.ombre) && /radial-gradient/.test(r.masque), r.ombre.slice(0, 80));
 });
 

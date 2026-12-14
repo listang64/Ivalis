@@ -216,7 +216,7 @@ async function rattraper(p, sauf) {
 let d = null;            // la discussion ouverte
 let fenetre = null;
 const $ = (sel) => fenetre && fenetre.querySelector(sel);
-const avatar = (url, nom, cote) => url ? `<img class="avatar-dp ${cote}" src="${echapper(url)}" alt="" draggable="false">`
+const avatar = (url, nom, cote) => url ? `<img class="avatar-dp ${cote}" src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false">`
     : `<div class="avatar-dp ${cote} sans-image"><span>${echapper(String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join(""))}</span></div>`;
 
 export function peutParler(idPnj) {
