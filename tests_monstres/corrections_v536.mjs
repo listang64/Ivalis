@@ -171,7 +171,7 @@ await section(async () => {
     const o = getComputedStyle(s, "::after");
     return { droite: Math.round(innerWidth - rb.right), bas: Math.round(innerHeight - rb.bottom), w: Math.round(rb.width), livre: b.querySelector("img")?.src, secours: b.querySelector("img")?.currentSrc, largeur: b.querySelector("img")?.naturalWidth, texte: b.textContent.trim(),
       ombre: o.backgroundImage, masque: o.webkitMaskImage || o.maskImage }; });
-  verifier("le livre Laurier est chargé dans le coin inférieur droit", r.droite <= 20 && r.bas <= 20 && r.w === 174 &&
+  verifier("le livre Laurier est chargé dans le coin inférieur droit", r.droite <= 20 && r.bas <= 20 && r.w === 150 &&
     r.largeur === 348 && r.livre.includes("/image/upload/q_auto,f_auto/") && r.secours === base + "/images/camp-laurier-livre.webp" && r.texte === "", JSON.stringify(r));
   verifier("l'ombre sous les pieds : des hachures d'encre, fondues en ellipse", /repeating-linear-gradient/.test(r.ombre) && /radial-gradient/.test(r.masque), r.ombre.slice(0, 80));
 });

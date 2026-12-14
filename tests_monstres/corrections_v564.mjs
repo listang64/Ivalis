@@ -377,6 +377,66 @@ await section(async () => {
 });
 
 // =========================================================================
+titre("v599. LE CAMP SUR LA CARTE DU MONDE");
+await section(async () => {
+  const lireCamp = () => p.evaluate(() => {
+    const svg = document.getElementById("calque-groupe-livre");
+    const triangle = svg.querySelector(".point-camp-coeur");
+    const rouge = svg.querySelector(".point-groupe-coeur");
+    const ondes = [...svg.querySelectorAll(".point-camp-onde")].map(o => o.getAnimations()[0].effect.getTiming());
+    const duree = svg.querySelector(".point-groupe-onde").getAnimations()[0].effect.getTiming().duration;
+    const t = triangle.getBoundingClientRect(), r = rouge.getBoundingClientRect();
+    const st = getComputedStyle(triangle);
+    // Les boîtes SVG excluent le contour, qui ajoute une demi-épaisseur de chaque côté.
+    const forme = triangle.getBBox(), point = rouge.getBBox(), trait = parseFloat(st.strokeWidth);
+    return {
+      creux: st.fill === "none" && st.stroke === "rgb(0, 133, 58)" && st.animationName === "none",
+      taille: Math.abs(forme.width + trait - point.width) < .01 && Math.abs(forme.height + trait - point.height) < .01,
+      distinct: t.bottom < r.top || t.top > r.bottom || t.right < r.left || t.left > r.right,
+      rythme: ondes.length === 2 && ondes.every(o => Math.abs(o.duration - 3 * duree) < .01) &&
+        Math.abs(Math.abs(ondes[0].delay - ondes[1].delay) - ondes[0].duration / 2) < .01
+    };
+  });
+  const vue = await lireCamp();
+  verifier("au même emplacement, triangle vert creux et point rouge restent distincts et de même taille",
+    vue.creux && vue.taille && vue.distinct, JSON.stringify(vue));
+  verifier("le camp émet des ondes trois fois plus lentes", vue.rythme);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  try {
+    verifier("le rapport des vitesses reste le même en animations réduites", (await lireCamp()).rythme);
+  } finally { await p.emulateMedia({ reducedMotion: "no-preference" }); }
+  const essais = await p.evaluate(() => {
+    const lire = window.CAMP.lire, voyage = window.etatVoyageGroupe;
+    const svg = document.getElementById("calque-groupe-livre");
+    const actualiser = position => {
+      window.CAMP.lire = () => position ? { Position: position } : null;
+      window.GRIMOIRE_REGIONS.veiller();
+      return svg.querySelector(".point-camp-livre");
+    };
+    try {
+      const repere = svg.querySelector(".point-camp-livre");
+      const onde = repere.querySelector("circle").getAnimations()[0];
+      const attendu = window.GRIMOIRE_REGIONS.pointDuGroupe(4, .25, .6);
+      const deplace = actualiser({ Region: 4, x: .25, y: .6 });
+      const position = deplace.getAttribute("transform") === `translate(${attendu.x.toFixed(1)} ${attendu.y.toFixed(1)})`;
+      const stable = repere === deplace && onde === deplace.querySelector("circle").getAnimations()[0];
+      window.etatVoyageGroupe = () => ({});
+      const seul = !!actualiser({ Region: 4, x: .7, y: .7 }) && !svg.querySelector(".point-groupe-livre");
+      const sansZone = !actualiser({ Region: 13, x: .5, y: .5 });
+      actualiser({ Region: 4 });
+      const absent = !actualiser(null);
+      return { position, stable, seul, sansZone, absent };
+    } finally {
+      window.CAMP.lire = lire;
+      window.etatVoyageGroupe = voyage;
+      window.GRIMOIRE_REGIONS.veiller();
+    }
+  });
+  verifier("le camp suit ses coordonnées sans redémarrer les ondes, même sans point rouge",
+    essais.position && essais.stable && essais.seul, JSON.stringify(essais));
+  verifier("aucun triangle en l’absence de camp ou de boîte de région", essais.sansZone && essais.absent);
+});
+
 titre("v597. LES INSCRIPTIONS SUIVENT LES FEUILLES DE LA CARTE");
 await section(async () => {
   const etat = () => p.evaluate(() => {

@@ -395,6 +395,40 @@
         Object.assign(svg.style, { left: livre.style.left, top: livre.style.top, width: livre.style.width, height: livre.style.height });
         return svg;
     }
+    const RAYON_REPERE = 5.44;
+    const coeurGroupe = `<circle class="point-groupe-coeur" r="${RAYON_REPERE}"/>`;
+    // Le trait est centré sur le tracé. Bord compris, le triangle mesure le diamètre du point.
+    const TRAIT_CAMP = 2.4;
+    const rCamp = RAYON_REPERE - TRAIT_CAMP / 2;
+    const coeurCamp = `<path class="point-camp-coeur" stroke-width="${TRAIT_CAMP}" d="M 0 -${rCamp} L ${rCamp} ${rCamp} H -${rCamp} Z"/>`;
+
+    // Déplacer les repères sans recréer les ondes à chaque image de la marche.
+    function poserRepere(svg, nom, position, coeur) {
+        let point = svg.querySelector(`.point-${nom}-livre`);
+        if (!position) { point?.remove(); return; }
+        if (!point) {
+            point = document.createElementNS(SVG_NS, "g");
+            point.setAttribute("class", `point-${nom}-livre`);
+            point.setAttribute("role", "img");
+            point.setAttribute("aria-label", nom === "camp" ? "Camp" : "Groupe");
+            const onde = `<circle class="onde-repere point-${nom}-onde" r="7"/>`;
+            point.innerHTML = onde + onde + coeur;
+            svg.appendChild(point);
+        }
+        const t = `translate(${position.x.toFixed(1)} ${position.y.toFixed(1)})`;
+        if (point.getAttribute("transform") !== t) point.setAttribute("transform", t);
+    }
+    function positionSurLeMonde(pos) {
+        return pos && pointDuGroupe(pos.Region, pos.x == null ? NaN : Number(pos.x), pos.y == null ? NaN : Number(pos.y));
+    }
+    function emplacementCamp(groupe) {
+        const camp = window.CAMP?.lire?.();
+        // Lors d'un déménagement, le convoi avance avec le groupe entre les étapes.
+        const lieu = camp?.Deplacement?.En_Cours && groupe ? groupe : positionSurLeMonde(camp?.Position);
+        if (!lieu || !groupe || Math.hypot(lieu.x - groupe.x, lieu.y - groupe.y) >= 15) return lieu;
+        // Le groupe est au camp : décaler seulement le dessin pour garder les deux signes lisibles.
+        return { x: groupe.x, y: groupe.y + (groupe.y < 24 ? 17 : -17) };
+    }
     function poserGroupeSurLeMonde(visible) {
         const svg = calqueGroupe();
         if (!svg) return;
@@ -425,7 +459,7 @@
         }
         if (!ici) {
             if (v && v.Type === "region") ici = pointDuGroupe(v.Arrivee?.Region, ev.place?.x, ev.place?.y);
-            else if (pos) ici = pointDuGroupe(pos.Region, pos.x === null ? NaN : Number(pos.x), pos.y === null ? NaN : Number(pos.y));
+            else ici = positionSurLeMonde(pos);
         }
         // La route et le repère ont des rythmes différents. Pendant la marche,
         // déplacer le même groupe SVG pour que les ondes poursuivent leur cycle.
@@ -441,18 +475,8 @@
                     + `<path class="croix-groupe-livre" d="M ${route.B.x - 9} ${route.B.y - 9} l 18 18 M ${route.B.x + 9} ${route.B.y - 9} l -18 18"/>`);
             }
         }
-        let point = svg.querySelector(".point-groupe-livre");
-        if (!ici) { point?.remove(); return; }
-        if (!point) {
-            point = document.createElementNS(SVG_NS, "g");
-            point.setAttribute("class", "point-groupe-livre");
-            point.innerHTML = `<circle class="point-groupe-onde" r="7"/>
-                <circle class="point-groupe-onde" r="7"/>
-                <circle class="point-groupe-coeur" r="5.44"/>`;
-            svg.appendChild(point);
-        }
-        const position = `translate(${ici.x.toFixed(1)} ${ici.y.toFixed(1)})`;
-        if (point.getAttribute("transform") !== position) point.setAttribute("transform", position);
+        poserRepere(svg, "groupe", ici, coeurGroupe);
+        poserRepere(svg, "camp", emplacementCamp(ici), coeurCamp);
     }
     window.poserGroupeSurLaCarteDuLivre = () => poserGroupeSurLeMonde(true);
     // (v383) Pendant la marche d'une région à l'autre, le pion du groupe suit l'animation

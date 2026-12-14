@@ -48,21 +48,27 @@
 /* Le point et sa lueur restent fixes. Deux ondes décalées se dissipent autour. */
 .point-groupe-coeur { fill: #ff1818; stroke: none;
     filter: blur(1px) drop-shadow(0 0 3px #ffd45a) drop-shadow(0 0 5px rgba(255, 186, 36, 0.65)); }
-.point-groupe-onde {
-    --periode: 2.4s;
-    fill: none; stroke: #ff3820; stroke-width: 1.8px; vector-effect: non-scaling-stroke;
+.point-camp-coeur {
+    fill: none; stroke: #00853a; stroke-linejoin: round;
+    filter: drop-shadow(0 0 1px #f4ffd2) drop-shadow(0 0 3px #d5ff91);
+}
+.calque-groupe-livre { --periode-groupe: 2.4s; }
+.point-groupe-onde { --periode: var(--periode-groupe); stroke: #ff3820; }
+.point-camp-onde { --periode: calc(3 * var(--periode-groupe)); stroke: #00a747; }
+.onde-repere {
+    fill: none; stroke-width: 1.8px; vector-effect: non-scaling-stroke;
     transform-box: fill-box; transform-origin: center; opacity: 0;
     animation: onde-groupe var(--periode) linear infinite;
 }
-.point-groupe-onde + .point-groupe-onde { animation-delay: calc(var(--periode) / -2); }
-.calque-groupe-livre:not(.visible) .point-groupe-onde { animation-play-state: paused; }
+.onde-repere + .onde-repere { animation-delay: calc(var(--periode) / -2); }
+.calque-groupe-livre:not(.visible) .onde-repere { animation-play-state: paused; }
 @keyframes onde-groupe {
     0% { transform: scale(1); opacity: 0; }
     12% { opacity: var(--intensite, .95); }
     100% { transform: scale(var(--portee, 5.5)); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .point-groupe-onde { --periode: 3.6s; --portee: 3; --intensite: .5; }
+    .calque-groupe-livre { --periode-groupe: 3.6s; --portee: 3; --intensite: .5; }
 }
 
 /* (v339) Le descriptif RP de la région pour le MJ : un bouton à l'encre sous le titre, en DEV seulement. */
