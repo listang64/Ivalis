@@ -319,20 +319,26 @@ await section(async () => {
   // Ce banc coupe les requêtes externes. Le lien optimisé est essayé avant la copie locale.
   await p.waitForFunction(() => document.querySelector(".embleme-batiment img")?.naturalWidth > 0);
   verifier("le lien optimisé des emblèmes est demandé avant le secours local", emblemeOptimise);
-  verifier("la vignette et le descriptif du bâtiment connu sont accessibles avant de le déplier", await p.evaluate(() => {
+  verifier("le bâtiment garde son emblème et sa description, sans illustration générique avant la génération RP", await p.evaluate(() => {
     const b = window.GRIMOIRE_LIEUX.pages()[1].querySelector(".batiment-lieu");
     return b.getAttribute("aria-expanded") === "false" && b.querySelector(".embleme-batiment img").src.endsWith("/images/lieux/emblemes.webp")
-      && !!b.querySelector(".vue-batiment .motif-lieu");
+      && b.querySelector(".vue-batiment").childElementCount === 0;
+  }));
+  await p.route("**/Batiments/taverne-B1.gif", r => r.fulfill({
+    contentType: "image/gif", body: Buffer.from("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==", "base64")
   }));
   await p.evaluate(async () => {
-    window.__docs["Monde_Batiment/B1"].URL_Cloudinary = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+    window.__docs["Monde_Batiment/B1"].URL_Cloudinary = "https://res.cloudinary.com/dlkjq4kvg/image/upload/v1234567890/Batiments/taverne-B1.gif";
     await window.__ecoutesBatiments["Monde_Batiment/B1"]();
   });
   await p.waitForSelector(".vue-batiment > img");
-  verifier("l'image arrivée après la découverte remplace l'illustration et arrête l'écoute", await p.evaluate(() =>
-    !window.__ecoutesBatiments["Monde_Batiment/B1"] && !document.querySelector(".vue-batiment .motif-lieu")));
+  const imageRP = await p.locator(".vue-batiment > img").getAttribute("src");
+  verifier("l’image RP du bon bâtiment arrive sans rechargement, optimisée, puis l’écoute s’arrête",
+    imageRP.includes("q_auto,f_auto") && imageRP.endsWith("/Batiments/taverne-B1.gif")
+    && await p.evaluate(() => !window.__ecoutesBatiments["Monde_Batiment/B1"]), imageRP);
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "batiment", id: "B1" } }));
   await p.waitForTimeout(200);
+  verifier("la vue dépliée conserve exactement la même image RP", await p.locator('.batiment-lieu[aria-expanded="true"] .vue-batiment > img').getAttribute("src") === imageRP);
   verifier("un bâtiment touché : son détail dans la même double page", /Des filets séchés au plafond/.test(await p.evaluate(() => window.GRIMOIRE_LIEUX.pages()[1].querySelector('.batiment-lieu[aria-expanded="true"]').innerText)));
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "fiche", id: "L_ORSA" } }));
   await p.evaluate(() => document.querySelector('[data-li="aller"]').click());

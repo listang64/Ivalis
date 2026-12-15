@@ -246,9 +246,9 @@ function htmlActions(e) {
 const ornements = globalThis.IMAGES.url("img:v1797319794/Ivalis/Lieux/ornements-605.png");
 const emblemes = globalThis.IMAGES.url("img:v1797319796/Ivalis/Lieux/emblemes-605.png");
 function motif(i) {
-    const x = i === -1 ? 0 : [0, 414, 818][i % 3];
-    const y = i === -1 ? 0 : [198, 548, 901][Math.floor(i / 3)];
-    const w = i === -1 ? 1254 : [410, 404, 436][i % 3], h = i === -1 ? 193 : 348;
+    const x = i === -1 ? 0 : [0, 414, 818][i];
+    const y = i === -1 ? 0 : 198;
+    const w = i === -1 ? 1254 : [410, 404, 436][i], h = i === -1 ? 193 : 348;
     return extrait("motif-lieu", ornements, "ornements.webp", 1254, 1254, x, y, w, h);
 }
 function extrait(classe, src, secours, largeur, hauteur, x, y, w, h) {
@@ -304,11 +304,11 @@ function htmlFicheGauche(e) {
         ${grecque}
       </div>`;
 }
-// Les emblèmes restent identiques quand la liste s'allonge. Une gravure prend
-// le relais quand le groupe connaît le bâtiment mais que sa vue n'est pas prête.
+// Le type choisit uniquement l’emblème. Seule l’image du bâtiment enregistrée
+// par le RP dans Monde_Batiment peut remplir la vignette.
 const typesBatiment = [
-    [/forge|forgeron/, 0, 3], [/taverne|auberge|cabaret/, 1, 4], [/temple|sanctuaire|autel/, 2, 5],
-    [/marche|bazar|boutique|echoppe/, 3, 6], [/port|chantier naval|quai/, 4, 8],
+    [/forge|forgeron/, 0], [/taverne|auberge|cabaret/, 1], [/temple|sanctuaire|autel/, 2],
+    [/marche|bazar|boutique|echoppe/, 3], [/port|chantier naval|quai/, 4],
     [/oliv|jardin/, 5], [/soleil|phare/, 6], [/bain|therme/, 7], [/bibliotheque|ecole/, 8],
     [/palais|acropole/, 9], [/vin|chai|vigne/, 10], [/relais|poste/, 11], [/soin|hopital|gueris|apothicaire/, 12],
     [/moulin|ferme|grenier|boulanger/, 13], [/garde|caserne/, 14], [/peche/, 15],
@@ -321,7 +321,7 @@ function htmlFicheDroite(e) {
     function ligne(x) {
         const nom = x.Nom || "Bâtiment";
         const type = EX.normaliserNom(nom);
-        const [, symbole, dessin = 7] = typesBatiment.find(([re]) => re.test(type)) || [];
+        const [, symbole] = typesBatiment.find(([re]) => re.test(type)) || [];
         let i = symbole ?? Array.from(x.Id).reduce((n,c) => (n * 31 + c.charCodeAt(0)) % 20, 0);
         while (utilises.has(i) && utilises.size < 20) i = (i + 1) % 20;
         utilises.add(i);
@@ -329,7 +329,7 @@ function htmlFicheDroite(e) {
                 data-id="${echapper(x.Id)}" aria-expanded="${vue.batiment === x.Id}">
             ${embleme(i)}
             <span class="texte-batiment"><b>${echapper(nom)}</b><span class="detail-batiment"></span></span>
-            <span class="vue-batiment">${motif(dessin)}</span>
+            <span class="vue-batiment"></span>
         </button></li>`;
     }
     return `<div class="contenu-page atlas fiche-lieu page-lieux-droite">
