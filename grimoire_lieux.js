@@ -98,7 +98,12 @@ function joursJusqua(e) {
     try { return r ? window.VOYAGE_RP.estimerJours({ cibleId: r.id }) : (e.Position ? window.VOYAGE_RP.estimerJours({ position: e.Position }) : 0); }
     catch (er) { return 0; }
 }
-const trier = (a, b) => (EX.rangEtat(b.Etat) - EX.rangEtat(a.Etat)) || nomDe(a).localeCompare(nomDe(b), "fr");
+// Un zéro de l’estimateur indique une distance inconnue, sauf au lieu actuel.
+function trajetRegistre(e) {
+    const surPlace = ici() === (e.ID_Lieu || e.id);
+    const jours = joursJusqua(e);
+    return { e, surPlace, jours, distance: surPlace ? 0 : jours || Infinity };
+}
 // Les deux anciennes fiches urbaines font partie de leur région sur la carte.
 const regionDe = n => ({ 4: 2, 9: 10 }[Number(n)] || Number(n) || 0);
 const OBJECTIF_REGION = 20;
@@ -143,7 +148,7 @@ export function regionsConnues(liste, regionGroupe, choisie) {
     return [...nombres].map(([numero, nombre]) => ({ numero, nom: titreRegion(numero), nombre }));
 }
 function etat() {
-    const liste = entrees().sort(trier);
+    const liste = entrees();
     const groupe = regionDe(regionDuGroupe());
     const regions = regionsConnues(liste, groupe, vue.region);
     if (regionAutomatique) {
@@ -235,10 +240,9 @@ function htmlRegistreGauche(s) {
         </div>
       </div>`;
 }
-function ligneLieu(e) {
-    const img = imageDe(e), id = e.ID_Lieu || e.id, surPlace = ici() === id;
+function ligneLieu({ e, surPlace, jours: j }) {
+    const img = imageDe(e);
     const connu = EX.rangEtat(e.Etat) >= 2 && (reelDe(e) || e.Position);
-    const j = connu && !surPlace ? joursJusqua(e) : 0;
     const note = (e.Etat !== "mentionne" && e.Description_Connue) || e.Indices?.[0]?.Texte || e.Type_Connu || "";
     const resume = String(note).trim().match(/^.{1,108}?[.!?…](?=\s|$)/u)?.[0]
         || (note.length > 108 ? note.slice(0, 108).replace(/\s+\S*$/, "") + "…" : note);
@@ -258,7 +262,9 @@ function ligneLieu(e) {
 }
 function htmlRegistreDroite(s) {
     const region = s.regions.find(r => r.numero === vue.region);
-    const l = s.liste.filter(e => !region || regionDe(e.Region) === vue.region);
+    const l = s.liste.filter(e => !region || regionDe(e.Region) === vue.region)
+        .map(trajetRegistre)
+        .sort((a, b) => a.distance - b.distance || nomDe(a.e).localeCompare(nomDe(b.e), "fr"));
     const titre = region?.nom || "Ivalis";
     const texte = region ? PAYSAGES[indexRegion.get(vue.region)]?.[1] : "Tous les lieux dont le groupe a entendu parler au fil de ses voyages.";
     const vide = "Aucun lieu découvert pour le moment.";

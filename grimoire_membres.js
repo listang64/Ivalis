@@ -92,18 +92,61 @@ function portrait(ref, nom) {
     const source = ref && globalThis.IMAGES.url(ref, { ajustement: "visage" });
     const secours = ref && globalThis.IMAGES.url(ref, 480);
     return `<span class="visage-clan" aria-hidden="true">${source
-        ? `<img draggable="false" alt="" src="${echapper(source)}" data-secours="${echapper(secours)}">`
+        ? `<img draggable="false" alt="" ${globalThis.IMAGES.id(ref) ? 'crossorigin="anonymous"' : ""} src="${echapper(source)}" data-secours="${echapper(secours)}">`
         : echapper(nom.slice(0, 1).toUpperCase())}</span>`;
+}
+// Hors détection de visage par Cloudinary, les portraits en pied peuvent
+// avoir de grandes marges transparentes et une tête décalée de l'axe du corps.
+function cadrageSilhouette(img) {
+    const h = 128, w = Math.max(1, Math.round(h * img.naturalWidth / img.naturalHeight));
+    if (w > h) return null;
+    const defaut = w < h / 1.24 ? { x: .5, y: .145, cote: .31 } : null;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    if (!ctx) return defaut;
+    ctx.drawImage(img, 0, 0, w, h);
+    let pixels;
+    try { pixels = ctx.getImageData(0, 0, w, h).data; } catch { return defaut; }
+
+    // Sur chaque ligne, retenir le segment opaque le plus large pour
+    // ignorer les accessoires isolés. Les lignes vides sont hors silhouette.
+    const lignes = [];
+    let gauche = w, droite = 0;
+    for (let y = 0; y < h; y++) {
+        let largeur = 0, centre = 0, suite = 0;
+        for (let x = 0; x < w; x++) {
+            if (pixels[4 * (y * w + x) + 3] < 128) { suite = 0; continue; }
+            if (++suite > largeur) { largeur = suite; centre = x + 1 - suite / 2; }
+        }
+        if (largeur < 4) continue;
+        gauche = Math.min(gauche, centre - largeur / 2);
+        droite = Math.max(droite, centre + largeur / 2);
+        lignes.push({ y, centre, largeur });
+    }
+    if (lignes.length < 20) return defaut;
+    const haut = lignes[0].y, taille = lignes.at(-1).y - haut + 1;
+    if (taille < 1.24 * (droite - gauche)) return null;
+    const tete = lignes.filter(l => l.y >= haut + taille * .05 && l.y <= haut + taille * .15);
+    if (!tete.length || tete.every(l => l.largeur === w)) return defaut;
+    const centres = tete.map(l => l.centre).sort((a, b) => a - b);
+    return { x: centres[Math.floor(centres.length / 2)] / w, y: (haut + taille * .105) / h, cote: taille * .31 / h };
 }
 function imageChargee({ target: img }) {
     if (!img.closest?.(".visage-clan")) return;
-    img.classList.toggle("en-pied", img.naturalHeight > img.naturalWidth * 1.24);
+    const cadre = cadrageSilhouette(img);
+    img.classList.toggle("en-pied", !!cadre);
+    if (!cadre) return;
+    img.style.setProperty("--hauteur", 100 / cadre.cote + "%");
+    img.style.setProperty("--tete-x", -100 * cadre.x + "%");
+    img.style.setProperty("--tete-y", -100 * cadre.y + "%");
 }
 function imageAbsente({ target: img }) {
     if (img.closest?.(".gravure-clan")) {
         if (img.getAttribute("src") !== "images/grimoire/clan-609.webp") img.src = "images/grimoire/clan-609.webp";
     } else if (img.closest?.(".visage-clan")) {
         if (img.dataset.secours && img.dataset.secours !== img.getAttribute("src")) {
+            img.removeAttribute("crossorigin");
             img.src = img.dataset.secours;
             delete img.dataset.secours;
         } else {
@@ -116,7 +159,7 @@ function ligne(id, camp, mien, narrateur = false) {
     const i = infos[id] || {}, mb = camp.Membres[id];
     const nom = i.nom || mb.Nom || id;
     const classe = i.classe || i.occupation || "sans classe";
-    const detail = narrateur ? "Narrateur du clan" : i.heros ? classe + " · " + nomJoueur(i.joueur || mb.Joueur) : classe;
+    const detail = narrateur ? "Le narrateur" : i.heros ? classe + " · " + nomJoueur(i.joueur || mb.Joueur) : classe;
     const niveau = `<span class="niveau-clan">${laurier}Niv. ${Number(i.niveau) || 1}${laurier}</span><span class="chevron-clan" aria-hidden="true"></span>`;
     return `<li class="membre-clan${id === mien ? " mon-heros" : ""}">
         <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}"

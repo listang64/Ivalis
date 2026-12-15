@@ -276,9 +276,31 @@ await section(async () => {
   const page = await p.evaluate(() => { const [g, d] = window.GRIMOIRE_LIEUX.pages(); return { g: g.innerText, d: d.innerText, html: g.innerHTML + d.innerHTML,
     lignes: [...d.querySelectorAll(".lieu-connu")].map(l => ({ id: l.dataset.id, inconnu: !!l.querySelector(".vignette-lieu.inconnue"), img: !!l.querySelector(".vignette-lieu img"), etat: l.parentElement.querySelector(".trajet-atlas").innerText })) }; });
   verifier("à gauche : « Lieux découverts », les régions et le nombre de lieux connus", /Lieux découverts/.test(page.g) && /Toutes les régions/.test(page.g) && /3\s*\/\s*20/.test(page.g) && !page.html.includes("recherche-lieux"), page.g.slice(0, 160).replace(/\n/g, " "));
-  verifier("à droite : les lieux, triés par connaissance (visité, localisé, mentionné)", page.lignes.map(l => l.id).join() === "L_KESH,L_ORSA,R_tour_noire", page.lignes.map(l => l.id).join());
+  verifier("à droite : les lieux du plus proche au plus éloigné, puis la rumeur", page.lignes.map(l => l.id).join() === "L_KESH,L_ORSA,R_tour_noire", page.lignes.map(l => l.id).join());
   verifier("un « ? » pour un lieu pas encore visité ; l'image seulement une fois visité", page.lignes[0].img && !page.lignes[0].inconnu && page.lignes[1].inconnu && page.lignes[2].inconnu);
   verifier("le groupe est là où il est : distance en jours pour un lieu localisé", /Y aller\s*\d+ jours?/i.test(page.lignes[1].etat), page.lignes[1].etat);
+  verifier("Le lieu le plus proche passe devant un lieu déjà visité, sauf sur place", await p.evaluate(() => {
+    const registre = window.GRIMOIRE_LIEUX, partie = window.PARTIE_DATA;
+    const origine = partie.Position_Groupe, ici = partie.Lieu_Actuel;
+    const ordre = () => {
+      registre.maj();
+      return [...registre.pages()[1].querySelectorAll(".lieu-connu")].map(b => b.dataset.id).join();
+    };
+    try {
+      partie.Position_Groupe = { Region: 3, x: .30, y: .33 };
+      if (ordre() !== "L_ORSA,L_KESH,R_tour_noire") return false;
+      partie.Lieu_Actuel = "L_KESH";
+      return ordre() === "L_KESH,L_ORSA,R_tour_noire";
+    } finally {
+      partie.Position_Groupe = origine; partie.Lieu_Actuel = ici; registre.maj();
+    }
+  }));
+  verifier("La miniature rejoint les trois côtés du cadre, le fondu reste à droite", await p.evaluate(() => {
+    const v = document.querySelector(".vignette-lieu:not(.inconnue)"), cadre = v.closest(".ligne-atlas").getBoundingClientRect();
+    const r = v.getBoundingClientRect(), style = getComputedStyle(v);
+    return ["left", "top", "bottom"].every(k => Math.abs(r[k] - cadre[k]) < 2)
+      && style.clipPath.startsWith("polygon") && style.maskImage.match(/linear-gradient/g)?.length === 1;
+  }));
   verifier("jamais la fiche du narrateur à l'écran (accroche, graine)", !/SECRET_DU_NARRATEUR|GRAINE_CACHEE/.test(page.html));
   verifier("…le signal de l'onglet s'éteint à l'ouverture", await p.evaluate(() => !document.querySelector('.onglet-livre[data-onglet="lieux"]').classList.contains("nouveaute")));
   verifier("Les 12 panoramas optimisés sont demandés avant le premier changement de région",
@@ -370,6 +392,12 @@ await section(async () => {
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "fiche", id: "L_KESH" } }));
   f = await p.evaluate(() => { const [g, d] = window.GRIMOIRE_LIEUX.pages(); return { g: g.innerText, d: d.innerText, img: !!d.querySelector(".image-lieu img"), html: g.innerHTML + d.innerHTML }; });
   verifier("un lieu visité : sa description observée, sa sécurité, son image, ses bâtiments connus", /Un village de pêcheurs/.test(f.g) && /Sécurité\s+Sûr/.test(f.g) && f.img && /La taverne du Filet/.test(f.d));
+  verifier("La gravure reste dans l’encart des rumeurs vide, sous le titre", await p.evaluate(() => {
+    const r = window.GRIMOIRE_LIEUX.pages()[0].querySelector(".rumeurs-lieu");
+    const motif = r.querySelector(".motif-lieu").getBoundingClientRect();
+    return !r.querySelector("li") && motif.height > 0 && motif.top >= r.querySelector("h3").getBoundingClientRect().bottom
+      && motif.bottom < r.getBoundingClientRect().bottom;
+  }));
   verifier("…toujours rien de la fiche du narrateur", !/SECRET_DU_NARRATEUR|GRAINE_CACHEE/.test(f.html));
   await p.waitForFunction(() => document.querySelector(".detail-batiment")?.textContent.includes("Des filets séchés"));
   // Ce banc coupe les requêtes externes. Le lien optimisé est essayé avant la copie locale.

@@ -193,6 +193,22 @@ await section(async () => {
   verifier("Le rouge suit le héros principal choisi et le joueur connecté", portraits.ids.join("|") === "H1|H3|H2", JSON.stringify(portraits));
   verifier("Trois héros identifiés par joueur et portraits contenus dans les encarts", portraits.contenu.join("|") === "Ben|Ben|Nico" && portraits.marges, JSON.stringify(portraits));
   verifier("Le registre des personnages n'a plus de champ de recherche", await p.locator(".page-membres input[type=search]").count() === 0);
+  verifier("Sous Thémès, seulement « Le narrateur »", await p.locator(".place-narrateur-clan .identite-clan i").innerText() === "Le narrateur");
+  verifier("Une tête décalée dans un avatar en pied se recentre dans le médaillon", await p.evaluate(async () => {
+    const rond = document.querySelector(".portrait-clan .visage-clan");
+    const img = new Image();
+    const dessin = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="320"><circle fill="red" cx="105" cy="65" r="25"/><rect x="60" y="90" width="70" height="190"/></svg>';
+    const origine = [...rond.childNodes];
+    rond.replaceChildren(img);
+    await new Promise((ok, ko) => {
+      img.onload = ok; img.onerror = ko;
+      img.src = "data:image/svg+xml," + encodeURIComponent(dessin);
+    });
+    const r = rond.getBoundingClientRect(), i = img.getBoundingClientRect();
+    rond.replaceChildren(...origine);
+    return i.width > 0 && Math.abs(i.left + 105 / 160 * i.width - r.left - r.width / 2) < r.width * .04
+      && Math.abs(i.top + 65 / 320 * i.height - r.top - r.height / 2) < r.height * .04;
+  }));
   await cap("v522-membres");
 });
 

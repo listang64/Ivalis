@@ -559,11 +559,14 @@ body > #conteneur-parametres { z-index: 95; }
   padding: max(2px,calc(.53 * var(--u))); background: linear-gradient(145deg,#8f4512,#fff1ad 20%,#bd701b 45%,#ffdc7f 70%,#733309);
   box-shadow: 0 0 0 1px #69370e,0 1px calc(.65 * var(--u)) #30160477; touch-action: pan-y;
 }
-.visage-clan { display: grid; grid-template: 100% / 100%; place-items: center; clip-path: circle(50%); width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 1px solid #633009;
+.visage-clan { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; clip-path: circle(50%); width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 1px solid #633009;
   color: #fff3cc; font-size: calc(6 * var(--u)); background: radial-gradient(ellipse at 42% 34%,#b99058,#573320 65%,#24160f); }
-.visage-clan img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 2%; pointer-events: none; }
+.visage-clan img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; pointer-events: none; }
 .visage-clan img:not(.en-pied) { width: 96%; height: 96%; border-radius: 50%; }
-.visage-clan img.en-pied { transform: scale(1.7); transform-origin: 50% top; object-position: 50% top; }
+.visage-clan img.en-pied {
+  position: absolute; top: 50%; left: 50%; width: auto; height: var(--hauteur); max-width: none; max-height: none;
+  transform: translate(var(--tete-x), var(--tete-y));
+}
 .anneaux-clan { position: absolute; width: 30%; bottom: 1%; right: 0; padding: 2%; color: #ffe29a; background: #492205; border-radius: 40%; box-shadow: 0 0 0 1px #e8ad51; }
 .registre-clan .portrait-clan:hover { box-shadow: 0 0 0 1px #67330b, 0 0 calc(1.2 * var(--u)) #ffae2b; }
 .registre-clan button:focus-visible { outline: 2px solid #b57824; outline-offset: 1px; }
