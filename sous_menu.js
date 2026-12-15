@@ -42,14 +42,32 @@
         document.fonts?.ready.then(centrer);
         rendre();
     }
+    let remontee;
     function rendre() {
         if (!nav) return;
-        const source = ["camp", "races", "classes", "recit"].find(k => groupes.has(k));
-        if (!source) {
+        const source = !window.CAMP_SCENE?.enTransition?.() &&
+            ["camp", "races", "classes", "recit"].find(k => groupes.has(k));
+        if (!source || nav.dataset.section !== source) {
             nav.classList.remove("sorti");
             nav.setAttribute("aria-hidden", "true");
             nav.inert = true;
-            return;
+            if (!source) return;
+
+            // Conserver les anciens boutons pendant la remontée. À la fin,
+            // relire la dernière demande, même si on a changé de page entre-temps.
+            const glisse = nav.getAnimations().find(a => a.transitionProperty === "transform");
+            if (glisse) {
+                if (glisse !== remontee) {
+                    remontee = glisse;
+                    const reprendre = () => {
+                        if (remontee !== glisse) return;
+                        remontee = null;
+                        rendre();
+                    };
+                    glisse.finished.then(reprendre, reprendre);
+                }
+                return;
+            }
         }
         const { elements, actif } = groupes.get(source);
         choix = elements;
@@ -89,5 +107,5 @@
         else if (!groupes.delete(source)) return;
         rendre();
     }
-    window.SOUS_MENU = { installer, afficher };
+    window.SOUS_MENU = { installer, afficher, actualiser: rendre };
 })();

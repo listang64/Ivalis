@@ -25,7 +25,6 @@
 #ecran-grimoire.camp-dessous.camp-noir::before { opacity: 1; }   /* le retour : le noir revient, le livre devant */
 #ecran-grimoire.camp-ouvert { visibility: hidden; }
 #ecran-grimoire.camp-ouvert :is(.menu-livre, .bandeau-son.ouvert) { visibility: visible; pointer-events: auto; }
-#ecran-grimoire.vers-le-camp:not(.camp-ouvert) #sous-menu-livre { visibility: hidden; pointer-events: none; opacity: 0; }
 #ecran-grimoire.vers-le-camp #grimoire-scene { pointer-events: none; }
 
 /* LE DÉCOR : un contexte d'empilement, où couches et encarts s'intercalent (z-index posés par le script). */

@@ -386,20 +386,53 @@
         ["personnages", "Personnages", "marque-heros"], // les membres du clan (l'ancien ruban violet)
         ["glossaire", "Glossaire", "glossaire"]         // rattaché à rien pour l'instant
     ];
-    // Le sceau de la couverture et le son partagent les mêmes lauriers.
-    const SCEAU_IVALIS = `<svg viewBox="0 0 48 48" aria-hidden="true">
+    // Le verre et son reflet sont déjà peints sur le médaillon. Deux ondes de
+    // même période spatiale glissent en sens inverse à la surface de l'ambre.
+    const GLOBE_AMBRE = `<svg class="globe-ambre" viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+          <linearGradient id="ambre-profond" x1="0" x2="0" y1="0" y2="1">
+            <stop stop-color="#f8ac3b"/><stop offset=".13" stop-color="#c46415"/>
+            <stop offset=".43" stop-color="#913603"/><stop offset=".76" stop-color="#ec7b0e"/>
+            <stop offset=".89" stop-color="#ffbf43"/><stop offset="1" stop-color="#8b3103"/>
+          </linearGradient>
+          <radialGradient id="ambre-verre" cx=".49" cy=".46" r=".55">
+            <stop offset=".5" stop-color="#381100" stop-opacity="0"/>
+            <stop offset=".83" stop-color="#481600" stop-opacity=".28"/>
+            <stop offset="1" stop-color="#170901" stop-opacity=".94"/>
+          </radialGradient>
+          <radialGradient id="ambre-eclat">
+            <stop stop-color="#fff5aa" stop-opacity=".86"/>
+            <stop offset="1" stop-color="#ffc438" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g class="niveau-ambre">
+          <path class="vague-ambre arriere" fill="#ec951f" stroke="#ffd681" stroke-width="1.6"
+                d="M0 -3q30 10 60 0t60 0t60 0t60 0v125H0Z"/>
+          <g class="vague-ambre avant">
+            <path fill="url(#ambre-profond)" stroke="#ffda79" stroke-width="2"
+                  d="M0 2q30 -12 60 0t60 0t60 0t60 0v82H0Z"/>
+            <g fill="#ffe5a0" opacity=".62">
+              <circle cx="23" cy="21" r="2"/><circle cx="30" cy="15" r="1"/>
+              <circle cx="95" cy="38" r="1.6"/><circle cx="143" cy="21" r="2"/>
+              <circle cx="150" cy="15" r="1"/><circle cx="215" cy="38" r="1.6"/>
+            </g>
+          </g>
+          <ellipse cx="46" cy="61" rx="43" ry="17" fill="url(#ambre-eclat)"/>
+        </g>
+        <circle cx="60" cy="60" r="60" fill="url(#ambre-verre)"/>
+        <path d="M12 47Q7 67 21 86M74 111Q91 107 102 90" fill="none" stroke="#ffe8a6" stroke-width="2.5" opacity=".48"/>
+        <ellipse cx="92" cy="85" rx="13" ry="8" fill="url(#ambre-eclat)" transform="rotate(-44 92 85)"/>
+      </svg>`;
+    const HAUT_PARLEUR_MENU = `<svg viewBox="0 0 40 40" aria-hidden="true">
         <defs><linearGradient id="or-menu-livre" x1="0" x2="0.35" y1="0" y2="1">
           <stop stop-color="#f8d180"/><stop offset=".25" stop-color="#fff5c3"/>
           <stop offset=".55" stop-color="#c78738"/><stop offset=".75" stop-color="#ffdf91"/><stop offset="1" stop-color="#a56323"/>
         </linearGradient></defs>
-        <path d="M24 5v32M5 6q19 15 38 0c0 27-38 27-38 0ZM12 25c0 16 24 16 24 0"/>
-        <circle cx="24" cy="5" r="2"/><circle cx="24" cy="42" r="1.8"/></svg>`;
-    const HAUT_PARLEUR_MENU = `<svg viewBox="0 0 40 40" aria-hidden="true">
         <path d="M4 15h6l10-8v26l-10-8H4Z"/>
         <path class="onde" d="M25 14q5 6 0 12"/><path class="onde" d="M30 9q10 11 0 22"/></svg>`;
     function htmlMenuLivre() {
         return `<nav class="menu-livre" id="menu-livre" aria-label="Le menu du livre">
-            <span class="menu-livre-coin" aria-hidden="true">${SCEAU_IVALIS}</span>
+            <span class="menu-livre-coin" aria-hidden="true">${GLOBE_AMBRE}</span>
             <div class="menu-livre-onglets">
               <div class="menu-livre-rangee">
                 <span class="menu-livre-curseur" id="menu-livre-curseur" aria-hidden="true"></span>

@@ -153,6 +153,7 @@ export async function ouvrir() {
     if (ouvert || enTransition) return false;
     if (!camp()) { noterLivre("Le camp n'existe pas encore."); return false; }
     enTransition = true;
+    window.SOUS_MENU.actualiser();
     ecouter();                                        // les encarts de la base : écoutés une fois la page ouverte (en partie)
     const e = construire();
     const g = $("ecran-grimoire");
@@ -200,6 +201,7 @@ export async function fermer(puis) {
     enTransition = false;
     e.classList.remove("sans-fondu");
     if (typeof puis === "function") { try { puis(); } catch (err) { console.error("[Camp] Retour au livre :", err); } }
+    window.SOUS_MENU.actualiser();
     return true;
 }
 // Les couches et les avatars placés : chargés et décodés avant d'apparaître.

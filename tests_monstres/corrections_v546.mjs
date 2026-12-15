@@ -131,7 +131,15 @@ await section(async () => {
       distincts: new Set(icones.filter(i => /insignes(?:-\d+)?\.webp/.test(i.backgroundImage)).map(i => i.backgroundPosition)).size };
   });
   verifier("le bandeau en obsidienne", /bandeau_obsidienne(?:-\d+)?\.webp/.test(deco.fond));
-  verifier("le sceau et le son centrés dans leurs médaillons", deco.coins.length === 2 && deco.coins.every(Boolean) && deco.ids === 1, JSON.stringify(deco.coins));
+  verifier("le globe et le son centrés dans leurs médaillons", deco.coins.length === 2 && deco.coins.every(Boolean) && deco.ids === 1, JSON.stringify(deco.coins));
+  verifier("Le globe aux deux tiers et ses deux vagues lentes en sens opposés", await p.evaluate(() => {
+    const globe = document.querySelector(".menu-livre-coin:first-child .globe-ambre");
+    const hauteur = new DOMMatrix(getComputedStyle(globe.querySelector(".niveau-ambre")).transform).m42;
+    const vagues = [...globe.querySelectorAll(".vague-ambre")].map(v => getComputedStyle(v));
+    return Math.abs(hauteur / globe.viewBox.baseVal.height - 1/3) < .001 && getComputedStyle(globe).pointerEvents === "none"
+      && vagues.length === 2 && vagues[0].animationDirection !== vagues[1].animationDirection
+      && vagues.every(v => v.animationName === "vague-ambre" && parseFloat(v.animationDuration) >= 8);
+  }));
   verifier("un insigne différent pour chacun des huit onglets", deco.distincts === 8, deco.distincts);
   verifier("le livre est posé sous le bandeau", r.hautLivre >= r.bas - 1, `livre ${Math.round(r.hautLivre)} / bandeau ${Math.round(r.bas)}`);
   await cap("1-hors-partie");
@@ -226,6 +234,9 @@ for (const [l, h, nom] of [[390, 844, "téléphone"], [844, 390, "téléphone co
       });
       verifier("le balayage reste en place et le son reste accessible", mobile.auBout && mobile.fixe);
       await p.emulateMedia({ reducedMotion: "reduce" });
+      verifier("Le globe et le sous-bandeau respectent les animations réduites", await p.evaluate(() =>
+        getComputedStyle(document.querySelector(".vague-ambre")).animationName === "none"
+        && getComputedStyle(document.querySelector("#sous-menu-livre")).transitionDuration === "0s"));
       await p.click('[data-onglet="glossaire"] .insigne-livre');
       const retour = await p.evaluate(() => {
         document.querySelector('[data-onglet="carte"]').click();
@@ -248,6 +259,13 @@ titre("v603. LE SOUS-BANDEAU DU CAMP, DU RÉCIT ET DE LA CRÉATION");
 await section(async () => {
   await p.setViewportSize({width: 1194, height: 834});
   const frise = p.locator("#sous-menu-livre");
+  await frise.evaluate(nav => {
+    window.glissements = [];
+    nav.addEventListener("transitionrun", e => {
+      if (e.target === nav && e.propertyName === "transform")
+        window.glissements.push(nav.dataset.section + (nav.inert ? "↑" : "↓"));
+    });
+  });
   const boutons = frise.locator(".piste-frise button");
   const sectionActive = section => p.waitForSelector('#sous-menu-livre.sorti[data-section="' + section + '"]', {timeout: 10000});
   await p.click('[data-onglet="camp"]');
@@ -323,6 +341,12 @@ await section(async () => {
     const r = b.getBoundingClientRect(), piste = b.parentNode.getBoundingClientRect();
     return r.left >= piste.left - 1 && r.right <= piste.right + 1;
   }));
+  await p.evaluate(() => window.SOUS_MENU.afficher("classes"));
+  await frise.waitFor({state:"hidden", timeout:3000});
+  const mouvements = await p.evaluate(() => window.glissements);
+  verifier("Chaque sous-bandeau descend puis remonte, y compris au passage des peuples aux classes",
+    ["camp","recit","races","classes"].every(s => mouvements.includes(s + "↓") && mouvements.includes(s + "↑"))
+      && mouvements.join(",").includes("races↑,classes↓"), mouvements.join(","));
 });
 
 titre("7. LIVRAISON");

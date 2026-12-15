@@ -22,7 +22,7 @@
 }
 .menu-livre button:focus-visible { outline: 2px solid #ffdf97; outline-offset: -4px; }
 
-/* Les deux médaillons de bronze entourent l'emblème du livre et le son. */
+/* Les deux médaillons de bronze entourent le globe d’ambre et le son. */
 .menu-livre-coin {
   position: relative; display: flex; align-items: center; justify-content: center; padding: 0;
   flex: 0 0 calc(2.04 * var(--h)); height: var(--h);
@@ -32,13 +32,23 @@
   background: var(--image-interface-medaillon) center / auto 96% no-repeat;
   filter: drop-shadow(0 2px 2px #000c);
 }
-.menu-livre-coin svg {
-  position: relative; top: 4%; height: calc(.51 * var(--h)); width: auto; overflow: visible;
-  fill: none; stroke: url(#or-menu-livre); stroke-width: 3.2;
-  stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 2px 1px #000);
+/* Le diamètre intérieur vaut 70 % du bronze. Le niveau est une hauteur
+   dans le repère du verre, indépendante de la largeur de l'écran. */
+.globe-ambre {
+  --remplissage: 66.667%;
+  position: relative; top: 4%; height: 70%; width: auto; aspect-ratio: 1;
+  clip-path: circle(50%); overflow: hidden; pointer-events: none;
 }
-.menu-livre-coin circle { stroke: none; fill: url(#or-menu-livre); }
-.menu-livre-son svg { height: calc(.45 * var(--h)); stroke-width: 2.8; transition: filter .25s, transform .25s; }
+.niveau-ambre { transform: translateY(calc(100% - var(--remplissage))); }
+.vague-ambre { animation: vague-ambre 8s linear infinite; }
+.vague-ambre.arriere { animation-duration: 11s; animation-direction: reverse; }
+@keyframes vague-ambre { to { transform: translateX(-100%); } }
+.menu-livre-son svg {
+  position: relative; top: 4%; height: calc(.45 * var(--h)); width: auto; overflow: visible;
+  fill: none; stroke: url(#or-menu-livre); stroke-width: 2.8;
+  stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 2px 1px #000);
+  transition: filter .25s, transform .25s;
+}
 .menu-livre-son:is(:hover, :focus-visible, .actif) svg {
   filter: brightness(1.35) drop-shadow(0 0 4px #ffae44b0); transform: scale(1.08);
 }
@@ -149,6 +159,7 @@
   #ecran-grimoire { --haut-menu-livre: 60px; }
   .menu-livre-coin { flex-basis: calc(1.12 * var(--h)); }
   .menu-livre-coin::before { background-size: auto 89%; }
+  .globe-ambre { height: 65%; }
   .menu-livre-onglets { mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); }
   .onglet-livre { flex-direction: column; padding: 0 .7em calc(.08 * var(--h)); gap: .08em; }
   .insigne-livre { width: calc(.43 * var(--h)); }
@@ -170,12 +181,12 @@
   position: absolute; z-index: 68; top: calc(var(--bas-menu-livre) - 2px); left: 50%;
   height: clamp(40px, calc(.85 * var(--haut-menu-livre)), 60px);
   width: max-content; max-width: 97%; filter: drop-shadow(0 4px 5px #090503b8);
-  transform: translate(-50%, -105%); visibility: hidden; opacity: 0; pointer-events: none;
-  transition: transform .32s ease-in, opacity .22s ease-in, visibility 0s .33s;
+  transform: translate(-50%, calc(-100% - 12px)); visibility: hidden; pointer-events: none;
+  transition: transform .28s cubic-bezier(.45,0,.7,1), visibility 0s .28s;
 }
 #sous-menu-livre.sorti {
-  transform: translate(-50%, 0); visibility: visible; opacity: 1; pointer-events: auto;
-  transition: transform .48s cubic-bezier(.16,.85,.25,1), opacity .25s ease-out;
+  transform: translate(-50%, 0); visibility: visible; pointer-events: auto;
+  transition: transform .4s cubic-bezier(.2,.72,.24,1);
 }
 .frise-livre {
   position: relative; isolation: isolate; display: flex; padding: 2px var(--biseau) 3px; height: 100%; box-sizing: border-box;

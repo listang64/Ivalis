@@ -191,6 +191,11 @@ await section(async () => {
     return { contenu, marges, ids };
   });
   verifier("Le rouge suit le héros principal choisi et le joueur connecté", portraits.ids.join("|") === "H1|H3|H2", JSON.stringify(portraits));
+  verifier("Seul le fond rouge est translucide, la dorure reste en bordure", await p.evaluate(() => {
+    const h = document.querySelector(".mon-heros"), fond = getComputedStyle(h, "::after");
+    return !fond.backgroundImage.includes("url(") && fond.backgroundImage.includes("rgba(")
+      && getComputedStyle(h, "::before").clipPath.includes("evenodd") && getComputedStyle(h).opacity === "1";
+  }));
   verifier("Trois héros identifiés par joueur et portraits contenus dans les encarts", portraits.contenu.join("|") === "Ben|Ben|Nico" && portraits.marges, JSON.stringify(portraits));
   verifier("Le registre des personnages n'a plus de champ de recherche", await p.locator(".page-membres input[type=search]").count() === 0);
   verifier("Sous Thémès, seulement « Le narrateur »", await p.locator(".place-narrateur-clan .identite-clan i").innerText() === "Le narrateur");
