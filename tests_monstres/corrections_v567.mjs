@@ -246,7 +246,7 @@ await section(async () => {
   verifier("le marque-page : une seconde ombre portée, légère, vers la droite (sur la page)", (ruban.match(/drop-shadow\(/g) || []).length === 2 && /drop-shadow\(calc\(var\(--u\) \* 0\.9\) calc\(var\(--u\) \* 0\.15\) calc\(var\(--u\) \* 0\.9\) rgba\(40, 20, 5, 0\.38\)\)/.test(ruban), ruban.slice(-200));
   verifier("les deux flèches du bas plus écartées (1,4 → 4)", /\.fleches-recit \{[^}]*gap: calc\(var\(--u\) \* 4\)/.test(rc));
   verifier("Le menu reste visible au camp et remplace le bouton de retour au livre", cs.includes(".camp-ouvert :is(.menu-livre, .bandeau-son.ouvert)") && !lire("camp_scene.js").includes("retour-livre-camp"));
-  verifier("Personnages : les portraits couvrent les médaillons", /\.visage-clan img \{[^}]*object-fit: cover;/.test(gc));
+  verifier("Personnages : le haut du portrait reste visible", /\.visage-clan img \{[^}]*object-position: center top;/.test(gc));
   verifier("…le titre des héros centré", /\.registre-clan h2 \{[^}]*justify-content: center;/.test(gc));
   // Dans la page : le style calculé des boutons du camp et des avatars du clan.
   const r = await p.evaluate(() => {

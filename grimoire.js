@@ -171,6 +171,7 @@
         return `${fondSommaire("gauche")}<div class="contenu-page page-titre">
             <h1 class="titre-ivalis">Ivalis</h1>
             <div class="titre-sous">le jeu de rôle</div>
+            <small class="version-livre" aria-label="Version ${window.VERSION_IVALIS}">${window.VERSION_IVALIS}</small>
           </div>`;
     }
 

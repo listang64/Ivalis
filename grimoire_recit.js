@@ -1510,10 +1510,34 @@ function forcerLecturePourTous() {
     console.log(`📖 [DEV] Lecture forcée pour : ${lecture.manquants.join(", ")}`);
 }
 
+// Le récit partage le registre des découvertes avec les fiches du livre.
+// Lieu_Actuel contient l'identifiant du bâtiment lorsqu'on y entre.
+function destinationRecit() {
+    if (window.CAMP?.auCamp?.()) {
+        return { id: "position", nom: "Camp", icone: "gestion", agir: () => window.CAMP_SCENE.ouvrir() };
+    }
+    const ici = window.PARTIE_DATA?.Lieu_Actuel;
+    const registre = window.DECOUVERTES;
+    if (!ici || !registre) return null;
+    let lieu = registre.entree(ici), batiment;
+    if (!lieu) {
+        for (const e of registre.liste()) {
+            batiment = e.Batiments_Connus?.find(b => b.Id === ici);
+            if (batiment || e.ID_Lieu === ici) { lieu = e; break; }
+        }
+    }
+    if (!lieu) return null;
+    const nom = lieu.Nom_Connu || window.VILLAGES_REGIONAUX?.[lieu.ID_Lieu || lieu.id]?.nom;
+    if (!nom) return null;
+    return { id: "position", nom: batiment?.Nom ? nom + " : " + batiment.Nom : nom, icone: "lieu",
+        aide: "Ouvrir la fiche de " + nom, agir: () => window.GRIMOIRE_LIEUX.ouvrir({ fiche: lieu.id }) };
+}
+
 // Le sous-bandeau suit la page du récit. Un joueur voit aussi les jets
 // attendus de ses compagnons, mais seul le propriétaire peut lancer le dé.
 function majActionsRecit(visible, attente) {
-    const actions = [];
+    const position = visible && destinationRecit();
+    const actions = position ? [position] : [];
     if (visible && ["preparation", "en_cours"].includes(etat.combat?.Etat)) {
         actions.push({ id: "combat", nom: "Rejoindre le combat", icone: "combat", agir: () => {
             son("gong-blessure", .6);
@@ -1534,6 +1558,14 @@ function majActionsRecit(visible, attente) {
     }
     window.SOUS_MENU.afficher("recit", actions);
 }
+
+// Un déplacement et la découverte du bâtiment peuvent arriver séparément.
+function actualiserLieuRecit() {
+    if (surLeRecit() && G().pageFlip().getState() === "read" && !G().defileEnCours()) {
+        majActionsRecit(true, jetsEnAttente(etat.messages));
+    }
+}
+window.addEventListener("decouvertes-maj", actualiserLieuRecit);
 
 function majNotes(attente) {
     const voulues = new Map(attente.paiements.map(p => ["paie-" + p.idMessage, p]));
@@ -2023,7 +2055,10 @@ window.livreRecitPartie = function (data) {
     // (v387) La plume à mon nom dans la base, mais plus rien d'écrit ici (la page
     // rechargée) : elle est rendue, les autres n'attendent pas l'échéance.
     if (pl && pl.Joueur === moi() && !etat.plumeMoi && elts && !elts.saisie.value.trim()) rendrePlume(true);
-    if (v === etat.verrou && !combatChange && !plumeChange && !appelsChange) return;
+    if (v === etat.verrou && !combatChange && !plumeChange && !appelsChange) {
+        actualiserLieuRecit();
+        return;
+    }
     etat.verrou = v;
     etat.combat = c;
     majInterface();

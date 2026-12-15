@@ -4,6 +4,7 @@
     const groupes = new Map();
     const titres = { camp: "Actions du camp", races: "Peuples", classes: "Classes", recit: "Actions du récit" };
     const icones = {
+        lieu: "M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
         conseil: "M3 9 12 3l9 6H3ZM4 19h16M2 22h20M6 11v6m4-6v6m4-6v6m4-6v6",
         gestion: "M3 19 12 4l9 15H3ZM9 19l3-7 3 7M10 2l2 2 2-2M3 15v6m18-6v6",
         entrainement: "M12 2 21 5v6q0 7-9 11Q3 18 3 11V5l9-3Zm0 5 3 5-3 5-3-5Z",

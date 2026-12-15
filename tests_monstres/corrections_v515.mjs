@@ -150,6 +150,12 @@ await section(async () => {
   verifier("« Ivalis » plus gros (21 unités de page)", Math.abs(r.titre - 21 * r.u) < 1, `${r.titre} px`);
   verifier("les cinq boutons : la police du sommaire, une aquarelle, ni soulignage ni numéro",
     r.entrees.join("|") === "Nouvelle partie|Charger partie|Paramètres|Compte|Quitter" && r.lavis && !r.souligne && !/^Almendra/.test(r.police) && r.police === r.policeTitres, JSON.stringify(r.entrees) + " " + r.police);
+  verifier("Le numéro de la version courante est seul en bas de la page gauche", await p.evaluate(() => {
+    const v = document.querySelector("#grimoire-page-1 .version-livre");
+    const page = v.parentElement.getBoundingClientRect(), r = v.getBoundingClientRect();
+    return v.textContent === String(window.VERSION_IVALIS) && /^\d+$/.test(v.textContent)
+      && r.top > page.bottom - page.height * .09 && r.bottom < page.bottom;
+  }));
   await cap("1-accueil");
 });
 
@@ -235,7 +241,7 @@ await section(async () => {
   verifier("la double page des héros et compagnons", m.ici && m.titre === "Héros" && !m.bulles, JSON.stringify(m));
   verifier("…les personnages des joueurs, puis les PNJ jouables (alphabétiques), « nom — classe — Niv. »",
     [...m.gauche].sort().join("|") === "Lyra — Rôdeur — Niv. 2|Thorin — Guerrier — Niv. 3" /* (v522) rangés par joueur */ && m.droite.slice(0, 2).join("|") === "Ara — Druide — Niv. 1|Zoe — sans classe — Niv. 1", JSON.stringify(m));
-  verifier("…le narrateur à sa place et les avatars ronds", m.narrateur && /Thémès/.test(m.droite[2] || "") && m.rond === "50%", JSON.stringify(m.droite));
+  verifier("…le narrateur à sa place et les avatars sans cercle", m.narrateur && /Thémès/.test(m.droite[2] || "") && m.rond === "0px", JSON.stringify(m.droite));
   await cap("6-membres");
   const fiche = await p.evaluate(async () => { window.__fiche = null; window.GRIMOIRE_FICHES.ouvrir = (id) => { window.__fiche = id; }; document.querySelector('#grimoire-membres-g [data-id="H1"].ligne-clan').click(); await new Promise(r => setTimeout(r, 300)); return window.__fiche; });
   verifier("…un clic ouvre sa fiche", fiche === "H1", String(fiche));

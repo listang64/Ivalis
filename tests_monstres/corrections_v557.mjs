@@ -229,12 +229,12 @@ await section(async () => {
     const u = parseFloat(getComputedStyle(d).getPropertyValue("--u")) || 0;
     return { taches: [...d.querySelectorAll(".separation-clan.tache-clan span")].map(s => s.textContent), taille: parseFloat(cs.fontSize), u, gras: cs.fontWeight, couleur: cs.color,
       tailleJoueur: sj ? parseFloat(getComputedStyle(sj).fontSize) : null,
-      encart: { bord: getComputedStyle(li, "::before").clipPath.startsWith("polygon"), h: rl.height }, rond: cb.borderRadius, fond: cb.backgroundColor, marge: rb.top > rl.top && rb.bottom < rl.bottom && ri.top >= rb.top && ri.bottom <= rb.bottom,
+      encart: { bord: getComputedStyle(li, "::before").clipPath.startsWith("polygon"), h: rl.height }, rond: cb.borderRadius, fond: cb.backgroundColor, marge: rb.top > rl.top && rl.bottom - rb.bottom <= 2 && rb.bottom <= rl.bottom && ri.top >= rb.top && ri.bottom <= rb.bottom,
       masque: ci.maskImage || ci.webkitMaskImage || "", portraitGestion: bt.classList.contains("portrait-gestion"), src: img.getAttribute("src") };
   });
   verifier("les titres des tâches : plus gros, gras, vert foncé", r.taches.length >= 2 && r.taille >= r.u * 2.9 && Number(r.gras) >= 700 && r.couleur === "rgb(31, 74, 34)", JSON.stringify(r));
   verifier("(les noms des joueurs figurent sous le nom du héros)", r.tailleJoueur !== null && r.tailleJoueur < r.taille, String(r.tailleJoueur));
-  verifier("chaque portrait est rond, avec une marge dans son encart", r.encart.bord && r.encart.h > 20 && r.rond === "50%" && r.marge, JSON.stringify(r));
+  verifier("le buste sans cadre ni fond repose sur le bord inférieur", r.encart.bord && r.encart.h > 20 && r.rond === "0px" && r.fond === "rgba(0, 0, 0, 0)" && r.marge, JSON.stringify(r));
   // (v567) Nico : « enlève l'opacité progressive en bas des avatars des persos » : plus de masque.
   verifier("(v567) plus de dégradé d'opacité sur le bas de l'image", r.masque === "none", r.masque);
   await cap("v557-membres");

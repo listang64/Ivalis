@@ -1,11 +1,8 @@
 // =========================================================================
 //  IVALIS — LES MEMBRES DU CLAN (v515)
 // =========================================================================
-//  Nico : « le marque-page des personnages : plus de bulles ; il ouvre une
-//  double page "Les membres du clan" avec tous les personnages du camp, triés :
-//  les personnages des joueurs, puis les PNJ jouables ; un avatar rond comme
-//  dans la gestion, et "nom - classe - lvl" ; un clic ouvre sa fiche ; le
-//  narrateur a sa place à lui. »
+//  Le buste ouvre les fils invisibles. Le nom ouvre la fiche du personnage,
+//  sauf pour le narrateur qui n'a pas de fiche d'aventurier.
 //
 //  La double page vit dans le livre (grimoire.js : definirMembres), en partie,
 //  quand le clan a un camp. Les membres : camp.js (infosMembres).
@@ -71,8 +68,6 @@ const laurier = `<svg class="laurier-clan" viewBox="0 0 46 70" fill="currentColo
     <path d="M14 15Q12 7 23 0Q23 11 14 15M11 24Q2 21 5 9Q14 15 11 24M12 25Q13 14 25 12Q21 23 12 25M11 35Q1 32 0 21Q10 26 11 35M13 36Q10 26 23 21Q21 32 13 36M17 46Q4 44 2 33Q12 35 17 46M17 45Q11 36 23 31Q23 42 17 45M24 55Q13 57 7 46Q18 47 24 55M24 54Q16 49 24 39Q30 49 24 54M34 62Q24 68 14 58Q27 56 34 62M34 61Q25 58 29 47Q38 51 34 61"/>
 </svg>`;
 const frise = '<span class="grecque-lieu" aria-hidden="true"></span>';
-const anneaux = `<svg class="anneaux-clan" aria-hidden="true" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="3">
-    <circle cx="14" cy="14" r="10"/><circle cx="26" cy="14" r="10"/></svg>`;
 function gravure(motif) {
     return `<span class="gravure-clan ${motif}" aria-hidden="true"><img src="${gravures}" alt="" draggable="false"></span>`;
 }
@@ -88,19 +83,18 @@ function principal(camp) {
     return id && camp.Membres?.[id] ? id : "";
 }
 function portrait(ref, nom) {
-    // Le portrait original reste intact. Si la détection échoue, cadrer le haut de la silhouette.
-    const source = ref && globalThis.IMAGES.url(ref, { ajustement: "visage" });
-    const secours = ref && globalThis.IMAGES.url(ref, 480);
+    // Garder les épaules et la transparence de l’avatar d’origine.
+    const source = ref && globalThis.IMAGES.url(ref, 480);
     return `<span class="visage-clan" aria-hidden="true">${source
-        ? `<img draggable="false" alt="" ${globalThis.IMAGES.id(ref) ? 'crossorigin="anonymous"' : ""} src="${echapper(source)}" data-secours="${echapper(secours)}">`
+        ? `<img draggable="false" alt="" ${globalThis.IMAGES.id(ref) ? 'crossorigin="anonymous"' : ""} src="${echapper(source)}">`
         : echapper(nom.slice(0, 1).toUpperCase())}</span>`;
 }
-// Hors détection de visage par Cloudinary, les portraits en pied peuvent
+// Les portraits en pied peuvent
 // avoir de grandes marges transparentes et une tête décalée de l'axe du corps.
 function cadrageSilhouette(img) {
     const h = 128, w = Math.max(1, Math.round(h * img.naturalWidth / img.naturalHeight));
     if (w > h) return null;
-    const defaut = w < h / 1.24 ? { x: .5, y: .145, cote: .31 } : null;
+    const defaut = w < h / 1.24 ? { x: .5, haut: 0, hauteur: .43 } : null;
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     const ctx = c.getContext("2d");
@@ -126,29 +120,29 @@ function cadrageSilhouette(img) {
     }
     if (lignes.length < 20) return defaut;
     const haut = lignes[0].y, taille = lignes.at(-1).y - haut + 1;
-    if (taille < 1.24 * (droite - gauche)) return null;
+    if (taille < 1.15 * (droite - gauche)) return null;
     const tete = lignes.filter(l => l.y >= haut + taille * .05 && l.y <= haut + taille * .15);
     if (!tete.length || tete.every(l => l.largeur === w)) return defaut;
     const centres = tete.map(l => l.centre).sort((a, b) => a - b);
-    return { x: centres[Math.floor(centres.length / 2)] / w, y: (haut + taille * .105) / h, cote: taille * .31 / h };
+    // Conserver un peu d’air au-dessus des cheveux et couper à mi-torse.
+    return { x: centres[Math.floor(centres.length / 2)] / w, haut: Math.max(0, haut - 2) / h, hauteur: taille * .42 / h };
 }
 function imageChargee({ target: img }) {
     if (!img.closest?.(".visage-clan")) return;
     const cadre = cadrageSilhouette(img);
     img.classList.toggle("en-pied", !!cadre);
     if (!cadre) return;
-    img.style.setProperty("--hauteur", 100 / cadre.cote + "%");
+    img.style.setProperty("--hauteur", 100 / cadre.hauteur + "%");
     img.style.setProperty("--tete-x", -100 * cadre.x + "%");
-    img.style.setProperty("--tete-y", -100 * cadre.y + "%");
+    img.style.setProperty("--haut", -100 * cadre.haut + "%");
 }
 function imageAbsente({ target: img }) {
     if (img.closest?.(".gravure-clan")) {
         if (img.getAttribute("src") !== "images/grimoire/clan-609.webp") img.src = "images/grimoire/clan-609.webp";
     } else if (img.closest?.(".visage-clan")) {
-        if (img.dataset.secours && img.dataset.secours !== img.getAttribute("src")) {
+        if (img.hasAttribute("crossorigin")) {
             img.removeAttribute("crossorigin");
-            img.src = img.dataset.secours;
-            delete img.dataset.secours;
+            img.src = img.src;
         } else {
             img.replaceWith(img.closest(".portrait-clan").dataset.nom.slice(0, 1).toUpperCase());
         }
@@ -163,7 +157,7 @@ function ligne(id, camp, mien, narrateur = false) {
     const niveau = `<span class="niveau-clan">${laurier}Niv. ${Number(i.niveau) || 1}${laurier}</span><span class="chevron-clan" aria-hidden="true"></span>`;
     return `<li class="membre-clan${id === mien ? " mon-heros" : ""}">
         <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
-            aria-label="Fils invisibles de ${echapper(nom)}" title="Ses fils invisibles">${portrait(i.portrait, nom)}${i.heros ? anneaux : ""}</button>
+            aria-label="Fils invisibles de ${echapper(nom)}" title="Ses fils invisibles">${portrait(i.portrait, nom)}</button>
         <button type="button" class="ligne-clan" data-action="membres" data-mb="${narrateur ? "liens" : "fiche"}" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
             ${id === mien ? 'aria-current="true" title="Mon héros"' : ""}>
             <span class="identite-clan"><b>${echapper(nom)}</b> <i>${echapper(detail)}</i></span>
