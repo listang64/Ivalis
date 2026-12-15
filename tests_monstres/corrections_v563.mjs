@@ -154,7 +154,14 @@ const FAUX_FIRESTORE = `
   export const deleteField = () => SUPPR; export class FieldPath { constructor(...s){this.s=s;} }
   export const arrayUnion = (...v) => v; export const arrayRemove = (...v) => v;
   export const increment = (k) => k; export const serverTimestamp = () => Date.now();
-  export const onSnapshot = () => () => {};
+  export const onSnapshot = (ref, actualiser) => {
+    if (!ref.chemin?.startsWith("Monde_Batiment/")) return () => {};
+    const ecoutes = window.__ecoutesBatiments ||= {};
+    const lire = async () => actualiser(await getDoc(ref));
+    ecoutes[ref.chemin] = lire;
+    lire();
+    return () => { delete ecoutes[ref.chemin]; };
+  };
   export const writeBatch = () => { const ops = []; return { set(r, d, o){ ops.push(() => ecrire(r.chemin, d, o && o.merge ? "merge" : "set")); }, update(r, d){ ops.push(() => ecrire(r.chemin, d, "update")); },
     delete(r){ ops.push(() => { delete docs()[r.chemin]; }); }, commit: async () => { ops.forEach(f => f()); } }; };
   export const runTransaction = async (_d, fn) => {
@@ -174,6 +181,8 @@ const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
 await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
 await p.route('**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_APP }));
 await p.route('**/firebase-firestore.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_FIRESTORE }));
+let emblemeOptimise = false;
+p.on("request", r => { if (/\/q_auto,f_auto\/.*Ivalis\/Lieux\/emblemes-/.test(r.url())) emblemeOptimise = true; });
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
 await p.goto(base + '/index.html'); await p.waitForTimeout(1500);
 // La partie : le groupe au camp (région 3), trois lieux du monde, le registre vide.
@@ -290,6 +299,12 @@ await section(async () => {
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "fiche", id: "R_tour_noire" } }));
   let f = await p.evaluate(() => { const [g, d] = window.GRIMOIRE_LIEUX.pages(); return { g: g.innerText, d: d.innerText, html: g.innerHTML + d.innerHTML }; });
   verifier("une rumeur : fiche partielle, « on ne sait pas où », ce qu'on en dit, un « ? » à la place de l'image", /la Tour Noire/.test(f.g) && /seulement entendu parler/.test(f.g) && /hantée/.test(f.g) && /\?/.test(f.d) && /pas encore allé/.test(f.d));
+  verifier("les quatre encarts restent en place sans inventer d'informations", await p.evaluate(() => {
+    const [g,d] = window.GRIMOIRE_LIEUX.pages();
+    return [...g.querySelectorAll(".dossier-lieu h3")].map(t=>t.textContent).join() === "Description,Population,Sécurité,Rumeurs"
+      && [...g.querySelectorAll(".description-lieu p,.donnee-lieu p")].every(t=>!t.textContent.trim())
+      && !d.querySelector(".batiment-lieu") && !!d.querySelector(".titre-batiments");
+  }));
   verifier("…le bouton « Chercher ce lieu » (pas « Y aller »)", /Chercher ce lieu/.test(f.g) && !/Y aller/.test(f.g));
   await p.evaluate(() => document.querySelector('[data-li="chercher"]').click());
   await p.waitForTimeout(200);
@@ -298,11 +313,27 @@ await section(async () => {
   verifier("…et dit que le vote est lancé", /Le vote est lancé/.test(await p.evaluate(() => document.getElementById("note-lieux").textContent)));
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "fiche", id: "L_KESH" } }));
   f = await p.evaluate(() => { const [g, d] = window.GRIMOIRE_LIEUX.pages(); return { g: g.innerText, d: d.innerText, img: !!d.querySelector(".image-lieu img"), html: g.innerHTML + d.innerHTML }; });
-  verifier("un lieu visité : sa description observée, sa sécurité, son image, ses bâtiments connus", /Un village de pêcheurs/.test(f.g) && /Sécurité : Sûr/.test(f.g) && f.img && /La taverne du Filet/.test(f.d));
+  verifier("un lieu visité : sa description observée, sa sécurité, son image, ses bâtiments connus", /Un village de pêcheurs/.test(f.g) && /Sécurité\s+Sûr/.test(f.g) && f.img && /La taverne du Filet/.test(f.d));
   verifier("…toujours rien de la fiche du narrateur", !/SECRET_DU_NARRATEUR|GRAINE_CACHEE/.test(f.html));
+  await p.waitForFunction(() => document.querySelector(".detail-batiment")?.textContent.includes("Des filets séchés"));
+  // Ce banc coupe les requêtes externes. Le lien optimisé est essayé avant la copie locale.
+  await p.waitForFunction(() => document.querySelector(".embleme-batiment img")?.naturalWidth > 0);
+  verifier("le lien optimisé des emblèmes est demandé avant le secours local", emblemeOptimise);
+  verifier("la vignette et le descriptif du bâtiment connu sont accessibles avant de le déplier", await p.evaluate(() => {
+    const b = window.GRIMOIRE_LIEUX.pages()[1].querySelector(".batiment-lieu");
+    return b.getAttribute("aria-expanded") === "false" && b.querySelector(".embleme-batiment img").src.endsWith("/images/lieux/emblemes.webp")
+      && !!b.querySelector(".vue-batiment .motif-lieu");
+  }));
+  await p.evaluate(async () => {
+    window.__docs["Monde_Batiment/B1"].URL_Cloudinary = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+    await window.__ecoutesBatiments["Monde_Batiment/B1"]();
+  });
+  await p.waitForSelector(".vue-batiment > img");
+  verifier("l'image arrivée après la découverte remplace l'illustration et arrête l'écoute", await p.evaluate(() =>
+    !window.__ecoutesBatiments["Monde_Batiment/B1"] && !document.querySelector(".vue-batiment .motif-lieu")));
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "batiment", id: "B1" } }));
   await p.waitForTimeout(200);
-  verifier("un bâtiment touché : son détail dans la même double page", /Des filets séchés au plafond/.test(await p.evaluate(() => window.GRIMOIRE_LIEUX.pages()[1].innerText)));
+  verifier("un bâtiment touché : son détail dans la même double page", /Des filets séchés au plafond/.test(await p.evaluate(() => window.GRIMOIRE_LIEUX.pages()[1].querySelector('.batiment-lieu[aria-expanded="true"]').innerText)));
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "fiche", id: "L_ORSA" } }));
   await p.evaluate(() => document.querySelector('[data-li="aller"]').click());
   await p.waitForTimeout(200);

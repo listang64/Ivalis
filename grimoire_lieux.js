@@ -9,13 +9,11 @@
 // =========================================================================
 import { citeDe, imageCite } from "./cites_monde.js?v=4";
 import { db } from "./firebase-config.js?v=2";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import * as EX from "./exploration_pur.js?v=1";
 
 const G = () => window.GRIMOIRE;
 const DEC = () => window.DECOUVERTES || null;
-const D = () => (window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.dessins) || {};
-const lavis = (...a) => (D().lavis ? D().lavis(...a) : "");
 const echapper = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const son = () => { try { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); } catch (e) {} };
 const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
@@ -23,15 +21,12 @@ const lieuxDuMonde = () => window.VILLAGES_REGIONAUX || {};
 const partie = () => window.PARTIE_DATA || {};
 const nomRegion = (n) => { const c = window.CARTES_REGIONALES?.[n] || window.CARTES_REGIONALES_DEFAUT?.[n]; return (c && c.nom) || (Number(n) > 0 ? `Région ${n}` : "Région inconnue"); };
 const reduire = (url, l) => (url && globalThis.IMAGES ? globalThis.IMAGES.url(url, l) : url);   // (v566) le service des images
-const court = (t, n) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
-const FLEURON = `<svg class="fleuron" viewBox="0 0 200 24" aria-hidden="true"><path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/><circle cx="100" cy="12" r="2.2"/></svg>`;
-const TEINTE = { couleurs: ["#9a6a2a", "#b98a45", "#7a4f1c"], opacite: 0.3, nom: "lieux-connus" };
 
 let pages = null, sig = "";
 // La vue : une région choisie (ou toutes), une recherche, une fiche ouverte, un bâtiment déplié ; la note d'un geste.
 let regionAutomatique = true;
 const vue = { region: null, recherche: "", fiche: "", batiment: "", note: "" };
-const batiments = {};          // id → { nom, description, image } (lus à la demande)
+const batiments = new Map();
 
 function creer() {
     if (pages) return pages;
@@ -241,40 +236,111 @@ function htmlActions(e) {
     if (ici() && ici() === id) return `<p class="note-lieux">Le groupe y est.</p>`;
     const j = joursJusqua(e), occupe = voyageEnCours();
     const bouton = rang >= 2 && (r || e.Position)
-        ? `<button type="button" class="lien-fiche bouton-lieux" data-action="lieux" data-li="aller" data-id="${echapper(e.id)}"${occupe ? " disabled" : ""}>Y aller${j ? ` <small>(≈ ${j} jour${j > 1 ? "s" : ""})</small>` : ""}</button>`
-        : `<button type="button" class="lien-fiche bouton-lieux" data-action="lieux" data-li="chercher" data-id="${echapper(e.id)}"${occupe ? " disabled" : ""} title="Le groupe sait seulement qu'il existe : trois jours de recherche au plus, une fois sur place">Chercher ce lieu</button>`;
+        ? `<button type="button" class="cartel-atlas bouton-lieux" data-action="lieux" data-li="aller" data-id="${echapper(e.id)}"${occupe ? " disabled" : ""}>Y aller${j ? ` <small>(≈ ${j} jour${j > 1 ? "s" : ""})</small>` : ""}</button>`
+        : `<button type="button" class="cartel-atlas bouton-lieux" data-action="lieux" data-li="chercher" data-id="${echapper(e.id)}"${occupe ? " disabled" : ""} title="Le groupe sait seulement qu'il existe : trois jours de recherche au plus, une fois sur place">Chercher ce lieu</button>`;
     const dev = estDev() && (r || e.Position)
-        ? `<button type="button" class="lien-fiche bouton-dev-clan" data-action="lieux" data-li="teleporter" data-id="${echapper(e.id)}">Téléporter le groupe ici (DEV)</button>` : "";
+        ? `<button type="button" class="bouton-dev-clan" data-action="lieux" data-li="teleporter" data-id="${echapper(e.id)}">Téléporter ici (DEV)</button>` : "";
     return `<div class="actions-lieux">${bouton}${occupe ? `<small class="note-lieux">Un voyage est déjà en cours.</small>` : ""}${dev}</div>`;
 }
+// Les deux planches sont téléchargées une fois pour toutes les fiches du livre.
+const ornements = globalThis.IMAGES.url("img:v1797319794/Ivalis/Lieux/ornements-605.png");
+const emblemes = globalThis.IMAGES.url("img:v1797319796/Ivalis/Lieux/emblemes-605.png");
+function motif(i) {
+    const x = i === -1 ? 0 : [0, 414, 818][i % 3];
+    const y = i === -1 ? 0 : [198, 548, 901][Math.floor(i / 3)];
+    const w = i === -1 ? 1254 : [410, 404, 436][i % 3], h = i === -1 ? 193 : 348;
+    return extrait("motif-lieu", ornements, "ornements.webp", 1254, 1254, x, y, w, h);
+}
+function extrait(classe, src, secours, largeur, hauteur, x, y, w, h) {
+    return `<span aria-hidden="true" class="${classe}"><img alt="" draggable="false" src="${src}" data-secours="${secours}"
+        style="width:${100 * largeur / w}%;height:${100 * hauteur / h}%;left:${-100 * x / w}%;top:${-100 * y / h}%"></span>`;
+}
+function embleme(i) {
+    return extrait("embleme-batiment", emblemes, "emblemes.webp", 1402, 1122,
+        [22, 299, 575, 852, 1129][i % 5], [20, 295, 569, 840][Math.floor(i / 5)], 252, [252, 250, 246, 247][Math.floor(i / 5)]);
+}
+const pictogrammes = {
+    Description: "M3 30Q7 24 11 15Q19 3 35 4L30 12L24 15L28 15Q21 27 9 25L6 31H18V33H2ZM8 25L27 9L11 21Z",
+    Population: "M18 5a5 5 0 1 1 0 10a5 5 0 1 1 0-10 M7 11a4 4 0 1 1 0 8a4 4 0 1 1 0-8 M29 11a4 4 0 1 1 0 8a4 4 0 1 1 0-8 M10 30V24a8 8 0 0 1 16 0V30ZM1 29V25Q2 19 9 20L8 24V29ZM35 29V25Q34 19 27 20L28 24V29Z",
+    "Sécurité": "M18 2Q25 7 33 7Q33 28 18 35Q3 28 3 7Q11 7 18 2ZM18 5L6 9Q6 24 18 32Q30 24 30 9ZM18 8L27 11Q26 23 18 29Z",
+    Rumeurs: "M3 33L6 25C-7 12 10 2 19 4C42 5 41 30 15 29L11 28ZM9 14a2 2 0 1 0 .1 0M18 14a2 2 0 1 0 .1 0M27 14a2 2 0 1 0 .1 0"
+};
+function rubrique(titre) {
+    return `<h3><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${pictogrammes[titre]}"/></svg>${titre}</h3>`;
+}
+const grecque = '<span class="grecque-lieu" aria-hidden="true"></span>';
+const coin = '<svg aria-hidden="true" class="coin-lieu" viewBox="0 0 40 40"><path fill="none" stroke="currentColor" stroke-width="2.3" d="M1 39V1H39M5 38V5H38M5 20H20V5M5 35H16V24H10V30H13M35 5V16H24V10H30V13M16 16H10V10H16Z"/></svg>';
 function htmlFicheGauche(e) {
-    const r = reelDe(e), rang = EX.rangEtat(e.Etat);
-    const indices = (e.Indices || []).filter(i => i && i.Texte);
-    const visite = e.Etat === "visite" && r;
-    return `<div class="contenu-page page-lieux-gauche fiche-lieu defile-fiche">
-        <button type="button" class="lien-fiche retour-lieux" data-action="lieux" data-li="registre">← Lieux découverts</button>
-        <div class="entete-groupe">${lavis(TEINTE, "lieu-fiche-titre")}<span class="titre-page-fiche">${echapper(nomDe(e))}</span></div>${FLEURON}
-        <p class="identite-lieu"><span class="etat-lieu etat-${echapper(e.Etat)}">${EX.NOMS_ETATS[e.Etat] || ""}</span>
-          ${[e.Type_Connu, e.Region ? nomRegion(e.Region) : (rang < 2 ? "On ne sait pas où" : "")].filter(Boolean).map(echapper).join(" · ")}</p>
-        ${(e.Alias || []).length ? `<p class="alias-lieu">Aussi appelé : ${e.Alias.map(echapper).join(", ")}</p>` : ""}
-        ${rang < 2 ? `<p class="fiche-attente">Le groupe en a seulement entendu parler : il ne sait pas où le trouver.</p>` : ""}
-        ${e.Description_Connue ? `<div class="sous-titre-groupe">${visite ? "Ce que le groupe en a vu" : "Ce que le groupe en sait"}</div><p class="description-lieu">${echapper(e.Description_Connue)}</p>` : ""}
-        ${visite && (r.securite || r.peuple) ? `<p class="details-lieu">${[r.peuple ? `Peuple : ${r.peuple}` : "", r.securite ? `Sécurité : ${r.securite}` : ""].filter(Boolean).map(echapper).join(" · ")}</p>` : ""}
-        ${indices.length ? `<div class="sous-titre-groupe">Ce qu'on en dit</div><ul class="indices-lieu">${indices.map(i => `<li class="${i.Fiabilite === "fiable" ? "fiable" : "incertain"}">${echapper(i.Texte)}</li>`).join("")}</ul>` : ""}
-        ${htmlActions(e)}
-        <p class="note-lieux" id="note-lieux" aria-live="polite">${echapper(vue.note)}</p>
+    const r = e.Etat === "visite" ? reelDe(e) : null;
+    const indices = (e.Indices || []).filter(i => i?.Texte);
+    const population = e.Population_Connue || r?.peuple || "";
+    const securite = e.Securite_Connue || r?.securite || "";
+    const renseignement = valeur => /^inconnu[e]?$/i.test(String(valeur).trim()) ? "" : echapper(valeur);
+    const nom = nomDe(e);
+    const identite = [EX.NOMS_ETATS[e.Etat], e.Type_Connu, e.Region && nomRegion(e.Region)].filter(Boolean);
+    return `<div class="contenu-page atlas fiche-lieu page-lieux-gauche">
+        <header class="frontispice-lieu">
+          <h2 style="font-size:calc(${Math.max(4.2, Math.min(7.5, 151 / nom.length))} * var(--u))">${encadre(echapper(nom))}</h2>
+          ${motif(-1)}${grecque}
+        </header>
+        <div class="dossier-lieu defile-fiche">
+          <section class="description-lieu">${rubrique("Description")}
+            <p>${echapper(e.Description_Connue || "")}</p>
+            ${e.Alias?.length ? `<p><i>Aussi appelé ${e.Alias.map(echapper).join(", ")}</i></p>` : ""}
+          </section>
+          <section class="donnee-lieu">${rubrique("Population")}<p>${renseignement(population)}</p>${motif(0)}</section>
+          <section class="donnee-lieu">${rubrique("Sécurité")}<p>${renseignement(securite)}</p>${motif(1)}</section>
+          <section class="rumeurs-lieu">${rubrique("Rumeurs")}${motif(2)}
+            <ul class="indices-lieu">${indices.map(i => `<li>${echapper(i.Texte)}</li>`).join("")}</ul>
+          </section>
+        </div>
+        <div class="identite-lieu">${identite.map(echapper).join(" · ")}
+          ${EX.rangEtat(e.Etat) < 2 ? "<br>Le groupe en a seulement entendu parler." : ""}</div>
+        <div class="pied-fiche-lieu">
+          <button type="button" class="cartel-atlas retour-lieux" data-action="lieux" data-li="registre">‹ Lieux découverts</button>
+          ${htmlActions(e)}
+        </div>
+        <p id="note-lieux" aria-live="polite">${echapper(vue.note)}</p>
+        ${grecque}
       </div>`;
 }
+// Les emblèmes restent identiques quand la liste s'allonge. Une gravure prend
+// le relais quand le groupe connaît le bâtiment mais que sa vue n'est pas prête.
+const typesBatiment = [
+    [/forge|forgeron/, 0, 3], [/taverne|auberge|cabaret/, 1, 4], [/temple|sanctuaire|autel/, 2, 5],
+    [/marche|bazar|boutique|echoppe/, 3, 6], [/port|chantier naval|quai/, 4, 8],
+    [/oliv|jardin/, 5], [/soleil|phare/, 6], [/bain|therme/, 7], [/bibliotheque|ecole/, 8],
+    [/palais|acropole/, 9], [/vin|chai|vigne/, 10], [/relais|poste/, 11], [/soin|hopital|gueris|apothicaire/, 12],
+    [/moulin|ferme|grenier|boulanger/, 13], [/garde|caserne/, 14], [/peche/, 15],
+    [/tribunal|conseil|justice/, 16], [/ecurie|hippodrome/, 17], [/fontaine|puits/, 18], [/oracle|lune/, 19]
+];
 function htmlFicheDroite(e) {
     const img = imageDe(e);
     const bats = e.Etat === "visite" ? (e.Batiments_Connus || []) : [];
-    const b = vue.batiment && batiments[vue.batiment];
-    return `<div class="contenu-page page-lieux-droite fiche-lieu defile-fiche">
+    const utilises = new Set();
+    function ligne(x) {
+        const nom = x.Nom || "Bâtiment";
+        const type = EX.normaliserNom(nom);
+        const [, symbole, dessin = 7] = typesBatiment.find(([re]) => re.test(type)) || [];
+        let i = symbole ?? Array.from(x.Id).reduce((n,c) => (n * 31 + c.charCodeAt(0)) % 20, 0);
+        while (utilises.has(i) && utilises.size < 20) i = (i + 1) % 20;
+        utilises.add(i);
+        return `<li class="ligne-atlas"><button type="button" class="batiment-lieu" data-action="lieux" data-li="batiment"
+                data-id="${echapper(x.Id)}" aria-expanded="${vue.batiment === x.Id}">
+            ${embleme(i)}
+            <span class="texte-batiment"><b>${echapper(nom)}</b><span class="detail-batiment"></span></span>
+            <span class="vue-batiment">${motif(dessin)}</span>
+        </button></li>`;
+    }
+    return `<div class="contenu-page atlas fiche-lieu page-lieux-droite">
         <div class="image-lieu${img ? "" : " inconnue"}">${img ? `<img src="${echapper(reduire(img, 900))}" alt="${echapper(nomDe(e))}" draggable="false">`
-            : `<span aria-hidden="true">?</span><small>${e.Etat === "visite" ? "L'image du lieu n'est pas encore faite." : "Le groupe n'y est pas encore allé."}</small>`}</div>
-        ${bats.length ? `<div class="sous-titre-groupe">Les bâtiments connus</div><ul class="batiments-lieu">${bats.map(x => `<li><button type="button" class="ligne-clan${vue.batiment === x.Id ? " choisi" : ""}" data-action="lieux" data-li="batiment" data-id="${echapper(x.Id)}">${echapper(x.Nom || "Bâtiment")}</button>
-            ${vue.batiment === x.Id ? `<div class="detail-batiment">${b ? `${b.image ? `<img src="${echapper(reduire(b.image, 500))}" alt="" draggable="false" loading="lazy">` : ""}<p>${echapper(court(b.description, 420) || "Rien de plus à en dire.")}</p>` : `<p class="fiche-attente">…</p>`}</div>` : ""}</li>`).join("")}</ul>` : ""}
-      </div>${(window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.FLECHE_DEFILE) || ""}`;
+            : `<span aria-hidden="true">?</span><small>${e.Etat === "visite" ? "L'image du lieu n'est pas encore faite." : "Le groupe n'y est pas encore allé."}</small>`}
+            ${coin.repeat(4)}
+        </div>
+        <h2 class="titre-batiments">${grecque}${encadre("Bâtiments du lieu")}${grecque}</h2>
+        <ul class="batiments-lieu defile-fiche">${bats.map(ligne).join("")}</ul>
+        ${grecque}
+      </div>`;
 }
 
 // ---------------------------------------------------------------------
@@ -285,28 +351,77 @@ function maj(force) {
     const s = etat();
     const e = vue.fiche ? s.liste.find(x => x.id === vue.fiche) : null;
     if (vue.fiche && !e) vue.fiche = "";       // (aucune fiche inconnue : un id qui n'est pas au registre ne s'ouvre pas)
-    const signature = JSON.stringify([vue, s.liste, ici(), partie().Position_Groupe, voyageEnCours(), estDev(), vue.batiment && batiments[vue.batiment]]);
+    const signature = JSON.stringify([vue.region, vue.recherche, vue.fiche, vue.note, s.liste, ici(), partie().Position_Groupe, voyageEnCours(), estDev()]);
     if (!force && signature === sig) return;
     sig = signature;
     // Le champ de recherche garde la main pendant qu'on écrit.
     const actif = document.activeElement, champ = actif && actif.classList && actif.classList.contains("recherche-lieux") && pages.g.contains(actif);
     const curseur = champ ? actif.selectionStart : null;
     const defilement = pages.g.querySelector(".liste-regions-lieux")?.scrollTop || 0;
+    const memeFiche = e && pages.d.dataset.fiche === e.id;
+    const haut = memeFiche ? pages.d.querySelector(".batiments-lieu").scrollTop : 0;
+    const gauche = memeFiche ? pages.g.querySelector(".dossier-lieu").scrollTop : 0;
+    fermerEcoutes();
+    pages.d.dataset.fiche = e?.id || "";
     pages.g.innerHTML = e ? htmlFicheGauche(e) : htmlRegistreGauche(s);
     pages.d.innerHTML = e ? htmlFicheDroite(e) : htmlRegistreDroite(s);
+    if (e) {
+        pages.d.querySelector(".batiments-lieu").scrollTop = haut;
+        pages.g.querySelector(".dossier-lieu").scrollTop = gauche;
+        pages.d.querySelectorAll(".batiment-lieu").forEach(b => observation.observe(b));
+    }
     const regions = pages.g.querySelector(".liste-regions-lieux");
     if (regions) regions.scrollTop = defilement;
     if (champ) { const c = pages.g.querySelector(".recherche-lieux"); if (c) { c.focus(); try { c.setSelectionRange(curseur, curseur); } catch (er) {} } }
 }
 const noter = (t) => { vue.note = t || ""; const n = document.getElementById("note-lieux"); if (n) n.textContent = vue.note; };
-async function lireBatiment(id) {
-    if (batiments[id]) return;
-    try {
-        const s = await getDoc(doc(db, "Monde_Batiment", id));
-        const b = s.exists() ? s.data() : {};
-        batiments[id] = { nom: b.Nom_Batiment || "", description: b.Description_Details || "", image: b.URL_Cloudinary || "" };
-    } catch (e) { batiments[id] = { nom: "", description: "", image: "" }; }
-    maj(true);
+// Les bâtiments sont créés avant leur image. Observer les lignes visibles le
+// temps que la vue arrive, puis conserver le résultat pour les rendus suivants.
+const ecoutes = new Map();
+function detacher(bouton) {
+    ecoutes.get(bouton)?.();
+    ecoutes.delete(bouton);
+}
+function fermerEcoutes() {
+    observation.disconnect();
+    ecoutes.forEach(arret => arret());
+    ecoutes.clear();
+}
+const observation = new IntersectionObserver(entrees => {
+    for (const {target, isIntersecting} of entrees) {
+        if (!isIntersecting || !pages.d.contains(target)) detacher(target);
+        else suivreBatiment(target);
+    }
+});
+function suivreBatiment(bouton) {
+    if (ecoutes.has(bouton)) return;
+    const id = bouton.dataset.id;
+    const groupe = window.ID_PARTIE_COURANTE;
+    const lieu = DEC().entree(vue.fiche)?.ID_Lieu || vue.fiche;
+    const cle = JSON.stringify([groupe, lieu, id]);
+    if (batiments.has(cle)) return illustrerBatiment(bouton, batiments.get(cle));
+    const arret = onSnapshot(doc(db, "Monde_Batiment", id), s => {
+        if (!pages.d.contains(bouton) || groupe !== window.ID_PARTIE_COURANTE) return;
+        const b = s.data();
+        if (!b || (b.ID_Partie && b.ID_Partie !== groupe) || (b.ID_Lieu && b.ID_Lieu !== lieu)) return;
+        const infos = { description: b.Description_Details || "", image: b.URL_Cloudinary || "" };
+        illustrerBatiment(bouton, infos);
+        if (infos.image) {
+            batiments.set(cle, infos);
+            detacher(bouton);
+            observation.unobserve(bouton);
+        }
+    }, () => detacher(bouton));
+    ecoutes.set(bouton, arret);
+}
+function illustrerBatiment(bouton, infos) {
+    bouton.querySelector(".detail-batiment").textContent = infos.description;
+    if (!infos.image) return;
+    const image = new Image();
+    image.alt = "";
+    image.draggable = false;
+    image.onload = () => bouton.querySelector(".vue-batiment").replaceChildren(image);
+    image.src = reduire(infos.image, 640);
 }
 
 // ---------------------------------------------------------------------
@@ -317,7 +432,19 @@ export async function agir(cible) {
     if (li === "region") { son(); regionAutomatique = false; vue.region = regionDe(cible.dataset.region); vue.note = ""; maj(true); return; }
     if (li === "registre") { son(); vue.fiche = ""; vue.batiment = ""; vue.note = ""; maj(true); return; }
     if (li === "fiche") { son(); if (DEC() && DEC().entree(id)) { vue.fiche = id; vue.batiment = ""; vue.note = ""; } maj(true); return; }
-    if (li === "batiment") { son(); vue.batiment = vue.batiment === id ? "" : id; maj(true); if (vue.batiment) lireBatiment(id); return; }
+    if (li === "batiment") {
+        const boutons = [...pages.d.querySelectorAll(".batiment-lieu")];
+        const choix = boutons.find(b => b.dataset.id === id);
+        if (!choix) return;
+        son();
+        vue.batiment = vue.batiment === id ? "" : id;
+        boutons.forEach(b => b.setAttribute("aria-expanded", String(b.dataset.id === vue.batiment)));
+        if (vue.batiment) {
+            suivreBatiment(choix);
+            choix.scrollIntoView({ block: "nearest" });
+        }
+        return;
+    }
     const e = DEC() && DEC().entree(id);
     if (!e) return;
     if (li === "aller" || li === "chercher") {
@@ -372,7 +499,7 @@ function signaler(oui) {
     const b = document.querySelector('.onglet-livre[data-onglet="lieux"]');
     if (b) b.classList.toggle("nouveaute", !!oui);
 }
-window.addEventListener("partie-courante-maj", () => { regionAutomatique = true; });
+window.addEventListener("partie-courante-maj", () => { regionAutomatique = true; fermerEcoutes(); batiments.clear(); });
 window.addEventListener("lieu-decouvert", () => signaler(true));
 window.addEventListener("zones-livre-maj", () => maj(true));
 window.addEventListener("villages-regionaux-maj", () => maj(true));

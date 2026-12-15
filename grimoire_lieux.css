@@ -131,34 +131,105 @@
 .vide-atlas { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8em; color: #684728; text-align: center; font-size: calc(3.25 * var(--u)); }
 .vide-atlas .gravure-atlas { width: 30%; aspect-ratio: 2; opacity: .65; }
 .atlas #note-lieux { font-size: calc(2.9 * var(--u)); text-align: center; font-style: italic; }
-.image-lieu.inconnue span { font-family: 'Cinzel', serif; font-weight: 700; color: rgba(90, 60, 30, 0.55); }
-.identite-lieu .etat-visite { color: #1f4a22; }
-.identite-lieu .etat-localise { color: #7a4f1c; }
-.identite-lieu .etat-mentionne { color: #8a6a4a; }
+/* Fiche d'un lieu. Les frises et gravures se superposent au papier du livre. */
+.page-lieux .contenu-page.fiche-lieu {
+  --bronze: #88511d; --terre: #633613;
+  --trait: linear-gradient(90deg, transparent, #906437bb 6%, #8a552777 67%, #8a5527a8 95%, transparent);
+  padding: calc(6 * var(--u)) calc(5.5 * var(--u)) calc(4.2 * var(--u));
+  font-size: calc(2.82 * var(--u)); line-height: 1.18;
+}
+.fiche-lieu .laurier-atlas { color: var(--bronze); height: 1.44em; width: 1em; }
+.fiche-lieu h2 { overflow-wrap: anywhere; }
+.grecque-lieu {
+  display: block; flex-shrink: 0; width: 100%; height: calc(var(--u) * 2.45);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M0 1H20M0 19H20M0 15H15V5H5V10H10M20 15V4' stroke='%237d4818' stroke-width='2' fill='none'/%3E%3C/svg%3E") center/auto 100% repeat-x;
+  opacity: .8; mask-image: linear-gradient(90deg,transparent,#000 6% 94%,transparent);
+}
+.motif-lieu, .embleme-batiment { position: relative; display: block; overflow: hidden; pointer-events: none; }
+.motif-lieu { mix-blend-mode: multiply; filter: sepia(.35) saturate(.78); }
+.motif-lieu img, .embleme-batiment img { position: absolute; max-width: none; max-height: none; }
+.frontispice-lieu { display: flex; flex-direction: column; align-items: center; flex: none; }
+.frontispice-lieu h2 { width: 100%; }
+.frontispice-lieu .motif-lieu { width: 82%; height: calc(11.5 * var(--u)); margin-top: calc(-1.9 * var(--u)); }
+.frontispice-lieu .grecque-lieu { width: 72%; }
+.dossier-lieu { min-height: 0; flex: 1; margin: calc(1.4 * var(--u)) 0 0; overflow-x: hidden; overflow-wrap: anywhere; touch-action: pan-y; }
+.dossier-lieu section { position: relative; padding: calc(.85 * var(--u)) 1%; }
+.dossier-lieu section + section { background: var(--trait) top / 100% 1px no-repeat; }
+.dossier-lieu h3 {
+  display: flex; align-items: center; margin: 0; gap: .45em;
+  font-size: calc(3.65 * var(--u)); letter-spacing: -.025em; line-height: 1.05;
+}
+.dossier-lieu h3 svg { width: calc(6.6 * var(--u)); height: calc(6 * var(--u)); flex: none; color: var(--terre); }
+.description-lieu { min-height: calc(28 * var(--u)); }
+.description-lieu h3, .rumeurs-lieu h3 { background: var(--trait) bottom / 100% 1px no-repeat; padding-bottom: .15em; }
+.description-lieu h3 { font-style: italic; font-size: calc(4.1 * var(--u)); }
+.description-lieu p { margin: .45em 2.2% .36em; line-height: 1.14; white-space: pre-line; text-align: justify; }
+.donnee-lieu { min-height: calc(12.1 * var(--u)); display: grid; grid-template-columns: 31% 55% 14%; align-items: center; }
+.donnee-lieu p { padding: 0 2%; font-size: .96em; }
+.donnee-lieu .motif-lieu { width: 100%; height: calc(10.2 * var(--u)); }
+.donnee-lieu:nth-child(2) .motif-lieu { transform: scale(.9) rotate(26deg); }
+.rumeurs-lieu h3 { width: 78%; }
+.rumeurs-lieu .motif-lieu { position: absolute; right: 0; bottom: 0; width: 23%; aspect-ratio: 1.12; opacity: .9; }
+.rumeurs-lieu { min-height: calc(21 * var(--u)); }
+.fiche-lieu .indices-lieu { padding: .3em 21% 0 11%; font-size: .94em; line-height: 1.1; }
+.indices-lieu li { position: relative; margin-bottom: .22em; }
+.indices-lieu li::before { content: ""; position: absolute; left: -.92em; top: .32em; width: .43em; height: .43em; background: var(--terre); transform: rotate(45deg); }
+.identite-lieu { font-style: italic; color: var(--terre); text-align: center; font-size: .92em; }
+.pied-fiche-lieu, .actions-lieux { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5em; }
+.pied-fiche-lieu { margin: .38em 0 .55em; gap: 1em; }
+.pied-fiche-lieu button:disabled { opacity: .55; cursor: default; }
+.pied-fiche-lieu .bouton-dev-clan { color: #861f11; }
+.pied-fiche-lieu button:enabled:hover { filter: drop-shadow(0 1px 3px #ab681b); }
+.pied-fiche-lieu small { margin-left: .35em; }
+.note-lieux { font-style: italic; font-size: .93em; color: var(--terre); }
+.fiche-lieu #note-lieux:not(:empty) { margin-bottom: .45em; }
 
-/* La fiche d'un lieu */
-.retour-lieux { align-self: flex-start; margin-bottom: calc(var(--u) * 1); }
-.identite-lieu { margin: 0 0 calc(var(--u) * 1); font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.8); color: #4a3020; }
-.identite-lieu .etat-lieu { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 2.2); letter-spacing: .06em; text-transform: uppercase; display: inline; margin-right: calc(var(--u) * 1); }
-.alias-lieu, .details-lieu { margin: 0 0 calc(var(--u) * 1); font-style: italic; font-size: calc(var(--u) * 2.6); color: #6b4a2b; }
-.description-lieu { margin: 0 0 calc(var(--u) * 1.4); font-family: 'IM Fell English', 'Almendra', serif; font-size: calc(var(--u) * 3); line-height: 1.35; color: #24150a; }
-.indices-lieu { margin: 0 0 calc(var(--u) * 1.4); padding-left: calc(var(--u) * 3); font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.8); color: #24150a; }
-.indices-lieu li { margin-bottom: calc(var(--u) * 0.5); }
-.indices-lieu li.incertain { font-style: italic; color: #4a3020; }
-.actions-lieux { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.8); margin-top: calc(var(--u) * 1.6); width: 100%; }
-.bouton-lieux:disabled { opacity: 0.45; cursor: default; }
-.note-lieux { min-height: 1.2em; margin: calc(var(--u) * 0.8) 0 0; font-style: italic; font-size: calc(var(--u) * 2.6); color: #5c3a21; text-align: center; }
-.image-lieu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 1); width: 100%; box-sizing: border-box;
-  margin-bottom: calc(var(--u) * 1.6); border-radius: calc(var(--u) * 1); overflow: hidden; }
-.image-lieu img { display: block; width: 100%; height: auto; max-height: calc(var(--u) * 70); object-fit: contain; pointer-events: none; }
-.image-lieu.inconnue { min-height: calc(var(--u) * 40); border: 1px dashed rgba(90, 60, 30, 0.45); background: rgba(120, 85, 45, 0.08); }
-.image-lieu.inconnue span { font-size: calc(var(--u) * 22); line-height: 1; }
-.image-lieu.inconnue small { font-style: italic; font-size: calc(var(--u) * 2.6); color: #6b4a2b; }
-.batiments-lieu { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: calc(var(--u) * 0.8); }
-.batiments-lieu .ligne-clan.choisi { font-weight: 700; }
-.detail-batiment { margin: calc(var(--u) * 0.6) 0 calc(var(--u) * 0.6) calc(var(--u) * 2); font-family: 'Almendra', serif; font-size: calc(var(--u) * 2.7); color: #24150a; }
-.detail-batiment img { display: block; max-width: 100%; max-height: calc(var(--u) * 36); margin-bottom: calc(var(--u) * 0.6); border-radius: calc(var(--u) * 0.8); pointer-events: none; }
-.detail-batiment p { margin: 0; }
+/* La vue du lieu est encadrée de quatre méandres et de deux filets de bronze. */
+.image-lieu {
+  position: relative; width: 99%; align-self: center; height: calc(49 * var(--u)); flex: none;
+  border: 1px solid var(--terre); padding: calc(.5 * var(--u)); box-shadow: inset 0 0 0 1px #e6c691, 0 1px 4px #693d232e;
+}
+.image-lieu img { width: 100%; height: 100%; object-fit: cover; border: 1px solid #764419; pointer-events: none; }
+.image-lieu.inconnue {
+  background: radial-gradient(ellipse at center,#a26c272e,transparent 70%); color: var(--terre);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.image-lieu.inconnue span { font-size: 7em; line-height: 1; opacity: .56; }
+.image-lieu.inconnue small { font-size: 1em; font-style: italic; }
+.coin-lieu { position: absolute; width: 8%; color: #65360f; filter: drop-shadow(0 0 1px #ffdca0) drop-shadow(0 0 1px #fff3cc); }
+.coin-lieu:first-of-type { left: 0; top: 0; }
+.coin-lieu:nth-of-type(2) { right: 0; top: 0; transform: rotate(90deg); }
+.coin-lieu:nth-of-type(3) { right: 0; bottom: 0; transform: rotate(180deg); }
+.coin-lieu:last-of-type { left: 0; bottom: 0; transform: rotate(-90deg); }
+.fiche-lieu .titre-batiments { margin: .34em 0; font-size: calc(4.5 * var(--u)); white-space: nowrap; gap: .32em; }
+.titre-batiments .laurier-atlas:nth-last-child(2) { transform: scaleX(-1); }
+.titre-batiments .grecque-lieu { flex: 1; width: auto; }
+.fiche-lieu .batiments-lieu { margin-bottom: calc(1.35 * var(--u)); }
+.batiments-lieu .ligne-atlas { margin: 0 0 calc(.88 * var(--u)); padding: 0; isolation: auto; }
+.batiments-lieu .ligne-atlas:last-child { margin-bottom: 0; }
+.batiments-lieu .ligne-atlas::before { z-index: 0; }
+.batiments-lieu .ligne-atlas::after { display: none; }
+.batiments-lieu .ligne-atlas:hover { background: radial-gradient(ellipse,#ffe2a654,transparent); }
+.batiments-lieu .batiment-lieu {
+  position: relative; display: grid; grid-template-columns: 12% 1fr 25%; align-items: center; gap: 2.2%;
+  width: 100%; min-height: calc(13 * var(--u)); padding: 0 .6% 0 1.8%; touch-action: pan-y; text-align: left;
+}
+.embleme-batiment { width: 90%; aspect-ratio: 1; clip-path: polygon(9% 0,91% 0,100% 9%,100% 91%,91% 100%,9% 100%,0 91%,0 9%); }
+.texte-batiment { display: block; padding: .12em 0; min-width: 0; overflow-wrap: anywhere; }
+.texte-batiment b { display: block; font-size: calc(3.85 * var(--u)); letter-spacing: -.025em; line-height: 1.04; }
+.detail-batiment { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: .89em; line-height: 1.1; margin-top: .13em; }
+.vue-batiment { position: relative; width: 100%; height: calc(13 * var(--u)); }
+.vue-batiment .motif-lieu { height: 100%; width: 100%; }
+.vue-batiment > img {
+  width: 100%; height: 100%; object-fit: cover; filter: sepia(.24) saturate(.89);
+  mask-image: linear-gradient(90deg,transparent,#000 24% 89%,transparent), linear-gradient(transparent,#000 13% 84%,transparent);
+  mask-composite: intersect;
+}
+.batiment-lieu[aria-expanded=true] { grid-template-columns: 12% 1fr; padding: 1.6%; row-gap: .5em; }
+.batiment-lieu[aria-expanded=true] .detail-batiment { display: block; font-size: 1em; line-height: 1.2; white-space: pre-line; }
+.batiment-lieu[aria-expanded=true] .vue-batiment { grid-column: 1/-1; height: auto; display: flex; justify-content: center; }
+.batiment-lieu[aria-expanded=true] .vue-batiment > img { max-height: calc(46 * var(--u)); height: auto; object-fit: contain; }
+.batiment-lieu[aria-expanded=true] .motif-lieu { width: 40%; height: auto; aspect-ratio: 1.2; }
 
 /* Le signal discret d'une nouvelle découverte, sur l'onglet Lieux du bandeau */
 .onglet-livre.nouveaute::after { content: ""; position: absolute; top: 18%; right: 10%; width: 7px; height: 7px; border-radius: 50%;
