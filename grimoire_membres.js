@@ -14,12 +14,8 @@
 const G = () => window.GRIMOIRE;
 const C = () => window.CAMP || null;
 const R = () => (window.CAMP && window.CAMP.regles) || null;
-const D = () => (window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.dessins) || {};
-const lavis = (...a) => (D().lavis ? D().lavis(...a) : "");
 const echapper = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const son = () => { try { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); } catch (e) {} };
-const FLEURON = `<svg class="fleuron" viewBox="0 0 200 24" aria-hidden="true"><path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/><circle cx="100" cy="12" r="2.2"/></svg>`;
-const TEINTE = { couleurs: ["#8a5fb0", "#a37cc4", "#6d4890"], opacite: 0.3, nom: "membres-clan" };
 
 let pages = null, infos = {}, sig = "";
 
@@ -27,6 +23,13 @@ function creer() {
     if (pages) return pages;
     const page = (cote) => { const el = document.createElement("div"); el.className = `page-grimoire page-papier ${cote} page-fiches page-membres`; el.id = "grimoire-membres-" + cote[0]; return el; };
     pages = { g: page("gauche"), d: page("droite") };
+    pages.g.addEventListener("input", e => {
+        if (e.target.matches(".recherche-clan")) filtrer(e.target.value);
+    });
+    for (const feuille of [pages.g, pages.d]) {
+        feuille.addEventListener("load", imageChargee, true);
+        feuille.addEventListener("error", imageAbsente, true);
+    }
     return pages;
 }
 function poser() {
@@ -65,50 +68,147 @@ export function groupes(camp, info) {
     const parTache = (a, b) => (rangTache(tacheDe(a, camp)) - rangTache(tacheDe(b, camp))) || tri(a, b);
     return { joueurs: autres.filter(id => (info[id] || {}).heros).sort(parJoueur), pnj: autres.filter(id => !(info[id] || {}).heros).sort(parTache), narrateur };
 }
-// Une liste coupée en paquets : une fine séparation, et son nom en tout petit, à chaque changement de paquet.
-// (v557) Nico : « dans la page membres du camp, mets les titres de tâches en plus gros, gras et vert foncé » (`tache`).
-function listeEnPaquets(ids, cle, titre, camp, tache) {
-    let avant = null;
-    return `<ul class="liste-clan">${ids.map(id => {
-        const k = cle(id), sep = k !== avant ? `<li class="separation-clan${tache ? " tache-clan" : ""}" aria-hidden="true"><span>${echapper(titre(k))}</span></li>` : "";
-        avant = k;
-        return sep + ligne(id, camp);
-    }).join("")}</ul>`;
+const gravures = globalThis.IMAGES.url("img:v1797324991/Ivalis/Personnages/clan-607.png");
+const laurier = `<svg class="laurier-clan" viewBox="0 0 46 70" fill="currentColor" aria-hidden="true">
+    <path d="M44 68Q-3 50 16 9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <path d="M14 15Q12 7 23 0Q23 11 14 15M11 24Q2 21 5 9Q14 15 11 24M12 25Q13 14 25 12Q21 23 12 25M11 35Q1 32 0 21Q10 26 11 35M13 36Q10 26 23 21Q21 32 13 36M17 46Q4 44 2 33Q12 35 17 46M17 45Q11 36 23 31Q23 42 17 45M24 55Q13 57 7 46Q18 47 24 55M24 54Q16 49 24 39Q30 49 24 54M34 62Q24 68 14 58Q27 56 34 62M34 61Q25 58 29 47Q38 51 34 61"/>
+</svg>`;
+const frise = '<span class="grecque-lieu" aria-hidden="true"></span>';
+const anneaux = `<svg class="anneaux-clan" aria-hidden="true" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="3">
+    <circle cx="14" cy="14" r="10"/><circle cx="26" cy="14" r="10"/></svg>`;
+function gravure(motif) {
+    return `<span class="gravure-clan ${motif}" aria-hidden="true"><img src="${gravures}" alt="" draggable="false"></span>`;
 }
-function ligne(id, camp) {
-    const i = infos[id] || {}, mb = ((camp || {}).Membres || {})[id] || {};
+function titre(nom, motif) {
+    return `<header><h2>${laurier}${nom}${laurier}</h2>${gravure(motif)}${frise}</header>`;
+}
+function principal(camp) {
+    let joueur;
+    try { joueur = localStorage.getItem("ID_JOUEUR_COURANT"); } catch { return ""; }
+    if (!joueur) return "";
+    const persos = window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
+    const id = R()?.herosPrincipal(joueur, persos, window.PARTIE_DATA?.Heros_Principaux);
+    return id && camp.Membres?.[id] ? id : "";
+}
+function portrait(ref, nom) {
+    // Le portrait original reste intact. Si la détection échoue, cadrer le haut de la silhouette.
+    const source = ref && globalThis.IMAGES.url(ref, { ajustement: "visage" });
+    const secours = ref && globalThis.IMAGES.url(ref, 480);
+    return `<span class="visage-clan" aria-hidden="true">${source
+        ? `<img draggable="false" alt="" src="${echapper(source)}" data-secours="${echapper(secours)}">`
+        : echapper(nom.slice(0, 1).toUpperCase())}</span>`;
+}
+function imageChargee({ target: img }) {
+    if (!img.closest?.(".visage-clan")) return;
+    img.classList.toggle("en-pied", img.naturalHeight > img.naturalWidth * 1.24);
+}
+function imageAbsente({ target: img }) {
+    if (img.closest?.(".gravure-clan")) {
+        if (img.getAttribute("src") !== "images/grimoire/clan-607.jpg") img.src = "images/grimoire/clan-607.jpg";
+    } else if (img.closest?.(".visage-clan")) {
+        if (img.dataset.secours && img.dataset.secours !== img.getAttribute("src")) {
+            img.src = img.dataset.secours;
+            delete img.dataset.secours;
+        } else {
+            img.replaceWith(img.closest(".portrait-clan").dataset.nom.slice(0, 1).toUpperCase());
+        }
+    }
+}
+
+function ligne(id, camp, mien, narrateur = false) {
+    const i = infos[id] || {}, mb = camp.Membres[id];
     const nom = i.nom || mb.Nom || id;
-    const portrait = i.portrait ? `<img src="${echapper(globalThis.IMAGES.url(i.portrait))}" alt="" draggable="false">` : `<span>${echapper(String(nom).slice(0, 1).toUpperCase())}</span>`;
-    return `<li class="membre-clan">
-        <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}" title="Ses fils invisibles">${portrait}</button>
-        <button type="button" class="ligne-clan" data-action="membres" data-mb="fiche" data-id="${echapper(id)}"><b>${echapper(nom)}</b> — ${echapper(i.classe || "sans classe")} — niv. ${Number(i.niveau) || 1}</button></li>`;
+    const classe = i.classe || i.occupation || "sans classe";
+    const detail = narrateur ? "Narrateur du clan" : i.heros ? classe + " · " + nomJoueur(i.joueur || mb.Joueur) : classe;
+    const niveau = `<span class="niveau-clan">${laurier}Niv. ${Number(i.niveau) || 1}${laurier}</span><span class="chevron-clan" aria-hidden="true"></span>`;
+    return `<li class="membre-clan${id === mien ? " mon-heros" : ""}">
+        <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
+            aria-label="Fils invisibles de ${echapper(nom)}" title="Ses fils invisibles">${portrait(i.portrait, nom)}${i.heros ? anneaux : ""}</button>
+        <button type="button" class="ligne-clan" data-action="membres" data-mb="${narrateur ? "liens" : "fiche"}" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
+            ${id === mien ? 'aria-current="true" title="Mon héros"' : ""}>
+            <span class="identite-clan"><b>${echapper(nom)}</b> <i>${echapper(detail)}</i></span>
+            ${narrateur ? gravure("encrier") : niveau}
+        </button></li>`;
 }
-function htmlGauche(camp, gr) {
-    return `<div class="contenu-page page-membres-gauche defile-fiche">
-        <div class="entete-groupe">${lavis(TEINTE, "membres-clan-titre")}<span class="titre-page-fiche">Les membres du clan</span></div>${FLEURON}
-        <div class="sous-titre-groupe">Les personnages des joueurs</div>
-        ${gr.joueurs.length ? listeEnPaquets(gr.joueurs, id => (infos[id] || {}).joueur || "", nomJoueur, camp) : `<p class="fiche-attente">Aucun personnage de joueur pour l'instant.</p>`}
+function htmlGauche(camp, gr, mien) {
+    const joueurs = gr.joueurs.includes(mien) ? [mien, ...gr.joueurs.filter(id => id !== mien)] : gr.joueurs;
+    return `<div class="contenu-page registre-clan page-membres-gauche">
+        ${titre("Héros", "temple")}
+        <ul class="liste-clan defile-fiche">${joueurs.map(id => ligne(id, camp, mien)).join("")}</ul>
+        <p class="vide-clan">${joueurs.length ? "Aucun héros trouvé." : "Aucun héros pour le moment."}</p>
         ${estDev() ? `<button type="button" class="lien-fiche creer-clan bouton-dev-clan" data-action="membres" data-mb="creer" title="Créer un nouveau personnage : l'ancien est effacé une fois le nouveau créé">Remplacer son personnage (DEV)</button>
         <button type="button" class="lien-fiche recruter-clan bouton-dev-clan" data-action="membres" data-mb="recruter-dev" title="Une recrue au peuple tiré au hasard ; sa fiche s'ouvre sur son installation">+ Recruter un PNJ (DEV)</button>
         <p class="note-membres" id="note-membres" aria-live="polite"></p>` : ""}
+        <footer>${frise}<label>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
+          <input type="search" class="recherche-clan" placeholder="Rechercher un membre" aria-label="Rechercher un membre du clan" autocomplete="off">
+        </label>${frise}</footer>
       </div>`;
 }
-function htmlDroite(camp, gr) {
-    return `<div class="contenu-page page-membres-droite defile-fiche">
-        <div class="sous-titre-groupe">Les PNJ jouables</div>
-        ${gr.pnj.length ? listeEnPaquets(gr.pnj, id => tacheDe(id, camp), nomTache, camp, true) : `<p class="fiche-attente">Aucun PNJ dans le clan.</p>`}
-        ${gr.narrateur ? `<div class="place-narrateur-clan"><div class="sous-titre-groupe">Le narrateur</div><ul class="liste-clan">${ligne(gr.narrateur, camp)}</ul></div>` : ""}
-      </div>${(window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.FLECHE_DEFILE) || ""}`;
+function htmlDroite(camp, gr, mien) {
+    let avant = null;
+    const lignes = gr.pnj.map(id => {
+        const tache = tacheDe(id, camp);
+        const nom = tache === "chasser" ? "Chasse et cueillette" : nomTache(tache);
+        const sep = tache === avant ? "" : `<li class="separation-clan tache-clan"><span>${echapper(nom)}</span></li>`;
+        avant = tache;
+        return sep + ligne(id, camp, mien);
+    });
+    return `<div class="contenu-page registre-clan page-membres-droite">
+        ${titre("Compagnons", "campement")}
+        <ul class="liste-clan defile-fiche">${lignes.join("")}</ul>
+        <p class="vide-clan">${lignes.length ? "Aucun compagnon trouvé." : "Aucun compagnon au camp."}</p>
+        ${gr.narrateur ? `<ul class="place-narrateur-clan">${ligne(gr.narrateur, camp, mien, true)}</ul>` : ""}
+        ${frise}
+      </div>`;
+}
+const normaliser = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function filtrer(recherche) {
+    const mots = normaliser(recherche).split(/\s+/);
+    for (const feuille of [pages.g, pages.d]) {
+        const liste = feuille.querySelector(".liste-clan");
+        let titre, visibles = 0;
+        for (const ligne of liste.children) {
+            if (ligne.classList.contains("separation-clan")) {
+                titre = ligne;
+                titre.hidden = true;
+                continue;
+            }
+            const texte = normaliser(ligne.textContent + " " + (titre?.textContent || ""));
+            ligne.hidden = !mots.every(m => texte.includes(m));
+            if (!ligne.hidden) {
+                if (titre) titre.hidden = false;
+                visibles++;
+            }
+        }
+        const narrateur = feuille.querySelector(".place-narrateur-clan");
+        if (narrateur) narrateur.hidden = !mots.every(m => normaliser(narrateur.textContent).includes(m));
+        liste.nextElementSibling.hidden = visibles > 0 || (narrateur && !narrateur.hidden);
+        liste.scrollTop = 0;
+    }
 }
 function maj(force) {
     if (!pages) return;
-    const camp = C() && C().lire ? C().lire() : null;
-    const s = JSON.stringify([camp && camp.Membres, infos, estDev()]);
+    const camp = C()?.lire?.();
+    if (!camp) return;
+    const gr = groupes(camp, infos), mien = principal(camp);
+    const s = JSON.stringify([estDev(), mien, Object.entries(camp.Membres || {}).map(([id, mb]) => {
+        const i = infos[id] || {};
+        return [id, mb.Nom, mb.Tache, i.nom, i.heros, i.classe, i.occupation, i.niveau, i.portrait, i.heros && nomJoueur(i.joueur || mb.Joueur)];
+    }), gr.narrateur]);
     if (!force && s === sig) return;
     sig = s;
-    const gr = groupes(camp, infos);
-    pages.g.innerHTML = htmlGauche(camp, gr);
-    pages.d.innerHTML = htmlDroite(camp, gr);
+    const champ = pages.g.querySelector(".recherche-clan");
+    const recherche = champ?.value || "", actif = champ && champ === document.activeElement;
+    const curseur = champ?.selectionStart;
+    const positions = [pages.g, pages.d].map(p => p.querySelector(".liste-clan")?.scrollTop || 0);
+    pages.g.innerHTML = htmlGauche(camp, gr, mien);
+    pages.d.innerHTML = htmlDroite(camp, gr, mien);
+    const nouveau = pages.g.querySelector(".recherche-clan");
+    nouveau.value = recherche;
+    filtrer(recherche);
+    [pages.g, pages.d].forEach((p, i) => { p.querySelector(".liste-clan").scrollTop = positions[i]; });
+    if (actif) { nouveau.focus({ preventScroll: true }); nouveau.setSelectionRange(curseur, curseur); }
 }
 
 // LES GESTES : un membre, sa fiche (un PNJ sans fiche d'aventurier : elle est créée, comme dans la gestion ; le
@@ -155,6 +255,8 @@ export function ouvrir() {
     if (!g || !g.enPartie || !g.enPartie()) return false;
     poser();
     if (!pages || !g.pagesMembres().length) return false;
+    const champ = pages.g.querySelector(".recherche-clan");
+    if (champ) champ.value = "";
     maj(true);
     lireInfos();
     const aller = (essai) => {

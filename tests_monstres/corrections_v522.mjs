@@ -164,11 +164,38 @@ await section(async () => {
     return { gauche: liste(g), droite: liste(d.querySelector(".page-membres-droite > .liste-clan").parentNode).filter(x => x !== "Thémès"),
       creer: creer && { rouge: getComputedStyle(creer).color, texte: creer.textContent.trim() }, recruter: recruter && { rouge: getComputedStyle(recruter).color, apres: !!(creer && creer.compareDocumentPosition(recruter) & Node.DOCUMENT_POSITION_FOLLOWING) } };
   });
-  verifier("les personnages des joueurs : une petite séparation par joueur (Ben : Aldo, Thorin ; Nico : Lyra)", m.gauche.join("|") === "[Ben]|Aldo|Thorin|[Nico]|Lyra", JSON.stringify(m.gauche));
-  verifier("les PNJ : une petite séparation par tâche, dans l'ordre des tâches, le repos en dernier", m.droite.join("|") === "[Cuisiner]|Ara|[Chasseur / Cueilleur]|Bob|Zoé|[Au repos]|Kai", JSON.stringify(m.droite));
+  verifier("Le héros du joueur en premier, puis les autres héros", m.gauche.join("|") === "Thorin|Aldo|Lyra", JSON.stringify(m.gauche));
+  verifier("les PNJ : une petite séparation par tâche, dans l'ordre des tâches, le repos en dernier", m.droite.join("|") === "[Cuisiner]|Ara|[Chasse et cueillette]|Bob|Zoé|[Au repos]|Kai", JSON.stringify(m.droite));
   verifier("« Créer un personnage » en rouge (DEV) ; dessous, « Recruter un PNJ » (DEV), en rouge", m.creer && m.creer.rouge === "rgb(160, 18, 18)" && /DEV/.test(m.creer.texte) && m.recruter && m.recruter.rouge === "rgb(160, 18, 18)" && m.recruter.apres, JSON.stringify(m));
   const sansDev = await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); window.GRIMOIRE_MEMBRES.maj(); const g = document.getElementById("grimoire-membres-g"); const r = { creer: !!g.querySelector('[data-mb="creer"]'), recruter: !!g.querySelector('[data-mb="recruter-dev"]') }; localStorage.setItem("ivalis_DEV_MODE", "on"); window.GRIMOIRE_MEMBRES.maj(); return r; });
   verifier("hors mode DEV : ni l'un ni l'autre", !sansDev.creer && !sansDev.recruter, JSON.stringify(sansDev));
+  const portraits = await p.evaluate(() => {
+    const [g, d] = window.GRIMOIRE_MEMBRES.pages();
+    const contenu = [...g.querySelectorAll(".identite-clan i")].map(i => i.textContent.split(" · ")[1]);
+    const marges = [g,d].every(page => [...page.querySelectorAll(".portrait-clan")].every(bt => {
+      const r = bt.getBoundingClientRect(), l = bt.closest("li").getBoundingClientRect();
+      return r.height > 0 && r.top > l.top && r.bottom < l.bottom;
+    }));
+    const rouge = () => {
+      window.GRIMOIRE_MEMBRES.maj();
+      return [...g.querySelectorAll(".mon-heros .ligne-clan")].map(b => b.dataset.id).join(",");
+    };
+    const ids = [rouge()];
+    window.PARTIE_DATA.Heros_Principaux = { J1: "H3" };
+    ids.push(rouge());
+    localStorage.setItem("ID_JOUEUR_COURANT", "J2");
+    ids.push(rouge());
+    localStorage.setItem("ID_JOUEUR_COURANT", "J1");
+    delete window.PARTIE_DATA.Heros_Principaux;
+    window.GRIMOIRE_MEMBRES.maj();
+    return { contenu, marges, ids };
+  });
+  verifier("Le rouge suit le héros principal choisi et le joueur connecté", portraits.ids.join("|") === "H1|H3|H2", JSON.stringify(portraits));
+  verifier("Trois héros identifiés par joueur et portraits contenus dans les encarts", portraits.contenu.join("|") === "Ben|Ben|Nico" && portraits.marges, JSON.stringify(portraits));
+  await p.fill(".recherche-clan", "zoe");
+  const matches = await p.locator(".membre-clan:visible b, .separation-clan:visible span").allTextContents();
+  verifier("Recherche sans accent sur les deux pages, groupes vides masqués", matches.join("|") === "Chasse et cueillette|Zoé", JSON.stringify(matches));
+  await p.fill(".recherche-clan", "");
   await cap("v522-membres");
 });
 

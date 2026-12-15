@@ -2,7 +2,7 @@
 //   · un souvenir à la première personne que l'IA range chez celui dont il parle revient à celui qui dit « je » ;
 //   · le marque-page du récit : une légère ombre portée côté droit ; les deux flèches du bas plus écartées ;
 //   · le halo blanc des boutons du camp ; Paramètres grisé tant qu'aucune partie n'est chargée ;
-//   · Personnages : plus de fondu en bas des avatars, le fleuron centré ; le compteur du Grimoire des techniques ;
+//   · Personnages : plus de fondu en bas des avatars, le titre centré ; le compteur du Grimoire des techniques ;
 //   · la pose « se laver le visage » devient « s'étirer » ; les blessures : une seule chance de mourir (le 50).
 // Lancer : node tests_monstres/corrections_v567.mjs
 import fs from 'fs';
@@ -245,23 +245,23 @@ await section(async () => {
   const ruban = (rc.match(/\.ruban-image \{[\s\S]*?\}/) || [""])[0];
   verifier("le marque-page : une seconde ombre portée, légère, vers la droite (sur la page)", (ruban.match(/drop-shadow\(/g) || []).length === 2 && /drop-shadow\(calc\(var\(--u\) \* 0\.9\) calc\(var\(--u\) \* 0\.15\) calc\(var\(--u\) \* 0\.9\) rgba\(40, 20, 5, 0\.38\)\)/.test(ruban), ruban.slice(-200));
   verifier("les deux flèches du bas plus écartées (1,4 → 4)", /\.fleches-recit \{[^}]*gap: calc\(var\(--u\) \* 4\)/.test(rc));
-  verifier("le médaillon du livre Laurier garde son ombre foncée", /\.retour-livre-camp img \{[^}]*drop-shadow\(0 4px 3px #241204ce\)/.test(cs));
-  verifier("Personnages : plus de fondu en bas des avatars", /\.portrait-clan img \{ -webkit-mask-image: none; mask-image: none; \}/.test(gc));
-  verifier("…le fleuron sous « Les membres du clan » centré", /\.page-membres-gauche > \.fleuron \{[^}]*margin-left: auto; margin-right: auto;/.test(gc));
+  verifier("Le menu reste visible au camp et remplace le bouton de retour au livre", cs.includes(".camp-ouvert :is(.menu-livre, .bandeau-son.ouvert)") && !lire("camp_scene.js").includes("retour-livre-camp"));
+  verifier("Personnages : les portraits couvrent les médaillons", /\.visage-clan img \{[^}]*object-fit: cover;/.test(gc));
+  verifier("…le titre des héros centré", /\.registre-clan h2 \{[^}]*justify-content: center;/.test(gc));
   // Dans la page : le style calculé des boutons du camp et des avatars du clan.
   const r = await p.evaluate(() => {
     const st = document.createElement("style"); document.head.appendChild(st);
     const zone = document.createElement("div"); zone.innerHTML = `<div class="barre-camp"><button class="bouton-camp image-bouton-camp"><img alt=""></button></div>
-      <div class="contenu-page page-membres-gauche" style="display:flex;flex-direction:column;width:400px"><svg class="fleuron" viewBox="0 0 200 24"></svg>
-      <ul class="liste-clan"><li class="membre-clan"><button class="portrait-clan"><img alt=""></button></li></ul></div>`;
+      <div class="contenu-page registre-clan page-membres-gauche" style="display:flex;flex-direction:column;width:400px"><h2><span>Héros</span></h2>
+      <ul class="liste-clan"><li class="membre-clan"><button class="portrait-clan"><span class="visage-clan"><img alt=""></span></button></li></ul></div>`;
     document.body.appendChild(zone);
     const res = { halo: getComputedStyle(zone.querySelector(".image-bouton-camp img")).filter, masque: getComputedStyle(zone.querySelector(".portrait-clan img")).maskImage || getComputedStyle(zone.querySelector(".portrait-clan img")).webkitMaskImage,
-                  fleuron: (() => { const f = zone.querySelector(".fleuron").getBoundingClientRect(), c = zone.querySelector(".page-membres-gauche").getBoundingClientRect(); return Math.abs((f.left + f.width / 2) - (c.left + c.width / 2)); })() };
+                  titre: (() => { const f = zone.querySelector("h2 span").getBoundingClientRect(), c = zone.querySelector(".page-membres-gauche").getBoundingClientRect(); return Math.abs((f.left + f.width / 2) - (c.left + c.width / 2)); })() };
     zone.remove(); return res;
   });
   verifier("…dans la page : les boutons Laurier utilisent leur ombre intégrée sans halo blanc", r.halo === "none", r.halo);
   verifier("…dans la page : l'avatar du clan sans masque", r.masque === "none", r.masque);
-  verifier("…dans la page : le fleuron au milieu de la page (écart < 2 px)", r.fleuron < 2, String(r.fleuron));
+  verifier("…dans la page : le titre au milieu de la page (écart < 2 px)", r.titre < 2, String(r.titre));
 });
 
 // =========================================================================

@@ -153,16 +153,16 @@ await section(async () => {
   await cap("1-accueil");
 });
 
-titre("2. LE POST-IT DU SON ; QUITTER");
+titre("2. LE BANDEAU DU SON ; QUITTER");
 await section(async () => {
-  const avant = await p.evaluate(() => { const s = document.getElementById("son-postit"); return { la: !!s && s.parentNode.id, reglages: !!(s && s.querySelector("#reglages-son")), ouvert: s && s.classList.contains("ouvert") }; });
-  verifier("un post-it au haut-parleur sur l'écran du livre, les réglages du son dedans", avant.la === "ecran-grimoire" && avant.reglages && !avant.ouvert, JSON.stringify(avant));
-  await p.click(".languette-son"); await p.waitForTimeout(700);
-  const ouvert = await p.evaluate(() => { const f = document.querySelector(".feuille-son").getBoundingClientRect(); return { ouvert: document.getElementById("son-postit").classList.contains("ouvert"), haut: f.top, bas: f.bottom }; });
-  verifier("touché : le post-it des réglages descend", ouvert.ouvert && ouvert.haut > -80 && ouvert.bas > 80, JSON.stringify(ouvert));   /* (v527) son bord haut au-delà de l'écran */
+  const avant = await p.evaluate(() => { const s = document.getElementById("bandeau-son"); return { la: !!s && s.parentNode.id, reglages: !!(s && s.querySelector("#reglages-son")), ouvert: s && s.classList.contains("ouvert") }; });
+  verifier("un bandeau de son sur l'écran du livre, les réglages du son dedans", avant.la === "ecran-grimoire" && avant.reglages && !avant.ouvert, JSON.stringify(avant));
+  await p.click("#menu-livre-son"); await p.waitForTimeout(700);
+  const ouvert = await p.evaluate(() => { const f = document.querySelector("#bandeau-son").getBoundingClientRect(); return { ouvert: document.getElementById("bandeau-son").classList.contains("ouvert"), haut: f.top, bas: f.bottom }; });
+  verifier("touché : le bandeau des réglages descend", ouvert.ouvert && ouvert.haut > -80 && ouvert.bas > 80, JSON.stringify(ouvert));   /* (v527) son bord haut au-delà de l'écran */
   await cap("2-son");
   await p.mouse.click(600, 700); await p.waitForTimeout(600);
-  verifier("un toucher ailleurs le fait remonter", !(await p.evaluate(() => document.getElementById("son-postit").classList.contains("ouvert"))));
+  verifier("un toucher ailleurs le fait remonter", !(await p.evaluate(() => document.getElementById("bandeau-son").classList.contains("ouvert"))));
   await p.evaluate(() => document.getElementById("grimoire-btn-quitter").click()); await p.waitForTimeout(600);
   /* (v532) Les deux choix, tous deux proposés, en blanc gras avec un effet magique (corrections_v532). */
   const q = await p.evaluate(() => { const t = document.getElementById("grimoire-papier-quitter"), b = t.querySelector("#grimoire-quitter-jeu"), cs = getComputedStyle(b); return { sorti: t.classList.contains("sorti"), texte: [...t.querySelectorAll(".choix-quitter")].map(x => x.textContent.trim()).join("|"), couleur: cs.color, poids: cs.fontWeight, op: getComputedStyle(t).opacity }; });
@@ -213,31 +213,29 @@ await section(async () => {
     window.__campOuvert = 0; window.CAMP_SCENE = { ...(window.CAMP_SCENE || {}), ouvrir: () => { window.__campOuvert++; } };
   });
   await p.waitForTimeout(1800);
-  const r = await p.evaluate(() => {
-    const v = document.getElementById("vocal-bord"), bc = document.getElementById("grimoire-bouton-camp"), mm = document.getElementById("grimoire-marque-marche");
-    const rv = v && v.getBoundingClientRect(), rb = bc ? bc.getBoundingClientRect() : {};
-    return { vocalParent: v && v.parentNode.id, vocalCentre: rv && (rv.left + rv.width / 2), vocalHaut: rv && rv.top, l: innerWidth,
-      sansBouton: !bc, camp: !!bc && getComputedStyle(bc).display !== "none" && rb.right > innerWidth - 40 && rb.top < 40, bord: bc && getComputedStyle(bc).borderTopColor, fond: bc && getComputedStyle(bc).backgroundColor,
-      marche: mm.style.left || getComputedStyle(mm).left, s: parseFloat(getComputedStyle(document.getElementById("grimoire-scene")).getPropertyValue("--s")) };
-  });
-  verifier("le vocal en haut de l'écran, au milieu du tiers gauche", r.vocalParent === "ecran-grimoire" && Math.abs(r.vocalCentre - r.l / 6) < 3 && r.vocalHaut <= 1, JSON.stringify(r));
-  verifier("le marque-page du déplacement plus à gauche (1490 au lieu de 1636)", Math.abs(parseFloat(r.marche) - 1490 * r.s) < 2, `${r.marche} / s ${r.s}`);
-  if (!r.sansBouton) verifier("le bouton du camp en haut à droite : contour doré, intérieur noir très transparent", r.camp && r.bord === "rgb(226, 180, 76)" && /rgba\(0, 0, 0, 0\.1/.test(r.fond), JSON.stringify(r));
+  const r = await p.evaluate(() => ({
+    vocal: !!document.querySelector("#bandeau-son #bandeau-vocal"),
+    marche: !!document.getElementById("grimoire-marque-marche"),
+    camp: !!document.querySelector('.onglet-livre[data-onglet="camp"]')
+  }));
+  verifier("Le vocal est dans le bandeau du son", r.vocal);
+  verifier("Le voyage se décide dans le récit depuis la v563", !r.marche);
+  verifier("Le camp est accessible dans le menu", r.camp);
   await p.evaluate(() => (document.getElementById("grimoire-bouton-camp") || document.querySelector('.onglet-livre[data-onglet="camp"]')).click()); await p.waitForTimeout(300);   // (v546 : l'onglet « Camp »)
   verifier("…il ouvre le camp", (await p.evaluate(() => window.__campOuvert)) === 1);
   await cap("5-partie-carte");
   await p.evaluate(() => (document.getElementById("grimoire-marque-heros") || document.querySelector('.onglet-livre[data-onglet="personnages"]')).click()); await p.waitForTimeout(2600);
   const m = await p.evaluate(() => {
     const g = document.getElementById("grimoire-membres-g"), d = document.getElementById("grimoire-membres-d"), et = window.grimoireEtat(), i = window.GRIMOIRE.indexDe(g);
-    const ids = (el) => [...el.querySelectorAll(".liste-clan .ligne-clan")].map(x => x.textContent.replace(/\s+/g, " ").trim());
-    return { ici: [i, i + 1].includes(et.page), titre: g && g.querySelector(".titre-page-fiche").textContent, gauche: ids(g), droite: ids(d), bulles: !!document.getElementById("bulles-mes-personnages"),
+    const ids = (el) => [...el.querySelectorAll(".membre-clan .ligne-clan")].map(x =>
+      [x.querySelector("b").textContent, x.querySelector("i").textContent.split(" · ")[0], x.querySelector(".niveau-clan")?.textContent.trim()].join(" — "));
+    return { ici: [i, i + 1].includes(et.page), titre: g && g.querySelector("h2").textContent.trim(), gauche: ids(g), droite: ids(d), bulles: !!document.getElementById("bulles-mes-personnages"),
              narrateur: !!d.querySelector(".place-narrateur-clan"), rond: getComputedStyle(g.querySelector(".portrait-clan")).borderRadius };
   });
-  verifier("le marque-page violet : la double page « Les membres du clan » (plus de bulles)", m.ici && m.titre === "Les membres du clan" && !m.bulles, JSON.stringify(m));
-  verifier("…les personnages des joueurs, puis les PNJ jouables (alphabétiques), « nom — classe — niv. »",
-    [...m.gauche].sort().join("|") === "Lyra — Rôdeur — niv. 2|Thorin — Guerrier — niv. 3" /* (v522) rangés par joueur */ && m.droite.slice(0, 2).join("|") === "Ara — Druide — niv. 1|Zoe — sans classe — niv. 1", JSON.stringify(m));
-  // (v557) Nico : « plutôt que les bulles, l'avatar sans fond sur toute la hauteur de l'encart » (corrections_v557).
-  verifier("…le narrateur à sa place à lui ; v557 : des avatars sans rond", m.narrateur && /Thémès/.test(m.droite[2] || "") && m.rond !== "50%", JSON.stringify(m.droite));
+  verifier("la double page des héros et compagnons", m.ici && m.titre === "Héros" && !m.bulles, JSON.stringify(m));
+  verifier("…les personnages des joueurs, puis les PNJ jouables (alphabétiques), « nom — classe — Niv. »",
+    [...m.gauche].sort().join("|") === "Lyra — Rôdeur — Niv. 2|Thorin — Guerrier — Niv. 3" /* (v522) rangés par joueur */ && m.droite.slice(0, 2).join("|") === "Ara — Druide — Niv. 1|Zoe — sans classe — Niv. 1", JSON.stringify(m));
+  verifier("…le narrateur à sa place et les avatars ronds", m.narrateur && /Thémès/.test(m.droite[2] || "") && m.rond === "50%", JSON.stringify(m.droite));
   await cap("6-membres");
   const fiche = await p.evaluate(async () => { window.__fiche = null; window.GRIMOIRE_FICHES.ouvrir = (id) => { window.__fiche = id; }; document.querySelector('#grimoire-membres-g [data-id="H1"].ligne-clan').click(); await new Promise(r => setTimeout(r, 300)); return window.__fiche; });
   verifier("…un clic ouvre sa fiche", fiche === "H1", String(fiche));
@@ -248,7 +246,7 @@ await section(async () => {
   const r = await p.evaluate(() => window.GRIMOIRE_LIENS.sansLesMorts({ ames: { A: { statut: "vivant" }, B: { statut: "mort" }, C: {} }, liens: { "A>B": { de: "A", vers: "B" }, "A>C": { de: "A", vers: "C" }, "B>C": { de: "B", vers: "C" } } }));
   verifier("un mort quitte les fils invisibles, avec ses fils", Object.keys(r.ames).join() === "A,C" && Object.keys(r.liens).join() === "A>C", JSON.stringify(r));
   const h = lire("index.html");
-  verifier("mes_personnages.js retiré ; grimoire_membres.js et son_postit.js chargés", !/mes_personnages\.js/.test(h) && !fs.existsSync(path.join(RACINE, "mes_personnages.js")) && /grimoire_membres\.js\?v=\d+/.test(h) && /son_postit\.js\?v=1/.test(h) && /son_postit\.css\?v=\d+/.test(h));   // (v519) son_postit.css a monté
+  verifier("mes_personnages.js retiré ; grimoire_membres.js et son_postit.js chargés", !/mes_personnages\.js/.test(h) && !fs.existsSync(path.join(RACINE, "mes_personnages.js")) && /grimoire_membres\.js\?v=\d+/.test(h) && /son_postit\.js\?v=\d+/.test(h) && /son_postit\.css\?v=\d+/.test(h));   // (v519) son_postit.css a monté
   verifier("version 515 au moins", Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 515 && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 515);
   verifier("aucune erreur de page", !erreurs.length, erreurs.join(" | ").slice(0, 300));
 });

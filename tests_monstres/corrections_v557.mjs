@@ -204,7 +204,7 @@ await section(async () => {
   verifier("…ni ses styles", !/jauge-gestion/.test(lire("grimoire_gestion.css")));
 });
 
-titre("4. LES MEMBRES DU CLAN : LES TITRES DES TÂCHES ; L'AVATAR SUR TOUTE LA HAUTEUR DE L'ENCART");
+titre("4. LES MEMBRES DU CLAN : LES TITRES DES TÂCHES ; LES PORTRAITS EN MÉDAILLONS");
 await section(async () => {
   // en partie (comme corrections_v522) : la double page des membres vit dans le livre
   await p.evaluate(() => {
@@ -223,18 +223,18 @@ await section(async () => {
   await p.evaluate(() => (document.getElementById("grimoire-marque-heros") || document.querySelector('.onglet-livre[data-onglet="personnages"]')).click()); await p.waitForTimeout(2600);
   const r = await p.evaluate(() => {
     const d = document.getElementById("grimoire-membres-d"), g = document.getElementById("grimoire-membres-g");
-    const sep = d.querySelector(".separation-clan.tache-clan span"), sj = g.querySelector(".separation-clan:not(.tache-clan) span");
+    const sep = d.querySelector(".separation-clan.tache-clan span"), sj = g.querySelector(".identite-clan i");
     const li = d.querySelector(".membre-clan"), bt = li.querySelector(".portrait-clan"), img = bt.querySelector("img");
-    const cs = getComputedStyle(sep), cl = getComputedStyle(li), cb = getComputedStyle(bt), ci = getComputedStyle(img), rl = li.getBoundingClientRect(), rb = bt.getBoundingClientRect(), ri = img.getBoundingClientRect();
+    const cs = getComputedStyle(sep), cb = getComputedStyle(bt), ci = getComputedStyle(img), rl = li.getBoundingClientRect(), rb = bt.getBoundingClientRect(), ri = img.closest(".visage-clan").getBoundingClientRect();
     const u = parseFloat(getComputedStyle(d).getPropertyValue("--u")) || 0;
     return { taches: [...d.querySelectorAll(".separation-clan.tache-clan span")].map(s => s.textContent), taille: parseFloat(cs.fontSize), u, gras: cs.fontWeight, couleur: cs.color,
       tailleJoueur: sj ? parseFloat(getComputedStyle(sj).fontSize) : null,
-      encart: { bord: cl.borderTopStyle, h: rl.height }, rond: cb.borderRadius, fond: cb.backgroundColor, haut: Math.abs(ri.top - rl.top) <= 2 && Math.abs(ri.bottom - rl.bottom) <= 2,
+      encart: { bord: getComputedStyle(li, "::before").clipPath.startsWith("polygon"), h: rl.height }, rond: cb.borderRadius, fond: cb.backgroundColor, marge: rb.top > rl.top && rb.bottom < rl.bottom && ri.top >= rb.top && ri.bottom <= rb.bottom,
       masque: ci.maskImage || ci.webkitMaskImage || "", portraitGestion: bt.classList.contains("portrait-gestion"), src: img.getAttribute("src") };
   });
   verifier("les titres des tâches : plus gros, gras, vert foncé", r.taches.length >= 2 && r.taille >= r.u * 2.9 && Number(r.gras) >= 700 && r.couleur === "rgb(31, 74, 34)", JSON.stringify(r));
-  verifier("(les noms des joueurs gardent leur petite séparation)", r.tailleJoueur !== null && r.tailleJoueur < r.taille, String(r.tailleJoueur));
-  verifier("chaque membre dans un encart ; l'avatar sans rond ni fond, sur toute la hauteur de l'encart", r.encart.bord === "solid" && r.encart.h > 20 && !r.portraitGestion && (r.rond === "0px" || r.rond === "") && r.fond === "rgba(0, 0, 0, 0)" && r.haut, JSON.stringify(r));
+  verifier("(les noms des joueurs figurent sous le nom du héros)", r.tailleJoueur !== null && r.tailleJoueur < r.taille, String(r.tailleJoueur));
+  verifier("chaque portrait est rond, avec une marge dans son encart", r.encart.bord && r.encart.h > 20 && r.rond === "50%" && r.marge, JSON.stringify(r));
   // (v567) Nico : « enlève l'opacité progressive en bas des avatars des persos » : plus de masque.
   verifier("(v567) plus de dégradé d'opacité sur le bas de l'image", r.masque === "none", r.masque);
   await cap("v557-membres");

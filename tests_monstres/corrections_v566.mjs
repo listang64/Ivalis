@@ -46,10 +46,10 @@ await section(async () => {
   const ix = lire("index.html");
   const vTrace = Number((lire('trace_combat.js').match(/VERSION_IVALIS\s*=\s*(\d+)/) || [])[1]), vJson = JSON.parse(lire('version.json') || "{}").version;
   verifier("version 566 ou plus, identique dans trace_combat.js et version.json", vTrace >= 566 && vTrace === vJson, `${vTrace} / ${vJson}`);
-  const iService = ix.indexOf('<script src="images_service.js?v=1">'), iAdapt = ix.indexOf('<script src="images_cloudinary.js?v=2">');
+  const iService = ix.indexOf('<script src="images_service.js?v=1">'), iAdapt = ix.indexOf('<script src="images_cloudinary.js?v=3">');
   const iPremier = ix.search(/<script (type="module" )?src="(?!images_)/);
   verifier("index.html : le service puis l'adaptateur, chargés avant les autres scripts", iService > 0 && iAdapt > iService && iAdapt < iPremier, `${iService} ${iAdapt} ${iPremier}`);
-  verifier("…et dans l'importmap (les modules purs les importent)", ix.includes('"./images_service.js": "./images_service.js?v=1"') && ix.includes('"./images_cloudinary.js": "./images_cloudinary.js?v=2"'));
+  verifier("…et dans l'importmap (les modules purs les importent)", ix.includes('"./images_service.js": "./images_service.js?v=1"') && ix.includes('"./images_cloudinary.js": "./images_cloudinary.js?v=3"'));
 
   // Aucun fichier du jeu (hors l'adaptateur) ne contient d'adresse Cloudinary ni de nom de compte.
   const jeu = fs.readdirSync(RACINE).filter(f => /\.(js|html|css)$/.test(f) && f !== "images_cloudinary.js");
@@ -82,6 +82,9 @@ titre("2. LES IDENTIFIANTS ET LES ADRESSES (les anciennes données Firestore res
 // =========================================================================
 await section(async () => {
   verifier("un identifiant → l'adresse compressée (q_auto,f_auto), sans version", I.url("img:Lieux/a.png") === `${H}${COMPTE}/image/upload/q_auto,f_auto/Lieux/a.png`);
+  const visage = I.url("img:Persos/a.png", { ajustement: "visage" });
+  verifier("Portrait du clan optimisé, cadré uniquement si un visage est détecté", visage.includes("/if_fc_gt_0/c_thumb,g_face,") && visage.endsWith("/if_else/c_limit,w_480/if_end/q_auto,f_auto/Persos/a.png"), visage);
+  verifier("Le médaillon conserve sa clé et son cadrage", I.cle(visage) === "Persos/a" && I.url(visage, { ajustement: "visage" }) === visage, I.url(visage));
   verifier("…une largeur : réduite sans agrandir (w_700,c_limit)", I.url("img:Lieux/a.png", 700) === `${H}${COMPTE}/image/upload/w_700,c_limit,q_auto,f_auto/Lieux/a.png`);
   verifier("…les règles nommées (pion 700, portrait 900, plateau 2200)", I.url("img:a.png", "pion").includes("w_700,c_limit") && I.url("img:a.png", "portrait").includes("w_900,c_limit") && I.url("img:a.png", "plateau").includes("w_2200,c_limit"));
   verifier("…« aucune » : l'original", I.url("img:a.png", "aucune") === `${H}${COMPTE}/image/upload/a.png`);
