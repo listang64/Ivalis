@@ -181,6 +181,16 @@ const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
 await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
 await p.route('**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_APP }));
 await p.route('**/firebase-firestore.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_FIRESTORE }));
+const paysages = new Set(), vues = new Set();
+await p.route("**/Ivalis/Lieux/atlas-*.png", r => {
+  const url = r.request().url();
+  if (url.includes("/q_auto,f_auto/")) paysages.add(url);
+  return r.fulfill({ path: path.join(RACINE, "images/lieux/paysage-0.jpg"), contentType: "image/jpeg" });
+});
+await p.route("**/TestLieux/*.png", r => {
+  vues.add(r.request().url());
+  return r.fulfill({ path: path.join(RACINE, "images/lieux/paysage-1.jpg"), contentType: "image/jpeg" });
+});
 let emblemeOptimise = false;
 p.on("request", r => { if (/\/q_auto,f_auto\/.*Ivalis\/Lieux\/emblemes-/.test(r.url())) emblemeOptimise = true; });
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
@@ -195,7 +205,7 @@ await p.evaluate(() => {
   const heros = [{ idPersonnage: "H1", idJoueur: "J1", prenom: "Thorin", actif: true, creeLe: 1 }, { idPersonnage: "H2", idJoueur: "J2", prenom: "Lyra", actif: true, creeLe: 2 }];
   window.PERSOS_JOUEURS_PARTIE = heros; window.PERSOS_PARTIE = heros.slice();
   const lieu = (id, nom, region, x, y, plus = {}) => ({ id, data: { Nom_Du_Lieu: nom, Carte_Regionale: region, Position_Region: { x, y, taille: 0.05 }, Type_Lieu: "Village", Description_Global: "Un village de pêcheurs.", Accroche_MJ: "SECRET_DU_NARRATEUR", Graine_POI: { secret: "GRAINE_CACHEE" }, ...plus } });
-  window.__lieux = [lieu("L_KESH", "Kesh", 3, 0.62, 0.5, { URL_Cloudinary: "https://exemple.invalid/kesh.png", Niveau_De_Securite: "Sûr" }), lieu("L_ORSA", "Ruines d'Orsa", 3, 0.3, 0.3, { Type_Lieu: "Ruine" }),
+  window.__lieux = [lieu("L_KESH", "Kesh", 3, 0.62, 0.5, { URL_Cloudinary: "img:TestLieux/kesh.png", Niveau_De_Securite: "Sûr" }), lieu("L_ORSA", "Ruines d'Orsa", 3, 0.3, 0.3, { Type_Lieu: "Ruine", URL_Cloudinary: "img:TestLieux/orsa.png" }),
                     lieu("L_LOIN", "Thalassa", 3, 0.5, 0.75), lieu("L_ECHO", "Grotte d'Écho", 3, 0.5, 0.25, { Type_Lieu: "Grotte" }), lieu("L_AUTRE", "Port-Sel", 4, 0.5, 0.5)];
   window.__lieux.forEach(l => { window.__docs["Monde_Lieux/" + l.id] = l.data; });
   window.__docs["Monde_Batiment/B1"] = { ID_Lieu: "L_KESH", Nom_Batiment: "La taverne du Filet", Description_Details: "Des filets séchés au plafond.", URL_Cloudinary: "" };
@@ -271,13 +281,18 @@ await section(async () => {
   verifier("le groupe est là où il est : distance en jours pour un lieu localisé", /Y aller\s*\d+ jours?/i.test(page.lignes[1].etat), page.lignes[1].etat);
   verifier("jamais la fiche du narrateur à l'écran (accroche, graine)", !/SECRET_DU_NARRATEUR|GRAINE_CACHEE/.test(page.html));
   verifier("…le signal de l'onglet s'éteint à l'ouverture", await p.evaluate(() => !document.querySelector('.onglet-livre[data-onglet="lieux"]').classList.contains("nouveaute")));
+  verifier("Les 12 panoramas optimisés sont demandés avant le premier changement de région",
+    await attendreQue(() => paysages.size === 12), String(paysages.size));
+  const imagesKesh = () => [360, 900].every(w => [...vues].some(u => u.includes(`w_${w},c_limit,q_auto,f_auto/TestLieux/kesh.png`)));
+  verifier("Les deux tailles du lieu visité sont prêtes sans charger le lieu seulement localisé",
+    await attendreQue(imagesKesh) && ![...vues].some(u => u.endsWith("orsa.png")), JSON.stringify([...vues]));
   const atlas = await p.evaluate(async () => {
     const registre = window.GRIMOIRE_LIEUX, [g,d] = registre.pages();
     const ids = registre.regionsConnues([], 0, 0).map(r => r.numero);
     const illustration = () => d.querySelector(".panorama-atlas img").src;
     const avant = illustration();
     await registre.agir(g.querySelector('[data-region="14"]'));
-    const res = { ids, icones: g.querySelectorAll(".region-lieux .gravure-atlas img").length,
+    const res = { ids, enCours: !!d.querySelector(".panorama-atlas .lavis-lieu"), icones: g.querySelectorAll(".region-lieux .gravure-atlas img").length,
       distinct: illustration() !== avant && illustration().includes("q_auto,f_auto"),
       vide: d.innerText.includes("Terres givrées") && d.innerText.includes("0 / 20") && !d.querySelector(".lieu-connu") };
     await registre.agir(g.querySelector('[data-region="3"]'));
@@ -285,6 +300,24 @@ await section(async () => {
   });
   verifier("douze régions connues sans découverte, les deux cités restent des lieux", atlas.ids.join() === "1,2,3,5,6,7,8,10,11,12,13,14" && atlas.icones === 12, JSON.stringify(atlas));
   verifier("une région vierge a son propre panorama optimisé et son compteur à zéro", atlas.distinct && atlas.vide);
+  verifier("Le lavis démarre sur le panorama", atlas.enCours);
+  await p.waitForTimeout(720);
+  const fin = await p.evaluate(() => {
+    const [g, d] = window.GRIMOIRE_LIEUX.pages();
+    const image = d.querySelector(".panorama-atlas img");
+    return !d.querySelector(".lavis-lieu") && image.naturalWidth && image.clientWidth > 0 &&
+      image.src.includes(",y_632,") && !!g.querySelector(".choisie[data-region='3']");
+  });
+  verifier("Après deux changements rapprochés, seul le dernier panorama reste visible", fin);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  verifier("Mouvements réduits : changement immédiat", await p.evaluate(async () => {
+    const registre = window.GRIMOIRE_LIEUX, [g, d] = registre.pages();
+    await registre.agir(g.querySelector('[data-region="14"]'));
+    const direct = !d.querySelector(".lavis-lieu") && registre.vue().region === 14;
+    await registre.agir(g.querySelector('[data-region="3"]'));
+    return direct;
+  }));
+  await p.emulateMedia({ reducedMotion: "no-preference" });
   // La recherche par nom.
   await p.evaluate(() => { const c = document.querySelector(".recherche-lieux"); c.value = "orsa"; c.dispatchEvent(new Event("input", { bubbles: true })); });
   verifier("la recherche par nom filtre la liste", await p.evaluate(() => [...window.GRIMOIRE_LIEUX.pages()[1].querySelectorAll(".lieu-connu")].map(l => l.dataset.id).join() === "L_ORSA"));

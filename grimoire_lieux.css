@@ -85,18 +85,22 @@
 .atlas .recherche-lieux { min-width: 0; width: 100%; font-size: 1em; background: none; border: 0; padding: 0; color: inherit; }
 .recherche-lieux::placeholder { font-style: italic; opacity: 1; color: #62442d; }
 
+/* Le dessin temporaire garde les bords fondus et le cadrage de l'illustration. */
+.lavis-lieu { pointer-events: none; }
+.lavis-lieu + img { display: none; }
+
 /* La page de droite */
 .atlas .panorama-atlas {
   display: flex; position: relative; align-items: flex-end; justify-content: center;
   height: calc(30 * var(--u)); flex: none; margin: calc(2.8 * var(--u)) 0 calc(2.1 * var(--u));
   border-radius: 2% 2% 0 0; isolation: isolate;
 }
-.panorama-atlas > img, .panorama-atlas::after {
+.panorama-atlas > :is(img, .lavis-lieu), .panorama-atlas::after {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1;
   mask-image: linear-gradient(transparent, black 5% 76%, transparent), linear-gradient(90deg, transparent, black 4% 96%, transparent);
   mask-composite: intersect;
 }
-.panorama-atlas > img { filter: sepia(.17) saturate(.87); }
+.panorama-atlas > :is(img, .lavis-lieu) { filter: sepia(.17) saturate(.87); }
 .panorama-atlas::after { content: ""; background: radial-gradient(ellipse 55% 48% at 50% 70%,#1e0f02bc,transparent),linear-gradient(transparent 35%,#24130441 80%,transparent); }
 .panorama-atlas h2 {
   position: relative; bottom: 23%; font-size: calc(6.5 * var(--u)); color: #ffe496; font-weight: 700;
@@ -189,7 +193,7 @@
   position: relative; width: 99%; align-self: center; height: calc(49 * var(--u)); flex: none;
   border: 1px solid var(--terre); padding: calc(.5 * var(--u)); box-shadow: inset 0 0 0 1px #e6c691, 0 1px 4px #693d232e;
 }
-.image-lieu img { width: 100%; height: 100%; object-fit: cover; border: 1px solid #764419; pointer-events: none; }
+.image-lieu :is(img, .lavis-lieu) { width: 100%; height: 100%; object-fit: cover; border: 1px solid #764419; pointer-events: none; }
 .image-lieu.inconnue {
   background: radial-gradient(ellipse at center,#a26c272e,transparent 70%); color: var(--terre);
   display: flex; flex-direction: column; align-items: center; justify-content: center;

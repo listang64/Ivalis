@@ -7,6 +7,7 @@
 //  « Y aller » / « Chercher ce lieu » : la proposition de voyage habituelle (voyage_rp.js, le vote des joueurs
 //  connectés) ; jamais un téléport (sauf l'outil DEV).
 // =========================================================================
+import { peindre } from "./lavis_lieux.js?v=1";
 import { citeDe, imageCite } from "./cites_monde.js?v=4";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -40,10 +41,16 @@ function creer() {
             delete img.dataset.secours;
         }, true);
     }
+    // L'onglet, la carte et la navigation feuille par feuille mènent au même registre.
+    G().ecran().addEventListener("grimoire-page", ({ detail }) => {
+        if (surLesLieux(detail.index)) precharger(entrees());
+        else suspendre();
+    });
     // La recherche : la liste suit les lettres (la page de gauche, où est le champ, ne bouge pas).
     pages.g.addEventListener("input", (ev) => {
         if (!ev.target || !ev.target.classList || !ev.target.classList.contains("recherche-lieux")) return;
         vue.recherche = ev.target.value || "";
+        arreterLavis();
         pages.d.innerHTML = htmlRegistreDroite(etat());
     });
     return pages;
@@ -156,13 +163,55 @@ function gravure(i) {
     return `<span aria-hidden="true" class="gravure-atlas"><img draggable="false" alt="" src="${GRAVURES}" data-secours="gravures.webp"
         style="width:${125400 / w}%;height:${125400 / h}%;left:${-100 * x / w}%;top:${-100 * y / h}%"></span>`;
 }
+const panoramas = PAYSAGES.map((_, i) => globalThis.IMAGES.url(PLANCHES[Math.floor(i / 4)], {
+    rognage: { x: 0, y: [6, 319, 632, 946][i % 4], largeur: 1254, hauteur: 300 }
+}));
 function panoramaRegion(numero) {
     const i = indexRegion.get(numero) ?? 8;
-    const url = globalThis.IMAGES.url(PLANCHES[Math.floor(i / 4)], {
-        rognage: { x: 0, y: [6, 319, 632, 946][i % 4], largeur: 1254, hauteur: 300 }
-    });
-    return `<img draggable="false" alt="" src="${echapper(url)}" data-secours="paysage-${i}.jpg">`;
+    return `<img draggable="false" alt="" src="${echapper(panoramas[i])}" data-secours="paysage-${i}.jpg">`;
 }
+
+// Charger les mêmes variantes que celles du registre, y compris les autres
+// régions. Le filtrage de la recherche ne change pas les droits de découverte.
+let file = [], enCours = 0;
+const demandes = new Set(), paysagesPrets = new Map();
+function surLesLieux(index = G().page()) {
+    const debut = G().indexDe(pages.g);
+    return debut >= 0 && (index === debut || index === debut + 1);
+}
+function chargerSuite() {
+    while (enCours < 4 && file.length) {
+        const url = file.shift();
+        if (demandes.has(url)) continue;
+        demandes.add(url);
+        enCours++;
+        const image = new Image();
+        image.fetchPriority = "low";
+        image.decoding = "async";
+        image.src = url;
+        // Garder les douze paysages décodés. Les centaines de fiches possibles
+        // restent dans le cache du navigateur sans immobiliser leur mémoire.
+        image.decode().then(() => {
+            if (demandes.has(url) && panoramas.includes(url)) paysagesPrets.set(url, image);
+        }).catch(() => demandes.delete(url)).finally(() => {
+            enCours--;
+            chargerSuite();
+        });
+    }
+}
+function precharger(liste) {
+    const lieux = liste.map(imageDe).filter(Boolean);
+    file = [...panoramas, ...lieux.map(i => reduire(i, 360)), ornements, emblemes,
+        ...lieux.map(i => reduire(i, 900))].filter(url => !demandes.has(url));
+    chargerSuite();
+}
+function suspendre() {
+    arreterLavis();
+    file = [];
+    demandes.clear();
+    paysagesPrets.clear();
+}
+
 function htmlRegistreGauche(s) {
     const ligne = r => {
         const selection = r.numero === vue.region;
@@ -346,7 +395,13 @@ function htmlFicheDroite(e) {
 // ---------------------------------------------------------------------
 //  LE RENDU
 // ---------------------------------------------------------------------
-function maj(force) {
+let finLavis;
+function arreterLavis() {
+    finLavis?.();
+    finLavis = null;
+}
+const illustration = ".panorama-atlas > img, .image-lieu > img";
+function maj(force, transition = false) {
     if (!pages) return;
     const s = etat();
     const e = vue.fiche ? s.liste.find(x => x.id === vue.fiche) : null;
@@ -354,6 +409,11 @@ function maj(force) {
     const signature = JSON.stringify([vue.region, vue.recherche, vue.fiche, vue.note, s.liste, ici(), partie().Position_Groupe, voyageEnCours(), estDev()]);
     if (!force && signature === sig) return;
     sig = signature;
+    const visible = surLesLieux();
+    // Un clic ne doit pas recalculer la file de toutes les illustrations.
+    if (visible && !transition) precharger(s.liste);
+    const avant = transition && visible && (pages.d.querySelector(".lavis-lieu") || pages.d.querySelector(illustration));
+    arreterLavis();
     // Le champ de recherche garde la main pendant qu'on écrit.
     const actif = document.activeElement, champ = actif && actif.classList && actif.classList.contains("recherche-lieux") && pages.g.contains(actif);
     const curseur = champ ? actif.selectionStart : null;
@@ -365,6 +425,17 @@ function maj(force) {
     pages.d.dataset.fiche = e?.id || "";
     pages.g.innerHTML = e ? htmlFicheGauche(e) : htmlRegistreGauche(s);
     pages.d.innerHTML = e ? htmlFicheDroite(e) : htmlRegistreDroite(s);
+    if (transition && visible) {
+        const image = pages.d.querySelector(illustration);
+        const prete = image && paysagesPrets.get(image.src);
+        if (prete) {
+            prete.alt = image.alt;
+            prete.draggable = false;
+            prete.dataset.secours = image.dataset.secours;
+            image.replaceWith(prete);
+        }
+        finLavis = peindre(avant, prete || image);
+    }
     if (e) {
         pages.d.querySelector(".batiments-lieu").scrollTop = haut;
         pages.g.querySelector(".dossier-lieu").scrollTop = gauche;
@@ -429,9 +500,24 @@ function illustrerBatiment(bouton, infos) {
 // ---------------------------------------------------------------------
 export async function agir(cible) {
     const li = cible.dataset.li, id = cible.dataset.id || "";
-    if (li === "region") { son(); regionAutomatique = false; vue.region = regionDe(cible.dataset.region); vue.note = ""; maj(true); return; }
-    if (li === "registre") { son(); vue.fiche = ""; vue.batiment = ""; vue.note = ""; maj(true); return; }
-    if (li === "fiche") { son(); if (DEC() && DEC().entree(id)) { vue.fiche = id; vue.batiment = ""; vue.note = ""; } maj(true); return; }
+    if (li === "region") {
+        son();
+        regionAutomatique = false;
+        const region = regionDe(cible.dataset.region);
+        if (region === vue.region) return;
+        vue.region = region;
+        vue.note = "";
+        maj(true, true);
+        return;
+    }
+    if (li === "registre" || li === "fiche") {
+        if (li === "fiche" && !DEC()?.entree(id)) return;
+        son();
+        vue.fiche = li === "fiche" ? id : "";
+        vue.batiment = ""; vue.note = "";
+        maj(true, true);
+        return;
+    }
     if (li === "batiment") {
         const boutons = [...pages.d.querySelectorAll(".batiment-lieu")];
         const choix = boutons.find(b => b.dataset.id === id);
@@ -484,7 +570,8 @@ export function ouvrir(o = {}) {
     if (o.region !== undefined) vue.region = regionDe(o.region);
     else if (vue.fiche) vue.region = regionDe(DEC().entree(vue.fiche)?.Region);
     if (o.region !== undefined || o.fiche) vue.recherche = "";
-    maj(true);
+    maj(true, true);
+    precharger(entrees());
     signaler(false);
     const aller = (essai) => {
         const i = g.indexDe(pages.g);
@@ -499,7 +586,7 @@ function signaler(oui) {
     const b = document.querySelector('.onglet-livre[data-onglet="lieux"]');
     if (b) b.classList.toggle("nouveaute", !!oui);
 }
-window.addEventListener("partie-courante-maj", () => { regionAutomatique = true; fermerEcoutes(); batiments.clear(); });
+window.addEventListener("partie-courante-maj", () => { regionAutomatique = true; suspendre(); fermerEcoutes(); batiments.clear(); });
 window.addEventListener("lieu-decouvert", () => signaler(true));
 window.addEventListener("zones-livre-maj", () => maj(true));
 window.addEventListener("villages-regionaux-maj", () => maj(true));
