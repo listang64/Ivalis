@@ -5,17 +5,17 @@
   line-height: 1.1; color: var(--encre);
 }
 .atlas, .atlas * { box-sizing: border-box; font-family: Georgia, 'Times New Roman', serif !important; }
-.atlas button:focus-visible, .atlas input:focus-visible { outline: 2px solid #933413; outline-offset: -2px; }
+.atlas button:focus-visible { outline: 2px solid #933413; outline-offset: -2px; }
 .atlas h2, .atlas p, .atlas ul { margin: 0; padding: 0; }
-.atlas h2, .embleme-atlas, .nombre-lieux {
+.atlas h2, .nombre-lieux {
   display: flex; justify-content: center; align-items: center; gap: .24em; text-align: center;
 }
 .atlas h2 { font-size: calc(6.3 * var(--u)); line-height: 1; letter-spacing: -.035em; }
 .laurier-atlas { flex: none; height: 1.5em; width: 1em; }
 .laurier-atlas:last-child { transform: scaleX(-1); }
-.gravure-atlas { display: block; position: relative; overflow: hidden; mix-blend-mode: multiply; pointer-events: none; }
+.gravure-atlas { display: block; position: relative; overflow: hidden; pointer-events: none; }
 .gravure-atlas img { position: absolute; max-width: none; max-height: none; }
-.temple-atlas, .vallee-atlas { mix-blend-mode: multiply; align-self: center; }
+.temple-atlas, .vallee-atlas { align-self: center; }
 .temple-atlas { width: 76%; margin-top: calc(-1.3 * var(--u)); }
 .temple-atlas .gravure-atlas { height: calc(10 * var(--u)); }
 .vallee-atlas { width: 92%; opacity: .8; }
@@ -75,15 +75,12 @@
 .region-lieux.choisie .gravure-atlas { mix-blend-mode: screen; filter: grayscale(1) invert(1) sepia(1) saturate(1.4) brightness(1.32); }
 .region-lieux.choisie .nombre-lieux, .region-lieux.choisie .chevron-atlas { color: var(--dorure); }
 .atlas .region-lieux:not(.choisie):hover::after, .ligne-atlas:hover::after { background: #ffe2a654; }
-.pied-atlas { display: grid; grid-template-columns: 1fr 23% 1fr; gap: 3%; align-items: center; margin: calc(1.1 * var(--u)) 3% 0; font-size: calc(2.75 * var(--u)); }
-.embleme-atlas { color: #603918; font-size: calc(4.4 * var(--u)); gap: 0; }
-.lyre-atlas { height: 1.38em; width: 1.38em; }
-.pied-atlas label { display: flex; gap: 4%; align-items: center; }
-.pied-atlas label, .pied-atlas button { border-bottom: 1px solid #82582c80; padding-bottom: .14em; }
+.pied-atlas { display: flex; align-items: center; justify-content: center; gap: .55em; margin: calc(1.1 * var(--u)) 3% 0; font-size: calc(3.2 * var(--u)); }
+.pied-atlas::before, .pied-atlas::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #805127); }
+.pied-atlas::after { transform: scaleX(-1); }
+.pied-atlas button { display: flex; align-items: center; gap: .55em; padding: 0 .45em; color: #603918; }
 .pied-atlas button:hover, .pied-atlas button[aria-pressed=true] { color: #7e190d; }
-.pied-atlas svg:not(.laurier-atlas,.lyre-atlas) { width: 1em; flex: none; }
-.atlas .recherche-lieux { min-width: 0; width: 100%; font-size: 1em; background: none; border: 0; padding: 0; color: inherit; }
-.recherche-lieux::placeholder { font-style: italic; opacity: 1; color: #62442d; }
+.lyre-atlas { width: 1.65em; height: 1.65em; }
 
 /* Le dessin temporaire garde les bords fondus et le cadrage de l'illustration. */
 .lavis-lieu { pointer-events: none; }
@@ -134,7 +131,7 @@
 .trajet-atlas button:disabled { opacity: .5; cursor: default; }
 .vide-atlas { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8em; color: #684728; text-align: center; font-size: calc(3.25 * var(--u)); }
 .vide-atlas .gravure-atlas { width: 30%; aspect-ratio: 2; opacity: .65; }
-.atlas #note-lieux { font-size: calc(2.9 * var(--u)); text-align: center; font-style: italic; }
+.atlas .message-lieux { font-size: calc(2.9 * var(--u)); text-align: center; font-style: italic; }
 /* Fiche d'un lieu. Les frises et gravures se superposent au papier du livre. */
 .page-lieux .contenu-page.fiche-lieu {
   --bronze: #88511d; --terre: #633613;
@@ -150,7 +147,7 @@
   opacity: .8; mask-image: linear-gradient(90deg,transparent,#000 6% 94%,transparent);
 }
 .motif-lieu, .embleme-batiment { position: relative; display: block; overflow: hidden; pointer-events: none; }
-.motif-lieu { mix-blend-mode: multiply; filter: sepia(.35) saturate(.78); }
+.motif-lieu { filter: sepia(.35) saturate(.78); }
 .motif-lieu img, .embleme-batiment img { position: absolute; max-width: none; max-height: none; }
 .frontispice-lieu { display: flex; flex-direction: column; align-items: center; flex: none; }
 .frontispice-lieu h2 { width: 100%; }
@@ -168,8 +165,9 @@
 .description-lieu h3, .rumeurs-lieu h3 { background: var(--trait) bottom / 100% 1px no-repeat; padding-bottom: .15em; }
 .description-lieu h3 { font-style: italic; font-size: calc(4.1 * var(--u)); }
 .description-lieu p { margin: .45em 2.2% .36em; line-height: 1.14; white-space: pre-line; text-align: justify; }
-.donnee-lieu { min-height: calc(12.1 * var(--u)); display: grid; grid-template-columns: 31% 55% 14%; align-items: center; }
-.donnee-lieu p { padding: 0 2%; font-size: .96em; }
+.donnee-lieu { min-height: calc(12.1 * var(--u)); display: grid; grid-template-columns: minmax(max-content, 33%) minmax(0, 1fr) 14%; align-items: center; column-gap: 1%; }
+.donnee-lieu h3 { white-space: nowrap; overflow-wrap: normal; }
+.donnee-lieu p { min-width: 0; padding: 0 2%; font-size: .96em; white-space: pre-line; }
 .donnee-lieu .motif-lieu { width: 100%; height: calc(10.2 * var(--u)); }
 .donnee-lieu:nth-child(2) .motif-lieu { transform: scale(.9) rotate(26deg); }
 .rumeurs-lieu h3 { width: 78%; }
@@ -186,7 +184,7 @@
 .pied-fiche-lieu button:enabled:hover { filter: drop-shadow(0 1px 3px #ab681b); }
 .pied-fiche-lieu small { margin-left: .35em; }
 .note-lieux { font-style: italic; font-size: .93em; color: var(--terre); }
-.fiche-lieu #note-lieux:not(:empty) { margin-bottom: .45em; }
+.fiche-lieu .message-lieux:not(:empty) { margin-bottom: .45em; }
 
 /* La vue du lieu est encadrée de quatre méandres et de deux filets de bronze. */
 .image-lieu {
@@ -225,14 +223,13 @@
 .vue-batiment { position: relative; width: 100%; height: calc(13 * var(--u)); }
 .vue-batiment > img {
   width: 100%; height: 100%; object-fit: cover; filter: sepia(.24) saturate(.89);
-  mask-image: linear-gradient(90deg,transparent,#000 24% 89%,transparent), linear-gradient(transparent,#000 13% 84%,transparent);
-  mask-composite: intersect;
+  mask-image: radial-gradient(ellipse 66% 64%, #000 53%, transparent 83%);
 }
 .batiment-lieu[aria-expanded=true] { grid-template-columns: 12% 1fr; padding: 1.6%; row-gap: .5em; }
 .batiment-lieu[aria-expanded=true] .detail-batiment { display: block; font-size: 1em; line-height: 1.2; white-space: pre-line; }
 .batiment-lieu[aria-expanded=true] .vue-batiment:empty { display: none; }
 .batiment-lieu[aria-expanded=true] .vue-batiment { grid-column: 1/-1; height: auto; display: flex; justify-content: center; }
-.batiment-lieu[aria-expanded=true] .vue-batiment > img { max-height: calc(46 * var(--u)); height: auto; object-fit: contain; }
+.batiment-lieu[aria-expanded=true] .vue-batiment > img { max-height: calc(46 * var(--u)); height: auto; width: auto; max-width: 100%; object-fit: contain; mask-image: radial-gradient(ellipse 72% 72%, #000 60%, transparent 96%); }
 
 /* Le signal discret d'une nouvelle découverte, sur l'onglet Lieux du bandeau */
 .onglet-livre.nouveaute::after { content: ""; position: absolute; top: 18%; right: 10%; width: 7px; height: 7px; border-radius: 50%;

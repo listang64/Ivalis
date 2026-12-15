@@ -511,13 +511,12 @@ body > #conteneur-parametres { z-index: 95; }
   gap: 0; color: #311a0f; line-height: 1.1;
 }
 .registre-clan *, .registre-clan { box-sizing: border-box; font-family: Georgia, 'Times New Roman', serif !important; }
-.registre-clan [hidden] { display: none !important; }
 .registre-clan header { flex: none; }
 .registre-clan h2 { display: flex; justify-content: center; align-items: center; gap: .28em; margin: 0;
   font-size: calc(7.7 * var(--u)); letter-spacing: -.035em; line-height: 1; }
 .laurier-clan { flex: none; width: .94em; height: 1.42em; color: var(--or); }
 .laurier-clan:last-child { transform: scaleX(-1); }
-.gravure-clan { display: block; position: relative; overflow: hidden; mix-blend-mode: multiply; pointer-events: none; filter: sepia(.47) saturate(.8); }
+.gravure-clan { display: block; position: relative; overflow: hidden; pointer-events: none; filter: sepia(.47) saturate(.8); }
 .registre-clan header .gravure-clan { height: calc(13.5 * var(--u)); margin-top: calc(-1.6 * var(--u)); }
 .gravure-clan img { position: absolute; width: 100%; max-width: none; max-height: none; height: 432%; left: 0; }
 .gravure-clan.temple img { top: -23%; }
@@ -560,13 +559,14 @@ body > #conteneur-parametres { z-index: 95; }
   padding: max(2px,calc(.53 * var(--u))); background: linear-gradient(145deg,#8f4512,#fff1ad 20%,#bd701b 45%,#ffdc7f 70%,#733309);
   box-shadow: 0 0 0 1px #69370e,0 1px calc(.65 * var(--u)) #30160477; touch-action: pan-y;
 }
-.visage-clan { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 1px solid #633009;
+.visage-clan { display: grid; grid-template: 100% / 100%; place-items: center; clip-path: circle(50%); width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 1px solid #633009;
   color: #fff3cc; font-size: calc(6 * var(--u)); background: radial-gradient(ellipse at 42% 34%,#b99058,#573320 65%,#24160f); }
-.visage-clan img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 4%; pointer-events: none; }
-.visage-clan img.en-pied { transform: scale(2.15); transform-origin: 50% 3%; }
+.visage-clan img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 2%; pointer-events: none; }
+.visage-clan img:not(.en-pied) { width: 96%; height: 96%; border-radius: 50%; }
+.visage-clan img.en-pied { transform: scale(1.7); transform-origin: 50% top; object-position: 50% top; }
 .anneaux-clan { position: absolute; width: 30%; bottom: 1%; right: 0; padding: 2%; color: #ffe29a; background: #492205; border-radius: 40%; box-shadow: 0 0 0 1px #e8ad51; }
 .registre-clan .portrait-clan:hover { box-shadow: 0 0 0 1px #67330b, 0 0 calc(1.2 * var(--u)) #ffae2b; }
-.registre-clan button:focus-visible, .registre-clan label:focus-within { outline: 2px solid #b57824; outline-offset: 1px; }
+.registre-clan button:focus-visible { outline: 2px solid #b57824; outline-offset: 1px; }
 .registre-clan .ligne-clan {
   position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; gap: 3%; align-items: center; align-self: stretch;
   text-align: left; text-shadow: inherit; touch-action: pan-y; font-size: calc(3.5 * var(--u));
@@ -590,15 +590,6 @@ body > #conteneur-parametres { z-index: 95; }
 .place-narrateur-clan .identite-clan { position: relative; z-index: 1; }
 .gravure-clan.encrier { flex: none; width: 39%; height: calc(16 * var(--u)); }
 .gravure-clan.encrier img { width: 286%; height: 320%; left: -89%; top: -215%; }
-.registre-clan footer { display: flex; align-items: center; justify-content: center; gap: 2%; margin: calc(1.8 * var(--u)) 0 .2em; }
-.registre-clan footer .grecque-lieu { flex: 1; width: auto; }
-.registre-clan label {
-  display: flex; width: 62%; gap: 5%; align-items: center; padding: 1.1% 3.7%;
-  border-radius: calc(1.8 * var(--u)); border: 1px solid #875325; background: #f9d99b33; box-shadow: inset 0 0 1px 1px #ffe2aa;
-}
-.registre-clan label svg { width: calc(3.3 * var(--u)); flex: none; }
-.registre-clan input.recherche-clan { background: none; min-width: 0; width: 100%; font-size: calc(3.2 * var(--u)); border: none; padding: 0; color: #3a2110; outline: none; }
-.recherche-clan::placeholder { font-style: italic; color: #4a2d16; opacity: 1; }
 
 .ligne-clan { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-family: 'Almendra', serif; font-size: calc(var(--u) * 3.4); color: #24150a; }
 .ligne-clan b { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 3.6); text-decoration: underline; text-decoration-thickness: 1px; }

@@ -741,7 +741,7 @@
             // la page, et le geste n'y partait jamais. Sur les pages de la création, un geste
             // surtout horizontal tourne la page ; un geste vertical laisse défiler le texte.
             const defile = ev.target && ev.target.closest ? ev.target.closest(".defile-fiche") : null;
-            if (defile && !defile.closest(".page-creation")) return;
+            if (defile && !defile.closest(".page-creation, .fiche-lieu.page-lieux-gauche")) return;
             if (pageFlip.getState() !== "read" || defileEnCours) return;
             const p = pos(ev), pw = p.r.width / 2, h = p.r.height;
             const aGauche = p.x < pw, xp = aGauche ? p.x : p.x - pw;
@@ -818,7 +818,7 @@
             setTimeout(() => { try { pageFlip.flip(nbPages - 3, "top"); } catch (e) {} }, 60);
             return;
         }
-        try { ecran.dispatchEvent(new CustomEvent("grimoire-page", { detail: { index } })); } catch (e) {}
+        try { ecran.dispatchEvent(new CustomEvent("grimoire-page", { detail: { index, relecture: muet } })); } catch (e) {}
         // (v312) le livre ne se referme plus : arrivé malgré tout sur la couverture, il se rouvre.
         if (index === 0 && ouvert) { setTimeout(() => { try { pageFlip.flip(1, "top"); } catch (e) { try { pageFlip.turnToPage(1); } catch (e2) {} } }, 60); return; }
         else if (index > 0 && !ouvert) etatOuvert(true);

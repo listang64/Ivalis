@@ -23,45 +23,57 @@ const partie = () => window.PARTIE_DATA || {};
 const nomRegion = (n) => { const c = window.CARTES_REGIONALES?.[n] || window.CARTES_REGIONALES_DEFAUT?.[n]; return (c && c.nom) || (Number(n) > 0 ? `Région ${n}` : "Région inconnue"); };
 const reduire = (url, l) => (url && globalThis.IMAGES ? globalThis.IMAGES.url(url, l) : url);   // (v566) le service des images
 
-let pages = null, sig = "";
-// La vue : une région choisie (ou toutes), une recherche, une fiche ouverte, un bâtiment déplié ; la note d'un geste.
+let pages = null, fiche = null, sig = "";
+// La vue : une région choisie (ou toutes), une fiche ouverte, un bâtiment déplié ; la note d'un geste.
 let regionAutomatique = true;
-const vue = { region: null, recherche: "", fiche: "", batiment: "", note: "" };
+const vue = { region: null, fiche: "", batiment: "", note: "" };
 const batiments = new Map();
 
 function creer() {
     if (pages) return pages;
-    const page = (cote) => { const el = document.createElement("div"); el.className = `page-grimoire page-papier ${cote} page-fiches page-lieux`; el.id = "grimoire-lieux-" + cote[0]; return el; };
-    pages = { g: page("gauche"), d: page("droite") };
-    for (const feuille of [pages.g, pages.d]) {
+    function page(cote, prefixe = "") {
+        const feuille = document.createElement("div");
+        feuille.className = `page-grimoire page-papier ${cote} page-fiches page-lieux`;
+        feuille.id = "grimoire-lieux-" + prefixe + cote[0];
         feuille.addEventListener("error", event => {
             const img = event.target;
             if (!img.dataset?.secours) return;
             img.src = "images/lieux/" + img.dataset.secours;
             delete img.dataset.secours;
         }, true);
+        return feuille;
     }
-    // L'onglet, la carte et la navigation feuille par feuille mènent au même registre.
+    pages = { g: page("gauche"), d: page("droite") };
+    fiche = { g: page("gauche", "fiche-"), d: page("droite", "fiche-") };
     G().ecran().addEventListener("grimoire-page", ({ detail }) => {
-        if (surLesLieux(detail.index)) precharger(entrees());
+        // Une relecture de StPageFlip lors de l'insertion des feuilles ou d'un
+        // redimensionnement ne constitue pas un geste de retour.
+        if (detail.relecture) return;
+        if (surDoublePage(pages, detail.index)) {
+            if (G().pagesLieux().length > 2) {
+                vue.fiche = ""; vue.batiment = ""; vue.note = "";
+                fermerEcoutes();
+                // Laisser StPageFlip achever son geste avant d'enlever la fiche.
+                requestAnimationFrame(() => { if (!vue.fiche && surDoublePage(pages)) poser(); });
+            }
+            precharger(entrees());
+        } else if (surDoublePage(fiche, detail.index)) precharger(entrees());
         else suspendre();
-    });
-    // La recherche : la liste suit les lettres (la page de gauche, où est le champ, ne bouge pas).
-    pages.g.addEventListener("input", (ev) => {
-        if (!ev.target || !ev.target.classList || !ev.target.classList.contains("recherche-lieux")) return;
-        vue.recherche = ev.target.value || "";
-        arreterLavis();
-        pages.d.innerHTML = htmlRegistreDroite(etat());
     });
     return pages;
 }
+function surDoublePage(paire, index = G().page()) {
+    const debut = G().indexDe(paire.g);
+    return debut >= 0 && (index === debut || index === debut + 1);
+}
 function poser() {
     const g = G();
-    if (!g || typeof g.definirLieux !== "function" || !g.enPartie || !g.enPartie()) return;
-    const { g: pg, d: pd } = creer();
+    if (!g || typeof g.definirLieux !== "function" || !g.enPartie()) return;
+    creer();
+    const feuilles = [pages.g, pages.d];
+    if (vue.fiche || surDoublePage(fiche)) feuilles.push(fiche.g, fiche.d);
     const avant = g.pagesLieux();
-    if (avant.length === 2 && avant[0] === pg && avant[1] === pd) return;
-    g.definirLieux([pg, pd]);
+    if (avant.length !== feuilles.length || feuilles.some((f, i) => avant[i] !== f)) g.definirLieux(feuilles);
 }
 
 // ---------------------------------------------------------------------
@@ -87,11 +99,6 @@ function joursJusqua(e) {
     catch (er) { return 0; }
 }
 const trier = (a, b) => (EX.rangEtat(b.Etat) - EX.rangEtat(a.Etat)) || nomDe(a).localeCompare(nomDe(b), "fr");
-function correspond(e, recherche) {
-    const n = EX.normaliserNom(recherche);
-    if (!n) return true;
-    return [nomDe(e), ...(e.Alias || [])].some(x => EX.normaliserNom(x).includes(n));
-}
 // Les deux anciennes fiches urbaines font partie de leur région sur la carte.
 const regionDe = n => ({ 4: 2, 9: 10 }[Number(n)] || Number(n) || 0);
 const OBJECTIF_REGION = 20;
@@ -114,7 +121,7 @@ const PLANCHES = [
     "img:v1797316234/Ivalis/Lieux/atlas-1-604.png", "img:v1797316238/Ivalis/Lieux/atlas-2-604.png",
     "img:v1797316239/Ivalis/Lieux/atlas-3-604.png"
 ];
-const GRAVURES = globalThis.IMAGES.url("img:v1797316302/Ivalis/Lieux/gravures-604.png");
+const GRAVURES = globalThis.IMAGES.url("img:v1797316302/Ivalis/Lieux/gravures-604.png", { fondTransparent: true });
 const indexRegion = new Map(PAYSAGES.map(([n], i) => [n, i]));
 const titreRegion = n => nomRegion(n).replace(/^(?:la |le |les |l['’])/i, "").replace(/^./, c => c.toUpperCase()).replace(/^Vallée de souffre$/i, "Vallée de soufre");
 
@@ -172,13 +179,9 @@ function panoramaRegion(numero) {
 }
 
 // Charger les mêmes variantes que celles du registre, y compris les autres
-// régions. Le filtrage de la recherche ne change pas les droits de découverte.
+// régions. Seules les images déjà accessibles au groupe sont demandées.
 let file = [], enCours = 0;
 const demandes = new Set(), paysagesPrets = new Map();
-function surLesLieux(index = G().page()) {
-    const debut = G().indexDe(pages.g);
-    return debut >= 0 && (index === debut || index === debut + 1);
-}
 function chargerSuite() {
     while (enCours < 4 && file.length) {
         const url = file.shift();
@@ -228,10 +231,7 @@ function htmlRegistreGauche(s) {
         <div class="filets-atlas"><span>Régions explorées</span></div>
         <ul class="liste-regions-lieux defile-fiche">${s.regions.map(ligne).join("")}</ul>
         <div class="pied-atlas">
-          <button type="button" data-action="lieux" data-li="region" data-region="0" aria-pressed="${!vue.region}">Toutes les régions</button>
-          <span class="embleme-atlas">${encadre(lyre)}</span>
-          <label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
-            <input class="recherche-lieux" type="search" placeholder="Chercher un lieu" value="${echapper(vue.recherche)}" aria-label="Chercher un lieu par son nom"></label>
+          <button type="button" data-action="lieux" data-li="region" data-region="0" aria-pressed="${!vue.region}">${lyre} Toutes les régions</button>
         </div>
       </div>`;
 }
@@ -258,10 +258,10 @@ function ligneLieu(e) {
 }
 function htmlRegistreDroite(s) {
     const region = s.regions.find(r => r.numero === vue.region);
-    const l = s.liste.filter(e => (!region || regionDe(e.Region) === vue.region) && correspond(e, vue.recherche));
+    const l = s.liste.filter(e => !region || regionDe(e.Region) === vue.region);
     const titre = region?.nom || "Ivalis";
     const texte = region ? PAYSAGES[indexRegion.get(vue.region)]?.[1] : "Tous les lieux dont le groupe a entendu parler au fil de ses voyages.";
-    const vide = vue.recherche ? "Aucun lieu connu ne porte ce nom." : "Aucun lieu découvert pour le moment.";
+    const vide = "Aucun lieu découvert pour le moment.";
     return `<div class="contenu-page atlas page-lieux-droite">
         <div class="panorama-atlas">
           ${panoramaRegion(vue.region)}
@@ -272,7 +272,7 @@ function htmlRegistreDroite(s) {
         <div class="filets-atlas"><span class="cartel-atlas">Lieux découverts</span></div>
         ${l.length ? `<ul class="liste-lieux defile-fiche">${l.map(ligneLieu).join("")}</ul>` :
           `<div class="vide-atlas">${gravure(indexRegion.get(vue.region) ?? 8)}<i>${vide}</i></div>`}
-        <p id="note-lieux" aria-live="polite">${echapper(vue.note || (voyageEnCours() ? "Un voyage est déjà en cours." : ""))}</p>
+        <p class="message-lieux" aria-live="polite">${echapper((!vue.fiche && vue.note) || (voyageEnCours() ? "Un voyage est déjà en cours." : ""))}</p>
         <div class="vallee-atlas">${gravure(-1)}</div>
       </div>`;
 }
@@ -292,7 +292,7 @@ function htmlActions(e) {
     return `<div class="actions-lieux">${bouton}${occupe ? `<small class="note-lieux">Un voyage est déjà en cours.</small>` : ""}${dev}</div>`;
 }
 // Les deux planches sont téléchargées une fois pour toutes les fiches du livre.
-const ornements = globalThis.IMAGES.url("img:v1797319794/Ivalis/Lieux/ornements-605.png");
+const ornements = globalThis.IMAGES.url("img:v1797319794/Ivalis/Lieux/ornements-605.png", { fondTransparent: true });
 const emblemes = globalThis.IMAGES.url("img:v1797319796/Ivalis/Lieux/emblemes-605.png");
 function motif(i) {
     const x = i === -1 ? 0 : [0, 414, 818][i];
@@ -349,7 +349,7 @@ function htmlFicheGauche(e) {
           <button type="button" class="cartel-atlas retour-lieux" data-action="lieux" data-li="registre">‹ Lieux découverts</button>
           ${htmlActions(e)}
         </div>
-        <p id="note-lieux" aria-live="polite">${echapper(vue.note)}</p>
+        <p class="message-lieux" aria-live="polite">${echapper(vue.note)}</p>
         ${grecque}
       </div>`;
 }
@@ -400,52 +400,72 @@ function arreterLavis() {
     finLavis?.();
     finLavis = null;
 }
-const illustration = ".panorama-atlas > img, .image-lieu > img";
+function rendreRegistre(s, transition) {
+    const avant = transition && (pages.d.querySelector(".lavis-lieu") || pages.d.querySelector(".panorama-atlas > img"));
+    arreterLavis();
+    const defilement = pages.g.querySelector(".liste-regions-lieux")?.scrollTop || 0;
+    const liste = pages.d.querySelector(".liste-lieux");
+    const haut = pages.d.dataset.region === String(vue.region) ? liste?.scrollTop || 0 : 0;
+    pages.d.dataset.region = vue.region;
+    pages.g.innerHTML = htmlRegistreGauche(s);
+    pages.d.innerHTML = htmlRegistreDroite(s);
+    pages.g.querySelector(".liste-regions-lieux").scrollTop = defilement;
+    if (haut) pages.d.querySelector(".liste-lieux")?.scrollTo(0, haut);
+    if (!transition) return;
+    const image = pages.d.querySelector(".panorama-atlas > img");
+    const prete = paysagesPrets.get(image.src);
+    if (prete) {
+        prete.alt = image.alt;
+        prete.draggable = false;
+        prete.dataset.secours = image.dataset.secours;
+        image.replaceWith(prete);
+    }
+    finLavis = peindre(avant, prete || image);
+}
+function effacerFiche() {
+    fermerEcoutes();
+    if (!fiche) return;
+    fiche.g.replaceChildren();
+    fiche.d.replaceChildren();
+    delete fiche.d.dataset.fiche;
+}
+function rendreFiche(e, transition) {
+    const meme = fiche.d.dataset.fiche === e.id;
+    const haut = meme ? fiche.d.querySelector(".batiments-lieu").scrollTop : 0;
+    const gauche = meme ? fiche.g.querySelector(".dossier-lieu").scrollTop : 0;
+    const avant = transition && fiche.d.querySelector(".image-lieu > img");
+    fermerEcoutes();
+    fiche.d.dataset.fiche = e.id;
+    fiche.g.innerHTML = htmlFicheGauche(e);
+    fiche.d.innerHTML = htmlFicheDroite(e);
+    fiche.d.querySelector(".batiments-lieu").scrollTop = haut;
+    fiche.g.querySelector(".dossier-lieu").scrollTop = gauche;
+    fiche.d.querySelectorAll(".batiment-lieu").forEach(b => observation.observe(b));
+    if (transition) finLavis = peindre(avant, fiche.d.querySelector(".image-lieu > img"));
+}
 function maj(force, transition = false) {
     if (!pages) return;
     const s = etat();
-    const e = vue.fiche ? s.liste.find(x => x.id === vue.fiche) : null;
-    if (vue.fiche && !e) vue.fiche = "";       // (aucune fiche inconnue : un id qui n'est pas au registre ne s'ouvre pas)
-    const signature = JSON.stringify([vue.region, vue.recherche, vue.fiche, vue.note, s.liste, ici(), partie().Position_Groupe, voyageEnCours(), estDev()]);
+    const e = vue.fiche && s.liste.find(x => x.id === vue.fiche);
+    if (vue.fiche && !e) {
+        vue.fiche = "";
+        effacerFiche();
+        if (surDoublePage(fiche)) G().allerALaPage(() => G().indexDe(pages.g));
+    }
+    const signature = JSON.stringify([vue.region, vue.fiche, vue.note, s.liste, ici(), partie().Position_Groupe, voyageEnCours(), estDev()]);
     if (!force && signature === sig) return;
     sig = signature;
-    const visible = surLesLieux();
-    // Un clic ne doit pas recalculer la file de toutes les illustrations.
-    if (visible && !transition) precharger(s.liste);
-    const avant = transition && visible && (pages.d.querySelector(".lavis-lieu") || pages.d.querySelector(illustration));
-    arreterLavis();
-    // Le champ de recherche garde la main pendant qu'on écrit.
-    const actif = document.activeElement, champ = actif && actif.classList && actif.classList.contains("recherche-lieux") && pages.g.contains(actif);
-    const curseur = champ ? actif.selectionStart : null;
-    const defilement = pages.g.querySelector(".liste-regions-lieux")?.scrollTop || 0;
-    const memeFiche = e && pages.d.dataset.fiche === e.id;
-    const haut = memeFiche ? pages.d.querySelector(".batiments-lieu").scrollTop : 0;
-    const gauche = memeFiche ? pages.g.querySelector(".dossier-lieu").scrollTop : 0;
-    fermerEcoutes();
-    pages.d.dataset.fiche = e?.id || "";
-    pages.g.innerHTML = e ? htmlFicheGauche(e) : htmlRegistreGauche(s);
-    pages.d.innerHTML = e ? htmlFicheDroite(e) : htmlRegistreDroite(s);
-    if (transition && visible) {
-        const image = pages.d.querySelector(illustration);
-        const prete = image && paysagesPrets.get(image.src);
-        if (prete) {
-            prete.alt = image.alt;
-            prete.draggable = false;
-            prete.dataset.secours = image.dataset.secours;
-            image.replaceWith(prete);
-        }
-        finLavis = peindre(avant, prete || image);
-    }
-    if (e) {
-        pages.d.querySelector(".batiments-lieu").scrollTop = haut;
-        pages.g.querySelector(".dossier-lieu").scrollTop = gauche;
-        pages.d.querySelectorAll(".batiment-lieu").forEach(b => observation.observe(b));
-    }
-    const regions = pages.g.querySelector(".liste-regions-lieux");
-    if (regions) regions.scrollTop = defilement;
-    if (champ) { const c = pages.g.querySelector(".recherche-lieux"); if (c) { c.focus(); try { c.setSelectionRange(curseur, curseur); } catch (er) {} } }
+    const registreVisible = surDoublePage(pages), ficheVisible = surDoublePage(fiche);
+    if ((registreVisible || ficheVisible) && !transition) precharger(s.liste);
+    rendreRegistre(s, transition && registreVisible && !e);
+    if (e) rendreFiche(e, transition && ficheVisible);
+    poser();
 }
-const noter = (t) => { vue.note = t || ""; const n = document.getElementById("note-lieux"); if (n) n.textContent = vue.note; };
+function noter(t) {
+    vue.note = t || "";
+    const n = (vue.fiche ? fiche.g : pages.d).querySelector(".message-lieux");
+    if (n) n.textContent = vue.note;
+}
 // Les bâtiments sont créés avant leur image. Observer les lignes visibles le
 // temps que la vue arrive, puis conserver le résultat pour les rendus suivants.
 const ecoutes = new Map();
@@ -460,7 +480,7 @@ function fermerEcoutes() {
 }
 const observation = new IntersectionObserver(entrees => {
     for (const {target, isIntersecting} of entrees) {
-        if (!isIntersecting || !pages.d.contains(target)) detacher(target);
+        if (!isIntersecting || !fiche.d.contains(target)) detacher(target);
         else suivreBatiment(target);
     }
 });
@@ -472,7 +492,7 @@ function suivreBatiment(bouton) {
     const cle = JSON.stringify([groupe, lieu, id]);
     if (batiments.has(cle)) return illustrerBatiment(bouton, batiments.get(cle));
     const arret = onSnapshot(doc(db, "Monde_Batiment", id), s => {
-        if (!pages.d.contains(bouton) || groupe !== window.ID_PARTIE_COURANTE) return;
+        if (!fiche.d.contains(bouton) || groupe !== window.ID_PARTIE_COURANTE) return;
         const b = s.data();
         if (!b || (b.ID_Partie && b.ID_Partie !== groupe) || (b.ID_Lieu && b.ID_Lieu !== lieu)) return;
         const infos = { description: b.Description_Details || "", image: b.URL_Cloudinary || "" };
@@ -510,16 +530,19 @@ export async function agir(cible) {
         maj(true, true);
         return;
     }
-    if (li === "registre" || li === "fiche") {
-        if (li === "fiche" && !DEC()?.entree(id)) return;
+    if (li === "registre") {
         son();
-        vue.fiche = li === "fiche" ? id : "";
-        vue.batiment = ""; vue.note = "";
-        maj(true, true);
+        G().allerALaPage(() => G().indexDe(pages.g));
+        return;
+    }
+    if (li === "fiche") {
+        if (!DEC()?.entree(id)) return;
+        son();
+        ouvrir({ fiche: id, depuisRegistre: true });
         return;
     }
     if (li === "batiment") {
-        const boutons = [...pages.d.querySelectorAll(".batiment-lieu")];
+        const boutons = [...fiche.d.querySelectorAll(".batiment-lieu")];
         const choix = boutons.find(b => b.dataset.id === id);
         if (!choix) return;
         son();
@@ -568,17 +591,13 @@ export function ouvrir(o = {}) {
     vue.batiment = ""; vue.note = "";
     if (o.region !== undefined || vue.fiche) regionAutomatique = false;
     if (o.region !== undefined) vue.region = regionDe(o.region);
-    else if (vue.fiche) vue.region = regionDe(DEC().entree(vue.fiche)?.Region);
-    if (o.region !== undefined || o.fiche) vue.recherche = "";
+    else if (vue.fiche && !o.depuisRegistre) vue.region = regionDe(DEC().entree(vue.fiche)?.Region);
     maj(true, true);
     precharger(entrees());
     signaler(false);
-    const aller = (essai) => {
-        const i = g.indexDe(pages.g);
-        if (i < 0) { if (essai < 30) setTimeout(() => aller(essai + 1), 100); return; }
-        g.allerALaPage(i);
-    };
-    aller(0);
+    // L'index est résolu après l'insertion de la nouvelle double page.
+    const cible = vue.fiche ? fiche : pages;
+    g.allerALaPage(() => g.indexDe(cible.g));
     return true;
 }
 // Le signal discret d'une nouvelle découverte, sur l'onglet Lieux (éteint à l'ouverture de la page).
@@ -586,7 +605,7 @@ function signaler(oui) {
     const b = document.querySelector('.onglet-livre[data-onglet="lieux"]');
     if (b) b.classList.toggle("nouveaute", !!oui);
 }
-window.addEventListener("partie-courante-maj", () => { regionAutomatique = true; suspendre(); fermerEcoutes(); batiments.clear(); });
+window.addEventListener("partie-courante-maj", () => { regionAutomatique = true; vue.fiche = ""; vue.batiment = ""; vue.note = ""; sig = ""; suspendre(); effacerFiche(); batiments.clear(); });
 window.addEventListener("lieu-decouvert", () => signaler(true));
 window.addEventListener("zones-livre-maj", () => maj(true));
 window.addEventListener("villages-regionaux-maj", () => maj(true));
@@ -599,4 +618,4 @@ setInterval(() => {
     try { const g = G(); if (!g || !g.enPartie || !g.enPartie()) return; poser(); maj(); } catch (e) { console.warn("Le livre : les lieux connus", e); }
 }, 1500);
 
-window.GRIMOIRE_LIEUX = { ouvrir, agir, regionsConnues, maj: () => maj(true), vue: () => ({ ...vue }), pages: () => (pages ? [pages.g, pages.d] : []) };
+window.GRIMOIRE_LIEUX = { ouvrir, agir, regionsConnues, maj: () => maj(true), vue: () => ({ ...vue }), pages: () => vue.fiche ? [fiche.g, fiche.d] : pages ? [pages.g, pages.d] : [] };

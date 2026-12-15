@@ -275,7 +275,7 @@ await section(async () => {
   verifier("l'onglet ouvre la double page des lieux découverts", await surLesLieux());
   const page = await p.evaluate(() => { const [g, d] = window.GRIMOIRE_LIEUX.pages(); return { g: g.innerText, d: d.innerText, html: g.innerHTML + d.innerHTML,
     lignes: [...d.querySelectorAll(".lieu-connu")].map(l => ({ id: l.dataset.id, inconnu: !!l.querySelector(".vignette-lieu.inconnue"), img: !!l.querySelector(".vignette-lieu img"), etat: l.parentElement.querySelector(".trajet-atlas").innerText })) }; });
-  verifier("à gauche : « Lieux découverts », la recherche, les régions et le nombre de lieux connus", /Lieux découverts/.test(page.g) && /Toutes les régions/.test(page.g) && /3\s*\/\s*20/.test(page.g) && page.html.includes("recherche-lieux"), page.g.slice(0, 160).replace(/\n/g, " "));
+  verifier("à gauche : « Lieux découverts », les régions et le nombre de lieux connus", /Lieux découverts/.test(page.g) && /Toutes les régions/.test(page.g) && /3\s*\/\s*20/.test(page.g) && !page.html.includes("recherche-lieux"), page.g.slice(0, 160).replace(/\n/g, " "));
   verifier("à droite : les lieux, triés par connaissance (visité, localisé, mentionné)", page.lignes.map(l => l.id).join() === "L_KESH,L_ORSA,R_tour_noire", page.lignes.map(l => l.id).join());
   verifier("un « ? » pour un lieu pas encore visité ; l'image seulement une fois visité", page.lignes[0].img && !page.lignes[0].inconnu && page.lignes[1].inconnu && page.lignes[2].inconnu);
   verifier("le groupe est là où il est : distance en jours pour un lieu localisé", /Y aller\s*\d+ jours?/i.test(page.lignes[1].etat), page.lignes[1].etat);
@@ -318,10 +318,28 @@ await section(async () => {
     return direct;
   }));
   await p.emulateMedia({ reducedMotion: "no-preference" });
-  // La recherche par nom.
-  await p.evaluate(() => { const c = document.querySelector(".recherche-lieux"); c.value = "orsa"; c.dispatchEvent(new Event("input", { bubbles: true })); });
-  verifier("la recherche par nom filtre la liste", await p.evaluate(() => [...window.GRIMOIRE_LIEUX.pages()[1].querySelectorAll(".lieu-connu")].map(l => l.dataset.id).join() === "L_ORSA"));
-  await p.evaluate(() => { const c = document.querySelector(".recherche-lieux"); c.value = ""; c.dispatchEvent(new Event("input", { bubbles: true })); });
+  const depart = await p.evaluate(() => window.GRIMOIRE.page());
+  await p.click('.lieu-connu[data-id="L_KESH"]');
+  await p.waitForTimeout(100);
+  verifier("Un clic sur le lieu lance le mouvement de la feuille", await p.evaluate(() => window.GRIMOIRE.etat() !== "read"));
+  await pose();
+  verifier("La fiche occupe les deux feuilles suivantes", await surLesLieux() && await p.evaluate(() => window.GRIMOIRE.page()) === depart + 2);
+  const dossier = await p.locator(".dossier-lieu").boundingBox();
+  await p.mouse.move(dossier.x + 30, dossier.y + dossier.height * .45);
+  await p.mouse.down();
+  await p.mouse.move(dossier.x + dossier.width * 1.8, dossier.y + dossier.height * .45, {steps: 12});
+  await p.mouse.up();
+  await pose();
+  verifier("Glisser sur le texte ramène au registre de la même région", await p.evaluate(i => {
+    const v = window.GRIMOIRE_LIEUX.vue();
+    return window.GRIMOIRE.page() === i && v.region === 3 && !v.fiche;
+  }, depart));
+  await p.click('.lieu-connu[data-id="L_KESH"]');
+  await pose();
+  await p.click(".retour-lieux");
+  await pose();
+  verifier("Le bouton de retour tourne aussi la feuille", await p.evaluate(() => window.GRIMOIRE.page()) === depart);
+
 });
 
 // =========================================================================
@@ -330,8 +348,13 @@ titre("5. LA FICHE D'UN LIEU : CE QUE LE GROUPE SAIT, L'IMAGE OU « ? », LES B�
 await section(async () => {
   await p.evaluate(() => { window.__propositions = []; window.__vraiProposer = window.VOYAGE_RP.proposer; window.VOYAGE_RP.proposer = async (o) => { window.__propositions.push(o); return { vote: true }; }; });
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "fiche", id: "R_tour_noire" } }));
+  await pose();
   let f = await p.evaluate(() => { const [g, d] = window.GRIMOIRE_LIEUX.pages(); return { g: g.innerText, d: d.innerText, html: g.innerHTML + d.innerHTML }; });
   verifier("une rumeur : fiche partielle, « on ne sait pas où », ce qu'on en dit, un « ? » à la place de l'image", /la Tour Noire/.test(f.g) && /seulement entendu parler/.test(f.g) && /hantée/.test(f.g) && /\?/.test(f.d) && /pas encore allé/.test(f.d));
+  verifier("Population tient entièrement sur une seule ligne", await p.evaluate(() => {
+    const titre = window.GRIMOIRE_LIEUX.pages()[0].querySelector(".donnee-lieu h3");
+    return titre.clientWidth > 0 && getComputedStyle(titre).whiteSpace === "nowrap" && titre.scrollWidth <= titre.clientWidth + 1;
+  }));
   verifier("les quatre encarts restent en place sans inventer d'informations", await p.evaluate(() => {
     const [g,d] = window.GRIMOIRE_LIEUX.pages();
     return [...g.querySelectorAll(".dossier-lieu h3")].map(t=>t.textContent).join() === "Description,Population,Sécurité,Rumeurs"
@@ -339,11 +362,11 @@ await section(async () => {
       && !d.querySelector(".batiment-lieu") && !!d.querySelector(".titre-batiments");
   }));
   verifier("…le bouton « Chercher ce lieu » (pas « Y aller »)", /Chercher ce lieu/.test(f.g) && !/Y aller/.test(f.g));
-  await p.evaluate(() => document.querySelector('[data-li="chercher"]').click());
+  await p.evaluate(() => document.querySelector('.fiche-lieu [data-li="chercher"]').click());
   await p.waitForTimeout(200);
   let prop = await p.evaluate(() => window.__propositions.slice(-1)[0]);
   verifier("…qui propose le voyage au vote (mode chercher), jamais un téléport", prop && prop.mode === "chercher" && prop.cibleId === "R_tour_noire" && prop.source === "lieux", JSON.stringify(prop));
-  verifier("…et dit que le vote est lancé", /Le vote est lancé/.test(await p.evaluate(() => document.getElementById("note-lieux").textContent)));
+  verifier("…et dit que le vote est lancé", /Le vote est lancé/.test(await p.evaluate(() => document.querySelector(".fiche-lieu .message-lieux").textContent)));
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "fiche", id: "L_KESH" } }));
   f = await p.evaluate(() => { const [g, d] = window.GRIMOIRE_LIEUX.pages(); return { g: g.innerText, d: d.innerText, img: !!d.querySelector(".image-lieu img"), html: g.innerHTML + d.innerHTML }; });
   verifier("un lieu visité : sa description observée, sa sécurité, son image, ses bâtiments connus", /Un village de pêcheurs/.test(f.g) && /Sécurité\s+Sûr/.test(f.g) && f.img && /La taverne du Filet/.test(f.d));
@@ -374,17 +397,19 @@ await section(async () => {
   verifier("la vue dépliée conserve exactement la même image RP", await p.locator('.batiment-lieu[aria-expanded="true"] .vue-batiment > img').getAttribute("src") === imageRP);
   verifier("un bâtiment touché : son détail dans la même double page", /Des filets séchés au plafond/.test(await p.evaluate(() => window.GRIMOIRE_LIEUX.pages()[1].querySelector('.batiment-lieu[aria-expanded="true"]').innerText)));
   await p.evaluate(() => window.GRIMOIRE_LIEUX.agir({ dataset: { li: "fiche", id: "L_ORSA" } }));
-  await p.evaluate(() => document.querySelector('[data-li="aller"]').click());
+  await p.evaluate(() => document.querySelector('.fiche-lieu [data-li="aller"]').click());
   await p.waitForTimeout(200);
   prop = await p.evaluate(() => window.__propositions.slice(-1)[0]);
   verifier("un lieu localisé : « Y aller » propose le voyage (mode aller, vers ce lieu)", prop && prop.mode === "aller" && prop.cibleId === "L_ORSA", JSON.stringify(prop));
   verifier("un identifiant inconnu n'ouvre aucune fiche", await p.evaluate(() => { window.GRIMOIRE_LIEUX.ouvrir({ fiche: "L_LOIN" }); return window.GRIMOIRE_LIEUX.vue().fiche === ""; }));
+  await pose();
   await p.evaluate(() => { window.VOYAGE_RP.proposer = window.__vraiProposer; });
   // La notification : un clic ouvre la fiche.
   await p.evaluate(async () => { document.querySelectorAll(".note-lieu").forEach(n => n.remove()); await window.DECOUVERTES.localiser("L_LOIN", { source: "eclaireur" }); });
   await p.waitForTimeout(100);
   await p.evaluate(() => document.querySelector("#notes-lieux .note-lieu").click());
   await p.waitForTimeout(300);
+  await pose();
   verifier("un clic sur la notification ouvre la fiche du lieu", await p.evaluate(() => window.GRIMOIRE_LIEUX.vue().fiche === "L_LOIN"));
 });
 

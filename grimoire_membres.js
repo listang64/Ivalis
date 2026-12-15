@@ -23,9 +23,6 @@ function creer() {
     if (pages) return pages;
     const page = (cote) => { const el = document.createElement("div"); el.className = `page-grimoire page-papier ${cote} page-fiches page-membres`; el.id = "grimoire-membres-" + cote[0]; return el; };
     pages = { g: page("gauche"), d: page("droite") };
-    pages.g.addEventListener("input", e => {
-        if (e.target.matches(".recherche-clan")) filtrer(e.target.value);
-    });
     for (const feuille of [pages.g, pages.d]) {
         feuille.addEventListener("load", imageChargee, true);
         feuille.addEventListener("error", imageAbsente, true);
@@ -68,7 +65,7 @@ export function groupes(camp, info) {
     const parTache = (a, b) => (rangTache(tacheDe(a, camp)) - rangTache(tacheDe(b, camp))) || tri(a, b);
     return { joueurs: autres.filter(id => (info[id] || {}).heros).sort(parJoueur), pnj: autres.filter(id => !(info[id] || {}).heros).sort(parTache), narrateur };
 }
-const gravures = globalThis.IMAGES.url("img:v1797324991/Ivalis/Personnages/clan-607.png");
+const gravures = globalThis.IMAGES.url("img:v1797324991/Ivalis/Personnages/clan-607.png", { fondTransparent: true });
 const laurier = `<svg class="laurier-clan" viewBox="0 0 46 70" fill="currentColor" aria-hidden="true">
     <path d="M44 68Q-3 50 16 9" fill="none" stroke="currentColor" stroke-width="1.8"/>
     <path d="M14 15Q12 7 23 0Q23 11 14 15M11 24Q2 21 5 9Q14 15 11 24M12 25Q13 14 25 12Q21 23 12 25M11 35Q1 32 0 21Q10 26 11 35M13 36Q10 26 23 21Q21 32 13 36M17 46Q4 44 2 33Q12 35 17 46M17 45Q11 36 23 31Q23 42 17 45M24 55Q13 57 7 46Q18 47 24 55M24 54Q16 49 24 39Q30 49 24 54M34 62Q24 68 14 58Q27 56 34 62M34 61Q25 58 29 47Q38 51 34 61"/>
@@ -104,7 +101,7 @@ function imageChargee({ target: img }) {
 }
 function imageAbsente({ target: img }) {
     if (img.closest?.(".gravure-clan")) {
-        if (img.getAttribute("src") !== "images/grimoire/clan-607.jpg") img.src = "images/grimoire/clan-607.jpg";
+        if (img.getAttribute("src") !== "images/grimoire/clan-609.webp") img.src = "images/grimoire/clan-609.webp";
     } else if (img.closest?.(".visage-clan")) {
         if (img.dataset.secours && img.dataset.secours !== img.getAttribute("src")) {
             img.src = img.dataset.secours;
@@ -135,14 +132,11 @@ function htmlGauche(camp, gr, mien) {
     return `<div class="contenu-page registre-clan page-membres-gauche">
         ${titre("Héros", "temple")}
         <ul class="liste-clan defile-fiche">${joueurs.map(id => ligne(id, camp, mien)).join("")}</ul>
-        <p class="vide-clan">${joueurs.length ? "Aucun héros trouvé." : "Aucun héros pour le moment."}</p>
+        ${joueurs.length ? "" : '<p class="vide-clan">Aucun héros pour le moment.</p>'}
         ${estDev() ? `<button type="button" class="lien-fiche creer-clan bouton-dev-clan" data-action="membres" data-mb="creer" title="Créer un nouveau personnage : l'ancien est effacé une fois le nouveau créé">Remplacer son personnage (DEV)</button>
         <button type="button" class="lien-fiche recruter-clan bouton-dev-clan" data-action="membres" data-mb="recruter-dev" title="Une recrue au peuple tiré au hasard ; sa fiche s'ouvre sur son installation">+ Recruter un PNJ (DEV)</button>
         <p class="note-membres" id="note-membres" aria-live="polite"></p>` : ""}
-        <footer>${frise}<label>
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
-          <input type="search" class="recherche-clan" placeholder="Rechercher un membre" aria-label="Rechercher un membre du clan" autocomplete="off">
-        </label>${frise}</footer>
+        ${frise}
       </div>`;
 }
 function htmlDroite(camp, gr, mien) {
@@ -157,35 +151,10 @@ function htmlDroite(camp, gr, mien) {
     return `<div class="contenu-page registre-clan page-membres-droite">
         ${titre("Compagnons", "campement")}
         <ul class="liste-clan defile-fiche">${lignes.join("")}</ul>
-        <p class="vide-clan">${lignes.length ? "Aucun compagnon trouvé." : "Aucun compagnon au camp."}</p>
+        ${lignes.length ? "" : '<p class="vide-clan">Aucun compagnon au camp.</p>'}
         ${gr.narrateur ? `<ul class="place-narrateur-clan">${ligne(gr.narrateur, camp, mien, true)}</ul>` : ""}
         ${frise}
       </div>`;
-}
-const normaliser = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-function filtrer(recherche) {
-    const mots = normaliser(recherche).split(/\s+/);
-    for (const feuille of [pages.g, pages.d]) {
-        const liste = feuille.querySelector(".liste-clan");
-        let titre, visibles = 0;
-        for (const ligne of liste.children) {
-            if (ligne.classList.contains("separation-clan")) {
-                titre = ligne;
-                titre.hidden = true;
-                continue;
-            }
-            const texte = normaliser(ligne.textContent + " " + (titre?.textContent || ""));
-            ligne.hidden = !mots.every(m => texte.includes(m));
-            if (!ligne.hidden) {
-                if (titre) titre.hidden = false;
-                visibles++;
-            }
-        }
-        const narrateur = feuille.querySelector(".place-narrateur-clan");
-        if (narrateur) narrateur.hidden = !mots.every(m => normaliser(narrateur.textContent).includes(m));
-        liste.nextElementSibling.hidden = visibles > 0 || (narrateur && !narrateur.hidden);
-        liste.scrollTop = 0;
-    }
 }
 function maj(force) {
     if (!pages) return;
@@ -198,17 +167,11 @@ function maj(force) {
     }), gr.narrateur]);
     if (!force && s === sig) return;
     sig = s;
-    const champ = pages.g.querySelector(".recherche-clan");
-    const recherche = champ?.value || "", actif = champ && champ === document.activeElement;
-    const curseur = champ?.selectionStart;
     const positions = [pages.g, pages.d].map(p => p.querySelector(".liste-clan")?.scrollTop || 0);
     pages.g.innerHTML = htmlGauche(camp, gr, mien);
     pages.d.innerHTML = htmlDroite(camp, gr, mien);
-    const nouveau = pages.g.querySelector(".recherche-clan");
-    nouveau.value = recherche;
-    filtrer(recherche);
     [pages.g, pages.d].forEach((p, i) => { p.querySelector(".liste-clan").scrollTop = positions[i]; });
-    if (actif) { nouveau.focus({ preventScroll: true }); nouveau.setSelectionRange(curseur, curseur); }
+
 }
 
 // LES GESTES : un membre, sa fiche (un PNJ sans fiche d'aventurier : elle est créée, comme dans la gestion ; le
@@ -255,8 +218,6 @@ export function ouvrir() {
     if (!g || !g.enPartie || !g.enPartie()) return false;
     poser();
     if (!pages || !g.pagesMembres().length) return false;
-    const champ = pages.g.querySelector(".recherche-clan");
-    if (champ) champ.value = "";
     maj(true);
     lireInfos();
     const aller = (essai) => {

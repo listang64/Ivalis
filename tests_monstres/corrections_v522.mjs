@@ -192,10 +192,7 @@ await section(async () => {
   });
   verifier("Le rouge suit le héros principal choisi et le joueur connecté", portraits.ids.join("|") === "H1|H3|H2", JSON.stringify(portraits));
   verifier("Trois héros identifiés par joueur et portraits contenus dans les encarts", portraits.contenu.join("|") === "Ben|Ben|Nico" && portraits.marges, JSON.stringify(portraits));
-  await p.fill(".recherche-clan", "zoe");
-  const matches = await p.locator(".membre-clan:visible b, .separation-clan:visible span").allTextContents();
-  verifier("Recherche sans accent sur les deux pages, groupes vides masqués", matches.join("|") === "Chasse et cueillette|Zoé", JSON.stringify(matches));
-  await p.fill(".recherche-clan", "");
+  verifier("Le registre des personnages n'a plus de champ de recherche", await p.locator(".page-membres input[type=search]").count() === 0);
   await cap("v522-membres");
 });
 

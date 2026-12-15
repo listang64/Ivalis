@@ -32,7 +32,7 @@
 
     // Le cadrage et son repli forment un bloc. Ne pas déplacer la largeur du repli
     // hors de la condition si une adresse déjà optimisée repasse par IMAGES.url.
-    const VISAGE = "if_fc_gt_0/c_thumb,g_face,z_0.85,w_240,h_240/if_else/c_limit,w_480/if_end";
+    const VISAGE = "if_fc_gt_0/c_thumb,g_face,z_0.68,w_240,h_240/if_else/c_limit,w_480/if_end";
     const etapesVisage = VISAGE.split("/");
     // Une transformation simple : des clés d'une à trois lettres (w_2400, c_limit, q_auto, dpr_2).
     const estTransformation = (seg) => !seg.includes(".") && seg.split(",").every(p => /^[a-z]{1,3}_[^,/]+$/.test(p));
@@ -81,6 +81,8 @@
         const ajouter = (c) => { if (!structure.includes(c)) structure.push(c); };
         // Les créatures dont le visage n'est pas reconnu sont cadrées côté livre.
         if (r.ajustement === "visage") ajouter(VISAGE);
+        // Gravures sur papier blanc : conserver un vrai canal alpha sur les feuilles en 3D.
+        if (r.fondTransparent) ajouter("e_make_transparent:15");
         if (r.rognage) ajouter(`c_crop,x_${Math.round(r.rognage.x || 0)},y_${Math.round(r.rognage.y || 0)},w_${Math.round(r.rognage.largeur)},h_${Math.round(r.rognage.hauteur)}`);
         if (r.ajustement === "remplir" && r.largeur && r.hauteur) ajouter(`c_fill,g_center,w_${Math.round(r.largeur)},h_${Math.round(r.hauteur)}`);
         if (r.ajustement === "limite" && r.largeur && !livraison.w) { livraison.w = `w_${Math.round(r.largeur)}`; livraison.c = "c_limit"; }
