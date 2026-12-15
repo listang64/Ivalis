@@ -4021,6 +4021,12 @@ function ecouterPersonnagesDeLaPartie(idPartie) {
 
   // NOUVEAU : Un petit marqueur pour ignorer la première lecture (la sauvegarde historique)
   let estPremierScanPartie = true;
+  let campRecu = false, personnagesRecus = false;
+  function preparerRegistre() {
+    if (!campRecu || !personnagesRecus || window.ID_PARTIE_COURANTE !== idPartie) return;
+    try { window.GRIMOIRE_MEMBRES?.preparer(); }
+    catch (e) { console.warn("Préparation du registre :", e); }
+  }
 
   // A. Écoute du Tour de Parole, du Lieu, DU VERROU IA ET DES VOYAGES
   unsubscribePartie = onSnapshot(doc(db, COL.PARTIES, idPartie), (snap) => {
@@ -4066,6 +4072,8 @@ function ecouterPersonnagesDeLaPartie(idPartie) {
          }
 
          window.PARTIE_DATA = dataPartie;
+         campRecu = true;
+         preparerRegistre();
          // LE RÉCIT DU LIVRE (v300, grimoire_recit.js) : le Narrateur qui écrit.
          if (typeof window.livreRecitPartie === "function") {
              try { window.livreRecitPartie(dataPartie); } catch (e) { console.error("Le récit du livre (le jeu continue) :", e); }
@@ -4257,6 +4265,8 @@ function ecouterPersonnagesDeLaPartie(idPartie) {
       try { window.surveillerMonteesDeNiveau(persos); } catch (e) { console.error("Montée de niveau :", e); }
     }
     window.PERSOS_JOUEURS_PARTIE = persos;
+    personnagesRecus = true;
+    preparerRegistre();
     // La fiche ouverte suit son héros : une victoire ou une triche de niveau
     // fait bouger sa jauge d'XP sans qu'on la rouvre.
     if (typeof window.rafraichirJaugeXPOuverte === "function") {
@@ -4453,9 +4463,10 @@ window.veillerMusique = veillerMusique;
 //  là qu'on redonne sa chance à la table des effets si son premier tirage a
 //  échoué.
 //
-//  RIEN ICI NE DOIT POUVOIR RETARDER OU CASSER L'ENTRÉE DANS LE JEU. Aucun
-//  appel n'est attendu, chaque échec est avalé : au pire, le préchargement n'a
-//  pas eu lieu et le jeu se charge comme avant.
+//  Sur iPad, attendre les textures encore en cours trois secondes au plus.
+//  Une erreur d'image ou une connexion lente ne doit jamais bloquer l'entrée.
+const surIPad = () => /iPad/.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 0 && /Mac/.test(navigator.platform));
 window.PRECHARGEMENT_FAIT = false;
 // Ce que le préchargement a fait, en clair : combien d'images et en combien de
 // temps. C'est la première chose à lire quand un poste se traîne.
@@ -4526,7 +4537,9 @@ window.prechargerLeJeu = async function() {
 
     const images = imagesDeLaPage();
     window.PRECHARGEMENT_INFO.images = images.length;
-    const travaux = [prechargerImages(images).catch(() => {})];
+    const travaux = [prechargerImages(images, surIPad() ? 3 : 6).catch(() => {}),
+        window.GRIMOIRE?.preparerTextures?.(), document.fonts?.ready];
+    if (surIPad()) travaux.push(window.GRIMOIRE_CARTE?.preparerPanoramas?.());
 
     // LA TABLE DES EFFETS, MAIS SEULEMENT SI ELLE MANQUE. Elle est déjà tirée
     // au chargement de la page — sauf que ce tirage-là avale ses erreurs sans
@@ -4593,7 +4606,7 @@ function entrerDansLeJeu() {
 
     // LE TRAVAIL COMMENCE AVANT LE FONDU, pas après. Les cinq secondes sont
     // pour l'œil du joueur ; la tablette, elle, n'a aucune raison d'attendre.
-    window.prechargerLeJeu();
+    const preparation = window.prechargerLeJeu().catch(e => console.warn("Préchargement :", e));
 
     sceau.style.display = "flex";
     // Un reflow avant de monter l'opacité, sinon le fondu d'entrée est sauté :
@@ -4602,8 +4615,9 @@ function entrerDansLeJeu() {
     void sceau.offsetWidth;
     sceau.style.opacity = "1";
 
-    // Une seconde de fondu, cinq secondes en face, une seconde pour s'en aller.
-    setTimeout(() => {
+    // Conserver la durée habituelle si le travail est terminé.
+    setTimeout(async () => {
+      if (surIPad()) await Promise.race([preparation, new Promise(fin => setTimeout(fin, 3000))]);
       sceau.style.opacity = "0";
       setTimeout(() => {
         sceau.style.display = "none";

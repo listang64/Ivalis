@@ -150,13 +150,27 @@ await section(async () => {
     window.__docs["Systeme_Parties/P1"] = { Camp: camp };
     window.PARTIE_DATA = window.__docs["Systeme_Parties/P1"];
     window.appliquerCampDeLaPartie(window.PARTIE_DATA);
-    window.PERSOS_JOUEURS_PARTIE = [{ idPersonnage: "H1", idJoueur: "J1", prenom: "Thorin", statut: "Vivant", niveau: 3, classe: "Guerrier" },
+    window.PERSOS_JOUEURS_PARTIE = [{ idPersonnage: "H1", idJoueur: "J1", prenom: "Thorin", urlCloudinary: "https://img/thorin.svg", statut: "Vivant", niveau: 3, classe: "Guerrier" },
                                     { idPersonnage: "H2", idJoueur: "J2", prenom: "Lyra", statut: "Vivant", niveau: 2, classe: "Rôdeur" },
                                     { idPersonnage: "H3", idJoueur: "J1", prenom: "Aldo", statut: "Vivant", niveau: 1, classe: "Mage" }];
     ["ZOE", "ARA", "BOB", "KAI", "THEMES_P1"].forEach(n => { window.__docs["Monde_PNJ/PNJ_" + n] = { Nom_PNJ: n === "THEMES_P1" ? "Thémès" : n === "ZOE" ? "Zoé" : n[0] + n.slice(1).toLowerCase(), Statut: "Vivant", Classe: "", Niveau: 1 }; });
   });
-  await p.waitForTimeout(1500);
+  const avant = await p.evaluate(async () => {
+    const m = window.GRIMOIRE_MEMBRES;
+    const lire = window.CAMP.infosRegistre;
+    window.__lecturesRegistre = 0;
+    window.CAMP.infosRegistre = () => { window.__lecturesRegistre++; return lire(); };
+    await Promise.all([m.preparer(), m.preparer()]);
+    const [g,d] = m.pages();
+    const img = g.querySelector('.visage-clan img');
+    await img.decode();
+    window.__portraitPrepare = img;
+    return img.naturalWidth > 0 && g.querySelectorAll(".ligne-clan").length === 3 && d.querySelectorAll(".ligne-clan").length === 5;
+  });
+  verifier("Le registre et les portraits sont prêts avant le clic", avant);
   await p.evaluate(() => (document.getElementById("grimoire-marque-heros") || document.querySelector('.onglet-livre[data-onglet="personnages"]')).click()); await p.waitForTimeout(2600);
+  verifier("Ouvrir la page réutilise la lecture et le portrait préparés", await p.evaluate(() =>
+    window.__lecturesRegistre === 1 && window.__portraitPrepare === document.querySelector(".visage-clan img")));
   const m = await p.evaluate(() => {
     const liste = (el) => [...el.querySelectorAll(".liste-clan > li")].map(x => x.classList.contains("separation-clan") ? "[" + x.textContent.trim() + "]" : x.querySelector(".ligne-clan b").textContent.trim());
     const g = document.getElementById("grimoire-membres-g"), d = document.getElementById("grimoire-membres-d");

@@ -1412,16 +1412,24 @@
     };
     // Les images se chargent dès la page prête : le grimoire est l'écran
     // qui suit la connexion, il doit apparaître d'un coup.
-    window.addEventListener("load", () => {
-        Object.values(IMAGES).forEach(src => {
+    let textures;
+    function preparerTextures() {
+        if (textures) return textures;
+        const sources = [...new Set([...Object.values(IMAGES), window.GRIMOIRE_MEMBRES?.gravures,
+            window.GRIMOIRE_RECIT?.imageRuban].filter(Boolean))];
+        textures = Promise.all(sources.map(async src => {
             const img = new Image();
             if ([IMAGES.pageGauche, IMAGES.pageDroite, IMAGES.recitGauche, IMAGES.recitDroite].includes(src)) {
                 img.onerror = () => document.getElementById("ecran-grimoire")?.classList.add("papier-local");
             }
             img.decoding = "async";
             img.src = src;
-        });
-    });
+            await img.decode?.().catch(() => {});
+            return img;
+        }));
+        return textures;
+    }
+    window.addEventListener("load", preparerTextures);
     window.ouvrirGrimoire = ouvrirLivre;
     window.allerChapitreGrimoire = allerAuChapitre;
     window.grimoireEtat = () => ({ ouvert, chapitre, page: pageFlip ? pageFlip.getCurrentPageIndex() : -1,
@@ -1430,6 +1438,7 @@
     window.grimoireAllerIndex = allerIndex;
     // Pour le récit (grimoire_recit.js) : la scène, les pages, la suite.
     window.GRIMOIRE = {
+        preparerTextures,
         ecran: () => ecran, scene: () => scene, livre: () => livre, pageFlip: () => pageFlip,
         majMenuLivre, enPartie: () => enPartie, ouvert: () => ouvert, nbPages: () => nbPages, defileEnCours: () => defileEnCours,
         premiereDeLaSuite, PAGE_CARTE,

@@ -306,18 +306,25 @@ await section(async () => {
 titre("v613. TÊTES DÉCALÉES DANS LE MÉDAILLON");
 await section(async () => {
   const essais = await p.evaluate(async () => {
-    const { chargerMedaillon } = await import("./portrait_livre.js?v=1");
+    const { chargerMedaillon } = await import("./portrait_livre.js?v=2");
     const cadre = document.createElement("div");
     cadre.className = "cadre-portrait";
     cadre.style.cssText = "width:120px;top:0;left:0";
     document.body.append(cadre);
     const mesures = [];
-    for (const [x, y, largeur] of [[90, 92, 520], [434, 213, 520], [260, 100, 520], [715, 145, 900]]) {
+    for (const [x, y, largeur] of [[90, 92, 520], [434, 213, 520], [260, 100, 520], [715, 145, 900], [168, 160, 900], [706, 110, 900]]) {
       const c = document.createElement("canvas");
       c.width = largeur; c.height = 900;
       const ctx = c.getContext("2d");
       ctx.fillRect(x-57, y-60, 114, 123);
       ctx.fillRect(x-86, y+63, 205, 780-y);
+      // Large cape, accessoire fin et poussière aux bords d'une toile carrée.
+      if (largeur === 900) {
+        ctx.fillRect(23, y + 145, 850, 360);
+        ctx.fillRect(39, 12, 21, 390);
+        ctx.globalAlpha = .15;
+        ctx.fillRect(0, 0, 900, 900);
+      }
       ctx.fillRect(18, 5, 6, 8);
       chargerMedaillon(cadre, c.toDataURL(), "Avatar", "");
       for (let i=0; i<60 && !cadre.querySelector("img"); i++) await new Promise(requestAnimationFrame);

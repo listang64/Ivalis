@@ -37,7 +37,7 @@
 //  (v302), 7-8 le sommaire du récit, 9… les pages du chapitre, toujours en
 //  nombre pair, puis la quatrième de couverture.
 // =========================================================================
-import { chargerMedaillon } from "./portrait_livre.js?v=1";
+import { chargerMedaillon } from "./portrait_livre.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { collection, doc, getDoc, getDocs, addDoc, updateDoc, setDoc, deleteDoc, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -2179,7 +2179,7 @@ function sortir() {
 let redim = null;
 window.addEventListener("resize", () => { clearTimeout(redim); redim = setTimeout(() => { if (etat.actif) { etat.htmlPages = []; rendre(); } }, 250); });
 
-window.GRIMOIRE_RECIT = { attendusConnectes, rafraichirConnectes,
+window.GRIMOIRE_RECIT = { imageRuban: IMAGE_RUBAN, attendusConnectes, rafraichirConnectes,
     entrer, sortir, allerAuRecit, allerAuSommaireDuRecit, marqueDuRecit, archiverChapitre, supprimerChapitre, rendre, envoyer,
     construireEntrees, jetsEnAttente, reformuler, mesHeros,
     etat: () => ({ actif: etat.actif, idPartie: etat.idPartie, pagesRecit: etat.pagesRecit, verrou: etat.verrou, envoi: etat.envoi,

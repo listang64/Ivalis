@@ -338,20 +338,23 @@ export async function infosMembres() {
     Object.values(res).forEach(i => { if (i && i.id && i.nom) derniersNoms[i.id] = i.nom; if (i && i.id) dernieresInfos[i.id] = i; });
     return res;
 }
-async function infosMembresLues() {
+// Le registre a déjà les portraits et niveaux des héros dans la partie.
+// Ne pas doubler les lectures de caractéristiques qui démarrent en parallèle.
+const infosRegistre = () => camp ? infosMembresLues(false) : Promise.resolve({});
+async function infosMembresLues(avecCaracs = true) {
     const persos = window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
     const out = {};
     await Promise.all(Object.keys(camp.Membres || {}).map(async (id) => {
         const mb = camp.Membres[id] || {}, h = persos.find(x => x && x.idPersonnage === id);
         if (h && !h.librePourTous) {
-            const caracs = (window.CARACS_PARTIE || {})[id] || await lireDoc("Caracteristiques", id) || {};
+            const caracs = (window.CARACS_PARTIE || {})[id] || (avecCaracs && await lireDoc("Caracteristiques", id)) || {};
             out[id] = { id, heros: true, joueur: h.idJoueur || "", nom: [h.prenom, h.nom].filter(Boolean).join(" ").trim() || mb.Nom || "", caracs,
                         niveau: Number(h.niveau) || 1, portrait: h.urlCloudinary || h.urlAvatarEquipe || h.urlPortraitReference || "", classe: h.classe || "" };
             return;
         }
         const f = await lireDoc("Monde_PNJ", id) || {};
         if (h) {   // (v490) un personnage du camp qu'un joueur a incarné : un PNJ du camp, dont la fiche d'aventurier dit les caracs et le niveau
-            const caracs = (window.CARACS_PARTIE || {})[id] || await lireDoc("Caracteristiques", id) || f.Caracs || {};
+            const caracs = (window.CARACS_PARTIE || {})[id] || (avecCaracs && await lireDoc("Caracteristiques", id)) || f.Caracs || {};
             out[id] = { id, heros: false, incarne: true, joueur: h.idJoueur || "", nom: f.Nom_PNJ || [h.prenom, h.nom].filter(Boolean).join(" ").trim() || mb.Nom || "", caracs,
                         niveau: Number(h.niveau) || 1, portrait: f.URL_Cloudinary || h.urlCloudinary || h.urlPortraitReference || "", occupation: f.Occupation || "", classe: h.classe || f.Classe || "", fiche: f };
             return;
@@ -588,5 +591,5 @@ export async function renvoyerDuCampDev(id) {
     } catch (e) { console.error("[Camp] Renvoyer :", e); return "La base n'a pas répondu."; }
 }
 window.CAMP = { nomsDuClan, pnjsDuRecit, infoConnue, habitantsDuCamp, nomConnu, regleClanLoyal, ajouterAuCampDev, renvoyerDuCampDev, consignesThemes, echoReputation, contexteReputationMJ, lire: lireCamp, creerCampDev, creerCampAuto, rattraperMembres, REGION_DEPART, regles: CP, estDev, joueursConnectes, auCamp, contexteMJ,
-                partis, partisPourDeBon, postesBloques, infosMembres, assignerTache, choisirEntretien, nommerIntendant, changerMoral, journeeDuCamp };
+                partis, partisPourDeBon, postesBloques, infosMembres, infosRegistre, assignerTache, choisirEntretien, nommerIntendant, changerMoral, journeeDuCamp };
 window.journeeDuCamp = journeeDuCamp;

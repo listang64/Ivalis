@@ -18,9 +18,15 @@ function vueCite(c) {
         image.src = secours(c, false) + (c.id === "L-ARCAI" ? "?v=601" : "");
     }, { once: true });
     image.src = url;
-    panoramas.set(c.id, { url, image });
-    image.decode?.().catch(() => {});
+    const pret = image.decode?.().catch(() => {});
+    panoramas.set(c.id, { url, image, pret });
     return image;
+}
+// Sur tablette, utiliser le temps du sceau pour décoder les panoramas.
+// À l'ouverture, vueCite réutilise les mêmes nœuds si les URL n'ont pas changé.
+export function preparerPanoramas() {
+    CITES.forEach(vueCite);
+    return Promise.all(CITES.map(c => panoramas.get(c.id).pret));
 }
 function prechargerCites() {
     if (window.GRIMOIRE?.ouvert()) CITES.forEach(vueCite);

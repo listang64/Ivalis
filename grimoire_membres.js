@@ -8,7 +8,7 @@
 //  quand le clan a un camp. Les membres : camp.js (infosMembres).
 // =========================================================================
 
-import { silhouette } from "./portrait_livre.js?v=1";
+import { silhouette } from "./portrait_livre.js?v=2";
 
 const G = () => window.GRIMOIRE;
 const C = () => window.CAMP || null;
@@ -38,10 +38,49 @@ function poser() {
     if (avant.length === 2 && avant[0] === pg && avant[1] === pd) return;
     g.definirMembres([pg, pd]);
 }
-async function lireInfos() {
-    if (!C() || !C().infosMembres) return;
-    try { infos = await C().infosMembres(); } catch (e) { console.warn("[Membres] :", e); }
-    maj(true);
+// Les fiches et le camp arrivent sur deux écoutes indépendantes. Préparer
+// les deux feuilles dès leur arrivée, même si on reste sur la carte.
+let lecture = null, cleLue = "", derniereLecture = 0;
+window.addEventListener("partie-courante-maj", () => {
+    lecture = null;
+    infos = {};
+    sig = cleLue = "";
+    derniereLecture = 0;
+    pages?.g.replaceChildren();
+    pages?.d.replaceChildren();
+});
+
+function preparer(actualiser = false) {
+    const camp = C()?.lire?.(), partie = window.ID_PARTIE_COURANTE;
+    if (!partie || !G()?.enPartie() || !camp) return;
+    poser();
+    const heros = window.PERSOS_JOUEURS_PARTIE || [];
+    const cle = JSON.stringify([partie, Object.keys(camp.Membres || {}), heros.map(h => [
+        h.idPersonnage, h.idJoueur, h.prenom, h.nom, h.classe, h.niveau, h.librePourTous,
+        h.urlCloudinary, h.urlAvatarEquipe, h.urlPortraitReference
+    ])]);
+    if (lecture?.cle === cle) return lecture.promesse;
+    lecture = null; // Une réponse précédente ne peut pas écraser le nouveau clan.
+    if (cle === cleLue && (!actualiser || Date.now() - derniereLecture < 30000)) {
+        maj();
+        return;
+    }
+    const demande = { cle };
+    lecture = demande;
+    demande.promesse = lireInfos(demande, partie);
+    return demande.promesse;
+}
+
+async function lireInfos(demande, partie) {
+    try {
+        const nouvelles = await C().infosRegistre();
+        if (lecture !== demande || partie !== window.ID_PARTIE_COURANTE || !G()?.enPartie()) return;
+        infos = nouvelles;
+        cleLue = demande.cle;
+        derniereLecture = Date.now();
+        maj();
+    } catch (e) { console.warn("[Membres] :", e); }
+    finally { if (lecture === demande) lecture = null; }
 }
 
 // LES GROUPES : les personnages des joueurs ; les PNJ jouables ; le narrateur. Alphabétiques.
@@ -88,7 +127,7 @@ function portrait(ref, nom) {
     // Garder les épaules et la transparence de l’avatar d’origine.
     const source = ref && globalThis.IMAGES.url(ref, 480);
     return `<span class="visage-clan" aria-hidden="true">${source
-        ? `<img draggable="false" alt="" ${globalThis.IMAGES.id(ref) ? 'crossorigin="anonymous"' : ""} src="${echapper(source)}">`
+        ? `<img decoding="async" draggable="false" alt="" ${globalThis.IMAGES.id(ref) ? 'crossorigin="anonymous"' : ""} src="${echapper(source)}">`
         : echapper(nom.slice(0, 1).toUpperCase())}</span>`;
 }
 // Les portraits en pied peuvent
@@ -189,6 +228,10 @@ function maj(force) {
     const positions = [pages.g, pages.d].map(p => p.querySelector(".liste-clan")?.scrollTop || 0);
     pages.g.innerHTML = htmlGauche(camp, gr, mien);
     pages.d.innerHTML = htmlDroite(camp, gr, mien);
+    // Décoder les portraits même sur une feuille encore masquée par le livre.
+    for (const feuille of [pages.g, pages.d]) {
+        feuille.querySelectorAll(".visage-clan img").forEach(img => img.decode?.().catch(() => {}));
+    }
     [pages.g, pages.d].forEach((p, i) => { p.querySelector(".liste-clan").scrollTop = positions[i]; });
 
 }
@@ -205,7 +248,7 @@ export async function agir(cible) {
         note("Une recrue arrive…");
         const r = await window.RECRUTEMENT.recruterPnjDev();
         if (r && r.refus) return note(r.refus);
-        await lireInfos();
+        await preparer(true);
         note(r ? `${r.nom} (${r.race}) rejoint le camp : touche son nom pour l'installer.` : "");
         return;
     }
@@ -237,8 +280,7 @@ export function ouvrir() {
     if (!g || !g.enPartie || !g.enPartie()) return false;
     poser();
     if (!pages || !g.pagesMembres().length) return false;
-    maj(true);
-    lireInfos();
+    preparer(true);
     const aller = (essai) => {
         const i = g.indexDe(pages.g);
         if (i < 0) { if (essai < 30) setTimeout(() => aller(essai + 1), 100); return; }
@@ -250,7 +292,7 @@ export function ouvrir() {
 // La veille : en partie, la double page est dans le livre et suit le clan.
 setInterval(() => {
     if (document.hidden) return;
-    try { const g = G(); if (!g || !g.enPartie || !g.enPartie()) return; poser(); maj(); } catch (e) { console.warn("Le livre : les membres du clan", e); }
+    try { const g = G(); if (!g || !g.enPartie || !g.enPartie()) return; poser(); if (cleLue) maj(); } catch (e) { console.warn("Le livre : les membres du clan", e); }
 }, 1500);
 
-window.GRIMOIRE_MEMBRES = { ouvrir, agir, groupes, maj: () => maj(true), pages: () => (pages ? [pages.g, pages.d] : []) };
+window.GRIMOIRE_MEMBRES = { ouvrir, agir, groupes, preparer, gravures, maj: () => maj(true), pages: () => (pages ? [pages.g, pages.d] : []) };
