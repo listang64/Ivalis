@@ -1,13 +1,8 @@
 // =========================================================================
-//  IVALIS — LES LIEUX CONNUS (v563)
-// =========================================================================
-//  Nico : « plus de marque-page pour le grimoire : tu vas rajouter dans le bandeau du menu, en haut, un bouton Lieux » ;
-//  « tu vas mettre un point d'interrogation si tu dois afficher un lieu non découvert pour le moment » ; « en cliquant
-//  sur une région, on garde l'animation de la loupe et ça ouvre la page listant les lieux, avec le lieu choisi ».
-//  Le cahier « Exploration RP » (§ 08-09) : une double page — à gauche les régions connues (le nombre de lieux connus
-//  seulement, une recherche par nom), à droite les lieux de la région ; un clic : la fiche du lieu, dans la même double
-//  page — à gauche ce que le groupe en sait (région, connaissance, description observée, ce qu'on en dit), à droite son
-//  image (seulement une fois visité : sinon un « ? ») et les bâtiments connus.
+//  IVALIS — LES LIEUX CONNUS
+//  Toutes les régions du monde sont publiques. Leurs compteurs et les fiches
+//  ne contiennent que ce que le groupe a appris. Les cités ont une image
+//  publique, les autres illustrations se débloquent à la première visite.
 //  Rien que le registre de la partie (decouvertes.js) : jamais la fiche du narrateur (accroches, graines, secrets).
 //  « Y aller » / « Chercher ce lieu » : la proposition de voyage habituelle (voyage_rp.js, le vote des joueurs
 //  connectés) ; jamais un téléport (sauf l'outil DEV).
@@ -26,7 +21,7 @@ const son = () => { try { if (typeof window.jouerSonClic === "function") window.
 const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
 const lieuxDuMonde = () => window.VILLAGES_REGIONAUX || {};
 const partie = () => window.PARTIE_DATA || {};
-const nomRegion = (n) => { const c = (window.CARTES_REGIONALES || {})[n]; return (c && c.nom) || (Number(n) > 0 ? `Région ${n}` : "Région inconnue"); };
+const nomRegion = (n) => { const c = window.CARTES_REGIONALES?.[n] || window.CARTES_REGIONALES_DEFAUT?.[n]; return (c && c.nom) || (Number(n) > 0 ? `Région ${n}` : "Région inconnue"); };
 const reduire = (url, l) => (url && globalThis.IMAGES ? globalThis.IMAGES.url(url, l) : url);   // (v566) le service des images
 const court = (t, n) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
 const FLEURON = `<svg class="fleuron" viewBox="0 0 200 24" aria-hidden="true"><path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/><circle cx="100" cy="12" r="2.2"/></svg>`;
@@ -34,13 +29,22 @@ const TEINTE = { couleurs: ["#9a6a2a", "#b98a45", "#7a4f1c"], opacite: 0.3, nom:
 
 let pages = null, sig = "";
 // La vue : une région choisie (ou toutes), une recherche, une fiche ouverte, un bâtiment déplié ; la note d'un geste.
-const vue = { region: 0, recherche: "", fiche: "", batiment: "", note: "" };
+let regionAutomatique = true;
+const vue = { region: null, recherche: "", fiche: "", batiment: "", note: "" };
 const batiments = {};          // id → { nom, description, image } (lus à la demande)
 
 function creer() {
     if (pages) return pages;
     const page = (cote) => { const el = document.createElement("div"); el.className = `page-grimoire page-papier ${cote} page-fiches page-lieux`; el.id = "grimoire-lieux-" + cote[0]; return el; };
     pages = { g: page("gauche"), d: page("droite") };
+    for (const feuille of [pages.g, pages.d]) {
+        feuille.addEventListener("error", event => {
+            const img = event.target;
+            if (!img.dataset?.secours) return;
+            img.src = "images/lieux/" + img.dataset.secours;
+            delete img.dataset.secours;
+        }, true);
+    }
     // La recherche : la liste suit les lettres (la page de gauche, où est le champ, ne bouge pas).
     pages.g.addEventListener("input", (ev) => {
         if (!ev.target || !ev.target.classList || !ev.target.classList.contains("recherche-lieux")) return;
@@ -86,52 +90,147 @@ function correspond(e, recherche) {
     if (!n) return true;
     return [nomDe(e), ...(e.Alias || [])].some(x => EX.normaliserNom(x).includes(n));
 }
-// Les régions à montrer : celles où le groupe connaît un lieu, celle où il est, celle qu'on a choisie.
+// Les deux anciennes fiches urbaines font partie de leur région sur la carte.
+const regionDe = n => ({ 4: 2, 9: 10 }[Number(n)] || Number(n) || 0);
+const OBJECTIF_REGION = 20;
+// Ordre des illustrations sur les trois planches de paysages et la planche de gravures.
+const PAYSAGES = [
+    [1, "Sous les frondaisons du berceau des Gobs, les contrebandiers empruntent les mêmes sentiers que les géants de la forêt."],
+    [2, "Au pied du volcan, les villages de la vallée vivent à l’ombre de Volcanisse et de ses forges ankylars."],
+    [3, "Les pentes escarpées du mont Pletia s’élèvent au-dessus de la mer. Les nuages en dérobent souvent le sommet."],
+    [5, "Entre les dunes d’Etheria, les bivouacs des Éthérés se déplacent au gré des saisons. Les nomades humains leur disputent ces terres."],
+    [6, "Dans cette forêt, berceau des Ophiors, de petites tribus humaines vivent au bord des cascades et pratiquent la magie de la nature."],
+    [7, "Dans les ports de cette île neutre, les Ondari tiennent marché. Les Vargens y trouvent refuge loin des chasseurs du continent."],
+    [8, "Au cœur d’Ivalis, les rochers des Doigts d’Atrium se dressent au-dessus des flots. La mer se faufile entre les îlots."],
+    [10, "Des champs de blé s’étendent jusqu’à Arcaï, siège du Concordia magique. Des Gobs et des Ankylars réduits en esclavage les cultivent."],
+    [11, "Les villages d’Aurelya entourent le lac aux vœux, où les Ondari viennent en pèlerinage. Les Vargens se cachent dans les bois."],
+    [12, "Un dédale de récifs protège les équipages pirates des galères d’Arcaï et de Volcanisse lancées à leur poursuite."],
+    [13, "Au nord, la brume se referme sur les îlots maudits. Des épaves affleurent entre les récifs."],
+    [14, "De hauts sommets enneigés dominent les Terres givrées. Entre les montagnes, des lacs gelés bordent les forêts de sapins."]
+];
+const PLANCHES = [
+    "img:v1797316234/Ivalis/Lieux/atlas-1-604.png", "img:v1797316238/Ivalis/Lieux/atlas-2-604.png",
+    "img:v1797316239/Ivalis/Lieux/atlas-3-604.png"
+];
+const GRAVURES = globalThis.IMAGES.url("img:v1797316302/Ivalis/Lieux/gravures-604.png");
+const indexRegion = new Map(PAYSAGES.map(([n], i) => [n, i]));
+const titreRegion = n => nomRegion(n).replace(/^(?:la |le |les |l['’])/i, "").replace(/^./, c => c.toUpperCase()).replace(/^Vallée de souffre$/i, "Vallée de soufre");
+
 export function regionsConnues(liste, regionGroupe, choisie) {
-    const n = {};
-    (liste || []).forEach(e => { const r = Number(e.Region) || 0; if (r > 0) n[r] = (n[r] || 0) + 1; });
-    [regionGroupe, choisie].forEach(r => { if (Number(r) > 0 && !n[r]) n[r] = 0; });
-    return Object.keys(n).map(Number).sort((a, b) => nomRegion(a).localeCompare(nomRegion(b), "fr")).map(r => ({ numero: r, nom: nomRegion(r), nombre: n[r] }));
+    const nombres = new Map();
+    const ajouter = numero => {
+        const n = regionDe(numero);
+        if (n > 0 && !nombres.has(n)) nombres.set(n, 0);
+        return n;
+    };
+    PAYSAGES.forEach(([n]) => ajouter(n));
+    Object.keys(window.CARTES_REGIONALES || {}).forEach(ajouter);
+    ajouter(regionGroupe);
+    ajouter(choisie);
+    for (const e of liste || []) {
+        const n = ajouter(e.Region);
+        if (n) nombres.set(n, nombres.get(n) + 1);
+    }
+    return [...nombres].map(([numero, nombre]) => ({ numero, nom: titreRegion(numero), nombre }));
 }
 function etat() {
     const liste = entrees().sort(trier);
-    return { liste, regions: regionsConnues(liste, regionDuGroupe(), vue.region) };
+    const groupe = regionDe(regionDuGroupe());
+    const regions = regionsConnues(liste, groupe, vue.region);
+    if (regionAutomatique) {
+        vue.region = regions.find(r => r.numero === groupe && r.nombre)?.numero
+            || regions.find(r => r.nombre)?.numero || groupe || regions[0].numero;
+    }
+    return { liste, regions };
 }
 
-// ---------------------------------------------------------------------
-//  LA DOUBLE PAGE DU REGISTRE
-// ---------------------------------------------------------------------
+const laurier = `<svg class="laurier-atlas" viewBox="0 0 46 70" fill="currentColor" aria-hidden="true">
+    <path d="M44 68Q-3 50 16 9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <path d="M14 15Q12 7 23 0Q23 11 14 15M11 24Q2 21 5 9Q14 15 11 24M12 25Q13 14 25 12Q21 23 12 25M11 35Q1 32 0 21Q10 26 11 35M13 36Q10 26 23 21Q21 32 13 36M17 46Q4 44 2 33Q12 35 17 46M17 45Q11 36 23 31Q23 42 17 45M24 55Q13 57 7 46Q18 47 24 55M24 54Q16 49 24 39Q30 49 24 54M34 62Q24 68 14 58Q27 56 34 62M34 61Q25 58 29 47Q38 51 34 61"/>
+</svg>`;
+const encadre = titre => laurier + titre + laurier;
+const lyre = `<svg class="lyre-atlas" aria-hidden="true" viewBox="0 0 60 60" fill="currentColor">
+  <path d="M8 5Q23 2 15 20C3 48 57 48 45 20Q37 2 52 5Q41 6 51 22Q64 41 35 49L40 55H20L25 49Q-4 41 9 22Q19 6 8 5Z"/>
+  <path stroke="currentColor" stroke-width="2" d="M11 12H49 M20 12V39 M25 12V42 M30 12V42 M35 12V42 M40 12V39 M19 57H41"/>
+</svg>`;
+// Découpage de la planche de gravures en CSS. Un seul téléchargement pour les douze icônes et les deux frises.
+function gravure(i) {
+    const x = i < 0 ? 0 : [0, 422, 825][i % 3];
+    const y = i === -2 ? 0 : i === -1 ? 219 : [418, 638, 849, 1050][Math.floor(i / 3)];
+    const w = i < 0 ? 1254 : [420, 400, 429][i % 3], h = i === -2 ? 214 : i === -1 ? 193 : 201;
+    return `<span aria-hidden="true" class="gravure-atlas"><img draggable="false" alt="" src="${GRAVURES}" data-secours="gravures.webp"
+        style="width:${125400 / w}%;height:${125400 / h}%;left:${-100 * x / w}%;top:${-100 * y / h}%"></span>`;
+}
+function panoramaRegion(numero) {
+    const i = indexRegion.get(numero) ?? 8;
+    const url = globalThis.IMAGES.url(PLANCHES[Math.floor(i / 4)], {
+        rognage: { x: 0, y: [6, 319, 632, 946][i % 4], largeur: 1254, hauteur: 300 }
+    });
+    return `<img draggable="false" alt="" src="${echapper(url)}" data-secours="paysage-${i}.jpg">`;
+}
 function htmlRegistreGauche(s) {
-    const total = s.liste.length, rg = regionDuGroupe();
-    const ligne = (numero, nom, nombre, extra) => `<li><button type="button" class="region-lieux${vue.region === numero ? " choisie" : ""}" data-action="lieux" data-li="region" data-region="${numero}">
-        <b>${echapper(nom)}</b>${extra || ""}<span class="nombre-lieux">${nombre ? `${nombre} lieu${nombre > 1 ? "x" : ""} connu${nombre > 1 ? "s" : ""}` : "aucun lieu connu"}</span></button></li>`;
-    return `<div class="contenu-page page-lieux-gauche defile-fiche">
-        <div class="entete-groupe">${lavis(TEINTE, "lieux-connus-titre")}<span class="titre-page-fiche">Lieux découverts</span></div>${FLEURON}
-        <input class="recherche-lieux" type="search" placeholder="Chercher un lieu…" value="${echapper(vue.recherche)}" aria-label="Chercher un lieu par son nom">
-        <div class="sous-titre-groupe">Les régions</div>
-        ${total || s.regions.length ? `<ul class="liste-regions-lieux">${ligne(0, "Toutes les régions", total)}${s.regions.map(r => ligne(r.numero, r.nom, r.nombre, r.numero === rg ? ` <small class="groupe-ici">· le groupe</small>` : "")).join("")}</ul>`
-            : `<p class="fiche-attente">Le groupe ne connaît encore aucun lieu. Les lieux visités, ceux dont on entend parler dans le récit et ceux que l'éclaireur repère viendront s'inscrire ici.</p>`}
+    const ligne = r => {
+        const selection = r.numero === vue.region;
+        const ici = r.numero === regionDe(regionDuGroupe()) ? " · Position du groupe" : "";
+        return `<li><button type="button" class="region-lieux${selection ? " choisie" : ""}" data-action="lieux" data-li="region" data-region="${r.numero}"
+          aria-pressed="${selection}" title="${echapper(r.nom + ici)}">
+          ${gravure(indexRegion.get(r.numero) ?? 8)}
+          <b>${echapper(r.nom)}</b><span class="nombre-lieux">${encadre(r.nombre + " / " + OBJECTIF_REGION)}</span>
+          <span class="chevron-atlas" aria-hidden="true"></span></button></li>`;
+    };
+    return `<div class="contenu-page atlas page-lieux-gauche">
+        <h2>${encadre("Lieux découverts")}</h2>
+        <div class="temple-atlas">${gravure(-2)}</div>
+        <div class="filets-atlas"><span>Régions explorées</span></div>
+        <ul class="liste-regions-lieux defile-fiche">${s.regions.map(ligne).join("")}</ul>
+        <div class="pied-atlas">
+          <button type="button" data-action="lieux" data-li="region" data-region="0" aria-pressed="${!vue.region}">Toutes les régions</button>
+          <span class="embleme-atlas">${encadre(lyre)}</span>
+          <label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
+            <input class="recherche-lieux" type="search" placeholder="Chercher un lieu" value="${echapper(vue.recherche)}" aria-label="Chercher un lieu par son nom"></label>
+        </div>
       </div>`;
 }
 function ligneLieu(e) {
-    const img = imageDe(e), j = joursJusqua(e), y = ici() && ici() === (e.ID_Lieu || e.id);
-    const note = e.Etat === "mentionne" ? ((e.Indices || [])[0] || {}).Texte : (e.Description_Connue || ((e.Indices || [])[0] || {}).Texte);
-    const vignette = img ? `<img src="${echapper(reduire(img, 160))}" alt="" draggable="false" loading="lazy">` : `<span aria-hidden="true">?</span>`;
-    return `<li><button type="button" class="lieu-connu etat-${echapper(e.Etat)}" data-action="lieux" data-li="fiche" data-id="${echapper(e.id)}">
-        <span class="vignette-lieu${img ? "" : " inconnue"}">${vignette}</span>
-        <span class="texte-lieu"><b>${echapper(nomDe(e))}</b>
-          <small>${[e.Type_Connu, vue.region ? "" : nomRegion(e.Region)].filter(Boolean).map(echapper).join(" · ")}</small>
-          ${note ? `<i>${echapper(court(note, 90))}</i>` : ""}</span>
-        <span class="etat-lieu">${EX.NOMS_ETATS[e.Etat] || ""}${y ? "<em>le groupe y est</em>" : (j ? `<em>≈ ${j} jour${j > 1 ? "s" : ""}</em>` : "")}</span></button></li>`;
+    const img = imageDe(e), id = e.ID_Lieu || e.id, surPlace = ici() === id;
+    const connu = EX.rangEtat(e.Etat) >= 2 && (reelDe(e) || e.Position);
+    const j = connu && !surPlace ? joursJusqua(e) : 0;
+    const note = (e.Etat !== "mentionne" && e.Description_Connue) || e.Indices?.[0]?.Texte || e.Type_Connu || "";
+    const resume = String(note).trim().match(/^.{1,108}?[.!?…](?=\s|$)/u)?.[0]
+        || (note.length > 108 ? note.slice(0, 108).replace(/\s+\S*$/, "") + "…" : note);
+    const vignette = img ? `<img src="${echapper(reduire(img, 360))}" alt="" draggable="false" loading="lazy">` : '<span aria-hidden="true">?</span>';
+    return `<li class="ligne-atlas">
+        <button type="button" class="lieu-connu etat-${echapper(e.Etat)}" data-action="lieux" data-li="fiche" data-id="${echapper(e.id)}">
+          <span class="vignette-lieu${img ? "" : " inconnue"}">${vignette}</span>
+          <span class="texte-lieu"><b>${echapper(nomDe(e))}</b>${vue.region ? "" : `<small>${echapper(nomRegion(e.Region))}</small>`}
+            <i>${echapper(resume)}</i></span>
+        </button>
+        <div class="trajet-atlas">${surPlace ? "<em>Sur place</em>" :
+            `<button type="button" class="cartel-atlas" data-action="lieux" data-li="${connu ? "aller" : "chercher"}" data-id="${echapper(e.id)}"
+                aria-label="${connu ? "Y aller" : "Chercher"} · ${echapper(nomDe(e))}"${voyageEnCours() ? " disabled" : ""}>${connu ? "Y aller" : "Chercher"}</button>
+              <em>${j ? j + " jour" + (j > 1 ? "s" : "") : EX.NOMS_ETATS[e.Etat] || ""}</em>`}
+        </div>
+      </li>`;
 }
 function htmlRegistreDroite(s) {
-    const l = s.liste.filter(e => (!vue.region || Number(e.Region) === vue.region) && correspond(e, vue.recherche));
-    const titre = vue.region ? nomRegion(vue.region) : "Tous les lieux";
-    const vide = vue.recherche ? "Aucun lieu connu ne porte ce nom." : (vue.region ? "Aucun lieu connu dans cette région." : "Aucun lieu connu pour l'instant.");
-    return `<div class="contenu-page page-lieux-droite defile-fiche">
-        <div class="sous-titre-groupe">${echapper(titre)}</div>
-        ${l.length ? `<ul class="liste-lieux">${l.map(ligneLieu).join("")}</ul>` : `<p class="fiche-attente">${vide}</p>`}
-      </div>${(window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.FLECHE_DEFILE) || ""}`;
+    const region = s.regions.find(r => r.numero === vue.region);
+    const l = s.liste.filter(e => (!region || regionDe(e.Region) === vue.region) && correspond(e, vue.recherche));
+    const titre = region?.nom || "Ivalis";
+    const texte = region ? PAYSAGES[indexRegion.get(vue.region)]?.[1] : "Tous les lieux dont le groupe a entendu parler au fil de ses voyages.";
+    const vide = vue.recherche ? "Aucun lieu connu ne porte ce nom." : "Aucun lieu découvert pour le moment.";
+    return `<div class="contenu-page atlas page-lieux-droite">
+        <div class="panorama-atlas">
+          ${panoramaRegion(vue.region)}
+          <h2 class="${titre.length > 18 ? "long" : ""}">${encadre(echapper(titre))}</h2>
+          <span class="cartel-atlas">Lieux découverts : ${region ? region.nombre + " / " + OBJECTIF_REGION : s.liste.length}</span>
+        </div>
+        ${texte ? `<p class="legende-atlas">${texte}</p>` : ""}
+        <div class="filets-atlas"><span class="cartel-atlas">Lieux découverts</span></div>
+        ${l.length ? `<ul class="liste-lieux defile-fiche">${l.map(ligneLieu).join("")}</ul>` :
+          `<div class="vide-atlas">${gravure(indexRegion.get(vue.region) ?? 8)}<i>${vide}</i></div>`}
+        <p id="note-lieux" aria-live="polite">${echapper(vue.note || (voyageEnCours() ? "Un voyage est déjà en cours." : ""))}</p>
+        <div class="vallee-atlas">${gravure(-1)}</div>
+      </div>`;
 }
 
 // ---------------------------------------------------------------------
@@ -192,8 +291,11 @@ function maj(force) {
     // Le champ de recherche garde la main pendant qu'on écrit.
     const actif = document.activeElement, champ = actif && actif.classList && actif.classList.contains("recherche-lieux") && pages.g.contains(actif);
     const curseur = champ ? actif.selectionStart : null;
+    const defilement = pages.g.querySelector(".liste-regions-lieux")?.scrollTop || 0;
     pages.g.innerHTML = e ? htmlFicheGauche(e) : htmlRegistreGauche(s);
     pages.d.innerHTML = e ? htmlFicheDroite(e) : htmlRegistreDroite(s);
+    const regions = pages.g.querySelector(".liste-regions-lieux");
+    if (regions) regions.scrollTop = defilement;
     if (champ) { const c = pages.g.querySelector(".recherche-lieux"); if (c) { c.focus(); try { c.setSelectionRange(curseur, curseur); } catch (er) {} } }
 }
 const noter = (t) => { vue.note = t || ""; const n = document.getElementById("note-lieux"); if (n) n.textContent = vue.note; };
@@ -212,7 +314,7 @@ async function lireBatiment(id) {
 // ---------------------------------------------------------------------
 export async function agir(cible) {
     const li = cible.dataset.li, id = cible.dataset.id || "";
-    if (li === "region") { son(); vue.region = Number(cible.dataset.region) || 0; maj(true); return; }
+    if (li === "region") { son(); regionAutomatique = false; vue.region = regionDe(cible.dataset.region); vue.note = ""; maj(true); return; }
     if (li === "registre") { son(); vue.fiche = ""; vue.batiment = ""; vue.note = ""; maj(true); return; }
     if (li === "fiche") { son(); if (DEC() && DEC().entree(id)) { vue.fiche = id; vue.batiment = ""; vue.note = ""; } maj(true); return; }
     if (li === "batiment") { son(); vue.batiment = vue.batiment === id ? "" : id; maj(true); if (vue.batiment) lireBatiment(id); return; }
@@ -251,8 +353,9 @@ export function ouvrir(o = {}) {
     if (!pages || !g.pagesLieux().length) return false;
     vue.fiche = o.fiche && DEC() && DEC().entree(o.fiche) ? o.fiche : "";
     vue.batiment = ""; vue.note = "";
-    if (o.region !== undefined) vue.region = Number(o.region) || 0;
-    else if (vue.fiche) vue.region = Number((DEC().entree(vue.fiche) || {}).Region) || 0;
+    if (o.region !== undefined || vue.fiche) regionAutomatique = false;
+    if (o.region !== undefined) vue.region = regionDe(o.region);
+    else if (vue.fiche) vue.region = regionDe(DEC().entree(vue.fiche)?.Region);
     if (o.region !== undefined || o.fiche) vue.recherche = "";
     maj(true);
     signaler(false);
@@ -269,8 +372,10 @@ function signaler(oui) {
     const b = document.querySelector('.onglet-livre[data-onglet="lieux"]');
     if (b) b.classList.toggle("nouveaute", !!oui);
 }
+window.addEventListener("partie-courante-maj", () => { regionAutomatique = true; });
 window.addEventListener("lieu-decouvert", () => signaler(true));
 window.addEventListener("zones-livre-maj", () => maj(true));
+window.addEventListener("villages-regionaux-maj", () => maj(true));
 window.addEventListener("cartes-regionales-maj", () => maj(true));
 window.addEventListener("decouvertes-maj", () => { try { maj(); } catch (e) {} });
 

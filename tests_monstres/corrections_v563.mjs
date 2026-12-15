@@ -255,13 +255,27 @@ await section(async () => {
   await pose(); await p.waitForTimeout(400);
   verifier("l'onglet ouvre la double page des lieux découverts", await surLesLieux());
   const page = await p.evaluate(() => { const [g, d] = window.GRIMOIRE_LIEUX.pages(); return { g: g.innerText, d: d.innerText, html: g.innerHTML + d.innerHTML,
-    lignes: [...d.querySelectorAll(".lieu-connu")].map(l => ({ id: l.dataset.id, inconnu: !!l.querySelector(".vignette-lieu.inconnue"), img: !!l.querySelector(".vignette-lieu img"), etat: l.querySelector(".etat-lieu").innerText })) }; });
-  verifier("à gauche : « Lieux découverts », la recherche, les régions et le nombre de lieux connus", /Lieux découverts/.test(page.g) && /Toutes les régions/.test(page.g) && /3 lieux connus/.test(page.g) && page.html.includes("recherche-lieux"), page.g.slice(0, 160).replace(/\n/g, " "));
+    lignes: [...d.querySelectorAll(".lieu-connu")].map(l => ({ id: l.dataset.id, inconnu: !!l.querySelector(".vignette-lieu.inconnue"), img: !!l.querySelector(".vignette-lieu img"), etat: l.parentElement.querySelector(".trajet-atlas").innerText })) }; });
+  verifier("à gauche : « Lieux découverts », la recherche, les régions et le nombre de lieux connus", /Lieux découverts/.test(page.g) && /Toutes les régions/.test(page.g) && /3\s*\/\s*20/.test(page.g) && page.html.includes("recherche-lieux"), page.g.slice(0, 160).replace(/\n/g, " "));
   verifier("à droite : les lieux, triés par connaissance (visité, localisé, mentionné)", page.lignes.map(l => l.id).join() === "L_KESH,L_ORSA,R_tour_noire", page.lignes.map(l => l.id).join());
   verifier("un « ? » pour un lieu pas encore visité ; l'image seulement une fois visité", page.lignes[0].img && !page.lignes[0].inconnu && page.lignes[1].inconnu && page.lignes[2].inconnu);
-  verifier("le groupe est là où il est : distance en jours pour un lieu localisé", /Localisé\s*≈ \d+ jours?/i.test(page.lignes[1].etat), page.lignes[1].etat);
+  verifier("le groupe est là où il est : distance en jours pour un lieu localisé", /Y aller\s*\d+ jours?/i.test(page.lignes[1].etat), page.lignes[1].etat);
   verifier("jamais la fiche du narrateur à l'écran (accroche, graine)", !/SECRET_DU_NARRATEUR|GRAINE_CACHEE/.test(page.html));
   verifier("…le signal de l'onglet s'éteint à l'ouverture", await p.evaluate(() => !document.querySelector('.onglet-livre[data-onglet="lieux"]').classList.contains("nouveaute")));
+  const atlas = await p.evaluate(async () => {
+    const registre = window.GRIMOIRE_LIEUX, [g,d] = registre.pages();
+    const ids = registre.regionsConnues([], 0, 0).map(r => r.numero);
+    const illustration = () => d.querySelector(".panorama-atlas img").src;
+    const avant = illustration();
+    await registre.agir(g.querySelector('[data-region="14"]'));
+    const res = { ids, icones: g.querySelectorAll(".region-lieux .gravure-atlas img").length,
+      distinct: illustration() !== avant && illustration().includes("q_auto,f_auto"),
+      vide: d.innerText.includes("Terres givrées") && d.innerText.includes("0 / 20") && !d.querySelector(".lieu-connu") };
+    await registre.agir(g.querySelector('[data-region="3"]'));
+    return res;
+  });
+  verifier("douze régions connues sans découverte, les deux cités restent des lieux", atlas.ids.join() === "1,2,3,5,6,7,8,10,11,12,13,14" && atlas.icones === 12, JSON.stringify(atlas));
+  verifier("une région vierge a son propre panorama optimisé et son compteur à zéro", atlas.distinct && atlas.vide);
   // La recherche par nom.
   await p.evaluate(() => { const c = document.querySelector(".recherche-lieux"); c.value = "orsa"; c.dispatchEvent(new Event("input", { bubbles: true })); });
   verifier("la recherche par nom filtre la liste", await p.evaluate(() => [...window.GRIMOIRE_LIEUX.pages()[1].querySelectorAll(".lieu-connu")].map(l => l.dataset.id).join() === "L_ORSA"));
