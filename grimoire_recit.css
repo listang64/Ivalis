@@ -183,55 +183,107 @@
 .note-paiement.occupe .note-choix-paiement { opacity: 0.6; pointer-events: none; }
 .note-refus-paiement { font-size: calc(var(--u) * 1.9); font-style: italic; color: #7a1d12; margin-top: calc(var(--u) * 0.6); }
 
-/* (v555) LE MARQUE-PAGE DE GAUCHE (grimoire_recit.js). Nico : « le marque-page qui sort du livre côté gauche quand on
-   est en RP, avec l'avatar de son personnage ; qu'il s'adapte à toutes les tailles de livre selon l'écran ; dessus,
-   en récit, l'avatar du personnage avec un flou gaussien en bas, et dessous son nom à la verticale, lettres serrées,
-   empilées droites, dorées, qui ajustent leur taille à la place qu'elles ont ». Le ruban (724 × 2172) est posé en
-   unités de l'image du livre (--s) sur sa tranche gauche : son corps (x 180 → 512 de l'image du ruban, 24,9 % →
-   70,7 %) va de x 84 à 224 du livre, son haut replié sur le bord du livre (y 40). Les anciens papiers (v306) en
-   gardent les rôles : « recit-avatar », le sien ; « recit-portrait », le nom touché, qui le remplace en fondu. */
+/* Le ruban se déroule sous l'agrafe. La fenêtre de découpe reste fixe
+   pendant que le tissu, le médaillon et le nom coulissent ensemble. */
 .recit-avatars {
-  position: absolute; left: calc(8px * var(--s, 1)); top: calc(40px * var(--s, 1));
-  width: calc(305px * var(--s, 1)); height: calc(915px * var(--s, 1)); pointer-events: none;
-  opacity: 0; transition: opacity 0.5s ease;   /* (v556) seulement sur les pages du récit, en fondu */
+  position: absolute; left: calc(44px * var(--s)); top: calc(65px * var(--s));
+  width: calc(250px * var(--s)); height: calc(750px * var(--s)); pointer-events: none;
+  visibility: hidden; transition: visibility 0s .66s;
 }
-.recit-avatars.visible { opacity: 1; }
+.recit-avatars.visible { visibility: visible; transition-delay: 0s; }
+.passant-recit { position: absolute; inset: 0; clip-path: inset(0 -20% -6%); }
+.tissu-recit {
+  position: absolute; inset: 0; transform-origin: 48% 10%;
+  transform: translateY(-104%) rotate(-1.6deg);
+  transition: transform .48s cubic-bezier(.45,.02,.65,1);
+}
+.visible > .passant-recit .tissu-recit {
+  transform: translateY(-10%); transition: transform .67s cubic-bezier(.38,0,.24,1) .14s;
+}
+.recit-avatars.visible .passant-recit {
+  transform-origin: 48% top; animation: balancer-ruban 1.14s ease-in-out;
+}
+@keyframes balancer-ruban {
+  0%, 24% { transform: rotate(0); }
+  55% { transform: rotate(1.45deg); }
+  74% { transform: rotate(-.72deg); }
+  89% { transform: rotate(.25deg); }
+  100% { transform: rotate(0); }
+}
 .ruban-image { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none;
   -webkit-user-select: none; user-select: none; -webkit-user-drag: none;
   filter: drop-shadow(calc(var(--u) * 0.35) calc(var(--u) * 0.6) calc(var(--u) * 0.7) rgba(0, 0, 0, 0.6))
-    /* (v567) Nico : « une légère ombre portée sous le marque-page qui dépasse avec l'avatar, côté droit » : sur la page. */
     drop-shadow(calc(var(--u) * 0.9) calc(var(--u) * 0.15) calc(var(--u) * 0.9) rgba(40, 20, 5, 0.38)); }
-/* Une couche par personnage, sur le corps du ruban : invisible, puis là en fondu. */
-.papier-avatar { position: absolute; top: 0; height: 100%; left: 24.9%; width: 45.8%; cursor: pointer;
-  opacity: 0; pointer-events: none; transition: opacity 0.45s ease; }
-.papier-avatar.sortie { opacity: 1; pointer-events: auto; }
+.agrafe-recit {
+  --metal: linear-gradient(#52240d, #e1a559 14%, #fff0b0 22%, #835020 35%, #321704 50%, #693511 68%, #dcab5b 85%, #381b0a);
+  position: absolute; left: 20%; width: 56%; height: 3%; top: -1.5%; border-radius: 6% / 38%;
+  background: radial-gradient(circle at 7% 50%, #fff6bd, #975727 4%, #291303 5%, transparent 6%),
+              radial-gradient(circle at 93% 50%, #fff6bd, #975727 4%, #291303 5%, transparent 6%),
+              repeating-linear-gradient(45deg,transparent 0 4%,#eac56c 4.5% 6%) center / 74% 21% no-repeat, var(--metal);
+  box-shadow: 0 0 0 1px #442108, 0 calc(4px * var(--s)) calc(6px * var(--s)) #1c0804cc;
+  transform: scaleX(0); transition: transform .17s ease-in .47s;
+}
+.recit-avatars.visible .agrafe-recit { transform: scaleX(1); transition: transform .24s ease-out; }
+.agrafe-recit i {
+  position: absolute; top: 50%; left: 50%; width: 21%; aspect-ratio: 1;
+  transform: translate(-50%,-50%) rotate(45deg);
+  background: linear-gradient(135deg,#fff1ad,#9e6024 35%,#512909 55%,#ffd777);
+  box-shadow: 0 0 0 1px #412008, 2px 2px 4px #130a03c9;
+}
+.agrafe-recit i::after {
+  content: ""; position: absolute; inset: 20%; border: 1px solid #e8ba6e;
+  background: radial-gradient(ellipse at 30% 31%,#c9ffea,#226756 16%,#072320 51%,#379273);
+}
+.papier-avatar, .broderies-recit {
+  position: absolute; left: 24.9%; width: 45.8%; top: 0; height: 100%;
+}
+.broderies-recit i {
+  position: absolute; top: 33%; left: 13%; width: 74%; height: max(1px,calc(1.6px * var(--s)));
+  background: linear-gradient(90deg, transparent, #b37a2c, #ffdb7b, #b37a2c, transparent);
+}
+.broderies-recit i:last-child { top: 78%; }
+.broderies-recit i::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 12%; aspect-ratio: 1;
+  transform: translate(-50%,-50%) rotate(45deg); border: max(1px,calc(2px * var(--s))) solid #e1ac59; background: #472104;
+}
+.papier-avatar { opacity: 0; pointer-events: none; transition: opacity .32s ease; }
+.papier-avatar.sortie { opacity: 1; }
+.recit-avatars.visible .papier-avatar.sortie { cursor: pointer; pointer-events: auto; }
 #recit-portrait { z-index: 2; }
-.recit-avatars.autre #recit-avatar { opacity: 0; }
-/* L'avatar, en buste : l'image agrandie, accrochée en haut ; le bas net s'efface dans une copie floutée,
-   qui s'efface à son tour (on ne voit pas où l'image s'arrête) ; le haut, à peine fondu dans le ruban. */
-/* (v556) Nico : « sur ses bords droit et gauche, un très léger dégradé ». */
-.cadre-portrait { position: absolute; left: 0; right: 0; top: 23%; height: 41%; overflow: hidden;
-  display: flex; align-items: center; justify-content: center;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 9%, #000 62%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 9%, #000 62%, transparent 100%);
-  -webkit-mask-composite: source-in; mask-composite: intersect; }
-.cadre-portrait img { position: absolute; top: 0; left: 50%; width: 185%; height: auto; max-width: none; transform: translateX(-50%); }
-.cadre-portrait img.flou { filter: blur(calc(var(--u) * 0.9)); }
-.cadre-portrait img.net { z-index: 1;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 45%, transparent 80%); mask-image: linear-gradient(to bottom, #000 0, #000 45%, transparent 80%); }
-.cadre-portrait .silhouette { width: 70%; height: auto; }
-.cadre-portrait .silhouette path { fill: none; stroke: #e6c46a; stroke-width: 2.4; stroke-linecap: round; opacity: 0.7; }
-/* Le nom : à la verticale, une lettre droite sous l'autre, serrées, en or ; grimoire_recit.js (ajusterNom) réduit
-   la taille si le nom ne tient pas entre l'avatar et la pointe du ruban. */
+.recit-avatars.autre #recit-avatar { opacity: 0; pointer-events: none; }
+/* Le portrait reste sur le tissu jusqu'à ce qu'il soit sous la ferrure. */
+.recit-avatars:not(.visible) .papier-avatar { transition-delay: .48s; transition-duration: 0s; }
+.cadre-portrait {
+  position: absolute; left: 0; width: 100%; aspect-ratio: 1; top: 14.4%; box-sizing: border-box;
+  overflow: hidden; border-radius: 50%; background: radial-gradient(ellipse at 40% 15%,#ab8250,#45291a 67%,#1d1008);
+  display: grid; place-items: center; box-shadow: 0 calc(4px * var(--s)) calc(7px * var(--s)) #0a0a06de;
+}
+.cadre-portrait::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle closest-side,transparent 72%,#210c0099 82%,#f0c879 83%,#4e240c 87%,transparent 89% 93%,#3a1a0c 94%,transparent 96%),
+    repeating-conic-gradient(#4c2109 0deg, #f8d984 3deg, #6c3814 6deg) center / 100% 100% no-repeat;
+  -webkit-mask-image: radial-gradient(circle closest-side,transparent 76%,#000 84%);
+  mask-image: radial-gradient(circle closest-side,transparent 76%,#000 84%);
+  box-shadow: inset 0 0 0 max(1px,calc(3px * var(--s))) #c6974d;
+}
+.cadre-portrait img {
+  position: absolute; top: 0; left: 0; width: 100%; height: auto; max-width: none; max-height: none; pointer-events: none;
+}
+.cadre-portrait .silhouette { width: 49%; height: auto; }
+.cadre-portrait .silhouette path { fill: none; stroke: #e6c46a; stroke-width: 3; stroke-linecap: round; }
 #recit-avatars .nom-portrait {
-  position: absolute; top: 62%; bottom: 13.5%; left: 50%; transform: translateX(-50%); margin: 0;
-  writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap; text-align: start; text-transform: uppercase;
-  font-family: 'Cinzel', serif !important; font-weight: 700 !important; font-style: normal; font-size: calc(var(--u) * 5.6);
-  line-height: 1; letter-spacing: -0.26em;
+  position: absolute; top: 35.5%; bottom: 24.5%; left: 50%; transform: translateX(-50%); margin: 0;
+  writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap; text-align: center; text-transform: uppercase;
+  font-family: 'Cinzel', serif !important; font-weight: 700 !important; font-style: normal; font-size: calc(37px * var(--s));
+  line-height: 1.1; letter-spacing: .08em;
   background: linear-gradient(90deg, #8a5d12 0%, #e3b955 30%, #fff3b8 50%, #e8c463 68%, #8a5d12 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 calc(var(--u) * 0.12) calc(var(--u) * 0.08) rgba(10, 20, 18, 0.95)) drop-shadow(0 0 calc(var(--u) * 0.45) rgba(5, 15, 12, 0.7));
-  pointer-events: none; }
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .recit-avatars, .recit-avatars * { transition: none !important; animation: none !important; }
+}
 /* Les héros : en gras, sans souligné, mais on peut les toucher (v306). */
 .nom-livre.nom-heros { border-bottom: none; color: #2b1a0e; }
 

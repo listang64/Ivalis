@@ -236,19 +236,42 @@ const papiers = () => p.evaluate(() => [...document.querySelectorAll(".recit-ecr
   const pp = e.querySelector(".papier-ecriture"); return { id: e.id, sortie: e.classList.contains("sortie"), vis: pp ? getComputedStyle(pp).visibility : "?" }; }));
 
 // =========================================================================
-titre("1. SUR LES PAGES DU RÉCIT : LE RUBAN, EN FONDU ; L'AVATAR AUX BORDS ADOUCIS");
+titre("1. SUR LES PAGES DU RÉCIT : LE DÉROULEMENT SOUS L’AGRAFE");
 // =========================================================================
 await section(async () => {
   await relayer(MSG(TEXTE), true);
   await p.waitForTimeout(400);
   await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="recit"]').click()); await p.waitForTimeout(3200); await pose(); await p.waitForTimeout(900);
   const r = await ruban();
-  const t = await p.evaluate(() => { const cs = getComputedStyle(document.getElementById("recit-avatars")); return { prop: cs.transitionProperty, duree: cs.transitionDuration }; });
   verifier("en récit : le ruban est là", r.visible && r.charge, JSON.stringify({ visible: r.visible }));
-  verifier("il apparaît et disparaît en fondu (transition d'opacité)", /opacity|all/.test(t.prop) && parseFloat(t.duree) >= 0.3, JSON.stringify(t));
-  const a = await couche("recit-avatar");
-  verifier("l'avatar : un très léger dégradé sur ses bords gauche et droit (et toujours le bas fondu)", /to right/.test(a.masqueCadre) && /(rgba\(0, 0, 0, 0\)|transparent) 0(px|%)?,.*(rgba\(0, 0, 0, 0\)|transparent) 100%/.test(a.masqueCadre) && /blur\(/.test(a.filtreFlou),
-    a.masqueCadre.slice(0, 160));
+  const mouvement = await p.evaluate(async () => {
+    const racine = document.querySelector("#recit-avatars");
+    const tissu = racine.querySelector(".tissu-recit");
+    const positions = [];
+    for (const visible of [false, true]) {
+      racine.classList.toggle("visible", visible);
+      const trajet = tissu.getAnimations().find(a => a.transitionProperty === "transform");
+      if (!trajet) return [];
+      trajet.pause();
+      const { delay, duration } = trajet.effect.getTiming();
+      const y = [];
+      for (const f of [.01, .5, .99]) {
+        trajet.currentTime = delay + duration * f;
+        y.push(new DOMMatrix(getComputedStyle(tissu).transform).m42);
+      }
+      trajet.finish();
+      positions.push({ y, opaque: getComputedStyle(racine).opacity === "1" });
+      await new Promise(requestAnimationFrame);
+    }
+    return positions;
+  });
+  verifier("Le tissu remonte et redescend sous l’agrafe, sans fondu", mouvement.length === 2 &&
+    mouvement.every(({y,opaque},i) => opaque && (i ? y[0] < y[1] && y[1] < y[2] : y[0] > y[1] && y[1] > y[2])), JSON.stringify(mouvement));
+  await p.emulateMedia({reducedMotion:"reduce"});
+  verifier("Mouvements réduits : le ruban apparaît sans oscillation", await p.evaluate(() =>
+    getComputedStyle(document.querySelector(".passant-recit")).animationName === "none"
+    && getComputedStyle(document.querySelector(".tissu-recit")).transitionDuration === "0s"));
+  await p.emulateMedia({reducedMotion:"no-preference"});
   if (CAPTURES) await p.screenshot({ path: CAPTURES + "/v556_recit.png" });
 });
 
@@ -280,8 +303,8 @@ titre("3. HORS DU RÉCIT : PLUS DE RUBAN NI DE FLÈCHES ; LES PAPIERS RENTRÉS I
 await section(async () => {
   await p.mouse.click(5, 5); await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="carte"]').click()); await p.waitForTimeout(3200); await pose(); await p.waitForTimeout(900);
-  const r = await ruban(), op = await p.evaluate(() => Number(getComputedStyle(document.getElementById("recit-avatars")).opacity)), f = await fleches();
-  verifier("sur la carte : le ruban s'est effacé", !r.visible && op < 0.01, JSON.stringify({ visible: r.visible, op }));
+  const r = await ruban(), op = await p.evaluate(() => getComputedStyle(document.getElementById("recit-avatars")).visibility), f = await fleches();
+  verifier("sur la carte : le ruban s'est effacé", !r.visible && op === "hidden", JSON.stringify({ visible: r.visible, op }));
   verifier("sur la carte : les flèches aussi", f && f.cache && !f.visible, JSON.stringify(f));
   const pp = await papiers();
   verifier("les papiers rentrés (écriture, Lecture terminée, voyage) ne sont plus là, même cachés sous le livre", pp.length >= 2 && pp.filter(x => !x.sortie).every(x => x.vis === "hidden"), JSON.stringify(pp));

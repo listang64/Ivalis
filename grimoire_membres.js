@@ -8,6 +8,8 @@
 //  quand le clan a un camp. Les membres : camp.js (infosMembres).
 // =========================================================================
 
+import { silhouette } from "./portrait_livre.js?v=1";
+
 const G = () => window.GRIMOIRE;
 const C = () => window.CAMP || null;
 const R = () => (window.CAMP && window.CAMP.regles) || null;
@@ -95,29 +97,9 @@ function cadrageSilhouette(img) {
     const h = 128, w = Math.max(1, Math.round(h * img.naturalWidth / img.naturalHeight));
     if (w > h) return null;
     const defaut = w < h / 1.24 ? { x: .5, haut: 0, hauteur: .43 } : null;
-    const c = document.createElement("canvas");
-    c.width = w; c.height = h;
-    const ctx = c.getContext("2d");
-    if (!ctx) return defaut;
-    ctx.drawImage(img, 0, 0, w, h);
-    let pixels;
-    try { pixels = ctx.getImageData(0, 0, w, h).data; } catch { return defaut; }
-
-    // Sur chaque ligne, retenir le segment opaque le plus large pour
-    // ignorer les accessoires isolés. Les lignes vides sont hors silhouette.
-    const lignes = [];
-    let gauche = w, droite = 0;
-    for (let y = 0; y < h; y++) {
-        let largeur = 0, centre = 0, suite = 0;
-        for (let x = 0; x < w; x++) {
-            if (pixels[4 * (y * w + x) + 3] < 128) { suite = 0; continue; }
-            if (++suite > largeur) { largeur = suite; centre = x + 1 - suite / 2; }
-        }
-        if (largeur < 4) continue;
-        gauche = Math.min(gauche, centre - largeur / 2);
-        droite = Math.max(droite, centre + largeur / 2);
-        lignes.push({ y, centre, largeur });
-    }
+    const profil = silhouette(img, w, h);
+    if (!profil) return defaut;
+    const { lignes, gauche, droite } = profil;
     if (lignes.length < 20) return defaut;
     const haut = lignes[0].y, taille = lignes.at(-1).y - haut + 1;
     if (taille < 1.15 * (droite - gauche)) return null;

@@ -234,8 +234,8 @@ await section(async () => {
     await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(700); await pose(); await p.waitForTimeout(300);
     const r = await ruban();
     const det = JSON.stringify({ g: Math.round(r.g), d: Math.round(r.d), h: Math.round(r.h), bas: Math.round(r.bas), pages: Math.round(r.pages), ratio: r.ratio.toFixed(3) });
-    verifier(`${w} × ${h} : le corps du ruban sur la tranche gauche (x 84 → 224 du livre, avant les pages)`, Math.abs(r.g - 84) < 2 && Math.abs(r.d - 224) < 2 && r.d < r.pages, det);
-    verifier(`${w} × ${h} : son haut sur le bord du livre, sa pointe au-dessus du bas des pages, ses proportions gardées`, Math.abs(r.h - 40) < 2 && r.bas < 1046 && Math.abs(r.ratio - 724 / 2172) < 0.01, det);
+    verifier(`${w} × ${h} : le corps du ruban sur la tranche gauche (x 106 → 221 du livre, avant les pages)`, Math.abs(r.g - 106) < 2 && Math.abs(r.d - 221) < 2 && r.d < r.pages, det);
+    verifier(`${w} × ${h} : son agrafe sur le bord du livre, sa pointe au-dessus du bas des pages, ses proportions gardées`, Math.abs(r.h - 65) < 2 && r.bas < 1046 && Math.abs(r.ratio - 724 / 2172) < 0.01, det);
     if (w === 1194) await cap("v555_ipad");
     if (w === 1920) await cap("v555_pc");
   }
@@ -244,16 +244,19 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("2. EN RÉCIT : L'AVATAR (FLOU EN BAS) ET LE NOM VERTICAL DORÉ");
+titre("2. EN RÉCIT : LE MÉDAILLON ET LE NOM VERTICAL DORÉ");
 // =========================================================================
 await section(async () => {
   await p.setViewportSize({ width: 1194, height: 834 }); await p.waitForTimeout(700); await pose(); await p.waitForTimeout(600);
   const a = await couche("recit-avatar");
   verifier("mon avatar sur le ruban (Thorin)", a.sortie && a.opacite > 0.99 && /portrait-thorin\.png$/.test(a.net), JSON.stringify({ sortie: a.sortie, op: a.opacite, net: a.net }));
-  verifier("le bas fondu : l'image nette s'efface vers le bas sur une copie floutée, le tout s'efface en bas", /blur\(/.test(a.filtreFlou) && a.flou === a.net && /transparent|rgba\(0, 0, 0, 0\)/.test(a.masqueNet) && /transparent|rgba\(0, 0, 0, 0\)/.test(a.masqueCadre),
-    JSON.stringify({ flou: a.filtreFlou, net: a.masqueNet.slice(0, 70), cadre: a.masqueCadre.slice(0, 70) }));
+  verifier("Le portrait est découpé par le médaillon circulaire", await p.evaluate(() => {
+    const cadre = document.querySelector("#recit-avatar-image"), style = getComputedStyle(cadre);
+    return style.borderRadius === "50%" && style.overflow === "hidden" && cadre.clientHeight === cadre.clientWidth
+      && cadre.querySelectorAll("img").length === 1;
+  }));
   verifier("l'avatar tient dans la largeur du ruban", a.cadreDansRuban);
-  verifier("le nom : le prénom, à la verticale, lettres droites empilées, serrées", a.nom === "Thorin" && a.ecriture === "vertical-rl" && a.orientation === "upright" && a.espacement < 0 && a.haut > a.large * 2,
+  verifier("le nom : le prénom, à la verticale, lettres droites empilées", a.nom === "Thorin" && a.ecriture === "vertical-rl" && a.orientation === "upright" && a.espacement >= 0 && a.haut > a.large * 2,
     JSON.stringify({ nom: a.nom, ecriture: a.ecriture, orientation: a.orientation, esp: a.espacement, h: Math.round(a.haut), l: Math.round(a.large) }));
   verifier("le nom : doré (dégradé d'or dans les lettres), sous l'avatar, dans le ruban, et il tient", a.or && /gradient/.test(a.fond) && a.sousAvatar && a.dansRuban && a.tient && /Cinzel/.test(a.police),
     JSON.stringify({ or: a.or, sous: a.sousAvatar, dans: a.dansRuban, tient: a.tient, police: a.police }));
@@ -300,7 +303,45 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("5. HORS DU RÉCIT : LE RUBAN SEUL ; LIVRAISON");
+titre("v613. TÊTES DÉCALÉES DANS LE MÉDAILLON");
+await section(async () => {
+  const essais = await p.evaluate(async () => {
+    const { chargerMedaillon } = await import("./portrait_livre.js?v=1");
+    const cadre = document.createElement("div");
+    cadre.className = "cadre-portrait";
+    cadre.style.cssText = "width:120px;top:0;left:0";
+    document.body.append(cadre);
+    const mesures = [];
+    for (const [x, y, largeur] of [[90, 92, 520], [434, 213, 520], [260, 100, 520], [715, 145, 900]]) {
+      const c = document.createElement("canvas");
+      c.width = largeur; c.height = 900;
+      const ctx = c.getContext("2d");
+      ctx.fillRect(x-57, y-60, 114, 123);
+      ctx.fillRect(x-86, y+63, 205, 780-y);
+      ctx.fillRect(18, 5, 6, 8);
+      chargerMedaillon(cadre, c.toDataURL(), "Avatar", "");
+      for (let i=0; i<60 && !cadre.querySelector("img"); i++) await new Promise(requestAnimationFrame);
+      const a = cadre.querySelector("img").getBoundingClientRect(), r = cadre.getBoundingClientRect();
+      const dx = (a.left + x * a.width / largeur - r.left) / r.width - .5;
+      const dy = (a.top + y * a.height / 900 - r.top) / r.height - .5;
+      mesures.push({dx, dy, rayon: 60 * a.height / 900 / r.height});
+    }
+    const carre = document.createElement("canvas");
+    carre.width = carre.height = 240;
+    carre.getContext("2d").fillRect(0,0,240,240);
+    chargerMedaillon(cadre, carre.toDataURL(), "Portrait carré", "");
+    for (let i=0; i<60 && !cadre.querySelector("img"); i++) await new Promise(requestAnimationFrame);
+    const photo = cadre.querySelector("img").getBoundingClientRect(), r = cadre.getBoundingClientRect();
+    const diametre = photo.width / r.width;
+    cadre.remove();
+    return { mesures, diametre };
+  });
+  verifier("Le portrait carré déjà centré ne passe pas sous la monture", essais.diametre >= .84 && essais.diametre <= .88);
+  verifier("Têtes à gauche, à droite, en hauteur et sur toile carrée, à l'intérieur du cercle utile", essais.mesures.every(m =>
+    Math.abs(m.dx) < .035 && Math.abs(m.dy) < .1 && m.rayon > .16 && Math.hypot(m.dx,m.dy)+m.rayon < .405), JSON.stringify(essais));
+});
+
+titre("5. HORS DU RÉCIT ET LIVRAISON");
 // =========================================================================
 await section(async () => {
   await p.mouse.click(5, 5); await p.waitForTimeout(300);

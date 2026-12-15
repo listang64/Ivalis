@@ -37,6 +37,7 @@
 //  (v302), 7-8 le sommaire du récit, 9… les pages du chapitre, toujours en
 //  nombre pair, puis la quatrième de couverture.
 // =========================================================================
+import { chargerMedaillon } from "./portrait_livre.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { collection, doc, getDoc, getDocs, addDoc, updateDoc, setDoc, deleteDoc, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -877,24 +878,21 @@ function creerElements() {
     const g = G();
     const scene = g.scene(), livre = g.livre(), ecran = g.ecran();
     const avantLivre = (el) => scene.insertBefore(el, livre);
-    // LES PAPIERS DES AVATARS (v306). Nico : « les avatars des personnages, quand
-    // on clique sur leur nom, sortent du côté gauche du livre, un peu en biais,
-    // sur un morceau de parchemin usé. Quand on ne clique rien, dans la partie RP,
-    // il reste sorti tout le temps avec l'avatar de son personnage. Quand on
-    // clique sur un nom, un autre papier vient sortir par-dessus, légèrement
-    // décalé, pour donner l'illusion de superposition. » Glissés sous la tranche
-    // gauche du livre : ils en sortent vers la gauche.
-    // (v555) Nico : « le marque-page qui sort du livre côté gauche quand on est en RP, avec l'avatar de son personnage » :
-    // un ruban brodé posé sur le bord gauche du livre (il suit sa taille) ; en récit, l'avatar du héros dessus, le bas
-    // fondu dans un flou, et sous lui son nom, en lettres dorées empilées droites. Un nom touché dans le récit : son
-    // avatar et son nom remplacent les miens en fondu ; un toucher ailleurs, les miens reviennent. Les deux couches
-    // gardent les rôles des anciens papiers (v306) : « recit-avatar », le sien ; « recit-portrait », le nom touché.
+    // L'agrafe reste au bord du livre. Le tissu entraîne le portrait et le
+    // nom ensemble, y compris quand il remonte sous la ferrure.
     const avatars = document.createElement("div");
     avatars.className = "recit-avatars";
     avatars.id = "recit-avatars";
-    const papier = (id, idImage, idNom) => `<div class="papier-avatar" id="${id}"><div class="cadre-portrait" id="${idImage}"></div><div class="nom-portrait" id="${idNom}"></div></div>`;
-    avatars.innerHTML = `<img class="ruban-image" src="${IMAGE_RUBAN}" alt="" draggable="false">`
-        + papier("recit-avatar", "recit-avatar-image", "recit-avatar-nom") + papier("recit-portrait", "recit-portrait-image", "recit-portrait-nom");
+    const papier = id => `<div class="papier-avatar" id="${id}">
+        <div class="cadre-portrait" id="${id}-image"></div>
+        <div class="nom-portrait" id="${id}-nom"></div>
+    </div>`;
+    avatars.innerHTML = `<div class="passant-recit"><div class="tissu-recit">
+        <img class="ruban-image" src="${IMAGE_RUBAN}" alt="" draggable="false">
+        <div class="broderies-recit" aria-hidden="true"><i></i><i></i></div>
+        ${papier("recit-avatar")}${papier("recit-portrait")}
+    </div></div>
+    <div class="agrafe-recit" aria-hidden="true"><i></i></div>`;
     scene.insertBefore(avatars, document.getElementById("grimoire-marque-page") || livre);
     const portrait = avatars.querySelector("#recit-portrait"), avatar = avatars.querySelector("#recit-avatar");
     const notes = document.createElement("div");
@@ -1113,11 +1111,7 @@ function toucherVite(el, faire, deleguer) {
 function remplirPapier(idImage, idNom, nom, h) {
     const url = h ? (h.urlCloudinary || h.urlPortraitReference || "") : (etat.pnjImages[nom] || etat.pnjImages[Object.keys(etat.pnjImages).find(n => sansAccent(n) === sansAccent(nom))] || "");
     const cadre = document.getElementById(idImage);
-    // (v555) Nico : « un flou gaussien en bas de l'avatar pour qu'on ne voie pas la démarcation du bas » : l'image
-    // nette s'efface vers le bas, une copie floutée prend le relais, puis s'efface à son tour.
-    const source = echapper(globalThis.IMAGES.url(url));
-    const voulu = url ? `<img class="net" src="${source}" alt="${echapper(nom)}" draggable="false"><img class="flou" src="${source}" alt="" aria-hidden="true" draggable="false">` : SILHOUETTE;
-    if (cadre.__voulu !== voulu) { cadre.innerHTML = voulu; cadre.__voulu = voulu; }
+    chargerMedaillon(cadre, url, nom, SILHOUETTE);
     // (v555) le prénom seul : il s'écrit à la verticale, une lettre sous l'autre
     const el = document.getElementById(idNom), texte = h ? (h.prenom || `${h.prenom} ${h.nom || ""}`).trim() : nom;
     if (el.textContent !== texte) { el.textContent = texte; ajusterNom(el); }
@@ -1396,8 +1390,7 @@ function majInterface() {
     // (v306) Son papier : sorti tant qu'on est dans le récit, avec l'avatar de son héros.
     if (heros) remplirPapier("recit-avatar-image", "recit-avatar-nom", heros.prenom, heros);
     if (!fige) elts.avatar.classList.toggle("sortie", !!(recit && posee && heros));
-    // (v556) Nico : « ce bandeau ne doit apparaître que quand on est sur les pages du récit ; fais-le apparaître et
-    // disparaître en fondu » (pendant qu'une page tourne, il ne bouge pas : on regarde quand elle s'est posée).
+    // Garder le ruban en place pendant le feuilletage du récit.
     if (!fige) elts.avatars.classList.toggle("visible", !!(recit && posee));
     if (!fige) elts.fleches.classList.toggle("visible", !!(recit && posee));   // (v556) les flèches du bas, de même
     elts.postit.classList.toggle("eteint", narrateurOccupe || etat.envoi);
