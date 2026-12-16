@@ -28,7 +28,7 @@ export function silhouette(img, w, h) {
 
 // Le cadrage du ruban part du détourage entier, avant toute transformation
 // visage. Une fois la tête coupée par le CDN, ses bords ne sont plus mesurables.
-function cadrage(img) {
+export function cadrage(img) {
     const reduction = 256 / Math.max(img.naturalHeight, img.naturalWidth);
     const h = Math.max(1, Math.round(img.naturalHeight * reduction));
     const w = Math.max(1, Math.round(img.naturalWidth * reduction));

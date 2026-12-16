@@ -226,6 +226,55 @@ await section(async () => {
   const c = lire("rp_prive.css");
   verifier("le moment à part : l'avatar centré sur la page (colonne centrée, marges automatiques)", /\.page-prive-gauche \{ display: flex; flex-direction: column; align-items: center; \}/.test(c) && /\.portrait-prive \{ flex: none; margin-left: auto; margin-right: auto;/.test(c));
 });
+titre("5. LES FILS INVISIBLES PAR-DESSUS LE LIVRE (v615)");
+await section(async () => {
+  const etat = await p.evaluate(async () => {
+    const lire = SOCIAL.lireReseau, partie = GRIMOIRE.enPartie;
+    const ames = { H1: { id: "H1", nom: "Thorin", type: "heros", humeur: { emotion: "joie", jusquA: 3 } } };
+    const liens = {};
+    for (let i = 0; i < 7; i++) {
+      const id = "P" + i;
+      ames[id] = { id, type: "pnj", nom: "Compagnon " + i, statut: i === 6 ? "mort" : "vivant" };
+      liens[id] = { de: "H1", vers: id, axes: { confiance: 70-i },
+        derniers: [{ resume: "La traversée" }, { resume: "Annulé", annule: true }, { resume: "Autre", acteur: "H1", cible: "Tiers" }] };
+    }
+    liens.retour = { de: "P0", vers: "H1", axes: { confiance: -60 } };
+    SOCIAL.lireReseau = async () => ({ ames, liens, fiches: {}, etat: { tour: 2 } });
+    GRIMOIRE.enPartie = () => true;
+    localStorage.removeItem("ivalis_DEV_MODE");
+    try {
+      await GRIMOIRE_LIENS.ouvrir({ id: "H1", exact: true });
+      const vue = document.querySelector(".fi-voile"), el = s => vue.querySelector(s);
+      const resultat = { pages: GRIMOIRE_LIENS.pages().length, humeur: el(".fi-humeur").textContent,
+        nombre: vue.querySelectorAll(".fi-reseau button").length, dev: !!el(".fi-dev") };
+      el(".fi-suite button:last-child").click();
+      resultat.suite = vue.querySelectorAll(".fi-reseau button").length;
+      el(".fi-suite button:first-child").click();
+      el(".fi-reseau button").click();
+      resultat.souvenir = el(".fi-texte").textContent;
+      el(".fi-regard button:last-child").click();
+      resultat.inverse = el(".fi-type").textContent;
+      el(".fi-reseau button").click();
+      el(".fi-voir").click();
+      resultat.centre = el("h3").textContent;
+      localStorage.setItem("ivalis_DEV_MODE", "on");
+      window.dispatchEvent(new Event("ivalis-mode-dev"));
+      resultat.ancien = !!el(".fi-dev");
+      document.querySelector("#menu-livre").click();
+      resultat.ferme = !vue.isConnected;
+      return resultat;
+    } finally {
+      SOCIAL.lireReseau = lire;
+      GRIMOIRE.enPartie = partie;
+      localStorage.removeItem("ivalis_DEV_MODE");
+    }
+  });
+  verifier("sur le livre, sans nouvelle page, humeur active", !etat.pages && etat.humeur.includes("Joie"));
+  verifier("les six liens vivants sont accessibles par groupes de cinq", etat.nombre === 5 && etat.suite === 1);
+  verifier("seul un souvenir entre les deux personnages apparaît", etat.souvenir === "La traversée");
+  verifier("changer de regard puis de centre", etat.inverse === "Méfiance" && etat.centre === "Compagnon 0");
+  verifier("ancienne page uniquement en DEV et fermeture par le menu", !etat.dev && etat.ancien && etat.ferme);
+});
 verifier("aucune erreur de page", !erreurs.length, erreurs.join(" | ").slice(0, 300));
 
 await b.close(); serveur.close();

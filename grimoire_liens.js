@@ -31,6 +31,8 @@
 //  quitte (on ne l'atteint plus en tournant les pages depuis les Aventuriers).
 // =========================================================================
 
+import { ouvrirConstellation } from "./constellation.js?v=1";
+
 const G = () => window.GRIMOIRE;
 const S = () => window.SOCIAL;
 const D = () => (window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.dessins) || {};
@@ -429,13 +431,46 @@ async function agir(cible) {
 //  ALLER AUX FILS INVISIBLES
 // ---------------------------------------------------------------------
 // `options` : { id } ou { nom } (l'âme à placer au centre), { depuisRecit }, { depuisParametres } (v416), { depuisGroupe } (v418).
-async function ouvrir(options) {
+// Les portraits superposent la constellation au livre. Les Paramètres
+// conservent leur chemin d’administration vers la double page historique.
+async function ouvrir(options = {}) {
+    const ecran = G()?.ecran?.();
+    if (!G()?.enPartie?.()) return false;
+    if (!ecran || (!options.id && !options.nom)) return ouvrirPages(options);
+    const partie = window.ID_PARTIE_COURANTE;
+    return ouvrirConstellation(ecran, options, {
+        modeDev, son, liensDuRegard,
+        lire: async () => sansLesAnonymes(sansLesMorts(await S().lireReseau(partie))).reseau,
+        identifier(reseau) {
+            const liste = Object.values(reseau.ames);
+            if (options.id && reseau.ames[options.id]) return options.id;
+            const ref = liste.find(a => options.id && a.ref === options.id);
+            if (ref || options.exact || !options.nom) return ref?.id;
+            return (liste.find(a => sansAccent(a.nom) === sansAccent(options.nom))
+                || liste.find(a => window.memeNomPNJIvalis?.(options.nom, a.nom)))?.id;
+        },
+        portrait(a, fiche) {
+            const h = herosDe(a.ref || a.id) || herosDe(a.id);
+            return (a.type === "pnj" && fiche?.URL_Cloudinary) || h?.urlCloudinary ||
+                h?.urlAvatarEquipe || h?.urlPortraitReference || fiche?.URL_Cloudinary || "";
+        },
+        ancienne(id) {
+            if (modeDev() && partie === window.ID_PARTIE_COURANTE) {
+                vue.regard = "out";
+                vue.filtre = "tous";
+                ouvrirPages({ ...options, id: id || options.id });
+            }
+        }
+    });
+}
+
+async function ouvrirPages(options) {
     const o = options || {}, g = G();
     if (!g || !g.enPartie || !g.enPartie() || typeof g.definirLiens !== "function") return false;
     enRoute = Date.now();
     // (v416) arrivé sur la double page, on n'est plus en route : la quitter la fait ressortir.
-    if (!ouvrir.ecoute && g.ecran && g.ecran()) {
-        ouvrir.ecoute = true;
+    if (!ouvrirPages.ecoute && g.ecran && g.ecran()) {
+        ouvrirPages.ecoute = true;
         g.ecran().addEventListener("grimoire-page", () => { if (ouverte()) enRoute = 0; });
     }
     poser();

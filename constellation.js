@@ -1,0 +1,366 @@
+// Ivalis — Les fils invisibles. Aucun ajout de feuille au grimoire.
+// Le réseau est lu une fois par ouverture. Les deux regards et les changements
+// de centre utilisent ensuite le même instantané de la partie.
+import { chargerMedaillon, cadrage } from "./portrait_livre.js?v=3";
+
+const JADE = "#72e7c7", OR = "#ffcf80", ROUGE = "#ff8573", ARGENT = "#bbd2f3";
+const HUB = [909, 392];
+const PLACES = [[635, 202], [1073, 189], [1280, 415], [1016, 603], [628, 532]];
+const ORDRE = [[], [0], [0, 2], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4]];
+const parGroupe = PLACES.length;
+
+export function sentiment({ lien, axes }, social) {
+    const fort = social.TYPES_LIENS_FORTS?.[lien.fort?.type];
+    if (fort) return [fort, JADE];
+    const aff = social.affinite(axes);
+    if (aff <= -50) return ["Hostilité", ROUGE];
+    if (aff <= -10 || axes.confiance <= -20) return ["Méfiance", ROUGE];
+    if (axes.crainte >= 40) return ["Crainte", ROUGE];
+    if (axes.dette >= 20) return ["Reconnaissance", OR];
+    if (axes.respect >= 12 && axes.respect > Math.max(axes.confiance || 0, axes.attachement || 0))
+        return [axes.respect >= 60 ? "Admiration" : "Respect", OR];
+    if (axes.attachement >= 12 && axes.attachement >= (axes.confiance || 0))
+        return [axes.attachement >= 40 ? "Amitié" : "Affection", JADE];
+    if (axes.confiance >= 12) return ["Confiance", JADE];
+    return [lien.etiquette || "Neutralité", ARGENT];
+}
+
+export function souvenir(lien) {
+    const { de, vers } = lien;
+    const dernier = [...(lien.derniers || [])].reverse().find(d =>
+        d.resume && !d.annule && d.type !== "ajustement" && (!d.acteur ||
+        (d.acteur === de && d.cible === vers) || (d.acteur === vers && d.cible === de)));
+    return dernier?.resume || lien.histoire || "";
+}
+
+function laurels() {
+    // Une palme et son reflet, partagés par le titre et le portrait central.
+    const feuilles = Array.from({length: 6}, (_, i) => {
+        const a = .18 + i * .142;
+        return [-1, 1].map(s => `<g transform="translate(${-6+76*a-37*a*a} ${4-28*a-26*a*a}) rotate(${(-.43-.99*a+s*.85)*57.3})">
+            <path d="M0 0Q6 -7 18 -1Q8 6 0 0" fill="#eac17b"/><path d="M0 0L13 -1" stroke="#996331" stroke-width=".8"/></g>`).join("");
+    }).join("");
+    return `<svg viewBox="-50 -66 100 80" aria-hidden="true"><path d="M-6 4Q32 -10 33 -50" stroke="#edc379" stroke-width="1.6" fill="none"/>${feuilles}</svg>`;
+}
+const palme = laurels();
+const lauriers = `<span class="fi-palmes">${palme}${palme}</span>`;
+const ligne = '<span class="fi-ligne" aria-hidden="true">✦</span>';
+const initiales = nom => String(nom || "?").trim().split(/\s+/).slice(0, 2).map(s => s[0]).join("").toUpperCase();
+let fermerActive;
+
+export async function ouvrirConstellation(ecran, options, api) {
+    fermerActive?.();
+    const partie = window.ID_PARTIE_COURANTE, precedent = document.activeElement;
+    const voile = document.createElement("section");
+    voile.className = "fi-voile";
+    voile.setAttribute("role", "dialog");
+    voile.setAttribute("aria-label", "Les fils invisibles");
+    voile.innerHTML = `
+      <div class="fi-scene">
+        <h2>Les fils invisibles ${lauriers}${ligne}</h2>
+        <div class="fi-buste" aria-hidden="true"></div>
+        <div class="fi-cercles"></div>
+        <canvas width="930" height="680" aria-hidden="true"></canvas>
+        <div class="fi-reseau"></div>
+        <div class="fi-info" aria-live="polite">
+          <h3></h3>${ligne}<div class="fi-humeur"></div><div class="fi-lien"></div>
+          <div class="fi-texte"></div><button class="fi-voir" hidden></button>
+        </div>
+        <div class="fi-etat" role="status">Les fils se tissent…</div>
+        <div class="fi-regard" hidden>
+          <button>Ses sentiments</button><button>Le regard des autres</button>
+        </div>
+        <div class="fi-suite" hidden>
+          <button aria-label="Liens précédents">‹</button><span></span><button aria-label="Liens suivants">›</button>
+        </div>
+      </div>
+      <button class="fi-fermer" aria-label="Fermer les fils invisibles">×</button>`;
+    const el = s => voile.querySelector(s);
+    const scene = el(".fi-scene"), carte = el(".fi-reseau"), etat = el(".fi-etat");
+    const regard = el(".fi-regard"), suite = el(".fi-suite"), voir = el(".fi-voir");
+    const reduit = matchMedia("(prefers-reduced-motion: reduce)");
+    const vie = new AbortController(), opt = { signal: vie.signal };
+    let reseau, centre, selection, sens = "out", page = 0, arreter, dev;
+    const nom = id => reseau.ames[id]?.nom || reseau.fiches?.[reseau.ames[id]?.ref || id]?.Nom_PNJ || options.nom || "Inconnu";
+    const image = id => {
+        const ame = reseau.ames[id];
+        return api.portrait(ame, reseau.fiches?.[ame.ref || id]);
+    };
+    const sceneLivre = ecran.querySelector("#grimoire-scene");
+    const etaitInerte = sceneLivre?.inert;
+    if (sceneLivre) sceneLivre.inert = true;
+    ecran.append(voile);
+    function taille() {
+        const k = Math.min(voile.clientWidth / 1440, voile.clientHeight / 836);
+        scene.style.transform = "translate(-50%, -50%) scale(" + k + ")";
+    }
+    const dimensions = new ResizeObserver(taille);
+    dimensions.observe(voile);
+    taille();
+    function fermer(immediat = true) {
+        if (vie.signal.aborted) return;
+        fermerActive = null;
+        vie.abort();
+        dimensions.disconnect();
+        surveillance.disconnect();
+        arreter?.();
+        if (sceneLivre) sceneLivre.inert = etaitInerte;
+        if (immediat || reduit.matches) voile.remove();
+        else {
+            voile.inert = true;
+            voile.classList.add("fi-fin");
+            setTimeout(() => voile.remove(), 300);
+            precedent?.focus?.({preventScroll:true});
+        }
+    }
+    function boutonDev() {
+        if (!api.modeDev()) { dev?.remove(); dev = null; return; }
+        if (dev) return;
+        dev = document.createElement("button");
+        dev.className = "fi-dev";
+        dev.textContent = "DEV · Ancienne page";
+        dev.onclick = () => {
+            if (!api.modeDev()) return;
+            fermer();
+            api.ancienne(centre);
+        };
+        voile.append(dev);
+    }
+    const surveillance = new MutationObserver(() => {
+        if (!ecran.classList.contains("visible")) fermer();
+    });
+    surveillance.observe(ecran, { attributes:true, attributeFilter:["class"] });
+    fermerActive = fermer;
+    boutonDev();
+    window.addEventListener("storage", boutonDev, opt);
+    window.addEventListener("ivalis-mode-dev", boutonDev, opt);
+    window.addEventListener("partie-courante-maj", () => fermer(), opt);
+    ecran.addEventListener("grimoire-page", e => { if (!e.detail?.relecture) fermer(); }, opt);
+    ecran.querySelector("#menu-livre")?.addEventListener("click", () => fermer(), opt);
+    el(".fi-fermer").onclick = () => fermer(false);
+    el(".fi-fermer").focus({preventScroll:true});
+    document.addEventListener("keydown", e => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (selection) choisir(null); else fermer(false);
+    }, { ...opt, capture:true });
+    voile.onclick = e => {
+        if (selection && !e.target.closest("button,.fi-info")) choisir(null);
+    };
+    function choisir(l) {
+        selection = l;
+        const id = l?.id;
+        for (const b of carte.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.ame === id);
+        carte.classList.toggle("fi-choix", !!l);
+        const a = reseau.ames[centre];
+        const humeur = window.SOCIAL.humeurActive(a, Number(reseau.etat?.tour || 0) + 1);
+        const emotion = humeur?.emotion || "calme";
+        const mot = ({ joie: "Joie", peur: "Peur", honte: "Honte", gratitude: "Gratitude",
+            mefiance: "Méfiance", tristesse: "Tristesse", colere: "Colère" })[emotion]
+            || window.SOCIAL.NOMS_EMOTIONS[emotion] || emotion;
+        el(".fi-humeur").textContent = "Humeur · " + mot.charAt(0).toUpperCase() + mot.slice(1);
+        const etiquette = el(".fi-lien");
+        etiquette.hidden = !l;
+        voir.hidden = !l;
+        if (l) {
+            etiquette.style.color = l.couleur;
+            etiquette.textContent = l.titre + " · " + nom(id);
+            voir.textContent = "Voir les fils de " + nom(id);
+            voir.onclick = () => centrer(id);
+        }
+        const texte = el(".fi-texte");
+        texte.textContent = l ? souvenir(l.lien) || (nom(l.lien.de) + " " + window.SOCIAL.resumeLien(l.axes) + ".") : humeur?.cause || "";
+        texte.scrollTop = 0;
+    }
+    function portrait(id, principal) {
+        const noeud = document.createElement(principal ? "div" : "button");
+        noeud.className = principal ? "fi-noeud fi-centre" : "fi-noeud";
+        noeud.dataset.ame = id;
+        noeud.innerHTML = '<span class="fi-visage"></span>' + (principal ? lauriers : '<span class="fi-nom"></span><span class="fi-type"></span>');
+        const cadre = noeud.firstChild;
+        chargerMedaillon(cadre, image(id), "", "");
+        if (!cadre.firstChild) cadre.textContent = initiales(nom(id));
+        carte.append(noeud);
+        return noeud;
+    }
+    function tracer() {
+        arreter?.();
+        carte.replaceChildren();
+        const { montres, caches } = api.liensDuRegard(reseau, centre, sens, "tous", window.SOCIAL);
+        const tous = montres.concat(caches).filter(l => l.id !== centre);
+        const nb = Math.ceil(tous.length / parGroupe);
+        suite.hidden = nb <= 1;
+        suite.querySelector("span").textContent = (page + 1) + " / " + nb;
+        suite.firstElementChild.onclick = () => { page = (page + nb - 1) % nb; tracer(); };
+        suite.lastElementChild.onclick = () => { page = (page + 1) % nb; tracer(); };
+        regard.hidden = false;
+        Array.from(regard.children).forEach((bouton, i) => {
+            const direction = i ? "in" : "out";
+            bouton.setAttribute("aria-pressed", sens === direction);
+            bouton.onclick = () => {
+                if (sens !== direction) { sens = direction; page = 0; tracer(); }
+            };
+        });
+        etat.hidden = !!tous.length;
+        etat.textContent = "Aucun lien connu dans ce sens.";
+        const principal = portrait(centre, true);
+        const liens = tous.slice(page * parGroupe, (page + 1) * parGroupe);
+        liens.forEach((l, i) => {
+            [l.titre, l.couleur] = sentiment(l, window.SOCIAL);
+            l.place = ORDRE[liens.length][i];
+            const b = l.bouton = portrait(l.id, false);
+            b.style.setProperty("--fil", l.couleur);
+            b.querySelector(".fi-nom").textContent = nom(l.id);
+            b.querySelector(".fi-type").textContent = l.titre;
+            b.title = nom(l.id) + " · " + l.titre;
+            b.onclick = () => { api.son(); choisir(selection === l ? null : l); };
+        });
+        choisir(null);
+        arreter = animer(el("canvas"), principal, liens, sens, reduit);
+    }
+    function centrer(id) {
+        centre = id;
+        page = 0;
+        sens = "out";
+        const titre = el("h3");
+        titre.textContent = nom(id);
+        titre.style.fontSize = Math.max(28, Math.min(56, 490 / nom(id).length)) + "px";
+        const fond = el(".fi-buste");
+        fond.replaceChildren();
+        const ref = image(id);
+        if (ref) {
+            const img = new Image();
+            img.alt = "";
+            // Réutiliser la mesure des deux bords de la tête du ruban.
+            // Une image en pied devient un buste, même si le visage est décalé.
+            if (globalThis.IMAGES.id(ref)) img.crossOrigin = "anonymous";
+            img.onerror = () => {
+                if (img.hasAttribute("crossorigin")) {
+                    img.removeAttribute("crossorigin");
+                    img.src = globalThis.IMAGES.url(ref, 840);
+                } else img.remove();
+            };
+            img.onload = () => {
+                if (fond.firstChild !== img) return;
+                const cadre = cadrage(img);
+                if (cadre) {
+                    const cote = 500;
+                    img.style.width = (cote * cadre.largeur) + "px";
+                    img.style.height = "auto";
+                    img.style.left = (274 - cote * (.5 - cadre.gauche)) + "px";
+                    img.style.top = (230 - cote * (.5 - cadre.haut)) + "px";
+                }
+                img.classList.add("fi-charge");
+            };
+            img.src = globalThis.IMAGES.url(ref, 840);
+            fond.append(img);
+        }
+        tracer();
+    }
+    async function lire() {
+        etat.textContent = "Les fils se tissent…";
+        try {
+            reseau = await api.lire();
+            if (vie.signal.aborted || partie !== window.ID_PARTIE_COURANTE) return;
+            const id = api.identifier(reseau);
+            if (id) centrer(id);
+            else etat.textContent = "Aucun fil connu pour " + (options.nom || "ce personnage") + ".";
+        } catch (e) {
+            if (vie.signal.aborted) return;
+            console.warn("[Fils invisibles]", e);
+            etat.textContent = "Lecture impossible. ";
+            const retry = document.createElement("button");
+            retry.textContent = "Réessayer";
+            retry.onclick = lire;
+            etat.append(retry);
+        }
+    }
+    await lire();
+    return true;
+}
+
+// Les portraits et leurs fils partagent la même horloge et le même repère.
+// Seul le calque des traits est redessiné. Les images restent dans le DOM.
+function animer(canvas, principal, liens, sens, reduit) {
+    const g = canvas.getContext("2d");
+    const debut = performance.now();
+    const courbes = [84, -68, 77, -60, -84];
+    let frame;
+    function position(b, [x, y], i, t) {
+        const u = x + Math.sin(t * (.68 + i * .046) + 2*i) * (i ? 4.7 : 2);
+        const v = y + Math.cos(t * (.82 + i * .034) + 1.4*i) * (i ? 6.6 : 3);
+        b.style.transform = `translate3d(${u}px,${v}px,0) translate(-50%,-50%)`;
+        return [u, v];
+    }
+    function dessiner(ms) {
+        const t = reduit.matches ? 0 : (ms - debut) / 1000;
+        const [x, y] = position(principal, HUB, 0, t);
+        g.setTransform(1, 0, 0, 1, -510, -70);
+        g.clearRect(510, 70, 930, 680);
+        const choix = principal.parentElement.classList.contains("fi-choix");
+        liens.forEach(({ bouton, place, couleur }, i) => {
+            const [u, v] = position(bouton, PLACES[place], place + 1, t);
+            const age = reduit.matches ? 2 : t - i * .05;
+            const f = Math.max(0, Math.min(1, (age - .12) / .64));
+            if (age < 1 || bouton.style.opacity !== "1") bouton.style.opacity = Math.max(0, Math.min(1, (age - .47) * 3.5));
+            const dx = u-x, dy = v-y, h = courbes[place] / Math.hypot(dx, dy);
+            const cx = (x+u)/2-h*dy, cy = (y+v)/2+h*dx;
+            // Une courbe de Bézier quadratique partielle puis les étincelles.
+            function point(a) {
+                const b = 1-a;
+                return [b*b*x + 2*a*b*cx + a*a*u, b*b*y + 2*a*b*cy + a*a*v];
+            }
+            const actif = bouton.getAttribute("aria-pressed") === "true";
+            g.save();
+            g.globalAlpha = choix && !actif ? .24 : 1;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.quadraticCurveTo(x+(cx-x)*f, y+(cy-y)*f, ...point(f));
+            g.lineWidth = actif ? 2.6 : 1.5;
+            g.strokeStyle = couleur;
+            g.shadowColor = couleur;
+            g.shadowBlur = 8;
+            g.stroke();
+            g.shadowBlur = 0;
+            if (f === 1) {
+                g.strokeStyle = couleur + "65";
+                g.lineWidth = .75;
+                for (const d of [-1, 1]) {
+                    g.beginPath();
+                    g.moveTo(x, y);
+                    g.quadraticCurveTo(cx+d*12, cy+d*17, u, v);
+                    g.stroke();
+                }
+            }
+            for (let j = 0; j < 3; j++) {
+                let a = (t*(.16+.013*place)+.33*j+.067*place)%1;
+                if (sens === "in") a = 1-a;
+                if (a > f) continue;
+                const [px, py] = point(a), r = j ? 9 : 19;
+                const feu = g.createRadialGradient(px,py,0,px,py,r);
+                feu.addColorStop(0, "#fffce5");
+                feu.addColorStop(.15, couleur + "be");
+                feu.addColorStop(1, couleur + "00");
+                g.fillStyle = feu;
+                g.fillRect(px-r,py-r,2*r,2*r);
+                g.fillStyle = "#fffbe1";
+                g.fillRect(px-.5,py-r/3,1,r*2/3);
+                g.fillRect(px-r/3,py-.5,r*2/3,1);
+            }
+            g.restore();
+        });
+        if (!reduit.matches) frame = requestAnimationFrame(dessiner);
+    }
+    function reprendre() { cancelAnimationFrame(frame); dessiner(performance.now()); }
+    reduit.addEventListener("change", reprendre);
+    const conteneur = principal.parentElement;
+    const choix = new MutationObserver(() => { if (reduit.matches) reprendre(); });
+    choix.observe(conteneur, { attributes:true, subtree:true, attributeFilter:["aria-pressed"] });
+    reprendre();
+    return () => {
+        cancelAnimationFrame(frame);
+        reduit.removeEventListener("change", reprendre);
+        choix.disconnect();
+    };
+}

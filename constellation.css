@@ -1,0 +1,143 @@
+/* Le voile s'arrête au bord du menu. Les dimensions internes suivent
+   le dessin 1440 × 836, dans le même repère que les cinq fils. */
+.fi-voile {
+    position: absolute; inset: var(--bas-menu-livre) 0 0; z-index: 74;
+    overflow: hidden; color: #ffedcd; text-align: center;
+    font: 600 26px/1.08 "Cormorant Garamond", Georgia, serif;
+    background: radial-gradient(ellipse 52% 64% at 65% 47%, #103136f7, #09151de8 53%, transparent 100%),
+        linear-gradient(#03080df9,#040a11e8 40%,#030608fb);
+    animation: fi-entree .36s ease both;
+    text-shadow: 0 2px 6px #000; -webkit-tap-highlight-color: transparent;
+}
+.fi-voile.fi-fin { animation: fi-fin .28s ease both; }
+.fi-voile [hidden] { display:none !important; }
+.fi-voile button {
+    appearance: none; background: none; border: 0; padding: 0; margin: 0;
+    cursor: pointer; color: inherit; font: inherit; text-shadow: inherit;
+    touch-action: manipulation; box-shadow: none; min-width: 0; min-height: 0;
+}
+.fi-voile button:focus-visible { outline: 2px solid #ffd694; outline-offset: 6px; }
+.fi-scene {
+    position:absolute; width:1440px; height:836px; left:50%; top:50%;
+    transform-origin: center; isolation:isolate;
+}
+.fi-scene::before, .fi-scene::after {
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:-1;
+    background:
+        radial-gradient(circle at 54px 84px,#ffc46db0 0, #eab56242 1px, transparent 6px) 0 0/251px 197px,
+        radial-gradient(circle at 15px 25px,#ffe4a8a6 0,transparent 1.4px) 0 0/131px 101px,
+        radial-gradient(circle at 43px 49px,#eed1958a 0,transparent 1px) 0 0/93px 165px;
+    mask-image: radial-gradient(ellipse, black, transparent 80%);
+    animation: fi-poussiere 9s ease-in-out infinite alternate;
+}
+.fi-scene::after { transform:rotate(163deg); animation-delay:-6s; }
+.fi-voile h2,.fi-voile h3 { font:600 42px/1.15 Cinzel, Georgia, serif; color:#ffe7b9; margin:0; letter-spacing:1.3px; }
+.fi-voile h2 { position:absolute; top:34px; left:50%; transform:translateX(-50%); white-space:nowrap; }
+.fi-voile h2::before, .fi-voile h2::after {
+    content:""; position:absolute; top:50%; right:calc(100% + 78px);
+    width:200px; height:1px; background:linear-gradient(90deg,transparent,#eabc71);
+}
+.fi-voile h2::after { left:calc(100% + 78px); transform:scaleX(-1); }
+.fi-palmes { position:absolute; inset:0 -17px; pointer-events:none; }
+.fi-palmes svg { position:absolute; width:94px; height:75px; right:-47px; top:-11px; }
+.fi-palmes svg:first-child { left:-47px; transform:scaleX(-1); }
+.fi-ligne { display:block; font-size:18px; color:#eabc71; line-height:24px; }
+.fi-ligne::before,.fi-ligne::after {
+    content:""; display:inline-block; width:148px; height:1px; margin:0 10px 5px;
+    background:linear-gradient(90deg,transparent,#eabc71);
+}
+.fi-ligne::after { transform:scaleX(-1); }
+.fi-buste { position:absolute; inset:66px auto auto -16px; width:548px; height:720px;
+    overflow:hidden;
+    mask-image:linear-gradient(to right,#000b,black 30% 66%,transparent 99%),linear-gradient(transparent,black 12% 54%,#0009 73%,transparent 97%);
+    mask-composite:intersect; }
+.fi-buste img {
+    display:block; width:100%; height:100%; object-fit:cover; object-position:50% 0;
+    position:absolute; left:0; top:0; max-width:none;
+    opacity:0; transform:translateX(-16px); transition:opacity .55s,transform .6s;
+}
+.fi-buste img.fi-charge { opacity:.74; transform:none; }
+.fi-info { position:absolute; left:18px; width:470px; top:518px; bottom:14px; display:flex;
+    flex-direction:column; align-items:center; gap:5px; }
+.fi-voile h3 { display:grid; align-items:center; height:72px; flex:none; width:100%; overflow-wrap:anywhere; overflow:hidden; }
+.fi-info .fi-ligne { margin:-5px 0 3px; }
+.fi-humeur { font-size:29px; }
+.fi-lien,.fi-voir,.fi-humeur { max-width:100%; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; flex:none; }
+.fi-lien { font-size:23px; margin-top:5px; }
+.fi-texte { font:italic 21px/1.24 Georgia, serif; color:#ebdfcc; margin:6px 12px 0; overflow:auto;
+    overscroll-behavior:contain; overflow-wrap:anywhere; scrollbar-width:thin; user-select:text; touch-action:pan-y; }
+.fi-cercles,.fi-cercles::before,.fi-cercles::after {
+    position:absolute; border:1px solid #c6a46338; border-radius:50%; pointer-events:none;
+}
+.fi-cercles { left:540px; top:100px; width:738px; height:584px; background:radial-gradient(circle,#dda23744,transparent 45%); }
+.fi-cercles::before,.fi-cercles::after { content:""; top:50%; left:50%; transform:translate(-50%,-50%); }
+.fi-cercles::before { width:478px; height:378px; outline:1px dashed #c6a46338; outline-offset:5px; }
+.fi-cercles::after { width:224px; height:224px; outline:1px dashed #e7b46368; outline-offset:7px; }
+.fi-scene canvas { position:absolute; left:510px; top:70px; width:930px; height:680px; pointer-events:none; }
+.fi-reseau .fi-noeud {
+    position:absolute; top:0; left:0; width:108px; height:108px; border-radius:50%;
+    box-sizing:border-box; padding:3px; background:linear-gradient(145deg,#8c5424,#ffdf94 25%,#9f5d24 48%,#ffeaad 76%,#945021);
+    box-shadow: 0 0 0 3px #170f09,0 0 0 4px #d4a557,0 0 34px -6px var(--fil,#ffc453);
+    transition:filter .25s, box-shadow .22s; will-change:transform;
+}
+.fi-visage { display:grid; position:relative; border-radius:50%; overflow:hidden; place-items:center;
+    width:100%; height:100%; background:radial-gradient(ellipse at 50% 40%,#795835,#1a120e 75%); font-size:36px; }
+.fi-visage img { position:absolute; height:auto; max-width:none; pointer-events:none; }
+.fi-visage::after { content:""; position:absolute; inset:0; border-radius:50%; box-shadow:inset 0 0 12px #160902ab; }
+.fi-noeud::after, .fi-noeud::before {
+    content:""; position:absolute; top:-4px; left:50%; transform:translate(-50%,-50%) rotate(45deg);
+    height:6px; width:6px; border:1px solid #efc578; background:#753f1b; z-index:1;
+}
+.fi-noeud::after { top:calc(100% + 4px); }
+.fi-reseau .fi-centre { width:164px; height:164px; outline:2px dotted #eac57c; outline-offset:4px;
+    box-shadow:0 0 0 8px #2b1d0a,0 0 0 9px #ddb472,0 0 0 14px #c79d4f42,0 0 0 15px #e1b9768c,0 0 54px #eab45766; }
+.fi-centre::before,.fi-centre::after { top:-14px; height:11px; width:11px; background:#f6cb73; box-shadow:0 0 15px #ffcf5f; }
+.fi-centre::after { top:calc(100% + 14px); }
+.fi-centre .fi-palmes { inset:auto 42px -24px; height:89px; }
+.fi-centre .fi-palmes svg { width:134px; height:107px; right:-67px; top:-8px; }
+.fi-centre .fi-palmes svg:first-child { left:-67px; }
+.fi-nom,.fi-type { position:absolute; width:220px; left:50%; transform:translateX(-50%);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 2px 4px #000,0 0 9px #050708,0 0 15px #050708; }
+.fi-nom { top:calc(100% + 11px); font-size:31px; font-weight:700; color:#fff2d6; }
+.fi-type { top:calc(100% + 43px); color:var(--fil); font-size:23px; }
+.fi-choix button[aria-pressed=false] { filter:brightness(.58); }
+.fi-reseau button:is(:hover,[aria-pressed=true]) {
+    box-shadow:0 0 0 4px #170f09,0 0 0 5px #edc984,0 0 0 10px #0e1618b3,0 0 0 11px var(--fil),0 0 44px var(--fil);
+}
+.fi-voile .fi-fermer,.fi-suite button { color:#eabc71; border-radius:50%; border:1px solid #eabc71; background:#0d1010b0;
+    box-shadow:inset 0 0 0 3px #151007,inset 0 0 0 4px #986d3a; font:normal 30px/1 Georgia,serif; }
+.fi-voile .fi-fermer { position:absolute; top:4%; right:3%; width:clamp(38px,3.3vw,54px); aspect-ratio:1; }
+.fi-voile .fi-dev { position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); right:1.8%; padding:.68em .9em;
+    background:linear-gradient(#ba352a,#750d0c); color:#fff4d1; font-size:clamp(14px,1.3vw,22px); border:1px solid #f6c575; border-radius:6px; }
+.fi-regard,.fi-info .fi-voir { display:flex; background:#bc9556; clip-path:polygon(0 50%,16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%); }
+.fi-regard { background:linear-gradient(#c89b56 2%,#091115 2% 98%,#c89b56 98%); position:absolute; left:628px; bottom:28px; width:568px; height:54px; }
+.fi-regard button,.fi-info .fi-voir { font-size:23px; }
+.fi-regard button { background:#091115; flex:1; clip-path:inherit; margin:1px -7px; color:#dac093; }
+.fi-regard button:first-child { margin-left:1px; }
+.fi-regard button:last-child { margin-right:1px; }
+.fi-regard button[aria-pressed=true],.fi-info .fi-voir {
+    color:#fff0d0; background:linear-gradient(#763723,#5c1911,#381215); box-shadow:inset 0 0 0 2px #c29352,inset 0 0 0 5px #42160d,inset 0 0 0 6px #92643a;
+}
+.fi-info .fi-voir { display:block; padding:10px 32px; min-width:246px; margin-top:auto; }
+.fi-regard button:is(:hover,:focus-visible),.fi-voile button:not(.fi-noeud):hover { filter:brightness(1.35); }
+.fi-suite { position:absolute; top:57px; right:135px; display:flex; align-items:center; gap:12px; }
+.fi-suite button { width:49px; height:49px; }
+.fi-etat { position:absolute; top:550px; left:590px; width:640px; }
+.fi-etat button { text-decoration:underline; }
+@keyframes fi-entree { from {opacity:0} to {opacity:1} }
+@keyframes fi-fin { to {opacity:0} }
+@keyframes fi-poussiere { from {opacity:.4; translate:0 0} to {opacity:.95; translate:2px -10px} }
+@media (prefers-reduced-motion:reduce) {
+    .fi-voile,.fi-voile *,.fi-scene::after,.fi-scene::before { animation:none !important; transition:none !important; }
+}
+/* La police globale du jeu est forcée sur tous les éléments. */
+.fi-voile,.fi-voile * { font-family:"Cormorant Garamond",Georgia,serif !important; }
+.fi-voile h2,.fi-voile h3 { font-family:Cinzel,Georgia,serif !important; }
+.fi-voile .fi-texte,.fi-voile .fi-fermer { font-family:Georgia,serif !important; }
+/* Le raccourci de la carte occupe le même coin que l’accès historique. */
+body:has(.fi-voile) #conteneur-regions-dev { display:none !important; }
+.fi-regard button[aria-pressed=true] { z-index:1; }
+.fi-voile:has(.fi-suite:not([hidden])) h2::after { width:104px; }
+@media (max-width:950px) {
+    .fi-voile .fi-dev { font-size:clamp(10px,1.56vw,15px); }
+}

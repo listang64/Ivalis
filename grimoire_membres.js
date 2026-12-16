@@ -8,7 +8,7 @@
 //  quand le clan a un camp. Les membres : camp.js (infosMembres).
 // =========================================================================
 
-import { silhouette } from "./portrait_livre.js?v=2";
+import { silhouette } from "./portrait_livre.js?v=3";
 
 const G = () => window.GRIMOIRE;
 const C = () => window.CAMP || null;

@@ -6040,6 +6040,7 @@ window.basculerDevMode = function(estActive) {
 
 window.actualiserDevMode = function() {
     const isDev = localStorage.getItem("ivalis_DEV_MODE") === "on";
+    window.dispatchEvent(new Event("ivalis-mode-dev"));
 
     const btnDevSkip = document.getElementById("btn-dev-skip-creation");
     if (btnDevSkip) btnDevSkip.style.display = isDev ? "inline-block" : "none";
