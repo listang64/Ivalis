@@ -8,7 +8,7 @@
 //  connectés) ; jamais un téléport (sauf l'outil DEV).
 // =========================================================================
 import { peindre } from "./lavis_lieux.js?v=1";
-import { citeDe, imageCite } from "./cites_monde.js?v=4";
+import { citeDe, imageCite } from "./cites_monde.js?v=5";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import * as EX from "./exploration_pur.js?v=1";

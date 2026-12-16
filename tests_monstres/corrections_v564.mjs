@@ -144,7 +144,7 @@ await p.goto(base + '/index.html'); await p.waitForTimeout(1500);
 titre("v602. LE MONDE DE RÉFÉRENCE");
 await section(async () => {
   const etat = await p.evaluate(async () => {
-    const { CITES } = await import("./cites_monde.js?v=4");
+    const { CITES } = await import("./cites_monde.js?v=5");
     const { positionLivre } = await import("./distances_carte.js?v=2");
     const zones = Object.values(window.ZONES_LIVRE);
     return {
@@ -158,7 +158,7 @@ await section(async () => {
   verifier("les 12 boîtes et 310 sommets sont actifs sans attendre Firestore", etat.zones === 12 &&
     etat.points === 310 && etat.liens && etat.nord === "Les terres givrées", JSON.stringify(etat));
   verifier("les trajets vers les cités aboutissent aux carrés exportés",
-    JSON.stringify(etat.arrivees) === JSON.stringify([{ x: 296, y: 197 }, { x: 867, y: 626 }]));
+    JSON.stringify(etat.arrivees) === JSON.stringify([{ x: 328, y: 270 }, { x: 861, y: 614 }]));
 });
 
 await p.evaluate(() => {
@@ -474,7 +474,7 @@ await section(async () => {
 titre("v600. LES DEUX CITÉS DU MONDE");
 await section(async () => {
   const etat = await p.evaluate(async () => {
-    const { installerCites } = await import("./cites_monde.js?v=4");
+    const { installerCites } = await import("./cites_monde.js?v=5");
     const docs = window.__docs;
     await installerCites("P_CITES", { Nom_Du_Groupe: "Voyageurs" });
     const cle = "Systeme_Parties/P_CITES/Decouvertes/";
@@ -495,7 +495,7 @@ await section(async () => {
   verifier("deux lieux communs et deux découvertes localisées à la création", etat.connues);
   verifier("rouvrir le monde préserve les visites et les bâtiments, sans doublon", etat.conserve);
   const images = await p.evaluate(async () => {
-    const { citeDe, installerCites, imageCite } = await import("./cites_monde.js?v=4");
+    const { citeDe, installerCites, imageCite } = await import("./cites_monde.js?v=5");
     const cite = citeDe("L-ARCAI");
     const lieu = window.__docs["Monde_Lieux/L-ARCAI"];
     const volcanisse = window.__docs["Monde_Lieux/L-VOLCANISSE"];
@@ -536,8 +536,8 @@ await section(async () => {
   const avant = await prendre();
   verifier("les deux carrés et les lettrages ont leurs positions et tailles définitives", JSON.stringify(avant.cites) ===
     JSON.stringify({
-      "L-VOLCANISSE": { carre: { x: 296, y: 197, taille: 15 }, titre: { x: 223, y: 201, taille: 125 } },
-      "L-ARCAI": { carre: { x: 867, y: 626, taille: 15 }, titre: { x: 885, y: 589, taille: 105 } }
+      "L-VOLCANISSE": { carre: { x: 328, y: 270, taille: 15 }, titre: { x: 394, y: 290, taille: 125 } },
+      "L-ARCAI": { carre: { x: 861, y: 614, taille: 15 }, titre: { x: 885, y: 589, taille: 105 } }
     }));
   const cible = p.locator(cibles + '[data-cite="L-ARCAI"][data-piece="titre"]');
   const r = await cible.boundingBox();

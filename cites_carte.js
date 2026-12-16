@@ -1,7 +1,7 @@
-import { CITES, imageCite } from "./cites_monde.js?v=4";
+import { CITES, imageCite } from "./cites_monde.js?v=5";
 import { exporterCarte } from "./export_carte.js?v=1";
 
-const CLE = "ivalis_brouillon_cites_602";
+const CLE = "ivalis_brouillon_cites_616";
 const format = "Ivalis/Cites_Monde_600";
 const secours = (c, nom) => "images/cites/" + c.cle + (nom ? "-nom" : "") + ".webp";
 
