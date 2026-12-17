@@ -98,13 +98,22 @@
                          fill="none" stroke="#f3e9ff" stroke-width="0.9" stroke-opacity="0.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`);
             d.classList.add("anim-arc-mots");
             d.dataset.arc = arcDeg;
-            if (o.encre) {
-                // Pinceau en croissant, effilé aux extrémités, sur chaque
-                // crête de la déformation réelle de la carte.
+            if (o.vfx) {
                 const svg = d.querySelector("svg");
-                const x = Math.cos(ecartement), y = Math.sin(ecartement);
-                svg.insertAdjacentHTML("afterbegin", `<path d="M${x} -${y}A1 1 0 0 1 ${x} ${y}Q${1.89 - x} 0 ${x} -${y}Z" fill="#9952df" stroke="#1b1024" stroke-width="2.8" vector-effect="non-scaling-stroke"/>
-                    <path d="M.928 0L.987 -.044L1.056 0L.987 .044Z" fill="#fff5c7" stroke="#231229" stroke-width=".012"/>`);
+                // Les crêtes successives épousent la réfraction du terrain.
+                const front = svg.firstElementChild;
+                front.setAttribute("stroke-width", "4.5");
+                front.setAttribute("stroke-opacity", ".52");
+                svg.style.filter = "drop-shadow(0 0 3px #be73ff) drop-shadow(0 0 11px #8f37ff)";
+                for (let i = 0; i < 6; i++) {
+                    const trace = front.cloneNode();
+                    trace.setAttribute("transform", "scale(" + (0.84 + i * 0.045) + ")");
+                    trace.setAttribute("stroke-width", i % 2 ? ".72" : "1.3");
+                    trace.setAttribute("stroke", i % 2 ? "#db97ff" : "#7f4aff");
+                    trace.setAttribute("stroke-dasharray", "14 9 23 7 8 4");
+                    trace.setAttribute("stroke-dashoffset", String(i * 51));
+                    svg.prepend(trace);
+                }
             }
             const echelle = (r) => (r / R).toFixed(4);
             return o.jouerPuisRetirer(d, [
@@ -241,17 +250,12 @@
                </mask></defs>
                <path class="entaille-lame" d="M30 10 Q ${59 + e} 50 30 90 Q ${59 - e} 50 30 10 Z" fill="${p.couleur || "#fff"}" mask="url(#${id})"
                  style="filter:drop-shadow(0 0 6px ${p.lueur || "#fff"}) drop-shadow(0 0 12px ${p.lueur2 || "#9cf"})"/></svg>`);
-        if (o.encre) {
-            const trait = d.querySelector(".entaille-lame");
-            trait.setAttribute("stroke", "#190f1d");
-            trait.setAttribute("stroke-width", "1.8");
-            trait.style.filter = "none";
-        }
+        if (o.vfx) d.querySelector(".entaille-lame").setAttribute("opacity", ".68");
         return o.teinter(d.querySelector("mask path"), [{ strokeDashoffset: 120 }, { strokeDashoffset: 0, offset: 0.5 }, { strokeDashoffset: -120 }],
                          { duration: p.duree || 380, delay: p.retard || 0, easing: "ease-out" })
             .then(() => d.remove());
     };
-    // L'arme s'arrête un instant au contact, puis le poids du pion
+    // L'élan s'arrête un instant au contact, puis le poids du pion
     // revient en deux temps sur sa case. Même rythme en jeu et au Studio.
     async function armerFrappeLourde(o, sc, a, v) {
         const pose = (d, angle, taille) => `translate(${v.ux * d}px, ${v.uy * d}px) rotate(${angle}deg) scale(${taille})`;
@@ -282,7 +286,7 @@
     const coupRecu = (o, calque, pion, depuis, p = {}) => {
         const A = centre(pion, calque), D = depuis && depuis.x !== undefined ? depuis : centre(depuis, calque);
         const recul = axe(D, A);
-        o.encre?.impact(A, recul.angle);
+        o.vfx?.impact(A, recul.angle);
         const flanc = { x: A.x - recul.ux * A.t * 0.4, y: A.y - recul.uy * A.t * 0.4 };
         if (p.son !== false) o.son(p.son || "entaille-chair");
         if (p.valeur) o.jauge(calque, pion, 40, Math.max(2, 40 - Math.abs(parseInt(p.valeur, 10) || 8)), 40, p.valeur, p.couleur || COULEURS.degats, p.couleur || COULEURS.degats);
@@ -316,6 +320,7 @@
     // Un projectile magique (une orbe) de A vers B.
     const orbe = (o, calque, A, B, p = {}) => o.projectile(calque, A, B, { taille: p.taille || 0.36, arc: p.arc === undefined ? 0.3 : p.arc,
         duree: p.duree || Math.min(800, 320 + axe(A, B).d * 0.8), traine: p.traine, easing: p.easing,
+        sillage: p.sillage, oriente: Boolean(p.sillage),
         style: `background:radial-gradient(circle at 40% 40%, ${p.coeur || "#fff"}, ${p.couleur} 55%, rgba(0,0,0,0) 100%); box-shadow:0 0 14px ${p.couleur}, 0 0 28px ${p.couleur};` });
     // De la poussière au pied d'un pion.
     const poussiere = (o, calque, pt, p = {}) => o.gerbe(calque, pt.x, pt.y + pt.t * 0.2, { nombre: p.n || 6, dist: pt.t * (p.dist || 0.38),
@@ -421,43 +426,19 @@
         return pts;
     };
 
-    // S'EFFACER EN FONDU, sans toucher à la pose : une flèche plantée, un pic de
-    // glace gardent leur angle jusqu'au bout.
+    // S'EFFACER EN FONDU, en conservant l'angle des pics de glace.
     const fondre = async (o, el, duree) => {
         if (!el) return;
         await o.teinter(el, [{ opacity: 1 }, { opacity: 0 }], { duration: duree || 400, fill: "forwards" });
         el.remove();
     };
-    // LA FLÈCHE, vue de dessus, la pointe vers la droite (Nico : « revois le
-    // dessin de l'empennage, plume de la flèche, et baisse un peu l'épaisseur du
-    // bois ») : l'encoche, deux plumes barbées (crème, liseré rouge), un fût
-    // fin, la ligature, une pointe d'acier. 140 × 20 : la boîte fait 7 pour 1.
-    const DESSIN_FLECHE = `<svg viewBox="0 0 140 20" width="100%" height="100%" preserveAspectRatio="none" style="display:block; overflow:visible; filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))">
-        <path d="M0 6.6 L 5 8 L 5 12 L 0 13.4 L 1.8 10 Z" fill="#2f2318"/>
-        <path d="M5 8 L 9.5 1 Q 22 -0.4 35 5.4 L 39 8 Z" fill="#efe6d2" stroke="#a8977a" stroke-width="0.5" stroke-linejoin="round"/>
-        <path d="M5 12 L 9.5 19 Q 22 20.4 35 14.6 L 39 12 Z" fill="#efe6d2" stroke="#a8977a" stroke-width="0.5" stroke-linejoin="round"/>
-        <path d="M9 8 L 12 1.4 L 16.5 0.9 L 15 8 Z M9 12 L 12 18.6 L 16.5 19.1 L 15 12 Z" fill="#b3261e"/>
-        <path d="M14 8 L 11.5 2.2 M19 8 L 17 1.4 M24 8 L 22.5 1.6 M29 8 L 28 3 M34 8 L 33.4 5.4
-                 M14 12 L 11.5 17.8 M19 12 L 17 18.6 M24 12 L 22.5 18.4 M29 12 L 28 17 M34 12 L 33.4 14.6" stroke="#9c8b6e" stroke-width="0.45" fill="none"/>
-        <rect class="fleche-fut" x="4" y="7.5" width="114" height="5" rx="2.5" fill="#86602f"/>
-        <rect x="4" y="8" width="114" height="1.1" fill="#b98d55" opacity="0.8"/>
-        <rect x="111" y="7.2" width="6" height="5.6" rx="1" fill="#3d2b1c"/>
-        <path d="M116 4 L 140 10 L 116 16 L 120 10 Z" fill="#c9d1d8" stroke="#59636c" stroke-width="0.7" stroke-linejoin="round"/>
-        <path d="M120 10 L 139 10" stroke="#ffffff" stroke-width="0.8" opacity="0.85"/></svg>`;
-    // UNE FLÈCHE PLANTÉE dans un pion : la pointe enfoncée (cachée dans la chair),
-    // le fût et l'empennage dehors, dans l'axe du tir. Elle vibre autour de son
-    // point d'entrée et GARDE SON ANGLE jusqu'au bout (Nico : « une fois plantée,
-    // à la toute fin la flèche bouge et se met à 90° : fais-lui garder son
-    // angle »). `longueur` : celle de la flèche en vol, pour qu'elle ne change
-    // pas de taille en se plantant.
-    const flechePlantee = (o, calque, pos, v, p = {}) => {
-        const L = p.longueur || pos.t * 0.9, h = L / 7, dehors = 0.84;
-        // Le point d'entrée : là où était la ligature quand la pointe a touché.
-        const x = pos.x + v.ux * (pos.t * 0.05 - L * 0.16), y = pos.y + v.uy * (pos.t * 0.05 - L * 0.16);
-        const el = o.poser(calque, x, y, `width:0; height:0; z-index:${Z.haut};`,
-            `<div class="anim-fleche-plantee" style="position:absolute; right:0; top:${-h / 2}px; width:${L * dehors}px; height:${h}px; overflow:hidden;
-                  transform-origin:100% 50%; transform:rotate(${deg(v.angle)}deg);"><div style="width:${100 / dehors}%; height:100%">${DESSIN_FLECHE}</div></div>`);
-        return { el, fut: el.querySelector(".anim-fleche-plantee") };
+    // Même trait de lumière en jeu et dans le Studio. Un tir manqué
+    // dépasse le pion sans déclencher le moindre impact.
+    const tirLumineux = (o, calque, a, b, v, touche, duree) => {
+        const d = touche ? -0.41 * b.t : 1.4 * b.t;
+        const fin = { x: b.x + v.ux*d, y: b.y + v.uy*d, t: b.t };
+        return o.projectile(calque, a, fin, { taille: 0.75, arc: 0.06, oriente: true,
+            easing: "linear", duree, style: "background:none;overflow:visible" });
     };
     // LA BOULE DE FEU (Nico : « une boule de feu plus réaliste ») : un cœur
     // blanc-jaune qui palpite, un halo orangé, des langues qui tournent, une
@@ -472,11 +453,15 @@
         <path d="M0 20 C 10 14, 26 15, 48 20 C 26 25, 10 25, 0 20 Z" fill="#fff1b8"/></svg>`;
     const gerbeDeFeu = (o, calque, pos, p = {}) => {
         const n = p.n || 7, L = pos.t * (p.taille || 0.95), H = L * 0.42;
-        o.encre?.dessin({ ...pos, t: pos.t * (p.taille || 1) }, "brasier", "feu", 800, 8);
+        o.vfx?.dessin({ ...pos, t: pos.t * (p.taille || 1) }, "brasier", "feu", 800, 8);
         const langues = Array.from({ length: n }, (_, i) => {
             const ang = (i / n) * 360 + hasard(-18, 18), s = hasard(0.85, 1.15);
             const d = o.poser(calque, pos.x, pos.y, `width:${L * s}px; height:${H * s}px; z-index:${Z.haut}; transform-origin:0 50%;
-                transform:translate(0,-50%) rotate(${ang}deg) scale(0.15, 0.4); opacity:0; filter:drop-shadow(0 0 6px #ff7a1a);`, LANGUE_DE_FEU);
+                transform:translate(0,-50%) rotate(${ang}deg) scale(0.15, 0.4); opacity:0; filter:drop-shadow(0 0 6px #ff7a1a);`, o.vfx ? "" : LANGUE_DE_FEU);
+            if (o.vfx) {
+                d.style.filter = "none";
+                d.style.background = "radial-gradient(ellipse 52% 24% at 52% 50%, #fff8ccbc, #ff932c80 33%, #f73d0000 100%)";
+            }
             d.classList.add("anim-langue-feu");
             return o.jouerPuisRetirer(d, [
                 { transform: `translate(0,-50%) rotate(${ang}deg) translateX(${-pos.t * 0.1}px) scale(0.15, 0.4)`, opacity: 0 },
@@ -498,10 +483,10 @@
         const retrait = Math.min(u.d * 0.88, b.t * 0.32 + longueur * 0.37);
         return { x: vise.x - u.ux * retrait, y: vise.y - u.uy * retrait };
     };
-    const encrerPic = el => {
+    const scintillerPic = el => {
         const svg = el.querySelector("svg");
-        svg.style.filter = "drop-shadow(0 0 3px #8ae5ff)";
-        svg.insertAdjacentHTML("afterbegin", '<path d="M0 15L14 6L62 9L100 15L62 22L14 24Z" fill="#190f1d" stroke="#190f1d" stroke-width="6" stroke-linejoin="round"/>');
+        svg.style.filter = "drop-shadow(0 0 3px #d2ffff) drop-shadow(0 0 8px #2ca2ff)";
+        svg.insertAdjacentHTML("beforeend", '<path fill="#fff" d="M1 15L14 6 22 8 9 13 58 11 100 15 62 13Z"/><path fill="#126fd7" opacity=".62" d="M14 24 28 15 76 16 31 17Z M63 21 51 18 98 15Z"/>');
     };
     const DESSIN_PIC_DE_GLACE = `<svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none" style="display:block; overflow:visible; filter:drop-shadow(0 0 4px #bdf3ff) drop-shadow(0 0 1px #3aa8e8)">
         <polygon points="0,15 14,6 62,9 100,15" fill="#f2fdff"/>
@@ -895,7 +880,7 @@
         },
         {
             id: "attaque-distance", nom: "Attaque à distance (tir)", sens: "vers l'ennemi",
-            description: "Le héros bande son arc (la corde se tend), la flèche file en sifflant et se plante dans la chair de l'ennemi ; elle y vibre, garde son angle, puis s'efface.",
+            description: "Le héros prend son élan. Une traînée lumineuse file vers la cible et éclate au contact.",
             async jouer(sc, o) {
                 const { a, b, v } = lieux(sc);
                 // La corde qui se tend, pendant que le héros recule d'un rien.
@@ -904,18 +889,9 @@
                                { duration: 380, fill: "forwards" });
                 o.son("tir");
                 o.lacher(sc.lanceur);
-                o.encre?.relacherArc();
-                // Elle vole droit, la pointe devant, jusqu'à toucher l'ennemi.
-                const L = a.t * 0.9;
-                const fin = { x: b.x + v.ux * (b.t * 0.05 - L / 2), y: b.y + v.uy * (b.t * 0.05 - L / 2), t: b.t };
-                await o.projectile(sc.calque, a, fin, { taille: 0.9, arc: 0.06, oriente: true, easing: "linear", duree: Math.min(520, 200 + v.d * 0.5), forme: "0",
-                    contenu: DESSIN_FLECHE, style: "height:auto; aspect-ratio:7/1; background:none;" });
-                // Plantée : le bruit de la chair, le coup reçu ; elle vibre et garde son angle.
-                const fleche = flechePlantee(o, sc.calque, b, v, { longueur: L });
-                await Promise.all([coupRecu(o, sc.calque, sc.cible, a, { son: "fleche-impact", valeur: "-9", force: 0.08, n: 6 }),
-                    o.teinter(fleche.fut, [0, 7, -5, 3, -1.5, 0].map(k => ({ transform: `rotate(${deg(v.angle) + k}deg)` })), { duration: 560, easing: "ease-out" })]);
-                await o.attendre(350);
-                await fondre(o, fleche.el, 380);
+                o.vfx?.relacherArc();
+                await tirLumineux(o, sc.calque, a, b, v, true, Math.min(520, 200 + v.d * 0.5));
+                await coupRecu(o, sc.calque, sc.cible, a, { son: "fleche-impact", valeur: "-9", force: 0.08, n: 6 });
             }
         },
         {
@@ -931,7 +907,7 @@
                 o.son("foudre");
                 o.eclair(sc.calque, a, b, { duree: 480 });
                 o.eclair(sc.calque, a, b, { duree: 420, retard: 200 });
-                o.encre?.dessin(b, "arcs", "foudre", 620, 7);
+                o.vfx?.dessin(b, "arcs", "foudre", 620, 7);
                 o.jauge(sc.calque, sc.cible, 40, 29, 40, "-11", COULEURS.degats, COULEURS.degats);
                 o.attendre(500).then(() => etat(o, sc.calque, sc.cible, "Électrifié !"));
                 await Promise.all([o.onde(sc.calque, b, { couleur: "#9fd8ff", taille: 0.9, duree: 500, echelle: 1.8 }),
@@ -960,7 +936,7 @@
                     const el = o.poser(sc.calque, pos.x, pos.y, `width:${L}px; height:${H}px; z-index:${Z.ciel}; opacity:0;
                         transform:${BASE} rotate(${ang}deg) scale(0);`, DESSIN_PIC_DE_GLACE);
                     el.classList.add("anim-pic-glace");
-                    encrerPic(el);
+                    scintillerPic(el);
                     return { el, pos, fin, ang, vers, u };
                 });
                 const pose = (pc, angle, s, dx = 0, dy = 0) => `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${angle}deg) scale(${s})`;
@@ -987,7 +963,7 @@
                     o.secouer(sc.cible, b.t * 0.05, 160, pc.u);
                 })));
                 o.jauge(sc.calque, sc.cible, 40, 31, 40, "-9", COULEURS.degats, COULEURS.degats);
-                o.encre?.dessin(b, "cristaux", "glace", 850, 8);
+                o.vfx?.dessin(b, "cristaux", "glace", 850, 8);
                 await Promise.all([o.teinter(sc.cible, [{ filter: "none" }, { filter: GIVRE, offset: 0.3 }, { filter: GIVRE, offset: 0.8 }, { filter: "none" }], { duration: 1000 }),
                     o.onde(sc.calque, b, { couleur: "#bdf3ff", taille: 1, duree: 650, echelle: 1.6 }),
                     ...pics.map(pc => fondre(o, pc.el, 350))]);
@@ -1013,10 +989,10 @@
                 });
                 await Promise.all(billes);
                 o.son("foudre");
-                await Promise.all(couleurs.map(([c, coeur], i) => orbe(o, sc.calque, a, b, { couleur: c, coeur, taille: 0.26, arc: [0.5, 0, -0.5][i], duree: 520,
+                await Promise.all(couleurs.map(([c, coeur], i) => orbe(o, sc.calque, a, b, { couleur: c, coeur, sillage: ["feu", "glace", "foudre"][i], taille: 0.26, arc: [0.5, 0, -0.5][i], duree: 520,
                                                                                             traine: [c, coeur] })));
                 o.son("feu-explosion");
-                o.encre?.dessin(b, "triade", "or", 800, 3);
+                o.vfx?.dessin(b, "triade", "or", 800, 3);
                 o.jauge(sc.calque, sc.cible, 40, 25, 40, "-15", COULEURS.degats, COULEURS.degats);
                 o.attendre(450).then(() => o.texte(sc.calque, sc.cible, "🔥 ❄️ ⚡", COULEURS.etat));
                 await Promise.all([...couleurs.map(([c], i) => o.onde(sc.calque, b, { couleur: c, taille: 0.8 + i * 0.15, duree: 700, echelle: 2, retard: i * 90 })),
@@ -1036,7 +1012,7 @@
                 const ondes = ondesPsychiques(o, sc, a, b);
                 await o.attendre(ondes.arrivee);
                 o.son("distorsion-contact");
-                o.encre?.dessin(b, "spirale", "magie", 650, 3, 0, -1);
+                o.vfx?.dessin(b, "spirale", "magie", 650, 3, 0, -1);
                 o.jauge(sc.calque, sc.cible, 40, 30, 40, "-10", VIOLET_DISTORSION, "#e6e6e6");
                 await Promise.all([ondes.fin, tordreCible(o, sc.cible), o.eclat(sc.cible, `drop-shadow(0 0 8px ${VIOLET_DISTORSION})`, 600)]);
                 o.texte(sc.calque, sc.cible, "Dégâts bruts", COULEURS.neutre);
@@ -1095,12 +1071,12 @@
                 const b = milieu(pts);
                 // L'ennemi encaisse s'il est dans la zone (le lanceur, jamais : comme au combat).
                 const touches = (!o.grille || pts.some(pt => memeCase(o.caseDe(sc.cible), pt))) ? [sc.cible] : [];
-                o.encre?.chargerZone(b);
+                o.vfx?.chargerZone(b);
                 o.eclat(sc.lanceur, "brightness(1.3) drop-shadow(0 0 10px #ff5030)", 600);
                 const cases = pts.map((pt, i) => o.hexagone(sc.calque, pt, { fond: "radial-gradient(circle, rgba(255,120,80,0.45), rgba(200,30,20,0.35) 80%)", retard: i * 40 }));
                 await o.pulser(cases, { duree: 300, fois: 2, eclat: 1.6, decale: 20 });
                 o.son("zone-explosion");
-                o.encre?.zone(pts);
+                o.vfx?.zone(pts);
                 touches.forEach(el => o.jauge(sc.calque, el, 40, 28, 40, "-12", COULEURS.degats, COULEURS.degats));
                 await Promise.all([
                     ...cases.map(c => o.teinter(c, [{ filter: "brightness(1)", opacity: 1 }, { filter: "brightness(2.4) saturate(1.5)", opacity: 1, offset: 0.2 },
@@ -1117,7 +1093,7 @@
                 const { a, b } = lieux(sc);
                 o.son("marque");
                 await orbe(o, sc.calque, a, b, { couleur: "#8a1840", coeur: "#ffb0c8", taille: 0.2, arc: 0.2 });
-                o.encre?.dessin(b, "sceau", "sang", 1500, 6);
+                o.vfx?.dessin(b, "sceau", "sang", 1500, 6);
                 const s = sceau(o, sc.calque, b, "#c83a6a", { duree: 2000 });
                 etat(o, sc.calque, sc.cible, "Étalé : 3 manches");
                 await o.attendre(1700);
@@ -1134,7 +1110,7 @@
                 const part = o.bouger(sc.lanceur, [{ transform: "translate(0,0)" }, { transform: `translate(${(loin.x - a.x) * 0.45}px, ${(loin.y - a.y) * 0.45}px)` }],
                                       { duration: 420, easing: "ease-out", fill: "forwards" });
                 await o.attendre(150);
-                o.icone(sc.calque, centre(sc.cible, sc.calque), "⚔️", { taille: 0.45, duree: 1100 });
+                o.icone(sc.calque, centre(sc.cible, sc.calque), "✦", { taille: 0.45, duree: 1100 });
                 o.texte(sc.calque, sc.cible, "Opportunité !", COULEURS.attention);
                 await part;
                 await frapper(o, sc.calque, sc.cible, sc.lanceur, { valeur: "-6" });
@@ -1169,7 +1145,7 @@
                     const elan = o.elan(sc.cible, b, pos, { portee: 0.5, duree: 420 });
                     await o.attendre(240);
                     o.son("pioche");
-                    o.encre?.dessin(pos, "fracture", "bronze", 540, 7);
+                    o.vfx?.dessin(pos, "fracture", "bronze", 540, 7);
                     o.gerbe(sc.calque, pos.x, pos.y, { nombre: 9, dist: pos.t * 0.8, couleurs: ["#a08868", "#6e5a40"], taille: 6, carre: true, duree: 600 });
                     o.secouer(mur, 4, 260);
                     await elan;
@@ -1301,7 +1277,7 @@
                 const elan = o.elan(sc.cible, b, a, { portee: 0.4 });
                 await o.attendre(300);
                 o.son("parade");
-                o.encre?.direction(a, v.angle, "parade", "or", 550, 2);
+                o.vfx?.direction(a, v.angle, "parade", "or", 550, 2);
                 const contact = { x: a.x + v.ux * a.t * 0.55, y: a.y + v.uy * a.t * 0.55, t: a.t };
                 const arc = o.poser(sc.calque, contact.x, contact.y, `width:${a.t * 0.35}px; height:${a.t * 1.1}px; z-index:${Z.haut};
                     border-radius:50%; border-right:6px solid #ffe9a0; filter:drop-shadow(0 0 8px #ffd700);`);
@@ -1323,7 +1299,7 @@
                 const elan = o.elan(sc.cible, b, a, { portee: 0.4 });
                 await o.attendre(300);
                 o.son("parade");
-                o.encre?.direction(a, v.angle, "parade", "or", 550, 2);
+                o.vfx?.direction(a, v.angle, "parade", "or", 550, 2);
                 o.texte(sc.calque, sc.lanceur, "Contre : -20 %", COULEURS.bouclier);
                 o.gerbe(sc.calque, a.x + v.ux * a.t * 0.5, a.y + v.uy * a.t * 0.5, { nombre: 8, dist: a.t * 0.5, angle: v.angle, eventail: Math.PI, couleurs: ["#fff6c0", "#ffd700"], taille: 4, duree: 450 });
                 await elan;
@@ -1378,7 +1354,7 @@
                 const elan = o.elan(sc.cible, b, a, { portee: 0.4 });
                 await o.attendre(300);
                 o.son("bouclier-impact");
-                o.encre?.direction(a, v.angle, "choc", "onde", 480, 8);
+                o.vfx?.direction(a, v.angle, "choc", "onde", 480, 8);
                 const contact = { x: a.x + v.ux * a.t * 0.7, y: a.y + v.uy * a.t * 0.7, t: a.t * 0.6 };
                 o.texte(sc.calque, sc.lanceur, "-8 🛡️", COULEURS.bouclier);
                 await Promise.all([elan, o.onde(sc.calque, contact, { couleur: "#e8ffff", taille: 0.8, duree: 500, echelle: 1.8 }),
@@ -1401,7 +1377,7 @@
                 await o.teinter(d.querySelector(".fissures"), [{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: "forwards" });
                 await o.attendre(150);
                 o.son("bris-verre");
-                o.encre?.dessin(a, "bris", "glace", 750, 10);
+                o.vfx?.dessin(a, "bris", "glace", 750, 10);
                 o.texte(sc.calque, sc.lanceur, "Bouclier brisé !", COULEURS.bouclier);
                 d.remove();
                 await Promise.all([elan, o.gerbe(sc.calque, a.x, a.y, { nombre: 22, dist: a.t * 1.3, couleurs: ["#e8ffff", "#5be8ff", "#a0f5ff"], taille: 9, tailleMin: 4, carre: true, duree: 800 }),
@@ -1479,7 +1455,7 @@
                 await o.attendre(300);
                 [sc.lanceur, al1.el, al2.el].forEach((el, i) => {
                     if (!el) return;
-                    o.encre?.sur(el, "lotus", "soin", 900, 6);
+                    o.vfx?.sur(el, "lotus", "soin", 900, 6);
                     lueurSoin(o, sc.calque, el, { n: 5 });
                     o.attendre(i * 120).then(() => o.jauge(sc.calque, el, 20, 30, 40, "+10", COULEURS.soin, COULEURS.soin));
                 });
@@ -1498,7 +1474,7 @@
                 for (let k = 0; k < 3; k++) {
                     await o.attendre(560);
                     o.son("soin-tic");
-                    o.encre?.dessin(a, "lotus", "soin", 630, 5);
+                    o.vfx?.dessin(a, "lotus", "soin", 630, 5);
                     o.teinter(s, [{ filter: "brightness(1)" }, { filter: "brightness(2)" }, { filter: "brightness(1)" }], { duration: 400 });
                     o.eclat(sc.lanceur, "brightness(1.35) drop-shadow(0 0 8px #7dff9a)", 400);
                     o.jauge(sc.calque, sc.lanceur, 20 + k * 4, 24 + k * 4, 40, "+4", COULEURS.soin, COULEURS.soin);
@@ -1553,8 +1529,8 @@
         },
         {
             id: "benediction-offensive", nom: "Bénédiction offensive (arme de soin)", sens: "sur soi",
-            description: "Un sceau rouge-orangé, une aura et deux épées croisées : ses dégâts grimpent.",
-            async jouer(sc, o) { await benir(o, sc, "#ff8050", "⚔️", "+ Dégâts"); }
+            description: "Un sceau rouge-orangé, une aura et une étoile : ses dégâts grimpent.",
+            async jouer(sc, o) { await benir(o, sc, "#ff8050", "✦", "+ Dégâts"); }
         },
         {
             id: "repos-long", nom: "Repos long", sens: "sur soi",
@@ -1918,7 +1894,7 @@
     const ticBrule = (o, calque, el) => {
         const b = centre(el, calque);
         o.son("brule");
-        o.encre?.dessin(b, "braise", "feu", 760, 6);
+        o.vfx?.dessin(b, "braise", "feu", 760, 6);
         return Promise.all([o.gerbe(calque, b.x, b.y + b.t * 0.2, { nombre: 12, dist: b.t * 0.4, monte: b.t * 0.9, couleurs: ["#ffd25a", "#ff7a1a", "#ff4500"], taille: 8, duree: 900, etale: 300 }),
             o.eclat(el, ORANGE, 700)]);
     };
@@ -3786,7 +3762,7 @@
                 const dx = (obstacle.x - b.x) * 0.45, dy = (obstacle.y - b.y) * 0.45;
                 await o.bouger(sc.cible, [{ transform: "translate(0,0)" }, { transform: `translate(${dx}px, ${dy}px)` }], { duration: 220, easing: "ease-in", fill: "forwards" });
                 o.son("impact-mur");
-                o.encre?.dessin(obstacle, "fracture", "bronze", 630, 10);
+                o.vfx?.dessin(obstacle, "fracture", "bronze", 630, 10);
                 o.texte(sc.calque, sc.cible, "💥 Impact !", COULEURS.critique);
                 o.jauge(sc.calque, sc.cible, 34, 28, 40, "-6", COULEURS.degats, COULEURS.degats);
                 o.lacher(sc.cible);
@@ -3811,7 +3787,7 @@
                 o.son("energie");
                 o.texte(sc.calque, sc.lanceur, "Élan partagé", "#ffd700");
                 await Promise.all([al1, al2].filter(x => x.el).map((al, k) => o.filer(sc.calque, a, al.pos, { couleur: "#ffd700", taille: 0.2, duree: 500, retard: k * 120 })
-                    .then(() => { o.encre?.sur(al.el, "flux", "or", 590, 6); o.energie(sc.calque, al.el, 30, 33, 40, "+3 ⚡"); return o.eclat(al.el, "brightness(1.3) drop-shadow(0 0 8px #ffd700)", 500); })));
+                    .then(() => { o.vfx?.sur(al.el, "flux", "or", 590, 6); o.energie(sc.calque, al.el, 30, 33, 40, "+3 ⚡"); return o.eclat(al.el, "brightness(1.3) drop-shadow(0 0 8px #ffd700)", 500); })));
                 await o.attendre(300);
             }
         },
@@ -3841,7 +3817,7 @@
                 await frapper(o, sc.calque, sc.cible, f, { sonImpact: "bris-verre", sang: false });
                 f.remove();
                 o.son("impact-magique");
-                o.encre?.dessin(b, "flux", "magie", 700, 6);
+                o.vfx?.dessin(b, "flux", "magie", 700, 6);
                 await Promise.all(Array.from({ length: 6 }, (_, k) => o.filer(sc.calque, pos, b, { couleur: "#c9a8ff", taille: 0.12, duree: 420, retard: k * 50 })));
                 o.texte(sc.calque, sc.cible, "✨ Dégâts illusoires", "#c9a8ff");
                 await encaisser(o, sc.calque, sc.cible, sc.lanceur, { valeur: "-5", filtre: VIOLET });
@@ -4124,9 +4100,6 @@
                     toucheEnJeu(sc, el) ? coupRecu(o, sc.calque, el, a, { force: 0.22, n: 12 }) : null]);
             })]);
         } },
-        // La corde qui se tend, la flèche qui file ; touchée, la cible la prend
-        // dans la chair (elle y vibre, garde son angle, puis s'efface) ; ratée,
-        // la flèche file au-delà.
         { id: "jeu-attaque-distance", async jouer(sc, o) {
             const a = centre(sc.lanceur, sc.calque), v0 = axe(a, centre(sc.cibles[0], sc.calque));
             o.son("arc-tendu");
@@ -4134,19 +4107,11 @@
                            { duration: 380, fill: "forwards" });
             o.son("tir");
             o.lacher(sc.lanceur);
-            o.encre?.relacherArc();
-            const L = a.t * 0.9;
+            o.vfx?.relacherArc();
             await Promise.all(sc.cibles.map(async el => {
                 const b = centre(el, sc.calque), v = axe(a, b), touchee = toucheEnJeu(sc, el);
-                const fin = touchee ? { x: b.x + v.ux * (b.t * 0.05 - L / 2), y: b.y + v.uy * (b.t * 0.05 - L / 2), t: b.t }
-                                    : { x: b.x + v.ux * b.t * 1.4, y: b.y + v.uy * b.t * 1.4, t: b.t };
-                await o.projectile(sc.calque, a, fin, { taille: 0.9, arc: 0.06, oriente: true, easing: "linear", duree: Math.min(560, 200 + axe(a, fin).d * 0.5),
-                    forme: "0", contenu: DESSIN_FLECHE, style: "height:auto; aspect-ratio:7/1; background:none;" });
-                if (!touchee) return;
-                const fleche = flechePlantee(o, sc.calque, b, v, { longueur: L });
-                o.attendre(900).then(() => fondre(o, fleche.el, 380));
-                await Promise.all([coupRecu(o, sc.calque, el, a, { son: "fleche-impact", force: 0.08, n: 6 }),
-                    o.teinter(fleche.fut, [0, 7, -5, 3, -1.5, 0].map(k => ({ transform: `rotate(${deg(v.angle) + k}deg)` })), { duration: 560, easing: "ease-out" })]);
+                await tirLumineux(o, sc.calque, a, b, v, touchee, Math.min(560, 200 + v.d * 0.5));
+                if (touchee) await coupRecu(o, sc.calque, el, a, { son: "fleche-impact", force: 0.08, n: 6 });
             }));
         } },
         // La boule de feu : le lanceur s'embrase, la flamme gronde tout le
@@ -4226,13 +4191,13 @@
             if (!pts.length) return;
             const a = centre(sc.lanceur, sc.calque), b = milieu(pts);
             const touches = (sc.cibles || []).map(id => document.getElementById("token-" + id)).filter(el => el && el !== sc.lanceur);
-            o.encre?.chargerZone(b);
+            o.vfx?.chargerZone(b);
             o.eclat(sc.lanceur, "brightness(1.3) drop-shadow(0 0 10px #ff5030)", 600);
             const cases = pts.map((pt, i) => o.hexagone(sc.calque, pt, { fond: "radial-gradient(circle, rgba(255,120,80,0.45), rgba(200,30,20,0.35) 80%)", retard: i * 40 }));
             cases.forEach(c => c.classList.add("anim-case-zone"));
             await o.pulser(cases, { duree: 300, fois: 2, eclat: 1.6, decale: 20 });
             o.son("zone-explosion");
-            o.encre?.zone(pts);
+            o.vfx?.zone(pts);
             await Promise.all([
                 ...cases.map(c => o.teinter(c, [{ filter: "brightness(1)", opacity: 1 }, { filter: "brightness(2.4) saturate(1.5)", opacity: 1, offset: 0.2 },
                                                 { filter: "brightness(1)", opacity: 0 }], { duration: 800, fill: "forwards" })),
@@ -4250,7 +4215,7 @@
             const elan = o.elan(sc.lanceur, A, B, {});
             await o.attendre(330);
             o.son("griffe");
-            o.encre?.impact(B, v.angle);
+            o.vfx?.impact(B, v.angle);
             await Promise.all([elan, griffes(o, sc.calque, B, v.angle, "#c8ffb0")]);
         } },
         // L'ÉCHEC D'UNE TECHNIQUE (Étourdi) : le combattant rassemble son
@@ -4630,7 +4595,7 @@
                 o.eclair(sc.calque, a, vise, { duree: 480 });
                 o.eclair(sc.calque, a, vise, { duree: 420, retard: 200 });
                 if (!touchee) return o.gerbe(sc.calque, vise.x, vise.y, { nombre: 6, dist: b.t * 0.5, couleurs: ["#ffffff", "#9fd8ff"], taille: 3, duree: 420 });
-                o.encre?.dessin(b, "arcs", "foudre", 620, 7);
+                o.vfx?.dessin(b, "arcs", "foudre", 620, 7);
                 await Promise.all([o.onde(sc.calque, b, { couleur: "#9fd8ff", taille: 0.9, duree: 500, echelle: 1.8 }),
                     o.teinter(el, [{ filter: "none" }, { filter: ELEC, offset: 0.15 }, { filter: "none", offset: 0.3 }, { filter: ELEC, offset: 0.45 }, { filter: "none" }], { duration: 700 }),
                     o.gerbe(sc.calque, b.x, b.y, { nombre: 12, dist: b.t * 0.9, couleurs: ["#ffffff", "#9fd8ff", "#5aa0ff"], taille: 4, duree: 500 }),
@@ -4665,7 +4630,7 @@
                     const pic = o.poser(sc.calque, pos.x, pos.y, `width:${L}px; height:${H}px; z-index:${Z.ciel}; opacity:0;
                         transform:${BASE} rotate(${ang}deg) scale(0);`, DESSIN_PIC_DE_GLACE);
                     pic.classList.add("anim-pic-glace");
-                    encrerPic(pic);
+                    scintillerPic(pic);
                     pics.push({ el: pic, pos, fin, ang, vers, u, cible: el, b, touchee, rang: j * n + i });
                 }
             });
@@ -4686,7 +4651,7 @@
                 o.son("glace-plante");
                 o.secouer(pc.cible, pc.b.t * 0.05, 160, pc.u);
             })));
-            sc.cibles.filter(el => toucheEnJeu(sc, el)).forEach(el => o.encre?.sur(el, "cristaux", "glace", 850, 8));
+            sc.cibles.filter(el => toucheEnJeu(sc, el)).forEach(el => o.vfx?.sur(el, "cristaux", "glace", 850, 8));
             await Promise.all([...sc.cibles.filter(el => toucheEnJeu(sc, el)).map(el => Promise.all([
                 o.teinter(el, [{ filter: "none" }, { filter: GIVRE, offset: 0.3 }, { filter: GIVRE, offset: 0.8 }, { filter: "none" }], { duration: 1000 }),
                 o.onde(sc.calque, centre(el, sc.calque), { couleur: "#bdf3ff", taille: 1, duree: 650, echelle: 1.6 })])),
@@ -4715,11 +4680,11 @@
             await Promise.all(sc.cibles.map(async el => {
                 const b = centre(el, sc.calque), v = axe(a, b), touchee = toucheEnJeu(sc, el);
                 const fin = touchee ? b : { x: b.x + v.ux * b.t * 1.2, y: b.y + v.uy * b.t * 1.2, t: b.t };
-                await Promise.all(couleurs.map(([c, coeur], i) => orbe(o, sc.calque, a, fin, { couleur: c, coeur, taille: 0.26, arc: [0.5, 0, -0.5][i], duree: 520,
+                await Promise.all(couleurs.map(([c, coeur], i) => orbe(o, sc.calque, a, fin, { couleur: c, coeur, sillage: ["feu", "glace", "foudre"][i], taille: 0.26, arc: [0.5, 0, -0.5][i], duree: 520,
                                                                                               traine: [c, coeur] })));
                 if (!touchee) return o.gerbe(sc.calque, fin.x, fin.y, { nombre: 6, dist: b.t * 0.5, couleurs: ["#ff7a1a", "#bdf3ff", "#8fb0ff"], taille: 4, duree: 450 });
                 if (!sonne) { sonne = true; o.son("feu-explosion"); }
-                o.encre?.dessin(b, "triade", "or", 800, 3);
+                o.vfx?.dessin(b, "triade", "or", 800, 3);
                 await Promise.all([...couleurs.map(([c], i) => o.onde(sc.calque, b, { couleur: c, taille: 0.8 + i * 0.15, duree: 700, echelle: 2, retard: i * 90 })),
                     o.gerbe(sc.calque, b.x, b.y, { nombre: 15, dist: b.t * 1.1, couleurs: ["#ff7a1a", "#bdf3ff", "#8fb0ff"], taille: 6, duree: 800 }),
                     o.secouer(el, b.t * 0.12, 380, v)]);
@@ -4740,11 +4705,11 @@
             await Promise.all(sc.cibles.map(async el => {
                 const b = centre(el, sc.calque), v = axe(a, b), touchee = toucheEnJeu(sc, el);
                 const fin = touchee ? b : { x: b.x + v.ux * b.t * 1.2, y: b.y + v.uy * b.t * 1.2, t: b.t };
-                await orbe(o, sc.calque, a, fin, { couleur: VIOLET, coeur: PALE, taille: 0.34, arc: 0.18, duree: Math.min(780, 340 + v.d * 0.8),
+                await orbe(o, sc.calque, a, fin, { couleur: VIOLET, coeur: PALE, sillage: "magie", taille: 0.34, arc: 0.18, duree: Math.min(780, 340 + v.d * 0.8),
                                                    traine: [VIOLET, PALE] });
                 if (!sonne) { sonne = true; o.son("impact-magique"); }
                 if (!touchee) return o.gerbe(sc.calque, fin.x, fin.y, { nombre: 7, dist: b.t * 0.5, couleurs: [VIOLET, PALE], taille: 4, duree: 450 });
-                o.encre?.dessin(b, "sceau", "magie", 810, 6);
+                o.vfx?.dessin(b, "sceau", "magie", 810, 6);
                 const cercle = sceau(o, sc.calque, b, VIOLET, { taille: 1.05, duree: 900, tours: -90 });
                 await Promise.all([o.onde(sc.calque, b, { couleur: VIOLET, taille: 0.85, duree: 650, echelle: 2 }),
                     o.onde(sc.calque, b, { couleur: PALE, taille: 0.7, duree: 650, echelle: 1.7, retard: 110 }),
@@ -4770,7 +4735,7 @@
                 await o.attendre(ondes.arrivee);
                 if (!touchee) return ondes.fin;
                 if (!impactSonore) { impactSonore = true; o.son("distorsion-contact"); }
-                o.encre?.dessin(b, "spirale", "magie", 650, 3, 0, -1);
+                o.vfx?.dessin(b, "spirale", "magie", 650, 3, 0, -1);
                 await Promise.all([ondes.fin, tordreCible(o, el), o.eclat(el, `drop-shadow(0 0 8px ${VIOLET_DISTORSION})`, 600)]);
             }));
         } },
@@ -4820,12 +4785,12 @@
             await o.attendre(650);
         } },
         // L'ATTAQUE D'OPPORTUNITÉ : celui qui reste frappe au passage celui qui
-        // s'en va (⚔️, « Opportunité ! ») — l'élan, l'entaille, le coup reçu ;
+        // s'en va (✦, « Opportunité ! ») — l'élan, l'entaille, le coup reçu ;
         // le chiffre vient à l'étape des dégâts.
         { id: "jeu-attaque-opportunite", async jouer(sc, o) {
             if (!sc.cible) return;
             const a = centre(sc.lanceur, sc.calque), b = centre(sc.cible, sc.calque), v = axe(a, b);
-            o.icone(sc.calque, a, "⚔️", { taille: 0.45, duree: 1100 });
+            o.icone(sc.calque, a, "✦", { taille: 0.45, duree: 1100 });
             o.texte(sc.calque, sc.lanceur, "Opportunité !", COULEURS.attention);
             o.son("lame-souffle", 150);
             const elan = o.elan(sc.lanceur, a, b, {});
@@ -4842,7 +4807,7 @@
                 const elan = o.elan(sc.lanceur, a, pos, { portee: 0.5, duree: 420 });
                 await o.attendre(240);
                 o.son("pioche");
-                o.encre?.dessin(pos, "fracture", "bronze", 540, 7);
+                o.vfx?.dessin(pos, "fracture", "bronze", 540, 7);
                 o.gerbe(sc.calque, pos.x, pos.y, { nombre: 9, dist: pos.t * 0.8, couleurs: ["#a08868", "#6e5a40"], taille: 6, carre: true, duree: 600 });
                 poussiere(o, sc.calque, pos, { n: 5, dist: 0.5 });
                 await elan;
@@ -4895,7 +4860,7 @@
         { id: "jeu-parade", async jouer(sc, o) {
             const a = centre(sc.lanceur, sc.calque), D = sourceDuCoup(sc, o), v = axe(a, D);
             o.son("parade");
-            o.encre?.direction(a, v.angle, "parade", "or", 550, 2);
+            o.vfx?.direction(a, v.angle, "parade", "or", 550, 2);
             const contact = { x: a.x + v.ux * a.t * 0.55, y: a.y + v.uy * a.t * 0.55, t: a.t };
             const arc = o.poser(sc.calque, contact.x, contact.y, `width:${a.t * 0.35}px; height:${a.t * 1.1}px; z-index:${Z.haut};
                 border-radius:50%; border-right:6px solid #ffe9a0; filter:drop-shadow(0 0 8px #ffd700);`);
@@ -4913,7 +4878,7 @@
             if (!sc.cible) return;
             const a = centre(sc.lanceur, sc.calque), b = centre(sc.cible, sc.calque), v = axe(b, a);
             o.son("parade");
-            o.encre?.direction(b, v.angle, "parade", "or", 420, 1);
+            o.vfx?.direction(b, v.angle, "parade", "or", 420, 1);
             o.texte(sc.calque, sc.cible, "Contre !", COULEURS.bouclier);
             o.gerbe(sc.calque, b.x + v.ux * b.t * 0.5, b.y + v.uy * b.t * 0.5, { nombre: 8, dist: b.t * 0.5, angle: v.angle, eventail: Math.PI,
                                                                              couleurs: ["#fff6c0", "#ffd700"], taille: 4, duree: 450 });
@@ -4940,7 +4905,7 @@
             d.classList.add("anim-dome");
             await o.attendre(260);
             o.son("bouclier-impact");
-            o.encre?.direction(a, v.angle, "choc", "onde", 480, 8);
+            o.vfx?.direction(a, v.angle, "choc", "onde", 480, 8);
             const contact = { x: a.x + v.ux * a.t * 0.7, y: a.y + v.uy * a.t * 0.7, t: a.t * 0.6 };
             await Promise.all([o.onde(sc.calque, contact, { couleur: "#e8ffff", taille: 0.8, duree: 500, echelle: 1.8 }),
                 o.teinter(d, [{ opacity: 1 }, { opacity: 0.35, offset: 0.2 }, { opacity: 1, offset: 0.45 }, { opacity: 0.6, offset: 0.7 }, { opacity: 1 }], { duration: 600 })]);
@@ -4958,7 +4923,7 @@
             await o.teinter(d.querySelector(".fissures"), [{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: "forwards" });
             await o.attendre(120);
             o.son("bris-verre");
-            o.encre?.dessin(a, "bris", "glace", 750, 10);
+            o.vfx?.dessin(a, "bris", "glace", 750, 10);
             // (v404) ce que le bouclier a encaissé avant de céder, quand le coup passe ensuite sur la vie
             o.texte(sc.calque, sc.lanceur, sc.texte || "Bouclier brisé !", COULEURS.bouclier);
             d.remove();
@@ -5028,7 +4993,7 @@
             const pts = (sc.cases || []).map(c => pointDe(o, sc, c));
             if (!pts.length) return;
             o.son("soin-zone");
-            o.encre?.zone(pts, true);
+            o.vfx?.zone(pts, true);
             const cases = pts.map((pt, i) => o.hexagone(sc.calque, pt, { fond: FONDS_ZONE.soin, opacite: 0.7, retard: i * 50 }));
             cases.forEach(c => c.classList.add("anim-case-soin"));
             await o.attendre(300);
@@ -5071,7 +5036,7 @@
         // (résistance physique), rouge-orangé (dégâts).
         { id: "jeu-benediction-magique", async jouer(sc, o) { await benir(o, sc, "#8fa8ff", "✦", "+ Résistance magique"); } },
         { id: "jeu-benediction-physique", async jouer(sc, o) { await benir(o, sc, "#e0c070", "🛡️", "+ Résistance physique"); } },
-        { id: "jeu-benediction-offensive", async jouer(sc, o) { await benir(o, sc, "#ff8050", "⚔️", "+ Dégâts"); } },
+        { id: "jeu-benediction-offensive", async jouer(sc, o) { await benir(o, sc, "#ff8050", "✦", "+ Dégâts"); } },
         // LE REPOS LONG : le pion s'apaise et respire lentement, quelques « z »
         // s'envolent, puis l'énergie remonte en paillettes dorées.
         { id: "jeu-repos-long", async jouer(sc, o) {

@@ -7,10 +7,15 @@ const bilan = await p.evaluate(async () => {
     const lanceur = document.getElementById("studio-pion-heros");
     const cible = document.getElementById("studio-pion-ennemi");
     const ecarts = [], lectures = [], horsPerimetre = ["poussee", "traction", "confusion-fuite", "esquive"];
-    const motifs = [];
+    const motifs = [], sillages = new Set(), armes = [];
     const obs = new MutationObserver(liste => {
         for (const m of liste) for (const el of m.addedNodes) {
-            if (el.matches?.("canvas.anim-encre")) motifs.push(el.dataset.motif);
+            if (el.matches?.("canvas.anim-vfx")) {
+                motifs.push(el.dataset.motif);
+                if (["espadon", "glaive", "dague", "arc"].includes(el.dataset.motif)) armes.push(el.dataset.motif);
+            }
+            if (el.matches?.("canvas[class^=vol-]")) sillages.add(el.className);
+            if (el.matches?.(".anim-fleche-plantee, .fleche-fut")) armes.push(el.className);
         }
     });
     obs.observe(calque, { childList: true, subtree: true });
@@ -19,7 +24,7 @@ const bilan = await p.evaluate(async () => {
         const attendu = ![1, 7, 8].includes(section) && !horsPerimetre.includes(id);
         motifs.length = 0;
         const ok = await window.jouerAnimationStudio(id);
-        if (!ok || Boolean(motifs.length) !== attendu || calque.querySelector(".anim-encre")) ecarts.push(id);
+        if (!ok || Boolean(motifs.length) !== attendu || calque.querySelector(".anim-vfx, canvas[class^=vol-]")) ecarts.push(id);
         if (motifs.length) lectures.push(id);
         window.replacerPionsStudio();
     }
@@ -46,21 +51,24 @@ const bilan = await p.evaluate(async () => {
     window.VITESSE_ANIMATIONS = 1;
     const soin = window.jouerAnimationCombat("soin", scene);
     await new Promise(r => setTimeout(r, 300));
-    const toile = calque.querySelector(".anim-encre");
+    const toile = calque.querySelector(".anim-vfx");
     const ctx = toile.getContext("2d");
     const alpha = ctx.getImageData(0, 0, toile.width, toile.height).data;
     const net = !alpha[(Math.floor(toile.width / 2) * (toile.width + 1)) * 4 + 3];
     const visible = alpha.some((a, i) => i % 4 === 3 && a > 200);
     window.annulerAnimationsCombat();
-    const annule = !(await soin) && !calque.querySelector(".anim-encre");
+    const annule = !(await soin) && !calque.querySelector(".anim-vfx");
     obs.disconnect();
-    return { ecarts, nombre: lectures.length, ratés, net, visible, annule, visibles };
+    return { ecarts, armes, sillages: [...sillages], nombre: lectures.length, ratés, net, visible, annule, visibles };
 });
-verifier("75 techniques encrées, autres lectures intactes et aucun calque oublié",
+verifier("75 techniques animées, autres lectures intactes et aucun calque oublié",
     bilan.nombre === 75 && !bilan.ecarts.length, JSON.stringify([bilan.nombre, bilan.ecarts]));
 verifier("les anciennes démos disparaissent, les talents actifs et les impacts physiques restent",
     bilan.visibles.length === 157 && ["illusion-brisee", "degats-envol", "degats-illusoires", "apparition-illusion"].every(id => !bilan.visibles.includes(id))
     && ["coup-recu-physique", "pugiliste", "confusion-soi"].every(id => bilan.visibles.includes(id)));
+verifier("aucune représentation d’arme", !bilan.armes.length, JSON.stringify(bilan.armes));
+verifier("sillage propre à chaque élément et au tir physique",
+    ["lumiere", "feu", "glace", "foudre", "magie"].every(s => bilan.sillages.includes("vol-" + s)), JSON.stringify(bilan.sillages));
 verifier("les impacts en combat suivent les touches", !bilan.ratés.length, JSON.stringify(bilan.ratés));
 verifier("la couronne du soin laisse le centre du portrait dégagé", bilan.net && bilan.visible);
 verifier("l'annulation du Studio retire le dessin", bilan.annule);

@@ -27,17 +27,23 @@
 import fs from 'fs';
 import { projectileDe } from '../moteur_pur.js';
 
-const SRC_MOUVEMENT = fs.readFileSync('/home/user/Ivalis/mouvement.js', 'utf-8')
+const SRC_MOUVEMENT = fs.readFileSync(new URL('../mouvement.js', import.meta.url), 'utf-8')
     .replace(/^import[\s\S]*?from\s+"[^"]+";/gm, '');
-const SRC_MOTEUR = fs.readFileSync('/home/user/Ivalis/moteur_effets.js', 'utf-8')
+const SRC_MOTEUR = fs.readFileSync(new URL('../moteur_effets.js', import.meta.url), 'utf-8')
     .replace(/^import[\s\S]*?from\s+"[^"]+";/gm, '');
 
-const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
-const b = await chromium.launch();
+const { chromium } = await import(process.env.IVALIS_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
+const b = await chromium.launch({ executablePath: process.env.IVALIS_CHROMIUM });
 const p = await b.newPage({ viewport: { width: 1000, height: 800 } });
-await p.route('**', r => r.request().url().startsWith('file:') ? r.continue() : r.abort());
+await p.route('**', r => r.abort());
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
-await p.goto('file:///home/user/Ivalis/index.html');
+// Conserver la vraie structure du plateau et ses styles, sans lancer les services distants.
+const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+await p.setContent(page.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ''));
+await p.addStyleTag({ content: fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8') });
+for (const script of ['images_service.js', 'images_cloudinary.js']) {
+    await p.addScriptTag({ content: fs.readFileSync(new URL('../' + script, import.meta.url), 'utf8') });
+}
 await p.waitForTimeout(250);
 
 let echecs = 0;
@@ -285,7 +291,7 @@ console.log("\n3. L'ANIMATION NE REND PAS LA MAIN AVANT D'ÊTRE ARRIVÉE");
 // =========================================================================
 console.log("\n4. TROIS FORMES, TROIS COULEURS, ET ON LES RECONNAÎT");
 // =========================================================================
-//  Nico a demandé une flèche, une boule bleue et la même en vert. Si les trois
+//  Un trait doré pour un tir, une boule bleue et la même en vert. Si les trois
 //  se dessinaient pareil, personne ne verrait la différence entre un coup et un
 //  soin — et c'est précisément l'information qu'un joueur cherche à l'écran.
 {
@@ -303,8 +309,8 @@ console.log("\n4. TROIS FORMES, TROIS COULEURS, ET ON LES RECONNAÎT");
                  soin: await lire("soin"), teintes: window.TEINTES_PROJECTILE };
     });
 
-    verifier("la flèche est dessinée comme une flèche",
-             r.fleche.includes("<polygon") && !r.fleche.includes("<circle"));
+    verifier("le tir de secours est doré et sans flèche",
+             r.fleche.includes("-traine)") && r.fleche.includes(r.teintes.fleche.corps) && !r.fleche.includes("<polygon"));
     verifier("la boule est dessinée comme une boule",
              r.magie.includes("<circle") && !r.magie.includes("<polygon"));
     verifier("le tir magique est bleu", r.magie.includes(r.teintes.magie.corps),

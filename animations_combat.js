@@ -139,11 +139,11 @@
                 const taille = hasard(g.tailleMin || 4, g.taille || 8);
                 const p = o.poser(calque, x, y, `width:${taille}px; height:${taille}px; border-radius:${g.carre ? "2px" : "50%"};
                     background:${g.couleurs[i % g.couleurs.length]}; box-shadow:0 0 ${taille * 1.5}px ${g.couleurs[0]};`, g.texte || "");
-                if (o.encre && !g.texte) {
-                    p.style.boxShadow = "none";
-                    p.style.border = "1px solid #190f1d";
-                    p.style.borderRadius = "65% 0 65% 25%";
-                    p.style.rotate = angle * 180 / Math.PI + 42 + "deg";
+                if (o.vfx && !g.texte) {
+                    p.style.height = Math.max(1.2, taille * 0.33) + "px";
+                    p.style.boxShadow = "0 0 " + taille + "px " + g.couleurs[0];
+                    p.style.borderRadius = "50%";
+                    p.style.rotate = angle + "rad";
                 }
                 if (g.texte) { p.style.background = "none"; p.style.boxShadow = "none"; p.style.color = g.couleurs[i % g.couleurs.length];
                                p.style.fontWeight = "bold"; p.style.fontSize = taille + "px"; p.style.textShadow = `0 0 6px ${g.couleurs[0]}`; }
@@ -194,12 +194,12 @@
 
         // Une onde qui s'élargit (le sol qui s'illumine, l'explosion).
         o.onde = (calque, pos, w) => {
-            if (o.encre) w = { ...w, aplati: 1, decalage: 0 };
+            if (o.vfx) w = { ...w, aplati: 1, decalage: 0, bord: 1 };
             const d = o.poser(calque, pos.x, pos.y + (w.decalage || 0), `width:${pos.t * (w.taille || 1)}px; height:${pos.t * (w.taille || 1) * (w.aplati || 1)}px;
                 border-radius:50%; border:${w.bord || 3}px solid ${w.couleur}; box-shadow:0 0 14px ${w.couleur}, inset 0 0 12px ${w.couleur};
                 background:${w.fond || "transparent"};`);
             return o.jouerPuisRetirer(d, [
-                { transform: "translate(-50%,-50%) scale(0.3)", opacity: 0.9 },
+                { transform: "translate(-50%,-50%) scale(0.3)", opacity: o.vfx ? 0.43 : 0.9 },
                 { transform: `translate(-50%,-50%) scale(${w.echelle || 1.6})`, opacity: 0 }
             ], { duration: w.duree || 700, delay: w.retard || 0, easing: "ease-out" });
         };
@@ -207,9 +207,9 @@
         // traînée. `style` : son allure ; rend une promesse à l'arrivée.
         o.projectile = async (calque, a, b, p) => {
             const t = a.t * (p.taille || 0.45);
-            // `contenu` : un dessin à l'intérieur (la flèche, la boule de feu).
+            // `contenu` : un dessin à l'intérieur du projectile.
             const bille = o.poser(calque, a.x, a.y, `width:${t}px; height:${t}px; border-radius:${p.forme || "50%"}; z-index:4; ${p.style}`, p.contenu || "");
-            o.encre?.projectile(bille);
+            o.vfx?.projectile(bille, p.sillage);
             const duree = p.duree || 520, arc = a.t * (p.arc === undefined ? 0.35 : p.arc);
             const rot = (p.oriente ? axe(a, b).angle * 180 / Math.PI : 0);
             const vol = o.teinter(bille, [
@@ -226,12 +226,12 @@
             bille.remove();
             // Le projectile a déjà atteint sa cible. Ne pas décaler le choc
             // et son bruit de la durée des dernières étincelles.
-            if (!o.encre) return Promise.all(traines);
+            if (!o.vfx) return Promise.all(traines);
         };
         // L'élan d'un coup au corps à corps, VERS la cible, borné : même un
         // ennemi loin, le héros ne bondit pas à travers la carte.
         o.elan = (lanceur, a, b, p) => {
-            const geste = o.encre?.elan(lanceur, a, b, p);
+            const geste = o.vfx?.elan(lanceur, a, b, p);
             if (geste) return geste;
             const v = axe(a, b);
             const portee = Math.min(v.d * 0.42, a.t * (p.portee || 0.6));
@@ -487,7 +487,7 @@
             const d = o.poser(calque, pos.x + (p.dx || 0), pos.y + (p.dy === undefined ? -(pos.t || 60) * 0.72 : p.dy),
                 `font-size:${t}px; line-height:1; z-index:${Z.ciel}; white-space:nowrap;
                  filter:drop-shadow(0 2px 3px rgba(0,0,0,.75))${p.lueur ? ` drop-shadow(0 0 8px ${p.lueur})` : ""};`, contenu);
-            if (o.encre) d.innerHTML = o.encre.icone(contenu, p.lueur);
+            if (o.vfx) d.innerHTML = o.vfx.icone(contenu, p.lueur);
             const tour = p.tourne || 0;
             return o.jouerPuisRetirer(d, [
                 { transform: "translate(-50%,-50%) scale(0.2)", opacity: 0 },
@@ -544,18 +544,52 @@
                      vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 6px ${p.couleur || "#9fd8ff"})"/>
                    <polyline points="${points}" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
                  </svg>`);
-            if (o.encre) {
+            if (o.vfx) {
                 // Conserver l'axe centre à centre, mais dégager les portraits.
                 if (!p.segments) {
                     const marge = Math.min(v.d * 0.32, a.t * 0.41);
                     d.style.clipPath = `inset(-50% ${marge}px)`;
                 }
                 const trait = d.querySelector("polyline");
-                const contour = trait.cloneNode();
-                contour.removeAttribute("style");
-                contour.setAttribute("stroke", "#190f1d");
-                contour.setAttribute("stroke-width", "10");
-                trait.before(contour);
+                const teinte = p.couleur || "#80bdff";
+                trait.setAttribute("stroke-width", "5");
+                trait.setAttribute("stroke-opacity", ".78");
+                trait.nextElementSibling.setAttribute("stroke-width", "1.65");
+                // Garder les extrémités exactes et subdiviser pour que la
+                // décharge reste nerveuse même sur une portée de plusieurs cases.
+                const sommets = points.split(" ").map(pt => pt.split(",").map(Number));
+                const trajet = ["0,0"];
+                const pas = Math.max(2, Math.min(12, Math.ceil(v.d / (n*6))));
+                for (let i = 1; i <= n; i++) {
+                    const [x0, y0] = sommets[i-1], [x, y] = sommets[i];
+                    for (let j = 1; j < pas; j++) {
+                        const f = j / pas;
+                        trajet.push([x0+(x-x0)*f+hasard(-0.4,0.4), y0+(y-y0)*f+hasard(-7,7)].join(","));
+                    }
+                    trajet.push([x,y].join(","));
+                }
+                const trace = trajet.join(" ");
+                trait.setAttribute("points", trace);
+                trait.nextElementSibling.setAttribute("points", trace);
+                for (let i = 1; i < n; i++) {
+                    let [x, y] = sommets[i];
+                    const signe = y > 0 ? 1 : -1;
+                    let chemin = "M" + x + " " + y;
+                    for (let j = 0; j < 8; j++) {
+                        x += hasard(-1, 3.2);
+                        y += hasard(-1, 9.5) * signe;
+                        chemin += " L" + x + " " + y;
+                        if (j === 3) chemin += "l-4 " + 12*signe + " -1 " + 9*signe + " M" + x + " " + y;
+                    }
+                    const branche = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    branche.setAttribute("d", chemin);
+                    branche.setAttribute("fill", "none");
+                    branche.setAttribute("stroke", i%2 ? "#dff9ff" : teinte);
+                    branche.setAttribute("stroke-width", ".9");
+                    branche.setAttribute("vector-effect", "non-scaling-stroke");
+                    trait.before(branche);
+                }
+                trait.parentNode.style.filter = "drop-shadow(0 0 3px " + teinte + ") drop-shadow(0 0 9px #415bff)";
             }
             const pose = `translate(0,-50%) rotate(${rot}deg)`;
             return o.jouerPuisRetirer(d, [
@@ -873,7 +907,7 @@
     // (le Studio le dit ; en jeu, c'est l'étape des dégâts).
     async function ticPoison(o, calque, cible, p = {}) {
         const b = centre(cible, calque);
-        o.encre?.dessin(b, "bulles", "venin", 760, 9);
+        o.vfx?.dessin(b, "bulles", "venin", 760, 9);
         o.son("poison-bulles");
         if (p.valeur) o.attendre(450).then(() => o.texte(calque, cible, p.valeur, COULEURS.degats));
         await Promise.all([o.teinter(cible, [{ filter: "none" }, { filter: VERT_POISON, offset: 0.4 }, { filter: "none" }], { duration: 800 }),
@@ -1167,7 +1201,7 @@
         let promesse;
         try {
             const sc = { ...scene, cible }, o = outils(jeton, scene);
-            o.encre = window.creerEncreCombat?.(anim.id, sc, o);
+            o.vfx = window.creerVfxCombat?.(anim.id, sc, o);
             promesse = Promise.resolve(anim.jouer(sc, o));
         }
         catch (e) { promesse = Promise.reject(e); }

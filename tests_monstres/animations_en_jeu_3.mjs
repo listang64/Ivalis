@@ -14,6 +14,8 @@
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
+const RACINE = fileURLToPath(new URL('../', import.meta.url));
 import { resoudreCarte } from '../moteur_pur.js';
 import { construireEtatCombat } from '../combat_etat.js';
 import { misEnScene, creerPont } from '../pont_combat.js';
@@ -79,14 +81,14 @@ console.log("\n2. LE PONT : LE GESTE DU STUDIO, OU LA RUÉE D'AVANT");
   verifier("le geste ne convient pas : la ruée et le projectile d'avant",
            await jouer({ type: "carte", acteur: "H1", carte: "C", cibles: ["M1"], projectile: "magie", touches: ["M1"] })
            === '[["attaque",null,null,"M1","magie"],["ruee"],["projectile"]]');
-  const regime = fs.readFileSync('/home/user/Ivalis/regime_cerveau.js', 'utf-8');
+  const regime = fs.readFileSync(path.join(RACINE, 'regime_cerveau.js'), 'utf-8');
   verifier("le jeu le branche (regime_cerveau.js → animations_jeu.js)", regime.includes("attaque: (d) => window.animerAttaqueCombat ? window.animerAttaqueCombat(d) : false"));
 }
 
 // =========================================================================
 //  3. LE VRAI PLATEAU
 // =========================================================================
-const RACINE = '/home/user/Ivalis';
+
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
                 '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 const serveur = http.createServer((req, res) => {
@@ -114,14 +116,19 @@ const FAUX_FIRESTORE = `
   export const runTransaction = async (_d, fn) => fn({ get: async()=>({exists:()=>true,data:()=>({})}), update(){}, set(){} });
   export const Timestamp = { now: () => Date.now() };
 `;
-const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
-const b = await chromium.launch();
+const { chromium } = await import(process.env.IVALIS_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
+const b = await chromium.launch({ executablePath: process.env.IVALIS_CHROMIUM });
 const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
 await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
 await p.route('**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: FAUX_APP }));
 await p.route('**/firebase-firestore.js', r => r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: FAUX_FIRESTORE }));
 await p.route('**res.cloudinary.com/**', r => r.fulfill({ contentType: 'image/svg+xml', headers: { 'Access-Control-Allow-Origin': '*' },
   body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><circle cx="100" cy="100" r="95" fill="#2a6ad8"/></svg>` }));
+await p.route('**/firebase-auth.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'},
+  body: `export const getAuth = () => ({}); export const onAuthStateChanged = () => () => {}; export const signOut = async () => {};
+         export const signInWithEmailAndPassword = async () => ({}); export const createUserWithEmailAndPassword = async () => ({});
+         export const sendPasswordResetEmail = async () => {}; export const setPersistence = async () => {}; export const browserLocalPersistence = {};
+         export const GoogleAuthProvider = class {}; export const signInWithPopup = async () => ({}); export const sendEmailVerification = async () => {};` }));
 const erreurs = [];
 p.on('pageerror', e => erreurs.push(e.message));
 await p.goto(base + '/index.html');
@@ -212,11 +219,12 @@ console.log("\n4. LES ATTAQUES SUR LE VRAI PLATEAU");
     const jouer = async (d) => {
       await window.__attendre(1700);
       window.__noter();
-      const s = sang(), lames = window.__sonder("#conteneur-tokens-vtt .entaille-lame"), plantees = window.__sonder("#conteneur-tokens-vtt .anim-fleche-plantee"),
+      const s = sang(), lames = window.__sonder("#conteneur-tokens-vtt .entaille-lame"), traits = window.__sonder("#conteneur-tokens-vtt .vol-lumiere"),
+            armes = window.__sonder("#conteneur-tokens-vtt :is(.anim-fleche-plantee, .fleche-fut)"),
             langues = window.__sonder("#conteneur-tokens-vtt .anim-langue-feu"), boules = window.__sonder("#conteneur-tokens-vtt .anim-boule-feu");
       const fait = await window.animerAttaqueCombat({ pion: "H1", cibles: ["M1"], ...d });
       await window.__attendre(100);
-      return { fait, sons: window.__sons, textes: window.__textes, sang: s(), lames: lames(), plantees: plantees(), langues: langues(), boules: boules(),
+      return { fait, sons: window.__sons, textes: window.__textes, sang: s(), lames: lames(), traits: traits(), armes: armes(), langues: langues(), boules: boules(),
                surCase: window.__surCase("H1", { q: 3, r: 0 }) };
     };
     return {
@@ -242,10 +250,10 @@ console.log("\n4. LES ATTAQUES SUR LE VRAI PLATEAU");
            JSON.stringify(r.legere.sons));
   verifier("l'attaque lourde : l'élan, le choc sourd, la chair", r.lourde.sons.includes("lourd-elan") && r.lourde.sons.includes("lourd-impact")
            && r.lourde.sons.includes("entaille-chair") && r.lourde.sang >= 1, JSON.stringify(r.lourde.sons));
-  verifier("le tir : l'arc se tend, la flèche part, se plante dans la chair",
-           JSON.stringify(r.tir.sons.filter(s => ["arc-tendu", "tir", "fleche-impact"].includes(s))) === '["arc-tendu","tir","fleche-impact"]' && r.tir.plantees === 1 && r.tir.sang >= 1,
+  verifier("le tir lumineux touche la cible, aucune arme visible",
+           JSON.stringify(r.tir.sons.filter(s => ["arc-tendu", "tir", "fleche-impact"].includes(s))) === '["arc-tendu","tir","fleche-impact"]' && r.tir.traits === 1 && !r.tir.armes && r.tir.sang >= 1,
            JSON.stringify(r.tir));
-  verifier("…raté : la flèche file au-delà, ne se plante pas", r.tirRate.plantees === 0 && !r.tirRate.sons.includes("fleche-impact"), JSON.stringify(r.tirRate));
+  verifier("…raté, le trait poursuit sa course sans impact", r.tirRate.traits === 1 && !r.tirRate.armes && !r.tirRate.sons.includes("fleche-impact"), JSON.stringify(r.tirRate));
   verifier("la boule de feu : la flamme tout le chemin, l'explosion, la gerbe de feu",
            r.feu.sons.includes("feu-vol") && r.feu.sons.includes("feu-explosion") && r.feu.boules >= 1 && r.feu.langues >= 6, JSON.stringify(r.feu));
   verifier("…ratée : elle s'écrase sur la case, plus petite", r.feuRate.langues > 0 && r.feuRate.langues < 6, String(r.feuRate.langues));
@@ -257,7 +265,7 @@ console.log("\n4. LES ATTAQUES SUR LE VRAI PLATEAU");
            r.foudre.fait === true && JSON.stringify(r.foudre.sons) === '["foudre"]', JSON.stringify(r.foudre));
 }
 
-// Pour les yeux : la flèche plantée, la boule de feu, en jeu.
+// Pour les yeux : le tir lumineux, la boule de feu, en jeu.
 if (process.env.CAPTURE_DIR) {
   // Au ralenti, pour la voir voler puis éclater.
   await p.evaluate(() => { window.VITESSE_ANIMATIONS = 0.3; window.TOKENS_VTT_DATA.H1 = { ...window.TOKENS_VTT_DATA.H1, q: 1, r: 0 };

@@ -5,8 +5,7 @@
 //     bruit de lame, mais pour le coup reçu un son d'entaille de chair (plus
 //     de ding), et la gerbe de sang de l'animation coup reçu » — de même pour
 //     l'attaque lourde, et le coup reçu pour toutes les réceptions physiques ;
-//   • « Attaque à distance : l'empennage, un bois plus fin ; plantée, la
-//     flèche garde son angle jusqu'à la fin ; la corde qui se tend, la chair » ;
+//   • Attaque à distance : sillage en lumière, aucune arme affichée.
 //   • « Feu : le bruit d'une flamme tout le long du chemin, une explosion de
 //     flamme sans métal ; une boule plus réaliste, en ligne droite ; une gerbe
 //     de feu sur la cible » ; « Foudre : des éclairs, un son électrique à la
@@ -102,19 +101,16 @@ console.log("\n1. LE CORPS À CORPS : DES TRAITS EN POINTES, LA CHAIR, LE SANG, 
 
 console.log("\n2. LA FLÈCHE");
 {
-  const r = await observer("attaque-distance", { plantee: "#studio-pions .anim-fleche-plantee", fut: "#studio-pions .fleche-fut" });
-  verifier("l'arc se tend, la flèche part en sifflant, se plante dans la chair",
+  const r = await observer("attaque-distance", { tir: "#studio-pions .vol-lumiere" });
+  verifier("le tir conserve ses sons de départ et de contact",
            JSON.stringify(ids(r).filter(s => ["arc-tendu", "tir", "fleche-impact"].includes(s))) === '["arc-tendu","tir","fleche-impact"]' && sang(r), JSON.stringify(ids(r)));
-  const vol = r.poses.find(x => /fleche-fut/.test(x.html) && !/anim-fleche-plantee/.test(x.html));
-  verifier("le nouveau dessin : l'empennage (deux plumes barbées) et un fût plus fin (5 sur 20)",
-           !!vol && /<rect class="fleche-fut" x="4" y="7.5" width="114" height="5"/.test(vol.html) && (vol.html.match(/fill="#efe6d2"/g) || []).length === 2);
   const vise = Math.atan2(r.E.y - r.H.y, r.E.x - r.H.x) * 180 / Math.PI;
-  const vues = r.mesures.plantee.filter(l => l.length).map(l => l[0]);
-  const fin = vues.slice(-6);
-  verifier("plantée, elle garde son angle jusqu'au bout (plus de bascule à 90°)",
-           vues.length > 10 && fin.every(m => Math.abs(angle(m.transform) - vise) < 2) && vues.every(m => Math.abs(angle(m.parent)) < 0.5),
-           `${Math.round(vise)}° visé — fin : ${fin.map(m => Math.round(angle(m.transform))).join(" ")}`);
-  verifier("…et s'efface en fondu (sans tourner)", fin.some(m => m.opaciteParent < 0.9), fin.map(m => m.opaciteParent.toFixed(2)).join(" "));
+  const vues = r.mesures.tir.flat();
+  verifier("une traînée dans l’axe du tir, sans arme ni flèche plantée",
+           vues.length >= 3 && vues.every(m => Math.abs(angle(m.parent) - vise) < 2)
+           && !r.poses.some(x => /fleche-fut|anim-fleche-plantee|🏹/.test(x.html)), String(vues.length));
+  verifier("le trait disparaît au contact", r.mesures.tir.at(-1).length === 0);
+
 }
 
 console.log("\n3. LE FEU, LA FOUDRE");
@@ -203,9 +199,9 @@ console.log("\n6. LES SONS NEUFS");
            && r.mots.sifflant < 0.1 && r["distorsion-contact"].duree > 0.4, JSON.stringify(r.mots));
 }
 
-// Pour les yeux : la flèche plantée, la boule de feu, les pics de glace, la lumière, le critique.
+// Pour les yeux : le tir lumineux, la boule de feu, les pics de glace, la lumière, le critique.
 if (process.env.CAPTURE_DIR) {
-  for (const [id, ms] of [["attaque-distance", 4600], ["boule-de-feu", 2700], ["attaque-glace", 3700], ["lumiere-forge", 1700], ["coup-critique", 1100]]) {
+  for (const [id, ms] of [["attaque-distance", 2100], ["boule-de-feu", 2700], ["attaque-glace", 3700], ["lumiere-forge", 1700], ["coup-critique", 1100]]) {
     await p.evaluate((id) => { window.annulerAnimationsCombat(); window.replacerPionsStudio(); window.recentrerStudio(); window.VITESSE_ANIMATIONS = 0.25; window.jouerAnimationStudio(id); }, id);
     await p.waitForTimeout(ms);
     await p.locator(".studio-scene").screenshot({ path: `${process.env.CAPTURE_DIR}/studio_${id}.png` });

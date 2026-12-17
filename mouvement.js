@@ -1083,7 +1083,7 @@ window.jouerRueeCarte = async function(data) {
 //  Rien ne reliait les deux, et on ne savait pas qui avait tiré sur qui.
 //
 //  TROIS FORMES, ET C'EST LA CARTE QUI CHOISIT :
-//    • une FLÈCHE pour un tir qui n'est pas magique ;
+//    • un TRAIT DORÉ pour un tir qui n'est pas magique ;
 //    • une BOULE BLEUE lumineuse pour un sort offensif ;
 //    • la même, VERTE, pour un soin lancé de loin.
 //
@@ -1122,6 +1122,11 @@ window.animerProjectile = async function({ de, vers, sorte }) {
 
     const idFiltre = "lueur-projectile-" + Math.random().toString(36).slice(2, 8);
     let contenu = `<defs>
+        <linearGradient id="${idFiltre}-traine">
+            <stop stop-color="#ff9d23" stop-opacity="0"/>
+            <stop offset="0.76" stop-color="#ffc84b" stop-opacity=".85"/>
+            <stop offset="1" stop-color="#fffadf"/>
+        </linearGradient>
         <filter id="${idFiltre}" x="-120%" y="-120%" width="340%" height="340%">
             <feGaussianBlur stdDeviation="${4 * taille}" result="flou"/>
             <feMerge><feMergeNode in="flou"/><feMergeNode in="SourceGraphic"/></feMerge>
@@ -1142,17 +1147,13 @@ window.animerProjectile = async function({ de, vers, sorte }) {
 
         const angle = Math.atan2(dy, dx) * 180 / Math.PI;
         const dessin = sorte === "fleche"
-            // Une flèche : hampe, empenne, pointe. Orientée vers sa cible.
-            ? `<polygon points="${-16 * taille},${-2.2 * taille} ${4 * taille},${-2.2 * taille}
-                                ${4 * taille},${-6 * taille} ${16 * taille},0
-                                ${4 * taille},${6 * taille} ${4 * taille},${2.2 * taille}
-                                ${-16 * taille},${2.2 * taille}"
-                        fill="${teinte.corps}" stroke="${teinte.bord}" stroke-width="${1.4 * taille}"
-                        stroke-linejoin="round"/>
-               <polygon points="${-16 * taille},${-2.2 * taille} ${-10 * taille},${-7 * taille}
-                                ${-7 * taille},${-2.2 * taille} ${-7 * taille},${2.2 * taille}
-                                ${-10 * taille},${7 * taille} ${-16 * taille},${2.2 * taille}"
-                        fill="${teinte.bord}" opacity="0.9"/>`
+            // Le journal conserve « fleche » pour les anciens combats.
+            // Le tir reste un sillage, y compris sans le Studio.
+            ? `<ellipse cx="${-22 * taille}" cy="0" rx="${24 * taille}" ry="${1.9 * taille}"
+                        fill="url(#${idFiltre}-traine)"/>
+               <circle r="${6.2 * taille}" fill="#ffb331" opacity=".44"/>
+               <circle r="${3.1 * taille}" fill="${teinte.corps}"/>
+               <circle r="${1.9 * taille}" fill="white"/>`
             // Une boule lumineuse : un halo large, un cœur clair, une traîne.
             : `<ellipse cx="${-14 * taille}" cy="0" rx="${14 * taille}" ry="${3.5 * taille}"
                         fill="${teinte.halo}" opacity="0.55"/>
@@ -1192,7 +1193,7 @@ window.animerProjectile = async function({ de, vers, sorte }) {
 
     await new Promise(r => setTimeout(r, duree));
 
-    // L'impact : la lueur s'éteint d'un coup, la flèche se fiche et disparaît.
+    // À l’impact, la lueur s’éteint.
     svg.querySelectorAll("g").forEach(g => {
         g.style.transition = "opacity 120ms ease-in, transform 120ms ease-in";
         g.style.opacity = "0";
