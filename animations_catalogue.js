@@ -98,22 +98,17 @@
                          fill="none" stroke="#f3e9ff" stroke-width="0.9" stroke-opacity="0.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`);
             d.classList.add("anim-arc-mots");
             d.dataset.arc = arcDeg;
-            if (o.vfx) {
-                const svg = d.querySelector("svg");
-                // Les crêtes successives épousent la réfraction du terrain.
-                const front = svg.firstElementChild;
-                front.setAttribute("stroke-width", "4.5");
-                front.setAttribute("stroke-opacity", ".52");
-                svg.style.filter = "drop-shadow(0 0 3px #be73ff) drop-shadow(0 0 11px #8f37ff)";
-                for (let i = 0; i < 6; i++) {
-                    const trace = front.cloneNode();
-                    trace.setAttribute("transform", "scale(" + (0.84 + i * 0.045) + ")");
-                    trace.setAttribute("stroke-width", i % 2 ? ".72" : "1.3");
-                    trace.setAttribute("stroke", i % 2 ? "#db97ff" : "#7f4aff");
-                    trace.setAttribute("stroke-dasharray", "14 9 23 7 8 4");
-                    trace.setAttribute("stroke-dashoffset", String(i * 51));
-                    svg.prepend(trace);
-                }
+            // Franges spectrales autour de la crête qui déforme le sol.
+            const svg = d.querySelector("svg"), front = svg.firstElementChild;
+            front.setAttribute("stroke-opacity", ".64");
+            svg.style.filter = "drop-shadow(0 0 4px #a95aff)";
+            for (const [echelle, couleur] of [[0.984,"#547bff"], [0.993,"#60ffed"], [1.01,"#ffa55d"]]) {
+                const frange = front.cloneNode();
+                frange.setAttribute("transform", "scale(" + echelle + ")");
+                frange.setAttribute("stroke", couleur);
+                frange.setAttribute("stroke-width", "1.5");
+                frange.setAttribute("stroke-opacity", ".58");
+                svg.prepend(frange);
             }
             const echelle = (r) => (r / R).toFixed(4);
             return o.jouerPuisRetirer(d, [
@@ -192,7 +187,9 @@
             });
         }
         // `arrivee` : quand la première onde touche (o.attendre tient compte de la vitesse).
-        return { arrivee: duree * 0.92, fin: Promise.all([...fils, sol]) };
+        const arrivee = duree * 0.92;
+        o.vfx?.relierEsprits(a, b, arrivee, p.touchee !== false);
+        return { arrivee, fin: Promise.all([...fils, sol]) };
     };
     // LA CIBLE SE TORD SUR ELLE-MÊME, puis redevient elle-même : son pion
     // s'écrase et se penche dans un sens, dans l'autre, et son image ondule
@@ -1004,7 +1001,7 @@
             // Renommée Distorsion mentale (v240) ; l'identifiant reste, pour
             // garder la case « intégrée » que le MJ a cochée.
             id: "mots-de-pouvoir", nom: "Distorsion mentale", sens: "vers l'ennemi",
-            description: "Des ondes psychiques violet clair roulent vers l'ennemi et déforment la carte sous elles ; touché, l'ennemi se tord sur lui-même puis redevient normal. Dégâts bruts.",
+            description: "Un sceau s’illumine autour du lanceur. Un lien violet rejoint la cible, qui se tord sous les ondes irisées. Dégâts bruts.",
             async jouer(sc, o) {
                 const { a, b } = lieux(sc);
                 voixPsychique(o);
@@ -1012,7 +1009,7 @@
                 const ondes = ondesPsychiques(o, sc, a, b);
                 await o.attendre(ondes.arrivee);
                 o.son("distorsion-contact");
-                o.vfx?.dessin(b, "spirale", "magie", 650, 3, 0, -1);
+                o.vfx?.rompreEsprit(b);
                 o.jauge(sc.calque, sc.cible, 40, 30, 40, "-10", VIOLET_DISTORSION, "#e6e6e6");
                 await Promise.all([ondes.fin, tordreCible(o, sc.cible), o.eclat(sc.cible, `drop-shadow(0 0 8px ${VIOLET_DISTORSION})`, 600)]);
                 o.texte(sc.calque, sc.cible, "Dégâts bruts", COULEURS.neutre);
@@ -4719,9 +4716,8 @@
             }));
             await fondre(o, marque, 300);
         } },
-        // LA DISTORSION MENTALE (ex-Mots de pouvoir) : le lanceur prononce les
-        // mots, trois ondes de voix roulent en arcs jusqu'à la cible et la
-        // frappent, sans couleur.
+        // Un seul sceau pour le lanceur et un lien par cible. Seuls les pions
+        // touchés subissent la torsion et propagent les anneaux irisés.
         { id: "jeu-mots-de-pouvoir", async jouer(sc, o) {
             // La Distorsion mentale (v265) : des ondes psychiques qui déforment
             // la carte jusqu'à chaque cible ; touchée, elle se tord sur elle-même.
@@ -4731,11 +4727,11 @@
             o.eclat(sc.lanceur, `brightness(1.15) drop-shadow(0 0 9px ${VIOLET_DISTORSION})`, 700);
             await Promise.all(sc.cibles.map(async el => {
                 const b = centre(el, sc.calque), touchee = toucheEnJeu(sc, el);
-                const ondes = ondesPsychiques(o, sc, a, b);
+                const ondes = ondesPsychiques(o, sc, a, b, { touchee });
                 await o.attendre(ondes.arrivee);
                 if (!touchee) return ondes.fin;
                 if (!impactSonore) { impactSonore = true; o.son("distorsion-contact"); }
-                o.vfx?.dessin(b, "spirale", "magie", 650, 3, 0, -1);
+                o.vfx?.rompreEsprit(b);
                 await Promise.all([ondes.fin, tordreCible(o, el), o.eclat(el, `drop-shadow(0 0 8px ${VIOLET_DISTORSION})`, 600)]);
             }));
         } },

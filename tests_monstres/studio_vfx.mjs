@@ -32,9 +32,11 @@ const bilan = await p.evaluate(async () => {
     const scene = { lanceur, cible, calque, cibles: [cible] };
     const sons = [], jouer = window.jouerSonCombat;
     window.jouerSonCombat = id => sons.push(id);
+    const distorsions = [];
     for (const touchees of [[], [cible]]) {
-        sons.length = 0;
+        sons.length = motifs.length = 0;
         await window.jouerAnimationJeu("jeu-mots-de-pouvoir", { ...scene, touchees });
+        distorsions.push([...motifs]);
         if (sons.filter(id => id === "distorsion-onde").length !== 2 ||
             sons.filter(id => id === "distorsion-contact").length !== touchees.length ||
             !sons.includes("mots")) ecarts.push(sons.join(","));
@@ -59,7 +61,7 @@ const bilan = await p.evaluate(async () => {
     window.annulerAnimationsCombat();
     const annule = !(await soin) && !calque.querySelector(".anim-vfx");
     obs.disconnect();
-    return { ecarts, armes, sillages: [...sillages], nombre: lectures.length, ratés, net, visible, annule, visibles };
+    return { ecarts, armes, distorsions, sillages: [...sillages], nombre: lectures.length, ratés, net, visible, annule, visibles };
 });
 verifier("75 techniques animées, autres lectures intactes et aucun calque oublié",
     bilan.nombre === 75 && !bilan.ecarts.length, JSON.stringify([bilan.nombre, bilan.ecarts]));
@@ -69,6 +71,10 @@ verifier("les anciennes démos disparaissent, les talents actifs et les impacts 
 verifier("aucune représentation d’arme", !bilan.armes.length, JSON.stringify(bilan.armes));
 verifier("sillage propre à chaque élément et au tir physique",
     ["lumiere", "feu", "glace", "foudre", "magie"].every(s => bilan.sillages.includes("vol-" + s)), JSON.stringify(bilan.sillages));
+verifier("Distorsion mentale relie les pions et réserve la rupture et ses ondes à la cible touchée",
+    bilan.distorsions.every((motifs, touche) => ["invocation", "lien-mental"].every(m => motifs.includes(m))
+        && ["refraction", "rupture-mentale"].every(m => motifs.filter(id => id === m).length === touche)),
+    JSON.stringify(bilan.distorsions));
 verifier("les impacts en combat suivent les touches", !bilan.ratés.length, JSON.stringify(bilan.ratés));
 verifier("la couronne du soin laisse le centre du portrait dégagé", bilan.net && bilan.visible);
 verifier("l'annulation du Studio retire le dessin", bilan.annule);

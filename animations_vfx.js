@@ -539,6 +539,293 @@
         }
         vol(debut);
     }
+    // Distorsion mentale : les insignes et les fronts irisés sont mis en
+    // cache. Seules les volutes et les décharges sont recalculées en vol.
+    const psyche = ["#7324ff", "#cf68ff", "#ffedff"];
+    function insigne(nom, l, h, peindre) {
+        if (textures.has(nom)) return textures.get(nom);
+        const toile = document.createElement("canvas");
+        toile.width = l * 2; toile.height = h * 2;
+        const c = toile.getContext("2d");
+        c.setTransform(2,0,0,2,l,h);
+        c.lineCap = c.lineJoin = "round";
+        peindre(c);
+        textures.set(nom,toile);
+        return toile;
+    }
+    function cercle(c, r, couleur, epaisseur = 1) {
+        c.beginPath(); c.arc(0,0,r,0,tour);
+        c.strokeStyle = couleur; c.lineWidth = epaisseur; c.stroke();
+    }
+    function oeil(c, x, y, largeur, ouverture, angle = 0) {
+        const image = insigne("iris", 112, 62, d => {
+            const bord = new Path2D("M-43 0 Q0 -36 43 0 Q0 36 -43 0Z");
+            d.fillStyle = "#220c4999"; d.fill(bord);
+            d.shadowBlur = 13; d.shadowColor = "#b644ff";
+            d.strokeStyle = "#d895ff"; d.lineWidth = 2.2; d.stroke(bord);
+            d.strokeStyle = "#ffefff"; d.lineWidth = 0.86; d.stroke(bord);
+            const g = d.createRadialGradient(0,0,0,0,0,16);
+            for (const [f, col] of [[0,"#090721"],[0.34,"#18063a"],[0.45,"#8256fa"],[0.68,"#87edff"],[0.89,"#ffffff"],[1,"#e4a0ff"]]) g.addColorStop(f,col);
+            d.beginPath(); d.arc(0,0,16,0,tour); d.fillStyle = g; d.fill();
+            d.shadowBlur = 0;
+            for (let i=0;i<36;i++) {
+                d.rotate(tour/36);
+                d.fillStyle = "#ffffff99"; d.fillRect(7,0,3+hasard(i)*5,0.65);
+            }
+            rayon(d,-4,-5,4,4,"#ffffff",1);
+        });
+        c.save(); c.translate(x,y); c.rotate(angle);
+        const haut = largeur*0.56*clamp(ouverture);
+        c.drawImage(image,-largeur/2,-haut/2,largeur,haut);
+        c.restore();
+    }
+    function grimoireMental() {
+        return insigne("sceau-mental", 222, 222, c => {
+            c.shadowBlur = 6; c.shadowColor = "#dd74ff";
+            for (const r of [51,54,64,68,80,83,98]) cercle(c,r, r===54 ? "#fff6ff" : "#e5a5ffbe", r===54 ? 1.25 : 0.56);
+            c.setLineDash([0.6,2.4]); cercle(c,91,"#f2d5ffb3",1.3); c.setLineDash([]);
+            c.strokeStyle = "#ffe6ff"; c.lineWidth = 0.72;
+            for (let i=0;i<56;i++) {
+                c.rotate(tour/56);
+                const signe = new Path2D();
+                signe.moveTo(-2.2,-71); signe.lineTo(-2.2,-77);
+                signe.lineTo(i%3 ? 2 : 0,-75);
+                signe.lineTo(-1,-72);
+                if (i%2) { signe.moveTo(2,-77); signe.lineTo(2,-71); }
+                if (i%5) { signe.moveTo(-3,-74); signe.lineTo(3,-74); }
+                c.stroke(signe);
+                c.fillStyle = "#ffdbff";
+                c.fillRect(-0.4,-87,0.8, i%2 ? 1.1 : 2);
+            }
+            for (let i=0;i<8;i++) {
+                c.rotate(PI/4);
+                c.stroke(new Path2D("M-7 -84 L0 -104 7 -84 M-4 -89 L0 -95 4 -89 0 -84Z"));
+                flash(c,0,-94,4,psyche);
+            }
+        });
+    }
+    function frontIrise() {
+        return insigne("refraction", 470, 470, c => {
+            c.globalCompositeOperation = "lighter";
+            for (let i=0;i<96;i++) {
+                const a = i*tour/96;
+                c.save(); c.rotate(a);
+                const force = 0.27 + 0.39*hasard(i) + 0.2*cos(a*7);
+                rayon(c,200,0,14,30,"#a34eff",0.26*force,0,"brume",i%3);
+                for (const [ecart,col,largeur] of [[6,"#ff6935",1.8],[1,"#8fffbb",1.5],[-3,"#497bff",2.4],[-6,"#af5aff",0.9]]) {
+                    c.beginPath();
+                    for (let j=0;j<=7;j++) {
+                        const t=j/7*tour/96, u=a+t;
+                        const r = 200 + ecart*(0.6+0.48*sin(u*9)) + 1.8*sin(u*13)+0.87*sin(u*31)+0.37*sin(87*u);
+                        c.lineTo(r*cos(t),r*sin(t));
+                    }
+                    c.strokeStyle=col+"37"; c.lineWidth=largeur*3.3; c.globalAlpha=clamp(force); c.stroke();
+                    c.strokeStyle=col+"c9"; c.lineWidth=largeur; c.stroke();
+                }
+                c.restore();
+            }
+        });
+    }
+    // Les extrémités restent solidaires des pions, quelle que soit la portée.
+    function filaments(c, longueur, amplitude, temps, charge) {
+        const nb = 20, alpha = c.globalAlpha;
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        for (let i=0;i<nb;i++) {
+            const q = new Path2D(), f = i/nb;
+            const phase = i*7.7 + temps*6, volute = (f-0.44)*2;
+            const coeur = i < 3;
+            for (let j=0;j<=60;j++) {
+                const u = charge*j/60;
+                const hauteur = sin(PI*u)**0.78;
+                const pli = sin(6.7*u-temps*4.2) + 0.29*sin(15*u+temps*6.4);
+                const bruit = sin(26*u+phase)*0.24 + cos(51*u-phase)*0.12 + sin(119*u+phase)*0.055;
+                const deplacement = coeur ? 0.08*sin(17*u+phase) + bruit*0.11
+                    : volute*(0.6*cos(10*u+temps*4)+0.91*bruit)+0.32*sin(9*u+phase)+bruit*0.31;
+                q.lineTo(u*longueur,hauteur*(pli*0.57+deplacement)*amplitude);
+            }
+            const g=c.createLinearGradient(0,0,longueur,0);
+            g.addColorStop(0,"#ffe7ff");
+            g.addColorStop(0.35,coeur ? "#83e3ff" : "#a940f8");
+            g.addColorStop(0.68,coeur ? "#69acff" : "#c248ff");
+            g.addColorStop(1,"#f2aeff");
+            c.globalAlpha = alpha*(coeur ? 0.69 : 0.41);
+            c.strokeStyle = g; c.lineWidth = coeur ? 1.65 : 0.96; c.stroke(q);
+            if (i%4===0) {
+                c.lineWidth = 7; c.globalAlpha = alpha*0.093; c.stroke(q);
+            }
+        }
+        c.restore();
+    }
+    // Le cache reste indépendant du niveau de zoom. Les coordonnées logiques
+    // des dessins sont converties seulement à la création du calque.
+    function planMental(o, calque, motif, x, y, l, h, unite, z, duree, dessin, angle = 0) {
+        if (o.annulee() || !unite) return;
+        const cadre = o.poser(calque,x,y,"width:"+l*unite+"px;height:"+h*unite+"px;z-index:"+z+";transform:translate(-50%,-50%) rotate("+angle+"rad)");
+        const toile = document.createElement("canvas");
+        toile.className = "anim-vfx";
+        toile.dataset.motif = motif;
+        const resolution = Math.min(1.75, (window.devicePixelRatio || 1)*unite, 1440/l, 920/h);
+        toile.width = Math.max(1,Math.round(l*resolution));
+        toile.height = Math.max(1,Math.round(h*resolution));
+        toile.style.cssText = "width:100%;height:100%;display:block";
+        cadre.appendChild(toile);
+        const c = toile.getContext("2d");
+        if (!c) { cadre.remove(); return; }
+        c.setTransform(toile.width/l,0,0,toile.height/h,toile.width/2,toile.height/2);
+        c.lineJoin=c.lineCap="round";
+        const debut = performance.now(), vitesse = Math.max(0.05, Number(window.VITESSE_ANIMATIONS)||1);
+        function tracer(maintenant) {
+            if (!cadre.parentNode || o.annulee()) return;
+            const ms = (maintenant-debut)*vitesse;
+            if (ms>=duree) { cadre.remove(); return; }
+            requestAnimationFrame(tracer);
+            if (ms<=0) return;
+            c.clearRect(-l/2,-h/2,l,h);
+            c.save();
+            c.globalAlpha = clamp(ms/100)*clamp((duree-ms)/240);
+            dessin(c,ms,ms/duree);
+            c.restore();
+        }
+        requestAnimationFrame(tracer);
+    }
+    function incantationMentale(o, sc, a) {
+        const unite = a.t/100;
+        // La pénombre se limite au plateau et ne capte aucun clic.
+        const ombre = o.poser(sc.calque,0,0,"width:100%;height:100%;transform:none;z-index:"+Z.bas+";background:radial-gradient(ellipse,#260b43a8,#0b011ef0);opacity:0");
+        o.jouerPuisRetirer(ombre, [{opacity:0},{opacity:0.36,offset:0.22},{opacity:0.4,offset:0.7},{opacity:0}], {duration:1430});
+        planMental(o,sc.calque,"invocation",a.x,a.y,500,500,unite,Z.haut,1430,(c,ms,t)=>{
+            const s = sortie(ms/370), r = 0.68+0.32*s;
+            c.globalCompositeOperation="lighter";
+            for (let i=0;i<16;i++) {
+                const f = i*2.4+1.6*t, d = (69+19*sin(i+6*t))*r;
+                rayon(c,d*cos(f),d*sin(f),45,26,"#9524ff",0.58,f+t*2,"brume",i%3);
+                rayon(c,d*cos(f),d*sin(f),45,24,"#a335ff",0.27,f);
+            }
+            c.save(); c.rotate(-0.74*t); c.scale(r,r);
+            c.drawImage(grimoireMental(),-111,-111,222,222);
+            c.restore();
+            // Les extrémités des axes brillent à chaque pulsation de la voix.
+            const pulsation = 0.5+0.5*cos(0.037*ms);
+            for (let i=0;i<4;i++) {
+                const a = i*PI/2-0.74*t;
+                rayon(c,86*r*cos(a),86*r*sin(a),76,1.7,"#da69ff",0.88,a);
+                flash(c,94*r*cos(a),94*r*sin(a),9+5*pulsation,psyche,a);
+            }
+            c.save();
+            c.globalAlpha *= 0.39;
+            const cote = 180+280*t;
+            c.drawImage(frontIrise(),-cote/2,-cote/2,cote,cote);
+            c.restore();
+            poussiere(c,t,psyche,45,145,54,183);
+            c.globalCompositeOperation="source-over";
+            oeil(c,0,76*r,57,sortie((ms-100)/230));
+            c.globalAlpha *= 0.52;
+            for (const [i,x,y,taille] of [[0,-197,77,64],[1,117,166,43],[2,202,-35,31]]) {
+                oeil(c,x,y+7*sin(4*t+i),taille,clamp((ms-200-i*80)/180),0.18*sin(i+3*t));
+            }
+        });
+    }
+    function lienMental(o, sc, a, b, arrivee, touchee) {
+        const v=axe(a,b), unite=a.t/100;
+        if (!unite || v.d < a.t*0.64) return;
+        // Le lien s'élève du bord du sceau et touche le bord intérieur du
+        // portrait. En cas d'esquive il se défait avant la cible.
+        const depart=0.36*a.t, fin=touchee ? 0.22*b.t : 0.64*b.t;
+        const distance=Math.max(0,v.d-depart-fin);
+        if (!distance) return;
+        const x=a.x+(depart+distance/2)*v.ux, y=a.y+(depart+distance/2)*v.uy;
+        const l=distance/unite, amplitude=Math.min(51,l*0.32);
+        planMental(o,sc.calque,"lien-mental",x,y,l+144,208,unite,Z.haut+1,arrivee+(touchee ? 575 : 70),(c,ms)=>{
+            const u=clamp((ms-170)/(arrivee-170)), charge=lisse(u);
+            const impulsion=clamp((ms-arrivee)/160);
+            c.translate(-l/2,0);
+            c.globalAlpha *= clamp((ms-80)/130);
+            c.globalCompositeOperation="lighter";
+            flash(c,0,0,15+4*sin(ms*0.034),psyche);
+            if (!charge) return;
+            const temps=ms/1000;
+            for (let i=0;i<17;i++) {
+                const f=(i/17+temps*1.72)%1;
+                if (f>charge) continue;
+                const d=sin(PI*f)*amplitude;
+                const dy=d*(sin(6.7*f-temps*4.2)*0.57+0.16*sin(15*f+temps*6.4));
+                rayon(c,l*f,dy,27+d*0.31,15+d*0.4,"#9226ff",0.43,f*4+temps,"brume",i%3);
+                rayon(c,l*f,dy,l/14+7,15+d*0.5,"#612cfe",0.43);
+            }
+            filaments(c,l,amplitude,temps,charge);
+            const avance=amplitude*sin(PI*charge)**0.78*0.57*(sin(6.7*charge-temps*4.2)+0.29*sin(15*charge+temps*6.4));
+            flash(c,charge*l,avance,(touchee ? 15 : 9)+impulsion*7,psyche,0.2);
+        },v.angle);
+    }
+    function impactMental(o, sc, b) {
+        const unite=b.t/100;
+        // Les anneaux s'étendent sous les autres pions. Leurs couleurs
+        // décalées suivent les crêtes comme les reflets d'une lentille.
+        planMental(o,sc.calque,"refraction",b.x,b.y,680,680,unite,Z.bas+1,745,(c,ms,t)=>{
+            c.globalCompositeOperation="lighter";
+            for (let i=0;i<5;i++) {
+                const u=clamp((ms-i*63)/530);
+                if (!u || u===1) continue;
+                const d=46+234*(1-(1-u)**1.43);
+                c.save(); c.scale(1,0.94);
+                c.globalAlpha *= clamp(u*9)*clamp((1-u)*2.1)*(i%2 ? 0.53 : 0.94);
+                c.rotate(i*2.4+u*0.36);
+                c.drawImage(frontIrise(),-1.17*d,-1.17*d,2.34*d,2.34*d);
+                c.restore();
+            }
+            for (let i=0;i<22;i++) {
+                const a=i*2.4+t*0.43, d=61+sortie(t)*(43+72*hasard(i));
+                rayon(c,d*cos(a),d*sin(a),61,38,"#7e25ff",0.54*(1-t),a+1.3,"brume",i%3);
+            }
+            // De courtes décharges courent dans la frange de la première onde.
+            const cycle=Math.floor(ms/90);
+            for (let i=0;i<8;i++) {
+                const k=cycle*151+i*17, a=i*2.4+t*0.2;
+                const trait=new Path2D();
+                const portee=(51+hasard(k)*118)*sortie(ms/230);
+                for (let j=0;j<=15;j++) {
+                    const d=57+portee*j/15, f=a+0.12*sin(j*0.37+i)+0.13*(hasard(k+j)-0.5);
+                    trait.lineTo(d*cos(f),d*sin(f));
+                }
+                filament(c,trait,psyche,0.65, (0.25+hasard(k+3)*0.66)*(1-t));
+            }
+            poussiere(c,t,psyche,64,204,53,753);
+            c.globalCompositeOperation="source-over";
+            c.globalAlpha *= 0.58;
+            for (const [x,y,taille] of [[57,-157,76],[-89,129,42],[156,56,48]]) {
+                oeil(c,x,y+9*sin(t*4),taille,clamp(ms/170),0.12*cos(t*5));
+            }
+        });
+        planMental(o,sc.calque,"rupture-mentale",b.x,b.y,304,304,unite,Z.haut,730,(c,ms,t)=>{
+            c.globalCompositeOperation="lighter";
+            const d=53+2.7*sin(t*23);
+            for (let i=0;i<21;i++) {
+                const a=i*tour/21+t*0.44;
+                const r=d+12+7*sin(i*7+6*t);
+                rayon(c,r*cos(a),r*sin(a),39,24,"#b446ff",0.71,a+sin(t*3+i),"brume",i%3);
+                rayon(c,d*cos(a),d*sin(a),24,24,"#a84bff",0.46);
+            }
+            for (let i=0;i<9;i++) {
+                const q=new Path2D();
+                for (let j=0;j<=96;j++) {
+                    const angle=j*tour/96;
+                    const r=d+2*i+sin(angle*12+ms*0.017+i)*i*0.92+hasard(i*99+j)*i;
+                    q.lineTo(r*cos(angle),r*sin(angle));
+                }
+                c.strokeStyle=i===0?"#fae7ff":"#e596ff68";
+                c.lineWidth=i===0 ? 1.65 : 0.72; c.stroke(q);
+            }
+            for (let i=0;i<18;i++) {
+                const a=2.4*i+t*0.4;
+                const r=d+sin(i+5*t)*6;
+                flash(c,r*cos(a),r*sin(a),4+hasard(i)*9,psyche,a);
+            }
+            rayon(c,0,0,62,62,"#a722ff",0.44*(1-t));
+            poussiere(c,t,psyche,27,73,53,821);
+        });
+    }
+
     const signes = {
         "💫": "M24 3L29 16L44 17L33 27L36 42L24 34L11 42L15 27L4 17L19 16Z",
         "💤": "M4 23H21V27L11 38H21V43H4V39L14 28H4ZM21 4H43V9L29 22H42V27H21V22L35 9H21Z",
@@ -572,7 +859,7 @@
         "attaque-glace": { depart: ["comete", "glace", 850, 5] },
         "attaque-multi": { depart: ["triade", "or", 800, 3] },
         "attaque-arcane": { depart: ["sceau", "magie", 800, 6] },
-        "mots-de-pouvoir": { depart: ["regard", "magie", 1000, 1] },
+        "mots-de-pouvoir": {},
         "lumiere-forge": { depart: ["astre", "or", 850, 8] },
         "attaque-zone": {},
         "attaque-etalee": { depart: ["spirale", "sang", 610, 3] },
@@ -667,6 +954,7 @@
         function direction(pos, rad, ...args) { peindre(o, sc.calque, pos, rad, ...args); }
         function dessin(pos, ...args) { direction(pos, angle, ...args); }
         function sur(pion, ...args) { dessin(centre(pion, sc.calque), ...args); }
+        if (id === "mots-de-pouvoir") incantationMentale(o, sc, a);
         if (profil.depart) dessin(cible ? b : a, ...profil.depart);
         if (profil.suite) dessin(cible ? b : a, ...profil.suite);
         if (id === "soin-etale") {
@@ -751,6 +1039,8 @@
                 soin ? "lotus" : "brasier", soin ? "soin" : "feu", soin ? 840 : 650, 6, Math.min(i * 19, 170)));
         }
         return { dessin, direction, sur, impact, zone, icone, elan, relacherArc,
+            relierEsprits: (de, vers, ms, touchee) => lienMental(o, sc, de, vers, ms, touchee),
+            rompreEsprit: pos => impactMental(o, sc, pos),
             chargerZone: pos => incanter(axe(a, pos), ...magie[id]),
             projectile: (bille, sillage) => projectile(bille, id, sillage) };
     };
