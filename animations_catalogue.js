@@ -74,11 +74,17 @@
                 && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== "hidden")
             .sort((x, y) => (x.tagName === "IMG" ? 0 : 1) - (y.tagName === "IMG" ? 0 : 1));
     };
+    const intervalleOndes = 170;
+    const voixPsychique = o => {
+        o.son("mots");
+        o.son("distorsion-onde", intervalleOndes);
+        o.son("distorsion-onde", 2 * intervalleOndes);
+    };
     const ondesPsychiques = (o, sc, a, b, p = {}) => {
         const n = p.ondes || 3, ecartement = (p.demiAngle || 34) * Math.PI / 180;
         const v = axe(a, b), t = a.t;
         const r0 = t * 0.45, r1 = Math.max(r0 + t * 0.5, v.d);
-        const duree = p.duree || 760, decale = p.decale || 170, largeur = t * 0.62, force = t * (p.force || 0.17);
+        const duree = p.duree || 760, decale = p.decale || intervalleOndes, largeur = t * 0.62, force = t * (p.force || 0.17);
         const vitesse = Math.max(0.05, Number(window.VITESSE_ANIMATIONS) || 1);
         // Les fils violets, sur les crêtes : posés dans le calque, au-dessus du sol.
         const R = r1 + largeur;
@@ -92,6 +98,14 @@
                          fill="none" stroke="#f3e9ff" stroke-width="0.9" stroke-opacity="0.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`);
             d.classList.add("anim-arc-mots");
             d.dataset.arc = arcDeg;
+            if (o.encre) {
+                // Pinceau en croissant, effilé aux extrémités, sur chaque
+                // crête de la déformation réelle de la carte.
+                const svg = d.querySelector("svg");
+                const x = Math.cos(ecartement), y = Math.sin(ecartement);
+                svg.insertAdjacentHTML("afterbegin", `<path d="M${x} -${y}A1 1 0 0 1 ${x} ${y}Q${1.89 - x} 0 ${x} -${y}Z" fill="#9952df" stroke="#1b1024" stroke-width="2.8" vector-effect="non-scaling-stroke"/>
+                    <path d="M.928 0L.987 -.044L1.056 0L.987 .044Z" fill="#fff5c7" stroke="#231229" stroke-width=".012"/>`);
+            }
             const echelle = (r) => (r / R).toFixed(4);
             return o.jouerPuisRetirer(d, [
                 { transform: `translate(-50%,-50%) rotate(${deg(v.angle)}deg) scale(${echelle(r0)})`, opacity: 0 },
@@ -227,10 +241,36 @@
                </mask></defs>
                <path class="entaille-lame" d="M30 10 Q ${59 + e} 50 30 90 Q ${59 - e} 50 30 10 Z" fill="${p.couleur || "#fff"}" mask="url(#${id})"
                  style="filter:drop-shadow(0 0 6px ${p.lueur || "#fff"}) drop-shadow(0 0 12px ${p.lueur2 || "#9cf"})"/></svg>`);
+        if (o.encre) {
+            const trait = d.querySelector(".entaille-lame");
+            trait.setAttribute("stroke", "#190f1d");
+            trait.setAttribute("stroke-width", "1.8");
+            trait.style.filter = "none";
+        }
         return o.teinter(d.querySelector("mask path"), [{ strokeDashoffset: 120 }, { strokeDashoffset: 0, offset: 0.5 }, { strokeDashoffset: -120 }],
                          { duration: p.duree || 380, delay: p.retard || 0, easing: "ease-out" })
             .then(() => d.remove());
     };
+    // L'arme s'arrête un instant au contact, puis le poids du pion
+    // revient en deux temps sur sa case. Même rythme en jeu et au Studio.
+    async function armerFrappeLourde(o, sc, a, v) {
+        const pose = (d, angle, taille) => `translate(${v.ux * d}px, ${v.uy * d}px) rotate(${angle}deg) scale(${taille})`;
+        const recul = pose(-a.t * 0.24, -16, 1.08), repos = pose(0, 0, 1);
+        const choc = pose(Math.min(v.d * 0.39, a.t * 0.78), 13, 1.1);
+        o.son("lourd-elan");
+        await o.bouger(sc.lanceur, [{ transform: repos }, { transform: recul }],
+                       { duration: 520, easing: "ease-out", fill: "forwards" });
+        o.lacher(sc.lanceur);
+        const elan = o.bouger(sc.lanceur, [
+            { transform: recul, easing: "cubic-bezier(.7,0,.94,.55)" },
+            { transform: choc, offset: 230 / 520 },
+            { transform: choc, offset: 295 / 520, easing: "ease-out" },
+            { transform: pose(-a.t * 0.04, -2, 0.98), offset: 0.88 },
+            { transform: repos }
+        ], { duration: 520 });
+        await o.attendre(230);
+        return { elan };
+    }
     // Trois griffures parallèles (un fauve, un zombie).
     const griffes = (o, calque, pos, angle, couleur) => Promise.all([-1, 0, 1].map(k => entaille(o, calque, pos, angle,
         { taille: 1.1, epaisseur: 4, couleur, lueur: couleur, lueur2: couleur, dx: -Math.sin(angle) * k * pos.t * 0.16, dy: Math.cos(angle) * k * pos.t * 0.16, retard: (k + 1) * 50 })));
@@ -242,6 +282,7 @@
     const coupRecu = (o, calque, pion, depuis, p = {}) => {
         const A = centre(pion, calque), D = depuis && depuis.x !== undefined ? depuis : centre(depuis, calque);
         const recul = axe(D, A);
+        o.encre?.impact(A, recul.angle);
         const flanc = { x: A.x - recul.ux * A.t * 0.4, y: A.y - recul.uy * A.t * 0.4 };
         if (p.son !== false) o.son(p.son || "entaille-chair");
         if (p.valeur) o.jauge(calque, pion, 40, Math.max(2, 40 - Math.abs(parseInt(p.valeur, 10) || 8)), 40, p.valeur, p.couleur || COULEURS.degats, p.couleur || COULEURS.degats);
@@ -431,6 +472,7 @@
         <path d="M0 20 C 10 14, 26 15, 48 20 C 26 25, 10 25, 0 20 Z" fill="#fff1b8"/></svg>`;
     const gerbeDeFeu = (o, calque, pos, p = {}) => {
         const n = p.n || 7, L = pos.t * (p.taille || 0.95), H = L * 0.42;
+        o.encre?.dessin({ ...pos, t: pos.t * (p.taille || 1) }, "brasier", "feu", 800, 8);
         const langues = Array.from({ length: n }, (_, i) => {
             const ang = (i / n) * 360 + hasard(-18, 18), s = hasard(0.85, 1.15);
             const d = o.poser(calque, pos.x, pos.y, `width:${L * s}px; height:${H * s}px; z-index:${Z.haut}; transform-origin:0 50%;
@@ -450,6 +492,17 @@
     };
     // UN PIC DE CRISTAL GELÉ, la pointe vers la droite : deux faces (l'une
     // éclairée, l'autre dans l'ombre), une arête blanche, une lueur de givre.
+    // Les pointes restent sur la périphérie du pion rond. Au contact,
+    // borner la course pour ne pas envoyer un pic en arrière.
+    const planterPic = (vise, u, b, longueur) => {
+        const retrait = Math.min(u.d * 0.88, b.t * 0.32 + longueur * 0.37);
+        return { x: vise.x - u.ux * retrait, y: vise.y - u.uy * retrait };
+    };
+    const encrerPic = el => {
+        const svg = el.querySelector("svg");
+        svg.style.filter = "drop-shadow(0 0 3px #8ae5ff)";
+        svg.insertAdjacentHTML("afterbegin", '<path d="M0 15L14 6L62 9L100 15L62 22L14 24Z" fill="#190f1d" stroke="#190f1d" stroke-width="6" stroke-linejoin="round"/>');
+    };
     const DESSIN_PIC_DE_GLACE = `<svg viewBox="0 0 100 30" width="100%" height="100%" preserveAspectRatio="none" style="display:block; overflow:visible; filter:drop-shadow(0 0 4px #bdf3ff) drop-shadow(0 0 1px #3aa8e8)">
         <polygon points="0,15 14,6 62,9 100,15" fill="#f2fdff"/>
         <polygon points="0,15 14,24 62,21 100,15" fill="#8fd3f2"/>
@@ -832,16 +885,7 @@
             description: "Le héros arme longuement, recule et pivote, puis abat un coup ample : grande entaille, onde de choc au sol, éclats de pierre.",
             async jouer(sc, o) {
                 const { a, b, v } = lieux(sc);
-                o.son("lourd-elan");
-                await o.bouger(sc.lanceur, [{ transform: "translate(0,0) rotate(0deg)" },
-                    { transform: `translate(${-v.ux * a.t * 0.22}px, ${-v.uy * a.t * 0.22}px) rotate(-14deg) scale(1.08)` }],
-                    { duration: 520, easing: "ease-out", fill: "forwards" });
-                o.lacher(sc.lanceur);
-                const elan = o.bouger(sc.lanceur, [
-                    { transform: `translate(${-v.ux * a.t * 0.22}px, ${-v.uy * a.t * 0.22}px) rotate(-14deg) scale(1.08)` },
-                    { transform: `translate(${v.ux * Math.min(v.d * 0.45, a.t * 0.75)}px, ${v.uy * Math.min(v.d * 0.45, a.t * 0.75)}px) rotate(10deg) scale(1.1)`, offset: 0.45 },
-                    { transform: "translate(0,0) rotate(0deg)" }], { duration: 520, easing: "cubic-bezier(.6,0,.3,1)" });
-                await o.attendre(230);
+                const { elan } = await armerFrappeLourde(o, sc, a, v);
                 // Le choc sourd du coup, puis la chair entaillée (plus de « ding »).
                 o.son("lourd-impact");
                 await Promise.all([elan, entaille(o, sc.calque, b, v.angle, { taille: 2.1, epaisseur: 11, duree: 460 }),
@@ -856,10 +900,11 @@
                 const { a, b, v } = lieux(sc);
                 // La corde qui se tend, pendant que le héros recule d'un rien.
                 o.son("arc-tendu");
-                await o.bouger(sc.lanceur, [{ transform: "translate(0,0)" }, { transform: `translate(${-v.ux * 4}px, ${-v.uy * 4}px) scale(0.97)` }],
+                await o.bouger(sc.lanceur, [{ transform: "translate(0,0)" }, { transform: `translate(${-v.ux * a.t * 0.1}px, ${-v.uy * a.t * 0.1}px) rotate(-5deg) scale(0.97)` }],
                                { duration: 380, fill: "forwards" });
                 o.son("tir");
                 o.lacher(sc.lanceur);
+                o.encre?.relacherArc();
                 // Elle vole droit, la pointe devant, jusqu'à toucher l'ennemi.
                 const L = a.t * 0.9;
                 const fin = { x: b.x + v.ux * (b.t * 0.05 - L / 2), y: b.y + v.uy * (b.t * 0.05 - L / 2), t: b.t };
@@ -886,6 +931,7 @@
                 o.son("foudre");
                 o.eclair(sc.calque, a, b, { duree: 480 });
                 o.eclair(sc.calque, a, b, { duree: 420, retard: 200 });
+                o.encre?.dessin(b, "arcs", "foudre", 620, 7);
                 o.jauge(sc.calque, sc.cible, 40, 29, 40, "-11", COULEURS.degats, COULEURS.degats);
                 o.attendre(500).then(() => etat(o, sc.calque, sc.cible, "Électrifié !"));
                 await Promise.all([o.onde(sc.calque, b, { couleur: "#9fd8ff", taille: 0.9, duree: 500, echelle: 1.8 }),
@@ -908,12 +954,13 @@
                     // Où il se plantera : en éventail serré sur l'ennemi.
                     const vise = { x: b.x - v.uy * k * b.t * 0.1, y: b.y + v.ux * k * b.t * 0.1 };
                     const u = axe(pos, vise);
-                    const fin = { x: vise.x - u.ux * L * 0.3, y: vise.y - u.uy * L * 0.3 };
+                    const fin = planterPic(vise, u, b, L);
                     // L'angle visé, pris du côté le plus court (pas de tour complet).
                     const vers = ang + ((deg(u.angle) - ang + 540) % 360) - 180;
                     const el = o.poser(sc.calque, pos.x, pos.y, `width:${L}px; height:${H}px; z-index:${Z.ciel}; opacity:0;
                         transform:${BASE} rotate(${ang}deg) scale(0);`, DESSIN_PIC_DE_GLACE);
                     el.classList.add("anim-pic-glace");
+                    encrerPic(el);
                     return { el, pos, fin, ang, vers, u };
                 });
                 const pose = (pc, angle, s, dx = 0, dy = 0) => `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${angle}deg) scale(${s})`;
@@ -940,9 +987,10 @@
                     o.secouer(sc.cible, b.t * 0.05, 160, pc.u);
                 })));
                 o.jauge(sc.calque, sc.cible, 40, 31, 40, "-9", COULEURS.degats, COULEURS.degats);
+                o.encre?.dessin(b, "cristaux", "glace", 850, 8);
                 await Promise.all([o.teinter(sc.cible, [{ filter: "none" }, { filter: GIVRE, offset: 0.3 }, { filter: GIVRE, offset: 0.8 }, { filter: "none" }], { duration: 1000 }),
-                    o.onde(sc.calque, b, { couleur: "#bdf3ff", taille: 1, duree: 650, echelle: 1.6 })]);
-                await Promise.all(pics.map(pc => fondre(o, pc.el, 350)));
+                    o.onde(sc.calque, b, { couleur: "#bdf3ff", taille: 1, duree: 650, echelle: 1.6 }),
+                    ...pics.map(pc => fondre(o, pc.el, 350))]);
             }
         },
         {
@@ -968,6 +1016,7 @@
                 await Promise.all(couleurs.map(([c, coeur], i) => orbe(o, sc.calque, a, b, { couleur: c, coeur, taille: 0.26, arc: [0.5, 0, -0.5][i], duree: 520,
                                                                                             traine: [c, coeur] })));
                 o.son("feu-explosion");
+                o.encre?.dessin(b, "triade", "or", 800, 3);
                 o.jauge(sc.calque, sc.cible, 40, 25, 40, "-15", COULEURS.degats, COULEURS.degats);
                 o.attendre(450).then(() => o.texte(sc.calque, sc.cible, "🔥 ❄️ ⚡", COULEURS.etat));
                 await Promise.all([...couleurs.map(([c], i) => o.onde(sc.calque, b, { couleur: c, taille: 0.8 + i * 0.15, duree: 700, echelle: 2, retard: i * 90 })),
@@ -982,10 +1031,12 @@
             description: "Des ondes psychiques violet clair roulent vers l'ennemi et déforment la carte sous elles ; touché, l'ennemi se tord sur lui-même puis redevient normal. Dégâts bruts.",
             async jouer(sc, o) {
                 const { a, b } = lieux(sc);
-                o.son("mots");
+                voixPsychique(o);
                 o.eclat(sc.lanceur, `brightness(1.15) drop-shadow(0 0 9px ${VIOLET_DISTORSION})`, 700);
                 const ondes = ondesPsychiques(o, sc, a, b);
                 await o.attendre(ondes.arrivee);
+                o.son("distorsion-contact");
+                o.encre?.dessin(b, "spirale", "magie", 650, 3, 0, -1);
                 o.jauge(sc.calque, sc.cible, 40, 30, 40, "-10", VIOLET_DISTORSION, "#e6e6e6");
                 await Promise.all([ondes.fin, tordreCible(o, sc.cible), o.eclat(sc.cible, `drop-shadow(0 0 8px ${VIOLET_DISTORSION})`, 600)]);
                 o.texte(sc.calque, sc.cible, "Dégâts bruts", COULEURS.neutre);
@@ -1044,10 +1095,12 @@
                 const b = milieu(pts);
                 // L'ennemi encaisse s'il est dans la zone (le lanceur, jamais : comme au combat).
                 const touches = (!o.grille || pts.some(pt => memeCase(o.caseDe(sc.cible), pt))) ? [sc.cible] : [];
+                o.encre?.chargerZone(b);
                 o.eclat(sc.lanceur, "brightness(1.3) drop-shadow(0 0 10px #ff5030)", 600);
                 const cases = pts.map((pt, i) => o.hexagone(sc.calque, pt, { fond: "radial-gradient(circle, rgba(255,120,80,0.45), rgba(200,30,20,0.35) 80%)", retard: i * 40 }));
                 await o.pulser(cases, { duree: 300, fois: 2, eclat: 1.6, decale: 20 });
                 o.son("zone-explosion");
+                o.encre?.zone(pts);
                 touches.forEach(el => o.jauge(sc.calque, el, 40, 28, 40, "-12", COULEURS.degats, COULEURS.degats));
                 await Promise.all([
                     ...cases.map(c => o.teinter(c, [{ filter: "brightness(1)", opacity: 1 }, { filter: "brightness(2.4) saturate(1.5)", opacity: 1, offset: 0.2 },
@@ -1064,6 +1117,7 @@
                 const { a, b } = lieux(sc);
                 o.son("marque");
                 await orbe(o, sc.calque, a, b, { couleur: "#8a1840", coeur: "#ffb0c8", taille: 0.2, arc: 0.2 });
+                o.encre?.dessin(b, "sceau", "sang", 1500, 6);
                 const s = sceau(o, sc.calque, b, "#c83a6a", { duree: 2000 });
                 etat(o, sc.calque, sc.cible, "Étalé : 3 manches");
                 await o.attendre(1700);
@@ -1115,6 +1169,7 @@
                     const elan = o.elan(sc.cible, b, pos, { portee: 0.5, duree: 420 });
                     await o.attendre(240);
                     o.son("pioche");
+                    o.encre?.dessin(pos, "fracture", "bronze", 540, 7);
                     o.gerbe(sc.calque, pos.x, pos.y, { nombre: 9, dist: pos.t * 0.8, couleurs: ["#a08868", "#6e5a40"], taille: 6, carre: true, duree: 600 });
                     o.secouer(mur, 4, 260);
                     await elan;
@@ -1246,6 +1301,7 @@
                 const elan = o.elan(sc.cible, b, a, { portee: 0.4 });
                 await o.attendre(300);
                 o.son("parade");
+                o.encre?.direction(a, v.angle, "parade", "or", 550, 2);
                 const contact = { x: a.x + v.ux * a.t * 0.55, y: a.y + v.uy * a.t * 0.55, t: a.t };
                 const arc = o.poser(sc.calque, contact.x, contact.y, `width:${a.t * 0.35}px; height:${a.t * 1.1}px; z-index:${Z.haut};
                     border-radius:50%; border-right:6px solid #ffe9a0; filter:drop-shadow(0 0 8px #ffd700);`);
@@ -1267,6 +1323,7 @@
                 const elan = o.elan(sc.cible, b, a, { portee: 0.4 });
                 await o.attendre(300);
                 o.son("parade");
+                o.encre?.direction(a, v.angle, "parade", "or", 550, 2);
                 o.texte(sc.calque, sc.lanceur, "Contre : -20 %", COULEURS.bouclier);
                 o.gerbe(sc.calque, a.x + v.ux * a.t * 0.5, a.y + v.uy * a.t * 0.5, { nombre: 8, dist: a.t * 0.5, angle: v.angle, eventail: Math.PI, couleurs: ["#fff6c0", "#ffd700"], taille: 4, duree: 450 });
                 await elan;
@@ -1321,6 +1378,7 @@
                 const elan = o.elan(sc.cible, b, a, { portee: 0.4 });
                 await o.attendre(300);
                 o.son("bouclier-impact");
+                o.encre?.direction(a, v.angle, "choc", "onde", 480, 8);
                 const contact = { x: a.x + v.ux * a.t * 0.7, y: a.y + v.uy * a.t * 0.7, t: a.t * 0.6 };
                 o.texte(sc.calque, sc.lanceur, "-8 🛡️", COULEURS.bouclier);
                 await Promise.all([elan, o.onde(sc.calque, contact, { couleur: "#e8ffff", taille: 0.8, duree: 500, echelle: 1.8 }),
@@ -1343,6 +1401,7 @@
                 await o.teinter(d.querySelector(".fissures"), [{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: "forwards" });
                 await o.attendre(150);
                 o.son("bris-verre");
+                o.encre?.dessin(a, "bris", "glace", 750, 10);
                 o.texte(sc.calque, sc.lanceur, "Bouclier brisé !", COULEURS.bouclier);
                 d.remove();
                 await Promise.all([elan, o.gerbe(sc.calque, a.x, a.y, { nombre: 22, dist: a.t * 1.3, couleurs: ["#e8ffff", "#5be8ff", "#a0f5ff"], taille: 9, tailleMin: 4, carre: true, duree: 800 }),
@@ -1420,6 +1479,7 @@
                 await o.attendre(300);
                 [sc.lanceur, al1.el, al2.el].forEach((el, i) => {
                     if (!el) return;
+                    o.encre?.sur(el, "lotus", "soin", 900, 6);
                     lueurSoin(o, sc.calque, el, { n: 5 });
                     o.attendre(i * 120).then(() => o.jauge(sc.calque, el, 20, 30, 40, "+10", COULEURS.soin, COULEURS.soin));
                 });
@@ -1438,6 +1498,7 @@
                 for (let k = 0; k < 3; k++) {
                     await o.attendre(560);
                     o.son("soin-tic");
+                    o.encre?.dessin(a, "lotus", "soin", 630, 5);
                     o.teinter(s, [{ filter: "brightness(1)" }, { filter: "brightness(2)" }, { filter: "brightness(1)" }], { duration: 400 });
                     o.eclat(sc.lanceur, "brightness(1.35) drop-shadow(0 0 8px #7dff9a)", 400);
                     o.jauge(sc.calque, sc.lanceur, 20 + k * 4, 24 + k * 4, 40, "+4", COULEURS.soin, COULEURS.soin);
@@ -1857,6 +1918,7 @@
     const ticBrule = (o, calque, el) => {
         const b = centre(el, calque);
         o.son("brule");
+        o.encre?.dessin(b, "braise", "feu", 760, 6);
         return Promise.all([o.gerbe(calque, b.x, b.y + b.t * 0.2, { nombre: 12, dist: b.t * 0.4, monte: b.t * 0.9, couleurs: ["#ffd25a", "#ff7a1a", "#ff4500"], taille: 8, duree: 900, etale: 300 }),
             o.eclat(el, ORANGE, 700)]);
     };
@@ -1932,7 +1994,7 @@
         },
         {
             id: "electrifie", nom: "Électrifié", sens: "vers l'ennemi",
-            description: "De petits arcs électriques courent sur l'ennemi qui clignote ; il perd de l'initiative et craint davantage la magie.",
+            description: "De petits arcs électriques courent sur l'ennemi qui clignote ; il devient plus vulnérable à la magie.",
             async jouer(sc, o) {
                 // L'état sur la cible seule, sans le sort qui l'a porté (v242).
                 await effetElectrifie(o, sc.calque, sc.cible);
@@ -3227,7 +3289,7 @@
             description: "Une attaque arcanique de l'Oracle frappe : un sablier s'abat sur la cible, son initiative baisse (−5, −10 ou −15 selon la fatigue du sort), ce tour et le suivant.",
             async jouer(sc, o) {
                 const { a, b } = lieux(sc);
-                o.son("mots");
+                o.son("oracle-arcane");
                 await orbe(o, sc.calque, a, b, { couleur: "#9fd8ff", coeur: "#ffffff", taille: 0.32 });
                 o.son("impact-magique");
                 o.jauge(sc.calque, sc.cible, 40, 32, 40, "-8", COULEURS.degats, COULEURS.degats);
@@ -3724,6 +3786,7 @@
                 const dx = (obstacle.x - b.x) * 0.45, dy = (obstacle.y - b.y) * 0.45;
                 await o.bouger(sc.cible, [{ transform: "translate(0,0)" }, { transform: `translate(${dx}px, ${dy}px)` }], { duration: 220, easing: "ease-in", fill: "forwards" });
                 o.son("impact-mur");
+                o.encre?.dessin(obstacle, "fracture", "bronze", 630, 10);
                 o.texte(sc.calque, sc.cible, "💥 Impact !", COULEURS.critique);
                 o.jauge(sc.calque, sc.cible, 34, 28, 40, "-6", COULEURS.degats, COULEURS.degats);
                 o.lacher(sc.cible);
@@ -3748,7 +3811,7 @@
                 o.son("energie");
                 o.texte(sc.calque, sc.lanceur, "Élan partagé", "#ffd700");
                 await Promise.all([al1, al2].filter(x => x.el).map((al, k) => o.filer(sc.calque, a, al.pos, { couleur: "#ffd700", taille: 0.2, duree: 500, retard: k * 120 })
-                    .then(() => { o.energie(sc.calque, al.el, 30, 33, 40, "+3 ⚡"); return o.eclat(al.el, "brightness(1.3) drop-shadow(0 0 8px #ffd700)", 500); })));
+                    .then(() => { o.encre?.sur(al.el, "flux", "or", 590, 6); o.energie(sc.calque, al.el, 30, 33, 40, "+3 ⚡"); return o.eclat(al.el, "brightness(1.3) drop-shadow(0 0 8px #ffd700)", 500); })));
                 await o.attendre(300);
             }
         },
@@ -3778,6 +3841,7 @@
                 await frapper(o, sc.calque, sc.cible, f, { sonImpact: "bris-verre", sang: false });
                 f.remove();
                 o.son("impact-magique");
+                o.encre?.dessin(b, "flux", "magie", 700, 6);
                 await Promise.all(Array.from({ length: 6 }, (_, k) => o.filer(sc.calque, pos, b, { couleur: "#c9a8ff", taille: 0.12, duree: 420, retard: k * 50 })));
                 o.texte(sc.calque, sc.cible, "✨ Dégâts illusoires", "#c9a8ff");
                 await encaisser(o, sc.calque, sc.cible, sc.lanceur, { valeur: "-5", filtre: VIOLET });
@@ -4051,16 +4115,7 @@
         // entaille, onde de choc au sol, le choc sourd.
         { id: "jeu-attaque-lourde", async jouer(sc, o) {
             const a = centre(sc.lanceur, sc.calque), b = centre(sc.cibles[0], sc.calque), v = axe(a, b);
-            o.son("lourd-elan");
-            await o.bouger(sc.lanceur, [{ transform: "translate(0,0) rotate(0deg)" },
-                { transform: `translate(${-v.ux * a.t * 0.22}px, ${-v.uy * a.t * 0.22}px) rotate(-14deg) scale(1.08)` }],
-                { duration: 520, easing: "ease-out", fill: "forwards" });
-            o.lacher(sc.lanceur);
-            const elan = o.bouger(sc.lanceur, [
-                { transform: `translate(${-v.ux * a.t * 0.22}px, ${-v.uy * a.t * 0.22}px) rotate(-14deg) scale(1.08)` },
-                { transform: `translate(${v.ux * Math.min(v.d * 0.45, a.t * 0.75)}px, ${v.uy * Math.min(v.d * 0.45, a.t * 0.75)}px) rotate(10deg) scale(1.1)`, offset: 0.45 },
-                { transform: "translate(0,0) rotate(0deg)" }], { duration: 520, easing: "cubic-bezier(.6,0,.3,1)" });
-            await o.attendre(230);
+            const { elan } = await armerFrappeLourde(o, sc, a, v);
             o.son("lourd-impact");
             await Promise.all([elan, ...sc.cibles.map(el => {
                 const c = centre(el, sc.calque);
@@ -4075,10 +4130,11 @@
         { id: "jeu-attaque-distance", async jouer(sc, o) {
             const a = centre(sc.lanceur, sc.calque), v0 = axe(a, centre(sc.cibles[0], sc.calque));
             o.son("arc-tendu");
-            await o.bouger(sc.lanceur, [{ transform: "translate(0,0)" }, { transform: `translate(${-v0.ux * 4}px, ${-v0.uy * 4}px) scale(0.97)` }],
+            await o.bouger(sc.lanceur, [{ transform: "translate(0,0)" }, { transform: `translate(${-v0.ux * a.t * 0.1}px, ${-v0.uy * a.t * 0.1}px) rotate(-5deg) scale(0.97)` }],
                            { duration: 380, fill: "forwards" });
             o.son("tir");
             o.lacher(sc.lanceur);
+            o.encre?.relacherArc();
             const L = a.t * 0.9;
             await Promise.all(sc.cibles.map(async el => {
                 const b = centre(el, sc.calque), v = axe(a, b), touchee = toucheEnJeu(sc, el);
@@ -4170,11 +4226,13 @@
             if (!pts.length) return;
             const a = centre(sc.lanceur, sc.calque), b = milieu(pts);
             const touches = (sc.cibles || []).map(id => document.getElementById("token-" + id)).filter(el => el && el !== sc.lanceur);
+            o.encre?.chargerZone(b);
             o.eclat(sc.lanceur, "brightness(1.3) drop-shadow(0 0 10px #ff5030)", 600);
             const cases = pts.map((pt, i) => o.hexagone(sc.calque, pt, { fond: "radial-gradient(circle, rgba(255,120,80,0.45), rgba(200,30,20,0.35) 80%)", retard: i * 40 }));
             cases.forEach(c => c.classList.add("anim-case-zone"));
             await o.pulser(cases, { duree: 300, fois: 2, eclat: 1.6, decale: 20 });
             o.son("zone-explosion");
+            o.encre?.zone(pts);
             await Promise.all([
                 ...cases.map(c => o.teinter(c, [{ filter: "brightness(1)", opacity: 1 }, { filter: "brightness(2.4) saturate(1.5)", opacity: 1, offset: 0.2 },
                                                 { filter: "brightness(1)", opacity: 0 }], { duration: 800, fill: "forwards" })),
@@ -4192,6 +4250,7 @@
             const elan = o.elan(sc.lanceur, A, B, {});
             await o.attendre(330);
             o.son("griffe");
+            o.encre?.impact(B, v.angle);
             await Promise.all([elan, griffes(o, sc.calque, B, v.angle, "#c8ffb0")]);
         } },
         // L'ÉCHEC D'UNE TECHNIQUE (Étourdi) : le combattant rassemble son
@@ -4571,6 +4630,7 @@
                 o.eclair(sc.calque, a, vise, { duree: 480 });
                 o.eclair(sc.calque, a, vise, { duree: 420, retard: 200 });
                 if (!touchee) return o.gerbe(sc.calque, vise.x, vise.y, { nombre: 6, dist: b.t * 0.5, couleurs: ["#ffffff", "#9fd8ff"], taille: 3, duree: 420 });
+                o.encre?.dessin(b, "arcs", "foudre", 620, 7);
                 await Promise.all([o.onde(sc.calque, b, { couleur: "#9fd8ff", taille: 0.9, duree: 500, echelle: 1.8 }),
                     o.teinter(el, [{ filter: "none" }, { filter: ELEC, offset: 0.15 }, { filter: "none", offset: 0.3 }, { filter: ELEC, offset: 0.45 }, { filter: "none" }], { duration: 700 }),
                     o.gerbe(sc.calque, b.x, b.y, { nombre: 12, dist: b.t * 0.9, couleurs: ["#ffffff", "#9fd8ff", "#5aa0ff"], taille: 4, duree: 500 }),
@@ -4600,11 +4660,12 @@
                     const vise = touchee ? { x: b.x - v.uy * k * b.t * 0.1, y: b.y + v.ux * k * b.t * 0.1 }
                                          : { x: b.x + v.ux * b.t * 0.35 - v.uy * cote * b.t, y: b.y + v.uy * b.t * 0.35 + v.ux * cote * b.t };
                     const u = axe(pos, vise);
-                    const fin = { x: vise.x - u.ux * L * 0.3, y: vise.y - u.uy * L * 0.3 };
+                    const fin = touchee ? planterPic(vise, u, b, L) : { x: vise.x - u.ux * L * 0.3, y: vise.y - u.uy * L * 0.3 };
                     const vers = ang + ((deg(u.angle) - ang + 540) % 360) - 180;
                     const pic = o.poser(sc.calque, pos.x, pos.y, `width:${L}px; height:${H}px; z-index:${Z.ciel}; opacity:0;
                         transform:${BASE} rotate(${ang}deg) scale(0);`, DESSIN_PIC_DE_GLACE);
                     pic.classList.add("anim-pic-glace");
+                    encrerPic(pic);
                     pics.push({ el: pic, pos, fin, ang, vers, u, cible: el, b, touchee, rang: j * n + i });
                 }
             });
@@ -4625,6 +4686,7 @@
                 o.son("glace-plante");
                 o.secouer(pc.cible, pc.b.t * 0.05, 160, pc.u);
             })));
+            sc.cibles.filter(el => toucheEnJeu(sc, el)).forEach(el => o.encre?.sur(el, "cristaux", "glace", 850, 8));
             await Promise.all([...sc.cibles.filter(el => toucheEnJeu(sc, el)).map(el => Promise.all([
                 o.teinter(el, [{ filter: "none" }, { filter: GIVRE, offset: 0.3 }, { filter: GIVRE, offset: 0.8 }, { filter: "none" }], { duration: 1000 }),
                 o.onde(sc.calque, centre(el, sc.calque), { couleur: "#bdf3ff", taille: 1, duree: 650, echelle: 1.6 })])),
@@ -4657,6 +4719,7 @@
                                                                                               traine: [c, coeur] })));
                 if (!touchee) return o.gerbe(sc.calque, fin.x, fin.y, { nombre: 6, dist: b.t * 0.5, couleurs: ["#ff7a1a", "#bdf3ff", "#8fb0ff"], taille: 4, duree: 450 });
                 if (!sonne) { sonne = true; o.son("feu-explosion"); }
+                o.encre?.dessin(b, "triade", "or", 800, 3);
                 await Promise.all([...couleurs.map(([c], i) => o.onde(sc.calque, b, { couleur: c, taille: 0.8 + i * 0.15, duree: 700, echelle: 2, retard: i * 90 })),
                     o.gerbe(sc.calque, b.x, b.y, { nombre: 15, dist: b.t * 1.1, couleurs: ["#ff7a1a", "#bdf3ff", "#8fb0ff"], taille: 6, duree: 800 }),
                     o.secouer(el, b.t * 0.12, 380, v)]);
@@ -4681,6 +4744,7 @@
                                                    traine: [VIOLET, PALE] });
                 if (!sonne) { sonne = true; o.son("impact-magique"); }
                 if (!touchee) return o.gerbe(sc.calque, fin.x, fin.y, { nombre: 7, dist: b.t * 0.5, couleurs: [VIOLET, PALE], taille: 4, duree: 450 });
+                o.encre?.dessin(b, "sceau", "magie", 810, 6);
                 const cercle = sceau(o, sc.calque, b, VIOLET, { taille: 1.05, duree: 900, tours: -90 });
                 await Promise.all([o.onde(sc.calque, b, { couleur: VIOLET, taille: 0.85, duree: 650, echelle: 2 }),
                     o.onde(sc.calque, b, { couleur: PALE, taille: 0.7, duree: 650, echelle: 1.7, retard: 110 }),
@@ -4697,13 +4761,16 @@
             // La Distorsion mentale (v265) : des ondes psychiques qui déforment
             // la carte jusqu'à chaque cible ; touchée, elle se tord sur elle-même.
             const a = centre(sc.lanceur, sc.calque);
-            o.son("mots");
+            voixPsychique(o);
+            let impactSonore = false;
             o.eclat(sc.lanceur, `brightness(1.15) drop-shadow(0 0 9px ${VIOLET_DISTORSION})`, 700);
             await Promise.all(sc.cibles.map(async el => {
                 const b = centre(el, sc.calque), touchee = toucheEnJeu(sc, el);
                 const ondes = ondesPsychiques(o, sc, a, b);
                 await o.attendre(ondes.arrivee);
                 if (!touchee) return ondes.fin;
+                if (!impactSonore) { impactSonore = true; o.son("distorsion-contact"); }
+                o.encre?.dessin(b, "spirale", "magie", 650, 3, 0, -1);
                 await Promise.all([ondes.fin, tordreCible(o, el), o.eclat(el, `drop-shadow(0 0 8px ${VIOLET_DISTORSION})`, 600)]);
             }));
         } },
@@ -4775,6 +4842,7 @@
                 const elan = o.elan(sc.lanceur, a, pos, { portee: 0.5, duree: 420 });
                 await o.attendre(240);
                 o.son("pioche");
+                o.encre?.dessin(pos, "fracture", "bronze", 540, 7);
                 o.gerbe(sc.calque, pos.x, pos.y, { nombre: 9, dist: pos.t * 0.8, couleurs: ["#a08868", "#6e5a40"], taille: 6, carre: true, duree: 600 });
                 poussiere(o, sc.calque, pos, { n: 5, dist: 0.5 });
                 await elan;
@@ -4827,6 +4895,7 @@
         { id: "jeu-parade", async jouer(sc, o) {
             const a = centre(sc.lanceur, sc.calque), D = sourceDuCoup(sc, o), v = axe(a, D);
             o.son("parade");
+            o.encre?.direction(a, v.angle, "parade", "or", 550, 2);
             const contact = { x: a.x + v.ux * a.t * 0.55, y: a.y + v.uy * a.t * 0.55, t: a.t };
             const arc = o.poser(sc.calque, contact.x, contact.y, `width:${a.t * 0.35}px; height:${a.t * 1.1}px; z-index:${Z.haut};
                 border-radius:50%; border-right:6px solid #ffe9a0; filter:drop-shadow(0 0 8px #ffd700);`);
@@ -4844,6 +4913,7 @@
             if (!sc.cible) return;
             const a = centre(sc.lanceur, sc.calque), b = centre(sc.cible, sc.calque), v = axe(b, a);
             o.son("parade");
+            o.encre?.direction(b, v.angle, "parade", "or", 420, 1);
             o.texte(sc.calque, sc.cible, "Contre !", COULEURS.bouclier);
             o.gerbe(sc.calque, b.x + v.ux * b.t * 0.5, b.y + v.uy * b.t * 0.5, { nombre: 8, dist: b.t * 0.5, angle: v.angle, eventail: Math.PI,
                                                                              couleurs: ["#fff6c0", "#ffd700"], taille: 4, duree: 450 });
@@ -4870,6 +4940,7 @@
             d.classList.add("anim-dome");
             await o.attendre(260);
             o.son("bouclier-impact");
+            o.encre?.direction(a, v.angle, "choc", "onde", 480, 8);
             const contact = { x: a.x + v.ux * a.t * 0.7, y: a.y + v.uy * a.t * 0.7, t: a.t * 0.6 };
             await Promise.all([o.onde(sc.calque, contact, { couleur: "#e8ffff", taille: 0.8, duree: 500, echelle: 1.8 }),
                 o.teinter(d, [{ opacity: 1 }, { opacity: 0.35, offset: 0.2 }, { opacity: 1, offset: 0.45 }, { opacity: 0.6, offset: 0.7 }, { opacity: 1 }], { duration: 600 })]);
@@ -4887,6 +4958,7 @@
             await o.teinter(d.querySelector(".fissures"), [{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: "forwards" });
             await o.attendre(120);
             o.son("bris-verre");
+            o.encre?.dessin(a, "bris", "glace", 750, 10);
             // (v404) ce que le bouclier a encaissé avant de céder, quand le coup passe ensuite sur la vie
             o.texte(sc.calque, sc.lanceur, sc.texte || "Bouclier brisé !", COULEURS.bouclier);
             d.remove();
@@ -4956,6 +5028,7 @@
             const pts = (sc.cases || []).map(c => pointDe(o, sc, c));
             if (!pts.length) return;
             o.son("soin-zone");
+            o.encre?.zone(pts, true);
             const cases = pts.map((pt, i) => o.hexagone(sc.calque, pt, { fond: FONDS_ZONE.soin, opacite: 0.7, retard: i * 50 }));
             cases.forEach(c => c.classList.add("anim-case-soin"));
             await o.attendre(300);

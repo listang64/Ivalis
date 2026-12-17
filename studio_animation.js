@@ -1100,9 +1100,27 @@ window.annulerCiblageStudio = function () {
 // =========================================================================
 //  LA LISTE, ET LE JEU EN DIRECT
 // =========================================================================
+// Retirer les démonstrations périmées de la liste et du compteur sans
+// effacer les validations Firestore ni casser la lecture d'anciens journaux.
+// Les talents encore jouables conservent leur démonstration composée.
+const demonstrationsRetirees = new Set([
+    // Illusion et son talent ont été retirés en v339.
+    "apparition-illusion", "illusion-brisee", "degats-illusoires",
+    // Les trois impacts par nature et les jauges remplacent ces essais.
+    "coup-recu", "degats-envol",
+    // Confusion utilise l'entaille sur soi, plus l'orbe qui fait demi-tour.
+    "competence-sur-soi",
+    // Le combat affiche ces informations via les messages et les jauges,
+    // les attaques ou les tics. Il ne joue pas ces séquences autonomes.
+    "hors-portee", "attaque-etalee", "resistance-element", "etat-resiste",
+    "soin-reduit", "peur-presence", "provocation-presence", "saignement"
+]);
+function animationsVisibles() {
+    return (window.ANIMATIONS_COMBAT || []).filter(a => !demonstrationsRetirees.has(a.id));
+}
 function rendreCompteur() {
     const el = document.getElementById("studio-compteur");
-    const anims = window.ANIMATIONS_COMBAT || [];
+    const anims = animationsVisibles();
     if (el) el.textContent = `${anims.filter(a => studio.integrees[a.id]).length} / ${anims.length} intégrée${anims.length > 1 ? "s" : ""}`;
 }
 // LA LISTE EN SECTIONS (la liste de Nico) : un titre par section, un
@@ -1115,7 +1133,7 @@ function titreSection(n) {
 function rendreSections() {
     const zone = document.getElementById("studio-sections");
     if (!zone) return;
-    const presentes = new Set((window.ANIMATIONS_COMBAT || []).map(a => a.section));
+    const presentes = new Set(animationsVisibles().map(a => a.section));
     zone.innerHTML = (window.SECTIONS_ANIMATIONS || []).filter(s => presentes.has(s.n)).map(s =>
         `<button type="button" class="studio-puce-section" title="${echapper(s.titre)}" onclick="window.allerSectionStudio(${s.n})">${s.n}</button>`).join("");
 }
@@ -1128,7 +1146,7 @@ function rendreListe() {
     const liste = document.getElementById("studio-liste");
     if (!liste) return;
     rendreSections();
-    const anims = window.ANIMATIONS_COMBAT || [];
+    const anims = animationsVisibles();
     let section = null, sousSection = null;
     const entetes = (a) => {
         let h = "";

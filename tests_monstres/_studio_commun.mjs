@@ -2,8 +2,9 @@
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 
-export const RACINE = '/home/user/Ivalis';
+export const RACINE = fileURLToPath(new URL('../', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
                 '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 
@@ -49,8 +50,8 @@ export async function ouvrirStudio() {
     <circle cx="800" cy="600" r="120" fill="#a8844a"/></svg>`;
   const PION_HEROS = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><circle cx="100" cy="100" r="95" fill="#2a6ad8"/></svg>`;
   const PION_ENNEMI = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><circle cx="100" cy="100" r="95" fill="#c41c1c"/></svg>`;
-  const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
-  const b = await chromium.launch();
+  const { chromium } = await import(process.env.IVALIS_PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
+  const b = await chromium.launch({ executablePath: process.env.IVALIS_CHROMIUM });
   const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
   p.on('dialog', d => d.accept());
   await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
@@ -61,6 +62,11 @@ export async function ouvrirStudio() {
     const corps = /carte-test/.test(url) ? CARTE : /heros-test/.test(url) ? PION_HEROS : PION_ENNEMI;
     return r.fulfill({ contentType: 'image/svg+xml', headers: {'Access-Control-Allow-Origin':'*'}, body: corps });
   });
+  await p.route('**/firebase-auth.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'},
+    body: `export const getAuth = () => ({}); export const onAuthStateChanged = () => () => {}; export const signOut = async () => {};
+           export const signInWithEmailAndPassword = async () => ({}); export const createUserWithEmailAndPassword = async () => ({});
+           export const sendPasswordResetEmail = async () => {}; export const setPersistence = async () => {}; export const browserLocalPersistence = {};
+           export const GoogleAuthProvider = class {}; export const signInWithPopup = async () => ({}); export const sendEmailVerification = async () => {};` }));
   const erreurs = [];
   p.on('pageerror', e => erreurs.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/net::|Failed to load resource/.test(m.text())) erreurs.push(m.text().slice(0, 200)); });

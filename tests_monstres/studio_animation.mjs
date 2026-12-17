@@ -184,12 +184,12 @@ const ids = PREMIERES.filter(id => tous.includes(id));
       case: !!l.querySelector("input[type=checkbox]"), coche: l.querySelector("input[type=checkbox]").checked })),
     compteur: document.getElementById("studio-compteur").textContent
   }));
-  verifier("tout le catalogue (171 depuis v368), chacune son nom et sa description", r.lignes.length === 171 && tous.length === 171
-           && new Set(r.lignes.map(l => l.nom)).size === 171 && r.lignes.every(l => l.description.length > 20), String(r.lignes.length));
+  verifier("157 animations visibles, chacune son nom et sa description", r.lignes.length === 157 && tous.length === 171
+           && new Set(r.lignes.map(l => l.nom)).size === 157 && r.lignes.every(l => l.description.length > 20), String(r.lignes.length));
   verifier("les dix premières y sont toutes", ids.length === 10, ids.join());
   verifier("chacune sa case « Intégrée »", r.lignes.every(l => l.case));
   verifier("la case cochée en base (Soin) l'est à l'ouverture, et le compteur le dit", r.lignes.filter(l => l.coche).length === 1
-           && r.lignes.find(l => l.coche).nom.startsWith("Soin") && r.compteur === "1 / 171 intégrées", r.compteur);
+           && r.lignes.find(l => l.coche).nom.startsWith("Soin") && r.compteur === "1 / 157 intégrées", r.compteur);
 }
 
 console.log("\n4. UN CLIC JOUE L'ANIMATION EN DIRECT SUR LE PION");
@@ -267,7 +267,7 @@ console.log("\n6. LA CASE « INTÉGRÉE » SE SOUVIENT");
   }));
   verifier("cocher écrit la case en base (fusion, pour l'iPad et le PC)", r.ecrit && r.ecrit.data.Integrees["coup-epee"] === true
            && r.ecrit.options && r.ecrit.options.merge === true, JSON.stringify(r.ecrit));
-  verifier("…et dans ce navigateur ; le compteur passe à 2, la ligne verdit", r.local["coup-epee"] === true && r.compteur === "2 / 171 intégrées" && r.vert, r.compteur);
+  verifier("…et dans ce navigateur ; le compteur passe à 2, la ligne verdit", r.local["coup-epee"] === true && r.compteur === "2 / 157 intégrées" && r.vert, r.compteur);
   verifier("cocher ne joue pas l'animation", r.rienJoue);
   await p.evaluate(async () => {
     window.__docs = {};
@@ -466,7 +466,7 @@ console.log("\n10. LE SON DES ANIMATIONS");
     window.PARAMETRES_AUDIO.interface = avant;
     return { out, muet, joue: window.jouerSonCombat("lame-impact") };
   });
-  verifier("les sons de combat fabriqués (110 avec le catalogue complet : + critique-epique, v234 ; + zone-pieges, v248), aucun muet, aucun ne sature", rendus.out.length === 110 && rendus.out.every(x => x.crete > 0.02 && x.crete < 0.95),
+  verifier("les sons de combat fabriqués (113 avec la Distorsion mentale, v617), aucun muet, aucun ne sature", rendus.out.length === 113 && rendus.out.every(x => x.crete > 0.02 && x.crete < 0.95),
            rendus.out.map(x => `${x.id} ${x.crete}`).join(" · "));
   verifier("tous brefs (moins de 1,6 s)", rendus.out.every(x => x.duree < 1.6), rendus.out.map(x => x.duree).join(" "));
   verifier("ils suivent le volume du jeu (à zéro : rien)", rendus.muet === false && rendus.joue === true);

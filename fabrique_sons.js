@@ -881,10 +881,34 @@
             tintements(ctx, s, { n: 5, fmin: 2000, fmax: 3300, pas: 0.09, gain: 0.025 });
             note(ctx, s, { freq: 1046, duree: 0.6, gain: 0.035, attaque: 0.05 });
         },
-        // LA DISTORSION MENTALE, ex-Mots de pouvoir (Nico : « un murmure sifflé,
-        // style Fourchelang ») :
-        // des syllables sifflantes, « sss… hhh… ssa… », soufflées à mi-voix.
+        // Distorsion mentale : un battement sourd, deux voix qui se
+        // rapprochent puis divergent. Les deux crêtes suivantes et le choc
+        // sont déclenchés par la lecture (ralenti, annulation, cible manquée).
         "mots"(ctx, s) {
+            note(ctx, s, { freq: 74, glisse: 139, duree: 0.96, gain: 0.135, attaque: 0.42 });
+            note(ctx, s, { freq: 147, glisse: 277, duree: 0.84, type: "triangle", gain: 0.052, attaque: 0.33 });
+            bruit(ctx, s, { duree: 0.76, filtre: "bandpass", balayage: [310, 2650], q: 2.4, gain: 0.14, forme: "cloche" });
+            SONS_COMBAT["distorsion-onde"](ctx, s);
+        },
+        "distorsion-onde"(ctx, s) {
+            for (const sens of [-1, 1]) {
+                note(ctx, s, { freq: 337 + sens * 36, glisse: 154 - sens * 11, duree: 0.39,
+                               gain: 0.089, attaque: 0.036, type: "triangle", passeBas: 1650 });
+            }
+            clocheFM(ctx, s, { freq: 588, rapport: 1.405, indice: 1.7, eclat: 0.14, duree: 0.46, attaque: 0.025, gain: 0.047 });
+            bruit(ctx, s, { duree: 0.21, filtre: "bandpass", balayage: [2800, 680], q: 2, gain: 0.14, forme: "cloche" });
+        },
+        "distorsion-contact"(ctx, s) {
+            note(ctx, s, { freq: 173, glisse: 48, duree: 0.55, gain: 0.23, attaque: 0.009 });
+            bruit(ctx, s, { duree: 0.25, filtre: "lowpass", balayage: [1800, 130], q: 0.72, gain: 0.28 });
+            for (const sens of [-1, 1]) {
+                note(ctx, s, { freq: 293, glisse: 294 + sens * 44, duree: 0.79, gain: 0.081, attaque: 0.095 });
+                clocheFM(ctx, s, { freq: 882 + sens * 4, rapport: 1.49, indice: 0.6,
+                                   eclat: 0.22, duree: 0.86, gain: 0.035, attaque: 0.043 });
+            }
+        },
+        // Le murmure de l'Oracle reste propre à sa compétence de classe.
+        "oracle-arcane"(ctx, s) {
             let t = 0;
             for (let i = 0; i < 9; i++) {
                 const d = au(0.06, 0.15);

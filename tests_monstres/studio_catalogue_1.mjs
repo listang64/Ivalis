@@ -52,16 +52,18 @@ console.log("\n2. LA LISTE DU STUDIO : SECTIONS, SOUS-SECTIONS, PUCES");
     const lignes = liste.querySelectorAll(".studio-anim").length;
     const avant = liste.scrollTop;
     window.allerSectionStudio(8);
-    await new Promise(r => setTimeout(r, 900));
     const titre8 = liste.querySelector('.studio-section-titre[data-section="8"]');
-    const ecart = Math.abs((titre8.getBoundingClientRect().top - liste.getBoundingClientRect().top));
+    const mesurer = () => Math.abs(titre8.getBoundingClientRect().top - liste.getBoundingClientRect().top);
+    const limite = performance.now() + 2400;
+    while (mesurer() >= 20 && performance.now() < limite) await new Promise(requestAnimationFrame);
+    const ecart = mesurer();
     return { titres, sous, puces, lignes, avant, apres: liste.scrollTop, ecart };
   });
   await p.screenshot({ path: process.env.CAPTURE_DIR ? process.env.CAPTURE_DIR + "/studio_catalogue_liste.png" : "/dev/null", type: "png" }).catch(() => {});
   verifier("neuf titres de section, dans l'ordre", JSON.stringify(r.titres) === JSON.stringify(["1. Déplacements", "2. Attaques", "3. Impacts et défenses",
            "4. Soins, protections, énergie", "5. Contrôle et déplacements forcés", "6. États altérés", "7. Zones et terrain", "8. Classes", "9. Talents"]), JSON.stringify(r.titres));
   verifier("seize sous-titres de classe (v368)", r.sous.length === 16, JSON.stringify(r.sous));
-  verifier("171 lignes jouables", r.lignes === 171, String(r.lignes));
+  verifier("157 lignes jouables après retrait des 14 anciennes démonstrations", r.lignes === 157, String(r.lignes));
   verifier("neuf puces ; la puce 8 amène la liste aux Classes", JSON.stringify(r.puces) === '["1","2","3","4","5","6","7","8","9"]'
            && r.apres > r.avant + 200 && r.ecart < 20, JSON.stringify({ avant: r.avant, apres: r.apres, ecart: r.ecart }));
 }

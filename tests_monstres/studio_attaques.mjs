@@ -183,7 +183,7 @@ console.log("\n6. LES SONS NEUFS");
 {
   const r = await p.evaluate(async () => {
     const out = {};
-    for (const id of ["entaille-chair", "arc-tendu", "feu-vol", "glace-formation", "glace-tir", "glace-plante", "mots", "lumiere", "foudre", "feu-explosion"]) {
+    for (const id of ["entaille-chair", "arc-tendu", "feu-vol", "glace-formation", "glace-tir", "glace-plante", "mots", "distorsion-onde", "distorsion-contact", "lumiere", "foudre", "feu-explosion"]) {
       const ctx = new OfflineAudioContext(1, 44100 * 2, 44100);
       const g = ctx.createGain(); g.connect(ctx.destination);
       window.SONS_COMBAT[id](ctx, g);
@@ -198,7 +198,9 @@ console.log("\n6. LES SONS NEUFS");
   verifier("les six sons neufs existent, ni muets ni saturés",
            ["entaille-chair", "arc-tendu", "feu-vol", "glace-formation", "glace-tir", "glace-plante"].every(k => r[k].crete > 0.02 && r[k].crete < 0.95), JSON.stringify(r));
   verifier("la flamme du vol tient tout le chemin (près d'une seconde)", r["feu-vol"].duree > 0.8, String(r["feu-vol"].duree));
-  verifier("le mot de pouvoir : un murmure sifflé (des sifflantes, très aigu)", r.mots.sifflant > 0.15, String(r.mots.sifflant));
+  verifier("Distorsion mentale monte dans le grave et résonne au contact",
+           ["mots", "distorsion-onde", "distorsion-contact"].every(k => r[k].crete > 0.04 && r[k].crete < 0.95)
+           && r.mots.sifflant < 0.1 && r["distorsion-contact"].duree > 0.4, JSON.stringify(r.mots));
 }
 
 // Pour les yeux : la flèche plantée, la boule de feu, les pics de glace, la lumière, le critique.
