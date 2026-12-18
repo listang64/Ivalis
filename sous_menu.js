@@ -2,7 +2,7 @@
 // ne doit ni déplacer le défilement ni dérober le focus au joueur.
 (() => {
     const groupes = new Map();
-    const titres = { camp: "Actions du camp", races: "Peuples", classes: "Classes", recit: "Actions du récit" };
+    const titres = { camp: "Actions du camp", races: "Peuples", classes: "Classes", carte: "Emplacement du groupe", recit: "Actions du récit" };
     const icones = {
         lieu: "M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
         conseil: "M3 9 12 3l9 6H3ZM4 19h16M2 22h20M6 11v6m4-6v6m4-6v6m4-6v6",
@@ -46,7 +46,7 @@
     function rendre() {
         if (!nav) return;
         const source = !window.CAMP_SCENE?.enTransition?.() &&
-            ["camp", "races", "classes", "recit"].find(k => groupes.has(k));
+            ["camp", "races", "classes", "carte", "recit"].find(k => groupes.has(k));
         if (!source || nav.dataset.section !== source) {
             nav.classList.remove("sorti");
             nav.setAttribute("aria-hidden", "true");

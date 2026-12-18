@@ -1293,9 +1293,15 @@
                 if (action === "marque-recit") {
                     choisirOnglet("recit");
                     window.GRIMOIRE_RECIT.allerAuRecit();
-                } else agir(cible);
+                } else executerAction(cible);
             });
         }
+        return executerAction(cible);
+    }
+
+    // L'onglet déjà choisi peut tourner les pages pendant le fondu. Les nouveaux clics restent bloqués dans agir().
+    function executerAction(cible) {
+        const action = cible.dataset.action;
         if (cible.classList.contains("onglet-livre")) choisirOnglet(cible.dataset.onglet);   // (v548) l'onglet touché reste allumé
         // (v313) Les pages des Aventuriers ont leurs propres gestes (grimoire_fiches.js).
         if (action === "fiches") { if (window.GRIMOIRE_FICHES) window.GRIMOIRE_FICHES.agir(cible); return; }

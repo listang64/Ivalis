@@ -164,8 +164,10 @@
 }
 .dossier-lieu h3 svg { width: calc(6.6 * var(--u)); height: calc(6 * var(--u)); flex: none; color: var(--terre); }
 .description-lieu { min-height: calc(28 * var(--u)); }
-.description-lieu h3, .rumeurs-lieu h3 { background: var(--trait) bottom / 100% 1px no-repeat; padding-bottom: .15em; }
-.description-lieu h3 { font-style: italic; font-size: calc(4.1 * var(--u)); }
+.description-lieu h3 {
+  background: var(--trait) bottom / 100% 1px no-repeat; padding-bottom: .15em;
+  font-style: italic; font-size: calc(4.1 * var(--u));
+}
 .description-lieu p { margin: .45em 2.2% .36em; line-height: 1.14; white-space: pre-line; text-align: justify; }
 .donnee-lieu { min-height: calc(12.1 * var(--u)); display: grid; grid-template-columns: minmax(max-content, 33%) minmax(0, 1fr) 14%; align-items: center; column-gap: 1%; }
 .donnee-lieu h3 { white-space: nowrap; overflow-wrap: normal; }
@@ -174,11 +176,12 @@
 .donnee-lieu:nth-child(2) .motif-lieu { transform: scale(.9) rotate(26deg); }
 /* La gravure donne sa hauteur à l’encart, même sans indice. */
 .dossier-lieu section.rumeurs-lieu {
-  display: grid; grid-template-columns: minmax(0, 1fr) 23%; gap: .35em 2%;
+  display: grid; grid-template-columns: minmax(0, 1fr) 23%; grid-template-rows: auto 1fr; gap: .35em 2%;
+  padding-block: calc(1.2 * var(--u));
   background: var(--trait) top / 100% 1px no-repeat, var(--trait) bottom / 100% 1px no-repeat;
 }
-.rumeurs-lieu h3 { grid-column: 1 / -1; }
-.rumeurs-lieu .motif-lieu { grid-area: 2 / 2; align-self: end; width: 100%; aspect-ratio: 1.12; opacity: .9; }
+.rumeurs-lieu h3 { grid-area: 1 / 1; }
+.rumeurs-lieu .motif-lieu { grid-area: 1 / 2 / 3 / 3; align-self: center; width: 100%; aspect-ratio: 436 / 348; opacity: .9; }
 .fiche-lieu .indices-lieu { grid-area: 2 / 1; padding: .3em 0 0 14%; font-size: .94em; line-height: 1.1; }
 .indices-lieu li { position: relative; margin-bottom: .22em; }
 .indices-lieu li::before { content: ""; position: absolute; left: -.92em; top: .32em; width: .43em; height: .43em; background: var(--terre); transform: rotate(45deg); }

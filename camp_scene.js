@@ -136,11 +136,17 @@ function glisserLivre(versLeBas) {
     if (versLeBas) {
         glissements.forEach(a => { try { a.cancel(); } catch (e) {} });
         glissements = [...s.children].filter(el => !el.classList.contains("grimoire-table") && typeof el.animate === "function")
-            .map(el => el.animate([{ translate: "0 0" }, { translate: "0 120vh" }], { duration: 750, easing: "cubic-bezier(0.5, 0, 0.75, 0.3)", fill: "forwards" }));
+            .map(el => el.animate([{ translate: "0 0" }, { translate: "0 120vh" }], { duration: GLISSE, easing: "cubic-bezier(0.5, 0, 0.75, 0.3)", fill: "forwards" }));
         return;
     }
-    glissements.forEach(a => { try { a.updatePlaybackRate(1); a.reverse(); a.onfinish = () => { try { a.cancel(); } catch (e) {} }; } catch (e) {} });
-    glissements = [];
+    return Promise.all(glissements.map(async a => {
+        try {
+            a.updatePlaybackRate(1);
+            a.reverse();
+            await a.finished;
+        } catch (e) { /* La sortie de partie annule les glissements. */ }
+        finally { a.cancel(); }
+    }));
 }
 // (v491) Nico : « l'écran derrière le livre devient noir en fondu, ensuite apparaît le camp, PUIS le livre se baisse.
 // Et pareil dans l'autre sens. » Le livre passe devant le camp (vers-le-camp + camp-dessous) le temps de glisser ;
@@ -186,21 +192,23 @@ export async function fermer(puis) {
     const e = $("ecran-camp"), g = $("ecran-grimoire");
     quitterEdition();
     if (g) g.classList.remove("camp-ouvert");
-    glisserLivre(false);                              // 1. le livre remonte, devant le camp
-    await attendre(GLISSE);
+    await glisserLivre(false);                        // 1. le livre remonte, devant le camp
+    if (!ouvert || !enTransition) return false;
+    glissements = [];
+    ouvert = false;
     // 2. le camp s'efface dans le noir, le livre restant devant lui (v500 : sans camp-noir, le livre repassait sous le
     //    camp le temps du fondu : « il disparaît, réapparaît »).
     if (g) g.classList.add("camp-noir");
+    // Le livre est en place. Le feuilletage et le fondu du décor se jouent ensemble.
+    if (typeof puis === "function") { try { puis(); } catch (err) { console.error("[Camp] Retour au livre :", err); } }
     await attendre(FONDU);
     e.classList.add("sans-fondu");
     e.classList.remove("visible", "affiche");
     if (g) g.classList.remove("camp-dessous", "camp-noir");
     if (g) g.classList.remove("vers-le-camp");       // 3. l'écran derrière le livre revient
-    ouvert = false;
     await attendre(FONDU);
     enTransition = false;
     e.classList.remove("sans-fondu");
-    if (typeof puis === "function") { try { puis(); } catch (err) { console.error("[Camp] Retour au livre :", err); } }
     window.SOUS_MENU.actualiser();
     return true;
 }

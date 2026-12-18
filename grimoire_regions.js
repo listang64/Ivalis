@@ -431,6 +431,15 @@
         // Le groupe est au camp : décaler seulement le dessin pour garder les deux signes lisibles.
         return { x: groupe.x, y: groupe.y + (groupe.y < 24 ? 17 : -17) };
     }
+    function sousMenuCarte(visible) {
+        const numero = visible && Number(window.positionGroupe?.()?.Region);
+        const nom = numero > 0 && window.GRIMOIRE_LIEUX?.titreRegion(numero);
+        window.SOUS_MENU?.afficher("carte", nom ? [{
+            id: "region", nom, icone: "lieu", aide: "Ouvrir la région du groupe dans les lieux découverts",
+            agir: () => ouvrir(numero)
+        }] : []);
+    }
+
     function poserGroupeSurLeMonde(visible) {
         const svg = calqueGroupe();
         if (!svg) return;
@@ -576,6 +585,7 @@
             if (etaitEnPartie) {
                 etaitEnPartie = false; signature = ""; regions = []; ouvertureFaite = false;
                 poserGroupeSurLeMonde(false);
+                sousMenuCarte(false);
                 rangerFenetresVoyage(null, false);
                 const jeu = $("ecran-jeu");
                 if (jeu) jeu.classList.remove("livre-carte");
@@ -612,7 +622,9 @@
         const carteDuLivre = !!(surLaCarteDuMonde() || (r && montee === r.numero));
         if (jeu) jeu.classList.toggle("livre-carte", carteDuLivre);
         if (typeof window.actualiserBoutonVoyage === "function") window.actualiserBoutonVoyage();
-        poserGroupeSurLeMonde(lu && surLaCarteDuMonde());
+        const mondeVisible = lu && surLaCarteDuMonde();
+        poserGroupeSurLeMonde(mondeVisible);
+        sousMenuCarte(mondeVisible);
         // (v373) Les fenêtres du voyage sur la page de gauche (ou le post-it du monde) ;
         // pendant qu'une page tourne, elles restent où elles sont.
         if (lu) rangerFenetresVoyage(r && montee === r.numero ? r : null, surLaCarteDuMonde());

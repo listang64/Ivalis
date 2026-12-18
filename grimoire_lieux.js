@@ -624,4 +624,4 @@ setInterval(() => {
     try { const g = G(); if (!g || !g.enPartie || !g.enPartie()) return; poser(); maj(); } catch (e) { console.warn("Le livre : les lieux connus", e); }
 }, 1500);
 
-window.GRIMOIRE_LIEUX = { ouvrir, agir, regionsConnues, maj: () => maj(true), vue: () => ({ ...vue }), pages: () => vue.fiche ? [fiche.g, fiche.d] : pages ? [pages.g, pages.d] : [] };
+window.GRIMOIRE_LIEUX = { ouvrir, agir, regionsConnues, titreRegion, maj: () => maj(true), vue: () => ({ ...vue }), pages: () => vue.fiche ? [fiche.g, fiche.d] : pages ? [pages.g, pages.d] : [] };
