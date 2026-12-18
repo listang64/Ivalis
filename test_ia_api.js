@@ -3,7 +3,7 @@ export const MODELES = {
     gpt: { nom: "GPT Image", cle: "openai", modele: "gpt-image-2" },
     fast: { nom: "FLUX 3.1 Fast", cle: "flux", modele: "flux-3.1-image" },
     quality: { nom: "FLUX 3.1 Quality", cle: "flux", modele: "flux-3.1-image" },
-    nano: { nom: "Nano Banana", cle: "google", modele: "gemini-3-pro-image" }
+    nano: { nom: "Nano Banana 3", cle: "google", modele: "gemini-nano-banana-3" }
 };
 
 export function plan({ description, tenue, habit, scene, style }) {
@@ -19,20 +19,14 @@ export function plan({ description, tenue, habit, scene, style }) {
     ];
 }
 
-// Catalogue LiteLLM 1.114.1, tarifs standard USD hors taxes. Les montants ne sont pas des factures.
-// Google facture aussi la sortie texte et les tokens de raisonnement.
-export const TARIFS = {
-    "gemini-3-pro-image": [2, 120, 12, 0.134],
-    "gemini-nano-banana-2.1": [1.5, 30, 7.5, 0.0336]
-};
-export function prixGoogle(u, modele) {
-    const t = TARIFS[modele];
-    if (!t) return null;
+// Google AI Studio, USD HT. Catalogue LiteLLM 1.116.0.dev1, gemini/gemini-nano-banana-3.
+// https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-3
+export function prixGoogle(u) {
     const images = u?.candidatesTokensDetails?.filter(d => d.modality === "IMAGE")
         .reduce((n, d) => n + d.tokenCount, 0);
-    const texte = Math.max(0, (u?.candidatesTokenCount || 0) - (images || u?.candidatesTokenCount || 0));
-    const cout = ((u?.promptTokenCount || 0) * t[0] + (texte + (u?.thoughtsTokenCount || 0)) * t[2]) / 1e6;
-    return { usd: cout + (images ? images * t[1] / 1e6 : t[3]), estime: !images || !u?.promptTokenCount };
+    const texte = images ? Math.max(0, (u.candidatesTokenCount || 0) - images) : 0;
+    const cout = ((u?.promptTokenCount || 0) * 1.5 + (texte + (u?.thoughtsTokenCount || 0)) * 7.5) / 1e6;
+    return { usd: cout + (images ? images * 30 / 1e6 : 0.0336), estime: !images || !u?.promptTokenCount };
 }
 export function prixGPT(u, etape, refs) {
     const connu = u?.input_tokens != null && u?.output_tokens != null;
@@ -85,34 +79,15 @@ async function openai(cle, etape, refs, signal) {
     return { blob: image64(d.data?.[0]?.b64_json), prix: prixGPT(d.usage, etape, refs.length) };
 }
 
-// Le nom commercial peut arriver avant son identifiant public. Ne jamais substituer un autre modèle.
-export async function chercherNanoBanana3(cle) {
-    const controle = new AbortController();
-    const attente = setTimeout(() => controle.abort(), 20000);
-    try {
-        const url = new URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000");
-        do {
-            const rep = await requete(url.href, controle.signal, { "x-goog-api-key": cle });
-            const d = await rep.json();
-            const trouve = d.models?.find(m => [m.displayName, m.name].some(n =>
-                /(?:^|[^a-z])nano[ _-]*banana[ _-]*3(?:$|[ _-]+preview$)/i.test(n || "")));
-            if (trouve?.name) return trouve.name.replace(/^models\//, "");
-            if (!d.nextPageToken) break;
-            url.searchParams.set("pageToken", d.nextPageToken);
-        } while (!controle.signal.aborted);
-        throw new Error("Nano Banana 3 introuvable pour cette clé. Vérifie le modèle dans Paramètres.");
-    } finally { clearTimeout(attente); }
-}
-
-async function google(cle, modele, etape, refs, signal) {
-    if (!/^[\w.-]+$/.test(modele)) throw new Error("Identifiant Google invalide.");
+async function google(cle, etape, refs, signal) {
+    const modele = MODELES.nano.modele;
     const parts = [{ text: etape.prompt }];
     for (const ref of refs) parts.push({ inlineData: { mimeType: "image/png", data: await lire(ref) } });
     const d = await json("https://generativelanguage.googleapis.com/v1beta/models/" + modele + ":generateContent",
         signal, { "x-goog-api-key": cle }, { contents: [{ role: "user", parts }],
             generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: etape.ratio, imageSize: "1K" } } });
     const img = d.candidates?.[0]?.content?.parts?.find(p => !p.thought && p.inlineData)?.inlineData;
-    return { blob: image64(img?.data, img?.mimeType), prix: prixGoogle(d.usageMetadata, modele) };
+    return { blob: image64(img?.data, img?.mimeType), prix: prixGoogle(d.usageMetadata) };
 }
 
 async function bfl(cle, mode, etape, refs, signal, credit) {
@@ -165,7 +140,7 @@ export async function generer(id, cle, config, etape, refs) {
     const signal = controle.signal;
     try {
         if (id === "gpt") return await openai(cle, etape, refs, signal);
-        if (id === "nano") return await google(cle, config.google, etape, refs, signal);
+        if (id === "nano") return await google(cle, etape, refs, signal);
         if (config.flux === "fal") return await fal(cle, id, etape, refs, signal);
         return await bfl(cle, id, etape, refs, signal, config.credit);
     } catch (e) {

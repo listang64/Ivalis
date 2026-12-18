@@ -1,10 +1,10 @@
 // Exécuter avec node --test tests_monstres/test_ia.mjs. Aucun accès réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generer, chercherNanoBanana3, prixGoogle } from "../test_ia_api.js";
+import { generer, prixGoogle } from "../test_ia_api.js";
 
 const portrait = { nom: "Portrait", prompt: "Exemple", taille: "1024x1792", ratio: "9:16", qualite: "medium" };
-const config = { google: "gemini-3-pro-image", flux: "bfl", credit: .01 };
+const config = { flux: "bfl", credit: .01 };
 const png = new Blob(["abc"], { type: "image/png" });
 function simuler(t, action) {
     t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -43,23 +43,24 @@ test("FLUX direct envoie le mode et les dimensions, et refuse de transmettre la 
     assert.deepEqual(modes,["fast","quality"]);
 });
 
-test("Google distingue la sortie image du texte et du raisonnement", () => {
+test("Nano Banana 3 applique son propre barème, y compris le raisonnement", () => {
     const prix = prixGoogle({ promptTokenCount:2000, candidatesTokenCount:1100, thoughtsTokenCount:100,
-        candidatesTokensDetails:[{ modality:"IMAGE", tokenCount:1000 }] }, config.google);
+        candidatesTokensDetails:[{ modality:"IMAGE", tokenCount:1000 }] });
     assert.equal(prix.estime,false);
-    assert(Math.abs(prix.usd - .1264) < 1e-8);
-    assert.equal(prixGoogle(null,config.google).estime,true);
-    assert.equal(prixGoogle({}, "modele-inconnu"),null);
+    assert(Math.abs(prix.usd - .0345) < 1e-8);
+    assert.deepEqual(prixGoogle(null), { usd: .0336, estime: true });
 });
 
-test("La recherche de Nano Banana 3 ne choisit pas un modèle différent", async t => {
-    let trouve = false;
+test("Le portrait Google cible directement Nano Banana 3, sans repli en cas de refus", async t => {
+    let appels = 0;
     simuler(t, (url,opt) => {
-        assert.equal(opt.method,"GET");
-        assert(!url.includes("exemple"));
-        return Response.json({models: [{name:"models/gemini-3-pro-image",displayName: trouve ? "Nano Banana 3" : "Nano Banana Pro"}]});
+        appels++;
+        assert.equal(opt.method,"POST");
+        assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent");
+        assert.equal(opt.headers["x-goog-api-key"], "exemple");
+        assert.equal(JSON.parse(opt.body).generationConfig.imageConfig.imageSize, "1K");
+        return new Response(null, { status: 403 });
     });
-    await assert.rejects(chercherNanoBanana3("exemple"), /introuvable/);
-    trouve = true;
-    assert.equal(await chercherNanoBanana3("exemple"), "gemini-3-pro-image");
+    await assert.rejects(generer("nano", "exemple", config, portrait, []), /403/);
+    assert.equal(appels, 1);
 });

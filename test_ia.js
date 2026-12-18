@@ -1,4 +1,4 @@
-import { MODELES, plan, generer, chercherNanoBanana3 } from "./test_ia_api.js?v=1";
+import { MODELES, plan, generer } from "./test_ia_api.js?v=2";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -53,23 +53,17 @@ function monter() {
         <label>FLUX 3.1 · Fast et Quality
           <select id="ia-flux"><option value="bfl">Black Forest Labs</option><option value="fal">fal.ai</option></select>
           <input type="password" id="flux" autocomplete="off" placeholder="Clé commune aux deux variantes" spellcheck="false"></label>
-        <label>Google AI Studio · Nano Banana
-          <select id="ia-google"><option value="gemini-3-pro-image">Gemini 3 Pro Image · Nano Banana Pro</option>
-          <option value="auto-nano-3">Nano Banana 3 · rechercher dans mon compte</option>
-          <option value="gemini-nano-banana-2.1">Nano Banana 2.1</option><option value="autre">Autre identifiant Google…</option></select>
-          <input id="ia-id" hidden placeholder="Identifiant exact du modèle Google" maxlength="100">
+        <label>Google AI Studio · ${MODELES.nano.nom}
           <input type="password" id="google" autocomplete="off" placeholder="Clé Google" spellcheck="false"></label>
-        <p id="ia-note-google" hidden>Si Google ne propose pas Nano Banana 3 sous ce nom, cet essai sera bloqué avant la génération.</p>
+        <p>Modèle utilisé pour les cinq images · <code>${MODELES.nano.modele}</code></p>
         <details><summary>Formats et tarifs en dollars HT</summary>
           <p>GPT Image 2 et FLUX direct reprennent les dimensions du jeu. Google utilise les ratios correspondants en 1K, fal.ai en 2K et 1K pour le pion. Les qualités propres à OpenAI ne sont pas transposables.</p>
-          <p>Calcul selon les unités reçues, sinon estimation indiquée. Tarifs standard LiteLLM 1.114.1. Les éventuels changements de janvier 2027 restent à confirmer.</p>
+          <p>Calcul selon les unités reçues, sinon estimation indiquée. Tarifs standard du catalogue LiteLLM. Les éventuels changements de janvier 2027 restent à confirmer.</p>
           <p><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">OpenAI</a> · 5 / 8 / 30 $ par million de tokens de texte entrant, image entrante et image sortante.</p>
-          <p><a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">Google</a> · Entrée, image et texte en sortie par million de tokens. Pro 2 / 120 / 12 $. Version 2.1 1,50 / 30 / 7,50 $. Sans détail, estimation par image.</p>
+          <p><a href="https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-3" target="_blank" rel="noreferrer">Nano Banana 3</a> · Par million de tokens, 1,50 $ en entrée, 30 $ pour l’image et 7,50 $ pour le texte et le raisonnement en sortie. Sans détail, estimation de 0,0336 $ pour l’image 1K.</p>
           <p><a href="https://fal.ai/models/blackforestlabs/flux-3.1/text-to-image" target="_blank" rel="noreferrer">fal.ai</a> · 1K / 2K. Fast 0,015 / 0,04 $. Quality 0,03 / 0,06 $.</p>
           <p>Pour simuler une hausse annoncée sur ton compte, indique le pourcentage ci-dessous. Le calcul se met à jour sans lancer de génération.</p>
           <div class="ia-taux">${["OpenAI","FLUX","Google"].map((nom,i) => `<label>${nom} (%)<input type="number" step="any" min="0" max="1000" value="0" id="taux-${champsCles[i]}"></label>`).join("")}</div>
-          <label>Autre modèle Google · tarif par image si connu ($)
-          <input id="ia-prix-google" type="number" step="any" min="0" placeholder="Facultatif"></label>
           <label>Prix du crédit <a href="https://docs.bfl.ai/" target="_blank" rel="noreferrer">Black Forest Labs</a> en USD
           <input id="ia-credit" type="number" step="any" min="0.000001" value="0.01"></label>
         </details>
@@ -88,10 +82,6 @@ function monter() {
     fenetre.addEventListener("keydown", e => e.stopPropagation());
     fenetre.addEventListener("input", e => {
         if (e.target.id === "ia-flux") $("#flux").value = "";
-        if (e.target.id === "ia-google") {
-            $("#ia-id").hidden = valeur("ia-google") !== "autre";
-            $("#ia-note-google").hidden = valeur("ia-google") !== "auto-nano-3";
-        }
         if (e.target.id === "ia-habit") $("#ia-tenue").disabled = !!e.target.files.length;
         message = "";
         pied();
@@ -127,8 +117,7 @@ function changer(id) {
     afficher();
 }
 function tarif(id, resultat) {
-    const estimation = Number(valeur("ia-prix-google"));
-    const prix = resultat?.prix || (resultat?.url && id === "nano" && estimation > 0 ? { estime: true, usd: estimation } : null);
+    const prix = resultat?.prix;
     if (!prix) return null;
     const taux = $("#taux-" + MODELES[id].cle);
     const hausse = taux.validity.valid ? Number(taux.value) / 100 : 0;
@@ -163,9 +152,8 @@ function afficher() {
     $("fieldset").disabled = !!serie || occupe;
     for (const el of fenetre.querySelectorAll(".ia-config input, .ia-config select")) {
         if (el.closest("fieldset")) continue;
-        const fige = el.id === "ia-flux" ? fait("fast") + fait("quality") :
-            ["ia-google", "ia-id"].includes(el.id) ? fait("nano") : 0;
-        el.disabled = occupe || fige > 0;
+        const fige = el.id === "ia-flux" && (fait("fast") + fait("quality") > 0);
+        el.disabled = occupe || fige;
     }
     if (onglet !== "reglages") galerie();
     pied();
@@ -176,8 +164,7 @@ function galerie() {
     const couts = lot.map(r => tarif(id,r)).filter(Boolean);
     const total = couts.reduce((s,r) => s + r.usd, 0);
     const cfg = config();
-    if (fait("nano")) cfg.google = serie.google;
-    const nom = id === "nano" ? (cfg.google === "auto-nano-3" ? "Nano Banana 3" : cfg.google) : id === "gpt" ? MODELES.gpt.modele :
+    const nom = MODELES[id].cle !== "flux" ? MODELES[id].modele :
         (cfg.flux === "fal" ? "fal.ai" : "Black Forest Labs") + " · " + id;
     const g = $(".ia-galerie");
     g.innerHTML = `<div class="ia-bilan"><h3></h3><span></span></div>
@@ -212,8 +199,7 @@ function galerie() {
 }
 
 function config() {
-    return { google: valeur("ia-google") === "autre" ? valeur("ia-id") : valeur("ia-google"),
-        flux: valeur("ia-flux"), credit: Number(valeur("ia-credit")) };
+    return { flux: valeur("ia-flux"), credit: Number(valeur("ia-credit")) };
 }
 async function preparer() {
     const habit = $("#ia-habit").files[0];
@@ -269,21 +255,14 @@ async function lancer() {
     const liste = cibles();
     if (!liste.length) return;
     const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
-    const google = fait("nano") ? serie.google : config().google;
-    const modeles = liste.map(id => id === "nano" ? (google === "auto-nano-3" ? "Nano Banana 3" : google) : MODELES[id].nom);
+    const modeles = liste.map(id => MODELES[id].nom);
     if (!confirm(`Lancer ${nombre} ${nombre === 1 ? "génération payante" : "générations payantes"} ?\n${modeles.join(" · ")}\nLes références seront envoyées aux fournisseurs sélectionnés.`)) return;
     occupe = true;
     arret = false;
     message = "Préparation des références…";
     afficher();
     try {
-        const cfg = serie ? { ...serie, ...config() } : await preparer();
-        if (fait("nano")) cfg.google = serie.google;
-        if (liste.includes("nano") && !/^[\w.-]+$/.test(cfg.google)) throw new Error("Vérifie l’identifiant du modèle Google.");
-        if (liste.includes("nano") && cfg.google === "auto-nano-3") {
-            cfg.google = await chercherNanoBanana3(valeur("google"));
-        }
-        serie = cfg;
+        serie = serie ? { ...serie, ...config() } : await preparer();
         let erreurs = 0;
         for (const id of liste) {
             if (arret) break;
