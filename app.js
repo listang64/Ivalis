@@ -3607,6 +3607,37 @@ window.assurerNomAttaqueCompagnon = async function(heros) {
 // Exposée pour les outils (et les bancs) : redessiner le compagnon d'un héros.
 window.genererCompagnonEnArrierePlan = (donnees, idPersonnage) => genererCompagnonEnArrierePlan(donnees, idPersonnage);
 
+// Consignes communes à la création des héros et au banc de comparaison d’images.
+window.promptPionIvalis = promptPionMedaillon;
+function promptPortraitIvalis(descriptionHero, instructionSupplementaire, loreRace = "") {
+  // 4. Assemblage final du Prompt pondéré
+  let promptOpenAI = "Contexte de l'univers : Antique Fantastique (Mythic Ancient Fantasy, Antiquité Magique).\n\n";
+
+  // Si on a trouvé un descriptif dans la base de données, on définit l'anatomie de base
+  if (loreRace !== "") {
+      promptOpenAI += "--- ANATOMIE DE BASE DE L'ESPÈCE ---\n" +
+                      loreRace + "\n\n";
+  }
+
+  // On injecte les choix du joueur en lui donnant le statut de priorité absolue
+  promptOpenAI += "--- SPÉCIFICITÉS UNIQUES DU PERSONNAGE (TRÈS IMPORTANT, PRIORITAIRE SUR L'ANATOMIE DE BASE) ---\n" +
+                  descriptionHero + "\n\n" +
+                  "Directives de style artistique obligatoires : " + instructionSupplementaire + "\n\n" +
+                  "🛑 RÈGLE TECHNIQUE DÉFINITIVE (PRIORITAIRE SUR TOUT LE RESTE) : " +
+                  "Le personnage DOIT ÊTRE PLACÉ SUR UN FOND TOTALEMENT MAGENTA FLUO UNI (#FF00FF). " +
+                  "Il est STRICTEMENT INTERDIT de dessiner un décor, un paysage, un intérieur, une ombre au sol ou un dégradé. " +
+                  "Même si la description du personnage mentionne un lieu ou des objets environnants, IGNORE LE DÉCOR. " +
+                  "Remplis tout l'espace vide autour et derrière le personnage avec du magenta fluo pur. " +
+                  "💡 LUMIÈRE : le personnage est éclairé par la lumière naturelle d'un soleil, chaude et franche. " +
+                  "Le fond magenta n'est qu'un cache technique, il n'éclaire RIEN : il est STRICTEMENT INTERDIT de faire apparaître " +
+                  "des reflets, des liserés, des halos ou des teintes violacés, roses ou magenta sur le personnage lui-même " +
+                  "(peau, cheveux, tenue, métal, contours). Ses couleurs sont celles qu'il aurait en plein soleil. " +
+                  "Le personnage doit être vu de trois quart, regardant vers la gauche, cadré en plan américain (coupé aux genoux). Ne dessine aucun texte.";
+
+  return promptOpenAI;
+}
+window.promptPortraitIvalis = promptPortraitIvalis;
+
 // (v491) Le même générateur pour l'avatar de Thémès (camp_avatars.js, refaireTout).
 window.genererPortraitHeros = (donnees) => genererEtStockerPortrait(donnees);
 async function genererEtStockerPortrait(donnees) {
@@ -3684,29 +3715,7 @@ async function genererEtStockerPortrait(donnees) {
   if (donnees.masque) descriptionHero += `Il porte un masque : ${donnees.masque}. `;
   if (donnees.colonne) descriptionHero += `Taille des os apparents de sa colonne vertébrale : ${donnees.colonne}. `;
 
-  // 4. Assemblage final du Prompt pondéré
-  let promptOpenAI = "Contexte de l'univers : Antique Fantastique (Mythic Ancient Fantasy, Antiquité Magique).\n\n";
-  
-  // Si on a trouvé un descriptif dans la base de données, on définit l'anatomie de base
-  if (loreRace !== "") {
-      promptOpenAI += "--- ANATOMIE DE BASE DE L'ESPÈCE ---\n" +
-                      loreRace + "\n\n";
-  }
-
-  // On injecte les choix du joueur en lui donnant le statut de priorité absolue
-  promptOpenAI += "--- SPÉCIFICITÉS UNIQUES DU PERSONNAGE (TRÈS IMPORTANT, PRIORITAIRE SUR L'ANATOMIE DE BASE) ---\n" +
-                  descriptionHero + "\n\n" +
-                  "Directives de style artistique obligatoires : " + instructionSupplementaire + "\n\n" +
-                  "🛑 RÈGLE TECHNIQUE DÉFINITIVE (PRIORITAIRE SUR TOUT LE RESTE) : " +
-                  "Le personnage DOIT ÊTRE PLACÉ SUR UN FOND TOTALEMENT MAGENTA FLUO UNI (#FF00FF). " +
-                  "Il est STRICTEMENT INTERDIT de dessiner un décor, un paysage, un intérieur, une ombre au sol ou un dégradé. " +
-                  "Même si la description du personnage mentionne un lieu ou des objets environnants, IGNORE LE DÉCOR. " +
-                  "Remplis tout l'espace vide autour et derrière le personnage avec du magenta fluo pur. " +
-                  "💡 LUMIÈRE : le personnage est éclairé par la lumière naturelle d'un soleil, chaude et franche. " +
-                  "Le fond magenta n'est qu'un cache technique, il n'éclaire RIEN : il est STRICTEMENT INTERDIT de faire apparaître " +
-                  "des reflets, des liserés, des halos ou des teintes violacés, roses ou magenta sur le personnage lui-même " +
-                  "(peau, cheveux, tenue, métal, contours). Ses couleurs sont celles qu'il aurait en plein soleil. " +
-                  "Le personnage doit être vu de trois quart, regardant vers la gauche, cadré en plan américain (coupé aux genoux). Ne dessine aucun texte.";
+  const promptOpenAI = promptPortraitIvalis(descriptionHero, instructionSupplementaire, loreRace);
 
   // 4. APPEL À L'API — DEUX CHEMINS.
   //  Avec l'image de la tenue de départ sous la main, on passe par l'ÉDITION et

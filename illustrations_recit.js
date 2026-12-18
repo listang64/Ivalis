@@ -328,6 +328,26 @@ window.consigneIllustrationRecit = consigneIllustration;   // (pour les bancs)
 const TAILLES = { "gpt-image-2": "1792x1024" };
 const ratioDe = (taille) => { const [w, h] = taille.split("x").map(Number); return +(w / h).toFixed(4); };
 
+function promptIllustrationRecit(prompt, blobs, style, sujet, o = {}) {
+    const persos = blobs.filter(b => !b.arme), armes = blobs.filter(b => b.arme);
+    const refsTexte = (persos.length ? ` The first ${persos.length} attached reference image${persos.length > 1 ? "s show" : " shows"} the EXACT character${persos.length > 1 ? "s" : ""} to draw, in this order: `
+        + persos.map((b, i) => `image ${i + 1} is ${b.nom}${b.qui ? " (" + b.qui + ")" : ""}${b.scene ? " — in the scene: " + b.scene : ""}`).join("; ")
+        + ". Each of them must be clearly recognisable as the person in their reference image: same face, hairstyle, hair colour, beard or not, build, "
+        + "age, clothing, colours and equipment — in the illustration's style. Do not copy the references' backgrounds or poses: "
+        + "pose them as the staging says. "
+        + "Do not add any other person than those named here and in the description." : "")
+        // (v367, Nico : « rajouter les armes dans la génération des images du RP, donne
+        // les armes en référence ») : l'arme de chaque héros, telle qu'en jeu.
+        + (armes.length ? ` The next ${armes.length} reference image${armes.length > 1 ? "s are" : " is"} the heroes' WEAPONS, in this order: `
+        + armes.map((b, i) => `image ${persos.length + i + 1} is ${b.nom}`).join("; ")
+        + ". Each hero carries exactly their own weapon (same shape, materials and colours), held or worn naturally at the right hand-held scale; never draw a weapon as a separate object lying around, and never swap weapons between heroes." : "");
+    const mise = (o.miseEnScene ? ` STAGING: ${o.miseEnScene}.` : "")
+        + (o.extrait ? ` The moment, exactly as the journal tells it (French; its writer, the "je"/"nous", is never drawn): « ${o.extrait} ». Stay faithful to it: who does what to whom, who hides, who sees whom.` : "");
+    const entete = consigneIllustration(style, sujet === "lieu");
+    return { entete, texte: `${entete}THE ILLUSTRATION SHOWS: ${prompt}${refsTexte}${mise}` };
+}
+window.promptIllustrationRecit = promptIllustrationRecit;
+
 async function dessiner(prompt, references, sujet, options) {
     const o = options || {};
     const cles = lireCles();
@@ -348,23 +368,8 @@ async function dessiner(prompt, references, sujet, options) {
         throw new Error(`MIA_ILLUSTRATEUR : ${o.herosAttendus} héros attendus, ${blobs.filter(b => b.heros).length} référence(s) lisible(s) — pas d'illustration`);
     }
     console.log(`🖋️ [MIA_ILLUSTRATEUR] ${blobs.length} référence(s) jointe(s)${blobs.length ? " : " + blobs.map(b => b.nom).join(", ") : ""}.`);
-    const persos = blobs.filter(b => !b.arme), armes = blobs.filter(b => b.arme);
-    const refsTexte = (persos.length ? ` The first ${persos.length} attached reference image${persos.length > 1 ? "s show" : " shows"} the EXACT character${persos.length > 1 ? "s" : ""} to draw, in this order: `
-        + persos.map((b, i) => `image ${i + 1} is ${b.nom}${b.qui ? " (" + b.qui + ")" : ""}${b.scene ? " — in the scene: " + b.scene : ""}`).join("; ")
-        + ". Each of them must be clearly recognisable as the person in their reference image: same face, hairstyle, hair colour, beard or not, build, "
-        + "age, clothing, colours and equipment — in the illustration's style. Do not copy the references' backgrounds or poses: "
-        + "pose them as the staging says. "
-        + "Do not add any other person than those named here and in the description." : "")
-        // (v367, Nico : « rajouter les armes dans la génération des images du RP, donne
-        // les armes en référence ») : l'arme de chaque héros, telle qu'en jeu.
-        + (armes.length ? ` The next ${armes.length} reference image${armes.length > 1 ? "s are" : " is"} the heroes' WEAPONS, in this order: `
-        + armes.map((b, i) => `image ${persos.length + i + 1} is ${b.nom}`).join("; ")
-        + ". Each hero carries exactly their own weapon (same shape, materials and colours), held or worn naturally at the right hand-held scale; never draw a weapon as a separate object lying around, and never swap weapons between heroes." : "");
-    const mise = (o.miseEnScene ? ` STAGING: ${o.miseEnScene}.` : "")
-        + (o.extrait ? ` The moment, exactly as the journal tells it (French; its writer, the "je"/"nous", is never drawn): « ${o.extrait} ». Stay faithful to it: who does what to whom, who hides, who sees whom.` : "");
     const style = typeof window.instructionStyleIvalis === "function" ? await window.instructionStyleIvalis().catch(() => "") : "";
-    const entete = consigneIllustration(style, sujet === "lieu");
-    const texte = `${entete}THE ILLUSTRATION SHOWS: ${prompt}${refsTexte}${mise}`;
+    const { entete, texte } = promptIllustrationRecit(prompt, blobs, style, sujet, o);
     console.log(`🖋️ [MIA_ILLUSTRATEUR] La consigne du dessinateur : ${texte.slice(entete.length).trim()}`);
     const modeles = ["gpt-image-2", "gpt-image-1.5", "gpt-image-1"];
     const delais = [5000, 15000, 30000];

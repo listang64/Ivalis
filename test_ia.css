@@ -1,0 +1,115 @@
+/* Atelier d'images, modal indépendant des pages animées du livre. */
+#essai-ia {
+  --or: #e9c17a; --encre: #362114; --trait: #8660346b;
+  width: min(94vw, 1390px); height: min(92dvh, 970px); max-width: none; max-height: none;
+  padding: 0; margin: auto; overflow: hidden; border: 2px solid #ba8850; border-radius: 12px;
+  background: #171611; color: var(--encre); font: 16px/1.35 Georgia, serif; text-align: left;
+  box-shadow: 0 0 0 3px #241709, 0 0 0 4px #a77a44, 0 24px 70px #000b; color-scheme: light;
+  user-select: text;
+}
+#essai-ia[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
+#essai-ia::backdrop, #essai-ia .ia-zoom::backdrop { background: #0c0a08d9; }
+#essai-ia *, #essai-ia { box-sizing: border-box; }
+#essai-ia [hidden] { display: none !important; }
+#essai-ia :is(header,nav,footer,.ia-bilan,.ia-frise) { display: flex; align-items: center; }
+#essai-ia :is(header,footer) {
+  color: #edd4a7; background: radial-gradient(ellipse at 28% -30%,#503e27,transparent 55%),linear-gradient(115deg,#231e17,#111215);
+  padding: 13px clamp(14px,2.4vw,36px); gap: 16px;
+}
+#essai-ia svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linejoin: round; stroke-linecap: round; }
+#essai-ia .ia-sceau { display: grid; place-items: center; height: 49px; width: 49px; border-radius: 50%; border: 3px double #dfa955; color: #ffda8b; background: radial-gradient(#8b3921,#451410); }
+#essai-ia :is(h2,h3,h4) { font-family: 'Almendra', Georgia, serif; font-weight: bold; margin: 0; letter-spacing: 0; text-align: left; }
+#essai-ia h2 { font-size: 32px; color: #ffe3b5; line-height: 1.06; }
+#essai-ia header small { color: var(--or); font: bold 11px Georgia, serif; text-transform: uppercase; letter-spacing: .2em; }
+#essai-ia .ia-filet { flex: 1; background: linear-gradient(90deg, transparent, #bc975c,transparent); height: 1px; }
+#essai-ia .ia-filet::after { content: ""; display: block; width: 9px; height: 9px; background: var(--or); border: 2px solid #302517; outline: 1px solid #ba8c4b; margin: -6px auto; transform: rotate(45deg); }
+#essai-ia button {
+  cursor: pointer; font: bold 17px 'Almendra',Georgia,serif; color: inherit; margin: 0;
+  background: transparent; padding: 9px 16px; border: 1px solid #a87a45; border-radius: 5px;
+}
+#essai-ia button:disabled { opacity: .58; cursor: default; }
+#essai-ia button:enabled:hover { color: #ffdf97; background-color: #89602c45; }
+#essai-ia button:focus-visible { outline: 2px solid #f4ba54; outline-offset: -3px; }
+#essai-ia :is(header,.ia-zoom) > button { background: #3a2419; width: 36px; height: 36px; border-radius: 100%; padding: 0; font: 26px Georgia,serif; color: var(--or); }
+#essai-ia nav { border-block: 1px solid #bb8b4e; overflow-x: auto; background: #211a14; scrollbar-width: thin; }
+#essai-ia nav button { flex: 1 0 auto; border: 0; border-right: 1px solid #85603677; border-radius: 0; color: #e5cda6; padding: 13px 15px; }
+#essai-ia nav button[aria-pressed=true], #essai-ia .ia-lancer {
+  color: #ffebc4; background: linear-gradient(#993e27,#651c14); box-shadow: inset 0 1px #ffcd7b85,inset 0 -3px #da9a45;
+}
+#essai-ia nav small { font: 12px Georgia,serif; color: var(--or); }
+#essai-ia main {
+  overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: clamp(14px,2.1vw,36px);
+  background: radial-gradient(ellipse at 47% 25%,#fff5dc,#efdab2 80%,#ca9c64);
+  box-shadow: inset 0 0 40px #73461c45; scrollbar-color: #94612e #ebd1a5;
+}
+#essai-ia .ia-config { display: grid; grid-template-columns: 1.22fr 1fr; gap: 3%; }
+#essai-ia section { min-width: 0; }
+#essai-ia .ia-config section + section { border-left: 1px solid var(--trait); padding-left: 7%; }
+#essai-ia h3 { font-size: clamp(24px,2.2vw,34px); line-height: 1.12; color: #492412; }
+#essai-ia h3::before { content: "◆"; margin-right: .55em; color: #995323; font-size: 58%; vertical-align: 16%; }
+#essai-ia p { font: 15px/1.38 Georgia,serif; margin: 8px 0 15px; color: #654529; }
+#essai-ia fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
+#essai-ia label, #essai-ia summary { font: bold 17px 'Almendra',Georgia,serif; display: block; color: #4a2d17; margin: 13px 0 0; }
+#essai-ia :is(input,textarea,select) {
+  display: block; background: #fffaf0a6; box-shadow: inset 0 2px 6px #9657211c;
+  border-radius: 5px; border: 1px solid #ab7946; width: 100%; margin-top: 5px;
+  padding: 9px 12px; color: #301e10; font: 16px/1.35 Georgia,serif; min-width: 0; user-select: text;
+}
+#essai-ia :is(input,textarea,select):focus { outline: 2px solid #9a5524; }
+#essai-ia textarea { resize: vertical; }
+#essai-ia input[type=file] { font-size: 14px; padding: 6px; cursor: pointer; }
+#essai-ia summary { cursor: pointer; display: list-item; padding-block: 12px; border-top: 1px solid var(--trait); }
+#essai-ia a { color: #742b16; text-decoration: underline; }
+#essai-ia .ia-frise { margin-top: 18px; border-top: 1px solid var(--trait); padding-top: 14px; justify-content: space-around; color: #73401b; gap: 5px; }
+#essai-ia .ia-frise span { font-size: 13px; text-align: center; }
+#essai-ia .ia-frise svg { display: block; margin: 0 auto 5px; }
+#essai-ia footer { border-top: 2px solid #bb894a; }
+#essai-ia footer div { flex: 1; font-size: 14px; }
+#essai-ia .ia-lancer { min-width: 165px; }
+#essai-ia .ia-bilan { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; gap: 8px; overflow-wrap: anywhere; }
+#essai-ia .ia-bilan span { font-size: 19px; font-weight: bold; color: #76331b; }
+#essai-ia .ia-grille { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
+#essai-ia article { border: 1px solid #996a3e; background: #fff7e054; border-radius: 6px; padding: 9px; text-align: center; }
+#essai-ia article:last-child { grid-column: 1/-1; }
+#essai-ia h4 { font-size: 19px; text-align: center; color: #955020; margin-bottom: 7px; }
+#essai-ia h4 b { color: #482b19; padding-left: .35em; }
+#essai-ia .ia-image { display: grid; place-items: center; height: clamp(200px,32vh,410px); color: #91603b; background: radial-gradient(#fff9e885,#ad773123); }
+#essai-ia .ia-image svg { width: 56px; height: 56px; opacity: .55; stroke-width: .8; }
+#essai-ia .ia-image button { display: block; padding: 0; width: 100%; height: inherit; border: 0; cursor: zoom-in; }
+#essai-ia .ia-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#essai-ia .ia-cout { font-weight: bold; color: #64351b; font-size: 16px; margin: 7px auto 3px; }
+#essai-ia .ia-echec { color: #992b17; font-size: 14px; }
+#essai-ia article a { display: inline-block; font-size: 13px; margin-left: .8em; }
+#essai-ia .ia-zoom { background: #271f17; border: 1px solid var(--or); padding: 0; margin: auto; max-width: 96vw; max-height: 94dvh; }
+#essai-ia .ia-zoom > button { position: absolute; top: 8px; right: 8px; }
+#essai-ia .ia-zoom img { display: block; object-fit: contain; width: min(94vw,1250px); height: 75dvh; }
+#essai-ia .ia-attente svg { animation: ia-attente 1.2s ease-in-out infinite alternate; }
+@keyframes ia-attente { to { opacity: 1; color: #832717; transform: translateY(-4px); } }
+@media (max-width: 850px) {
+  #essai-ia { width: 97vw; height: 96dvh; }
+  #essai-ia .ia-config { display: block; }
+  #essai-ia .ia-config section + section { margin-top: 20px; border-top: 1px solid var(--trait); border-left: none; padding: 16px 0 0; }
+  #essai-ia .ia-grille { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #essai-ia :is(header,footer) { gap: 8px; padding: 8px 12px; }
+  #essai-ia footer { flex-wrap: wrap; }
+  #essai-ia footer div { flex: 1 0 100%; font-size: 13px; }
+  #essai-ia footer button { padding: 8px; font-size: 15px; }
+  #essai-ia h4 { font-size: 16px; }
+  #essai-ia .ia-grille { gap: 7px; }
+  #essai-ia article { padding: 5px; }
+}
+@media (max-height: 550px) {
+  #essai-ia header { padding-block: 4px; }
+  #essai-ia header :is(small,.ia-sceau) { display:none; }
+  #essai-ia header h2 { font-size: 22px; }
+  #essai-ia nav button { padding: 6px 12px; }
+}
+#essai-ia .ia-taux { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6em; }
+#essai-ia .ia-zoom nav { position: relative; }
+#essai-ia .ia-zoom nav button { font-size: 15px; }
+#essai-ia input::file-selector-button { background: #59351d; color: #fff0cf; border: 0; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+@media (max-width: 660px) {
+  #essai-ia > nav { display: grid; grid-template-columns: repeat(3,1fr); }
+  #essai-ia > nav button { padding: 6px 3px; font-size: 14px; }
+  #essai-ia > nav button:first-child { grid-row: span 2; }
+}

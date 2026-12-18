@@ -63,6 +63,7 @@
           texte: "Les outils de ceux qui construisent Ivalis.",
           entrees: [
               // (v477) « Les clans » (la réinitialisation d'un clan) a disparu avec les clans (CLAN_NOMADE.md).
+              ["test-ia", "Test IA", () => window.ouvrirTestIA()],
               ["studio", "Studio d'animation", () => window.ouvrirStudioAnimation && window.ouvrirStudioAnimation()],
               // (v540) Nico : « fais-moi cet export directement dans mon jeu, dans paramètres,
               // que je n'aie rien à installer » (export_firestore.js).

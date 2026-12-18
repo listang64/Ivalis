@@ -571,17 +571,8 @@ window.lancerIllustrationButin = async function(butin, idsPersonnages) {
 //
 //  Les armes ne comptent pas : elles ne se voient pas sur l'avatar.
 
-window.PROMPT_AVATAR_ARMURE =
-    "Deux images de référence te sont fournies. La PREMIÈRE est le personnage : "
-  + "son visage, sa silhouette, sa race, sa couleur de peau, sa coiffure et tous ses signes "
-  + "distinctifs doivent être reproduits À L'IDENTIQUE, sans la moindre variation. C'est la même "
-  + "personne, ni un frère, ni un cousin. La SECONDE image est une pièce d'équipement posée au sol : "
-  + "l'armure ou le vêtement que ce personnage doit désormais porter.\n\n"
-  + "Redessine le personnage de la première image en train de PORTER l'armure de la seconde. "
-  + "Reprends fidèlement ses matières, ses couleurs, ses ornements et sa coupe, ajustés au corps du "
-  + "personnage. Tout ce que portait le personnage sur le buste et le torse est remplacé par cette "
-  + "armure ; ses armes, en revanche, ne doivent PAS apparaître.\n\n"
-  + "Contexte de l'univers : Antique Fantastique (Antiquité magique, mythologie méditerranéenne).\n"
+const CADRAGE_RHABILLAGE =
+    "Contexte de l'univers : Antique Fantastique (Antiquité magique, mythologie méditerranéenne).\n"
   + "🛑 RÈGLE TECHNIQUE DÉFINITIVE (PRIORITAIRE SUR TOUT LE RESTE) : "
   + "Le personnage DOIT ÊTRE PLACÉ SUR UN FOND TOTALEMENT MAGENTA FLUO UNI (#FF00FF). "
   + "Il est STRICTEMENT INTERDIT de dessiner un décor, un paysage, un intérieur, une ombre au sol ou "
@@ -592,6 +583,23 @@ window.PROMPT_AVATAR_ARMURE =
   + "(peau, cheveux, tenue, métal, contours). Ses couleurs sont celles qu'il aurait en plein soleil. "
   + "Le personnage est vu de trois quarts, regardant vers la gauche, cadré en plan américain (coupé "
   + "aux genoux), exactement comme sur l'image de référence. Ne dessine aucun texte.";
+
+window.promptTenueDecrite = tenue =>
+    "Redessine exactement le personnage de la première image. Conserve son visage, sa silhouette, sa race, sa peau, sa coiffure et ses signes distinctifs. "
+    + "Seule sa tenue change. Tête nue, sans armes. Remplace ses vêtements par cette tenue complète : " + tenue + "\n\n"
+    + CADRAGE_RHABILLAGE;
+
+window.PROMPT_AVATAR_ARMURE =
+    "Deux images de référence te sont fournies. La PREMIÈRE est le personnage : "
+  + "son visage, sa silhouette, sa race, sa couleur de peau, sa coiffure et tous ses signes "
+  + "distinctifs doivent être reproduits À L'IDENTIQUE, sans la moindre variation. C'est la même "
+  + "personne, ni un frère, ni un cousin. La SECONDE image est une pièce d'équipement posée au sol : "
+  + "l'armure ou le vêtement que ce personnage doit désormais porter.\n\n"
+  + "Redessine le personnage de la première image en train de PORTER l'armure de la seconde. "
+  + "Reprends fidèlement ses matières, ses couleurs, ses ornements et sa coupe, ajustés au corps du "
+  + "personnage. Tout ce que portait le personnage sur le buste et le torse est remplacé par cette "
+  + "armure ; ses armes, en revanche, ne doivent PAS apparaître.\n\n"
+  + CADRAGE_RHABILLAGE;
 
 // LE COUVRE-CHEF SUR LE PORTRAIT. Le portrait de référence est toujours tête
 // nue (le héros de départ) : c'est le choix fait au moment d'équiper l'armure

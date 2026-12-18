@@ -1,0 +1,352 @@
+import { MODELES, plan, generer, chercherNanoBanana3 } from "./test_ia_api.js?v=1";
+
+const ids = Object.keys(MODELES);
+const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
+const signes = [
+    "M8 21v-3c0-2 2-2 2-4a5 5 0 1 1 4 0c0 2 2 2 2 4v3M4 21h16M6 4l-2 5 3 6M18 4l2 5-3 6",
+    "M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20ZM7 12V9c1-5 9-5 10 0v7l-4 2v-6l4-2M7 10l4 2v6l-4-2Z",
+    "M2 19 12 4l10 15H2ZM8 19l4-7 4 7M10 2l4 5m0-5-4 5",
+    "M8 3Q12 10 16 3l6 4-3 5-3-2 2 11H6l2-11-3 2-3-5Z M8 13h8M8 16h8",
+    "M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1ZM12 5v15M5 8h4m-4 4h4m6-4h4m-4 4h4"
+];
+const ico = i => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${signes[i]}"/></svg>`;
+const dollars = n => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 5 }).format(n) + " $";
+const champsCles = ["openai", "flux", "google"];
+const tests = new Map();
+let fenetre, onglet = "reglages", serie, occupe = false, arret = false, message = "";
+const $ = s => fenetre.querySelector(s);
+const valeur = id => $("#" + id).value.trim();
+const fractions = ["I", "II", "III", "IV", "V"];
+
+function monter() {
+    fenetre = document.createElement("dialog");
+    fenetre.id = "essai-ia";
+    fenetre.setAttribute("aria-labelledby","ia-titre");
+    fenetre.innerHTML = `
+    <header><span class="ia-sceau">${ico(4)}</span><div><small>Atelier d’Ivalis</small><h2 id="ia-titre">Test IA</h2></div>
+        <div class="ia-filet"></div><button data-ia="fermer" aria-label="Fermer">×</button></header>
+    <nav aria-label="Comparateur d’images">
+      <button data-tab="reglages">Paramètres</button>
+      ${ids.map(id => `<button data-tab="${id}">${MODELES[id].nom} <small></small></button>`).join("")}
+    </nav>
+    <main>
+    <div class="ia-config">
+      <section>
+        <h3>Le personnage</h3>
+        <p>Un même prompt pour les quatre IA. Chaque modèle reprend son propre portrait pour les quatre autres illustrations.</p>
+        <fieldset>
+          <label>Prompt du personnage
+          <textarea id="ia-prompt" rows="4" maxlength="4000" placeholder="Décris son apparence, sa race et sa tenue…">Une éclaireuse humaine de 32 ans, peau hâlée, cheveux noirs tressés, yeux verts et fine cicatrice au sourcil gauche. Tunique de lin ivoire, cape bleu nuit et fibule en bronze.</textarea></label>
+          <label>Nouvelle tenue
+          <input id="ia-tenue" maxlength="600" value="Cuirasse de bronze ciselé, jupe de cuir et cape pourpre"></label>
+          <label class="ia-fichier">Ou joindre une tenue de référence
+            <input id="ia-habit" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <label>Scène du récit
+          <textarea id="ia-scene" rows="2" maxlength="1500">Au crépuscule, le personnage observe les navires depuis les marches d’un temple surplombant le port d’Arcaï.</textarea></label>
+        </fieldset>
+        <div class="ia-frise">${etapes.map((nom,i) => `<span>${ico(i)}${nom}</span>`).join("")}</div>
+      </section>
+      <section>
+        <h3>Clés de test</h3>
+        <p>Les clés restent en mémoire jusqu’à la fermeture. Chaque clé est envoyée uniquement au service indiqué.</p>
+        <label>OpenAI · GPT Image 2 <input type="password" id="openai" autocomplete="off" placeholder="Clé OpenAI" spellcheck="false"></label>
+        <label>FLUX 3.1 · Fast et Quality
+          <select id="ia-flux"><option value="bfl">Black Forest Labs</option><option value="fal">fal.ai</option></select>
+          <input type="password" id="flux" autocomplete="off" placeholder="Clé commune aux deux variantes" spellcheck="false"></label>
+        <label>Google AI Studio · Nano Banana
+          <select id="ia-google"><option value="gemini-3-pro-image">Gemini 3 Pro Image · Nano Banana Pro</option>
+          <option value="auto-nano-3">Nano Banana 3 · rechercher dans mon compte</option>
+          <option value="gemini-nano-banana-2.1">Nano Banana 2.1</option><option value="autre">Autre identifiant Google…</option></select>
+          <input id="ia-id" hidden placeholder="Identifiant exact du modèle Google" maxlength="100">
+          <input type="password" id="google" autocomplete="off" placeholder="Clé Google" spellcheck="false"></label>
+        <p id="ia-note-google" hidden>Si Google ne propose pas Nano Banana 3 sous ce nom, cet essai sera bloqué avant la génération.</p>
+        <details><summary>Formats et tarifs en dollars HT</summary>
+          <p>GPT Image 2 et FLUX direct reprennent les dimensions du jeu. Google utilise les ratios correspondants en 1K, fal.ai en 2K et 1K pour le pion. Les qualités propres à OpenAI ne sont pas transposables.</p>
+          <p>Calcul selon les unités reçues, sinon estimation indiquée. Tarifs standard LiteLLM 1.114.1. Les éventuels changements de janvier 2027 restent à confirmer.</p>
+          <p><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">OpenAI</a> · 5 / 8 / 30 $ par million de tokens de texte entrant, image entrante et image sortante.</p>
+          <p><a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">Google</a> · Entrée, image et texte en sortie par million de tokens. Pro 2 / 120 / 12 $. Version 2.1 1,50 / 30 / 7,50 $. Sans détail, estimation par image.</p>
+          <p><a href="https://fal.ai/models/blackforestlabs/flux-3.1/text-to-image" target="_blank" rel="noreferrer">fal.ai</a> · 1K / 2K. Fast 0,015 / 0,04 $. Quality 0,03 / 0,06 $.</p>
+          <p>Pour simuler une hausse annoncée sur ton compte, indique le pourcentage ci-dessous. Le calcul se met à jour sans lancer de génération.</p>
+          <div class="ia-taux">${["OpenAI","FLUX","Google"].map((nom,i) => `<label>${nom} (%)<input type="number" step="any" min="0" max="1000" value="0" id="taux-${champsCles[i]}"></label>`).join("")}</div>
+          <label>Autre modèle Google · tarif par image si connu ($)
+          <input id="ia-prix-google" type="number" step="any" min="0" placeholder="Facultatif"></label>
+          <label>Prix du crédit <a href="https://docs.bfl.ai/" target="_blank" rel="noreferrer">Black Forest Labs</a> en USD
+          <input id="ia-credit" type="number" step="any" min="0.000001" value="0.01"></label>
+        </details>
+      </section>
+    </div>
+    <section class="ia-galerie" hidden></section>
+    </main>
+    <footer><div role="status" aria-live="polite"></div><button data-ia="vider">Nouvel essai</button>
+    <button class="ia-lancer" data-ia="lancer"></button></footer>
+    <dialog class="ia-zoom" aria-label="Illustration agrandie"><img alt=""><nav aria-label="Comparer cette illustration"></nav><button data-ia="reduire" aria-label="Fermer l’image">×</button></dialog>`;
+    document.body.append(fenetre);
+    fenetre.addEventListener("click", agir);
+    fenetre.addEventListener("cancel", e => {
+        if (e.target === fenetre) { e.preventDefault(); fermer(); }
+    });
+    fenetre.addEventListener("keydown", e => e.stopPropagation());
+    fenetre.addEventListener("input", e => {
+        if (e.target.id === "ia-flux") $("#flux").value = "";
+        if (e.target.id === "ia-google") {
+            $("#ia-id").hidden = valeur("ia-google") !== "autre";
+            $("#ia-note-google").hidden = valeur("ia-google") !== "auto-nano-3";
+        }
+        if (e.target.id === "ia-habit") $("#ia-tenue").disabled = !!e.target.files.length;
+        message = "";
+        pied();
+    });
+}
+
+function fermer() {
+    if (occupe) {
+        arret = true;
+        message = "Arrêt après la requête en cours. Les clés seront effacées à la fermeture.";
+        pied();
+        return;
+    }
+    champsCles.forEach(k => { $("#" + k).value = ""; });
+    fenetre.close();
+}
+function vider() {
+    if (occupe || !confirm("Effacer les résultats de cet essai pour changer les réglages ?")) return;
+    for (const lot of tests.values()) for (const r of lot) if (r?.url) URL.revokeObjectURL(r.url);
+    tests.clear();
+    serie = null;
+    message = "";
+    changer("reglages");
+}
+function changer(id) {
+    onglet = id;
+    for (const b of fenetre.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", b.dataset.tab === id);
+    const bouton = $('[data-tab="'+id+'"]');
+    bouton.closest("nav").scrollLeft = bouton.offsetLeft - (bouton.closest("nav").clientWidth - bouton.offsetWidth)/2;
+    $(".ia-config").hidden = id !== "reglages";
+    $(".ia-galerie").hidden = id === "reglages";
+    $("main").scrollTop = 0;
+    afficher();
+}
+function tarif(id, resultat) {
+    const estimation = Number(valeur("ia-prix-google"));
+    const prix = resultat?.prix || (resultat?.url && id === "nano" && estimation > 0 ? { estime: true, usd: estimation } : null);
+    if (!prix) return null;
+    const taux = $("#taux-" + MODELES[id].cle);
+    const hausse = taux.validity.valid ? Number(taux.value) / 100 : 0;
+    const usd = prix.credits != null ? prix.credits * (Number(valeur("ia-credit")) > 0 ? Number(valeur("ia-credit")) : .01) : prix.usd;
+    return { ...prix, usd: usd * (1 + hausse), estime: prix.estime || hausse > 0, hausse };
+}
+function montant(prix) {
+    return prix ? (prix.estime ? "≈ " : "") + dollars(prix.usd) + (prix.hausse ? " (simulation)" : "") : "Prix indisponible";
+}
+const fait = id => (tests.get(id) || []).filter(r => r?.url).length;
+const cibles = () => (onglet === "reglages" ? ids : [onglet]).filter(id => valeur(MODELES[id].cle) && fait(id) < 5);
+
+function pied() {
+    const liste = cibles();
+    const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
+    const bouton = $('[data-ia="lancer"]');
+    bouton.disabled = occupe ? arret : !nombre;
+    bouton.textContent = occupe ? (arret ? "Arrêt demandé" : "Arrêter après cette image")
+        : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
+    $('[data-ia="vider"]').hidden = !serie || occupe;
+    const aide = onglet === "reglages" ? "Renseigne au moins une clé pour commencer." : "Ajoute la clé dans Paramètres.";
+    $('[role="status"]').textContent = message || (nombre ?
+        `${liste.length} modèle${liste.length > 1 ? "s" : ""} · Générations payantes · ${serie ? "Réglages figés pour cet essai." : "5 images par modèle."}` :
+        (onglet === "reglages" ? ids : [onglet]).every(id => fait(id) === 5) ? "Essai terminé." : aide);
+}
+
+function afficher() {
+    for (const id of ids) {
+        const tab = $('[data-tab="'+id+'"] small');
+        tab.textContent = tests.has(id) ? fait(id) + "/5" : "";
+    }
+    $("fieldset").disabled = !!serie || occupe;
+    for (const el of fenetre.querySelectorAll(".ia-config input, .ia-config select")) {
+        if (el.closest("fieldset")) continue;
+        const fige = el.id === "ia-flux" ? fait("fast") + fait("quality") :
+            ["ia-google", "ia-id"].includes(el.id) ? fait("nano") : 0;
+        el.disabled = occupe || fige > 0;
+    }
+    if (onglet !== "reglages") galerie();
+    pied();
+}
+
+function galerie() {
+    const id = onglet, lot = tests.get(id) || [];
+    const couts = lot.map(r => tarif(id,r)).filter(Boolean);
+    const total = couts.reduce((s,r) => s + r.usd, 0);
+    const cfg = config();
+    if (fait("nano")) cfg.google = serie.google;
+    const nom = id === "nano" ? (cfg.google === "auto-nano-3" ? "Nano Banana 3" : cfg.google) : id === "gpt" ? MODELES.gpt.modele :
+        (cfg.flux === "fal" ? "fal.ai" : "Black Forest Labs") + " · " + id;
+    const g = $(".ia-galerie");
+    g.innerHTML = `<div class="ia-bilan"><h3></h3><span></span></div>
+        <div class="ia-grille">${etapes.map((titre,i) => `<article>
+          <h4>${fractions[i]} <b>${titre}</b></h4>
+          <div class="ia-image"></div><div class="ia-cout"></div><small></small>
+        </article>`).join("")}</div>
+        <p>Prix hors taxes en dollars. Résultats gardés dans cet onglet du navigateur jusqu’au rechargement. Clique sur une image pour la comparer en grand. Le signe ≈ indique une estimation.</p>`;
+    g.querySelector("h3").textContent = nom;
+    g.querySelector(".ia-bilan span").textContent = couts.length
+        ? (couts.length < fait(id) ? "Sous-total " : "Total ") + (couts.some(r => r.estime) ? "≈ " : "") + dollars(total) : "5 illustrations";
+    g.querySelectorAll("article").forEach((a,i) => {
+        const r = lot[i], cadre = a.querySelector(".ia-image");
+        if (r?.url) {
+            cadre.innerHTML = `<button data-zoom="${i}"><img alt="${etapes[i]}"></button>`;
+            const img = cadre.querySelector("img");
+            img.src = r.url;
+            img.onload = () => { a.querySelector("small").textContent = img.naturalWidth + " × " + img.naturalHeight; };
+            a.querySelector(".ia-cout").textContent = montant(tarif(id,r)) + (r.prix?.credits != null ? " · " + r.prix.credits + " crédits" : "");
+            const lien = document.createElement("a");
+            lien.href = r.url; lien.download = id + "-" + (i+1) + "." + r.extension;
+            lien.textContent = "Télécharger";
+            a.append(lien);
+        } else {
+            cadre.innerHTML = ico(i);
+            const statut = a.querySelector(".ia-cout");
+            statut.textContent = r?.erreur || (r?.enCours ? "Dessin en cours…" : "En attente");
+            if (r?.enCours) cadre.classList.add("ia-attente");
+            if (r?.erreur) statut.classList.add("ia-echec");
+        }
+    });
+}
+
+function config() {
+    return { google: valeur("ia-google") === "autre" ? valeur("ia-id") : valeur("ia-google"),
+        flux: valeur("ia-flux"), credit: Number(valeur("ia-credit")) };
+}
+async function preparer() {
+    const habit = $("#ia-habit").files[0];
+    const cfg = config();
+    if (!valeur("ia-prompt") || !valeur("ia-scene") || (!habit && !valeur("ia-tenue")))
+        throw new Error("Complète les descriptions dans Paramètres.");
+    if (cfg.flux === "bfl" && !(cfg.credit > 0)) throw new Error("Vérifie le prix d’un crédit.");
+    if (habit) {
+        if (!["image/png","image/jpeg","image/webp"].includes(habit.type)) throw new Error("Utilise un fichier PNG, JPEG ou WebP.");
+        const url = URL.createObjectURL(habit);
+        try {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            cfg.habit = await window.imageVersBlobPng(url);
+            if (!cfg.habit) throw new Error();
+        } catch { throw new Error("La tenue de référence est illisible."); }
+        finally { URL.revokeObjectURL(url); }
+    }
+    cfg.etapes = plan({ description: valeur("ia-prompt"), tenue: valeur("ia-tenue"), habit,
+        scene: valeur("ia-scene"), style: await window.instructionStyleIvalis() });
+    return cfg;
+}
+
+async function illustrer(id, lot, i) {
+    const refs = [];
+    if (i) {
+        const png = await window.imageVersBlobPng(lot[0].url, i === 4 ? "#FFFFFF" : "#FF00FF");
+        if (!png) throw new Error("Portrait illisible.");
+        refs.push(png);
+        if (i === 3 && serie.habit) refs.push(serie.habit);
+    }
+    const { blob, prix } = await generer(id, valeur(MODELES[id].cle), serie, serie.etapes[i], refs);
+    if (!/^image\/(png|webp|jpeg)$/i.test(blob.type)) throw new Error("Format d’image inattendu.");
+    const source = URL.createObjectURL(blob);
+    try {
+        const img = new Image();
+        img.src = source;
+        await img.decode();
+        const final = i === 4 ? source : await window.detourerFondMagenta(source);
+        if (final === source) return { url: source, prix, extension: blob.type.split("/")[1] };
+        const detouree = await (await fetch(final)).blob();
+        URL.revokeObjectURL(source);
+        return { url: URL.createObjectURL(detouree), prix, extension: "png" };
+    } catch {
+        URL.revokeObjectURL(source);
+        throw new Error("Image reçue illisible. Vérifie la facturation.");
+    }
+}
+
+async function lancer() {
+    if (occupe) { arret = true; pied(); return; }
+    const liste = cibles();
+    if (!liste.length) return;
+    const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
+    const google = fait("nano") ? serie.google : config().google;
+    const modeles = liste.map(id => id === "nano" ? (google === "auto-nano-3" ? "Nano Banana 3" : google) : MODELES[id].nom);
+    if (!confirm(`Lancer ${nombre} ${nombre === 1 ? "génération payante" : "générations payantes"} ?\n${modeles.join(" · ")}\nLes références seront envoyées aux fournisseurs sélectionnés.`)) return;
+    occupe = true;
+    arret = false;
+    message = "Préparation des références…";
+    afficher();
+    try {
+        const cfg = serie ? { ...serie, ...config() } : await preparer();
+        if (fait("nano")) cfg.google = serie.google;
+        if (liste.includes("nano") && !/^[\w.-]+$/.test(cfg.google)) throw new Error("Vérifie l’identifiant du modèle Google.");
+        if (liste.includes("nano") && cfg.google === "auto-nano-3") {
+            cfg.google = await chercherNanoBanana3(valeur("google"));
+        }
+        serie = cfg;
+        let erreurs = 0;
+        for (const id of liste) {
+            if (arret) break;
+            const lot = tests.get(id) || [];
+            tests.set(id, lot);
+            if (id === liste[0]) changer(id);
+            for (let i=0; i<etapes.length && !arret; i++) {
+                if (lot[i]?.url) continue;
+                message = MODELES[id].nom + " · " + etapes[i] + " · " + (i+1) + "/5";
+                lot[i] = { enCours: true };
+                afficher();
+                try { lot[i] = await illustrer(id, lot, i); }
+                catch (e) {
+                    lot[i] = { erreur: e.message };
+                    erreurs++;
+                    if (!i) break; // Sans le portrait de CE modèle, aucun dérivé.
+                }
+            }
+        }
+        message = arret ? "Essai arrêté. Les images terminées sont conservées." :
+            erreurs ? "Certaines images ont échoué. Vérifie les coûts avant de relancer les images manquantes." : "";
+    } catch (e) {
+        message = e instanceof TypeError ? "Accès au modèle impossible. Vérifie tes réglages." : e.message;
+    }
+    finally { if (!ids.some(fait)) serie = null; occupe = false; afficher(); }
+}
+
+function agrandir(i, actif) {
+    const grand = $(".ia-zoom");
+    const visuel = grand.querySelector("img");
+    visuel.src = tests.get(actif)[i].url;
+    visuel.alt = etapes[i] + " · " + MODELES[actif].nom;
+    const nav = grand.querySelector("nav");
+    nav.replaceChildren();
+    for (const id of ids) {
+        const r = tests.get(id)?.[i];
+        if (!r?.url) continue;
+        const b = document.createElement("button");
+        b.dataset.zoom = i;
+        b.dataset.modele = id;
+        b.setAttribute("aria-pressed", id === actif);
+        b.textContent = MODELES[id].nom + " · " + montant(tarif(id,r));
+        nav.append(b);
+    }
+    if (!grand.open) grand.showModal();
+    nav.querySelector('[aria-pressed="true"]').focus();
+}
+
+function agir(e) {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.tab) changer(b.dataset.tab);
+    if (b.dataset.zoom != null) agrandir(Number(b.dataset.zoom), b.dataset.modele || onglet);
+    if (b.dataset.ia === "reduire") $(".ia-zoom").close();
+    if (b.dataset.ia === "fermer") fermer();
+    if (b.dataset.ia === "vider") vider();
+    if (b.dataset.ia === "lancer") lancer();
+}
+
+window.ouvrirTestIA = () => {
+    if (!fenetre) monter();
+    if (fenetre.open) return;
+    message = "";
+    fenetre.showModal();
+    changer("reglages");
+};

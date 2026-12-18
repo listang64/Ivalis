@@ -275,6 +275,8 @@
     // (v318) Tout compte : pendant un tour du MJ, dans son relevé (les IA du
     // combat à part) ; en dehors, dans le relevé « hors MJ ».
     window.fetch = async function (entree, options) {
+        // Les essais ont leurs propres clés et leur propre relevé, hors budget de la partie.
+        if (options?.ivalisUsage === "test-images") return vraiFetch(entree, options);
         const reponse = await vraiFetch(entree, options);
         try {
             const url = typeof entree === "string" ? entree : (entree && entree.url) || "";
