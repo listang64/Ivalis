@@ -564,12 +564,16 @@ export async function agir(cible) {
     if (!e) return;
     if (li === "aller" || li === "chercher") {
         son();
-        if (!window.VOYAGE_RP || typeof window.VOYAGE_RP.proposer !== "function") return noter("Le voyage n'est pas prêt.");
+        if (!window.VOYAGE_RP || typeof window.VOYAGE_RP.voterDepart !== "function") return noter("Le voyage n'est pas prêt.");
         noter("Le groupe en parle…");
         const o = li === "aller" ? { mode: "aller", cibleId: e.ID_Lieu || e.id, nom: nomDe(e), source: "lieux", silencieux: true }
                                  : { mode: "chercher", cibleId: e.id, nom: nomDe(e), region: Number(e.Region) || 0, source: "lieux", silencieux: true };
         let r = null;
-        try { r = await window.VOYAGE_RP.proposer(o); } catch (er) { console.warn("[Lieux] Le voyage :", er); }
+        try {
+            window.GRIMOIRE_RECIT?.allerAuDepart();
+            r = await window.VOYAGE_RP.voterDepart([], o);
+            if (r?.refus) window.annoncerVoyage?.(r.refus);
+        } catch (er) { console.warn("[Lieux] Le voyage :", er); }
         if (!r) return noter("Le voyage n'a pas pu être proposé.");
         if (r.refus) return noter(r.refus);
         if (r.occupe) return noter("Un voyage est déjà en cours.");

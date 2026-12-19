@@ -2837,9 +2837,6 @@ async function supprimerPersonnageBDD(idPersonnage) {
 //  CLES API (stockees dans le localStorage du navigateur - projet prive)
 // =========================================================================
 const CLES_LS = {
-  gemini: "ivalis_GEMINI_API_KEY", // <-- Ajout de Gemini
-  // La seconde clé, celle des IA du combat (v278, cles_gemini.js).
-  gemini2: "ivalis_GEMINI_API_KEY_2",
   mistral: "ivalis_MISTRAL_API_KEY",
   openai: "ivalis_OPENAI_API_KEY",
   cloudName: "ivalis_CLOUDINARY_CLOUD_NAME",
@@ -2849,8 +2846,6 @@ const CLES_LS = {
 
 function lireClesApi() {
   return {
-    gemini: (localStorage.getItem(CLES_LS.gemini) || "").trim(),
-    gemini2: (localStorage.getItem(CLES_LS.gemini2) || "").trim(),
     mistral: (localStorage.getItem(CLES_LS.mistral) || "").trim(),
     openai: (localStorage.getItem(CLES_LS.openai) || "").trim(),
     cloudName: (localStorage.getItem(CLES_LS.cloudName) || "").trim(),
@@ -2861,8 +2856,6 @@ function lireClesApi() {
 
 function prefillClesApi() {
   const cles = lireClesApi();
-  document.getElementById("cle-gemini").value = cles.gemini;
-  document.getElementById("cle-gemini-2").value = cles.gemini2;
   document.getElementById("cle-mistral").value = cles.mistral;
   document.getElementById("cle-openai").value = cles.openai;
   document.getElementById("cle-cloud-name").value = cles.cloudName;
@@ -2878,8 +2871,6 @@ function ouvrirClesApi(idFenetreSortante) {
 }
 
 function sauvegarderClesApi() {
-  localStorage.setItem(CLES_LS.gemini, document.getElementById("cle-gemini").value.trim());
-  localStorage.setItem(CLES_LS.gemini2, document.getElementById("cle-gemini-2").value.trim());
   localStorage.setItem(CLES_LS.mistral, document.getElementById("cle-mistral").value.trim());
   localStorage.setItem(CLES_LS.openai, document.getElementById("cle-openai").value.trim());
   localStorage.setItem(CLES_LS.cloudName, document.getElementById("cle-cloud-name").value.trim());
@@ -2891,7 +2882,7 @@ function sauvegarderClesApi() {
 
 function basculerAffichageCles(afficher) {
   const type = afficher ? "text" : "password";
-  ["cle-gemini", "cle-gemini-2", "cle-mistral", "cle-openai", "cle-cloud-name", "cle-cloud-key", "cle-cloud-secret"].forEach((id) => {
+  ["cle-mistral", "cle-openai", "cle-cloud-name", "cle-cloud-key", "cle-cloud-secret"].forEach((id) => {
     document.getElementById(id).type = type;
   });
 }
@@ -2908,8 +2899,6 @@ function afficherMessageClesApi(texte, estErreur) {
 // --- IMPORT / EXPORT DES CLES API (fichier JSON local, pratique sur iPad) ---
 function creerFichierExempleClesApi() {
   const exemple = {
-    GEMINI_API_KEY: "",
-    GEMINI_API_KEY_2: "",
     MISTRAL_API_KEY: "",
     OPENAI_API_KEY: "",
     CLOUDINARY_CLOUD_NAME: "",
@@ -2940,8 +2929,6 @@ function importerFichierClesApi(evenement) {
     try {
       const donnees = JSON.parse(lecteur.result);
 
-      document.getElementById("cle-gemini").value = (donnees.GEMINI_API_KEY || "").trim();
-      document.getElementById("cle-gemini-2").value = (donnees.GEMINI_API_KEY_2 || "").trim();
       if (typeof donnees.MISTRAL_API_KEY === "string") document.getElementById("cle-mistral").value = donnees.MISTRAL_API_KEY.trim();
       document.getElementById("cle-openai").value = (donnees.OPENAI_API_KEY || "").trim();
       document.getElementById("cle-cloud-name").value = (donnees.CLOUDINARY_CLOUD_NAME || "").trim();
@@ -3521,7 +3508,7 @@ async function genererCompagnonEnArrierePlan(donnees, idPersonnage) {
                     method: "POST",
                     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
                     body: JSON.stringify({ model, prompt, n: 1, size: window.TAILLE_IMAGE_COMPAGNON,
-                                           quality: "medium", output_format: "png", moderation: "low" })
+                                           quality: "low", output_format: "png", moderation: "low" })
                 });
                 statut = rep.status;
                 texte = await rep.text();
@@ -3550,11 +3537,11 @@ async function genererCompagnonEnArrierePlan(donnees, idPersonnage) {
 // LE NOM RP DE L'ATTAQUE DU COMPAGNON (Nico : « dans le descriptif de
 // l'attaque, c'est marqué TECHNIQUE et technique inconnue de ce poste. Fais en
 // sorte qu'une IA crée un nom RP à cette attaque quand on crée le compagnon »).
-// Gemini le tire de la description de la bête : deux à quatre mots, en
+// Mistral le tire de la description de la bête : deux à quatre mots, en
 // français, sans chiffre. Rendu "" si l'IA ne répond pas — la fenêtre de tour
 // retombe alors sur « Attaque de <nom> ».
 window.nommerAttaqueCompagnon = async function(compagnon) {
-    const cle = lireClesApi().gemini;
+    const cle = lireClesApi().mistral;
     const c = compagnon || {};
     if (!cle || !String(c.description || "").trim()) return "";
     const consigne = "Univers : Antiquité fantastique (mythes grecs et romains, magie ancienne). "
@@ -3563,10 +3550,7 @@ window.nommerAttaqueCompagnon = async function(compagnon) {
         + "de deux à quatre mots, sans chiffre, sans guillemets, sans le nom de la bête. "
         + "Exemples du ton : « Croc du chasseur », « Ruée des cornes », « Serres de tempête ».";
     try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cle}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const res = await window.fetchMistral("pion", JSON.stringify({
                 systemInstruction: { parts: [{ text: consigne }] },
                 contents: [{ role: "user", parts: [{ text: `Le compagnon${c.nom ? ` s'appelle ${c.nom}` : ""}. `
                     + `Le joueur le décrit ainsi : « ${String(c.description).trim()} ».` }] }],
@@ -3576,8 +3560,7 @@ window.nommerAttaqueCompagnon = async function(compagnon) {
                     parameters: { type: "OBJECT", properties: { nom: { type: "STRING", description: "2 à 4 mots" } }, required: ["nom"] }
                 }] }],
                 toolConfig: { functionCallingConfig: { mode: "ANY" } }
-            })
-        });
+            }));
         const data = await res.json();
         const appel = data.candidates?.[0]?.content?.parts?.find(p => p.functionCall)?.functionCall;
         return window.nettoyerNomAttaque(appel?.args?.nom);
@@ -3753,7 +3736,7 @@ async function genererEtStockerPortrait(donnees) {
     form.append("image[]", blobTenue, "tenue.png");
     form.append("n", "1");
     form.append("size", taillePortrait);
-    form.append("quality", "medium");
+    form.append("quality", "low");
     form.append("output_format", "png");
     // Aucun en-tête Content-Type : le navigateur pose lui-même la frontière multipart.
     optionsOpenAI = { method: "POST", headers: { "Authorization": "Bearer " + cles.openai }, body: form };
@@ -3764,7 +3747,7 @@ async function genererEtStockerPortrait(donnees) {
     output_format: "png", // On demande du PNG pour la transparence
     n: 1,
     size: taillePortrait,
-    quality: "medium",
+    quality: "low",
     moderation: "low"
   };
 
@@ -3792,7 +3775,7 @@ async function genererEtStockerPortrait(donnees) {
     form.append("image[]", blobTenue, "tenue.png");
     form.append("n", "1");
     form.append("size", taillePortrait);
-    form.append("quality", "medium");
+    form.append("quality", "low");
     form.append("output_format", "png");
     return { method: "POST", headers: { "Authorization": "Bearer " + cles.openai }, body: form };
   };

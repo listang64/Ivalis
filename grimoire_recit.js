@@ -52,8 +52,6 @@ const finDuRecit = () => premiereSuite() + Math.max(2, etat.elements.length);
 const MOTS_PAR_SECONDE = 17;           // « les phrases doivent s'écrire quand même vite »
 const AUTEURS_RECRITS = ["DESTIN", "SYSTEME_TEMPS"];
 const DELAI_LITE_MS = 25000;
-const MODELE_LITE = "gemini-flash-lite-latest";
-const MODELE_PLUME = "gemini-3.8-flash";
 
 const etat = {
     actif: false, idPartie: null, messages: [], initialRecu: false,
@@ -638,7 +636,10 @@ function paginer(entrees) {
     // RP » ; « à la place du post-it du narrateur, un bouton discret, comme écrit à la main, toujours à la fin du
     // récit ». Au bout du chapitre en cours, une place gardée sur la page : la plume des joueurs et l'appel du
     // Narrateur s'y posent (placerZoneEcriture). Pas de place assez grande en bas de la page : elle passe à la suivante.
+    // Fermer les pages illustrées avant de réserver la plume. Sinon les derniers
+    // portraits peuvent se retrouver sur une autre double page après les boutons.
     if (!etat.lecture) {
+        while (portraitsEnAttente.length || enAttente.length) fermer();
         boite.insertAdjacentHTML("beforeend", PLACE_ECRITURE);
         if (deborde()) { boite.lastElementChild.remove(); fermer(); boite.insertAdjacentHTML("beforeend", PLACE_ECRITURE); }
     }
@@ -721,6 +722,7 @@ function rendre() {
             }
         });
     }
+    etat.totaux = {};
     const recit = paginer(entrees);
     // (Une page de droite garde sa marge basse pour le parchemin d'écriture.)
     const html = [...sommaireHtml(), ...recit.map(h => `<div class="contenu-page page-recit">${h}</div>`)];
@@ -917,19 +919,11 @@ function creerElements() {
       </form>
       <div class="plume-occupee" id="recit-plume-occupee" aria-live="polite"></div>
       <button type="button" class="bouton-main bouton-narrateur" id="recit-postit" aria-label="Appeler le Narrateur pour la suite">
-        <span class="mot-narrateur">Appeler le Narrateur</span><span class="compte-narrateur" id="recit-compte-narrateur"></span></button>`;
+        <span class="mot-narrateur">Appeler le Narrateur</span><span class="compte-narrateur" id="recit-compte-narrateur"></span></button>
+      <button type="button" class="bouton-main bouton-narrateur" id="recit-partir">
+        <span class="mot-narrateur">Partir</span><span class="compte-narrateur"></span></button>`;
     const postit = ecriture.querySelector("#recit-postit");
-    // (v369) « LECTURE TERMINÉE » : le même marque-page, plus petit, qui sort à
-    // la place du papier d'écriture tant que tout le monde n'a pas fini de lire.
-    const lecture = document.createElement("div");
-    lecture.className = "recit-ecriture recit-lecture";
-    lecture.id = "recit-lecture";
-    lecture.innerHTML = `<div class="papier-ecriture papier-lecture">
-        <button type="button" class="bouton-lecture" id="recit-lecture-bouton">Lecture terminée</button>
-        <div class="attente-lecture" id="recit-lecture-attente"></div>
-        <button type="button" class="forcer-lecture" id="recit-lecture-forcer" hidden>forcer la lecture finie pour tous (DEV)</button></div>`;
-    papierDechire(lecture.querySelector(".papier-ecriture"));
-    avantLivre(lecture);
+    const partir = ecriture.querySelector("#recit-partir");
     const poussiere = document.createElement("div");
     poussiere.className = "recit-poussiere";
     poussiere.id = "recit-poussiere";
@@ -943,9 +937,8 @@ function creerElements() {
         + `<button type="button" class="fleche-recit" data-sens="suiv" aria-label="Page suivante" title="Page suivante"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2.5 2 L7.5 8 L2.5 14"/></svg></button>`;
     scene.appendChild(fleches);
     toucherVite(fleches, (cible) => { const b = cible.closest && cible.closest(".fleche-recit"); if (!b) return false; tournerLaPageDuRecit(b.dataset.sens === "suiv"); return true; }, true);
-    elts = { portrait, avatar, avatars, notes, postit, ecriture, lecture, poussiere, fleches, saisie: ecriture.querySelector("textarea"), form: ecriture.querySelector("form") };
-    toucherVite(lecture.querySelector("#recit-lecture-bouton"), () => terminerLecture());
-    toucherVite(lecture.querySelector("#recit-lecture-forcer"), () => forcerLecturePourTous());
+    elts = { portrait, avatar, avatars, notes, postit, ecriture, partir, poussiere, fleches, saisie: ecriture.querySelector("textarea"), form: ecriture.querySelector("form") };
+    toucherVite(partir, () => demanderDepart());
     elts.form.addEventListener("submit", (ev) => { ev.preventDefault(); envoyer(); });
     elts.saisie.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); envoyer(); } });
     elts.saisie.addEventListener("input", surSaisie);          // (v387) la plume se prend à la première lettre
@@ -1276,6 +1269,29 @@ async function reinitialiserChapitre() {
         return true;
     } catch (e) { console.error("Le livre : remettre le chapitre à zéro", e); alert("Le chapitre n'a pas pu être remis à zéro : " + (e.message || e)); return false; }
 }
+function allerAuDepart() {
+    if (!etat.actif) return;
+    if (etat.lecture) { etat.lecture = null; rendre(); }
+    G().allerALaPage(() => finDuRecit() - 2);
+}
+function titreDepart(v) {
+    if (v?.Analyse) return "Préparation du trajet…";
+    if (!v?.Destination) return "Partir";
+    return (v.Destination.mode === "chercher" ? "Chercher " : "Partir vers ") + v.Destination.nom;
+}
+async function demanderDepart() {
+    if (!elts || etat.departEnCours || !window.VOYAGE_RP) return;
+    const vote = window.VOYAGE_RP.voteDepart();
+    if (!vote && elts.partir.disabled) return;
+    etat.departEnCours = true;
+    son("page-prise", .6);
+    majInterface();
+    try {
+        const r = await window.VOYAGE_RP.voterDepart(etat.messages, null, vote?.Id);
+        if (r?.refus) window.annoncerVoyage?.(r.refus);
+    } catch (e) { window.annoncerVoyage?.("Impossible d’enregistrer le départ. Réessaie."); }
+    finally { etat.departEnCours = false; majInterface(); }
+}
 function allerAuRecit() {
     if (!etat.actif) return;
     if (etat.lecture) { etat.lecture = null; rendre(); }
@@ -1338,7 +1354,7 @@ function majInterface() {
     const lecture = etatLecture();
     // (v548) La zone d'écriture est dans la page, au bout du récit : elle ne dépend plus de la page ouverte.
     const ouvrir = !bloque && !ecrit && !!heros && !lecture.enAttente;
-    majLecture(lecture, recit && posee && !ecrit && !combat && lecture.enAttente, fige);
+    etat.lectureDisponible = !ecrit && !combat && lecture.enAttente;
     // (v396) Le Narrateur écrit, ou sa page attend encore ma « Lecture terminée » :
     // le chat vocal (vocal.js) baisse la voix des autres.
     annoncerLecture(!!ecrit || (lecture.enAttente && lecture.attenduMoi && !lecture.luMoi));
@@ -1374,10 +1390,23 @@ function majInterface() {
     // (son tour, les dés qu'il attend, sa page qui s'écrit).
     if (etat.narrateurDemande && (etat.verrou || attente.manquants.length || Date.now() - etat.narrateurDemande > 15000)) etat.narrateurDemande = 0;
     // (v370) Tant que tout le monde n'a pas fini de lire, on ne relance pas le Narrateur.
+    const vote = window.VOYAGE_RP?.voteDepart?.();
+    const enRoute = !!window.PARTIE_DATA?.Voyage_Groupe?.Etat;
     const narrateurOccupe = !!etat.narrateurDemande || bloque || ecrit || lecture.enAttente;
+    const partir = elts.partir;
+    const nb = vote ? Object.keys(vote.Votes).length : 0;
+    const appels = appelsNarrateur();
+    const total = vote ? vote.Votants.length : appels.attendus.length;
+    partir.querySelector(".mot-narrateur").textContent = titreDepart(vote);
+    partir.querySelector(".compte-narrateur").textContent = total ? " (" + nb + "/" + total + ")" : "";
+    partir.disabled = narrateurOccupe || enRoute || etat.envoi || etat.departEnCours ||
+        !!(vote && (vote.Analyse || vote.Votes[moi()] || !vote.Votants.some(j => j.id === moi())));
+    partir.classList.toggle("rappel", !!vote && !partir.disabled);
+    partir.classList.toggle("eteint", !!partir.disabled);
+    if (!fige) partir.classList.toggle("sortie", !narrateurOccupe && !enRoute);
     if (!fige) elts.postit.classList.toggle("sortie", !narrateurOccupe);
     // (v456) Le compte des appels ; le rappel qui tremble chez ceux qui n'ont pas encore appelé ; le mien, éteint.
-    const appels = appelsNarrateur(), jAppele = appels.qui.includes(moi());
+    const jAppele = appels.qui.includes(moi());
     const compte = elts.postit.querySelector("#recit-compte-narrateur");
     // (v548) Nico : « avec le nombre de votes des joueurs qui demandent à l'envoyer ».
     if (compte) compte.textContent = appels.attendus.length ? ` (${appels.qui.length}/${appels.attendus.length})` : "";
@@ -1393,8 +1422,8 @@ function majInterface() {
     // Garder le ruban en place pendant le feuilletage du récit.
     if (!fige) elts.avatars.classList.toggle("visible", !!(recit && posee));
     if (!fige) elts.fleches.classList.toggle("visible", !!(recit && posee));   // (v556) les flèches du bas, de même
-    elts.postit.classList.toggle("eteint", narrateurOccupe || etat.envoi);
-    elts.postit.disabled = narrateurOccupe || etat.envoi;
+    elts.postit.classList.toggle("eteint", narrateurOccupe || etat.envoi || !!vote);
+    elts.postit.disabled = narrateurOccupe || etat.envoi || !!vote;
     elts.notes.classList.toggle("visible", !!(etat.actif && g && g.ouvert() && pf && pf.getCurrentPageIndex() > 0));
     majNotes(attente);
     if (!fige) majActionsRecit(recit, attente);
@@ -1456,20 +1485,14 @@ function annoncerLecture(active) {
     lectureAnnoncee = active;
     try { window.dispatchEvent(new CustomEvent("ivalis-lecture", { detail: { active } })); } catch (e) {}
 }
-function majLecture(lecture, voulu, fige) {
-    if (!elts || !elts.lecture) return;
-    if (voulu) {
-        const bouton = elts.lecture.querySelector("#recit-lecture-bouton");
-        const fini = !lecture.attenduMoi || lecture.luMoi;
-        bouton.disabled = fini;
-        bouton.textContent = fini ? "✓ Lecture terminée" : "Lecture terminée";
-        const noms = (lecture.manquants || []).map(nomJoueurLecture);
-        elts.lecture.querySelector("#recit-lecture-attente").textContent = noms.length ? `En attente : ${noms.join(", ")}` : "";
-        // (v430) En mode DEV seulement : forcer la lecture finie pour tous (tant que quelqu'un manque).
-        const forcer = elts.lecture.querySelector("#recit-lecture-forcer");
-        if (forcer) forcer.hidden = !(modeDevRecit() && (lecture.manquants || []).length > 0);
-    }
-    if (!fige) elts.lecture.classList.toggle("sortie", !!voulu);
+function actionsLecture(actions) {
+    const lecture = etatLecture();
+    if (!etat.lectureDisponible || !lecture.enAttente) return;
+    const fini = !lecture.attenduMoi || lecture.luMoi;
+    const noms = lecture.manquants.map(nomJoueurLecture).join(", ");
+    actions.push({ id: "lecture", nom: fini ? "Lecture terminée · En attente de " + noms : "Terminer la lecture",
+        icone: "lecture", aide: "En attente de " + noms, agir: terminerLecture, inactif: fini });
+    if (modeDevRecit()) actions.push({ id: "forcer-lecture", nom: "", icone: "engrenage", aide: "Terminer la lecture pour tous (DEV)", agir: forcerLecturePourTous });
 }
 function terminerLecture() {
     const lecture = etatLecture();
@@ -1481,7 +1504,7 @@ function terminerLecture() {
     majInterface();
     if (lecture.message.idDoc) {
         updateDoc(doc(db, "Messages_Chat", lecture.message.idDoc), { [`Lectures.${qui}`]: Date.now() })
-            .catch(e => console.error("Le livre : lecture terminée", e));
+            .catch(e => { delete lusIci[id][qui]; majInterface(); console.error("Le livre : lecture terminée", e); });
     }
 }
 
@@ -1531,6 +1554,18 @@ function destinationRecit() {
 function majActionsRecit(visible, attente) {
     const position = visible && destinationRecit();
     const actions = position ? [position] : [];
+    if (visible) {
+        actionsLecture(actions);
+        const v = window.VOYAGE_RP?.voteDepart?.();
+        if (v) {
+            const titre = titreDepart(v);
+            const participe = v.Votants.some(j => j.id === moi());
+            actions.push({ id: "depart", nom: titre + " · " + Object.keys(v.Votes).length + "/" + v.Votants.length,
+                icone: "expedition", agir: demanderDepart, inactif: !!v.Votes[moi()] || !participe || v.Analyse });
+            if (participe && !v.Analyse) actions.push({ id: "refus-depart", nom: "Rester",
+                agir: () => window.VOYAGE_RP.annulerDepart(v.Id).catch(() => window.annoncerVoyage?.("Annulation impossible.")) });
+        } else actions.push(...(window.VOYAGE_RP?.actionsRoute?.() || []));
+    }
     if (visible && ["preparation", "en_cours"].includes(etat.combat?.Etat)) {
         actions.push({ id: "combat", nom: "Rejoindre le combat", icone: "combat", agir: () => {
             son("gong-blessure", .6);
@@ -1661,7 +1696,8 @@ function envoyerNarrateur() {
     etat.narrateurDemande = Date.now();         // (v307) il rentre dans le livre
     majInterface();
     if (typeof window.declencherTourIA === "function") {
-        Promise.resolve(window.declencherTourIA()).catch(e => console.error("Le Narrateur :", e));
+        Promise.resolve(window.declencherTourIA()).catch(e => console.error("Le Narrateur :", e))
+            .finally(() => { etat.narrateurDemande = 0; majInterface(); });
     }
 }
 async function lancerNarrateur() {
@@ -1669,7 +1705,7 @@ async function lancerNarrateur() {
     await rafraichirConnectes(true);   // (v505) qui est là, au moment de l'appel
     if (!elts || elts.postit.disabled || etat.verrou) return;
     const qui = moi(), avant = appelsNarrateur();
-    if (qui && avant.qui.includes(qui)) {
+    if (qui && avant.qui.includes(qui) && avant.manquants.length) {
         // (v512) Nico : « le narrateur déclenché en forcé avec quatre clics au lieu de deux, et seulement en mode DEV » :
         // l'appel, puis trois touchers rapprochés (moins de 3 s entre deux).
         if (modeDevRecit()) {
@@ -1680,15 +1716,24 @@ async function lancerNarrateur() {
         return;
     }
     son("page-prise", 0.6);
-    const quand = Date.now();
-    if (qui) {
-        etat.appelsNarrateur = { ...(etat.appelsNarrateur || {}), [qui]: quand };
-        if (window.ID_PARTIE_COURANTE) updateDoc(doc(db, "Systeme_Parties", window.ID_PARTIE_COURANTE), { [`Appel_Narrateur.${qui}`]: quand })
-            .catch(e => console.error("Le livre : l'appel du Narrateur", e));
-    }
-    const apres = appelsNarrateur();
-    if (!qui || !apres.manquants.length) { etat.appelLance = quand; envoyerNarrateur(); return; }
-    majInterface();
+    if (!qui || !etat.idPartie || etat.voteEnCours) return;
+    const partie = etat.idPartie, ref = doc(db, "Systeme_Parties", partie);
+    const depuis = Number(derniereNarration()?.Timestamp) || 0;
+    etat.voteEnCours = true;
+    try {
+        // Firestore relit les voix concurrentes. Seul le dernier votant lance
+        // le tour, même quand les deux joueurs cliquent au même instant.
+        const lancer = await runTransaction(db, async tx => {
+            const d = (await tx.get(ref)).data();
+            if (!d || d.IA_En_Cours || d.Depart_Recit?.Expire > Date.now()) return false;
+            const votes = { ...d.Appel_Narrateur, [qui]: Math.max(Date.now(), depuis + 1) };
+            const complet = avant.attendus.every(j => Number(votes[j]) > depuis);
+            tx.update(ref, { Appel_Narrateur: complet ? {} : votes });
+            return complet;
+        });
+        if (lancer && etat.idPartie === partie) envoyerNarrateur();
+    } catch (e) { window.annoncerVoyage?.("Le vote du narrateur n’a pas pu être enregistré."); }
+    finally { etat.voteEnCours = false; majInterface(); }
 }
 
 // (v548) Le bouton noir : la page d'écriture s'ouvre sous le récit, le curseur dedans.
@@ -1806,7 +1851,7 @@ function poussiere(zone, cible) {
 }
 
 // ---------------------------------------------------------------------
-//  LE NARRATEUR LITE (Flash-Lite) : la ligne d'un joueur, dans la voix du
+//  LE NARRATEUR LITE (Mistral 5 Flash) : la ligne d'un joueur, dans la voix du
 //  Narrateur. Il ne reçoit que les 4 dernières lignes du livre.
 // ---------------------------------------------------------------------
 // LA PLUME DU NARRATEUR (v303). Nico : « l'IA qui retravaille le texte des
@@ -1815,8 +1860,8 @@ function poussiere(zone, cible) {
 // que le récit soit fluide et continu, en intégrant ce que disent ou font les
 // joueurs — quitte à mettre la version payante. » Elle écrit maintenant la
 // suite de la dernière phrase du livre, dans le même paragraphe (voir
-// paragraphesDuChapitre), et c'est le modèle du Narrateur (Gemini 3.8 Flash,
-// réflexion basse) qui tient la plume ; Flash-Lite reprend s'il est refusé.
+// paragraphesDuChapitre), et c'est le modèle du Narrateur (Mistral 5 Flash,
+// réflexion basse) qui tient la plume.
 // v304 : la plume écrit comme un compagnon du groupe (« je », « nous », une
 // émotion ou la réaction des autres), d'après le guide de style du propriétaire.
 const PROMPT_NARRATEUR_LITE = `Tu es la plume du Narrateur d'Ivalis. Le Narrateur est un membre à part entière d'un groupe d'aventuriers, dans un monde d'Antiquité fantastique, et il écrit le livre de leurs aventures de l'intérieur : de la prose, au présent, à la première personne (« je » pour ce qu'il ressent et fait, « nous » pour ce que le groupe vit ensemble). Il vit la scène avec eux, mais il ne décide rien à leur place.
@@ -1835,26 +1880,17 @@ Une annonce du jeu (le temps qui passe, le destin, la route) doit entrer dans le
 function dernieresLignes(n) {
     return construireEntrees(etat.messages).slice(-n).map(e => (e.textes || []).join(" ")).filter(Boolean).join("\n");
 }
-// `plume` : le modèle du Narrateur (réflexion basse) ; sinon Flash-Lite. Un
-// modèle refusé (inconnu, réservé, quota) passe la main à Flash-Lite.
+// La plume dispose de plus de place que les annonces de jeu.
 async function appelLite(systeme, texte, plume) {
-    const cle = (() => { try { return localStorage.getItem("ivalis_GEMINI_API_KEY"); } catch (e) { return null; } })();
+    const cle = (() => { try { return localStorage.getItem("ivalis_MISTRAL_API_KEY"); } catch (e) { return null; } })();
     if (!cle) return null;
-    const modele = plume ? MODELE_PLUME : MODELE_LITE;
     const generationConfig = { temperature: 0.85, maxOutputTokens: plume ? 1200 : 400 };
     if (plume) generationConfig.thinkingConfig = { thinkingLevel: "low" };
-    const rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent?key=${cle}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+    const rep = await window.fetchMistral("plume", JSON.stringify({
             systemInstruction: { parts: [{ text: systeme }] },
             contents: [{ role: "user", parts: [{ text: texte }] }],
             generationConfig
-        })
-    });
-    if (!rep.ok && plume && [400, 403, 404, 429].includes(rep.status)) {
-        console.warn(`[La plume du Narrateur] ${modele} refusé (${rep.status}) : ${MODELE_LITE} prend la plume.`);
-        return appelLite(systeme, texte, false);
-    }
+        }));
     if (!rep.ok) throw new Error("statut " + rep.status);
     const data = await rep.json();
     if (data.usageMetadata && typeof window.ajouterTokens === "function") window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);
@@ -2025,6 +2061,23 @@ window.livreRecitMessages = function (messages, options) {
 };
 window.livreRecitPartie = function (data) {
     const v = !!(data && data.IA_En_Cours === true);
+    // Fermer aussi un ancien verrou laissé par une déconnexion, uniquement
+    // si le tour observé n’a pas changé entre-temps. Les instantanés suivants
+    // de la même partie ne doivent pas repousser cette récupération.
+    const tour = v ? (data.IA_Tour || "ancien") : null;
+    if (etat.tourSurveille !== tour) {
+        clearTimeout(etat.surveillanceIA);
+        etat.tourSurveille = tour;
+        if (v && window.ID_PARTIE_COURANTE) {
+            const ref = doc(db, "Systeme_Parties", window.ID_PARTIE_COURANTE);
+            const delai = data.IA_Depuis ? Math.max(1000, data.IA_Depuis + 12 * 60000 - Date.now()) : 180000;
+            etat.surveillanceIA = setTimeout(() => runTransaction(db, async tx => {
+                const d = (await tx.get(ref)).data();
+                if (d?.IA_En_Cours && (d.IA_Tour || "ancien") === tour)
+                    tx.update(ref, { IA_En_Cours: false, Appel_Narrateur: {}, IA_Tour: null, IA_Depuis: null });
+            }).catch(e => console.warn("Reprise du récit", e)), delai);
+        }
+    }
     const c = (data && data.Combat_RP) || null;
     const pl = (data && data.Plume_Recit) || null;
     // (v456) Les appels au Narrateur : tous là, c'est le poste du dernier qui l'a appelé qui l'envoie.
@@ -2033,13 +2086,14 @@ window.livreRecitPartie = function (data) {
     // (v457) La mission accomplie (son sceau dans le récit), jusqu'à la suivante.
     const quete = (data && data.Mission_Accomplie && data.Mission_Accomplie.Id) ? data.Mission_Accomplie : null;
     if (JSON.stringify(quete) !== JSON.stringify(etat.queteAccomplie || null)) { etat.queteAccomplie = quete; if (etat.actif) rendre(); }
-    if (appelsChange) {
-        etat.appelsNarrateur = { ...appels };
-        const a = appelsNarrateur();
-        if (a.qui.length && !a.manquants.length && a.dernier && a.dernier.j === moi() && etat.appelLance !== a.dernier.t && !v) {
-            etat.appelLance = a.dernier.t;
-            envoyerNarrateur();
-        }
+    etat.appelsNarrateur = { ...appels };
+    const trajet = JSON.stringify([data?.Depart_Recit, data?.Voyage_Groupe?.Etat, data?.Voyage_A_Reprendre]);
+    const trajetChange = trajet !== etat.trajet;
+    etat.trajet = trajet;
+    if (trajetChange) {
+        clearTimeout(etat.expirationDepart);
+        const reste = data?.Depart_Recit?.Expire - Date.now();
+        if (reste > 0) etat.expirationDepart = setTimeout(majInterface, reste + 100);
     }
     const avant = JSON.stringify(etat.combat && [etat.combat.Etat, etat.combat.Adversaires]);
     const combatChange = avant !== JSON.stringify(c && [c.Etat, c.Adversaires]);
@@ -2048,7 +2102,7 @@ window.livreRecitPartie = function (data) {
     // (v387) La plume à mon nom dans la base, mais plus rien d'écrit ici (la page
     // rechargée) : elle est rendue, les autres n'attendent pas l'échéance.
     if (pl && pl.Joueur === moi() && !etat.plumeMoi && elts && !elts.saisie.value.trim()) rendrePlume(true);
-    if (v === etat.verrou && !combatChange && !plumeChange && !appelsChange) {
+    if (v === etat.verrou && !combatChange && !plumeChange && !appelsChange && !trajetChange) {
         actualiserLieuRecit();
         return;
     }
@@ -2167,9 +2221,11 @@ function sortir() {
     etat.actif = false;
     window.SOUS_MENU.afficher("recit");
     clearInterval(etat.minuteur); etat.minuteur = null;
+    clearTimeout(etat.expirationDepart);
+    clearTimeout(etat.surveillanceIA); etat.tourSurveille = null;
     const g = G();
     if (g && g.ecran()) g.ecran().removeEventListener("grimoire-page", majInterface);
-    if (elts) ["avatars", "notes", "postit", "ecriture", "lecture", "poussiere"].forEach(k => { if (elts[k]) elts[k].remove(); });
+    if (elts) ["avatars", "notes", "postit", "ecriture", "poussiere"].forEach(k => { if (elts[k]) elts[k].remove(); });
     elts = null;
     if (mesureur) { mesureur.remove(); mesureur = null; }
     etat.elements = []; etat.htmlPages = []; etat.pagesRecit = 0;
@@ -2180,7 +2236,7 @@ let redim = null;
 window.addEventListener("resize", () => { clearTimeout(redim); redim = setTimeout(() => { if (etat.actif) { etat.htmlPages = []; rendre(); } }, 250); });
 
 window.GRIMOIRE_RECIT = { imageRuban: IMAGE_RUBAN, attendusConnectes, rafraichirConnectes,
-    entrer, sortir, allerAuRecit, allerAuSommaireDuRecit, marqueDuRecit, archiverChapitre, supprimerChapitre, rendre, envoyer,
+    entrer, sortir, allerAuDepart, allerAuRecit, allerAuSommaireDuRecit, marqueDuRecit, archiverChapitre, supprimerChapitre, rendre, envoyer,
     construireEntrees, jetsEnAttente, reformuler, mesHeros,
     etat: () => ({ actif: etat.actif, idPartie: etat.idPartie, pagesRecit: etat.pagesRecit, verrou: etat.verrou, envoi: etat.envoi,
                    lecture: etat.lecture ? etat.lecture.id : null, chapitres: etat.chapitres.length,

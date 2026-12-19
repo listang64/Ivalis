@@ -18,7 +18,7 @@
 //
 //  LA CRÉATION (« Valider »), village après village, sous un grand
 //  « Patientez » :
-//    1. MIA_VILLAGE (le texte, Gemini) invente le village d'après le lore de la
+//    1. MIA_VILLAGE (le texte, Mistral) invente le village d'après le lore de la
 //       région (lore_ivalis.js) : nom, description, sécurité, peuple, et ce
 //       qu'on en voit d'en haut (en anglais, pour le dessin) ;
 //    2. le carré est découpé dans l'image de la carte, agrandi à 1024 ;
@@ -329,9 +329,9 @@ window.afficherApercuLieu = function(v) {
 function lireCles() {
     const l = (k) => { try { return (localStorage.getItem(k) || "").trim(); } catch (e) { return ""; } };
     // (v566) Le dépôt des images : le service des images (images_service.js), serveur d'images ou clés du navigateur.
-    return { gemini: l("ivalis_GEMINI_API_KEY"), openai: l("ivalis_OPENAI_API_KEY"), images: !!(globalThis.IMAGES && globalThis.IMAGES.pret()) };
+    return { mistral: l("ivalis_MISTRAL_API_KEY"), openai: l("ivalis_OPENAI_API_KEY"), images: !!(globalThis.IMAGES && globalThis.IMAGES.pret()) };
 }
-const clesManquantes = (cles) => [["gemini", "Gemini"], ["openai", "OpenAI"], ["images", "Cloudinary (dépôt des images)"]]
+const clesManquantes = (cles) => [["mistral", "Mistral"], ["openai", "OpenAI"], ["images", "Cloudinary (dépôt des images)"]]
     .filter(([k]) => !cles[k]).map(([, nom]) => nom);
 
 // 2. LE CARRÉ, découpé dans l'image de la carte, agrandi au format du dessin.
@@ -373,7 +373,7 @@ const enBlob = (toile) => new Promise((r) => toile.toBlob(b => r(b), "image/png"
 function promptImage(visuel, sujet) {
     return "This image is a square crop of a hand-painted fantasy region map. " +
         `Paint ${sujet || "a small ancient village"} in the CENTER of this image: ${visuel}. ` +
-        "Match EXACTLY the existing art style of the map: the same painting technique, brush strokes, colors, lighting and texture, " +
+        "Match EXACTLY the existing art style of the map: the same painting technique, brush strokes and texture, with brighter ivory-white highlights and neutral daylight, no yellow cast, " +
         "and the same top-down, bird's-eye map perspective and scale as the surrounding terrain. " +
         "Make it fill most of the image, as large as the picture allows, leaving only a thin margin (about one tenth of the width) untouched on every side. " +
         "Do NOT modify, redraw or recolor anything near the borders: the edges must stay identical to the input image, " +
@@ -479,7 +479,7 @@ async function fabriquerCalque(cles, urlImage, o, visuel, sujet) {
 // fabrique, sur la carte d'une région qui n'est pas forcément ouverte.
 window.fabriquerCalqueLieu = async function(o, visuel, sujet) {
     const c = lireCles();
-    const manque = clesManquantes(c).filter(k => k !== "Gemini");
+    const manque = clesManquantes(c).filter(k => k !== "Mistral");
     if (manque.length) throw new Error("clés manquantes : " + manque.join(", "));
     const carte = (window.CARTES_REGIONALES || {})[Number(o.region)];
     if (!carte || !carte.image) throw new Error("pas d'image pour la carte " + o.region);

@@ -29,7 +29,7 @@ const dormir = (ms) => new Promise(r => setTimeout(r, ms));
 window.clesApiObjets = function() {
     const lire = (cle) => (localStorage.getItem(cle) || "").trim();
     return {
-        gemini: lire("ivalis_GEMINI_API_KEY"),
+        mistral: lire("ivalis_MISTRAL_API_KEY"),
         openai: lire("ivalis_OPENAI_API_KEY")
         // (v566) Plus de clés Cloudinary ici : le dépôt passe par le service des images (images_service.js).
     };
@@ -88,10 +88,9 @@ window.decrireObjetsAvecMIA = async function(objets, options) {
     const descriptions = {};
     if (!objets || objets.length === 0) return descriptions;
 
-    // Une IA du combat (le butin) : la seconde clé, à défaut la première (v278).
-    const cleGemini = typeof window.cleGemini === "function" ? window.cleGemini("combat") : window.clesApiObjets().gemini;
-    if (!cleGemini) {
-        console.warn("[MIA_Objets] Pas de clé Gemini : les objets seront dessinés sur leur seul nom.");
+    const cleMistral = typeof window.cleMistral === "function" ? window.cleMistral("combat") : window.clesApiObjets().mistral;
+    if (!cleMistral) {
+        console.warn("[MIA_Objets] Pas de clé Mistral : les objets seront dessinés sur leur seul nom.");
         return descriptions;
     }
 
@@ -165,9 +164,7 @@ Trois à quatre phrases par objet. Utilise l'outil 'decrireObjets'.` + (options 
             toolConfig: { functionCallingConfig: { mode: "ANY" } },
             generationConfig: { temperature }
         });
-        const res = typeof window.fetchGemini === "function" ? await window.fetchGemini("combat", corps)
-            : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-                method: "POST", headers: { "Content-Type": "application/json" }, body: corps });
+        const res = await window.fetchMistral("combat", corps);
         const data = await res.json();
         const appel = (data.candidates?.[0]?.content?.parts || []).find(p => p.functionCall)?.functionCall;
         (appel?.args?.objets || []).forEach(o => {
@@ -644,7 +641,7 @@ async function dessinerAvatarHabille(blobPersonnage, blobArmure, cles, prompt) {
             if (blobArmure) form.append("image[]", blobArmure, "armure.png");
             form.append("n", "1");
             form.append("size", "1024x1536");
-            form.append("quality", "medium");
+            form.append("quality", "low");
             form.append("output_format", "png");
             if (candidat.input_fidelity) form.append("input_fidelity", candidat.input_fidelity);
 

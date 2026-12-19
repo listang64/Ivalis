@@ -171,7 +171,7 @@ export async function naissancePnj(p, idPnj, fiche, options) {
 // -------------------------------------------------------------------------
 // (v460) `dispositions` : rempli avec l'a priori des PNJ envers les héros ({ id: { mot, raison } }).
 async function demanderAmes(personnages, dispositions = {}) {
-    if (!personnages.length || typeof window.fetchGemini !== "function") return {};
+    if (!personnages.length || typeof window.fetchMistral !== "function") return {};
     const systeme = `Tu es MIA_AME : tu donnes une âme aux personnages d'Ivalis (Antiquité magique, mythologie).
 Pour chacun, d'après sa fiche, une personnalité stable : six traits de 0 à 100 (prudence, impulsivite, loyaute, empathie, orgueil, sociabilite — varie-les franchement, pas 50 partout), 1 à 3 valeurs parmi ${P.VALEURS.join(", ")} (la plus importante d'abord), 1 à 3 objectifs concrets, une faille, un masque public.
 Pour un héros (joué par un joueur), reste prudent : une estimation d'après sa fiche, qui se précisera avec ses actes. (v510) S'il a des traits (« traits ») et une psychologie donnés par son joueur, ce sont les siens : reprends ces traits tels quels et tire de sa psychologie ses valeurs, ses objectifs, sa faille et son masque.
@@ -184,7 +184,7 @@ Utilise l'outil 'donnerAmes', une entrée par personnage, avec son nom exact.`;
         contents: [{ role: "user", parts: [{ text: JSON.stringify(personnages) }] }],
         tools: outils, toolConfig: { functionCallingConfig: { mode: "ANY" } }, generationConfig: { temperature: 0.9 } });
     try {
-        const rep = await window.fetchGemini("social", corps);
+        const rep = await window.fetchMistral("social", corps);
         const data = await rep.json();
         const appel = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || []).find(x => x.functionCall && x.functionCall.name === "donnerAmes");
         const rendu = {};
@@ -356,11 +356,11 @@ const OUTIL_SOCIAL = [{ functionDeclarations: [{ name: "noterScene", description
     }, required: ["evenements"] } }] }];
 
 async function demanderScene(presents, texteJoueurs, texteMJ) {
-    if (typeof window.fetchGemini !== "function") return null;
+    if (typeof window.fetchMistral !== "function") return null;
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: promptSocial(presents) }] },
         contents: [{ role: "user", parts: [{ text: `--- LE RÉCIT DES JOUEURS DEPUIS LA DERNIÈRE RÉPONSE DU MAÎTRE DU JEU ---\n${texteJoueurs || ""}\n\n--- LA RÉPONSE DU MAÎTRE DU JEU ---\n${texteMJ || ""}` }] }],
         tools: OUTIL_SOCIAL, toolConfig: { functionCallingConfig: { mode: "ANY" } }, generationConfig: { temperature: 0.2 } });
-    const rep = await window.fetchGemini("social", corps);
+    const rep = await window.fetchMistral("social", corps);
     const data = await rep.json();
     const appel = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || []).find(x => x.functionCall && x.functionCall.name === "noterScene");
     return (appel && appel.functionCall.args) || { evenements: [] };
@@ -549,12 +549,12 @@ On te donne la MÉMOIRE À LONG TERME actuelle de ${nom} (elle peut être vide) 
 Réponds en JSON seul : {"memoire":"..."}`;
 }
 async function demanderMemoire(nom, memoire, vieux) {
-    if (typeof window.fetchGemini !== "function") return "";
+    if (typeof window.fetchMistral !== "function") return "";
     const souvenirs = vieux.map(z => `- ${z.dateJeu ? `[${z.dateJeu}] ` : ""}${z.texte}`).join("\n");
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: promptMemoire(nom) }] },
         contents: [{ role: "user", parts: [{ text: `--- LA MÉMOIRE À LONG TERME DE ${nom.toUpperCase()} ---\n${memoire || "(vide)"}\n\n--- SES ${vieux.length} SOUVENIRS LES PLUS ANCIENS ---\n${souvenirs}` }] }],
         generationConfig: { temperature: 0.3, responseMimeType: "application/json" } });
-    const rep = await window.fetchGemini("social", corps);
+    const rep = await window.fetchMistral("social", corps);
     if (!rep || !rep.ok) throw new Error("statut " + (rep && rep.status));
     const data = await rep.json();
     if (data.usageMetadata && typeof window.ajouterTokens === "function") window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);

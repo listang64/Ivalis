@@ -605,8 +605,15 @@ window.proposerVoyageGroupe = async function(proposition) {
         const actuel = data.Voyage_Groupe;
         if (actuel && actuel.Etat) return { resultat: { occupe: true } };
         if (convoi && data.Camp && data.Camp.Deplacement && data.Camp.Deplacement.En_Cours) return { resultat: { occupe: true } };
-        const maj = { Voyage_Groupe: v, Voyage_Annule: deleteField() };
-        if (votants.every(x => v.Votes[x.id] === "oui")) {
+        const accord = data.Depart_Recit;
+        if (prop.accord) {
+            if (accord?.Id !== prop.accord || !accord.Analyse || accord.Expire <= Date.now() || data.IA_En_Cours ||
+                !accord.Votants.every(x => accord.Votes[x.id])) return { resultat: { refus: "Le départ n’est plus validé." } };
+            v.Votants = accord.Votants;
+            v.Votes = Object.fromEntries(accord.Votants.map(j => [j.id, "oui"]));
+        } else if (accord?.Expire > Date.now()) return { resultat: { refus: "Un départ est déjà soumis au vote dans le récit." } };
+        const maj = { Voyage_Groupe: v, Voyage_Annule: deleteField(), Depart_Recit: deleteField() };
+        if (v.Votants.every(x => v.Votes[x.id] === "oui")) {
             const numero = (Number(data.Voyages_Effectues) || 0) + 1;
             const depart = { ...v, ...lancerJournee(v, 1) };
             Object.keys(depart).forEach(k => { if (depart[k] === null) delete depart[k]; });
@@ -2050,9 +2057,20 @@ function destinationTexte(v) {
     return v.Arrivee.Nom || "un point de la carte";
 }
 function actualiserBoite() {
+    const actions = [];
+    if (voyage?.Etat === "poi" && voyage.Poi && window.ID_PARTIE_COURANTE) {
+        const votes = voyage.Poi.Votes || {}, joueurs = votantsDe(voyage);
+        const oui = joueurs.filter(j => votes[j.id] === "oui").length;
+        const spectateur = !joueurs.some(j => j.id === idJoueur());
+        actions.push({ id: "poi", nom: "Lieu aperçu · Aller voir (" + oui + "/" + joueurs.length + ")", icone: "lieu",
+            inactif: spectateur || votes[idJoueur()] === "oui", agir: () => window.voterPoiGroupe("oui") },
+            { id: "passer", nom: "Passer son chemin", inactif: spectateur, agir: () => window.voterPoiGroupe("non") });
+        if (estDev()) actions.push({ id: "forcer-poi", nom: "", icone: "engrenage", aide: "Forcer le détour (DEV)", agir: () => window.forcerVoyageGroupe() });
+    }
+    window.SOUS_MENU?.afficher("voyage", actions);
     const el = boite();
     if (!el) return;
-    if (!voyage || !window.ID_PARTIE_COURANTE) { el.style.display = "none"; el.innerHTML = ""; el.__html = ""; return; }
+    if (!voyage || !window.ID_PARTIE_COURANTE || voyage.Etat === "poi") { el.style.display = "none"; el.innerHTML = ""; el.__html = ""; return; }
     const moi = idJoueur();
     const votants = votantsDe(voyage);
     const jeVote = votants.some(x => x.id === moi);
@@ -2102,21 +2120,7 @@ function actualiserBoite() {
                     <button type="button" data-action="forcer-rester" class="boite-voyage-dev">Forcer : rester</button></div>` : ""}`;
     } else {
         const k = Number(voyage.Jour) || 1;
-        if (voyage.Etat === "poi" && voyage.Poi) {
-            // LE POI APERÇU (v277) : on va voir, ou l'on passe son chemin.
-            const votes = voyage.Poi.Votes || {};
-            const lignes = votants.map(x => {
-                const r = votes[x.id];
-                return `<li class="${r === "oui" ? "oui" : r === "non" ? "non" : "attente"}"><span>${echapper(x.nom)}</span><b>${r === "oui" ? "✔" : r === "non" ? "✖" : "…"}</b></li>`;
-            }).join("");
-            html = `<div class="boite-voyage-tete">👁 Quelque chose, là-bas…</div>
-                <div class="boite-voyage-texte">Il vous semble apercevoir quelque chose, pas très loin de la route. Faire un détour pour aller voir ?</div>
-                <ul class="boite-voyage-votants">${lignes}</ul>
-                ${jeVote ? `<div class="boite-voyage-boutons">
-                    <button type="button" data-action="poi-oui"${votes[moi] === "oui" ? " disabled" : ""}>${votes[moi] === "oui" ? "✔ Aller voir" : "Aller voir"}</button>
-                    <button type="button" data-action="poi-non" class="secondaire">Passer son chemin</button></div>` : `<div class="boite-voyage-etat">Les joueurs décident…</div>`}
-                ${dev ? `<button type="button" data-action="forcer" class="boite-voyage-dev">Forcer le détour (DEV)</button>` : ""}`;
-        } else if (voyage.Etat === "detour") {
+        if (voyage.Etat === "detour") {
             html = `<div class="boite-voyage-tete compacte">👁 Vous vous écartez de la route pour aller voir…</div>`;
         } else if (voyage.Etat === "halte" && voyage.Poi) {
             const poi = voyage.Poi, choixH = voyage.Choix_Halte || {};

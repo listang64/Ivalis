@@ -32,14 +32,6 @@ import {
     collection, doc, setDoc, updateDoc, onSnapshot, writeBatch
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
-// LES IA DU COMBAT PRENNENT LA SECONDE CLÉ GEMINI (v278, cles_gemini.js) : un
-// combat demande ses techniques à chaque créature, la première clé y laisserait
-// son quota. Sans le module des clés (un banc partiel), l'appel d'avant.
-const geminiCombat = (cle, corps) => typeof window.fetchGemini === "function"
-    ? window.fetchGemini("combat", corps)
-    : fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cle}`,
-            { method: "POST", headers: { "Content-Type": "application/json" }, body: corps });
-
 const COLLECTION_MONSTRES = "Monstres";
 
 // Les 6 tranches de fatigue, en POURCENTAGE de la fatigue max du monstre.
@@ -369,7 +361,7 @@ window.paletteEffetsMonstres = function() {
 // =========================================================================
 
 // Repli sans IA : notes déduites de l'archetype par mots-clés. Volontairement
-// grossier, mais il garantit des techniques cohérentes même sans clé Gemini.
+// grossier, mais il garantit des techniques cohérentes même sans clé Mistral.
 function affinitesParDefaut(monstre) {
     const arch = monstre.archetype || "";
     const cac = arch.includes("CAC") || arch.includes("TANK");
@@ -420,10 +412,9 @@ function affinitesParDefaut(monstre) {
 
 window.determinerAffinitesMonstre = async function(monstre) {
     const parDefaut = affinitesParDefaut(monstre);
-    // Une IA du combat : la seconde clé (cles_gemini.js), à défaut la première.
-    const cleGemini = typeof window.cleGemini === "function" ? window.cleGemini("combat") : localStorage.getItem("ivalis_GEMINI_API_KEY");
+    const cleMistral = typeof window.cleMistral === "function" ? window.cleMistral("combat") : localStorage.getItem("ivalis_MISTRAL_API_KEY");
     const palette = window.paletteEffetsMonstres();
-    if (!cleGemini || palette.length === 0) return parDefaut;
+    if (!cleMistral || palette.length === 0) return parDefaut;
 
     // On n'envoie que le nom et une description courte : l'IA juge la
     // plausibilité thématique, pas l'équilibrage (c'est le rôle de l'algo).
@@ -475,7 +466,7 @@ Effets de combat existants :
 ${listeEffets}`;
 
     try {
-        const res = await geminiCombat(cleGemini, JSON.stringify({
+        const res = await window.fetchMistral("combat", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptSysteme }] },
                 contents: [{ role: "user", parts: [{ text: description }] }],
                 tools: outils,
@@ -1493,9 +1484,8 @@ function nomsTechniquesParDefaut(cartes) {
 
 window.nommerTechniquesIA = async function(monstre, cartes) {
     const parDefaut = nomsTechniquesParDefaut(cartes);
-    // Une IA du combat : la seconde clé (cles_gemini.js), à défaut la première.
-    const cleGemini = typeof window.cleGemini === "function" ? window.cleGemini("combat") : localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini || cartes.length === 0) return parDefaut;
+    const cleMistral = typeof window.cleMistral === "function" ? window.cleMistral("combat") : localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral || cartes.length === 0) return parDefaut;
 
     // On décrit à l'IA ce que fait réellement chaque carte, pas son patron
     // interne : elle nomme d'après les effets, comme le ferait un joueur.
@@ -1530,7 +1520,7 @@ RÈGLES :
     }];
 
     try {
-        const res = await geminiCombat(cleGemini, JSON.stringify({
+        const res = await window.fetchMistral("combat", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptSysteme }] },
                 contents: [{ role: "user", parts: [{ text:
                     `Créature : ${monstre.nom} (${monstre.archetype}, palier ${monstre.palier})\n\nSes techniques :\n${description}` }] }],

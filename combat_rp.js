@@ -49,7 +49,6 @@
 //     joueurs du combat sont revenus (v279 : sinon, le récit reste en pause),
 //     UN poste réveille le MJ avec l'issue, les blessures, le lieu saccagé.
 //
-//  Toutes les IA de texte prennent la seconde clé Gemini (cles_gemini.js).
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import {
@@ -78,7 +77,7 @@ const R = window.REGLAGES_COMBAT_RP = {
     messagesLieu: 15,          // Nico : « les 15 derniers messages du chatbox »
     messagesSpawn: 6,          // Nico : « les 6 derniers messages du RP »
     tailleCarte: "1536x1024",  // paysage, comme l'écran de l'iPad
-    qualiteCarte: "medium",    // celle des portraits des héros
+    qualiteCarte: "medium",    // seule image conservée en qualité moyenne
     visuelsMax: 5,             // au plus cinq pions différents à dessiner
     pionsEnParallele: 2,
     battementMs: 15000,        // le poste qui prépare dit qu'il est là
@@ -228,15 +227,14 @@ async function lirePartie() {
 }
 const aLesCles = () => {
     const l = (k) => { try { return (localStorage.getItem(k) || "").trim(); } catch (e) { return ""; } };
-    return !!(window.cleGemini ? window.cleGemini("combat") : l("ivalis_GEMINI_API_KEY"))
+    return !!(window.cleMistral ? window.cleMistral("combat") : l("ivalis_MISTRAL_API_KEY"))
         && !!l("ivalis_OPENAI_API_KEY") && globalThis.IMAGES.pret();   // (v566) le service des images
 };
 
 // =========================================================================
-//  2. LES IA DE TEXTE (seconde clé, JSON)
+//  2. LES IA DE TEXTE (Mistral, JSON)
 // =========================================================================
-// `narrateur` (v312) : le modèle du Narrateur (le payant, avec sa réflexion), et
-// Flash-Lite s'il est refusé.
+// Les décisions du narrateur reprennent sa réflexion configurée.
 async function demanderJSON({ systeme, texte, image, temperature, narrateur }) {
     const parts = [{ text: texte }];
     if (image) parts.push({ inline_data: { mime_type: "image/jpeg", data: image } });
@@ -245,18 +243,10 @@ async function demanderJSON({ systeme, texte, image, temperature, narrateur }) {
         if (avecReflexion) generationConfig.thinkingConfig = { thinkingLevel: avecReflexion };
         return JSON.stringify({ systemInstruction: { parts: [{ text: systeme }] }, contents: [{ role: "user", parts }], generationConfig });
     };
-    let res = null;
     const r = narrateur && window.reglagesNarrateur?.();
-    if (r?.modele === "mistral-5-flash") return window.MISTRAL_NARRATEUR.demanderJSON(corps(r.reflexion), "combat");
-    if (typeof window.fetchGemini !== "function" || !window.cleGemini("combat")) throw new Error("Aucune clé Gemini");
-    if (r) {
-        const fiche = (window.MODELES_NARRATEUR || []).find(m => m.id === r.modele);
-        res = await window.fetchGemini("combat", corps(fiche && fiche.reflexion ? r.reflexion : null), { modele: r.modele });
-        if (!res.ok) { console.warn(`[Combat du récit] ${r.modele} refusé (${res.status}) : Flash-Lite prend le relais.`); res = null; }
-    }
-    if (!res) res = await window.fetchGemini("combat", corps(null));
+    const res = await window.fetchMistral("combat", corps(r?.reflexion));
     const data = await res.json();
-    if (!res.ok || data.error) throw new Error((data.error && data.error.message) || `Gemini ${res.status}`);
+    if (!res.ok || data.error) throw new Error((data.error && data.error.message) || `Mistral ${res.status}`);
     if (typeof window.ajouterTokens === "function" && data.usageMetadata) window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);
     const brut = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
     const debut = brut.indexOf("{"), fin = brut.lastIndexOf("}");
@@ -325,7 +315,7 @@ async function demanderVerdict(texteMJ, messages, auCamp) {
 // =========================================================================
 // Avant le message du MJ : la partie sait qu'un verdict viendra pour lui.
 window.annoncerDetectionCombat = async function(ts) {
-    if (!window.ID_PARTIE_COURANTE || typeof window.cleGemini !== "function" || !window.cleGemini("combat")) return false;
+    if (!window.ID_PARTIE_COURANTE || typeof window.cleMistral !== "function" || !window.cleMistral("combat")) return false;
     // (v480) Le clan nomade : « un RP dans le camp ne déclenche jamais de combat ». (v506) Nico : « dans mon RP j'ai
     // volontairement attaqué un PNJ, mais ça ne me déclenche pas de combat » : au camp, aucune attaque ne vient de
     // l'extérieur, mais un héros qui attaque délibérément quelqu'un se bat (MIA_COMBAT le sait : demanderVerdict).
@@ -367,7 +357,7 @@ window.forcerCombatRP = async function() {
     if (typeof window.jouerSonClic === "function") window.jouerSonClic();
     if (!window.ID_PARTIE_COURANTE) return false;
     if (!aLesCles()) {
-        if (typeof window.afficherAlerteCles === "function") window.afficherAlerteCles("Le combat du récit a besoin des clés Gemini, OpenAI et Cloudinary.");
+        if (typeof window.afficherAlerteCles === "function") window.afficherAlerteCles("Le combat du récit a besoin des clés Mistral, OpenAI et Cloudinary.");
         return false;
     }
     const id = "crp_" + Date.now() + "_dev";

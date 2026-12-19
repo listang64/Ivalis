@@ -76,6 +76,13 @@
             s.palette.couleurs_du_support = ["#E8C994", "#F2D9AE", "#F5E2BF"];
             s.palette.note = "Les tons de parchemin ne servent qu'à l'intérieur du dessin (ses réserves claires) ; le fond reste celui exigé plus bas.";
         }
+        if (opts.lieu) {
+            s.palette.teinte_generale = "Encre sombre sur papier blanc ivoire";
+            s.palette.couleurs_du_support = ["#FFFEF9", "#FAF9F4", "#EFEDE6"];
+            Object.assign(s.support, { teinte: "Blanc cassé lumineux", variations: "Gris perle très discret",
+                vieillissement: "Léger", bords: "Clairs et fibreux", patine: false });
+            return "Gravure ancienne monochrome à l’encre, traits fins et hachures nettes. Conserve de grandes réserves de papier blanc lumineux, sans dominante jaune, ocre ou sépia. Aucun texte. " + JSON.stringify(s);
+        }
         return "STYLE DE L'IMAGE (OBLIGATOIRE) — une gravure ancienne à l'encre noire, monochrome, sur parchemin chaud : "
             + "des traits et des hachures d'encre (#1B1712, #342A20, #65513A), les réserves claires dans les tons du parchemin (#E8C994, #F2D9AE, #F5E2BF, #C79B65) ; "
             + "aucune couleur vive, aucune peinture numérique, aucun rendu 3D, aucun style cartoon ni manga, aucun texte. Le détail du style : "

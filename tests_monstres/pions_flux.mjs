@@ -36,6 +36,13 @@ try {
         localStorage.setItem("ID_JOUEUR_COURANT","test");
         window.jetonCompteIvalis = async () => "fictif";
         window.detourerFondMagenta = async url => url;
+        window.instructionStyleIvalis = async () => "gravure";
+        window.promptPortraitIvalis = (d, s, race) => d + race;
+        window.promptPionIvalis = () => "Pion";
+        window.promptTenueDecrite = t => t;
+        window.promptIllustrationRecit = (s, refs) => ({ texte: refs[0].qui });
+        window.CAMP_AVATARS = { promptImageCamp: (...args) => args.join(" ") };
+        window.RACES_MONDE = [{ Nom: "Humains", Descriptif_Physique: "Fiche actualisée" }];
         window.confirm = () => true;
         const envois = [];
         window.fetch = async (_, options) => {
@@ -89,6 +96,7 @@ try {
     assert.deepEqual(resultat.envois.map(d=>d.mode),["fast","quality"]);
     for (const d of resultat.envois) {
         assert.match(d.prompt,/single piece of oiled walnut/);
+        assert.match(d.prompt,/Fiche actualisée/);
         assert.equal(d.nombre,1);
         assert.deepEqual(d.taille,[1024,1024]);
         assert.deepEqual(d.coin,[255,0,255,255]);

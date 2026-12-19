@@ -426,19 +426,6 @@
 .page-recit .para-recit, .page-recit .para-recit * {
   font-family: 'Palatino', 'Palatino Linotype', 'Book Antiqua', 'Palladio', 'URW Palladio L', 'P052', serif !important; }
 
-/* v369 — « LECTURE TERMINÉE » : le même marque-page que le papier d'écriture,
-   plus bas ; un bouton tracé à l'encre et les joueurs qu'on attend encore. */
-.recit-lecture { top: calc(-110px * var(--s, 1)); height: calc(150px * var(--s, 1)); }
-.papier-ecriture.papier-lecture { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 1.2); text-align: center; }
-.bouton-lecture {
-  font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive; font-size: calc(var(--u) * 4.2); color: #1b1009;
-  background: rgba(255, 244, 214, 0.45); border: 2px solid #3a2210; border-radius: calc(var(--u) * 1.4);
-  padding: calc(var(--u) * 1) calc(var(--u) * 3.2); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-}
-.bouton-lecture:not(:disabled):hover { background: rgba(255, 236, 190, 0.8); }
-.bouton-lecture:disabled { cursor: default; opacity: 0.75; border-style: dashed; }
-.attente-lecture { font-family: 'IM Fell English', serif; font-style: italic; font-size: calc(var(--u) * 3); color: #5c3a21; min-height: 1.2em; }
-
 /* =========================================================================
    v387 — LA PLUME DU RÉCIT, LE PAPIER « LECTURE TERMINÉE » BIEN RANGÉ,
    LES PAPIERS DES AVATARS EN VRAI PARCHEMIN
@@ -449,14 +436,6 @@
 .plume-occupee { display: none; }
 .recit-ecriture.grise .plume-occupee { display: flex; position: absolute; inset: 0; z-index: 2; align-items: center; justify-content: center; text-align: center;
   padding: 0 calc(var(--u) * 4); font-family: 'IM Fell English', serif; font-style: italic; font-size: calc(var(--u) * 3.6); color: #1b1009; pointer-events: none; }
-/* (v387) Nico : « un marque-page dépasse en tout temps côté droit du livre ». Le papier
-   « Lecture terminée », plus court que celui où l'on écrit : rangé de la même distance
-   (102 % de sa hauteur), son haut restait au-dessus des pages. Il descend plus bas. */
-.recit-lecture:not(.sortie) .papier-ecriture { transform: translateY(170%) rotate(0deg); }
-/* (v430) Mode DEV : forcer la lecture finie pour tous — tout petit, en rouge, sous le bouton. */
-.forcer-lecture { display: block; margin: calc(var(--u, 8px) * 0.4) auto 0; padding: 0 !important; background: none !important; border: none !important;
-  font: italic 11px/1.2 Georgia, serif; color: #b91c1c !important; text-decoration: underline; cursor: pointer; opacity: 0.85; }
-.forcer-lecture[hidden] { display: none; }
 /* (v457) LE SCEAU « QUÊTE ACCOMPLIE » : un cachet de cire rouge à la suite du texte, un peu penché ;
    il s'enfonce dans la page en arrivant, et se touche pour ouvrir la mission. */
 .sceau-quete-recit { position: relative; display: block; flex: none; width: calc(var(--u) * 30); height: calc(var(--u) * 30);
@@ -475,6 +454,7 @@
 .copie-sommaire.copie-ok svg { stroke: #3f7d3a; }
 .copie-sommaire.copie-ratee { border-color: #b3261e !important; }
 
+
 /* =========================================================================
    v548 — LA PLUME DES JOUEURS ET L'APPEL DU NARRATEUR, DANS LE LIVRE
    Nico : « le gros post-it où les joueurs écrivent leur RP, intègre-le de façon
@@ -484,7 +464,7 @@
    La place est gardée au bout du chapitre (grimoire_recit.js, paginer) ; la zone
    s'y pose (placerZoneEcriture).
    ========================================================================= */
-.place-ecriture { position: relative; flex: none; height: calc(var(--u) * 31); margin-top: calc(var(--u) * 1.2); }
+.place-ecriture { position: relative; flex: none; height: calc(var(--u) * 39); margin-top: calc(var(--u) * 1.2); }
 .zone-ecriture-recit {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   gap: calc(var(--u) * 1.4); text-align: center; text-indent: 0;
@@ -543,3 +523,7 @@
 @keyframes rappel-narrateur { 0%, 78%, 100% { transform: rotate(0); } 81% { transform: rotate(-3deg); } 84% { transform: rotate(2.5deg); } 87% { transform: rotate(-1.8deg); } 90% { transform: rotate(1deg); } 93% { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .bouton-narrateur.rappel { animation: none; color: #7a1a12; } }
 .bouton-narrateur.appele, .bouton-narrateur.eteint { opacity: 0.5; cursor: default; }
+
+#recit-partir { margin-top: 0; color: #643c1b; max-width: 100%; }
+#recit-partir .mot-narrateur { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#recit-partir .compte-narrateur { flex: none; }

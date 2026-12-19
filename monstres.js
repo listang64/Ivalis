@@ -1091,7 +1091,7 @@ function limiteMonstresTerrain() {
     return Math.max(2, joueurs.length + 1);
 }
 
-// Noms de repli, utilisés si la clé Gemini est absente ou si l'appel échoue :
+// Noms de repli, utilisés si la clé Mistral est absente ou si l'appel échoue :
 // jamais de monstre sans nom sur le plateau.
 const NOMS_SECOURS = {
     // v287 : des noms de ce monde antique (ses peuples, ses bandes), plus de
@@ -1147,9 +1147,8 @@ window.nommerMonstresIA = async function(composition) {
         });
     };
 
-    // Une IA du combat : la seconde clé (cles_gemini.js), à défaut la première.
-    const cleGemini = typeof window.cleGemini === "function" ? window.cleGemini("combat") : localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini || composition.length === 0) return nommerParDefaut();
+    const cleMistral = typeof window.cleMistral === "function" ? window.cleMistral("combat") : localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral || composition.length === 0) return nommerParDefaut();
 
     const listePourIA = composition.map((m, i) =>
         `${i + 1}. ${m.archetype} (palier ${m.palier})${m.leader || m.releveEnLeader ? " — LEADER du groupe" : ""} — ${AMBIANCE_ARCHETYPES[m.archetype] || ""}`
@@ -1203,9 +1202,7 @@ RÈGLES :
             tools: outils,
             toolConfig: { functionCallingConfig: { mode: "ANY" } }
         });
-        const res = typeof window.fetchGemini === "function" ? await window.fetchGemini("combat", corps)
-            : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-                method: "POST", headers: { "Content-Type": "application/json" }, body: corps });
+        const res = await window.fetchMistral("combat", corps);
 
         const data = await res.json();
         const appel = data.candidates?.[0]?.content?.parts?.find(p => p.functionCall)?.functionCall;

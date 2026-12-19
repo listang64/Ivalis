@@ -27,8 +27,7 @@
 import { db } from "./firebase-config.js?v=2";
 import { collection, query, where, getDocs, getDoc, orderBy, doc, setDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
-export const MODELE = "gemini-3.8-flash";
-export const MODELE_SECOURS = "gemini-flash-lite-latest";
+export const MODELE = "mistral-5-flash";
 export const LASSITUDE = 12;          // au-delà, il peut se lasser
 export const MAX_ECHANGES = 20;       // au-delà, il s'en va
 const PARTIES = "Systeme_Parties";
@@ -139,7 +138,7 @@ COMMENT TU PARLES :
     t += `\n\nRéponds en JSON seul : {"replique":"...","partir":false}`;
     return t;
 }
-// La réplique du PNJ (le modèle du Narrateur ; Flash-Lite s'il est refusé).
+// La réplique du PNJ (le modèle du Narrateur).
 async function demanderReplique(d, k) {
     const n = echanges(d.lignes);
     // (v537) La violence du héros : à la première, il recule et met en garde ; à la deuxième, il fuit (fin de la discussion).
@@ -154,10 +153,9 @@ async function demanderReplique(d, k) {
         const generationConfig = { temperature: 0.9, maxOutputTokens: 1200, responseMimeType: "application/json" };
         if (modele === MODELE) generationConfig.thinkingConfig = { thinkingLevel: "low" };
         const corps = JSON.stringify({ systemInstruction: { parts: [{ text: promptPnj(d, k) }] }, contents: [{ role: "user", parts: [{ text: texte }] }], generationConfig });
-        return window.fetchGemini("discussion", corps, { modele });
+        return window.fetchMistral("discussion", corps, { modele });
     };
     let rep = await appel(MODELE);
-    if (!rep.ok && [400, 403, 404, 429].includes(rep.status)) { console.warn(`[Discussion] ${MODELE} refusé (${rep.status}) : ${MODELE_SECOURS} prend la parole.`); rep = await appel(MODELE_SECOURS); }
     if (!rep.ok) throw new Error("statut " + rep.status);
     const data = await rep.json();
     if (data.usageMetadata && typeof window.ajouterTokens === "function") window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);
@@ -404,7 +402,7 @@ const commencePar = (texte, prenom) => !prenom || String(texte).slice(0, 60).toL
 const SILENCE_ROUTE_MS = 3 * 60 * 1000;   // sans un mot depuis, les autres peuvent reprendre la route
 export async function ouvrirSurLaRoute(o) {
     const p = window.ID_PARTIE_COURANTE;
-    if (!p || !window.GROUPE || typeof window.fetchGemini !== "function") return false;
+    if (!p || !window.GROUPE || typeof window.fetchMistral !== "function") return false;
     if (typeof window.combatRPActif === "function" && window.combatRPActif(p)) return false;
     const liste = (await window.GROUPE.lireCompagnie(p)).filter(x => x && x.id && (x.etat || "avec") === "avec");
     // Un héros d'un joueur qui marche avec le groupe (celui qui répondra).

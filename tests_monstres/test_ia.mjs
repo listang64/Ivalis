@@ -1,7 +1,7 @@
 // Exécuter avec node --test tests_monstres/test_ia.mjs. Aucun accès réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generer, prixGoogle, verifierCleFlux, plan, racesTest } from "../test_ia_api.js";
+import { generer, verifierCleFlux, plan, racesTest } from "../test_ia_api.js";
 
 const portrait = { nom: "Portrait", prompt: "Exemple", taille: "1024x1792", ratio: "9:16", qualite: "medium" };
 const config = { flux: "bfl", credit: .01 };
@@ -66,26 +66,9 @@ test("FLUX Fast et Quality conservent leurs dimensions et récupèrent le coût 
     assert.deepEqual(modes,["fast","quality"]);
 });
 
-test("Nano Banana 3 applique son propre barème, y compris le raisonnement", () => {
-    const prix = prixGoogle({ promptTokenCount:2000, candidatesTokenCount:1100, thoughtsTokenCount:100,
-        candidatesTokensDetails:[{ modality:"IMAGE", tokenCount:1000 }] });
-    assert.equal(prix.estime,false);
-    assert(Math.abs(prix.usd - .0345) < 1e-8);
-    assert.deepEqual(prixGoogle(null), { usd: .0336, estime: true });
-});
-
-test("Le portrait Google cible directement Nano Banana 3, sans repli en cas de refus", async t => {
-    let appels = 0;
-    simuler(t, (url,opt) => {
-        appels++;
-        assert.equal(opt.method,"POST");
-        assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent");
-        assert.equal(opt.headers["x-goog-api-key"], "exemple");
-        assert.equal(JSON.parse(opt.body).generationConfig.imageConfig.imageSize, "1K");
-        return new Response(null, { status: 403 });
-    });
-    await assert.rejects(generer("nano", "exemple", config, portrait, []), /403/);
-    assert.equal(appels, 1);
+test("Les archives Nano Banana restent en lecture seule sans appel au fournisseur", async t => {
+    simuler(t, () => assert.fail("Aucun appel réseau pour les archives"));
+    await assert.rejects(generer("nano", "exemple", config, portrait, []), /lecture seule/);
 });
 
 test("FLUX reprend un téléchargement sans renvoyer le prompt ni relancer la génération", async t => {
@@ -202,14 +185,14 @@ test("Les fiches du Grimoire complètent les races de création et suivent la de
     assert.equal(races[1].physique,"Yeux voilés");
     const etapes = plan({ description:"Tatouage bleu", race:races[2].nom, physique:races[2].physique,
         scene:"Au port", tenue:"Tunique", style:"Antique" });
-    assert.match(etapes[0].prompt,/Tatouage bleu.*Antique/);
-    for (const i of [0,2,3,4]) {
+    assert.match(etapes[0].prompt,/Tatouage bleu.*Antique/s);
+    for (const i of [0,1,2,3,4]) {
         assert.match(etapes[i].prompt,/Gob/);
         assert.match(etapes[i].prompt,/Oreilles pointues/);
         assert.match(etapes[i].prompt,/Peau verte/);
         assert.doesNotMatch(etapes[i].prompt,/Yeux voilés/);
     }
-    assert.equal(etapes[1].prompt,"médaillon");
+    assert.match(etapes[1].prompt,/^médaillon/);
     assert.match(etapes[3].prompt,/Tunique/);
     assert.match(etapes[4].prompt,/Au port/);
 });

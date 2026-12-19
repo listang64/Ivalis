@@ -16,7 +16,7 @@
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, addDoc, collection, query, where } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
-export const MODELE = "gemini-3.8-flash", MODELE_SECOURS = "gemini-flash-lite-latest";
+export const MODELE = "mistral-5-flash";
 const PARTIES = "Systeme_Parties";
 const G = () => window.GRIMOIRE;
 const D = () => (window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.dessins) || {};
@@ -78,15 +78,14 @@ ${pnj}`;
 }
 const transcription = (s) => s.messages.map(m => m.qui === "pj" ? `${nomHeros(s.heros)} : ${m.texte}` : `[MJ] ${m.texte}`).join("\n\n");
 async function appelMJ(s, consigne) {
-    if (typeof window.fetchGemini !== "function") throw new Error("Pas d'IA.");
+    if (typeof window.fetchMistral !== "function") throw new Error("Pas d'IA.");
     const k = await s.k;
     const appel = (modele) => {
         const generationConfig = { temperature: 0.95, maxOutputTokens: 1500, ...(modele === MODELE ? { thinkingConfig: { thinkingLevel: "low" } } : {}) };
-        return window.fetchGemini("discussion", JSON.stringify({ systemInstruction: { parts: [{ text: promptMJ(s, k) }] },
+        return window.fetchMistral("discussion", JSON.stringify({ systemInstruction: { parts: [{ text: promptMJ(s, k) }] },
             contents: [{ role: "user", parts: [{ text: `--- LA SCÈNE JUSQU'ICI ---\n${transcription(s) || "(elle commence)"}\n\n${consigne}` }] }], generationConfig }), { modele });
     };
     let rep = await appel(MODELE);
-    if (rep && !rep.ok && [400, 403, 404, 429].includes(rep.status)) rep = await appel(MODELE_SECOURS);
     const j = await rep.json();
     const t = (((j.candidates || [])[0] || {}).content || {}).parts?.filter(x => !x.thought).map(x => x.text || "").join("") || "";
     return String(t).trim();

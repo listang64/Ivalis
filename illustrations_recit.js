@@ -14,7 +14,7 @@
 //  prochaine page libre, et range son image dans la base. »
 //
 //  Le poste qui a fait parler le Narrateur l'appelle (ia_master.js) :
-//    1. le texte (Gemini) : y a-t-il un moment à dessiner ? lequel ? quels
+//    1. le texte (Mistral) : y a-t-il un moment à dessiner ? lequel ? quels
 //       héros, quels PNJ nommés y apparaissent ?
 //    2. l'image (gpt-image, qualité « low » comme les pions) : un croquis à
 //       l'encre sur fond magenta, les portraits des héros (et des PNJ connus)
@@ -42,10 +42,10 @@
 //      sinon le portrait de référence),
 //      mis en PNG carré sur le magenta (imageVersBlobPng), joint en image[] à
 //      /v1/images/edits, dans l'ordre annoncé par le texte, qualité
-//      « medium » ; un héros dont le portrait ne se lit pas : pas de croquis
+//      « low » ; un héros dont le portrait ne se lit pas : pas de croquis
 //      (plutôt rien que trois inconnus) ; un héros qui n'a encore aucun
 //      portrait : décrit en mots (genre, race, classe) ;
-//    · qualité « medium » (au lieu de « low ») et dépôt en q_auto:best ;
+//    · qualité « low » et dépôt en q_auto:best ;
 //    · le croquis ne montre que l'essentiel : les personnages, et un décor
 //      seulement s'il sert ce qu'on raconte.
 //
@@ -68,7 +68,7 @@ import { doc, updateDoc, setDoc, getDocs, collection, query, where } from "https
 const R = window.REGLAGES_ILLUSTRATIONS = window.REGLAGES_ILLUSTRATIONS || {
     actif: true,
     ecart: 2,                 // au plus une illustration toutes les N réponses du Narrateur
-    qualite: "medium",        // v315 : « low » donnait un trait pixelisé (l'avatar rhabillé : medium)
+    qualite: "low",
     portraitsMax: 2,          // portraits pleine page par réponse, au plus
     // (v326) N réponses du Narrateur sans croquis : un gros plan d'un héros, d'office.
     // (v430) Nico : « ça ne va pas, il génère une image à chaque génération du Narrateur » →
@@ -79,7 +79,7 @@ if (R.forcerApres === undefined) R.forcerApres = 0;
 
 const lireCles = () => (typeof window.clesApiIvalis === "function" ? window.clesApiIvalis() : {});
 // (v566) Le dépôt des images : le service des images (images_service.js), serveur d'images ou clés du navigateur.
-const aLesCles = () => { const c = lireCles(); return !!(c.openai && globalThis.IMAGES.pret()) && typeof window.fetchGemini === "function"; };
+const aLesCles = () => { const c = lireCles(); return !!(c.openai && globalThis.IMAGES.pret()) && typeof window.fetchMistral === "function"; };
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 // v323 : un nom se reconnaît à ses mots. Le héros « A- Fargus » est « Fargus »
 // dans le récit : comparer le premier mot (« a- » contre « fargus ») le perdait,
@@ -278,7 +278,7 @@ async function demanderAgent(texteJoueurs, texteMJ, pnjConnus) {
         contents: [{ role: "user", parts: [{ text: `--- LES HÉROS ---\n${heros || "(aucun)"}\n\n--- LES PNJ DE LA SCÈNE (avec portrait) ---\n${pnj.join(" ; ") || "(aucun)"}\n\n--- LES DERNIERS MESSAGES DES JOUEURS ---\n${texteJoueurs || "(rien)"}\n\n--- LA RÉPONSE DU NARRATEUR ---\n${texteMJ}` }] }],
         generationConfig: { temperature: 0.5, responseMimeType: "application/json" }
     });
-    const rep = await window.fetchGemini("illustrateur", corps);
+    const rep = await window.fetchMistral("illustrateur", corps);
     if (!rep || !rep.ok) throw new Error("MIA_ILLUSTRATEUR : HTTP " + (rep && rep.status));
     const j = await rep.json();
     const texte = (((j.candidates || [])[0] || {}).content || {}).parts?.map(p => p.text || "").join("") || "";
@@ -343,7 +343,8 @@ function promptIllustrationRecit(prompt, blobs, style, sujet, o = {}) {
         + ". Each hero carries exactly their own weapon (same shape, materials and colours), held or worn naturally at the right hand-held scale; never draw a weapon as a separate object lying around, and never swap weapons between heroes." : "");
     const mise = (o.miseEnScene ? ` STAGING: ${o.miseEnScene}.` : "")
         + (o.extrait ? ` The moment, exactly as the journal tells it (French; its writer, the "je"/"nous", is never drawn): « ${o.extrait} ». Stay faithful to it: who does what to whom, who hides, who sees whom.` : "");
-    const entete = consigneIllustration(style, sujet === "lieu");
+    const entete = consigneIllustration(style, sujet === "lieu") + (sujet === "lieu"
+        ? "Pour ce lieu, privilégie un blanc ivoire lumineux dans les zones claires, sans voile jaune ni sépia. " : "");
     return { entete, texte: `${entete}THE ILLUSTRATION SHOWS: ${prompt}${refsTexte}${mise}` };
 }
 window.promptIllustrationRecit = promptIllustrationRecit;

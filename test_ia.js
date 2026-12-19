@@ -1,7 +1,7 @@
 import { consignePionFlux, referencePionFlux } from "./pion_flux.js?v=1";
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer, verifierCleFlux, racesTest, sceneGPT, prixGPT } from "./test_ia_api.js?v=7";
+import { MODELES, plan, generer, verifierCleFlux, racesTest, traitsRace, sceneGPT, prixGPT } from "./test_ia_api.js?v=8";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -14,7 +14,7 @@ const signes = [
 ];
 const ico = i => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${signes[i]}"/></svg>`;
 const dollars = n => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 5 }).format(n) + " $";
-const champsCles = ["openai", "flux", "google"];
+const champsCles = ["openai", "flux"];
 const tests = new Map();
 let fenetre, onglet = "reglages", serie, occupe = false, arret = false, message = "";
 const $ = s => fenetre.querySelector(s);
@@ -30,6 +30,13 @@ function remplirRaces(nom = valeur("ia-race") || "Humain") {
     if (!noms.includes(nom)) noms.push(nom);
     $("#ia-race").replaceChildren(...noms.map(n => new Option(n,n)));
     $("#ia-race").value = nom;
+    apercuRace();
+}
+function apercuRace() {
+    const fiche = racesTest().find(r => r.nom === valeur("ia-race"));
+    const texte = fiche && traitsRace(fiche.nom, fiche.physique);
+    $("#ia-source-race").textContent = fiche?.source === "Grimoire" ? "Descriptif physique du Grimoire" : "Fiche du Grimoire absente · description de création";
+    $("#ia-physique").textContent = texte || "Aucun descriptif disponible. Seul le nom de la race sera transmis.";
 }
 function saisie() {
     return { race: valeur("ia-race"), description: valeur("ia-prompt"),
@@ -78,14 +85,13 @@ async function gererCles(action) {
             if (!clesSauvees) return;
             if (!(commence("fast") || commence("quality"))) $("#ia-flux").value = clesSauvees.fournisseur;
             $("#openai").value = clesSauvees.openai;
-            $("#google").value = clesSauvees.google;
             $("#flux").value = clesSauvees[valeur("ia-flux")] || "";
             info.textContent = "Clés restaurées depuis ce navigateur.";
         } else if (action === "sauver") {
             const fournisseur = valeur("ia-flux");
             const donnees = { ...clesSauvees, fournisseur, openai: valeur("openai"),
-                google: valeur("google"), [fournisseur]: valeur("flux") };
-            if (!(donnees.openai || donnees.google || donnees.bfl || donnees.fal)) {
+                [fournisseur]: valeur("flux") };
+            if (!(donnees.openai || donnees.bfl || donnees.fal)) {
                 info.textContent = "Renseigne au moins une clé de test.";
                 return;
             }
@@ -125,6 +131,7 @@ function monter() {
         <fieldset>
           <label>Race du personnage
           <select id="ia-race"><option>Humain</option></select></label>
+          <details><summary id="ia-source-race"></summary><p id="ia-physique"></p></details>
           <label>Description du personnage
           <textarea id="ia-prompt" rows="4" maxlength="4000" placeholder="Décris son apparence, ses signes distinctifs et sa tenue…">Une éclaireuse de 32 ans, fine cicatrice au sourcil gauche, regard déterminé. Tunique de lin ivoire, cape bleu nuit et fibule en bronze.</textarea></label>
           <label>Nouvelle tenue
@@ -152,21 +159,18 @@ function monter() {
           <small id="ia-etat-flux" role="status"></small>
           <small>Tu peux lancer Fast ou Quality directement. Le serveur du jeu transmet ta clé à Black Forest Labs sans la conserver.</small>
         </div>
-        <label>Google AI Studio · ${MODELES.nano.nom}
-          <input type="password" id="google" autocomplete="off" placeholder="Clé Google" spellcheck="false"></label>
         <div class="ia-cles">
           <button type="button" class="ia-lancer" data-ia="sauver">Enregistrer sur ce navigateur</button>
           <button type="button" data-ia="oublier">Effacer les clés</button>
         </div>
         <p id="ia-info-cles" aria-live="polite"></p>
         <details><summary>Formats et tarifs en dollars HT</summary>
-          <p>GPT Image 2 utilise la qualité Low pour les cinq images. GPT Image et FLUX via Black Forest Labs reprennent les dimensions du jeu. Google utilise les ratios correspondants en 1K, fal.ai en 2K et 1K pour le pion. Les qualités propres à OpenAI ne sont pas transposables.</p>
+          <p>GPT Image 2 utilise la qualité Low pour les cinq images. GPT Image et FLUX via Black Forest Labs reprennent les dimensions du jeu. Avec fal.ai, les cinq images sont en 1K. Les qualités propres à OpenAI ne sont pas transposables.</p>
           <p>Calcul selon les unités reçues, sinon estimation indiquée. Tarifs standard du catalogue LiteLLM. Les éventuels changements de janvier 2027 restent à confirmer.</p>
           <p><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">OpenAI</a> · 5 / 8 / 30 $ par million de tokens de texte entrant, image entrante et image sortante.</p>
-          <p><a href="https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-3" target="_blank" rel="noreferrer">Nano Banana 3</a> · Par million de tokens, 1,50 $ en entrée, 30 $ pour l’image et 7,50 $ pour le texte et le raisonnement en sortie. Sans détail, estimation de 0,0336 $ pour l’image 1K.</p>
-          <p><a href="https://fal.ai/models/blackforestlabs/flux-3.1/text-to-image" target="_blank" rel="noreferrer">fal.ai</a> · 1K / 2K. Fast 0,015 / 0,04 $. Quality 0,03 / 0,06 $.</p>
+          <p><a href="https://fal.ai/models/blackforestlabs/flux-3.1/text-to-image" target="_blank" rel="noreferrer">fal.ai</a> · 1K. Fast 0,015 $. Quality 0,03 $.</p>
           <p>Pour simuler une hausse annoncée sur ton compte, indique le pourcentage ci-dessous. Le calcul se met à jour sans lancer de génération.</p>
-          <div class="ia-taux">${["OpenAI","FLUX","Google"].map((nom,i) => `<label>${nom} (%)<input type="number" step="any" min="0" max="1000" value="0" id="taux-${champsCles[i]}"></label>`).join("")}</div>
+          <div class="ia-taux">${["OpenAI","FLUX"].map((nom,i) => `<label>${nom} (%)<input type="number" step="any" min="0" max="1000" value="0" id="taux-${champsCles[i]}"></label>`).join("")}</div>
           <label>Prix du crédit <a href="https://docs.bfl.ai/" target="_blank" rel="noreferrer">Black Forest Labs</a> en USD
           <input id="ia-credit" type="number" step="any" min="0.000001" value="0.01"></label>
         </details>
@@ -184,6 +188,7 @@ function monter() {
     });
     fenetre.addEventListener("keydown", e => e.stopPropagation());
     fenetre.addEventListener("input", e => {
+        if (e.target.id === "ia-race") apercuRace();
         if (e.target.id === "ia-flux") {
             $("#flux").value = clesSauvees?.[valeur("ia-flux")] || "";
             afficherFournisseurFlux();
@@ -239,6 +244,7 @@ function changer(id) {
 function tarif(id, resultat) {
     const prix = resultat?.prix;
     if (!prix) return null;
+    if (MODELES[id].archive) return prix;
     const taux = $("#taux-" + MODELES[id].cle);
     const hausse = taux.validity.valid ? Number(taux.value) / 100 : 0;
     const usd = prix.credits != null ? prix.credits * (Number(valeur("ia-credit")) > 0 ? Number(valeur("ia-credit")) : .01) : prix.usd;
@@ -255,6 +261,7 @@ const fait = id => (tests.get(id) || []).filter(termine).length;
 function blocageImage(id, i) {
     if (!MODELES[id] || !Number.isInteger(i) || !etapes[i]) return "Image inconnue.";
     const lot = tests.get(id);
+    if (MODELES[id].archive) return "Galerie en lecture seule.";
     if (!valeur(MODELES[id].cle)) return "Renseigne la clé du modèle dans Paramètres.";
     if (lot?.[i]?.tache?.id) return "";
     if (reprendre(id)) return "Reprends la commande en attente avant de lancer une autre image.";
@@ -263,7 +270,7 @@ function blocageImage(id, i) {
 }
 function cibles() {
     const nouvelleSerie = modifie();
-    const choix = (onglet === "reglages" ? ids : [onglet]).filter(id => valeur(MODELES[id].cle) && (nouvelleSerie || fait(id) < 5 || reprendre(id)));
+    const choix = (onglet === "reglages" ? ids : [onglet]).filter(id => !MODELES[id].archive && valeur(MODELES[id].cle) && (nouvelleSerie || fait(id) < 5 || reprendre(id)));
     return choix.some(reprendre) ? choix.filter(reprendre) : choix;
 }
 
@@ -339,11 +346,14 @@ function pied() {
     const liste = cibles();
     const nombre = nombreImages(liste);
     const bouton = $('[data-ia="lancer"]');
+    const archive = MODELES[onglet]?.archive;
+    bouton.hidden = archive && !occupe;
     bouton.disabled = stockageEnCours || (occupe ? arret : !liste.length);
     bouton.textContent = occupe ? (arret ? "Arrêt demandé" : "Arrêter après cette image")
         : liste.some(reprendre) ? "Reprendre" : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
-    $('[data-ia="vider"]').hidden = !serie || occupe;
-    const modeles = onglet === "reglages" ? ids.filter(id => valeur(MODELES[id].cle)) : [onglet];
+    $('[data-ia="vider"]').hidden = !serie || occupe || !!archive;
+    if (archive) { $('footer [role="status"]').textContent = "Archives · Consultation et téléchargement uniquement."; return; }
+    const modeles = onglet === "reglages" ? ids.filter(id => !MODELES[id].archive && valeur(MODELES[id].cle)) : [onglet];
     const essaiTermine = !modifie() && modeles.length > 0 && modeles.every(id => fait(id) === 5);
     const aide = onglet === "reglages" ? "Renseigne au moins une clé pour commencer." : "Ajoute la clé dans Paramètres.";
     $('footer [role="status"]').textContent = alerteStockage || message || (liste.some(reprendre) ? "Récupération uniquement · Aucune nouvelle commande." : nombre ?
@@ -360,6 +370,11 @@ function afficherFournisseurFlux() {
 function afficher() {
     for (const id of ids) {
         const tab = $('[data-tab="'+id+'"] small');
+        if (MODELES[id].archive) {
+            tab.parentElement.hidden = !tests.get(id)?.some(r => r?.url);
+            tab.textContent = " · Archives";
+            continue;
+        }
         const disponibles = serie ? fait(id) : (tests.get(id) || []).filter(r => r?.url).length;
         tab.textContent = tests.has(id) ? disponibles + "/5" : "";
     }
@@ -391,6 +406,7 @@ function galerie() {
           <div class="ia-image"></div><div class="ia-cout"></div><small></small>
         </article>`).join("")}</div>
         <p>« Régénérer » remplace uniquement l’image choisie avec les réglages actuels. Les autres illustrations utilisent le portrait de cet onglet comme référence. Le total correspond aux images affichées, en dollars hors taxes. Le signe ≈ indique une estimation.</p>`;
+    if (MODELES[id].archive) g.querySelector("p").textContent = "Ces images sont conservées sur ce navigateur. Clique pour les comparer en grand.";
     g.querySelector("h3").textContent = nom + (id === "gpt" ? " · Low" : "");
     g.querySelector(".ia-bilan span").textContent = couts.length
         ? (couts.length < visibles.length ? "Sous-total " : "Total affiché ") + (couts.some(r => r.estime) ? "≈ " : "") + dollars(total) : "5 illustrations";
@@ -421,6 +437,7 @@ function galerie() {
         }
         const b = document.createElement("button");
         b.type = "button";
+        if (MODELES[id].archive) return;
         b.dataset.ia = "image";
         b.dataset.index = i;
         b.textContent = r?.tache?.id ? "Reprendre" : r?.url ? "Régénérer" : "Générer";
@@ -465,7 +482,7 @@ async function illustrer(id, lot, i) {
     const refs = [];
     // Adapter aussi les essais déjà enregistrés avec l’ancienne consigne.
     const pionFlux = i === 1 && MODELES[id].cle === "flux";
-    const etape = pionFlux ? { ...serie.etapes[i], prompt: consignePionFlux } : serie.etapes[i];
+    const etape = pionFlux ? { ...serie.etapes[i], prompt: consignePionFlux + (serie.etapes[i].traitsPion || "") } : serie.etapes[i];
     if (i && !lot[i].tache.id) {
         const png = pionFlux ? await referencePionFlux(lot[0].url)
             : await window.imageVersBlobPng(lot[0].url, i === 4 ? "#FFFFFF" : "#FF00FF");
@@ -517,8 +534,10 @@ async function lancer(index = null) {
     try {
         // Une relance à l’unité conserve les quatre autres cases de l’essai, même
         // après édition de la tenue ou de la scène. Un lot modifié démarre un nouvel essai.
-        const prochaine = serie && !modifie() ? { ...serie, ...config() } : await preparer();
-        if (individuelle && serie) prochaine.uuid = serie.uuid;
+        // Relire les traits même si la galerie a enregistré les anciennes consignes.
+        const memeSerie = serie && (individuelle || !modifie());
+        const prochaine = reprise ? { ...serie, ...config() } : await preparer();
+        if (memeSerie) prochaine.uuid = serie.uuid;
         serie = prochaine;
         habitModifie = false;
         let erreurs = 0, echecBfl = "";

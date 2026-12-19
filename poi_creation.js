@@ -18,7 +18,7 @@
 //    1. le terrain du point (MIA_TERRAIN, environnement_mj.js, sans le garder) ;
 //    2. la graine tirée dans le catalogue (poi_catalogue.js), selon ce
 //       terrain et la région ;
-//    3. MIA_POI (Gemini, 0,80 à 1,20 °C au hasard) brode le lieu : nom,
+//    3. MIA_POI (Mistral, 0,80 à 1,20 °C au hasard) brode le lieu : nom,
 //       description, sécurité, peuple, accroche pour le MJ, bâtiments, ce qu'on
 //       dessine sur la carte et l'illustration — sous des règles strictes ;
 //    4. la fiche (Monde_Lieux) en base : le lieu existe dès ce moment, le MJ
@@ -46,10 +46,10 @@ window.TAILLE_POI = TAILLE_POI;
 
 function cles() {
     const l = (k) => { try { return (localStorage.getItem(k) || "").trim(); } catch (e) { return ""; } };
-    return { gemini: l("ivalis_GEMINI_API_KEY"), openai: l("ivalis_OPENAI_API_KEY") };
+    return { mistral: l("ivalis_MISTRAL_API_KEY"), openai: l("ivalis_OPENAI_API_KEY") };
 }
-// Ce poste peut-il créer un lieu (Gemini, OpenAI et le dépôt des images : v566, le service des images) ?
-window.peutCreerPoi = () => { const c = cles(); return !!(c.gemini && c.openai && globalThis.IMAGES && globalThis.IMAGES.pret()); };
+// Ce poste peut-il créer un lieu (Mistral, OpenAI et le dépôt des images : v566, le service des images) ?
+window.peutCreerPoi = () => { const c = cles(); return !!(c.mistral && c.openai && globalThis.IMAGES && globalThis.IMAGES.pret()); };
 
 // LES RÈGLES DE CRÉATION (Nico : « qu'il ne me sorte pas des trucs farfelus »).
 const REGLES = `RÈGLES DE CRÉATION (absolues) :
@@ -116,16 +116,13 @@ Réponds OBLIGATOIREMENT avec un JSON valide, exactement dans ce format :
 async function inventerLieu(c, region, graine, terrain, nomsExistants, lieuxProches, impose) {
     const temperature = parseFloat((Math.random() * (1.20 - 0.80) + 0.80).toFixed(2));
     console.log(`[MIA_POI] 🎲 ${graine.typeNom} ${graine.variante} — forge créative à ${temperature}°C…`);
-    const rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${c.gemini}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+    const rep = await window.fetchMistral("poi", JSON.stringify({
             systemInstruction: { parts: [{ text: promptLieu(region, graine, terrain, nomsExistants, lieuxProches, impose) }] },
             contents: [{ role: "user", parts: [{ text: "Fais naître ce lieu." }] }],
             generationConfig: { temperature, responseMimeType: "application/json" }
-        })
-    });
+        }));
     const json = await rep.json();
-    if (!rep.ok || json.error) throw new Error((json.error && json.error.message) || `Gemini ${rep.status}`);
+    if (!rep.ok || json.error) throw new Error((json.error && json.error.message) || `Mistral ${rep.status}`);
     const l = JSON.parse(json.candidates[0].content.parts[0].text);
     if (!l || !l.nom) throw new Error("MIA_POI n'a pas rendu de lieu");
     const batiments = (Array.isArray(l.batiments) ? l.batiments : []).filter(b => b && b.nom).slice(0, MAX_BATIMENTS);
@@ -145,7 +142,7 @@ window.creerLieuPoi = async function(options) {
     const o = options || {};
     const region = Number(o.region), x = Number(o.x), y = Number(o.y);
     const c = cles();
-    if (!c.gemini) throw new Error("clé Gemini manquante");
+    if (!c.mistral) throw new Error("clé Mistral manquante");
     // 1. Le terrain du point.
     let terrain = null;
     if (typeof window.lireTerrainA === "function") {

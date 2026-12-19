@@ -3,7 +3,7 @@ export const MODELES = {
     gpt: { nom: "GPT Image", cle: "openai", modele: "gpt-image-2" },
     fast: { nom: "FLUX 3.1 Fast", cle: "flux", modele: "flux-3.1-image" },
     quality: { nom: "FLUX 3.1 Quality", cle: "flux", modele: "flux-3.1-image" },
-    nano: { nom: "Nano Banana 3", cle: "google", modele: "gemini-nano-banana-3" }
+    nano: { nom: "Nano Banana 3", archive: true, modele: "Nano Banana 3 · Archives" }
 };
 
 // Le plan est partagé avec FLUX et peut venir d'un ancien essai en qualité medium.
@@ -17,30 +17,37 @@ export function racesTest() {
     const cle = nom => nom.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/s$/, "");
     const races = new Map();
     for (const { nom, description } of window.DONNEES_RACES || []) {
-        races.set(cle(nom), { nom, physique: nom === "Humain" ? "" : description || "" });
+        races.set(cle(nom), { nom, physique: description || "", source: "Création" });
     }
     if (!races.has("humain")) races.set("humain", { nom: "Humain", physique: "" });
     for (const fiche of window.RACES_MONDE || []) {
         const nom = String(fiche.Nom || "").trim();
         if (!nom) continue;
-        const id = cle(nom), jeu = races.get(id);
-        races.set(id, { nom: jeu?.nom || nom, physique: String(fiche.Descriptif_Physique || "").trim() || jeu?.physique || "" });
+        const id = cle(nom.replace(/^(les?|la)\s+/i, "")), jeu = races.get(id);
+        const descriptif = String(fiche.Descriptif_Physique || "").trim();
+        races.set(id, { nom: jeu?.nom || nom, physique: descriptif || jeu?.physique || "", source: descriptif ? "Grimoire" : jeu?.source });
     }
     return [...races.values()];
 }
 
+export function traitsRace(race, physique) {
+    return [physique, window.traitsImposesRace?.(race)].filter(Boolean).join("\n");
+}
+
 export function plan({ description, race = "Humain", physique = "", tenue, habit, scene, style }) {
     const portrait = window.TAILLE_PORTRAIT_IVALIS || "1024x1792";
-    const etape = (nom, taille, ratio, prompt, qualite = "medium") =>
+    const etape = (nom, taille, ratio, prompt, qualite = "low") =>
         ({ nom, taille, ratio, prompt, qualite });
-    const trait = window.traitsImposesRace?.(race) || "";
     const identite = "Personnage de race " + race + ". " + description;
-    const anatomie = [physique, trait].filter(Boolean).join("\n");
+    const anatomie = traitsRace(race, physique);
+    const priorite = "Respecte impérativement la morphologie de la race " + race + " décrite ci-dessus. Les traits individuels ne la remplacent pas.";
+    const traitsPion = "\nRace du visage sculpté : " + race + ". " + anatomie +
+        "\nNe représente que les traits du visage en relief dans le bois du pion, aucun personnage ajouté, aucun corps, aucun texte.";
     const rappel = ["Conserve les traits du personnage de race " + race + " de la première image.", anatomie].filter(Boolean).join("\n");
     const rhabillage = habit ? window.promptAvatarArmure({}) : window.promptTenueDecrite(tenue);
     return [
-        etape("Portrait", portrait, "9:16", window.promptPortraitIvalis(identite, style, anatomie)),
-        etape("Pion de combat", "1024x1024", "1:1", window.promptPionIvalis("character"), "low"),
+        etape("Portrait", portrait, "9:16", window.promptPortraitIvalis(identite + "\n" + priorite, style, anatomie)),
+        { ...etape("Pion de combat", "1024x1024", "1:1", window.promptPionIvalis("character") + traitsPion, "low"), traitsPion },
         etape("Au camp", "1024x1536", "2:3", window.CAMP_AVATARS.promptImageCamp("Héros", "étudier une carte dépliée", true, identite, rappel, "de face")),
         etape("Nouvelle tenue", "1024x1536", "2:3", rhabillage + "\n" + rappel),
         etape(sceneGPT.nom, sceneGPT.taille, "16:9", window.promptIllustrationRecit(scene,
@@ -48,15 +55,6 @@ export function plan({ description, race = "Humain", physique = "", tenue, habit
     ];
 }
 
-// Google AI Studio, USD HT. Catalogue LiteLLM 1.116.0.dev1, gemini/gemini-nano-banana-3.
-// https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-3
-export function prixGoogle(u) {
-    const images = u?.candidatesTokensDetails?.filter(d => d.modality === "IMAGE")
-        .reduce((n, d) => n + d.tokenCount, 0);
-    const texte = images ? Math.max(0, (u.candidatesTokenCount || 0) - images) : 0;
-    const cout = ((u?.promptTokenCount || 0) * 1.5 + (texte + (u?.thoughtsTokenCount || 0)) * 7.5) / 1e6;
-    return { usd: cout + (images ? images * 30 / 1e6 : 0.0336), estime: !images || !u?.promptTokenCount };
-}
 export function prixGPT(u, etape, refs) {
     const connu = u?.input_tokens != null && u?.output_tokens != null;
     return { usd: window.coutImageUSD(QUALITE_GPT, etape.taille, "gpt-image-2", connu ? u : null, refs),
@@ -106,17 +104,6 @@ async function openai(cle, etape, refs, signal) {
         d = await (await requete(base + "edits", signal, headers, form)).json();
     }
     return { blob: image64(d.data?.[0]?.b64_json), prix: prixGPT(d.usage, etape, refs.length) };
-}
-
-async function google(cle, etape, refs, signal) {
-    const modele = MODELES.nano.modele;
-    const parts = [{ text: etape.prompt }];
-    for (const ref of refs) parts.push({ inlineData: { mimeType: "image/png", data: await lire(ref) } });
-    const d = await json("https://generativelanguage.googleapis.com/v1beta/models/" + modele + ":generateContent",
-        signal, { "x-goog-api-key": cle }, { contents: [{ role: "user", parts }],
-            generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: etape.ratio, imageSize: "1K" } } });
-    const img = d.candidates?.[0]?.content?.parts?.find(p => !p.thought && p.inlineData)?.inlineData;
-    return { blob: image64(img?.data, img?.mimeType), prix: prixGoogle(d.usageMetadata) };
 }
 
 const serveurFlux = "https://ivalis-flux.widelorikeet5.chatgpt.site/v1/flux";
@@ -248,7 +235,7 @@ export async function generer(id, cle, config, etape, refs, tache = {}) {
     const signal = controle.signal;
     try {
         if (id === "gpt") return await openai(cle, etape, refs, signal);
-        if (id === "nano") return await google(cle, etape, refs, signal);
+        if (!MODELES[id] || MODELES[id].archive) throw new Error("Galerie en lecture seule.");
         if (config.flux === "fal") return await fal(cle, id, etape, refs, signal);
         return await bfl(cle, id, etape, refs, signal, config, tache);
     } catch (e) {

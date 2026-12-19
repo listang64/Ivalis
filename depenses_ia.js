@@ -8,13 +8,10 @@
 //  Chaque tour du MJ (ia_master.js, declencherTourIA) ouvre un relevé :
 //  - le narrateur note lui-même ses tokens (sa réponse arrive en flux) ;
 //  - les IA d'appoint du tour (MIA_CASTING, Mia, bâtiments, PNJ, réputation…)
-//    sont relevées au passage, sur la réponse de Gemini (`usageMetadata`) ;
+//    sont relevées au passage, sur la réponse de Mistral (`usageMetadata`) ;
 //  - les images (portraits, bâtiments) sont comptées sur leur demande à
 //    OpenAI (qualité, taille).
-//  Les appels des IA du combat ne comptent pas : ce ne sont pas des dépenses
-//  du MJ. (v305 : elles partagent la clé du Narrateur depuis la v304 ; c'est
-//  l'usage « combat », porté par la requête de fetchGemini, qui les écarte —
-//  la seconde clé reste écartée aussi.)
+//  Les appels du combat sont comptabilisés séparément avec l’usage « combat ».
 //
 //  Le coût est calculé aux tarifs publiés (dollars par million de tokens,
 //  la réflexion facturée comme la sortie), puis converti en euros au taux du
@@ -198,13 +195,6 @@
         return r;
     }
     window.DEPENSES_HORS_TOUR = { ouvert: () => horsTour, fermer: () => { const r = horsTour; horsTour = null; if (r) { clearTimeout(r.minuteur); return window.DEPENSES_IA.finTour(r, {}, true); } return null; } };
-    const cleCombat = () => {
-        try {
-            const c1 = (localStorage.getItem("ivalis_GEMINI_API_KEY") || "").trim(), c2 = (localStorage.getItem("ivalis_GEMINI_API_KEY_2") || "").trim();
-            return c2 && c2 !== c1 ? c2 : "";
-        } catch (e) { return ""; }
-    };
-
     window.DEPENSES_IA = {
         // Un tour commence : `info.modele`, `info.reflexion` (les réglages du narrateur).
         debutTour(info) {
@@ -265,7 +255,7 @@
     };
 
     // ---------------------------------------------------------------------
-    //  LE RELEVÉ AU PASSAGE : les réponses de Gemini et les demandes d'images
+    //  LE RELEVÉ AU PASSAGE : les demandes d'images
     //  faites pendant un tour ouvert.
     // ---------------------------------------------------------------------
     const vraiFetch = window.fetch.bind(window);
@@ -286,27 +276,16 @@
         const reponse = await vraiFetch(entree, options);
         try {
             const url = typeof entree === "string" ? entree : (entree && entree.url) || "";
-            const gemini = /generativelanguage\.googleapis\.com\/.*:generateContent/.test(url);
             const image = /api\.openai\.com\/v1\/images\//.test(url);
-            if ((gemini || image) && reponse && reponse.ok) {
+            if (image && reponse && reponse.ok) {
                 const releve = ouverts[ouverts.length - 1] || releveHorsTour();
-                if (gemini) {
-                    const cle = (url.match(/[?&]key=([^&]+)/) || [])[1] || "";
-                    const combat = cleCombat();
-                    const duCombat = (options && options.ivalisUsage === "combat") || (combat && decodeURIComponent(cle) === combat);
-                    const modele = (url.match(/models\/([^:]+):/) || [])[1] || "";
-                    releve.enAttente.push(reponse.clone().json().then(d => {
-                        if (d && d.usageMetadata) (duCombat ? releve.combat : releve.aides).push({ modele, ...lireUsage(d.usageMetadata) });
-                    }).catch(() => {}));
-                } else {
-                    const { qualite, taille, modele, references } = lireOptionsImage(options);
-                    const ligne = { qualite, taille, modele, coutUSD: window.coutImageUSD(qualite, taille, modele, null, references), exact: false };
-                    releve.images.push(ligne);
-                    // La réponse dit ses tokens : le coût exact remplace l'estimation.
-                    releve.enAttente.push(reponse.clone().json().then(d => {
-                        if (d && d.usage) { ligne.coutUSD = window.coutImageUSD(qualite, taille, modele, d.usage); ligne.exact = true; }
-                    }).catch(() => {}));
-                }
+                const { qualite, taille, modele, references } = lireOptionsImage(options);
+                const ligne = { qualite, taille, modele, coutUSD: window.coutImageUSD(qualite, taille, modele, null, references), exact: false };
+                releve.images.push(ligne);
+                // La réponse dit ses tokens : le coût exact remplace l'estimation.
+                releve.enAttente.push(reponse.clone().json().then(d => {
+                    if (d && d.usage) { ligne.coutUSD = window.coutImageUSD(qualite, taille, modele, d.usage); ligne.exact = true; }
+                }).catch(() => {}));
             }
         } catch (e) {}
         return reponse;
@@ -393,7 +372,7 @@
         }
         const t = window.tauxDollarEuro();
         html += `<p class="depenses-note">Tout compte : chaque réponse du MJ (le narrateur et ses IA d'appoint), et, hors des réponses, les images (avatars, pions, cartes du combat, croquis, portraits) et les IA du combat (lignes « Hors MJ »). `
-            + `Mistral 5 Flash coûte 0,21 $ en entrée, 0,025 $ en cache et 0,60 $ en sortie par million de tokens. Tarifs publiés de Google (Gemini 3.8 Flash : 0,75 $ / 3,75 $ le million de tokens jusqu'au 31/12/2026, puis 1,50 $ / 7,50 $) et d'OpenAI (images : le coût exact lu dans la réponse — texte envoyé, images de référence, image produite —, sinon la grille de prix). Convertis au taux de la BCE `
+            + `Mistral 5 Flash coûte 0,21 $ en entrée, 0,025 $ en cache et 0,60 $ en sortie par million de tokens. Tarifs historiques de Google (Gemini 3.8 Flash : 0,75 $ / 3,75 $ le million de tokens jusqu'au 31/12/2026, puis 1,50 $ / 7,50 $) et d'OpenAI (images : le coût exact lu dans la réponse — texte envoyé, images de référence, image produite —, sinon la grille de prix). Convertis au taux de la BCE `
             + `(aujourd'hui 1 $ = ${String(t.taux).replace(".", ",")} €${t.secours ? ", taux de secours" : t.date ? `, ${t.date}` : ""}). Le même compteur pour toute la table, quel que soit celui qui lance le MJ. Touchez une ligne pour le détail.</p>`;
         zone.innerHTML = html;
     };

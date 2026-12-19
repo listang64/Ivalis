@@ -7,7 +7,7 @@
 //  afin de ne pas tomber toujours sur le même type de rencontre. »
 //
 //    · À LA CLÔTURE (grimoire_recit.js, archiverChapitre) : MIA_RENCONTRES
-//      (Flash-Lite) lit le chapitre et choisit 1 à 4 types dans un catalogue
+//      (Mistral 5 Flash) lit le chapitre et choisit 1 à 4 types dans un catalogue
 //      fixe (pour pouvoir compter), chacun avec un résumé de quelques mots ;
 //    · EN SECRET : Systeme_Parties/{partie}.Rencontres_Recentes, les dix
 //      derniers chapitres ({ numero, titre, rencontres: [{ type, resume }], ts }) ;
@@ -95,7 +95,7 @@ export function contexteEnnemis(liste) {
 //  MIA_RENCONTRES : le chapitre lu, ses rencontres en quelques mots
 // -------------------------------------------------------------------------
 export async function analyserChapitre(texte) {
-    const cle = (() => { try { return localStorage.getItem("ivalis_GEMINI_API_KEY"); } catch (e) { return ""; } })();
+    const cle = (() => { try { return localStorage.getItem("ivalis_MISTRAL_API_KEY"); } catch (e) { return ""; } })();
     if (!cle || !String(texte || "").trim()) return [];
     const prompt = `Tu es MIA_RENCONTRES, l'archiviste d'Ivalis (un jeu de rôle). Tu ne racontes rien.
 Lis ce chapitre et dis quels TYPES DE RENCONTRE les héros y ont vécus (1 à ${MAX_PAR_CHAPITRE}, les plus marquants), seulement parmi :
@@ -104,9 +104,7 @@ Pour chacun, un résumé de 5 à 8 mots (« bandits sur la route d'Aulis »).
 Réponds en JSON seul : {"rencontres":[{"type":"...","resume":"..."}]}`;
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: String(texte).slice(-14000) }] }],
         generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: "application/json" } });
-    const rep = typeof window.fetchGemini === "function"
-        ? await window.fetchGemini("rencontres", corps, { modele: "gemini-flash-lite-latest" })
-        : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cle}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: corps });
+    const rep = await window.fetchMistral("rencontres", corps, { modele: "mistral-5-flash" });
     if (!rep.ok) throw new Error("statut " + rep.status);
     const data = await rep.json();
     if (data.usageMetadata && typeof window.ajouterTokens === "function") window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);

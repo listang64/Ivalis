@@ -220,10 +220,10 @@ export const charger = (n) => modifier((d) => {
 export async function detecterVente(texteMJ, texteJoueurs, idMessage) {
     const e = expedition(), n = Math.floor(Number(e && e.Chariot) || 0);
     if (!e || !e.En_Cours || n <= 0 || !CP.PEUT_ETRE_VENTE.test(`${texteMJ || ""} ${texteJoueurs || ""}`)) return null;
-    if (typeof window.fetchGemini !== "function" || !window.cleGemini || !window.cleGemini("missions")) return null;
+    if (typeof window.fetchMistral !== "function" || !window.cleMistral || !window.cleMistral("missions")) return null;
     const corps = JSON.stringify({ contents: [{ role: "user", parts: [{ text: CP.promptVenteChariot(texteMJ, texteJoueurs, n) }] }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } });
     let v = null;
-    try { const rep = await window.fetchGemini("missions", corps); const j = await rep.json(); v = CP.lireVente(JSON.parse(j.candidates[0].content.parts[0].text), n); }
+    try { const rep = await window.fetchMistral("missions", corps); const j = await rep.json(); v = CP.lireVente(JSON.parse(j.candidates[0].content.parts[0].text), n); }
     catch (err) { console.warn("[Chariot] La vente :", err); return null; }
     if (!v) return null;
     const refus = await modifier((d) => {

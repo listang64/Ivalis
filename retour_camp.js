@@ -26,9 +26,9 @@ async function lireAmes(p, ids) {
     return out;
 }
 async function demanderRapport(prompt) {
-    if (typeof window.fetchGemini !== "function" || !window.cleGemini || !window.cleGemini("missions")) return "";
+    if (typeof window.fetchMistral !== "function" || !window.cleMistral || !window.cleMistral("missions")) return "";
     const corps = JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.9 } });
-    const rep = await window.fetchGemini("missions", corps);
+    const rep = await window.fetchMistral("missions", corps);
     const j = await rep.json();
     return String((((j.candidates || [])[0] || {}).content || {}).parts?.map(x => x.text || "").join("") || "").trim();
 }

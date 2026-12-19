@@ -26,7 +26,7 @@
 // =========================================================================
 import { distanceMarche, distanceRegion, positionLivre } from "./distances_carte.js?v=2";
 import { db } from "./firebase-config.js?v=2";
-import { doc, addDoc, collection, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { doc, addDoc, collection, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import * as EX from "./exploration_pur.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -299,9 +299,9 @@ export async function proposer(o = {}) {
     if (voyageEnCours()) { annoncer("Un voyage est déjà en cours."); return { refus: "Un voyage est déjà en cours.", occupe: true }; }
     const plan = construire(o);
     if (plan.refus || !plan.prop) { if (plan.refus && !o.silencieux) annoncer(plan.refus); return plan; }
-    const votants = await votantsConnectes();
+    const votants = o.votants || await votantsConnectes();
     if (typeof window.proposerVoyageGroupe !== "function") return { refus: "Le voyage n'est pas prêt." };
-    const r = await window.proposerVoyageGroupe({ ...plan.prop, votants });
+    const r = await window.proposerVoyageGroupe({ ...plan.prop, votants, accord: o.accord });
     // Partir vers un lieu connu de tous : le groupe sait où il est (le registre le note).
     const cible = plan.prop.rp.Cible;
     if (r && (r.vote || r.demarre) && plan.mode === "aller" && cible && lieux()[cible] && window.DECOUVERTES && EX.rangEtat(window.DECOUVERTES.connaissance(cible)) < 2)
@@ -393,6 +393,7 @@ function rendreFenetre() {
         if (boite && zone.contains(boite)) ($("ecran-jeu") || document.body).appendChild(boite);
         return;
     }
+    el.classList.toggle("choix-poi", v.Etat === "poi");
     el.classList.add("visible"); el.setAttribute("aria-hidden", "false");
     el.classList.toggle("convoi", v.RP.Mode === "camp");
     // Le post-it des événements (un lieu aperçu, la halte) prend place dans la fenêtre.
@@ -425,7 +426,6 @@ function rendreFenetre() {
 let minuteurFenetre = null;
 function suivre() {
     try { rendreFenetre(); } catch (e) { console.warn("[Voyage RP] La fenêtre :", e); }
-    try { rendreReprise(); } catch (e) {}
     try { veillerFins(); } catch (e) {}
 }
 // (app.js pose PARTIE_DATA juste après le voyage : on lit après lui.)
@@ -437,22 +437,15 @@ minuteurFenetre = setInterval(() => { if (!document.hidden) suivre(); }, 200);
 // =========================================================================
 // Le cahier : « garder l'intention initiale si le détour met fin au voyage : proposer « Reprendre la route vers … »
 // après le RP du lieu ; ne pas repartir automatiquement d'une scène active. »
-function rendreReprise() {
-    const d = partie(), r = d.Voyage_A_Reprendre;
-    let el = $("reprendre-route-rp");
-    const visible = !!(r && r.Mode && idPartie() && !voyageEnCours() && !(typeof window.combatRPActif === "function" && window.combatRPActif(d)));
-    if (!visible) { if (el) el.style.display = "none"; return; }
-    if (!el) {
-        el = document.createElement("div");
-        el.id = "reprendre-route-rp";
-        el.className = "reprendre-route-rp";
-        el.innerHTML = `<button type="button" class="reprendre-route-aller"></button><button type="button" class="reprendre-route-oublier" title="Ne pas reprendre la route" aria-label="Ne pas reprendre la route">✕</button>`;
-        el.querySelector(".reprendre-route-aller").addEventListener("click", () => { clic(); const x = partie().Voyage_A_Reprendre; if (x) proposer({ mode: "aller", cibleId: x.Cible, region: x.Region, nom: x.Nom, source: "reprise" }); });
-        el.querySelector(".reprendre-route-oublier").addEventListener("click", () => { clic(); el.style.display = "none"; updateDoc(refPartie(), { Voyage_A_Reprendre: deleteField() }).catch(() => {}); });
-        document.body.appendChild(el);
-    }
-    el.querySelector(".reprendre-route-aller").textContent = `🧭 Reprendre la route vers ${r.Nom || "la destination"}`;
-    el.style.display = "flex";
+function actionsRoute() {
+    const r = partie().Voyage_A_Reprendre;
+    if (!r?.Mode || !idPartie() || voyageEnCours() || voteDepart() || window.combatRPActif?.(partie())) return [];
+    return [
+        { id: "route", nom: "Reprendre la route vers " + (r.Nom || "la destination"), icone: "expedition",
+          agir: () => proposer({ mode: "aller", cibleId: r.Cible, region: r.Region, nom: r.Nom, source: "reprise" }) },
+        { id: "oublier-route", nom: "✕", aide: "Abandonner cette route",
+          agir: () => updateDoc(refPartie(), { Voyage_A_Reprendre: deleteField() }) }
+    ];
 }
 let dernierVoyage = null;
 const finsVues = new Set();
@@ -548,11 +541,11 @@ function regionsPourLIA(A) {
     return Object.values(window.CARTES_REGIONALES || {}).filter(c => c && c.numero > 0)
         .map(c => ({ numero: c.numero, nom: c.nom, ici: !!(A && c.numero === A.Region), voisine: !!(A && c.numero !== A.Region && voisines(A.Region, c.numero)) }));
 }
-async function appelerGemini(prompt, texte, usage) {
-    if (typeof window.fetchGemini !== "function") return null;
+async function appelerMistral(prompt, texte, usage) {
+    if (typeof window.fetchMistral !== "function") return null;
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: texte }] }],
         generationConfig: { temperature: 0, responseMimeType: "application/json" } });
-    const rep = await window.fetchGemini(usage, corps, { modele: "gemini-flash-lite-latest" });
+    const rep = await window.fetchMistral(usage, corps, { modele: "mistral-5-flash" });
     if (!rep || !rep.ok) throw new Error(`MIA (${usage}) : statut ${rep && rep.status}`);
     const data = await rep.json();
     return ((data.candidates?.[0]?.content?.parts) || []).filter(p => typeof p.text === "string" && !p.thought).map(p => p.text).join("");
@@ -586,58 +579,84 @@ function ouEstLeGroupe(A, d) {
     const lieu = d.Lieu_Actuel && lieux()[d.Lieu_Actuel];
     return `${lieu ? `à ${lieu.nom}, ` : auCamp() ? "au camp du clan, " : "en pleine nature, "}en ${nomRegion(A.Region)} (région ${A.Region})`;
 }
-let enAttente = null;   // un voyage décidé, à proposer juste après la narration (d'autres actions à raconter d'abord)
-// Rend null (rien), { attendre: true } (le Narrateur ne parle pas : un vote ou une question), ou { contexte } (le
-// Narrateur parle, avec ce qu'il doit savoir).
-export async function avantLeMJ({ messages = [], partie: d = partie() } = {}) {
-    if (!idPartie() || voyageEnCours()) return null;
-    let dernierMJ = -1;
-    for (let i = messages.length - 1; i >= 0; i--) if (messages[i] && messages[i].Est_Narration_IA) { dernierMJ = i; break; }
-    const recents = messages.slice(dernierMJ + 1).filter(estMessageJoueur);
-    if (!recents.length) return null;
-    const dernierTs = Number(recents[recents.length - 1].Timestamp) || 0;
-    if (dernierTs && dernierTs <= (Number(d.Voyage_RP_Consomme) || 0)) return null;
-    const texte = recents.map(m => `${m.Auteur_Nom || "Joueur"} : ${sansBalises(m.Texte)}`).join("\n").slice(-4000);
-    // 1. LA LISTE DES MOTS (large) : rien qui sente le voyage, pas d'IA.
-    if (!EX.parleDeVoyage(texte) && !nomsConnusDans(texte)) return null;
-    const consommer = () => updateDoc(refPartie(), { Voyage_RP_Consomme: dernierTs || Date.now() }).catch(() => {});
-    // 2. MIA_VOYAGE.
-    const A = positionDepart(), c = campDuClan();
-    const avant = messages.slice(Math.max(0, dernierMJ - 2), dernierMJ + 1).filter(Boolean).map(m => `${m.Auteur_Nom || ""} : ${sansBalises(m.Texte).slice(0, 600)}`).join("\n");
-    let intention = { action: "aucun" };
-    try {
-        const brut = await appelerGemini(promptIntention({ ou: ouEstLeGroupe(A, d), camp: c && c.Position ? (auCamp() ? "le groupe y est" : `en ${nomRegion(c.Position.Region)}`) : "aucun",
-            lieux: lieuxPourLIA(A), regions: regionsPourLIA(A) }), `CE QUI PRÉCÈDE :\n${avant}\n\nCE QUE LES JOUEURS VIENNENT D'ÉCRIRE :\n${texte}`, "voyage");
-        intention = EX.lireIntention(brut);
-    } catch (e) { console.warn("[MIA_VOYAGE] Lecture impossible (le Narrateur continue) :", e); return null; }
-    console.log("[MIA_VOYAGE]", intention);
-    if (intention.action === "aucun") { await consommer(); return null; }
-    if (intention.precisionRequise && intention.question) {
-        await consommer();
-        await posterDestin(`*${intention.question}*`);
-        return { attendre: true };
-    }
-    const o = { mode: intention.action, cibleId: intention.cibleId, nom: intention.nom, region: intention.region, direction: intention.direction, raison: intention.raison, source: "rp", silencieux: true };
-    if (intention.autresActions) {
-        await consommer();
-        enAttente = o;
-        return { contexte: `\n--- UN VOYAGE APRÈS CETTE SCÈNE ---\nLes joueurs comptent ensuite partir (${intention.raison || intention.nom || intention.action}). Raconte d'abord leurs autres actions, sans les faire voyager ni quitter les lieux : un vote de départ leur sera proposé juste après.\n` };
-    }
-    const r = await proposer(o);
-    await consommer();
-    // La page Expédition s'ouvre (on ne quitte pas le camp sans elle) : on la monte, puis on redit le départ.
-    if (r && r.expedition) { annoncer("Montez d'abord l'expédition, puis redites votre départ dans le récit."); return { attendre: true }; }
-    if (r && (r.vote || r.demarre)) return { attendre: true };
-    if (r && r.refus) return { contexte: `\n--- UN VOYAGE IMPOSSIBLE ---\nLes joueurs voulaient partir (${intention.nom || intention.action}), mais : ${r.refus} Fais-le sentir dans le récit, sans les faire voyager.\n` };
-    return null;
+// Un vote commun par partie. Le dernier oui réserve la détection dans la
+// transaction. Le trajet consomme cet accord sans ouvrir un deuxième scrutin.
+const voteActif = d => d?.Depart_Recit?.Expire > Date.now() ? d.Depart_Recit : null;
+const voteDepart = () => voteActif(partie());
+async function annulerDepart(id) {
+    const ref = refPartie();
+    return runTransaction(db, async tx => {
+        const d = (await tx.get(ref)).data();
+        if (d?.Depart_Recit?.Id === id && d.Depart_Recit.Votants.some(j => j.id === idJoueur()))
+            tx.update(ref, { Depart_Recit: deleteField() });
+    });
 }
-// APRÈS LA NARRATION : le voyage mis de côté, et les lieux cités (MIA_LIEUX).
+
+async function voterDepart(messages, destination, idVote) {
+    const p = idPartie(), qui = idJoueur();
+    if (!p || voyageEnCours()) return { refus: "Un voyage est déjà en cours." };
+    const ref = refPartie();
+    const equipe = await votantsConnectes();
+    if (!equipe.some(j => j.id === qui)) return { refus: "Tu ne participes pas à ce départ." };
+    const nouveau = { Id: crypto.randomUUID(), Votants: equipe, Votes: {}, Destination: destination || null,
+        Expire: Date.now() + 300000 };
+    const v = await runTransaction(db, async tx => {
+        const d = (await tx.get(ref)).data();
+        if (!d || d.IA_En_Cours || d.Voyage_Groupe?.Etat || window.combatRPActif?.(d)) return null;
+        const courant = voteActif(d);
+        if (idVote && courant?.Id !== idVote) return null;
+        if (courant && (destination || !idVote)) return null;
+        const vote = courant || nouveau;
+        if (vote.Analyse || !vote.Votants.some(j => j.id === qui) || vote.Votes[qui]) return null;
+        const Votes = { ...vote.Votes, [qui]: true };
+        const Analyse = vote.Votants.every(j => Votes[j.id]);
+        const prochain = { ...vote, Votes, Analyse };
+        tx.update(ref, { Depart_Recit: prochain, Appel_Narrateur: {} });
+        return prochain;
+    });
+    if (!v) return { refus: "Le vote a changé. Consulte le récit." };
+    if (!v.Analyse) return { vote: true };
+    let demarre = false;
+    try {
+        const choix = v.Destination || await detecterDestination(messages);
+        if (idPartie() !== p) return {};
+        if (choix.refus) return choix;
+        const resultat = await proposer({ ...choix, accord: v.Id, votants: v.Votants, silencieux: true });
+        demarre = resultat?.demarre;
+        return resultat;
+    } catch (e) {
+        console.warn("[Départ]", e);
+        return { refus: "Impossible de déterminer la destination. Vérifie la clé Mistral et réessaie." };
+    } finally {
+        if (!demarre && idPartie() === p) await annulerDepart(v.Id);
+    }
+}
+
+export async function detecterDestination(messages = []) {
+    const recents = messages.filter(estMessageJoueur).slice(-8);
+    if (!recents.length) return { refus: "Écris dans le récit où vous voulez partir, puis vote pour le départ." };
+    const texte = recents.map(m => (m.Auteur_Nom || "Joueur") + " : " + sansBalises(m.Texte)).join("\n").slice(-4000);
+    const A = positionDepart(), c = campDuClan();
+    const contexte = promptIntention({ ou: ouEstLeGroupe(A, partie()), camp: c?.Position ?
+        (auCamp() ? "le groupe y est" : "en " + nomRegion(c.Position.Region)) : "aucun",
+        lieux: lieuxPourLIA(A), regions: regionsPourLIA(A) });
+    const brut = await appelerMistral(contexte + "\nLe départ vient d’être voté à l’unanimité. Identifie la dernière destination décidée, même si le narrateur a répondu entre-temps. Une direction suffit. Pour « vers l’est », action aller, direction est, region 0, cibleId et nom vides. En cas de doute demande une précision.",
+        texte, "voyage");
+    let i = EX.lireIntention(brut);
+    // Une direction explicite est suffisante, même sans nom de lieu connu.
+    const dernier = EX.normaliserNom(sansBalises(recents.at(-1).Texte));
+    const cap = dernier.match(/\b(?:vers|direction|cap|partons|partir|allons|marche)\s+(?:(?:au|l|le|a|la|du)\s+)*(nord est|nord ouest|sud est|sud ouest|nord|sud|est|ouest)\b/);
+    if (cap && !/\b(?:pas|jamais|plus)\b/.test(dernier) && !i.cibleId && (!i.nom || i.action === "aucun" || vecteurDirection(i.nom))) {
+        i = { action: "aller", direction: cap[1] };
+    }
+    if (i.precisionRequise || i.action === "aucun")
+        return { refus: i.question || "Précise la destination ou la direction dans le récit, puis vote à nouveau." };
+    return { mode: i.action, cibleId: i.cibleId || "", nom: i.nom || "", region: i.region || 0,
+        direction: i.direction || "", raison: i.raison || "", source: "rp" };
+}
+
 const MOTS_LIEU = /\b(village|ville|cite|hameau|bourg|ruine|ruines|temple|sanctuaire|autel|tour|fort|forteresse|citadelle|grotte|caverne|mine|port|lac|foret|marais|col|pont|abbaye|monastere|auberge|tombeau|crypte|necropole|oasis|vallee|gorge|falaise|ile|source|puits|camp|campement|place forte|comptoir|phare|chateau|domaine|arene)\b/;
 export async function apresLeMJ({ texteMJ = "" } = {}) {
-    if (enAttente && !voyageEnCours()) {
-        const o = enAttente; enAttente = null;
-        setTimeout(() => { proposer(o).catch(e => console.warn("[Voyage RP] Le voyage d'après la scène :", e)); }, 2500);
-    } else enAttente = null;
     return noterLesLieuxCites(texteMJ);
 }
 export function promptLieuxCites(o) {
@@ -656,7 +675,7 @@ async function noterLesLieuxCites(texteMJ) {
     const ici = (d.Lieu_Actuel && lieux()[d.Lieu_Actuel] && lieux()[d.Lieu_Actuel].nom) || (auCamp() ? "le camp du clan" : "en pleine nature");
     let liste = [];
     try {
-        const brut = await appelerGemini(promptLieuxCites({ ici, regions: regionsPourLIA(A).map(r => ({ numero: r.numero, nom: r.nom })) }), t.slice(-6000), "voyage");
+        const brut = await appelerMistral(promptLieuxCites({ ici, regions: regionsPourLIA(A).map(r => ({ numero: r.numero, nom: r.nom })) }), t.slice(-6000), "voyage");
         const j = JSON.parse(String(brut || "").replace(/^```(json)?|```$/g, "").trim() || "{}");
         liste = (Array.isArray(j.lieux) ? j.lieux : []).filter(l => l && String(l.nom || "").trim().length >= 3).slice(0, 4);
     } catch (e) { console.warn("[MIA_LIEUX] Lecture impossible :", e); return []; }
@@ -675,4 +694,4 @@ async function noterLesLieuxCites(texteMJ) {
 }
 
 window.VOYAGE_RP = { construire, proposer, estimerJours, pointDansRegion, pointVers, vecteurDirection, votantsConnectes, choisirRegionDuCamp,
-    avantLeMJ, apresLeMJ, promptIntention, promptLieuxCites, rendreFenetre, nomRegion, regles: EX };
+    actionsRoute, voteDepart, voterDepart, annulerDepart, detecterDestination, apresLeMJ, promptIntention, promptLieuxCites, rendreFenetre, nomRegion, regles: EX };

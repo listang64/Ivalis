@@ -179,11 +179,11 @@ function nomAuHasard(alea) {
 }
 async function inventerRecrue(race, alea) {
     const repli = { nom: nomAuHasard(alea), genre: alea() < 0.5 ? "Homme" : "Femme", occupation: "recrue du clan", physique: "", style: "" };
-    if (typeof window.fetchGemini !== "function" || !window.cleGemini || !window.cleGemini("missions")) return repli;
+    if (typeof window.fetchMistral !== "function" || !window.cleMistral || !window.cleMistral("missions")) return repli;
     const consigne = `Tu inventes une recrue pour un clan nomade, dans un jeu de rôle d'Antiquité fantastique. Son peuple : ${race}.
 Réponds en JSON seul : { "nom": "un prénom (un seul mot, pas un nom connu)", "genre": "Homme ou Femme", "occupation": "son métier d'avant, en quelques mots", "physique": "une phrase sur son allure", "style": "sa façon de parler, en quelques mots" }`;
     try {
-        const rep = await window.fetchGemini("missions", JSON.stringify({ contents: [{ role: "user", parts: [{ text: consigne }] }], generationConfig: { temperature: 1, responseMimeType: "application/json" } }));
+        const rep = await window.fetchMistral("missions", JSON.stringify({ contents: [{ role: "user", parts: [{ text: consigne }] }], generationConfig: { temperature: 1, responseMimeType: "application/json" } }));
         const j = await rep.json();
         const o = JSON.parse(j.candidates[0].content.parts[0].text) || {};
         const nom = String(o.nom || "").trim().split(/\s+/)[0];

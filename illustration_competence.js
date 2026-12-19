@@ -3,7 +3,7 @@
 // =========================================================================
 //  Une compétence vient d'être forgée : on lui dessine une image, posée en
 //  haut de sa carte. Deux IA à la suite :
-//   1. MIA_ILLUSTRATION (Gemini) lit le titre, les effets, le récit RP s'il y
+//   1. MIA_ILLUSTRATION (Mistral) lit le titre, les effets, le récit RP s'il y
 //      en a un, la race, le genre et la classe du héros, ses armes — et écrit
 //      le prompt d'une scène : le héros en train d'exécuter sa technique, ou
 //      au moins ce que fait la technique, lisible d'un coup d'œil ;
@@ -43,7 +43,7 @@ window.FORMAT_ILLUSTRATION = { largeur: 1250, hauteur: 1000 };
 // Elles sont maintenant dessinées en paysage (le format d'un plan de cinéma,
 // moins rogné pour la fenêtre 5:4) et en qualité moyenne, envoyées en PNG
 // sans perte, et livrées en q_auto,f_auto.
-window.DESSIN_ILLUSTRATION = { taille: "1536x1024", qualite: "medium" };
+window.DESSIN_ILLUSTRATION = { taille: "1536x1024", qualite: "low" };
 
 const dormir = (ms) => new Promise(r => setTimeout(r, ms));
 const sansBalises = (t) => String(t || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
@@ -191,7 +191,7 @@ async function illustrer(commande, acquis = {}) {
 
     const armes = armesDeReference(perso, competence.Arme);
     // LE STYLE DU JEU, celui des paramètres (Cerveau_IA/INST_76839), le même que
-    // pour la création des personnages : Gemini le connaît pour imaginer la
+    // pour la création des personnages : Mistral le connaît pour imaginer la
     // scène, et il est recopié MOT POUR MOT dans le prompt de l'IA d'image.
     if (acquis.style === undefined) acquis.style = await lireStyleDuJeu();
     const prompt = acquis.prompt || (acquis.prompt = assemblerPromptImage(
@@ -253,7 +253,7 @@ function effetsEnTexte(competence) {
 }
 
 // -------------------------------------------------------------------------
-//  1. LE PROMPT (Gemini)
+//  1. LE PROMPT (Mistral)
 // -------------------------------------------------------------------------
 async function lireStyleDuJeu() {
     if (typeof window.instructionStyleIvalis !== "function") return "";
@@ -262,7 +262,7 @@ async function lireStyleDuJeu() {
 
 // Le prompt final de l'IA d'image : le contexte de l'univers et les directives
 // de style, dans les mêmes mots que le portrait du personnage
-// (genererEtStockerPortrait, app.js), puis la scène écrite par Gemini.
+// (genererEtStockerPortrait, app.js), puis la scène écrite par Mistral.
 function assemblerPromptImage(scene, style) {
     return "Contexte de l'univers : Antique Fantastique (Mythic Ancient Fantasy, Antiquité Magique).\n\n"
         + (style ? "Directives de style artistique obligatoires : " + style + "\n\n" : "")
@@ -297,13 +297,11 @@ Tu écris, en ANGLAIS, le prompt d'une illustration de carte de compétence pour
 - Univers : Antique Fantastique (Mythic Ancient Fantasy, Antiquité Magique).${style ? `\n- Style artistique OBLIGATOIRE du jeu (il sera aussi joint tel quel au dessinateur ; ta scène doit s'y accorder) : ${style}` : ""}
 Appelle l'outil ecrirePromptImage avec le prompt (100 à 200 mots).`;
 
-    if (!cles.gemini) return promptDeSecours(competence, perso, armes);
+    if (!cles.mistral) return promptDeSecours(competence, perso, armes);
     for (let essai = 0; essai < 3; essai++) {
         let reponse, data;
         try {
-            reponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cles.gemini}`, {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            reponse = await window.fetchMistral("illustration", JSON.stringify({
                     systemInstruction: { parts: [{ text: systeme }] },
                     contents: [{ role: "user", parts: [{ text: fiche }] }],
                     tools: [{ functionDeclarations: [{
@@ -312,21 +310,20 @@ Appelle l'outil ecrirePromptImage avec le prompt (100 à 200 mots).`;
                         parameters: { type: "OBJECT", properties: { prompt: { type: "STRING" } }, required: ["prompt"] }
                     }] }],
                     toolConfig: { functionCallingConfig: { mode: "ANY" } }
-                })
-            });
+                }));
             data = await reponse.json();
         } catch (e) {
-            throw new Saturee("Gemini injoignable (" + (e.message || e) + ")");
+            throw new Saturee("Mistral injoignable (" + (e.message || e) + ")");
         }
-        if (reponse.status === 429 || reponse.status >= 500) throw new Saturee(`Gemini saturé (HTTP ${reponse.status})`);
+        if (reponse.status === 429 || reponse.status >= 500) throw new Saturee(`Mistral saturé (HTTP ${reponse.status})`);
         const prompt = data.candidates?.[0]?.content?.parts?.find(p => p.functionCall)?.functionCall?.args?.prompt;
         if (prompt && prompt.trim().length > 30) return prompt.trim();
     }
-    // Gemini répond, mais sans prompt exploitable : on n'attend pas pour rien.
+    // Mistral répond, mais sans prompt exploitable : on n'attend pas pour rien.
     return promptDeSecours(competence, perso, armes);
 }
 
-// Sans Gemini : un prompt assemblé à la main, moins inspiré mais fidèle.
+// Sans Mistral : un prompt assemblé à la main, moins inspiré mais fidèle.
 function promptDeSecours(competence, perso, armes) {
     const effets = (competence.Effets_Compiles || []).map(e => sansBalises(nomActuel(typeof e === "string" ? e : e.nom))).filter(Boolean).join(", ");
     return `Fantasy card illustration. The character from reference image 1 (${perso.race || ""} ${perso.genre || ""}, same face, armor and colors) `

@@ -103,7 +103,7 @@ async function loyautes(p, ids, heros) {
 //  MIA_GROUPE : les demandes des héros (rejoindre, renvoyer, attendre ici)
 // -------------------------------------------------------------------------
 export async function detecterDemandes(o) {
-    const cle = (() => { try { return localStorage.getItem("ivalis_GEMINI_API_KEY"); } catch (e) { return ""; } })();
+    const cle = (() => { try { return localStorage.getItem("ivalis_MISTRAL_API_KEY"); } catch (e) { return ""; } })();
     if (!cle) return [];
     const prompt = `Tu es MIA_GROUPE, l'IA qui tient le registre de la compagnie d'Ivalis (un jeu de rôle). Tu ne racontes rien.
 Lis les dernières actions des héros. Relève seulement les DEMANDES EXPLICITES qu'un héros fait à un PNJ, maintenant :
@@ -128,9 +128,7 @@ Réponds avec l'outil 'demandesCompagnie' (liste vide s'il n'y a aucune demande)
     try {
         const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: o.texte }] }],
             tools: outils, toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: ["demandesCompagnie"] } }, generationConfig: { temperature: 0 } });
-        const rep = typeof window.fetchGemini === "function"
-            ? await window.fetchGemini("groupe", corps, { modele: "gemini-flash-lite-latest" })
-            : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cle}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: corps });
+        const rep = await window.fetchMistral("groupe", corps, { modele: "mistral-5-flash" });
         const data = await rep.json();
         const appel = ((data.candidates?.[0]?.content?.parts) || []).find(x => x.functionCall && x.functionCall.name === "demandesCompagnie");
         return (appel && appel.functionCall.args && Array.isArray(appel.functionCall.args.demandes)) ? appel.functionCall.args.demandes : [];

@@ -102,7 +102,7 @@ async function preparerEnvironnement(lieuActuelId) {
                 // NOUVEAU : On filtre la mémoire en fonction du groupe actuel
                 const mapMemoires = pnjData.Memoires_Groupes || {};
                 pnjData.Memoires = mapMemoires[idPartieCourante] || "Aucun souvenir de ce groupe.";
-                delete pnjData.Memoires_Groupes; // On cache les autres groupes à Gemini !
+                delete pnjData.Memoires_Groupes; // On cache les autres groupes à Mistral !
                 
                 env.pnjsPresents[pnjData.Nom_PNJ] = pnjData; 
             }
@@ -172,8 +172,8 @@ async function avecLesPlaces(e) {
 // --- 2. LE CERVEAU DE MIA (Filtre les interactions avec les PNJ) ---
 
 async function filtrerPNJAvecMia(historique4Messages, listeNomsPNJ) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini) return [];
+    const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral) return [];
 
     const promptSysteme = `Tu es Mia, l'IA d'analyse.
 Voici les PNJ présents dans la zone : ${listeNomsPNJ.join(", ")}.
@@ -196,9 +196,7 @@ Si oui, utilise l'outil 'selectionnerPNJ'. Sinon, ne fais rien.`;
     };
 
     try {
-        const reponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bodyRequete)
-        });
+        const reponse = await window.fetchMistral("recit", JSON.stringify(bodyRequete));
         const data = await reponse.json();
         const candidat = data.candidates?.[0];
         if (!candidat) return [];
@@ -272,8 +270,8 @@ async function genererEtStockerImageBatiment(promptBatiment) {
 }
 
 async function analyserDeplacementBatiment(idPartie, idLieuActuel, texteMJ) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini || !idLieuActuel) return idLieuActuel;
+    const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral || !idLieuActuel) return idLieuActuel;
 
     let idLieuParent = idLieuActuel;
     let estDansBatiment = false;
@@ -330,14 +328,11 @@ ATTENTION - RÈGLE ABSOLUE ANTI-ANTICIPATION : Voir un lieu de loin, en entendre
     }];
 
     try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const res = await window.fetchMistral("recit", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptSysteme }] },
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, toolConfig: { functionCallingConfig: { mode: "ANY" } }
-            })
-        });
+            }));
 
         const data = await res.json();
         const args = data.candidates?.[0]?.content?.parts?.[0]?.functionCall?.args;
@@ -544,7 +539,7 @@ async function genererEtStockerImagePNJ(descriptionPhysique, racePNJ = "Humain",
                     "Le personnage doit être vu de trois quart, regardant vers la gauche, cadré en plan américain (coupé aux genoux). Ne dessine aucun texte.";
 
     // LE PAYLOAD (gpt-image-2 + PNG)
-    const payloadOpenAI = { model: "gpt-image-2", prompt: promptOpenAI, output_format: "png", n: 1, size: "1024x1792", quality: "medium", moderation: "low" };
+    const payloadOpenAI = { model: "gpt-image-2", prompt: promptOpenAI, output_format: "png", n: 1, size: "1024x1792", quality: "low", moderation: "low" };
 
     let tentative = 0, succes = false, texteReponseOpenAI = "";
     const delais = [5000, 15000, 30000];
@@ -815,8 +810,8 @@ function consigneRacesEtTenues(races, tenues) {
     return t;
 }
 async function preparerNouveauxPNJ(contexteScene, historique4, nomsPnjExistants, nomsHeros) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini) return [];
+    const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral) return [];
     const racesGrimoire = await lireRacesDuGrimoire(), racesConnues = racesGrimoire.map(r => r.Nom);
     const tenues = typeof window.tenuesProposeesPNJ === "function" ? window.tenuesProposeesPNJ(2) : [];
     const lieux = await nomsDeLieux();
@@ -865,15 +860,12 @@ ${contexteScene}`;
         }]
     }];
     try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const res = await window.fetchMistral("recit", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptSysteme }] },
                 contents: [{ role: "user", parts: [{ text: historique4 }] }],
                 tools: outils, toolConfig: { functionCallingConfig: { mode: "ANY" } },
                 generationConfig: { temperature: 0.9 }
-            })
-        });
+            }));
         const data = await res.json();
         const appel = (data.candidates?.[0]?.content?.parts || []).find(p => p.functionCall && p.functionCall.name === "preparerPNJ");
         const fiches = [];
@@ -910,11 +902,11 @@ function contexteFichesPreparees(fiches) {
 // connus ; `suivi.surPortrait(pnj)` : chaque portrait dès qu'il est peint —
 // le parchemin attend ces deux signaux quand un nouveau venu prend la parole.
 async function analyserNouveauxPNJ(lieu, nomsPnjExistants, nomsHeros, texteMJ, suivi = {}) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
+    const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
     let listePNJCrees = []; 
     const signaler = (f, ...args) => { try { if (typeof f === "function") return f(...args); } catch (e) { console.warn("[MIA_PNJ] Suivi :", e); } };
     
-    if (!cleGemini || !lieu) { signaler(suivi.surNoms, []); return listePNJCrees; }
+    if (!cleMistral || !lieu) { signaler(suivi.surNoms, []); return listePNJCrees; }
 
     // =========================================================
     // ÉTAPE 1 : LE DÉTECTEUR (Froid, Rapide et Précis à 0.0)
@@ -947,16 +939,13 @@ Si oui, utilise l'outil 'signalerNoms' pour lister leurs prénoms. Sinon, liste 
     let nouveauxNomsDetectes = [];
 
     try {
-        const resDet = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const resDet = await window.fetchMistral("recit", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptDetection }] },
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outilsDetection, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } },
                 generationConfig: { temperature: 0.0 } // 🔻 Température FROIDE pour la détection
-            })
-        });
+            }));
 
         const dataDet = await resDet.json();
         const appelsDet = dataDet.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1046,16 +1035,13 @@ Utilise l'outil 'creerNouveauxPNJ' pour générer leurs fiches.`;
     }];
 
     try {
-        const resCrea = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const resCrea = await window.fetchMistral("recit", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptCreation }] },
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outilsCreation, 
                 toolConfig: { functionCallingConfig: { mode: "ANY" } }, 
                 generationConfig: { temperature: temperatureAleatoire } 
-            })
-        });
+            }));
 
         const dataCrea = await resCrea.json();
         const appelsCrea = dataCrea.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1094,8 +1080,8 @@ Utilise l'outil 'creerNouveauxPNJ' pour générer leurs fiches.`;
 // =========================================================================
 
 async function analyserDeplacementPNJ(idLieuActuel, nomsHeros, texteMJ) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini || !idLieuActuel) return;
+    const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral || !idLieuActuel) return;
 
     const promptSysteme = `Tu es MIA_DEPLACEMENT, l'IA logistique.
 Voici les HÉROS (Personnages des joueurs) de la partie : ${JSON.stringify(nomsHeros)}.
@@ -1129,15 +1115,12 @@ Utilise l'outil 'deplacerPNJ' pour lister les noms exacts de ceux qui partagent 
     }];
 
     try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const res = await window.fetchMistral("recit", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptSysteme }] },
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } }
-            })
-        });
+            }));
 
         const data = await res.json();
         const appelsOutils = data.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1200,8 +1183,8 @@ Utilise l'outil 'deplacerPNJ' pour lister les noms exacts de ceux qui partagent 
 // =========================================================================
 
 async function analyserStigmates(idLieuActuel, texteMJ) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini || !idLieuActuel) return;
+    const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral || !idLieuActuel) return;
 
     // NOUVEAU : On récupère la date actuelle du jeu
     const jourActuel = window.DATE_EN_JEU_ACTUELLE?.jour || "?";
@@ -1255,15 +1238,12 @@ RÈGLES ABSOLUES (SOUS PEINE D'ERREUR CRITIQUE) :
             }]
         }];
 
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const res = await window.fetchMistral("recit", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptSysteme }] },
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } }
-            })
-        });
+            }));
 
         const data = await res.json();
         const appelsOutils = data.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1284,8 +1264,8 @@ RÈGLES ABSOLUES (SOUS PEINE D'ERREUR CRITIQUE) :
 // =========================================================================
 
 async function analyserReputation(idPartie, idLieuActuel, texteMJ) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini || !idLieuActuel) return;
+    const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral || !idLieuActuel) return;
 
     let idLieuCible = idLieuActuel;
     if (idLieuActuel.startsWith("B")) {
@@ -1335,15 +1315,12 @@ Si l'action est banale, ne fais rien.`;
             }]
         }];
 
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const res = await window.fetchMistral("recit", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptSysteme }] },
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } }
-            })
-        });
+            }));
 
         const data = await res.json();
         const appelsOutils = data.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1383,8 +1360,8 @@ Si l'action est banale, ne fais rien.`;
 // des images : globalThis.IMAGES.cle(url) et globalThis.IMAGES.supprimer(url) (images_service.js, images_cloudinary.js).
 
 async function analyserMortsPNJ(nomsPnjPresents, texteMJ) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini || !nomsPnjPresents || nomsPnjPresents.length === 0) return;
+    const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral || !nomsPnjPresents || nomsPnjPresents.length === 0) return;
 
     const promptSysteme = `Tu es MIA_MORT, l'IA en charge de la faucheuse.
 Voici les PNJ de l'histoire actuellement présents dans la scène : ${JSON.stringify(nomsPnjPresents)}.
@@ -1410,15 +1387,12 @@ Sinon, ne fais rien.`;
     }];
 
     try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const res = await window.fetchMistral("recit", JSON.stringify({
                 systemInstruction: { parts: [{ text: promptSysteme }] },
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } }
-            })
-        });
+            }));
 
         const data = await res.json();
         const appelsOutils = data.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1461,7 +1435,7 @@ async function genererEtStockerImageLieu(promptLieu) {
     console.log("🎨 [MIA_Carto] Peinture de la nouvelle région...");
     
     // (v517) Nico : « dans ce même style, les images générées pour les lieux » : la gravure à l'encre (style_gravure.js).
-    let instructionStyle = typeof window.styleGravure === "function" ? window.styleGravure({ personnages: false }) : await recupererInstructionStyleBackend();
+    let instructionStyle = typeof window.styleGravure === "function" ? window.styleGravure({ personnages: false, lieu: true }) : await recupererInstructionStyleBackend();
     
     // NOUVEAU : On nettoie si tu as mis des phrases de discussion au début
     instructionStyle = instructionStyle.replace(/Tu fera ce dessin dans ce style :/gi, "").trim();
@@ -1643,21 +1617,8 @@ window.masquerEcranAttente = function() {
     if (overlay) overlay.remove();
 };
 
-// LE CERVEAU DU NARRATEUR (v291). Nico : « met moi Gemini 3.8 Flash en
-// réflexion moyenne, avec possibilité dans paramètre de mettre en low la
-// réflexion. Ou de changer pour essayer Argon. » Les deux réglages vivent dans
-// Paramètres > Outils > Réglages du narrateur. Flash-Lite (l'ancien narrateur)
-// reste au choix, et c'est lui qui reprend la main si le modèle choisi est
-// refusé (nom inconnu, pas de forfait payant pour Argon…) : la partie ne
-// reste jamais muette.
-const MODELE_NARRATEUR_DEFAUT = "gemini-3.8-flash";
-const MODELE_NARRATEUR_SECOURS = "gemini-flash-lite-latest";
-window.MODELES_NARRATEUR = [
-    { id: "gemini-3.8-flash", nom: "Gemini 3.8 Flash (conseillé)", reflexion: true },
-    { id: "mistral-5-flash", nom: "Mistral 5 Flash", reflexion: true },
-    { id: "gemini-4-argon", nom: "Gemini 4 Argon (plus beau style, payant, plus lent)", reflexion: true },
-    { id: "gemini-flash-lite-latest", nom: "Gemini Flash-Lite (l'ancien, le plus rapide)", reflexion: false }
-];
+const MODELE_NARRATEUR_DEFAUT = "mistral-5-flash";
+window.MODELES_NARRATEUR = [{ id: MODELE_NARRATEUR_DEFAUT, nom: "Mistral 5 Flash", reflexion: true }];
 // (v523) Nico : « dans les options du narrateur, une jauge chiffrée pour limiter le nombre de caractères de ses
 // réponses, sur une base de 1700 ». Entre 600 et 4000.
 const CARACTERES_NARRATEUR_DEFAUT = 1700, CARACTERES_NARRATEUR_MIN = 600, CARACTERES_NARRATEUR_MAX = 4000;
@@ -1682,7 +1643,7 @@ window.consigneLongueurNarrateur = function (caracteres) {
 };
 
 // Le corps de la requête pour un modèle : la réflexion n'est demandée qu'aux
-// modèles qui en ont une (Flash-Lite n'en a pas).
+// modèles qui en ont une.
 function corpsNarrateur(base, modele, reflexion) {
     const fiche = window.MODELES_NARRATEUR.find(m => m.id === modele);
     const generationConfig = { ...base.generationConfig };
@@ -1698,12 +1659,8 @@ const texteDesParts = (data) => ((data && data.candidates && data.candidates[0] 
 // `surTexte(texteJusquIci)` est appelé à chaque morceau. Une réponse d'un seul
 // bloc (JSON) est acceptée aussi. Rend { texte, tokens } ; une erreur HTTP
 // porte son statut (`e.statut`).
-async function appelNarrateurEnFlux(modele, corps, cle, surTexte) {
-    const mistral = modele === "mistral-5-flash";
-    const reponse = mistral ? await window.MISTRAL_NARRATEUR.envoyer(JSON.parse(corps), true)
-        : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:streamGenerateContent?alt=sse&key=${cle}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: corps
-    });
+async function appelNarrateurEnFlux(corps, surTexte) {
+    const reponse = await window.MISTRAL_NARRATEUR.envoyer(JSON.parse(corps), true);
     if (!reponse.ok) {
         let message = `Erreur: ${reponse.status}`;
         try { const d = await reponse.json(); if (d && d.error && d.error.message) message = d.error.message; } catch (e) {}
@@ -1712,7 +1669,7 @@ async function appelNarrateurEnFlux(modele, corps, cle, surTexte) {
     let texte = "", tokens = 0, usage = null, fin = "";
     const lireMorceau = (data) => {
         if (!data) return;
-        if (mistral) data = window.MISTRAL_NARRATEUR.morceau(data);
+        data = window.MISTRAL_NARRATEUR.morceau(data);
         if (data.error) { const err = new Error(data.error.message || "Erreur"); err.statut = data.error.code; throw err; }
         // (v430) Pourquoi la réponse s'arrête (STOP, MAX_TOKENS…) : une réponse coupée se reprend.
         const c0 = data.candidates && data.candidates[0];
@@ -1784,12 +1741,7 @@ window.raccorderNarrateur = raccorder;
 // ne recommence plus : en cas de coupure, le récit s'arrête là où il en est.
 async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTentatives = 3, surTexte = null) {
     const reglages = window.reglagesNarrateur();
-    let modele = reglages.modele;
-    const mistral = modele === "mistral-5-flash";
-    const cles = mistral ? [] : typeof window.clesGeminiPour === "function"
-        ? window.clesGeminiPour() : [localStorage.getItem("ivalis_GEMINI_API_KEY")];
-    if (!mistral && !cles[0]) return null;
-
+    const modele = reglages.modele;
     const temperature = parseFloat(localStorage.getItem("ivalis_IA_TEMPERATURE"));
     const temperatureIA = Number.isFinite(temperature) ? temperature : 1.0;
 
@@ -1820,9 +1772,6 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
     };
 
     let dejaEnvoye = false, texteRecu = "";
-    // (v312) Les deux clés : la seconde prend le relais d'une première à court
-    // de crédit ou de quota (402, 429, 503), comme pour les autres IA.
-    let iCle = 0;
     const relais = surTexte ? (t) => { dejaEnvoye = true; texteRecu = t; surTexte(t); } : null;
     // (v430) LA REPRISE d'une réponse coupée (reponseCoupee, plus haut) : deux essais au plus ;
     // ce qui arrive s'ajoute au texte déjà écrit (le livre voit la suite s'écrire).
@@ -1832,7 +1781,7 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
             console.warn(`✂️ [Narrateur] Réponse coupée (${pourquoi || "sans ponctuation finale"}) : reprise ${essai}/2.`);
             // Mistral peut supprimer l’espace initial. Lui demander de reprendre le
             // dernier mot permet aussi de recoller un mot coupé entre deux morceaux.
-            const mot = mistral && texteTotal.match(/[\p{L}\p{M}]+$/u)?.[0];
+            const mot = texteTotal.match(/[\p{L}\p{M}]+$/u)?.[0];
             const consigne = mot ? "Continue ta réponse coupée. Commence en réécrivant uniquement le dernier mot, même s’il est incomplet, puis poursuis sans préambule." : CONSIGNE_REPRISE;
             const joindre = (base, suite) => {
                 if (!mot) return raccorder(base, suite);
@@ -1845,7 +1794,7 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
                                                                { role: "user", parts: [{ text: consigne }] }] };
             try {
                 const base = texteTotal;
-                const r = await appelNarrateurEnFlux(modele, corpsNarrateur(corpsReprise, modele, reglages.reflexion), cles[iCle],
+                const r = await appelNarrateurEnFlux(corpsNarrateur(corpsReprise, modele, reglages.reflexion),
                                                      surTexte ? (t) => { texteRecu = joindre(base, t); surTexte(texteRecu); } : null);
                 if (r.usage && window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, r.usage);
                 if (typeof window.ajouterTokens === "function") window.ajouterTokens(r.tokens);
@@ -1860,7 +1809,7 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
     for (let tentative = 1; tentative <= maxTentatives; tentative++) {
         try {
             console.log(`✍️ [Narrateur] ${modele} (réflexion ${reglages.reflexion}) — tentative ${tentative}/${maxTentatives}`);
-            const { texte, tokens, usage, fin } = await appelNarrateurEnFlux(modele, corpsNarrateur(bodyRequete, modele, reglages.reflexion), cles[iCle], relais);
+            const { texte, tokens, usage, fin } = await appelNarrateurEnFlux(corpsNarrateur(bodyRequete, modele, reglages.reflexion), relais);
             // Les dépenses du tour (v293, depenses_ia.js) : ce que le narrateur a lu et écrit.
             if (usage && window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, usage);
             if (!texte.trim()) throw new Error("réponse vide");
@@ -1868,34 +1817,11 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
             return reponseCoupee(texte, fin) ? await reprendre(texte, fin) : texte;
         } catch (erreur) {
             console.warn(`⚠️ [Narrateur] Échec tentative ${tentative} (${modele}) :`, erreur.message);
-            if (mistral) {
-                if (dejaEnvoye) return await reprendre(texteRecu, "COUPURE");
-                // Un refus Mistral ne doit ni lancer Gemini ni devenir une page du récit.
-                const message = erreur.message.startsWith("Mistral") ? erreur.message : "Mistral 5 Flash n’a pas pu terminer le récit.";
-                if (window.afficherAlerteCles) window.afficherAlerteCles(message);
-                else alert(message);
-                return null;
-            }
-            if (!dejaEnvoye && [402, 429, 503].includes(erreur.statut) && iCle < cles.length - 1) {
-                iCle++;
-                console.warn(`[Narrateur] Clé ${iCle} refusée (${erreur.statut}) : la clé ${iCle + 1} prend le relais.`);
-                tentative--;
-                continue;
-            }
-            // Le modèle choisi est refusé (inconnu, réservé au forfait payant,
-            // quota épuisé) : Flash-Lite prend le relais, sans attendre.
-            if (!dejaEnvoye && modele !== MODELE_NARRATEUR_SECOURS && [400, 403, 404, 429].includes(erreur.statut)) {
-                console.warn(`[Narrateur] ${modele} refusé (${erreur.statut}) : ${MODELE_NARRATEUR_SECOURS} prend le relais.`);
-                modele = MODELE_NARRATEUR_SECOURS;
-                tentative--;
-                continue;
-            }
             if (dejaEnvoye) return await reprendre(texteRecu, "COUPURE");
-            // (v312) Une coupure réseau (sans statut : « Failed to fetch »,
-            // ERR_QUIC_PROTOCOL_ERROR…) : le navigateur repasse par une autre
-            // connexion ; on relance presque aussitôt plutôt qu'après 4 s.
-            if (tentative < maxTentatives) await new Promise(resolve => setTimeout(resolve, erreur.statut ? 4000 : 400));
-            else return `*Le grimoire refuse de s'ouvrir... (${erreur.message}).*`;
+            const message = erreur.message.startsWith("Mistral") ? erreur.message : "Mistral 5 Flash n’a pas pu terminer le récit.";
+            if (window.afficherAlerteCles) window.afficherAlerteCles(message);
+            else alert(message);
+            return null;
         }
     }
 }
@@ -1937,7 +1863,7 @@ function formaterTexteMJ(texteBrut, pnjs) {
 //   1. un jet demandé et pas encore lancé ? on prévient (et on peut lancer
 //      le MJ quand même) ;
 //   2. les actions des héros écrites depuis la dernière demande de jets (ou
-//      la dernière narration) partent à MIA_DES (Flash-Lite, sans réflexion,
+//      la dernière narration) partent à MIA_DES (Mistral 5 Flash, réflexion basse,
 //      température 0) ;
 //   3. des jets à faire : « l'Arbitre des dés » les annonce dans le chat
 //      (Jets_Demandes), et le MJ ne parle pas ; les joueurs lancent leurs
@@ -1959,8 +1885,8 @@ const DELAI_ARBITRE_MS = 20000;
 // fonctionner : j'ai fait plein d'actions qui mériteraient des lancers ». Sa
 // consigne la poussait à refuser (« liste vide : le cas le plus fréquent ») ;
 // elle penche maintenant vers le jet, et c'est le modèle du Narrateur
-// (Gemini 3.8 Flash, réflexion basse) qui arbitre — Flash-Lite s'il est refusé.
-const MODELE_ARBITRE = "gemini-3.8-flash", MODELE_ARBITRE_SECOURS = "gemini-flash-lite-latest";
+// (Mistral 5 Flash, réflexion basse) qui arbitre.
+const MODELE_ARBITRE = "mistral-5-flash";
 
 const sansBalises = (t) => String(t || "").replace(/<[^>]+>/g, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
 const estJetDeDes = (m) => /^🎲 Jet de /.test(sansBalises(m.Texte));
@@ -1994,8 +1920,8 @@ function etatDesJets(messages, heros) {
 
 // MIA_DES : faut-il un jet de dé pour une de ces actions ?
 async function demanderArbitreDes(etat, heros) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini) return [];
+    const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
+    if (!cleMistral) return [];
     const promptSysteme = `Tu es MIA_DES, l'arbitre des dés d'Ivalis, un jeu de rôle d'Antiquité fantastique. Tu ne racontes rien : tu décides seulement si les actions que les joueurs viennent d'écrire demandent un jet de caractéristique (1d20 + modificateur), et lequel.
 
 LES SIX CARACTÉRISTIQUES ET CE QU'ELLES COUVRENT :
@@ -2048,15 +1974,6 @@ Réponds avec l'outil 'deciderJets'. Liste vide seulement si aucune action ne m�
             }
         }]
     }];
-    // v312 — Nico : « l'IA qui scanne s'il faut des lancers de dés est cassée : pas
-    // une seule fois elle ne m'a demandé un lancer avant que le narrateur continue ».
-    // Elle n'avait qu'une clé (la première, sans relais vers la seconde), un seul
-    // essai de 20 s, et ne se rabattait sur Flash-Lite que pour quelques refus :
-    // un délai, une coupure (ERR_QUIC_PROTOCOL_ERROR), un crédit épuisé (402), une
-    // réponse sans appel d'outil… et elle se taisait (« aucun jet »). Maintenant :
-    // les deux clés (window.fetchGemini), un premier essai court, puis Flash-Lite
-    // sans réflexion sur n'importe quel échec ; une réponse en texte JSON est lue
-    // aussi ; chaque échec est écrit dans la console.
     const corps = (modele) => JSON.stringify({
         systemInstruction: { parts: [{ text: promptSysteme }] },
         contents: [{ role: "user", parts: [{ text: texte }] }],
@@ -2067,10 +1984,7 @@ Réponds avec l'outil 'deciderJets'. Liste vide seulement si aucune action ne m�
         const controle = typeof AbortController === "function" ? new AbortController() : null;
         const minuteur = controle ? setTimeout(() => controle.abort(), delai) : null;
         try {
-            const rep = typeof window.fetchGemini === "function"
-                ? await window.fetchGemini("arbitre", corps(modele), { modele, signal: controle ? controle.signal : undefined })
-                : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent?key=${cleGemini}`, {
-                    method: "POST", headers: { "Content-Type": "application/json" }, signal: controle ? controle.signal : undefined, body: corps(modele) });
+            const rep = await window.fetchMistral("arbitre", corps(modele), { signal: controle?.signal });
             if (!rep.ok) throw new Error(`${modele} : statut ${rep.status}`);
             const data = await rep.json();
             const parts = (data.candidates?.[0]?.content?.parts) || [];
@@ -2085,12 +1999,7 @@ Réponds avec l'outil 'deciderJets'. Liste vide seulement si aucune action ne m�
     };
     window.__erreurArbitre = "";
     try {
-        let bruts;
-        try { bruts = await essayer(MODELE_ARBITRE, DELAI_ARBITRE_MS * 0.6); }
-        catch (e1) {
-            console.warn(`[MIA_DES] ${e1 && e1.name === "AbortError" ? MODELE_ARBITRE + " : trop long" : (e1 && e1.message || e1)} — ${MODELE_ARBITRE_SECOURS} arbitre.`);
-            bruts = await essayer(MODELE_ARBITRE_SECOURS, DELAI_ARBITRE_MS * 0.5);
-        }
+        const bruts = await essayer(MODELE_ARBITRE, DELAI_ARBITRE_MS);
         // Seulement des héros qui ont agi, des caractéristiques qui existent,
         // une difficulté connue, un jet par héros.
         const auteurs = new Set(etat.actions.map(m => m.Auteur_ID));
@@ -2372,11 +2281,8 @@ window.declencherTourIA = async function(options) {
     }
 
     // 🔻 SÉCURITÉ : VÉRIFICATION DES CLÉS API 🔻
-    const utiliseMistral = window.reglagesNarrateur().modele === "mistral-5-flash";
     const manque = [];
-    if (utiliseMistral) {
-        if (!window.MISTRAL_NARRATEUR.cle()) manque.push("Mistral 5 Flash");
-    } else if (!localStorage.getItem("ivalis_GEMINI_API_KEY")) manque.push("Gemini");
+    if (!window.MISTRAL_NARRATEUR.cle()) manque.push("Mistral 5 Flash");
     if (!localStorage.getItem("ivalis_OPENAI_API_KEY")) manque.push("OpenAI");
     if (!globalThis.IMAGES.pret()) manque.push("Cloudinary");
     if (manque.length) {
@@ -2395,12 +2301,14 @@ window.declencherTourIA = async function(options) {
     if (window.__tourIAEnVol) { console.log("⏳ Un tour du MJ part déjà de ce poste, clic ignoré."); return; }
     window.__tourIAEnVol = true;
     let verrouPris = false;
+    const refPartieVerrou = doc(db, "Systeme_Parties", window.ID_PARTIE_COURANTE);
+    const tourId = crypto.randomUUID();
     try {
-        const refPartieVerrou = doc(db, "Systeme_Parties", window.ID_PARTIE_COURANTE);
         verrouPris = await runTransaction(db, async (tx) => {
             const snapVerrou = await tx.get(refPartieVerrou);
-            if (snapVerrou.exists() && snapVerrou.data().IA_En_Cours === true) return false;
-            tx.update(refPartieVerrou, { IA_En_Cours: true });
+            const d = snapVerrou.data();
+            if (!d || d.IA_En_Cours || (!issueCombat && d.Depart_Recit?.Expire > Date.now())) return false;
+            tx.update(refPartieVerrou, { IA_En_Cours: true, IA_Tour: tourId, IA_Depuis: Date.now(), Appel_Narrateur: {} });
             return true;
         });
     } catch (e) { console.error("[Tour IA] Le verrou :", e); }
@@ -2412,17 +2320,12 @@ window.declencherTourIA = async function(options) {
 
     // LE RELEVÉ DES DÉPENSES DU TOUR (v293, depenses_ia.js) : il se referme
     // une fois les IA d'arrière-plan finies (ou tout de suite, sans réponse).
-    const releveDepenses = window.DEPENSES_IA ? window.DEPENSES_IA.debutTour(window.reglagesNarrateur()) : null;
-    let extraitDepenses = "", depensesConfiees = false;
+    let releveDepenses, extraitDepenses = "", depensesConfiees = false;
     const fermerDepenses = () => { if (releveDepenses) window.DEPENSES_IA.finTour(releveDepenses, { extrait: extraitDepenses }); };
-
-    // Reset du compteur de tokens local
-    localStorage.setItem("ivalis_TOTAL_TOKENS", "0");
-    if (typeof window.actualiserAffichageTokens === "function") {
-        window.actualiserAffichageTokens();
-    }
-
     try {
+        releveDepenses = window.DEPENSES_IA?.debutTour(window.reglagesNarrateur());
+        localStorage.setItem("ivalis_TOTAL_TOKENS", "0");
+        window.actualiserAffichageTokens?.();
         const snapPartie = await getDoc(doc(db, "Systeme_Parties", window.ID_PARTIE_COURANTE));
         const dataPartieMJ = snapPartie.exists() ? snapPartie.data() : {};
         const lieuActuel = dataPartieMJ.Lieu_Actuel || null;
@@ -2451,18 +2354,6 @@ window.declencherTourIA = async function(options) {
         // attend les dés. Aucun ? Le narrateur part aussitôt. (Pas après un
         // combat : son issue est déjà jouée.)
         if (!issueCombat && !(await arbitrerAvantLeMJ(messages))) return;
-
-        // (v563) LE VOYAGE DANS LE RÉCIT (voyage_rp.js) : les joueurs décident de partir ? Le vote du départ d'abord (le
-        // Narrateur se tait ; l'arrivée le réveillera), une question si la destination n'est pas claire, ou ce que le
-        // Narrateur doit savoir (un voyage impossible, un départ juste après la scène).
-        let contexteVoyageRP = "";
-        if (!issueCombat && window.VOYAGE_RP && typeof window.VOYAGE_RP.avantLeMJ === "function") {
-            try {
-                const voyageRP = await window.VOYAGE_RP.avantLeMJ({ messages, partie: dataPartieMJ });
-                if (voyageRP && voyageRP.attendre) { console.log("🧭 [Voyage RP] Un départ à voter (ou une question) : le MJ attend."); return; }
-                contexteVoyageRP = (voyageRP && voyageRP.contexte) || "";
-            } catch (e) { console.error("[Voyage RP] Avant le MJ (le tour continue) :", e); }
-        }
 
         // =========================================================================
         //  FILTRAGE ET BRIDAGE DES TOKENS (Seulement les 30 derniers messages)
@@ -2629,7 +2520,7 @@ window.declencherTourIA = async function(options) {
         contexte += contexteCompagnie;
         // (v563) Les lieux que le groupe connaît (decouvertes.js), et le voyage dont il parle.
         if (window.DECOUVERTES && typeof window.DECOUVERTES.contexteMJ === "function") { const l = window.DECOUVERTES.contexteMJ(); if (l) contexte += `\n${l}\n`; }
-        contexte += contexteVoyageRP;
+        contexte += "\nLe groupe se déplace uniquement par le vote Partir. Tant qu’un voyage n’est pas confirmé par le jeu, ne raconte pas son départ ni son arrivée.";
         // (v421) LES RENCONTRES RÉCENTES (rencontres_recit.js) : ne pas retomber toujours sur les mêmes.
         if (window.RENCONTRES && typeof window.RENCONTRES.contexteNarrateur === "function") contexte += window.RENCONTRES.contexteNarrateur(dataPartieMJ.Rencontres_Recentes);
         contexte += contexteFichesPreparees(fichesPreparees);
@@ -2852,11 +2743,14 @@ window.declencherTourIA = async function(options) {
     } catch (erreurFatale) {
         console.error("❌ [Tour IA] Erreur fatale :", erreurFatale);
     } finally {
-        if (!depensesConfiees) fermerDepenses();
-        // 3. DÉVERROUILLAGE GLOBAL : On libère la partie pour tout le monde
-        if (window.ID_PARTIE_COURANTE) {
-            await updateDoc(doc(db, "Systeme_Parties", window.ID_PARTIE_COURANTE), { IA_En_Cours: false });
-        }
+        // Même partie et même tour, y compris si le joueur a changé de livre.
+        try {
+            await runTransaction(db, async tx => {
+                const d = (await tx.get(refPartieVerrou)).data();
+                if (d?.IA_Tour === tourId)
+                    tx.update(refPartieVerrou, { IA_En_Cours: false, IA_Tour: null, IA_Depuis: null });
+            });
+        } finally { if (!depensesConfiees) fermerDepenses(); }
     }
 };
 
@@ -2901,7 +2795,7 @@ window.processusArchivageChat = async function(options) {
             // --- NOUVEAU : MIA_CHRONIQUE (Le journal de bord secret) ---
             // =========================================================================
             console.log("📜 [MIA_Chronique] Rédaction du résumé de la session...");
-            const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
+            const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
             const jourEnJeu = window.DATE_EN_JEU_ACTUELLE?.jour || "?";
             const anEnJeu = window.DATE_EN_JEU_ACTUELLE?.annee || "?";
 
@@ -2916,14 +2810,11 @@ Utilise impérativement les descriptions du 'MJ' et du 'Destin' pour comprendre 
 Ne mentionne JAMAIS les mécaniques de jeu (jets de dés, tours de parole). Écris cela comme un chroniqueur factuel préparant les mémoires posthumes de ce groupe.`;
 
             try {
-                const resChronique = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cleGemini}`, {
-                    method: "POST", headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
+                const resChronique = await window.fetchMistral("recit", JSON.stringify({
                         systemInstruction: { parts: [{ text: promptChronique }] },
                         contents: [{ role: "user", parts: [{ text: historiqueComplet }] }],
                         generationConfig: { temperature: 0.7 } 
-                    })
-                });
+                    }));
 
                 const dataChronique = await resChronique.json();
                 const texteResume = dataChronique.candidates?.[0]?.content?.parts?.[0]?.text;

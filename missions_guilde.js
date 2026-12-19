@@ -142,16 +142,16 @@ function nettoyerMission(m, difficulte, i, contexte, ecriture) {
 }
 // (v477) `difficultes` : la difficulté de chaque mission voulue, dans l'ordre (« normale », « difficile »).
 export async function genererMissions(difficultes, options) {
-    if (typeof window.fetchGemini !== "function" || !window.cleGemini || !window.cleGemini("missions")) throw new Error("Aucune clé Gemini");
+    if (typeof window.fetchMistral !== "function" || !window.cleMistral || !window.cleMistral("missions")) throw new Error("Aucune clé Mistral");
     const contexte = { regions: regionsConnues(), lieux: lieuxConnus(), niveau: window.NIVEAU_GROUPE || 1, jour: jourAbsolu(), sujet: (options && options.sujet) || "" };
     const corps = JSON.stringify({
         systemInstruction: { parts: [{ text: promptMissions(difficultes, contexte) }] },
         contents: [{ role: "user", parts: [{ text: "Rédige les missions." }] }],
         generationConfig: { temperature: 1.0, responseMimeType: "application/json" }
     });
-    const rep = await window.fetchGemini("missions", corps);
+    const rep = await window.fetchMistral("missions", corps);
     const json = await rep.json();
-    if (!rep.ok || json.error) throw new Error((json.error && json.error.message) || `Gemini ${rep.status}`);
+    if (!rep.ok || json.error) throw new Error((json.error && json.error.message) || `Mistral ${rep.status}`);
     let liste = JSON.parse(json.candidates[0].content.parts[0].text);
     if (!Array.isArray(liste)) liste = Array.isArray(liste && liste.missions) ? liste.missions : [];
     if (liste.length < difficultes.length) throw new Error(`MIA_MISSIONS n'a rendu que ${liste.length} missions`);
@@ -371,10 +371,9 @@ async function appelJson(prompt, consigne, modele) {
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: consigne }] }],
                                    generationConfig: { temperature: 0.9, responseMimeType: "application/json" } });
     if (modele === "mistral-5-flash") return window.MISTRAL_NARRATEUR.demanderJSON(corps, "missions");
-    let rep = await window.fetchGemini("missions", corps, modele ? { modele } : undefined);
-    if (!rep.ok && modele) rep = await window.fetchGemini("missions", corps);          // le modèle du Narrateur refusé : le modèle léger
+    let rep = await window.fetchMistral("missions", corps, modele ? { modele } : undefined);
     const json = await rep.json();
-    if (!rep.ok || json.error) throw new Error((json.error && json.error.message) || `Gemini ${rep.status}`);
+    if (!rep.ok || json.error) throw new Error((json.error && json.error.message) || `Mistral ${rep.status}`);
     return JSON.parse(json.candidates[0].content.parts[0].text);
 }
 const modeleNarrateur = () => { try { return (window.reglagesNarrateur && window.reglagesNarrateur().modele) || ""; } catch (e) { return ""; } };
@@ -412,7 +411,7 @@ export async function preparerMission() {
         }
         // Le plan.
         const modelePlan = modeleNarrateur();
-        const clePlan = modelePlan === "mistral-5-flash" ? window.MISTRAL_NARRATEUR.cle() : window.cleGemini?.("missions");
+        const clePlan = modelePlan === "mistral-5-flash" ? window.MISTRAL_NARRATEUR.cle() : window.cleMistral?.("missions");
         if (!(missionEnCours && missionEnCours.Plan) && clePlan && await prendre("Plan_En_Cours")) {
             try {
                 const plan = await appelJson(promptPlan(d.Mission, d.Mission.Lieu), "Prépare le plan de cette mission.", modelePlan);
@@ -518,7 +517,7 @@ export async function suivreApresMJ(texteMJ, idMessage) {
         try { await setDoc(refPartie(id), { Mission_Accomplie: { Repit: repit } }, { merge: true }); } catch (e) { console.warn("Missions : le répit", e); }
         return null;
     }
-    if (!d || d.Statut !== "en_cours" || !d.Mission || !texteMJ || !window.cleGemini || !window.cleGemini("missions")) return null;
+    if (!d || d.Statut !== "en_cours" || !d.Mission || !texteMJ || !window.cleMistral || !window.cleMistral("missions")) return null;
     const m = d.Mission, etapes = Array.isArray((d.Plan || {}).etapes) ? d.Plan.etapes : [];
     const faites = (d.Avancement && d.Avancement.Etapes) || {};
     const prompt = `Tu es MIA_SUIVI_MISSION : tu suis l'avancement d'une tâche du clan (une mission) dans le récit du Narrateur.

@@ -27,7 +27,7 @@ export const ATTENTE_IA_MS = 6000;
 // dialogues de trois personnes qui pop en même temps : un délai » ; « faire parler un PNJ quand pas de réponse après un
 // certain temps (en pause si la fenêtre est fermée chez tous les joueurs) » ; « le vote fini, 10 secondes, puis le
 // conseil se ferme et on revient au camp ».
-export const MODELE_CONSEIL = "gemini-3.8-flash", MODELE_SECOURS_CONSEIL = "gemini-flash-lite-latest";
+export const MODELE_CONSEIL = "mistral-5-flash";
 export const SILENCE_MS = 45000, RELANCES_MAX = 2, FERMETURE_APRES_VOTE_MS = 10000;
 export const pauseEntreRepliques = (texte) => Math.min(4200, 1400 + 28 * String(texte || "").length);
 const attendre = (ms) => new Promise(r => setTimeout(r, ms));
@@ -265,15 +265,14 @@ async function memoire() {
     return exps.map(e => `- ${titres[e.Numero] || `Expédition ${e.Numero}`} : ${e.Jours} jour${e.Jours > 1 ? "s" : ""}, avec ${(e.Membres || []).map(nomMembre).join(", ")}`).join("\n")
         + (c.Dernier_Rapport && c.Dernier_Rapport.Texte ? `\n- Le dernier rapport de l'intendant : ${String(c.Dernier_Rapport.Texte).slice(0, 600)}` : "");
 }
-// (v501) L'IA des discussions privées (discussion_privee.js) : rapide, peu de réflexion ; Flash-Lite si elle est refusée.
+// (v501) L'IA des discussions privées (discussion_privee.js) : rapide, peu de réflexion.
 async function appelIA(prompt, historique) {
-    if (typeof window.fetchGemini !== "function") return "";
+    if (typeof window.fetchMistral !== "function") return "";
     const appel = (modele) => {
         const generationConfig = { temperature: 0.95, maxOutputTokens: 1500, responseMimeType: "application/json", ...(modele === MODELE_CONSEIL ? { thinkingConfig: { thinkingLevel: "low" } } : {}) };
-        return window.fetchGemini("discussion", JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: historique }] }], generationConfig }), { modele });
+        return window.fetchMistral("discussion", JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: historique }] }], generationConfig }), { modele });
     };
     let rep = await appel(MODELE_CONSEIL);
-    if (rep && !rep.ok && [400, 403, 404, 429].includes(rep.status)) rep = await appel(MODELE_SECOURS_CONSEIL);
     const j = await rep.json();
     return (((j.candidates || [])[0] || {}).content || {}).parts?.filter(p => !p.thought).map(p => p.text || "").join("") || "";
 }

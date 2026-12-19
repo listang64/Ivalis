@@ -14,7 +14,7 @@
 //  MIA_TERRAIN : le carré (25 % de la hauteur de la carte régionale, centré
 //  sur le groupe, rentré dans l'image près des bords), le point rouge cerclé
 //  de blanc là où se tient le groupe, les villages dessinés par-dessus comme à
-//  l'écran ; Gemini le lit (le nord en haut) et rend le terrain sous le
+//  l'écran ; Mistral le lit (le nord en haut) et rend le terrain sous le
 //  groupe, ses alentours, ce qui s'y voit.
 //
 //  UNE FOIS PAR POSITION (Nico : « 1. Ok ») : le résultat est gardé dans la
@@ -181,17 +181,14 @@ Réponds OBLIGATOIREMENT avec un JSON valide, exactement de cette forme :
 }`;
 }
 async function demanderTerrain(decoupe, pos, lieux) {
-    const cle = localStorage.getItem("ivalis_GEMINI_API_KEY");
+    const cle = localStorage.getItem("ivalis_MISTRAL_API_KEY");
     if (!cle) return null;
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${cle}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+    const res = await window.fetchMistral("environnement", JSON.stringify({
             contents: [{ role: "user", parts: [{ text: promptTerrain(pos, lieux) }, { inline_data: { mime_type: "image/jpeg", data: decoupe.base64 } }] }],
             generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
-        })
-    });
+        }));
     const data = await res.json();
-    if (!res.ok || data.error) throw new Error((data.error && data.error.message) || `Gemini ${res.status}`);
+    if (!res.ok || data.error) throw new Error((data.error && data.error.message) || `Mistral ${res.status}`);
     const texte = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
     if (typeof window.ajouterTokens === "function" && data.usageMetadata) window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);
     return JSON.parse(texte);

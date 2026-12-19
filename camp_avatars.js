@@ -62,7 +62,7 @@ async function dessinerSansReference(prompt) {
         try {
             const rep = await fetch("https://api.openai.com/v1/images/generations", {
                 method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
-                body: JSON.stringify({ model, prompt, n: 1, size: "1024x1536", quality: "medium", output_format: "png" })
+                body: JSON.stringify({ model, prompt, n: 1, size: "1024x1536", quality: "low", output_format: "png" })
             });
             const texte = await rep.text();
             if (rep.status === 404 || texte.includes("model_not_found")) continue;
@@ -145,12 +145,12 @@ export async function dessinerImagesCamp(m, alea = Math.random, paire = false) {
 //  LE COMPAGNON : SON GABARIT (MIA_GABARIT)
 // ---------------------------------------------------------------------
 export async function gabaritDuCompagnon(compagnon) {
-    if (typeof window.fetchGemini !== "function" || !window.cleGemini || !window.cleGemini("missions")) return "";
+    if (typeof window.fetchMistral !== "function" || !window.cleMistral || !window.cleMistral("missions")) return "";
     const consigne = `Tu es MIA_GABARIT. Voici le compagnon animal d'un pisteur : « ${compagnon.nom || ""} » — ${compagnon.description || ""}.
 Dis s'il se tient au sol et de GROS gabarit (loup, ours, sanglier, grand félin…), au sol et de PETIT gabarit (renard, chat, furet, chien de petite taille…), ou s'il vit dans les AIRS (rapace, corbeau, chouette…).
 Réponds en JSON seul : { "gabarit": "sol_gros" | "sol_petit" | "air" }`;
     const corps = JSON.stringify({ contents: [{ role: "user", parts: [{ text: consigne }] }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } });
-    const rep = await window.fetchGemini("missions", corps);
+    const rep = await window.fetchMistral("missions", corps);
     const j = await rep.json();
     const g = JSON.parse(j.candidates[0].content.parts[0].text || "{}").gabarit;
     return ["sol_gros", "sol_petit", "air"].includes(g) ? g : "";

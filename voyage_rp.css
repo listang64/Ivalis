@@ -63,14 +63,11 @@
 .vrp-region { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
 .vrp-region.ici { border-style: dashed; }
 .vrp-region-jours { font-family: 'IM Fell English', 'Almendra', serif; font-size: 13px; font-style: italic; color: #4a2c12; }
-/* Reprendre la route après un détour. */
-.reprendre-route-rp { position: fixed; z-index: 9400; left: 50%; transform: translateX(-50%); top: calc(var(--marge-haute, 0px) + 70px);
-  display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 32px); }
-.reprendre-route-rp button { font-family: 'IM Fell English', 'Almendra', serif; font-size: 15px; color: #2b1a0e; cursor: pointer; min-height: 38px;
-  background: #f3e2b8; border: 2px solid #6b4a22; border-radius: 10px; padding: 6px 12px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); }
-.reprendre-route-rp .reprendre-route-aller { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reprendre-route-rp .reprendre-route-oublier { padding: 6px 10px; }
 @media (max-width: 480px) { .vrp-carte { padding: 18px 16px 16px; } .vrp-titre { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) {
   .voile-voyage-rp, .vrp-carte, .vrp-date .chiffre-date.roule .ancien, .vrp-date .chiffre-date.roule .nouveau { transition: none; }
+}
+/* Le voile du voyage laisse le menu et son vote de détour accessibles. */
+.voile-voyage-rp.choix-poi {
+  clip-path: inset(calc(var(--marge-haute, 0px) + clamp(44px, 4.4vw, 72px) + clamp(40px, 3.74vw, 60px)) 0 0);
 }

@@ -551,6 +551,8 @@
         FENETRES_VOYAGE.forEach(id => {
             const el = $(id);
             if (!el) return;
+            // La fenêtre de trajet conserve la boîte tant que le voile est ouvert.
+            if (el.closest("#voile-voyage-rp.visible")) return;
             const voulu = ici || (surPostit && (id === "boite-voyage" || id === "bandeau-voyage") ? surPostit : (id === "apercu-lieu" ? document.body : dehors));
             if (el.parentNode !== voulu) voulu.appendChild(el);
         });
