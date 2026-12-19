@@ -1,7 +1,7 @@
 // Exécuter avec node --test tests_monstres/test_ia.mjs. Aucun accès réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generer, prixGoogle, verifierCleFlux } from "../test_ia_api.js";
+import { generer, prixGoogle, verifierCleFlux, plan, racesTest } from "../test_ia_api.js";
 
 const portrait = { nom: "Portrait", prompt: "Exemple", taille: "1024x1792", ratio: "9:16", qualite: "medium" };
 const config = { flux: "bfl", credit: .01 };
@@ -182,4 +182,55 @@ test("Galerie de test · deux générations remplacent le même fichier Cloudina
     await assert.rejects(publierCase({ blob: png, emplacement: "../autre" }), /invalide/);
     assert.deepEqual(emplacements, Array(2).fill("Ivalis/Tests-IA/" + emplacement));
     assert.notEqual(premiere.cloud, seconde.cloud);
+});
+
+test("Les fiches du Grimoire complètent les races de création et suivent la description du héros", t => {
+    globalThis.window = {
+        DONNEES_RACES: [{ nom:"Humain" }, { nom:"Ethéré" }, { nom:"Gob" }],
+        RACES_MONDE: [{ Nom:"Éthérés", Descriptif_Physique:"Yeux voilés" },
+            { Nom:"Gobs", Descriptif_Physique:"Oreilles pointues" }, { Nom:"Peuple ajouté" }],
+        traitsImposesRace: race => race === "Gob" ? "Peau verte" : "",
+        promptPortraitIvalis: (...args) => args.join(" "),
+        promptPionIvalis: () => "médaillon",
+        CAMP_AVATARS: { promptImageCamp: (...args) => args.join(" ") },
+        promptTenueDecrite: tenue => tenue,
+        promptIllustrationRecit: (scene, refs) => ({ texte: scene + " " + refs[0].qui })
+    };
+    t.after(() => { delete globalThis.window; });
+    const races = racesTest();
+    assert.deepEqual(races.map(r => r.nom), ["Humain","Ethéré","Gob","Peuple ajouté"]);
+    assert.equal(races[1].physique,"Yeux voilés");
+    const etapes = plan({ description:"Tatouage bleu", race:races[2].nom, physique:races[2].physique,
+        scene:"Au port", tenue:"Tunique", style:"Antique" });
+    assert.match(etapes[0].prompt,/Tatouage bleu.*Antique/);
+    for (const i of [0,2,3,4]) {
+        assert.match(etapes[i].prompt,/Gob/);
+        assert.match(etapes[i].prompt,/Oreilles pointues/);
+        assert.match(etapes[i].prompt,/Peau verte/);
+        assert.doesNotMatch(etapes[i].prompt,/Yeux voilés/);
+    }
+    assert.equal(etapes[1].prompt,"médaillon");
+    assert.match(etapes[3].prompt,/Tunique/);
+    assert.match(etapes[4].prompt,/Au port/);
+});
+
+test("GPT Image envoie et chiffre le récit en low même sur une série existante, sans changer FLUX", async t => {
+    const scene = { ...portrait, nom:"Scène du récit", taille:"1792x1024", ratio:"16:9" };
+    const tarifs = [];
+    globalThis.window = { coutImageUSD: (...args) => { tarifs.push(args); return args[3] ? .017 : .0198; } };
+    t.after(() => { delete globalThis.window; });
+    const usage = { input_tokens: 1200, output_tokens: 200, input_tokens_details: { image_tokens: 1050 } };
+    let essai = 0;
+    simuler(t, (url,opt) => {
+        assert.equal(url,"https://api.openai.com/v1/images/edits");
+        assert.equal(opt.body.get("size"),"1792x1024");
+        assert.equal(opt.body.get("quality"),"low");
+        assert.equal(opt.body.getAll("image[]").length,1);
+        return Response.json({ data:[{ b64_json:"YWJj" }], usage:essai++ ? usage : undefined });
+    });
+    const dessiner = () => generer("gpt","exemple",config,scene,[png]);
+    assert.deepEqual((await dessiner()).prix, { usd:.0198, estime:true });
+    assert.deepEqual((await dessiner()).prix, { usd:.017, estime:false });
+    assert.deepEqual(tarifs,[null,usage].map(u => ["low","1792x1024","gpt-image-2",u,1]));
+    assert.equal(scene.qualite,"medium");
 });

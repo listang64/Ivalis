@@ -1,7 +1,7 @@
 import { consignePionFlux, referencePionFlux } from "./pion_flux.js?v=1";
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer, verifierCleFlux } from "./test_ia_api.js?v=5";
+import { MODELES, plan, generer, verifierCleFlux, racesTest, sceneGPT, prixGPT } from "./test_ia_api.js?v=6";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -23,6 +23,23 @@ const fractions = ["I", "II", "III", "IV", "V"];
 
 // Une clé FLUX enregistrée chez un prestataire ne doit jamais partir chez l’autre.
 let stockageEnCours = false, profil, clesSauvees;
+let lectureRaces, habitModifie = false;
+
+function remplirRaces(nom = valeur("ia-race") || "Humain") {
+    const noms = racesTest().map(r => r.nom);
+    if (!noms.includes(nom)) noms.push(nom);
+    $("#ia-race").replaceChildren(...noms.map(n => new Option(n,n)));
+    $("#ia-race").value = nom;
+}
+function saisie() {
+    return { race: valeur("ia-race"), description: valeur("ia-prompt"),
+        tenue: valeur("ia-tenue"), scene: valeur("ia-scene") };
+}
+function modifie() {
+    if (!serie) return false;
+    return habitModifie || Object.entries(saisie()).some(([k,v]) => v !== (serie[k] || "").trim());
+}
+
 function profilCourant() {
     return localStorage.getItem("ID_JOUEUR_COURANT") || "hors-compte";
 }
@@ -104,16 +121,19 @@ function monter() {
     <div class="ia-config">
       <section>
         <h3>Le personnage</h3>
-        <p>Chaque modèle utilise le même prompt, puis son propre portrait pour les quatre autres illustrations. Tes images restent dans la galerie de ce navigateur jusqu’à leur remplacement.</p>
+        <p>Chaque modèle utilise ta description et la fiche de la race choisie. Modifier ces réglages prépare un nouvel essai. Tes images restent visibles jusqu’à leur remplacement.</p>
         <fieldset>
-          <label>Prompt du personnage
-          <textarea id="ia-prompt" rows="4" maxlength="4000" placeholder="Décris son apparence, sa race et sa tenue…">Une éclaireuse humaine de 32 ans, peau hâlée, cheveux noirs tressés, yeux verts et fine cicatrice au sourcil gauche. Tunique de lin ivoire, cape bleu nuit et fibule en bronze.</textarea></label>
+          <label>Race du personnage
+          <select id="ia-race"><option>Humain</option></select></label>
+          <label>Description du personnage
+          <textarea id="ia-prompt" rows="4" maxlength="4000" placeholder="Décris son apparence, ses signes distinctifs et sa tenue…">Une éclaireuse de 32 ans, fine cicatrice au sourcil gauche, regard déterminé. Tunique de lin ivoire, cape bleu nuit et fibule en bronze.</textarea></label>
           <label>Nouvelle tenue
           <input id="ia-tenue" maxlength="600" value="Cuirasse de bronze ciselé, jupe de cuir et cape pourpre"></label>
           <label class="ia-fichier">Ou joindre une tenue de référence
             <input id="ia-habit" type="file" accept="image/png,image/jpeg,image/webp"></label>
           <label>Scène du récit
           <textarea id="ia-scene" rows="2" maxlength="1500">Au crépuscule, le personnage observe les navires depuis les marches d’un temple surplombant le port d’Arcaï.</textarea></label>
+          <small id="ia-prix-scene"></small>
         </fieldset>
         <div class="ia-frise">${etapes.map((nom,i) => `<span>${ico(i)}${nom}</span>`).join("")}</div>
       </section>
@@ -170,7 +190,10 @@ function monter() {
         }
         if (e.target.id === "flux" || e.target.id === "ia-flux") $("#ia-etat-flux").textContent = "";
         if (champsCles.includes(e.target.id) || e.target.id === "ia-flux") $("#ia-info-cles").textContent = "";
-        if (e.target.id === "ia-habit") $("#ia-tenue").disabled = !!e.target.files.length;
+        if (e.target.id === "ia-habit") {
+            habitModifie = true;
+            $("#ia-tenue").disabled = !!e.target.files.length;
+        }
         message = "";
         pied();
     });
@@ -195,6 +218,7 @@ async function vider() {
         delete r.tache;
     }
     serie = null;
+    $("#ia-tenue").disabled = !!$("#ia-habit").files.length;
     message = "";
     stockageEnCours = true;
     changer("reglages");
@@ -230,10 +254,11 @@ const commence = id => fait(id) || reprendre(id);
 const fait = id => (tests.get(id) || []).filter(termine).length;
 function peutRefairePion(id) {
     const lot = tests.get(id);
-    return MODELES[id]?.cle === "flux" && termine(lot?.[0]) && termine(lot?.[1]) && !reprendre(id);
+    return MODELES[id]?.cle === "flux" && !modifie() && termine(lot?.[0]) && termine(lot?.[1]) && !reprendre(id);
 }
 function cibles() {
-    const choix = (onglet === "reglages" ? ids : [onglet]).filter(id => valeur(MODELES[id].cle) && (fait(id) < 5 || reprendre(id)));
+    const nouvelleSerie = modifie();
+    const choix = (onglet === "reglages" ? ids : [onglet]).filter(id => valeur(MODELES[id].cle) && (nouvelleSerie || fait(id) < 5 || reprendre(id)));
     return choix.some(reprendre) ? choix.filter(reprendre) : choix;
 }
 
@@ -258,6 +283,8 @@ async function restaurer() {
         alerteStockage = "";
         profilGalerie = profil;
         for (const id of ["ia-prompt", "ia-tenue", "ia-scene"]) $("#" + id).value = $("#" + id).defaultValue;
+        habitModifie = false;
+        remplirRaces("Humain");
         $("#ia-habit").value = "";
         $("#ia-tenue").disabled = false;
         $("#ia-flux").value = "bfl";
@@ -266,7 +293,15 @@ async function restaurer() {
         catch { alerteStockage = "Galerie locale inaccessible."; return; }
         serie = cases.find(c => c.serie)?.serie;
         if (serie) {
+            if (!serie.race) {
+                serie.race = "Humain";
+                // L’ancien modèle de texte imposait le mot « humaine » même après un changement de race.
+                if (serie.description === "Une éclaireuse humaine de 32 ans, peau hâlée, cheveux noirs tressés, yeux verts et fine cicatrice au sourcil gauche. Tunique de lin ivoire, cape bleu nuit et fibule en bronze.")
+                    serie.description = serie.description.replace("éclaireuse humaine", "éclaireuse");
+            }
+            remplirRaces(serie.race);
             $("#ia-prompt").value = serie.description;
+            $("#ia-tenue").disabled = !!serie.habit;
             $("#ia-tenue").value = serie.tenue;
             $("#ia-scene").value = serie.scene;
             $("#ia-flux").value = serie.flux;
@@ -288,19 +323,26 @@ function afficherImage(img, r) {
     if (r.cloud) img.onerror = () => { img.onerror = null; img.src = r.url; };
     img.src = r.cloud || r.url;
 }
+function nombreImages(liste) {
+    return modifie() ? liste.length * etapes.length : liste.reduce((n,id) => n + etapes.length - fait(id), 0);
+}
 function pied() {
+    if (window.coutImageUSD) {
+        const prix = tarif("gpt", { prix: prixGPT(null, sceneGPT, 1) });
+        $("#ia-prix-scene").textContent = "GPT Image · Low · " + montant(prix) + " HT pour la scène avec le portrait en référence.";
+    }
     const liste = cibles();
-    const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
+    const nombre = nombreImages(liste);
     const bouton = $('[data-ia="lancer"]');
     bouton.disabled = stockageEnCours || (occupe ? arret : !liste.length);
     bouton.textContent = occupe ? (arret ? "Arrêt demandé" : "Arrêter après cette image")
         : liste.some(reprendre) ? "Reprendre" : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
     $('[data-ia="vider"]').hidden = !serie || occupe;
     const modeles = onglet === "reglages" ? ids.filter(id => valeur(MODELES[id].cle)) : [onglet];
-    const essaiTermine = modeles.length > 0 && modeles.every(id => fait(id) === 5);
+    const essaiTermine = !modifie() && modeles.length > 0 && modeles.every(id => fait(id) === 5);
     const aide = onglet === "reglages" ? "Renseigne au moins une clé pour commencer." : "Ajoute la clé dans Paramètres.";
     $('footer [role="status"]').textContent = alerteStockage || message || (liste.some(reprendre) ? "Récupération uniquement · Aucune nouvelle commande." : nombre ?
-        `${liste.length} modèle${liste.length > 1 ? "s" : ""} · Générations payantes · ${serie ? "Réglages figés pour cet essai." : "5 images par modèle."}` :
+        `${liste.length} modèle${liste.length > 1 ? "s" : ""} · Générations payantes · ${modifie() ? "Nouvel essai avec tes modifications." : "5 images par modèle."}` :
         essaiTermine ? "Essai terminé. Choisis « Nouvel essai » pour recommencer." : aide);
 }
 
@@ -317,7 +359,7 @@ function afficher() {
         tab.textContent = tests.has(id) ? disponibles + "/5" : "";
     }
     afficherFournisseurFlux();
-    $("fieldset").disabled = !!serie || occupe || stockageEnCours;
+    $("fieldset").disabled = occupe || stockageEnCours || ids.some(reprendre);
     for (const el of fenetre.querySelectorAll(".ia-config input, .ia-config select")) {
         if (el.closest("fieldset")) continue;
         const fige = el.id === "ia-flux" && (commence("fast") || commence("quality"));
@@ -387,8 +429,9 @@ function config() {
 }
 async function preparer() {
     const habit = $("#ia-habit").files[0];
-    const cfg = config();
-    if (!valeur("ia-prompt") || !valeur("ia-scene") || (!habit && !valeur("ia-tenue")))
+    const cfg = { ...config(), ...saisie(), uuid: crypto.randomUUID() };
+    if (!habitModifie && serie?.habit) cfg.habit = serie.habit;
+    if (!valeur("ia-prompt") || !valeur("ia-scene") || (!habit && !cfg.habit && !valeur("ia-tenue")))
         throw new Error("Complète les descriptions dans Paramètres.");
     if (cfg.flux === "bfl" && !(cfg.credit > 0)) throw new Error("Vérifie le prix d’un crédit.");
     if (habit) {
@@ -403,10 +446,10 @@ async function preparer() {
         } catch { throw new Error("La tenue de référence est illisible."); }
         finally { URL.revokeObjectURL(url); }
     }
-    Object.assign(cfg, { uuid: crypto.randomUUID(), description: valeur("ia-prompt"),
-        tenue: valeur("ia-tenue"), scene: valeur("ia-scene") });
-    cfg.etapes = plan({ description: valeur("ia-prompt"), tenue: valeur("ia-tenue"), habit,
-        scene: valeur("ia-scene"), style: await window.instructionStyleIvalis() });
+    await lectureRaces;
+    const fiche = racesTest().find(r => r.nom === cfg.race);
+    if (!fiche) throw new Error("Choisis une race disponible dans le Grimoire.");
+    cfg.etapes = plan({ ...cfg, physique: fiche.physique, style: await window.instructionStyleIvalis() });
     return cfg;
 }
 
@@ -448,19 +491,20 @@ async function lancer(pionSeul = false) {
     const liste = pionSeul ? [onglet] : cibles();
     if (!liste.length) return;
     const reprise = liste.some(reprendre);
-    const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
+    const nombre = nombreImages(liste);
     const modeles = liste.map(id => MODELES[id].nom);
     if (pionSeul) {
         if (!confirm("Refaire uniquement le pion avec " + modeles[0] + " ? Une génération payante. " +
             "Le nouveau pion remplacera le précédent dans la galerie et sur Cloudinary. Les autres images seront conservées.")) return;
-    } else if (!reprise && !confirm("Lancer " + nombre + (nombre === 1 ? " génération payante" : " générations payantes") +
+    } else if (!reprise && !confirm((modifie() ? "Nouvel essai avec tes modifications. " : "") + "Lancer " + nombre + (nombre === 1 ? " génération payante" : " générations payantes") +
         " ?\n" + modeles.join(" · ") + "\nLes références seront envoyées aux fournisseurs sélectionnés. Les nouvelles images remplaceront les précédentes dans la galerie et sur Cloudinary.")) return;
     occupe = true;
     arret = false;
     message = "Préparation des références…";
     afficher();
     try {
-        serie = serie ? { ...serie, ...config() } : await preparer();
+        serie = serie && !modifie() ? { ...serie, ...config() } : await preparer();
+        habitModifie = false;
         let erreurs = 0, echecBfl = "";
         for (const id of liste) {
             if (arret || profilCourant() !== profil) break;
@@ -549,6 +593,8 @@ window.ouvrirTestIA = () => {
     if (!fenetre) monter();
     if (fenetre.open) return;
     message = "";
+    remplirRaces();
+    lectureRaces = Promise.resolve().then(() => window.chargerRacesDuMonde?.()).catch(() => {}).then(() => remplirRaces());
     fenetre.showModal();
     changer("reglages");
     gererCles("lire");

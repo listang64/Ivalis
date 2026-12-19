@@ -6,16 +6,42 @@ export const MODELES = {
     nano: { nom: "Nano Banana 3", cle: "google", modele: "gemini-nano-banana-3" }
 };
 
-export function plan({ description, tenue, habit, scene, style }) {
+export const sceneGPT = { nom: "Scène du récit", taille: "1792x1024", qualite: "low" };
+
+// Les noms de la création sont au singulier. Les fiches du Grimoire peuvent
+// être au pluriel ou accentuées différemment (Ethéré, Éthérés).
+export function racesTest() {
+    const cle = nom => nom.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/s$/, "");
+    const races = new Map();
+    for (const { nom, description } of window.DONNEES_RACES || []) {
+        races.set(cle(nom), { nom, physique: nom === "Humain" ? "" : description || "" });
+    }
+    if (!races.has("humain")) races.set("humain", { nom: "Humain", physique: "" });
+    for (const fiche of window.RACES_MONDE || []) {
+        const nom = String(fiche.Nom || "").trim();
+        if (!nom) continue;
+        const id = cle(nom), jeu = races.get(id);
+        races.set(id, { nom: jeu?.nom || nom, physique: String(fiche.Descriptif_Physique || "").trim() || jeu?.physique || "" });
+    }
+    return [...races.values()];
+}
+
+export function plan({ description, race = "Humain", physique = "", tenue, habit, scene, style }) {
     const portrait = window.TAILLE_PORTRAIT_IVALIS || "1024x1792";
     const etape = (nom, taille, ratio, prompt, qualite = "medium") =>
         ({ nom, taille, ratio, prompt, qualite });
+    const trait = window.traitsImposesRace?.(race) || "";
+    const identite = "Personnage de race " + race + ". " + description;
+    const anatomie = [physique, trait].filter(Boolean).join("\n");
+    const rappel = ["Conserve les traits du personnage de race " + race + " de la première image.", anatomie].filter(Boolean).join("\n");
+    const rhabillage = habit ? window.promptAvatarArmure({}) : window.promptTenueDecrite(tenue);
     return [
-        etape("Portrait", portrait, "9:16", window.promptPortraitIvalis(description, style)),
+        etape("Portrait", portrait, "9:16", window.promptPortraitIvalis(identite, style, anatomie)),
         etape("Pion de combat", "1024x1024", "1:1", window.promptPionIvalis("character"), "low"),
-        etape("Au camp", "1024x1536", "2:3", window.CAMP_AVATARS.promptImageCamp("Héros", "étudier une carte dépliée", true, "", "", "de face")),
-        etape("Nouvelle tenue", "1024x1536", "2:3", habit ? window.promptAvatarArmure({}) : window.promptTenueDecrite(tenue)),
-        etape("Scène du récit", "1792x1024", "16:9", window.promptIllustrationRecit(scene, [{ nom: "Héros" }], style, "scene").texte)
+        etape("Au camp", "1024x1536", "2:3", window.CAMP_AVATARS.promptImageCamp("Héros", "étudier une carte dépliée", true, identite, rappel, "de face")),
+        etape("Nouvelle tenue", "1024x1536", "2:3", rhabillage + "\n" + rappel),
+        etape(sceneGPT.nom, sceneGPT.taille, "16:9", window.promptIllustrationRecit(scene,
+            [{ nom: "Héros", qui: [race, anatomie].filter(Boolean).join(" — ") }], style, "scene").texte)
     ];
 }
 
@@ -28,9 +54,12 @@ export function prixGoogle(u) {
     const cout = ((u?.promptTokenCount || 0) * 1.5 + (texte + (u?.thoughtsTokenCount || 0)) * 7.5) / 1e6;
     return { usd: cout + (images ? images * 30 / 1e6 : 0.0336), estime: !images || !u?.promptTokenCount };
 }
+// Le plan est partagé avec FLUX et peut venir d’un essai enregistré avant la v629.
+// Seul GPT Image change de qualité pour le récit.
+const qualiteGPT = etape => etape.nom === sceneGPT.nom ? sceneGPT.qualite : etape.qualite;
 export function prixGPT(u, etape, refs) {
     const connu = u?.input_tokens != null && u?.output_tokens != null;
-    return { usd: window.coutImageUSD(etape.qualite, etape.taille, "gpt-image-2", connu ? u : null, refs),
+    return { usd: window.coutImageUSD(qualiteGPT(etape), etape.taille, "gpt-image-2", connu ? u : null, refs),
         estime: !connu || (refs > 0 && u.input_tokens_details?.image_tokens == null) };
 }
 
@@ -66,14 +95,14 @@ function image64(data, mime = "image/png") {
 async function openai(cle, etape, refs, signal) {
     const headers = { Authorization: "Bearer " + cle };
     const options = { model: MODELES.gpt.modele, prompt: etape.prompt, size: etape.taille,
-        n: 1, quality: etape.qualite, output_format: "png" };
+        n: 1, quality: qualiteGPT(etape), output_format: "png" };
     const base = "https://api.openai.com/v1/images/";
     let d;
     if (!refs.length) d = await json(base + "generations", signal, headers, { ...options, moderation: "low" });
     else {
         const form = new FormData();
         for (const [k,v] of Object.entries(options)) form.append(k, v);
-        refs.forEach((blob, i) => form.append(etape.qualite === "low" ? "image" : "image[]", blob, "ref" + i + ".png"));
+        refs.forEach((blob, i) => form.append(etape.nom === "Pion de combat" ? "image" : "image[]", blob, "ref" + i + ".png"));
         d = await (await requete(base + "edits", signal, headers, form)).json();
     }
     return { blob: image64(d.data?.[0]?.b64_json), prix: prixGPT(d.usage, etape, refs.length) };

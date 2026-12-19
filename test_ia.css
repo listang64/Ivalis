@@ -129,3 +129,4 @@
 #essai-ia #ia-etat-flux.ia-valide { color: #35511c; }
 #essai-ia [data-ia="refaire-pion"] { margin-top: 8px; padding: 6px 12px; font-size: 15px; color: #602f18; background: #fae9c4; }
 #essai-ia [data-ia="refaire-pion"]:enabled:hover { background: #752c17; color: #fff0cf; }
+#essai-ia #ia-prix-scene { display: block; margin-top: 6px; color: #654529; font-size: 14px; }
