@@ -50,7 +50,7 @@ async function requete(url, signal, headers = {}, body) {
         const raison = { 400: "Paramètres ou modèle refusés", 401: "Clé refusée", 402: "Crédits insuffisants",
             403: "Accès au modèle refusé", 404: "Modèle ou tâche introuvable", 429: "Quota ou limite de débit" };
         // Le corps d’erreur peut contenir des informations sensibles.
-        throw new Error(`${raison[r.status] || "Erreur du fournisseur"} (${r.status}).`);
+        throw Object.assign(new Error(`${raison[r.status] || "Erreur du fournisseur"} (${r.status}).`), { status: r.status });
     }
     return r;
 }
@@ -90,31 +90,110 @@ async function google(cle, etape, refs, signal) {
     return { blob: image64(img?.data, img?.mimeType), prix: prixGoogle(d.usageMetadata) };
 }
 
-async function bfl(cle, mode, etape, refs, signal, credit) {
+const apiBfl = "https://api.bfl.ai/v1/";
+const relaisBfl = "http://127.0.0.1:31624/";
+
+async function verifierRelais(code, signal) {
+    // Vérifier le code du terminal avant de transmettre la clé au processus local.
+    const donnees = await (await requete(relaisBfl + "etat", signal)).json();
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+    const empreinte = Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, "0")).join("");
+    if (empreinte !== donnees.empreinte) throw new Error("Code temporaire du relais incorrect.");
+}
+
+async function telechargerBfl(source, signal) {
+    // Les redirections du stockage sont autorisées uniquement sur ce GET sans clé.
+    const r = await fetch(source, { signal, redirect: "follow", credentials: "omit",
+        referrerPolicy: "no-referrer", ivalisUsage: "test-images" });
+    if (!r.ok) throw new Error("Image indisponible (" + r.status + ").");
+    const fichier = await r.blob();
+    if (fichier.type && fichier.type !== "application/octet-stream") return fichier;
+    const octets = new Uint8Array(await fichier.slice(0, 12).arrayBuffer());
+    const debut = String.fromCharCode(...octets);
+    const type = debut.startsWith("\x89PNG") ? "image/png" : debut.startsWith("\xff\xd8\xff") ? "image/jpeg" :
+        debut.startsWith("RIFF") && debut.endsWith("WEBP") ? "image/webp" : "";
+    return fichier.slice(0, fichier.size, type);
+}
+
+async function bfl(cle, mode, etape, refs, signal, { credit, relais, commandeCreee }, tache) {
     const headers = { "x-key": cle };
-    const [width, height] = etape.taille.split("x").map(Number);
-    const d = await json("https://api.bfl.ai/v1/flux-3.1-image", signal, headers, {
-        prompt: etape.prompt, mode, width, height, output_format: "png",
-        images: refs.length ? await Promise.all(refs.map(lire)) : undefined
-    });
-    if (!d.id) throw new Error("La tâche FLUX n’a pas été créée.");
-    const url = new URL(d.polling_url || "https://api.bfl.ai/v1/get_result");
-    if (url.protocol !== "https:" || !url.hostname.endsWith(".bfl.ai") || url.port || url.username || url.password)
-        throw new Error("Adresse de suivi FLUX refusée.");
-    if (!url.searchParams.has("id")) url.searchParams.set("id", d.id);
-    while (!signal.aborted) {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        const reponse = await (await requete(url.href, signal, headers)).json();
-        const etat = reponse.status || reponse.state;
-        if (["Pending", "Generating", "Reasoning", "Task not found"].includes(etat)) continue;
-        const source = reponse.result?.sample;
-        if (etat !== "Ready" || !source?.startsWith("https://")) throw new Error("FLUX a interrompu la génération.");
-        // Le lien de téléchargement signé ne reçoit jamais la clé.
-        const blob = await (await requete(source, signal)).blob();
-        const cout = d.cost ?? reponse.cost;
-        return { blob, prix: Number.isFinite(cout) ? { usd: cout * credit, credits: cout, estime: true } : null };
+    const base = relais ? relaisBfl : apiBfl;
+    let phase = "Relais local";
+    try {
+        if (relais) {
+            await verifierRelais(relais, signal);
+            headers["x-code"] = relais;
+        }
+        // Un seul POST par commande. Garder son identifiant même en cas d’échec du suivi.
+        if (!tache.id) {
+            phase = "Envoi";
+            const [width, height] = etape.taille.split("x").map(Number);
+            const d = await json(base + "flux-3.1-image", signal, headers, {
+                prompt: etape.prompt, mode, width, height, output_format: "png",
+                images: refs.length ? await Promise.all(refs.map(lire)) : undefined
+            });
+            if (!d.id) throw new Error("Aucun identifiant reçu. Vérifie la facturation.");
+            Object.assign(tache, { id: d.id, cout: d.cost, suivi: d.polling_url });
+            await commandeCreee?.();
+        }
+        phase = "Suivi";
+        const canonique = base + "get_result?id=" + encodeURIComponent(tache.id);
+        const url = new URL(!relais && tache.suivi || canonique);
+        if (!relais && (url.protocol !== "https:" || !url.hostname.endsWith(".bfl.ai") || url.port || url.username || url.password))
+            throw new Error("Adresse de suivi FLUX refusée.");
+        if (!url.searchParams.has("id")) url.searchParams.set("id", tache.id);
+        let suivi = url.href, echecs = 0, absences = 0;
+        while (!signal.aborted) {
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            let reponse;
+            try {
+                reponse = await (await requete(suivi, signal, headers)).json();
+                echecs = 0;
+            } catch (e) {
+                if (signal.aborted) throw e;
+                if (e.status === 404 && ++absences < 6) continue;
+                if ((e instanceof TypeError || e.status >= 500) && ++echecs <= 2) {
+                    if (e instanceof TypeError) suivi = canonique;
+                    continue;
+                }
+                throw e;
+            }
+            const etat = reponse.status || reponse.state;
+            if (["Pending", "Generating", "Reasoning", "Queued", "Processing"].includes(etat)) continue;
+            if (etat === "Task not found" && ++absences < 6) continue;
+            if (etat !== "Ready") {
+                if (["Error", "Failed", "Request Moderated", "Content Moderated"].includes(etat)) delete tache.id;
+                throw new Error(etat === "Task not found" ? "Tâche introuvable." : "Génération interrompue.");
+            }
+            phase = "Téléchargement";
+            const cout = tache.cout ?? reponse.cost;
+            const prix = Number.isFinite(cout) ? { usd: cout * credit, credits: cout, estime: true } : null;
+            if (relais) return { blob: image64(reponse.png), prix };
+            const source = reponse.result?.sample;
+            if (!source?.startsWith("https://")) throw new Error("Lien d’image absent.");
+            tache.image = source;
+            try {
+                return { blob: await telechargerBfl(source, signal), prix };
+            } catch (e) {
+                // Certains stockages signés refusent une lecture depuis le navigateur.
+                // Cloudinary peut importer le fichier sans recevoir la clé Black Forest.
+                if (signal.aborted || !(e instanceof TypeError) || !globalThis.IMAGES?.pret()) throw e;
+                let transit;
+                try {
+                    transit = await globalThis.IMAGES.deposer(source, { dossier: "Ivalis/Tests-IA/Transit" });
+                    return { blob: await telechargerBfl(transit.original, signal), prix };
+                } catch { throw e; }
+                finally { if (transit) await globalThis.IMAGES.supprimer(transit.id); }
+            }
+        }
+        throw new Error("Délai dépassé.");
+    } catch (e) {
+        const raison = signal.aborted ? "Délai dépassé." : e instanceof TypeError
+            ? (relais ? "Vérifie le relais local et les permissions du navigateur." : "Accès direct impossible. Essaie le relais local dans Paramètres.")
+            : e instanceof SyntaxError ? "Réponse illisible." : e.message;
+        const verifier = phase === "Envoi" && !e.status ? " Vérifie les crédits avant de relancer." : "";
+        throw new Error("Black Forest · " + phase + " · " + raison + verifier);
     }
-    throw new Error("Délai FLUX dépassé.");
 }
 
 async function fal(cle, mode, etape, refs, signal) {
@@ -134,7 +213,7 @@ async function fal(cle, mode, etape, refs, signal) {
     return { blob, prix: { usd, estime: true } };
 }
 
-export async function generer(id, cle, config, etape, refs) {
+export async function generer(id, cle, config, etape, refs, tache = {}) {
     const controle = new AbortController();
     const attente = setTimeout(() => controle.abort(), 240000);
     const signal = controle.signal;
@@ -142,9 +221,9 @@ export async function generer(id, cle, config, etape, refs) {
         if (id === "gpt") return await openai(cle, etape, refs, signal);
         if (id === "nano") return await google(cle, etape, refs, signal);
         if (config.flux === "fal") return await fal(cle, id, etape, refs, signal);
-        return await bfl(cle, id, etape, refs, signal, config.credit);
+        return await bfl(cle, id, etape, refs, signal, config, tache);
     } catch (e) {
-        if (signal.aborted) throw new Error("Délai dépassé. Vérifie la facturation avant de relancer.");
+        if (signal.aborted && !(MODELES[id].cle === "flux" && config.flux !== "fal")) throw new Error("Délai dépassé. Vérifie la facturation avant de relancer.");
         if (e instanceof TypeError) throw new Error("Connexion impossible. Vérifie le réseau et l’accès depuis le navigateur.");
         throw e;
     } finally { clearTimeout(attente); }

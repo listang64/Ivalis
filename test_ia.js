@@ -1,5 +1,6 @@
+import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer } from "./test_ia_api.js?v=2";
+import { MODELES, plan, generer } from "./test_ia_api.js?v=3";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -27,6 +28,7 @@ function profilCourant() {
 function viderChamps() {
     champsCles.forEach(k => { $("#" + k).value = ""; });
     clesSauvees = null;
+    $("#ia-code").value = "";
 }
 async function gererCles(action) {
     if (occupe || stockageEnCours) return;
@@ -43,9 +45,10 @@ async function gererCles(action) {
             return;
         }
         if (action === "lire") {
+            await restaurer();
             clesSauvees = await lireCles(profil);
             if (!clesSauvees) return;
-            if (!(fait("fast") || fait("quality"))) $("#ia-flux").value = clesSauvees.fournisseur;
+            if (!(commence("fast") || commence("quality"))) $("#ia-flux").value = clesSauvees.fournisseur;
             $("#openai").value = clesSauvees.openai;
             $("#google").value = clesSauvees.google;
             $("#flux").value = clesSauvees[valeur("ia-flux")] || "";
@@ -90,7 +93,7 @@ function monter() {
     <div class="ia-config">
       <section>
         <h3>Le personnage</h3>
-        <p>Un même prompt pour les quatre IA. Chaque modèle reprend son propre portrait pour les quatre autres illustrations.</p>
+        <p>Chaque modèle utilise le même prompt, puis son propre portrait pour les quatre autres illustrations. Tes images restent dans la galerie de ce navigateur jusqu’à leur remplacement.</p>
         <fieldset>
           <label>Prompt du personnage
           <textarea id="ia-prompt" rows="4" maxlength="4000" placeholder="Décris son apparence, sa race et sa tenue…">Une éclaireuse humaine de 32 ans, peau hâlée, cheveux noirs tressés, yeux verts et fine cicatrice au sourcil gauche. Tunique de lin ivoire, cape bleu nuit et fibule en bronze.</textarea></label>
@@ -128,6 +131,14 @@ function monter() {
           <label>Prix du crédit <a href="https://docs.bfl.ai/" target="_blank" rel="noreferrer">Black Forest Labs</a> en USD
           <input id="ia-credit" type="number" step="any" min="0.000001" value="0.01"></label>
         </details>
+        <details id="ia-relais">
+          <summary>Black Forest Labs · relais local facultatif</summary>
+          <p>Si le navigateur bloque FLUX, <a href="./serveur_images/relais_bfl.mjs" download="relais_bfl.mjs">télécharge le relais</a> sur ce même ordinateur. Avec Node.js 20 ou plus, exécute dans le dossier du fichier</p>
+          <code>node relais_bfl.mjs ${location.origin}</code>
+          <label>Code temporaire du terminal
+            <input id="ia-code" type="password" autocomplete="off" spellcheck="false" placeholder="Vide pour une connexion directe"></label>
+          <p>Autorise l’accès local si demandé. Seul ce programme local transmet ta clé FLUX à Black Forest Labs. Vide le champ pour revenir au mode direct. Le code expire à l’arrêt du programme.</p>
+        </details>
       </section>
     </div>
     <section class="ia-galerie" hidden></section>
@@ -142,7 +153,10 @@ function monter() {
     });
     fenetre.addEventListener("keydown", e => e.stopPropagation());
     fenetre.addEventListener("input", e => {
-        if (e.target.id === "ia-flux") $("#flux").value = clesSauvees?.[valeur("ia-flux")] || "";
+        if (e.target.id === "ia-flux") {
+            $("#flux").value = clesSauvees?.[valeur("ia-flux")] || "";
+            $("#ia-relais").hidden = valeur("ia-flux") !== "bfl";
+        }
         if (champsCles.includes(e.target.id) || e.target.id === "ia-flux") $("#ia-info-cles").textContent = "";
         if (e.target.id === "ia-habit") $("#ia-tenue").disabled = !!e.target.files.length;
         message = "";
@@ -161,13 +175,20 @@ function fermer() {
     viderChamps();
     fenetre.close();
 }
-function vider() {
-    if (occupe || !confirm("Effacer les résultats de cet essai pour changer les réglages ?")) return;
-    for (const lot of tests.values()) for (const r of lot) if (r?.url) URL.revokeObjectURL(r.url);
-    tests.clear();
+async function vider() {
+    if (occupe || stockageEnCours || !confirm("Préparer un nouvel essai ? Les images restent visibles jusqu’à leur remplacement." +
+        (ids.some(reprendre) ? " Le suivi des commandes en attente sera abandonné." : ""))) return;
+    for (const lot of tests.values()) for (const r of lot) if (r) {
+        delete r.erreur;
+        delete r.tache;
+    }
     serie = null;
     message = "";
+    stockageEnCours = true;
     changer("reglages");
+    await garder();
+    stockageEnCours = false;
+    afficher();
 }
 function changer(id) {
     onglet = id;
@@ -190,19 +211,77 @@ function tarif(id, resultat) {
 function montant(prix) {
     return prix ? (prix.estime ? "≈ " : "") + dollars(prix.usd) + (prix.hausse ? " (simulation)" : "") : "Prix indisponible";
 }
-const fait = id => (tests.get(id) || []).filter(r => r?.url).length;
-const cibles = () => (onglet === "reglages" ? ids : [onglet]).filter(id => valeur(MODELES[id].cle) && fait(id) < 5);
+let profilGalerie, alerteStockage = "";
+const termine = r => r?.url && serie && r.essai === serie.uuid;
+const reprendre = id => (tests.get(id) || []).some(r => r?.tache?.id);
+const commence = id => fait(id) || reprendre(id);
+const fait = id => (tests.get(id) || []).filter(termine).length;
+function cibles() {
+    const choix = (onglet === "reglages" ? ids : [onglet]).filter(id => valeur(MODELES[id].cle) && fait(id) < 5);
+    return choix.some(reprendre) ? choix.filter(reprendre) : choix;
+}
 
+async function garder(id, i) {
+    try { await sauverCase(profilGalerie, serie, id, i, tests.get(id)?.[i]); }
+    catch { alerteStockage = "Stockage local indisponible. Télécharge les résultats avant de quitter."; }
+}
+
+async function synchroniser(id, i, r) {
+    if (!r.blob || r.cloud || profilGalerie !== profilCourant()) return;
+    try {
+        await publierCase(r);
+        if (r.cloud) await garder(id, i);
+    } catch { /* La copie locale sera renvoyée à la réouverture. */ }
+}
+
+async function restaurer() {
+    if (profilGalerie !== profil) {
+        for (const lot of tests.values()) for (const r of lot) if (r?.url) URL.revokeObjectURL(r.url);
+        tests.clear();
+        serie = null;
+        alerteStockage = "";
+        profilGalerie = profil;
+        for (const id of ["ia-prompt", "ia-tenue", "ia-scene"]) $("#" + id).value = $("#" + id).defaultValue;
+        $("#ia-habit").value = "";
+        $("#ia-tenue").disabled = false;
+        $("#ia-flux").value = "bfl";
+        let cases;
+        try { cases = await lireGalerie(profil); }
+        catch { alerteStockage = "Galerie locale inaccessible."; return; }
+        serie = cases.find(c => c.serie)?.serie;
+        if (serie) {
+            $("#ia-prompt").value = serie.description;
+            $("#ia-tenue").value = serie.tenue;
+            $("#ia-scene").value = serie.scene;
+            $("#ia-flux").value = serie.flux;
+        }
+        for (const r of cases) {
+            if (!ids.includes(r.id)) continue;
+            if (r.blob) r.url = URL.createObjectURL(r.blob);
+            if (r.tache && (!serie || r.essaiCommande !== serie.uuid)) delete r.tache;
+            if (r.tache) r.erreur = "Commande Black Forest à reprendre.";
+            if (!tests.has(r.id)) tests.set(r.id, []);
+            tests.get(r.id)[r.i] = r;
+        }
+    }
+    for (const [id, lot] of tests) for (const [i, r] of lot.entries())
+        if (r?.blob && !r.cloud) await synchroniser(id, i, r);
+}
+
+function afficherImage(img, r) {
+    if (r.cloud) img.onerror = () => { img.onerror = null; img.src = r.url; };
+    img.src = r.cloud || r.url;
+}
 function pied() {
     const liste = cibles();
     const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
     const bouton = $('[data-ia="lancer"]');
     bouton.disabled = stockageEnCours || (occupe ? arret : !nombre);
     bouton.textContent = occupe ? (arret ? "Arrêt demandé" : "Arrêter après cette image")
-        : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
+        : liste.some(reprendre) ? "Reprendre" : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
     $('[data-ia="vider"]').hidden = !serie || occupe;
     const aide = onglet === "reglages" ? "Renseigne au moins une clé pour commencer." : "Ajoute la clé dans Paramètres.";
-    $('[role="status"]').textContent = message || (nombre ?
+    $('[role="status"]').textContent = alerteStockage || message || (liste.some(reprendre) ? "Récupération uniquement · Aucune nouvelle commande." : nombre ?
         `${liste.length} modèle${liste.length > 1 ? "s" : ""} · Générations payantes · ${serie ? "Réglages figés pour cet essai." : "5 images par modèle."}` :
         (onglet === "reglages" ? ids : [onglet]).every(id => fait(id) === 5) ? "Essai terminé." : aide);
 }
@@ -210,12 +289,14 @@ function pied() {
 function afficher() {
     for (const id of ids) {
         const tab = $('[data-tab="'+id+'"] small');
-        tab.textContent = tests.has(id) ? fait(id) + "/5" : "";
+        const disponibles = serie ? fait(id) : (tests.get(id) || []).filter(r => r?.url).length;
+        tab.textContent = tests.has(id) ? disponibles + "/5" : "";
     }
-    $("fieldset").disabled = !!serie || occupe;
+    $("#ia-relais").hidden = valeur("ia-flux") !== "bfl";
+    $("fieldset").disabled = !!serie || occupe || stockageEnCours;
     for (const el of fenetre.querySelectorAll(".ia-config input, .ia-config select")) {
         if (el.closest("fieldset")) continue;
-        const fige = el.id === "ia-flux" && (fait("fast") + fait("quality") > 0);
+        const fige = el.id === "ia-flux" && (commence("fast") || commence("quality"));
         el.disabled = occupe || stockageEnCours || fige;
     }
     for (const b of fenetre.querySelectorAll(".ia-cles button")) b.disabled = occupe || stockageEnCours;
@@ -226,7 +307,7 @@ function afficher() {
 
 function galerie() {
     const id = onglet, lot = tests.get(id) || [];
-    const couts = lot.map(r => tarif(id,r)).filter(Boolean);
+    const couts = lot.filter(r => !commence(id) || termine(r)).map(r => tarif(id,r)).filter(Boolean);
     const total = couts.reduce((s,r) => s + r.usd, 0);
     const cfg = config();
     const nom = MODELES[id].cle !== "flux" ? MODELES[id].modele :
@@ -237,7 +318,7 @@ function galerie() {
           <h4>${fractions[i]} <b>${titre}</b></h4>
           <div class="ia-image"></div><div class="ia-cout"></div><small></small>
         </article>`).join("")}</div>
-        <p>Prix hors taxes en dollars. Résultats gardés dans cet onglet du navigateur jusqu’au rechargement. Clique sur une image pour la comparer en grand. Le signe ≈ indique une estimation.</p>`;
+        <p>Prix hors taxes en dollars. Galerie conservée pour ton profil sur ce navigateur. « Nouvel essai » permet de remplacer les images une par une à mesure de leur génération. Clique sur une image pour la comparer en grand. Le signe ≈ indique une estimation.</p>`;
     g.querySelector("h3").textContent = nom;
     g.querySelector(".ia-bilan span").textContent = couts.length
         ? (couts.length < fait(id) ? "Sous-total " : "Total ") + (couts.some(r => r.estime) ? "≈ " : "") + dollars(total) : "5 illustrations";
@@ -246,19 +327,39 @@ function galerie() {
         if (r?.url) {
             cadre.innerHTML = `<button data-zoom="${i}"><img alt="${etapes[i]}"></button>`;
             const img = cadre.querySelector("img");
-            img.src = r.url;
+            afficherImage(img, r);
             img.onload = () => { a.querySelector("small").textContent = img.naturalWidth + " × " + img.naturalHeight; };
             a.querySelector(".ia-cout").textContent = montant(tarif(id,r)) + (r.prix?.credits != null ? " · " + r.prix.credits + " crédits" : "");
             const lien = document.createElement("a");
             lien.href = r.url; lien.download = id + "-" + (i+1) + "." + r.extension;
             lien.textContent = "Télécharger";
             a.append(lien);
+            const info = document.createElement("div");
+            info.textContent = r.erreur || (r.enCours ? "Remplacement en cours…" : [
+                !termine(r) && "Essai précédent", !r.cloud && "Copie locale", r.fournisseur === "fal" && "fal.ai",
+                r.fournisseur === "bfl" && "Black Forest Labs"].filter(Boolean).join(" · "));
+            if (r.erreur) info.className = "ia-echec";
+            a.append(info);
         } else {
             cadre.innerHTML = ico(i);
             const statut = a.querySelector(".ia-cout");
             statut.textContent = r?.erreur || (r?.enCours ? "Dessin en cours…" : "En attente");
             if (r?.enCours) cadre.classList.add("ia-attente");
             if (r?.erreur) statut.classList.add("ia-echec");
+        }
+        if (r?.erreur?.includes("relais local")) {
+            const bouton = document.createElement("button");
+            bouton.dataset.ia = "relais";
+            bouton.textContent = "Configurer le relais";
+            a.append(bouton);
+        }
+        if (r?.erreur && r.tache?.image) {
+            const lien = document.createElement("a");
+            lien.href = r.tache.image;
+            lien.rel = "noopener noreferrer";
+            lien.target = "_blank";
+            lien.textContent = "Ouvrir l’image Black Forest";
+            a.append(lien);
         }
     });
 }
@@ -284,6 +385,8 @@ async function preparer() {
         } catch { throw new Error("La tenue de référence est illisible."); }
         finally { URL.revokeObjectURL(url); }
     }
+    Object.assign(cfg, { uuid: crypto.randomUUID(), description: valeur("ia-prompt"),
+        tenue: valeur("ia-tenue"), scene: valeur("ia-scene") });
     cfg.etapes = plan({ description: valeur("ia-prompt"), tenue: valeur("ia-tenue"), habit,
         scene: valeur("ia-scene"), style: await window.instructionStyleIvalis() });
     return cfg;
@@ -291,13 +394,14 @@ async function preparer() {
 
 async function illustrer(id, lot, i) {
     const refs = [];
-    if (i) {
+    if (i && !lot[i].tache.id) {
         const png = await window.imageVersBlobPng(lot[0].url, i === 4 ? "#FFFFFF" : "#FF00FF");
         if (!png) throw new Error("Portrait illisible.");
         refs.push(png);
         if (i === 3 && serie.habit) refs.push(serie.habit);
     }
-    const { blob, prix } = await generer(id, valeur(MODELES[id].cle), serie, serie.etapes[i], refs);
+    const { blob, prix } = await generer(id, valeur(MODELES[id].cle), { ...serie,
+        relais: valeur("ia-code"), commandeCreee: () => garder(id, i) }, serie.etapes[i], refs, lot[i].tache);
     if (!/^image\/(png|webp|jpeg)$/i.test(blob.type)) throw new Error("Format d’image inattendu.");
     const source = URL.createObjectURL(blob);
     try {
@@ -305,10 +409,10 @@ async function illustrer(id, lot, i) {
         img.src = source;
         await img.decode();
         const final = i === 4 ? source : await window.detourerFondMagenta(source);
-        if (final === source) return { url: source, prix, extension: blob.type.split("/")[1] };
+        if (final === source) return { blob, url: source, prix, extension: blob.type.split("/")[1] };
         const detouree = await (await fetch(final)).blob();
         URL.revokeObjectURL(source);
-        return { url: URL.createObjectURL(detouree), prix, extension: "png" };
+        return { blob: detouree, url: URL.createObjectURL(detouree), prix, extension: "png" };
     } catch {
         URL.revokeObjectURL(source);
         throw new Error("Image reçue illisible. Vérifie la facturation.");
@@ -317,48 +421,71 @@ async function illustrer(id, lot, i) {
 
 async function lancer() {
     if (occupe) { arret = true; pied(); return; }
+    if (stockageEnCours || profilCourant() !== profil) return;
     const liste = cibles();
     if (!liste.length) return;
+    const reprise = liste.some(reprendre);
     const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
     const modeles = liste.map(id => MODELES[id].nom);
-    if (!confirm(`Lancer ${nombre} ${nombre === 1 ? "génération payante" : "générations payantes"} ?\n${modeles.join(" · ")}\nLes références seront envoyées aux fournisseurs sélectionnés.`)) return;
+    if (!reprise && !confirm("Lancer " + nombre + (nombre === 1 ? " génération payante" : " générations payantes") +
+        " ?\n" + modeles.join(" · ") + "\nLes références seront envoyées aux fournisseurs sélectionnés. Les nouvelles images remplaceront les précédentes dans la galerie et sur Cloudinary.")) return;
     occupe = true;
     arret = false;
     message = "Préparation des références…";
     afficher();
     try {
         serie = serie ? { ...serie, ...config() } : await preparer();
-        let erreurs = 0;
+        let erreurs = 0, echecBfl = false;
         for (const id of liste) {
-            if (arret) break;
+            if (arret || profilCourant() !== profil) break;
+            const bfl = MODELES[id].cle === "flux" && serie.flux === "bfl";
+            if (bfl && echecBfl && !reprise) continue;
             const lot = tests.get(id) || [];
             tests.set(id, lot);
             if (id === liste[0]) changer(id);
             for (let i=0; i<etapes.length && !arret; i++) {
-                if (lot[i]?.url) continue;
+                if (termine(lot[i]) || (reprise && !lot[i]?.tache?.id)) continue;
+                if (profilCourant() !== profil) break;
                 message = MODELES[id].nom + " · " + etapes[i] + " · " + (i+1) + "/5";
-                lot[i] = { enCours: true };
+                const ancien = lot[i];
+                const tache = ancien?.tache || {};
+                lot[i] = { ...ancien, tache, enCours: true, erreur: "" };
                 afficher();
-                try { lot[i] = await illustrer(id, lot, i); }
-                catch (e) {
-                    lot[i] = { erreur: e.message };
+                try {
+                    const image = await illustrer(id, lot, i);
+                    lot[i] = { ...image, emplacement: ancien?.emplacement || crypto.randomUUID(),
+                        essai: serie.uuid, fournisseur: MODELES[id].cle === "flux" ? serie.flux : id };
+                    if (ancien?.url) URL.revokeObjectURL(ancien.url);
+                    await garder(id, i);
+                    await synchroniser(id, i, lot[i]);
+                } catch (e) {
+                    lot[i] = { ...ancien, tache, erreur: e.message };
                     erreurs++;
-                    if (!i) break; // Sans le portrait de CE modèle, aucun dérivé.
+                    if (bfl) {
+                        echecBfl = true;
+                        await garder(id, i);
+                        break;
+                    }
+                    if (!i) break;
                 }
             }
         }
         message = arret ? "Essai arrêté. Les images terminées sont conservées." :
-            erreurs ? "Certaines images ont échoué. Vérifie les coûts avant de relancer les images manquantes." : "";
+            erreurs ? (ids.some(reprendre) ? "Reprendre récupère la commande existante sans nouvel achat." :
+                "Certaines images ont échoué. Vérifie les coûts avant de relancer les images manquantes.") : "";
     } catch (e) {
         message = e instanceof TypeError ? "Accès au modèle impossible. Vérifie tes réglages." : e.message;
+    } finally {
+        if (!ids.some(commence)) { serie = null; await garder(); }
+        occupe = false;
+        afficher();
     }
-    finally { if (!ids.some(fait)) serie = null; occupe = false; afficher(); }
 }
-
 function agrandir(i, actif) {
     const grand = $(".ia-zoom");
     const visuel = grand.querySelector("img");
-    visuel.src = tests.get(actif)[i].url;
+    visuel.onerror = null;
+    afficherImage(visuel, tests.get(actif)[i]);
     visuel.alt = etapes[i] + " · " + MODELES[actif].nom;
     const nav = grand.querySelector("nav");
     nav.replaceChildren();
@@ -384,6 +511,11 @@ function agir(e) {
     if (b.dataset.ia === "reduire") $(".ia-zoom").close();
     if (b.dataset.ia === "fermer") fermer();
     if (b.dataset.ia === "sauver" || b.dataset.ia === "oublier") gererCles(b.dataset.ia);
+    if (b.dataset.ia === "relais") {
+        changer("reglages");
+        $("#ia-relais").open = true;
+        $("#ia-relais").scrollIntoView({ block: "nearest" });
+    }
     if (b.dataset.ia === "vider") vider();
     if (b.dataset.ia === "lancer") lancer();
 }
