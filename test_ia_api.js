@@ -6,7 +6,10 @@ export const MODELES = {
     nano: { nom: "Nano Banana 3", cle: "google", modele: "gemini-nano-banana-3" }
 };
 
-export const sceneGPT = { nom: "Scène du récit", taille: "1792x1024", qualite: "low" };
+// Le plan est partagé avec FLUX et peut venir d'un ancien essai en qualité medium.
+// Appliquer la qualité de Test IA au seul adaptateur GPT et à son tarif.
+const QUALITE_GPT = "low";
+export const sceneGPT = { nom: "Scène du récit", taille: "1792x1024" };
 
 // Les noms de la création sont au singulier. Les fiches du Grimoire peuvent
 // être au pluriel ou accentuées différemment (Ethéré, Éthérés).
@@ -54,12 +57,9 @@ export function prixGoogle(u) {
     const cout = ((u?.promptTokenCount || 0) * 1.5 + (texte + (u?.thoughtsTokenCount || 0)) * 7.5) / 1e6;
     return { usd: cout + (images ? images * 30 / 1e6 : 0.0336), estime: !images || !u?.promptTokenCount };
 }
-// Le plan est partagé avec FLUX et peut venir d’un essai enregistré avant la v629.
-// Seul GPT Image change de qualité pour le récit.
-const qualiteGPT = etape => etape.nom === sceneGPT.nom ? sceneGPT.qualite : etape.qualite;
 export function prixGPT(u, etape, refs) {
     const connu = u?.input_tokens != null && u?.output_tokens != null;
-    return { usd: window.coutImageUSD(qualiteGPT(etape), etape.taille, "gpt-image-2", connu ? u : null, refs),
+    return { usd: window.coutImageUSD(QUALITE_GPT, etape.taille, "gpt-image-2", connu ? u : null, refs),
         estime: !connu || (refs > 0 && u.input_tokens_details?.image_tokens == null) };
 }
 
@@ -95,7 +95,7 @@ function image64(data, mime = "image/png") {
 async function openai(cle, etape, refs, signal) {
     const headers = { Authorization: "Bearer " + cle };
     const options = { model: MODELES.gpt.modele, prompt: etape.prompt, size: etape.taille,
-        n: 1, quality: qualiteGPT(etape), output_format: "png" };
+        n: 1, quality: QUALITE_GPT, output_format: "png" };
     const base = "https://api.openai.com/v1/images/";
     let d;
     if (!refs.length) d = await json(base + "generations", signal, headers, { ...options, moderation: "low" });

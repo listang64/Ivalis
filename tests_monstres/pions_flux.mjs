@@ -26,8 +26,9 @@ try {
         g.fillStyle = "#ffd19b"; g.beginPath(); g.ellipse(310,116,68,82,0,0,Math.PI*2); g.fill();
         const blob = await new Promise(ok => dessin.toBlob(ok));
         const serie = { uuid: "v627", flux: "bfl", description: "Héros", tenue: "Lin", scene: "Port",
-            etapes: [{}, { taille: "1024x1024", prompt: "Ancienne consigne" }, {}, {}, {}] };
-        for (const id of ["fast","quality"]) {
+            etapes: ["Portrait","Pion de combat","Au camp","Nouvelle tenue","Scène du récit"].map(nom =>
+                ({ nom, taille: "1024x1024", prompt: "Ancienne consigne", qualite: "medium" })) };
+        for (const id of ["fast","quality","gpt"]) {
             for (let i=0;i<5;i++) await sauverCase("test",serie,id,i,{
                 essai: serie.uuid, blob, extension: "png", emplacement: crypto.randomUUID(), fournisseur: "bfl"
             });
@@ -60,11 +61,30 @@ try {
         for (const id of ["fast","quality"]) {
             $('[data-tab="'+id+'"]').click();
             const avant = images();
-            $('[data-ia="refaire-pion"]').click();
+            $('[data-ia="image"][data-index="1"]').click();
             await attendre();
             modifications.push(images().map((src,i) => src !== avant[i]));
         }
-        return { envois, modifications };
+        // Galerie antérieure à la v630. Chaque clic ne doit toucher qu'une seule case.
+        const gpt = [], changements = [];
+        const b64_json = dessin.toDataURL().split(",")[1];
+        window.imageVersBlobPng = async () => blob;
+        window.coutImageUSD = qualite => qualite === "low" ? .01 : .05;
+        window.fetch = async (_, { body }) => {
+            const form = body instanceof FormData;
+            const d = form ? Object.fromEntries(body) : JSON.parse(body);
+            gpt.push([d.quality, Number(d.n), !!(d.image || d["image[]"])]);
+            return Response.json({ data: [{ b64_json }] });
+        };
+        $("#openai").value = "factice";
+        $('[data-tab="gpt"]').click();
+        for (let i=0;i<5;i++) {
+            const avant = images();
+            $('[data-ia="image"][data-index="'+i+'"]').click();
+            await attendre();
+            changements.push(images().map((src,j) => src !== avant[j]));
+        }
+        return { envois, modifications, gpt, changements };
     });
     assert.deepEqual(resultat.envois.map(d=>d.mode),["fast","quality"]);
     for (const d of resultat.envois) {
@@ -76,5 +96,8 @@ try {
         assert(r > 160 && r > g && g > b);
     }
     for (const changements of resultat.modifications) assert.deepEqual(changements,[false,true,false,false,false]);
-    console.log("OK · Fast et Quality · visage centré et un seul pion remplacé par essai");
+    const indices = [0,1,2,3,4];
+    assert.deepEqual(resultat.gpt, indices.map(i => ["low",1,i !== 0]));
+    assert.deepEqual(resultat.changements, indices.map(i => indices.map(j => i === j)));
+    console.log("OK · Pions FLUX centrés et régénération individuelle des cinq images GPT en Low");
 } finally { await navigateur.close(); }

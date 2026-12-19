@@ -1,7 +1,7 @@
 import { consignePionFlux, referencePionFlux } from "./pion_flux.js?v=1";
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer, verifierCleFlux, racesTest, sceneGPT, prixGPT } from "./test_ia_api.js?v=6";
+import { MODELES, plan, generer, verifierCleFlux, racesTest, sceneGPT, prixGPT } from "./test_ia_api.js?v=7";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -160,7 +160,7 @@ function monter() {
         </div>
         <p id="ia-info-cles" aria-live="polite"></p>
         <details><summary>Formats et tarifs en dollars HT</summary>
-          <p>GPT Image 2 et FLUX via Black Forest Labs reprennent les dimensions du jeu. Google utilise les ratios correspondants en 1K, fal.ai en 2K et 1K pour le pion. Les qualités propres à OpenAI ne sont pas transposables.</p>
+          <p>GPT Image 2 utilise la qualité Low pour les cinq images. GPT Image et FLUX via Black Forest Labs reprennent les dimensions du jeu. Google utilise les ratios correspondants en 1K, fal.ai en 2K et 1K pour le pion. Les qualités propres à OpenAI ne sont pas transposables.</p>
           <p>Calcul selon les unités reçues, sinon estimation indiquée. Tarifs standard du catalogue LiteLLM. Les éventuels changements de janvier 2027 restent à confirmer.</p>
           <p><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">OpenAI</a> · 5 / 8 / 30 $ par million de tokens de texte entrant, image entrante et image sortante.</p>
           <p><a href="https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-3" target="_blank" rel="noreferrer">Nano Banana 3</a> · Par million de tokens, 1,50 $ en entrée, 30 $ pour l’image et 7,50 $ pour le texte et le raisonnement en sortie. Sans détail, estimation de 0,0336 $ pour l’image 1K.</p>
@@ -252,9 +252,14 @@ const termine = r => r?.url && serie && r.essai === serie.uuid;
 const reprendre = id => (tests.get(id) || []).some(r => r?.tache?.id);
 const commence = id => fait(id) || reprendre(id);
 const fait = id => (tests.get(id) || []).filter(termine).length;
-function peutRefairePion(id) {
+function blocageImage(id, i) {
+    if (!MODELES[id] || !Number.isInteger(i) || !etapes[i]) return "Image inconnue.";
     const lot = tests.get(id);
-    return MODELES[id]?.cle === "flux" && !modifie() && termine(lot?.[0]) && termine(lot?.[1]) && !reprendre(id);
+    if (!valeur(MODELES[id].cle)) return "Renseigne la clé du modèle dans Paramètres.";
+    if (lot?.[i]?.tache?.id) return "";
+    if (reprendre(id)) return "Reprends la commande en attente avant de lancer une autre image.";
+    if (i !== 0 && !lot?.[0]?.url) return "Génère d’abord le portrait.";
+    return "";
 }
 function cibles() {
     const nouvelleSerie = modifie();
@@ -329,7 +334,7 @@ function nombreImages(liste) {
 function pied() {
     if (window.coutImageUSD) {
         const prix = tarif("gpt", { prix: prixGPT(null, sceneGPT, 1) });
-        $("#ia-prix-scene").textContent = "GPT Image · Low · " + montant(prix) + " HT pour la scène avec le portrait en référence.";
+        $("#ia-prix-scene").textContent = "GPT Image · Les 5 images en Low. Scène avec le portrait en référence · " + montant(prix) + " HT.";
     }
     const liste = cibles();
     const nombre = nombreImages(liste);
@@ -343,7 +348,7 @@ function pied() {
     const aide = onglet === "reglages" ? "Renseigne au moins une clé pour commencer." : "Ajoute la clé dans Paramètres.";
     $('footer [role="status"]').textContent = alerteStockage || message || (liste.some(reprendre) ? "Récupération uniquement · Aucune nouvelle commande." : nombre ?
         `${liste.length} modèle${liste.length > 1 ? "s" : ""} · Générations payantes · ${modifie() ? "Nouvel essai avec tes modifications." : "5 images par modèle."}` :
-        essaiTermine ? "Essai terminé. Choisis « Nouvel essai » pour recommencer." : aide);
+        essaiTermine ? "« Régénérer » refait une image. « Nouvel essai » prépare une série complète." : aide);
 }
 
 function afficherFournisseurFlux() {
@@ -373,7 +378,8 @@ function afficher() {
 
 function galerie() {
     const id = onglet, lot = tests.get(id) || [];
-    const couts = lot.filter(r => !commence(id) || termine(r)).map(r => tarif(id,r)).filter(Boolean);
+    const visibles = lot.filter(r => r?.url);
+    const couts = visibles.map(r => tarif(id,r)).filter(Boolean);
     const total = couts.reduce((s,r) => s + r.usd, 0);
     const cfg = config();
     const nom = MODELES[id].cle !== "flux" ? MODELES[id].modele :
@@ -384,10 +390,10 @@ function galerie() {
           <h4>${fractions[i]} <b>${titre}</b></h4>
           <div class="ia-image"></div><div class="ia-cout"></div><small></small>
         </article>`).join("")}</div>
-        <p>Prix hors taxes en dollars. Galerie conservée pour ton profil sur ce navigateur. « Nouvel essai » permet de remplacer les images une par une à mesure de leur génération. Clique sur une image pour la comparer en grand. Le signe ≈ indique une estimation.</p>`;
-    g.querySelector("h3").textContent = nom;
+        <p>« Régénérer » remplace uniquement l’image choisie avec les réglages actuels. Les autres illustrations utilisent le portrait de cet onglet comme référence. Le total correspond aux images affichées, en dollars hors taxes. Le signe ≈ indique une estimation.</p>`;
+    g.querySelector("h3").textContent = nom + (id === "gpt" ? " · Low" : "");
     g.querySelector(".ia-bilan span").textContent = couts.length
-        ? (couts.length < fait(id) ? "Sous-total " : "Total ") + (couts.some(r => r.estime) ? "≈ " : "") + dollars(total) : "5 illustrations";
+        ? (couts.length < visibles.length ? "Sous-total " : "Total affiché ") + (couts.some(r => r.estime) ? "≈ " : "") + dollars(total) : "5 illustrations";
     g.querySelectorAll("article").forEach((a,i) => {
         const r = lot[i], cadre = a.querySelector(".ia-image");
         if (r?.url) {
@@ -406,14 +412,6 @@ function galerie() {
                 r.fournisseur === "bfl" && "Black Forest Labs"].filter(Boolean).join(" · "));
             if (r.erreur) info.className = "ia-echec";
             a.append(info);
-            if (i === 1 && peutRefairePion(id)) {
-                const b = document.createElement("button");
-                b.dataset.ia = "refaire-pion";
-                b.textContent = "Refaire le pion";
-                b.disabled = occupe || stockageEnCours || !valeur("flux");
-                b.title = !valeur("flux") ? "Renseigne ta clé FLUX dans Paramètres." : "Une seule génération payante";
-                a.append(b);
-            }
         } else {
             cadre.innerHTML = ico(i);
             const statut = a.querySelector(".ia-cout");
@@ -421,6 +419,16 @@ function galerie() {
             if (r?.enCours) cadre.classList.add("ia-attente");
             if (r?.erreur) statut.classList.add("ia-echec");
         }
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.ia = "image";
+        b.dataset.index = i;
+        b.textContent = r?.tache?.id ? "Reprendre" : r?.url ? "Régénérer" : "Générer";
+        b.setAttribute("aria-label", b.textContent + " · " + etapes[i]);
+        const blocage = blocageImage(id, i);
+        b.disabled = occupe || stockageEnCours || !!blocage;
+        b.title = blocage || (r?.tache?.id ? "Récupérer la commande existante" : "Une seule génération payante");
+        a.append(b);
     });
 }
 
@@ -484,18 +492,22 @@ async function illustrer(id, lot, i) {
     }
 }
 
-async function lancer(pionSeul = false) {
+async function lancer(index = null) {
     if (occupe) { arret = true; pied(); return; }
     if (stockageEnCours || profilCourant() !== profil) return;
-    if (pionSeul && (!peutRefairePion(onglet) || !valeur("flux"))) return;
-    const liste = pionSeul ? [onglet] : cibles();
+    const individuelle = index !== null;
+    if (individuelle && blocageImage(onglet, index)) return;
+    const liste = individuelle ? [onglet] : cibles();
     if (!liste.length) return;
-    const reprise = liste.some(reprendre);
-    const nombre = nombreImages(liste);
+    const reprise = individuelle ? !!tests.get(onglet)?.[index]?.tache?.id : liste.some(reprendre);
+    const nombre = individuelle ? 1 : nombreImages(liste);
     const modeles = liste.map(id => MODELES[id].nom);
-    if (pionSeul) {
-        if (!confirm("Refaire uniquement le pion avec " + modeles[0] + " ? Une génération payante. " +
-            "Le nouveau pion remplacera le précédent dans la galerie et sur Cloudinary. Les autres images seront conservées.")) return;
+    if (individuelle && !reprise) {
+        const remplacement = tests.get(onglet)?.[index]?.url;
+        const action = remplacement ? "Régénérer" : "Générer";
+        const detail = remplacement ? " La nouvelle image remplacera celle de la galerie et de Cloudinary." : "";
+        if (!confirm(action + " uniquement « " + etapes[index] + " » avec " + modeles[0] +
+            " et les réglages actuels ? Une seule génération payante." + detail + " Les autres images seront conservées.")) return;
     } else if (!reprise && !confirm((modifie() ? "Nouvel essai avec tes modifications. " : "") + "Lancer " + nombre + (nombre === 1 ? " génération payante" : " générations payantes") +
         " ?\n" + modeles.join(" · ") + "\nLes références seront envoyées aux fournisseurs sélectionnés. Les nouvelles images remplaceront les précédentes dans la galerie et sur Cloudinary.")) return;
     occupe = true;
@@ -503,7 +515,11 @@ async function lancer(pionSeul = false) {
     message = "Préparation des références…";
     afficher();
     try {
-        serie = serie && !modifie() ? { ...serie, ...config() } : await preparer();
+        // Une relance à l’unité conserve les quatre autres cases de l’essai, même
+        // après édition de la tenue ou de la scène. Un lot modifié démarre un nouvel essai.
+        const prochaine = serie && !modifie() ? { ...serie, ...config() } : await preparer();
+        if (individuelle && serie) prochaine.uuid = serie.uuid;
+        serie = prochaine;
         habitModifie = false;
         let erreurs = 0, echecBfl = "";
         for (const id of liste) {
@@ -512,12 +528,11 @@ async function lancer(pionSeul = false) {
             if (bfl && echecBfl && !reprise) continue;
             const lot = tests.get(id) || [];
             tests.set(id, lot);
-            if (id === liste[0]) changer(id);
-            for (let i=0; i<etapes.length && !arret; i++) {
-                // Pendant une reprise, le pion précédent reste affiché jusqu’au succès.
-                if (reprise) {
-                    if (!lot[i]?.tache?.id) continue;
-                } else if (pionSeul ? i !== 1 : termine(lot[i])) continue;
+            if (!individuelle && id === liste[0]) changer(id);
+            const indices = individuelle ? [index] : etapes.keys();
+            for (const i of indices) {
+                if (arret) break;
+                if (!individuelle && (reprise ? !lot[i]?.tache?.id : termine(lot[i]))) continue;
                 if (profilCourant() !== profil) break;
                 message = MODELES[id].nom + " · " + etapes[i] + " · " + (i+1) + "/5";
                 const ancien = lot[i];
@@ -586,7 +601,7 @@ function agir(e) {
     if (["sauver", "oublier", "verifier-flux"].includes(b.dataset.ia)) gererCles(b.dataset.ia);
     if (b.dataset.ia === "vider") vider();
     if (b.dataset.ia === "lancer") lancer();
-    if (b.dataset.ia === "refaire-pion") lancer(true);
+    if (b.dataset.ia === "image") lancer(Number(b.dataset.index));
 }
 
 window.ouvrirTestIA = () => {

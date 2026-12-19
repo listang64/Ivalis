@@ -24,7 +24,7 @@ test("GPT Image 2 garde la taille de création et les deux références du rhabi
     for (const refs of [[], [png,png]]) await assert.rejects(generer("gpt", "exemple", config,
         refs.length ? { ...portrait, taille: "1024x1536" } : portrait, refs), /401/);
     assert.deepEqual(corps[0], { prompt: "Exemple", size: "1024x1792", n: 1, moderation: "low",
-        output_format: "png", quality: "medium", model: "gpt-image-2" });
+        output_format: "png", quality: "low", model: "gpt-image-2" });
     assert.equal(corps[1].get("size"), "1024x1536");
     assert.equal(corps[1].getAll("image[]").length, 2);
 });
