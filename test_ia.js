@@ -1,6 +1,6 @@
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer } from "./test_ia_api.js?v=3";
+import { MODELES, plan, generer, verifierCleFlux } from "./test_ia_api.js?v=4";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -28,7 +28,7 @@ function profilCourant() {
 function viderChamps() {
     champsCles.forEach(k => { $("#" + k).value = ""; });
     clesSauvees = null;
-    $("#ia-code").value = "";
+    $("#ia-etat-flux").textContent = "";
 }
 async function gererCles(action) {
     if (occupe || stockageEnCours) return;
@@ -44,7 +44,17 @@ async function gererCles(action) {
             info.textContent = "Le compte a changé. Rouvre Test IA.";
             return;
         }
-        if (action === "lire") {
+        if (action === "verifier-flux" && valeur("ia-flux") === "bfl") {
+            const etat = $("#ia-etat-flux");
+            etat.classList.remove("ia-valide");
+            etat.textContent = "Vérification en cours…";
+            try {
+                await verifierCleFlux(valeur("flux"));
+                etat.classList.add("ia-valide");
+                etat.textContent = "Clé reconnue par Black Forest Labs. Aucun crédit utilisé.";
+            } catch (e) { etat.textContent = e.message; }
+            if (profil !== profilCourant()) viderChamps();
+        } else if (action === "lire") {
             await restaurer();
             clesSauvees = await lireCles(profil);
             if (!clesSauvees) return;
@@ -83,7 +93,7 @@ function monter() {
     fenetre.id = "essai-ia";
     fenetre.setAttribute("aria-labelledby","ia-titre");
     fenetre.innerHTML = `
-    <header><span class="ia-sceau">${ico(4)}</span><div><small>Atelier d’Ivalis</small><h2 id="ia-titre">Test IA</h2></div>
+    <header><span class="ia-sceau">${ico(4)}</span><div><small>Paramètres d’Ivalis</small><h2 id="ia-titre">Test IA</h2></div>
         <div class="ia-filet"></div><button data-ia="fermer" aria-label="Fermer">×</button></header>
     <nav aria-label="Comparateur d’images">
       <button data-tab="reglages">Paramètres</button>
@@ -113,6 +123,11 @@ function monter() {
         <label>FLUX 3.1 · Fast et Quality
           <select id="ia-flux"><option value="bfl">Black Forest Labs</option><option value="fal">fal.ai</option></select>
           <input type="password" id="flux" autocomplete="off" placeholder="Clé commune aux deux variantes" spellcheck="false"></label>
+        <div id="ia-acces-flux" class="ia-cles">
+          <button type="button" data-ia="verifier-flux">Vérifier la clé FLUX</button>
+          <small>Vérification gratuite. Ivalis transmet ta clé à Black Forest Labs sans la conserver sur le serveur.</small>
+          <small id="ia-etat-flux" role="status"></small>
+        </div>
         <label>Google AI Studio · ${MODELES.nano.nom}
           <input type="password" id="google" autocomplete="off" placeholder="Clé Google" spellcheck="false"></label>
         <div class="ia-cles">
@@ -121,7 +136,7 @@ function monter() {
         </div>
         <p id="ia-info-cles" aria-live="polite"></p>
         <details><summary>Formats et tarifs en dollars HT</summary>
-          <p>GPT Image 2 et FLUX direct reprennent les dimensions du jeu. Google utilise les ratios correspondants en 1K, fal.ai en 2K et 1K pour le pion. Les qualités propres à OpenAI ne sont pas transposables.</p>
+          <p>GPT Image 2 et FLUX via Black Forest Labs reprennent les dimensions du jeu. Google utilise les ratios correspondants en 1K, fal.ai en 2K et 1K pour le pion. Les qualités propres à OpenAI ne sont pas transposables.</p>
           <p>Calcul selon les unités reçues, sinon estimation indiquée. Tarifs standard du catalogue LiteLLM. Les éventuels changements de janvier 2027 restent à confirmer.</p>
           <p><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">OpenAI</a> · 5 / 8 / 30 $ par million de tokens de texte entrant, image entrante et image sortante.</p>
           <p><a href="https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-3" target="_blank" rel="noreferrer">Nano Banana 3</a> · Par million de tokens, 1,50 $ en entrée, 30 $ pour l’image et 7,50 $ pour le texte et le raisonnement en sortie. Sans détail, estimation de 0,0336 $ pour l’image 1K.</p>
@@ -130,14 +145,6 @@ function monter() {
           <div class="ia-taux">${["OpenAI","FLUX","Google"].map((nom,i) => `<label>${nom} (%)<input type="number" step="any" min="0" max="1000" value="0" id="taux-${champsCles[i]}"></label>`).join("")}</div>
           <label>Prix du crédit <a href="https://docs.bfl.ai/" target="_blank" rel="noreferrer">Black Forest Labs</a> en USD
           <input id="ia-credit" type="number" step="any" min="0.000001" value="0.01"></label>
-        </details>
-        <details id="ia-relais">
-          <summary>Black Forest Labs · relais local facultatif</summary>
-          <p>Si le navigateur bloque FLUX, <a href="./serveur_images/relais_bfl.mjs" download="relais_bfl.mjs">télécharge le relais</a> sur ce même ordinateur. Avec Node.js 20 ou plus, exécute dans le dossier du fichier</p>
-          <code>node relais_bfl.mjs ${location.origin}</code>
-          <label>Code temporaire du terminal
-            <input id="ia-code" type="password" autocomplete="off" spellcheck="false" placeholder="Vide pour une connexion directe"></label>
-          <p>Autorise l’accès local si demandé. Seul ce programme local transmet ta clé FLUX à Black Forest Labs. Vide le champ pour revenir au mode direct. Le code expire à l’arrêt du programme.</p>
         </details>
       </section>
     </div>
@@ -155,8 +162,9 @@ function monter() {
     fenetre.addEventListener("input", e => {
         if (e.target.id === "ia-flux") {
             $("#flux").value = clesSauvees?.[valeur("ia-flux")] || "";
-            $("#ia-relais").hidden = valeur("ia-flux") !== "bfl";
+            $("#ia-acces-flux").hidden = valeur("ia-flux") !== "bfl";
         }
+        if (e.target.id === "flux" || e.target.id === "ia-flux") $("#ia-etat-flux").textContent = "";
         if (champsCles.includes(e.target.id) || e.target.id === "ia-flux") $("#ia-info-cles").textContent = "";
         if (e.target.id === "ia-habit") $("#ia-tenue").disabled = !!e.target.files.length;
         message = "";
@@ -281,7 +289,7 @@ function pied() {
         : liste.some(reprendre) ? "Reprendre" : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
     $('[data-ia="vider"]').hidden = !serie || occupe;
     const aide = onglet === "reglages" ? "Renseigne au moins une clé pour commencer." : "Ajoute la clé dans Paramètres.";
-    $('[role="status"]').textContent = alerteStockage || message || (liste.some(reprendre) ? "Récupération uniquement · Aucune nouvelle commande." : nombre ?
+    $('footer [role="status"]').textContent = alerteStockage || message || (liste.some(reprendre) ? "Récupération uniquement · Aucune nouvelle commande." : nombre ?
         `${liste.length} modèle${liste.length > 1 ? "s" : ""} · Générations payantes · ${serie ? "Réglages figés pour cet essai." : "5 images par modèle."}` :
         (onglet === "reglages" ? ids : [onglet]).every(id => fait(id) === 5) ? "Essai terminé." : aide);
 }
@@ -292,7 +300,7 @@ function afficher() {
         const disponibles = serie ? fait(id) : (tests.get(id) || []).filter(r => r?.url).length;
         tab.textContent = tests.has(id) ? disponibles + "/5" : "";
     }
-    $("#ia-relais").hidden = valeur("ia-flux") !== "bfl";
+    $("#ia-acces-flux").hidden = valeur("ia-flux") !== "bfl";
     $("fieldset").disabled = !!serie || occupe || stockageEnCours;
     for (const el of fenetre.querySelectorAll(".ia-config input, .ia-config select")) {
         if (el.closest("fieldset")) continue;
@@ -347,20 +355,6 @@ function galerie() {
             if (r?.enCours) cadre.classList.add("ia-attente");
             if (r?.erreur) statut.classList.add("ia-echec");
         }
-        if (r?.erreur?.includes("relais local")) {
-            const bouton = document.createElement("button");
-            bouton.dataset.ia = "relais";
-            bouton.textContent = "Configurer le relais";
-            a.append(bouton);
-        }
-        if (r?.erreur && r.tache?.image) {
-            const lien = document.createElement("a");
-            lien.href = r.tache.image;
-            lien.rel = "noopener noreferrer";
-            lien.target = "_blank";
-            lien.textContent = "Ouvrir l’image Black Forest";
-            a.append(lien);
-        }
     });
 }
 
@@ -401,7 +395,7 @@ async function illustrer(id, lot, i) {
         if (i === 3 && serie.habit) refs.push(serie.habit);
     }
     const { blob, prix } = await generer(id, valeur(MODELES[id].cle), { ...serie,
-        relais: valeur("ia-code"), commandeCreee: () => garder(id, i) }, serie.etapes[i], refs, lot[i].tache);
+        commandeCreee: () => garder(id, i) }, serie.etapes[i], refs, lot[i].tache);
     if (!/^image\/(png|webp|jpeg)$/i.test(blob.type)) throw new Error("Format d’image inattendu.");
     const source = URL.createObjectURL(blob);
     try {
@@ -435,7 +429,7 @@ async function lancer() {
     afficher();
     try {
         serie = serie ? { ...serie, ...config() } : await preparer();
-        let erreurs = 0, echecBfl = false;
+        let erreurs = 0, echecBfl = "";
         for (const id of liste) {
             if (arret || profilCourant() !== profil) break;
             const bfl = MODELES[id].cle === "flux" && serie.flux === "bfl";
@@ -462,7 +456,7 @@ async function lancer() {
                     lot[i] = { ...ancien, tache, erreur: e.message };
                     erreurs++;
                     if (bfl) {
-                        echecBfl = true;
+                        echecBfl = e.message;
                         await garder(id, i);
                         break;
                     }
@@ -472,7 +466,7 @@ async function lancer() {
         }
         message = arret ? "Essai arrêté. Les images terminées sont conservées." :
             erreurs ? (ids.some(reprendre) ? "Reprendre récupère la commande existante sans nouvel achat." :
-                "Certaines images ont échoué. Vérifie les coûts avant de relancer les images manquantes.") : "";
+                echecBfl || "Certaines images ont échoué. Vérifie les coûts avant de relancer les images manquantes.") : "";
     } catch (e) {
         message = e instanceof TypeError ? "Accès au modèle impossible. Vérifie tes réglages." : e.message;
     } finally {
@@ -510,12 +504,7 @@ function agir(e) {
     if (b.dataset.zoom != null) agrandir(Number(b.dataset.zoom), b.dataset.modele || onglet);
     if (b.dataset.ia === "reduire") $(".ia-zoom").close();
     if (b.dataset.ia === "fermer") fermer();
-    if (b.dataset.ia === "sauver" || b.dataset.ia === "oublier") gererCles(b.dataset.ia);
-    if (b.dataset.ia === "relais") {
-        changer("reglages");
-        $("#ia-relais").open = true;
-        $("#ia-relais").scrollIntoView({ block: "nearest" });
-    }
+    if (["sauver", "oublier", "verifier-flux"].includes(b.dataset.ia)) gererCles(b.dataset.ia);
     if (b.dataset.ia === "vider") vider();
     if (b.dataset.ia === "lancer") lancer();
 }

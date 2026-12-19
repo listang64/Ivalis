@@ -90,109 +90,109 @@ async function google(cle, etape, refs, signal) {
     return { blob: image64(img?.data, img?.mimeType), prix: prixGoogle(d.usageMetadata) };
 }
 
-const apiBfl = "https://api.bfl.ai/v1/";
-const relaisBfl = "http://127.0.0.1:31624/";
+const serveurFlux = "https://ivalis-flux.widelorikeet5.chatgpt.site/v1/flux";
 
-async function verifierRelais(code, signal) {
-    // Vérifier le code du terminal avant de transmettre la clé au processus local.
-    const donnees = await (await requete(relaisBfl + "etat", signal)).json();
-    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
-    const empreinte = Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, "0")).join("");
-    if (empreinte !== donnees.empreinte) throw new Error("Code temporaire du relais incorrect.");
+async function appelerFlux(cle, demande, signal) {
+    if (!cle) throw new Error("Renseigne ta clé Black Forest Labs.");
+    let jeton;
+    try { jeton = await window.jetonCompteIvalis?.(); }
+    catch { throw new Error("Session Ivalis indisponible. Reconnecte-toi au jeu."); }
+    if (!jeton) throw new Error("Reconnecte-toi au jeu avec un compte Ivalis validé.");
+    // Requête CORS simple, sans secrets dans l’URL ni redirection vers un autre site.
+    const r = await fetch(serveurFlux, {
+        method: "POST", signal, credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({ ...demande, jeton, cle }), ivalisUsage: "test-images"
+    });
+    if (r.ok && demande.action === "suivi" && /^image\/(png|jpeg|webp)\b/i.test(r.headers.get("Content-Type"))) {
+        const prix = r.headers.get("X-Flux-Cost");
+        return { blob: await r.blob(), cost: prix ? Number(prix) : undefined };
+    }
+    const d = await r.json().catch(() => null);
+    if (r.ok && d) return d;
+    const erreurs = {
+        session: "Session expirée ou compte non validé. Reconnecte-toi au jeu.",
+        firebase: "Impossible de vérifier le compte Ivalis pour le moment.",
+        connexion: "Black Forest Labs ne répond pas.",
+        image: "Image indisponible. Utilise Reprendre pour la récupérer.",
+        cle: "Vérifie le format de la clé Black Forest Labs.",
+        suivi: "Adresse de suivi FLUX refusée.",
+        origine: "Ouvre Test IA depuis le site officiel du jeu.",
+        format: "Paramètres FLUX incorrects.", taille: "Les images de référence sont trop volumineuses."
+    };
+    const bfl = d?.erreur === "bfl";
+    const status = bfl ? d.statut : r.status;
+    const raison = bfl ? ({
+        400: "Paramètres ou modèle refusés.", 401: "Clé Black Forest Labs refusée.",
+        402: "Crédits Black Forest Labs insuffisants.", 403: "Accès refusé par Black Forest Labs.",
+        404: "Modèle ou tâche FLUX introuvable.", 422: "Paramètres FLUX refusés.",
+        429: "Limite de requêtes Black Forest Labs atteinte."
+    }[status] || "Erreur Black Forest Labs.") : erreurs[d?.erreur] || "Réponse inattendue du serveur FLUX d’Ivalis.";
+    throw Object.assign(new Error(raison + " (" + status + ")"), { status, code: d?.erreur });
 }
 
-async function telechargerBfl(source, signal) {
-    // Les redirections du stockage sont autorisées uniquement sur ce GET sans clé.
-    const r = await fetch(source, { signal, redirect: "follow", credentials: "omit",
-        referrerPolicy: "no-referrer", ivalisUsage: "test-images" });
-    if (!r.ok) throw new Error("Image indisponible (" + r.status + ").");
-    const fichier = await r.blob();
-    if (fichier.type && fichier.type !== "application/octet-stream") return fichier;
-    const octets = new Uint8Array(await fichier.slice(0, 12).arrayBuffer());
-    const debut = String.fromCharCode(...octets);
-    const type = debut.startsWith("\x89PNG") ? "image/png" : debut.startsWith("\xff\xd8\xff") ? "image/jpeg" :
-        debut.startsWith("RIFF") && debut.endsWith("WEBP") ? "image/webp" : "";
-    return fichier.slice(0, fichier.size, type);
+function raisonFlux(e, signal) {
+    if (signal.aborted) return "Délai dépassé.";
+    if (e instanceof TypeError) return "Impossible de joindre le serveur FLUX d’Ivalis.";
+    return e.message;
 }
 
-async function bfl(cle, mode, etape, refs, signal, { credit, relais, commandeCreee }, tache) {
-    const headers = { "x-key": cle };
-    const base = relais ? relaisBfl : apiBfl;
-    let phase = "Relais local";
+export async function verifierCleFlux(cle) {
+    const signal = AbortSignal.timeout(20000);
     try {
-        if (relais) {
-            await verifierRelais(relais, signal);
-            headers["x-code"] = relais;
-        }
-        // Un seul POST par commande. Garder son identifiant même en cas d’échec du suivi.
+        const d = await appelerFlux(cle, { action: "credits" }, signal);
+        if (!d.ok) throw new Error("Vérification FLUX impossible.");
+    } catch (e) { throw new Error(raisonFlux(e, signal)); }
+}
+
+async function bfl(cle, mode, etape, refs, signal, { credit, commandeCreee }, tache) {
+    let phase = "Envoi";
+    try {
+        // Seul le suivi d’une commande identifiée peut être retenté automatiquement.
         if (!tache.id) {
-            phase = "Envoi";
             const [width, height] = etape.taille.split("x").map(Number);
-            const d = await json(base + "flux-3.1-image", signal, headers, {
-                prompt: etape.prompt, mode, width, height, output_format: "png",
+            const d = await appelerFlux(cle, {
+                action: "generer", prompt: etape.prompt, mode, width, height,
                 images: refs.length ? await Promise.all(refs.map(lire)) : undefined
-            });
-            if (!d.id) throw new Error("Aucun identifiant reçu. Vérifie la facturation.");
+            }, signal);
+            if (!d.id) throw new Error("Aucun identifiant de commande reçu.");
             Object.assign(tache, { id: d.id, cout: d.cost, suivi: d.polling_url });
             await commandeCreee?.();
         }
         phase = "Suivi";
-        const canonique = base + "get_result?id=" + encodeURIComponent(tache.id);
-        const url = new URL(!relais && tache.suivi || canonique);
-        if (!relais && (url.protocol !== "https:" || !url.hostname.endsWith(".bfl.ai") || url.port || url.username || url.password))
-            throw new Error("Adresse de suivi FLUX refusée.");
-        if (!url.searchParams.has("id")) url.searchParams.set("id", tache.id);
-        let suivi = url.href, echecs = 0, absences = 0;
+        let suivi = tache.suivi, echecs = 0, absences = 0;
         while (!signal.aborted) {
             await new Promise(resolve => setTimeout(resolve, 1500));
             let reponse;
             try {
-                reponse = await (await requete(suivi, signal, headers)).json();
+                reponse = await appelerFlux(cle, { action: "suivi", id: tache.id, suivi }, signal);
                 echecs = 0;
             } catch (e) {
                 if (signal.aborted) throw e;
-                if (e.status === 404 && ++absences < 6) continue;
-                if ((e instanceof TypeError || e.status >= 500) && ++echecs <= 2) {
-                    if (e instanceof TypeError) suivi = canonique;
+                if (e.code === "image") phase = "Téléchargement";
+                else if (e.status === 404 && ++absences < 6) { suivi = undefined; continue; }
+                else if ((e instanceof TypeError || e.status >= 500 || e.code === "suivi") && ++echecs <= 2) {
+                    suivi = undefined;
                     continue;
                 }
                 throw e;
             }
-            const etat = reponse.status || reponse.state;
+            if (reponse.blob) {
+                const cout = tache.cout ?? reponse.cost;
+                const prix = Number.isFinite(cout) ? { usd: cout * credit, credits: cout, estime: true } : null;
+                return { blob: reponse.blob, prix };
+            }
+            const etat = reponse.status;
             if (["Pending", "Generating", "Reasoning", "Queued", "Processing"].includes(etat)) continue;
-            if (etat === "Task not found" && ++absences < 6) continue;
-            if (etat !== "Ready") {
-                if (["Error", "Failed", "Request Moderated", "Content Moderated"].includes(etat)) delete tache.id;
-                throw new Error(etat === "Task not found" ? "Tâche introuvable." : "Génération interrompue.");
-            }
-            phase = "Téléchargement";
-            const cout = tache.cout ?? reponse.cost;
-            const prix = Number.isFinite(cout) ? { usd: cout * credit, credits: cout, estime: true } : null;
-            if (relais) return { blob: image64(reponse.png), prix };
-            const source = reponse.result?.sample;
-            if (!source?.startsWith("https://")) throw new Error("Lien d’image absent.");
-            tache.image = source;
-            try {
-                return { blob: await telechargerBfl(source, signal), prix };
-            } catch (e) {
-                // Certains stockages signés refusent une lecture depuis le navigateur.
-                // Cloudinary peut importer le fichier sans recevoir la clé Black Forest.
-                if (signal.aborted || !(e instanceof TypeError) || !globalThis.IMAGES?.pret()) throw e;
-                let transit;
-                try {
-                    transit = await globalThis.IMAGES.deposer(source, { dossier: "Ivalis/Tests-IA/Transit" });
-                    return { blob: await telechargerBfl(transit.original, signal), prix };
-                } catch { throw e; }
-                finally { if (transit) await globalThis.IMAGES.supprimer(transit.id); }
-            }
+            if (etat === "Task not found" && ++absences < 6) { suivi = undefined; continue; }
+            if (["Error", "Failed", "Request Moderated", "Content Moderated"].includes(etat)) delete tache.id;
+            throw new Error(etat === "Task not found" ? "Tâche introuvable." : "Génération interrompue.");
         }
         throw new Error("Délai dépassé.");
     } catch (e) {
-        const raison = signal.aborted ? "Délai dépassé." : e instanceof TypeError
-            ? (relais ? "Vérifie le relais local et les permissions du navigateur." : "Accès direct impossible. Essaie le relais local dans Paramètres.")
-            : e instanceof SyntaxError ? "Réponse illisible." : e.message;
-        const verifier = phase === "Envoi" && !e.status ? " Vérifie les crédits avant de relancer." : "";
-        throw new Error("Black Forest · " + phase + " · " + raison + verifier);
+        const incertain = phase === "Envoi" && (signal.aborted || e instanceof TypeError || e.code === "connexion");
+        throw new Error("Black Forest · " + phase + " · " + raisonFlux(e, signal) +
+            (incertain ? " Envoi non confirmé. Vérifie tes commandes avant de relancer." : ""));
     }
 }
 

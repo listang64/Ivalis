@@ -1,7 +1,7 @@
 // Exécuter avec node --test tests_monstres/test_ia.mjs. Aucun accès réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generer, prixGoogle } from "../test_ia_api.js";
+import { generer, prixGoogle, verifierCleFlux } from "../test_ia_api.js";
 
 const portrait = { nom: "Portrait", prompt: "Exemple", taille: "1024x1792", ratio: "9:16", qualite: "medium" };
 const config = { flux: "bfl", credit: .01 };
@@ -29,17 +29,40 @@ test("GPT Image 2 garde la taille de création et les deux références du rhabi
     assert.equal(corps[1].getAll("image[]").length, 2);
 });
 
-test("FLUX direct envoie le mode et les dimensions, et refuse de transmettre la clé hors BFL", async t => {
-    const modes = [];
-    simuler(t, (url, opt) => {
-        assert.equal(url, "https://api.bfl.ai/v1/flux-3.1-image");
-        const body = JSON.parse(opt.body);
-        modes.push(body.mode);
-        assert.equal(body.width,1024);
-        assert.equal(body.height,1792);
-        return Response.json({ id:"abc", polling_url:"https://bfl.ai.example.org/result" });
+function simulerFlux(t, repondre) {
+    globalThis.window = { jetonCompteIvalis: async () => "jeton-fictif" };
+    t.after(() => { delete globalThis.window; });
+    const temporiser = globalThis.setTimeout;
+    t.mock.method(globalThis, "setTimeout", (f, ms) => temporiser(f, ms === 1500 ? 1 : ms));
+    simuler(t, (url, opts) => {
+        assert.equal(url, "https://ivalis-flux.widelorikeet5.chatgpt.site/v1/flux");
+        assert.equal(opts.method, "POST");
+        assert.equal(opts.credentials, "omit");
+        assert.equal(opts.referrerPolicy, "no-referrer");
+        assert.deepEqual(opts.headers, { "Content-Type": "text/plain;charset=UTF-8" });
+        const { cle, jeton, ...demande } = JSON.parse(opts.body);
+        assert.equal(jeton, "jeton-fictif");
+        assert.equal(cle, "exemple");
+        return repondre(demande);
     });
-    for (const id of ["fast","quality"]) await assert.rejects(generer(id, "exemple", config, portrait, []), /refusée/);
+}
+
+test("FLUX Fast et Quality conservent leurs dimensions et récupèrent le coût du suivi", async t => {
+    const modes = [];
+    simulerFlux(t, d => {
+        if (d.action === "suivi") {
+            assert.equal(d.id, "abc");
+            return new Response(png, { headers: { "X-Flux-Cost": "3" } });
+        }
+        modes.push(d.mode);
+        assert.deepEqual(d, { action: "generer", prompt: "Exemple", mode: d.mode, width: 1024, height: 1792 });
+        return Response.json({ id: "abc" });
+    });
+    for (const id of ["fast","quality"]) {
+        const r = await generer(id, "exemple", config, portrait, []);
+        assert.equal(r.prix.usd, .03);
+        assert.equal(r.blob.type, "image/png");
+    }
     assert.deepEqual(modes,["fast","quality"]);
 });
 
@@ -65,59 +88,81 @@ test("Le portrait Google cible directement Nano Banana 3, sans repli en cas de r
     assert.equal(appels, 1);
 });
 
-test("FLUX reprend un téléchargement sans renvoyer le prompt ni la clé au stockage", async t => {
-    const tache = {};
-    let envois = 0, suivis = 0, lectures = 0;
-    const temporiser = globalThis.setTimeout;
-    t.mock.method(globalThis, "setTimeout", (f, ms) => temporiser(f, ms === 1500 ? 1 : ms));
-    t.mock.method(globalThis, "fetch", async (url, opts) => {
-        if (url === "https://cdn.example/portrait") {
-            assert.equal(opts.redirect, "follow");
-            assert.equal(opts.credentials, "omit");
-            assert.equal(opts.headers, undefined);
-            if (++lectures === 1) throw new TypeError("Failed to fetch");
-            return new Response(Uint8Array.from([137,80,78,71]), { headers: { "Content-Type": "application/octet-stream" } });
-        }
-        assert.equal(opts.redirect, "error");
-        assert.equal(opts.headers["x-key"], "test");
-        if (opts.method === "POST") {
+test("FLUX reprend un téléchargement sans renvoyer le prompt ni relancer la génération", async t => {
+    let tache = {}, sauvegarde, envois = 0, suivis = 0;
+    simulerFlux(t, d => {
+        if (d.action === "generer") {
             envois++;
             return Response.json({ id: "id-1", cost: 5, polling_url: "https://api.us1.bfl.ai/v1/get_result" });
         }
-        if (++suivis === 1) throw new TypeError("Failed to fetch");
-        if (suivis === 2) {
-            assert.equal(url, "https://api.bfl.ai/v1/get_result?id=id-1");
-            return new Response("", { status: 404 });
+        assert.equal(d.id, "id-1");
+        assert.equal(d.action, "suivi");
+        assert(!d.prompt && !d.images);
+        if (++suivis === 1) {
+            assert.equal(d.suivi, "https://api.us1.bfl.ai/v1/get_result");
+            throw new TypeError("Failed to fetch");
         }
-        return Response.json({ state: "Ready", result: { sample: "https://cdn.example/portrait" } });
+        if (suivis === 2) {
+            assert.equal(d.suivi, undefined);
+            return Response.json({ erreur: "bfl", statut: 404 }, { status: 502 });
+        }
+        if (suivis === 3) return Response.json({ status: "Generating" });
+        if (suivis === 4) return Response.json({ erreur: "image" }, { status: 502 });
+        return new Response(png);
     });
-    const essai = () => generer("quality", "test", config, portrait, [], tache);
+    const essai = () => generer("quality", "exemple", { ...config,
+        commandeCreee: () => { sauvegarde = JSON.stringify(tache); } }, portrait, [], tache);
     await assert.rejects(essai(), /Téléchargement/);
+    assert(!sauvegarde.includes("exemple") && !sauvegarde.includes("jeton"));
+    tache = JSON.parse(sauvegarde);
     const resultat = await essai();
     assert.equal(resultat.blob.type, "image/png");
     assert.equal(resultat.prix.usd, .05);
     assert.equal(envois, 1);
-    assert.equal(lectures, 2);
+    assert.equal(suivis, 5);
 });
 
 test("FLUX ne relance pas un envoi ambigu et ne bascule pas chez un autre fournisseur", async t => {
     let n = 0;
-    simuler(t, url => {
-        assert.equal(url, "https://api.bfl.ai/v1/flux-3.1-image");
+    simulerFlux(t, () => {
         n++;
         throw new TypeError("Failed to fetch");
     });
-    await assert.rejects(generer("fast", "test", config, portrait, []), /Envoi.*crédits/);
+    await assert.rejects(generer("fast", "exemple", config, portrait, []), /Envoi non confirmé/);
     assert.equal(n, 1);
 });
 
-test("Le relais ne reçoit aucune clé si son empreinte ne correspond pas au code local", async t => {
-    simuler(t, (url, opts) => {
-        assert.equal(url, "http://127.0.0.1:31624/etat");
-        assert.deepEqual(opts.headers, {});
-        return Response.json({ empreinte: "autre" });
+test("Vérifier la clé ne lance pas de génération et exige une session Ivalis", async t => {
+    let n = 0;
+    simulerFlux(t, d => {
+        assert.deepEqual(d, { action: "credits" });
+        n++;
+        return Response.json({ ok: true });
     });
-    await assert.rejects(generer("fast", "test", { ...config, relais: "exemple" }, portrait, []), /Code temporaire/);
+    await verifierCleFlux("exemple");
+    window.jetonCompteIvalis = async () => "";
+    await assert.rejects(verifierCleFlux("exemple"), /Reconnecte-toi/);
+    await assert.rejects(generer("fast", "exemple", config, portrait, []), /compte Ivalis/);
+    assert.equal(n, 1);
+});
+
+test("FLUX distingue la session du jeu, le refus de clé, le solde et une panne du service", async t => {
+    let erreur;
+    simulerFlux(t, () => Response.json({ ...erreur, detail: "DONNEE_PRIVEE" }, { status: 502 }));
+    for (const [d, attendu] of [
+        [{ erreur: "session" }, /compte non validé/],
+        [{ erreur: "bfl", statut: 401 }, /Clé Black Forest Labs refusée/],
+        [{ erreur: "bfl", statut: 402 }, /Crédits Black Forest Labs insuffisants/],
+        [{ erreur: "connexion" }, /ne répond pas/]
+    ]) {
+        erreur = d;
+        await assert.rejects(verifierCleFlux("exemple"), e => {
+            assert.match(e.message, attendu);
+            assert.doesNotMatch(e.message, /DONNEE_PRIVEE/);
+            if (d.statut !== 402) assert.doesNotMatch(e.message, /crédits/i);
+            return true;
+        });
+    }
 });
 
 test("Galerie de test · deux générations remplacent le même fichier Cloudinary", async t => {
