@@ -97,3 +97,71 @@ test("Sans destination, le vote se libère et aucun trajet ne démarre", async (
     assert.equal(data.Depart_Recit, null);
     assert.equal(voyages.length, 0);
 });
+
+function plume(repondre, niveau = "high") {
+    const requetes = [], tokens = [], depenses = [];
+    const window = {
+        ajouterTokens: n => tokens.push(n),
+        DEPENSES_IA: { noterAppoint: (...args) => depenses.push(args) }
+    };
+    const storage = { ivalis_MISTRAL_API_KEY: "test", ivalis_MJ_REFLEXION_MISTRAL: niveau };
+    runInNewContext(lire("mistral_narrateur.js"), {
+        window, Response, AbortSignal, localStorage: { getItem: nom => storage[nom] },
+        fetch: async (_, opts) => {
+            requetes.push(JSON.parse(opts.body));
+            return repondre(requetes.length);
+        }
+    });
+    const ecrire = signal => window.MISTRAL_NARRATEUR.recrire("Le livre", "Dire bonjour", signal);
+    return { requetes, tokens, depenses, ecrire };
+}
+
+const prose = () => Response.json({
+    choices: [{ message: { content: [{ type: "thinking", thinking: "privé" }, { type: "text", text: "Elle salue." }] }, finish_reason: "stop" }],
+    usage: { total_tokens: 100 }
+});
+
+test("Dire seul utilise le niveau choisi sans imposer de température ou de plafond", async () => {
+    for (const niveau of ["low", "high", "max"]) {
+        const { ecrire, requetes } = plume(prose, niveau);
+        assert.equal(await ecrire(), "Elle salue.");
+        assert.deepEqual(requetes, [{
+            model: "mistral-5-flash", reasoning_effort: niveau,
+            messages: [{ role: "system", content: "Le livre" }, { role: "user", content: "Dire bonjour" }]
+        }]);
+    }
+});
+
+test("Un refus 400 autorise une seule reprise de la plume, avec un seul décompte", async () => {
+    const { ecrire, requetes, tokens, depenses } = plume(n => n === 1 ? new Response("", {status:400}) : prose());
+    assert.equal(await ecrire(), "Elle salue.");
+    assert.equal(requetes.length, 2);
+    assert.deepEqual(requetes[1], { model: requetes[0].model, messages: requetes[0].messages });
+    assert.deepEqual(tokens, [100]);
+    assert.equal(depenses.length, 1);
+    assert.equal(depenses[0][0], "plume");
+    const refus = plume(() => Response.json({message:"Invalid request"}, {status:400}));
+    await assert.rejects(refus.ecrire(), /400.*brouillon/);
+    assert.equal(refus.requetes.length, 2);
+});
+
+test("La plume ne rejoue ni un refus de contenu, ni une erreur réseau ou de clé, ni une annulation", async () => {
+    for (const [reponse, attendu] of [
+        [() => Response.json({message:"context_length_exceeded: privé"}, {status:400}), /trop longs/],
+        [() => Response.json({message:"content_policy: privé"}, {status:400}), /contenu refusé/],
+        [() => new Response("", {status:401}), /401/],
+        [() => new Response("", {status:429}), /429/],
+        [() => { throw Error("privé"); }, /Connexion/]
+    ]) {
+        const { ecrire, requetes } = plume(reponse);
+        await assert.rejects(ecrire(), e => attendu.test(e.message) && !e.message.includes("privé"));
+        assert.equal(requetes.length, 1);
+    }
+    const controle = new AbortController();
+    const annulee = plume(() => {
+        controle.abort();
+        return new Response("", {status:400});
+    });
+    await assert.rejects(annulee.ecrire(controle.signal), { name:"AbortError" });
+    assert.equal(annulee.requetes.length, 1);
+});

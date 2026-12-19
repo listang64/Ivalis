@@ -161,6 +161,7 @@ try {
      __requetes.push(JSON.parse(opts.body))
      if(__requetes.length===1)return Response.json({}, {status:401})
      if(__requetes.length===2)return Response.json({choices:[{message:{content:'Daphné : « Achille, quelle route ? »'}}]})
+     if(__requetes.length===3)return Response.json({message:'Invalid reasoning_effort'}, {status:400})
      return Response.json({choices:[{message:{content:[{type:'thinking',thinking:'privé'},{type:'text',text:'Sur les braises, un reflet danse. « Quelle route ? » Le forgeron hésite.'}]},finish_reason:'stop'}]})
     }
     window.preparerEnvironnementIvalis=async()=>({pnjsPresents:{A:{idDoc:'A',Nom_PNJ:'Achille',Style_De_Parole:'brusque'}}})
@@ -193,7 +194,10 @@ try {
     assert.equal(await p.evaluate(()=>__envois.length),0)
     await p.click('#recit-envoyer')
     await p.waitForSelector('#recit-ecriture',{state:'hidden'})
-    const [req,docs]=await p.evaluate(()=>[__requetes.at(-1),__envois])
+    const [requetes,docs]=await p.evaluate(()=>[__requetes,__envois])
+    assert.equal(requetes.length, 4)
+    const req = requetes[2]
+    assert.deepEqual(requetes[3], {model:req.model, messages:req.messages})
     assert.match(req.messages[1].content, /Faire.*Dire/)
     assert.equal(req.reasoning_effort,'max')
     for(const x of ['brusque','jaloux','Hector','Le forgeron vous','Faire','Dire'])assert(req.messages[1].content.includes(x))

@@ -1829,7 +1829,7 @@ function dernieresLignes(n) {
     return construireEntrees(etat.messages).map(e => (e.textes || []).join(" ")).filter(Boolean).slice(-n).join("\n").slice(-6500);
 }
 // La plume dispose de plus de place que les annonces de jeu.
-async function appelLite(systeme, texte, plume, signal) {
+async function appelLite(systeme, texte, plume) {
     const niveau = plume ? window.MISTRAL_NARRATEUR.lireReflexion() : "low";
     const generationConfig = { temperature: 0.85, maxOutputTokens: plume ? (niveau === "low" ? 2400 : 6400) : 400,
         thinkingConfig: { thinkingLevel: niveau } };
@@ -1837,7 +1837,7 @@ async function appelLite(systeme, texte, plume, signal) {
             systemInstruction: { parts: [{ text: systeme }] },
             contents: [{ role: "user", parts: [{ text: texte }] }],
             generationConfig
-        }), { signal });
+        }));
     const data = await rep.json();
     if (!rep.ok) throw new Error(data.error?.message || "Mistral indisponible. Réessaie.");
     if (data.usageMetadata && typeof window.ajouterTokens === "function") window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);
@@ -1894,10 +1894,10 @@ async function reformuler(texte, heros, blocs, signal) {
     const estF = (g) => (typeof window.estGenreFeminin === "function" ? window.estGenreFeminin(g) : /^f/i.test(String(g || "")));
     const groupe = herosDuRecit().filter(h => h.prenom).map(h => `- ${[h.prenom, h.nom].filter(Boolean).join(" ")} : ${h.genre ? (estF(h.genre) ? "une femme (elle)" : "un homme (il)") : "genre non précisé"}`).join("\n");
     const accord = heros.genre ? `\nACCORDE ${String(heros.prenom || "le héros").toUpperCase()} AU ${fem ? "FÉMININ (elle, une aventurière, prête, assise…)" : "MASCULIN (il)"}.` : "";
-    return appelLite(PROMPT_NARRATEUR_LITE + (window.REGLE_MAGIE_IVALIS ? `\n- ${window.REGLE_MAGIE_IVALIS}` : ""), `LES DERNIÈRES LIGNES DU LIVRE (tu continues la dernière) :\n${lignes || "(le livre commence)"}\n\n`
+    return window.MISTRAL_NARRATEUR.recrire(PROMPT_NARRATEUR_LITE + (window.REGLE_MAGIE_IVALIS ? `\n- ${window.REGLE_MAGIE_IVALIS}` : ""), `LES DERNIÈRES LIGNES DU LIVRE (tu continues la dernière) :\n${lignes || "(le livre commence)"}\n\n`
         + (groupe ? `LES HÉROS DU GROUPE (accorde chacun selon son genre) :\n${groupe}\n\n` : "")
         + (presents ? `LES PNJ PRÉSENTS (s'il s'adresse à l'un d'eux, il lui répond) :\n${presents}\n\n` : "")
-        + `LE HÉROS : ${qui}${accord}\nPASSAGES À INTÉGRER DANS L’ORDRE :\n${blocs ? JSON.stringify(blocs) : texte}`, true, signal);
+        + `LE HÉROS : ${qui}${accord}\nPASSAGES À INTÉGRER DANS L’ORDRE :\n${blocs ? JSON.stringify(blocs) : texte}`, signal);
 }
 // Le Destin et le Maître du Temps : un seul poste récrit chaque annonce
 // (il la réserve d'abord), les autres attendent sa ligne.

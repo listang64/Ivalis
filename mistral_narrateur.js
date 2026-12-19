@@ -37,7 +37,19 @@
             signal?.throwIfAborted();
             throw new Error("Mistral 5 Flash · Connexion impossible ou délai dépassé.");
         }
-        if (!rep.ok) throw erreur(rep.status);
+        if (!rep.ok) {
+            const refus = erreur(rep.status);
+            if (rep.status === 400 || rep.status === 422) {
+                // L'API peut citer le texte soumis. Ne conserver que le motif reconnu.
+                const detail = await rep.text().catch(() => "");
+                if (/reasoning[_ -]?effort|reasoning mode/i.test(detail)) refus.motif = "reflexion";
+                else if (/context[_ -]?(length|window|limit)|too (many tokens|long)|max[_ -]?tokens|token limit/i.test(detail)) refus.motif = "longueur";
+                else if (/invalid model|model[_ -]?(not found|unavailable)|unknown model|model .*does not exist/i.test(detail)) refus.motif = "modele";
+                else if (/content[_ -]?(filter|policy)|moderation|safety/i.test(detail)) refus.motif = "contenu";
+                else if (/messages?\[|invalid (messages?|role)|roles? must/i.test(detail)) refus.motif = "messages";
+            }
+            throw refus;
+        }
         return rep;
     }
 
@@ -114,6 +126,45 @@
         return JSON.parse(data.candidates[0].content.parts[0].text);
     }
 
+    async function lireAppoint(rep, usage) {
+        const data = morceau(await rep.json());
+        if (data.usageMetadata) window.DEPENSES_IA?.noterAppoint?.(usage, modele, data.usageMetadata);
+        return data;
+    }
+
+    // Dire et Faire sont une seule génération de texte, sans outils ni plafond
+    // de sortie imposé au raisonnement. Seul un refus HTTP explicite permet
+    // un deuxième essai avec les paramètres par défaut du même modèle.
+    async function recrire(systeme, passage, signal) {
+        const messages = [{ role: "system", content: systeme }, { role: "user", content: passage }];
+        const motifs = {
+            reflexion: "niveau de réflexion refusé",
+            longueur: "texte et contexte trop longs",
+            modele: "modèle indisponible",
+            contenu: "contenu refusé",
+            messages: "format du dialogue refusé"
+        };
+        let rep;
+        for (const options of [{ reasoning_effort: lireReflexion() }, {}]) {
+            signal?.throwIfAborted();
+            try {
+                rep = await requete({ model: modele, messages, ...options }, signal);
+                break;
+            } catch (e) {
+                const parametre = e.motif === "reflexion" || (e.statut === 400 && !e.motif);
+                if (options.reasoning_effort && parametre) continue;
+                if (e.statut !== 400 && e.statut !== 422) throw e;
+                const cause = motifs[e.motif] || "demande de réécriture refusée";
+                throw new Error(`Mistral 5 Flash · ${cause} (${e.statut}). Ton brouillon est conservé.`);
+            }
+        }
+        const data = await lireAppoint(rep, "plume");
+        if (data.usageMetadata) window.ajouterTokens?.(data.usageMetadata.totalTokenCount);
+        const choix = data.candidates[0];
+        if (choix.finishReason === "MAX_TOKENS") throw new Error("Réponse incomplète. Ton brouillon est conservé.");
+        return choix.content.parts.map(p => p.text || "").join("").replace(/\*+/g, "").trim();
+    }
+
     // Les assistants consomment les mêmes parties structurées que le livre.
     // Ne jamais réémettre une commande en cas de réponse ambiguë.
     window.cleMistral = cle;
@@ -121,13 +172,11 @@
         const base = typeof corps === "string" ? JSON.parse(corps) : corps;
         try {
             const rep = await envoyer(base, false, options.signal);
-            const data = morceau(await rep.json());
-            if (data.usageMetadata) window.DEPENSES_IA?.noterAppoint?.(usage, modele, data.usageMetadata);
-            return Response.json(data);
+            return Response.json(await lireAppoint(rep, usage));
         } catch (e) {
             if (!e.statut) throw e;
             return Response.json({ error: { message: e.message, code: e.statut } }, { status: e.statut });
         }
     };
-    window.MISTRAL_NARRATEUR = { modele, cle, niveaux, reflexion, lireReflexion, reglerReflexion, verifier, envoyer, morceau, demanderJSON };
+    window.MISTRAL_NARRATEUR = { modele, cle, niveaux, reflexion, lireReflexion, reglerReflexion, verifier, envoyer, morceau, demanderJSON, recrire };
 })();
