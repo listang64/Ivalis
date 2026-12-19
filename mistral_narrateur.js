@@ -7,6 +7,10 @@
     const lireReflexion = () => reflexion(localStorage.getItem("ivalis_MJ_REFLEXION_MISTRAL"));
     const reglerReflexion = valeur => localStorage.setItem("ivalis_MJ_REFLEXION_MISTRAL", reflexion(valeur));
 
+    // Avant le premier enregistrement distinct, reprendre le choix déjà utilisé par le joueur.
+    const lireReflexionPlume = () => reflexion(localStorage.getItem("ivalis_PLUME_REFLEXION_MISTRAL") ?? lireReflexion());
+    const reglerReflexionPlume = valeur => localStorage.setItem("ivalis_PLUME_REFLEXION_MISTRAL", reflexion(valeur));
+
     function erreur(statut) {
         const raisons = {
             400: "Paramètres de génération refusés", 401: "Clé API refusée",
@@ -145,7 +149,7 @@
             messages: "format du dialogue refusé"
         };
         let rep;
-        for (const options of [{ reasoning_effort: lireReflexion() }, {}]) {
+        for (const options of [{ reasoning_effort: lireReflexionPlume() }, {}]) {
             signal?.throwIfAborted();
             try {
                 rep = await requete({ model: modele, messages, ...options }, signal);
@@ -178,5 +182,5 @@
             return Response.json({ error: { message: e.message, code: e.statut } }, { status: e.statut });
         }
     };
-    window.MISTRAL_NARRATEUR = { modele, cle, niveaux, reflexion, lireReflexion, reglerReflexion, verifier, envoyer, morceau, demanderJSON, recrire };
+    window.MISTRAL_NARRATEUR = { modele, cle, niveaux, reflexion, lireReflexion, reglerReflexion, lireReflexionPlume, reglerReflexionPlume, verifier, envoyer, morceau, demanderJSON, recrire };
 })();

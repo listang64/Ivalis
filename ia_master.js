@@ -227,16 +227,20 @@ async function recupererInstructionStyleBackend() {
 //  MIA_BATIMENT (Générateur de lieux procédural)
 // =========================================================================
 
-async function genererEtStockerImageBatiment(promptBatiment) {
+function genererEtStockerImageBatiment(description) {
+    return genererDecor("Vue intérieure du bâtiment. " + description, "Batiments");
+}
+
+function genererEtStockerImageLieu(description) {
+    return genererDecor("Paysage ou architecture d'Antiquité fantastique. " + description, "Lieux");
+}
+
+async function genererDecor(description, dossier) {
     const cles = { openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim() };
     // (v566) Le dépôt passe par le service des images (images_service.js) : le serveur d'images, sinon les clés du navigateur.
     if (!cles.openai || !globalThis.IMAGES.pret()) return "";
 
-    console.log("🎨 [MIA_Batiment] Démarrage de la toile pour le bâtiment...");
-    
-    // (v517) Le même style gravure que les lieux (style_gravure.js).
-    const instructionStyle = typeof window.styleGravure === "function" ? window.styleGravure({ personnages: false }) : await recupererInstructionStyleBackend();
-    const promptOpenAI = "Ne dessine absolument aucun texte ou lettrage sur l'image.\\n\\nDescription du lieu : " + promptBatiment + "\\n\\nDirectives de style artistique obligatoires : " + instructionStyle;
+    const promptOpenAI = await window.promptDecorRecit(description);
 
     const payloadOpenAI = { model: "gpt-image-2", prompt: promptOpenAI, output_format: "webp", n: 1, size: "1792x1024", quality: "low", moderation: "low" };
 
@@ -260,16 +264,35 @@ async function genererEtStockerImageBatiment(promptBatiment) {
     try { jsonOpenAI = JSON.parse(texteReponseOpenAI); } catch (e) { return ""; }
     if (!jsonOpenAI.data || jsonOpenAI.data.length === 0) return "";
 
-    let imageSource = jsonOpenAI.data[0].url || ("data:image/png;base64," + jsonOpenAI.data[0].b64_json);
+    let imageSource = jsonOpenAI.data[0].url || ("data:image/webp;base64," + jsonOpenAI.data[0].b64_json);
 
     try {
-        const { url } = await globalThis.IMAGES.deposer(imageSource, { dossier: "Batiments" });
-        console.log("✅ [MIA_Batiment] Concept Art généré avec succès !");
+        const { url } = await globalThis.IMAGES.deposer(imageSource, { dossier });
         return url;
     } catch (e) { return ""; }
 }
 
-async function analyserDeplacementBatiment(idPartie, idLieuActuel, texteMJ) {
+// Garder l'identifiant du passage d'entrée, même si le groupe se déplace
+// pendant la génération ou si un portrait de PNJ arrive en parallèle.
+const imagesBatimentsEnCours = new Map();
+async function illustrerEntreeBatiment(idMessage, id, url, description) {
+    if (!url) {
+        if (!imagesBatimentsEnCours.has(id)) {
+            const image = genererEtStockerImageBatiment(description).then(async nouvelle => {
+                if (nouvelle) await updateDoc(doc(db, "Monde_Batiment", id), { URL_Cloudinary: nouvelle });
+                return nouvelle;
+            }).finally(() => imagesBatimentsEnCours.delete(id));
+            imagesBatimentsEnCours.set(id, image);
+        }
+        url = await imagesBatimentsEnCours.get(id);
+    }
+    if (!url || !idMessage) return;
+    await updateDoc(doc(db, "Messages_Chat", idMessage), {
+        Illustration: { Url: url, Ratio: 1.75, Format: "double-page", Sujet: "lieu", Lieu: id, Batiment: id, Le: Date.now() }
+    });
+}
+
+async function analyserDeplacementBatiment(idPartie, idLieuActuel, texteMJ, idMessage) {
     const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
     if (!cleMistral || !idLieuActuel) return idLieuActuel;
 
@@ -284,9 +307,14 @@ async function analyserDeplacementBatiment(idPartie, idLieuActuel, texteMJ) {
 
     const qBat = query(collection(db, "Monde_Batiment"), where("ID_Lieu", "==", idLieuParent));
     const bDocs = await getDocs(qBat);
-    const batimentsExistants = [];
+    const batimentsExistants = [], fiches = new Map();
     // (v564) Seulement ceux du monde commun (sans partie) et ceux que ce groupe a déjà fait naître.
-    bDocs.forEach(d => { const b = d.data() || {}; if (!b.ID_Partie || b.ID_Partie === idPartie) batimentsExistants.push({ id: d.id, nom: b.Nom_Batiment }); });
+    bDocs.forEach(d => {
+        const b = d.data() || {};
+        if ((b.ID_Partie && b.ID_Partie !== idPartie) || (b.ID_Lieu && b.ID_Lieu !== idLieuParent)) return;
+        batimentsExistants.push({ id: d.id, nom: b.Nom_Batiment });
+        fiches.set(d.id, b);
+    });
     // (v564) Nico : « les bâtiments se créent quand les joueurs vont dedans en RP, pas à la création d'un lieu » : la
     // fiche du lieu garde ses bâtiments prévus (poi_creation.js, Batiments_Prevus), de simples idées pour MIA_Batiment.
     const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -321,7 +349,7 @@ ATTENTION - RÈGLE ABSOLUE ANTI-ANTICIPATION : Voir un lieu de loin, en entendre
                     nouveau_nom: { type: "STRING", description: "Nom du lieu (si 'nouveau')" },
                     nouvelle_description: { type: "STRING", description: "Description de l'intérieur (si 'nouveau')" },
                     nouveaux_stigmates: { type: "STRING", description: "Atmosphère courte (si 'nouveau')" },
-                    prompt_image: { type: "STRING", description: "Prompt visuel en anglais (si 'nouveau')" }
+                    prompt_image: { type: "STRING", description: "Intérieur vide en anglais, architecture et lumière uniquement, sans aucun personnage (si 'nouveau')" }
                 }, required: ["action"]
             }
         }]
@@ -344,6 +372,9 @@ ATTENTION - RÈGLE ABSOLUE ANTI-ANTICIPATION : Voir un lieu de loin, en entendre
             console.log(`[MIA_Batiment] 🚪 Entrée dans bâtiment existant : ${args.id_existant}`);
             await updateDoc(doc(db, "Systeme_Parties", idPartie), { Lieu_Actuel: args.id_existant });
             noterEntree(connu.id, connu.nom);
+            const fiche = fiches.get(connu.id);
+            illustrerEntreeBatiment(idMessage, connu.id, fiche.URL_Cloudinary, [connu.nom, fiche.Description_Details].filter(Boolean).join(" — "))
+                .catch(e => console.warn("[MIA_Batiment] Illustration du récit", e));
             return args.id_existant;
             
         } else if (args.action === "sortie" && estDansBatiment) {
@@ -365,11 +396,9 @@ ATTENTION - RÈGLE ABSOLUE ANTI-ANTICIPATION : Voir un lieu de loin, en entendre
             });
             noterEntree(nouvelID, args.nouveau_nom);
 
-            genererEtStockerImageBatiment(args.prompt_image || prevu.Prompt_Image || args.nouveau_nom).then(async (url) => {
-                if (url) {
-                    await updateDoc(doc(db, "Monde_Batiment", nouvelID), { URL_Cloudinary: url });
-                }
-            });
+            const decor = args.prompt_image || prevu.Prompt_Image || args.nouvelle_description || prevu.Description;
+            illustrerEntreeBatiment(idMessage, nouvelID, "", [args.nouveau_nom, decor].filter(Boolean).join(" — "))
+                .catch(e => console.warn("[MIA_Batiment] Illustration du récit", e));
             return nouvelID;
         }
     } catch (e) { console.error("[MIA_Batiment] Erreur :", e); }
@@ -1424,53 +1453,6 @@ Sinon, ne fais rien.`;
 // =========================================================================
 //  NOUVEAU : MIA_CARTO (Création procédurale de régions inexplorées)
 // =========================================================================
-
-async function genererEtStockerImageLieu(promptLieu) {
-    const cles = { openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim() };
-    // (v566) Le dépôt passe par le service des images (images_service.js) : le serveur d'images, sinon les clés du navigateur.
-    if (!cles.openai || !globalThis.IMAGES.pret()) return "";
-
-    console.log("🎨 [MIA_Carto] Peinture de la nouvelle région...");
-    
-    // (v517) Nico : « dans ce même style, les images générées pour les lieux » : la gravure à l'encre (style_gravure.js).
-    let instructionStyle = typeof window.styleGravure === "function" ? window.styleGravure({ personnages: false, lieu: true }) : await recupererInstructionStyleBackend();
-    
-    // NOUVEAU : On nettoie si tu as mis des phrases de discussion au début
-    instructionStyle = instructionStyle.replace(/Tu fera ce dessin dans ce style :/gi, "").trim();
-
-    // NOUVEAU : On passe à l'Antique Fantastique et on ajoute des exemples architecturaux
-    const promptOpenAI = `DIRECTIVE DE STYLE VISUEL OBLIGATOIRE : ${instructionStyle}\n\n---\nSujet à dessiner : Un paysage d'Antique Fantastique (Mythic Ancient Fantasy, architecture antique, temples de marbre, ruines mythologiques). ABSOLUMENT AUCUN PERSONNAGE, aucun humain, aucune créature, aucun animal. Uniquement de l'environnement, du paysage et de l'architecture (cité antique, village, grotte, nature, etc.). Ne dessine aucun texte. Description de la région : ${promptLieu}`;
-
-    const payloadOpenAI = { model: "gpt-image-2", prompt: promptOpenAI, output_format: "webp", n: 1, size: "1792x1024", quality: "low", moderation: "low" };
-
-    let tentative = 0, succes = false, texteReponseOpenAI = "";
-    const delais = [5000, 15000, 30000];
-
-    while (tentative < 3 && !succes) {
-        try {
-            const res = await fetch("https://api.openai.com/v1/images/generations", {
-                method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai }, body: JSON.stringify(payloadOpenAI)
-            });
-            texteReponseOpenAI = await res.text();
-        } catch (e) { texteReponseOpenAI = "error code: 1015"; }
-
-        if (texteReponseOpenAI.includes("error code: 1015") || texteReponseOpenAI.includes("Rate Limited")) {
-            await new Promise(r => setTimeout(r, delais[tentative])); tentative++;
-        } else { succes = true; }
-    }
-
-    let jsonOpenAI;
-    try { jsonOpenAI = JSON.parse(texteReponseOpenAI); } catch (e) { return ""; }
-    if (!jsonOpenAI.data || jsonOpenAI.data.length === 0) return "";
-
-    let imageSource = jsonOpenAI.data[0].url || ("data:image/png;base64," + jsonOpenAI.data[0].b64_json);
-
-    try {
-        const { url } = await globalThis.IMAGES.deposer(imageSource, { dossier: "Lieux" });
-        console.log("✅ [MIA_Carto] Paysage généré avec succès !");
-        return url;
-    } catch (e) { return ""; }
-}
 
 async function genererEtStockerIconeCarte(nomLieu, descriptionLieu) {
     const cles = { openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim() };
@@ -2652,7 +2634,7 @@ window.declencherTourIA = async function(options) {
             // fiche d'un PNJ n'attend le lieu qu'au moment d'être rangée.
             // Les visages préparés et cités ne sont pas recherchés une seconde
             // fois ; le rattrapage ne prend que les autres noms propres.
-            const promesseLieu = analyserDeplacementBatiment(window.ID_PARTIE_COURANTE, lieuActuel, reponseTexte);
+            const promesseLieu = analyserDeplacementBatiment(window.ID_PARTIE_COURANTE, lieuActuel, reponseTexte, idMessage);
             promesseLieu.then(resoudreLieu, () => resoudreLieu(lieuActuel));
             const nomsAnnonces = adoptes.map(a => a.cle);
             const nomsConnus = [...nomsPnjPresents, ...adoptes.map(a => a.fiche.nom)];
@@ -2673,15 +2655,16 @@ window.declencherTourIA = async function(options) {
                 .map(p => ({ Nom: p.Nom_PNJ, Url: p.URL_Cloudinary, Ratio: +(1024 / 1792).toFixed(4), Format: "avatar" }));
             await ecrireMessage(null, { PNJ_Prets: true, ...(portraitsPoses.length ? { Portraits_PNJ: portraitsPoses } : {}) });
 
-            // MIA_ILLUSTRATEUR (v314, illustrations_recit.js) : un croquis à la plume
+            const lieuFinal = await promesseLieu;
+            const entreeBatiment = lieuFinal !== lieuActuel && lieuFinal?.startsWith("B");
+            // MIA_ILLUSTRATEUR (illustrations_recit.js) : le décor en double page
             // quand le moment le mérite, et le portrait en pied des PNJ nommés qui
             // n'en ont pas. Pendant la lecture, sans rien retenir.
             if (typeof window.illustrerLeRecit === "function" && idMessage) {
-                window.illustrerLeRecit({ idMessage, texteMJ: reponseTexte, texteJoueurs: historique4, narrationsSansCroquis, portraitsPoses,
+                window.illustrerLeRecit({ idMessage, entreeBatiment, texteMJ: reponseTexte, texteJoueurs: historique4, narrationsSansCroquis, portraitsPoses,
                                           pnjConnus: { ...pnjAffiches, ...Object.fromEntries(nouveauxPnj.map(p => [p.Nom_PNJ, p])) } })
                     .catch(e => console.error("[MIA_ILLUSTRATEUR] :", e));
             }
-            const lieuFinal = await promesseLieu;
 
             nouveauxPnj.forEach(p => { if (!nomsPnjPresents.includes(p.Nom_PNJ)) nomsPnjPresents.push(p.Nom_PNJ); });
 

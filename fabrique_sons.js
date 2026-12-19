@@ -528,11 +528,17 @@
             }
             bruit(ctx, s, { duree: 0.6, filtre: "lowpass", freq: 900, q: 0.6, gain: 0.05, forme: "cloche" });
         },
-        // Le texte du joueur qui part en poussière vers le livre : un souffle
-        // léger qui monte puis s'éloigne, semé de grains.
-        "poussiere-envol"(ctx, s) {
-            bruit(ctx, s, { duree: 1.1, filtre: "bandpass", q: 0.9, balayage: [700, 3800], gain: 0.16, forme: "cloche" });
-            bruit(ctx, s, { debut: 0.15, duree: 0.8, filtre: "highpass", freq: 5200, q: 0.7, gain: 0.05, forme: "cloche" });
+        // Papier qui prend feu, grondement du foyer et fibres sèches qui éclatent.
+        "feuillet-en-flammes"(ctx, s) {
+            bruit(ctx, s, { duree: .29, filtre: "bandpass", balayage: [2400, 390], q: .8, gain: .43, forme: "cloche" });
+            bruit(ctx, s, { duree: 1.46, filtre: "lowpass", balayage: [520, 160], q: 1.4, gain: .8, forme: "cloche" });
+            bruit(ctx, s, { debut: .08, duree: 1.28, filtre: "bandpass", balayage: [820, 1850], q: .8, gain: .18, forme: "cloche" });
+            for (let i=0; i<49; i++) {
+                const x = Math.random();
+                bruit(ctx, s, { debut: .03 + x*1.48, duree: .008 + Math.random()*.045,
+                    freq: 1100 + Math.random()*5600, q: .9 + Math.random()*2,
+                    gain: (.09 + Math.random()*.33) * (.25 + .75*Math.sin(x*Math.PI)) });
+            }
         },
         // LE VENT DES NUAGES (v286) : pendant la traversée entre la carte du
         // monde et une carte régionale. Un souffle grave qui enfle à l'entrée,

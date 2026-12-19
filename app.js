@@ -5880,6 +5880,9 @@ document.addEventListener("DOMContentLoaded", function () {
           document.getElementById("mj-mistral").hidden = false;
           selReflexion.replaceChildren(...Object.entries(mistral.niveaux).map(([val, titre]) => new Option(titre, val)));
           selReflexion.value = reglages.reflexion;
+          const plume = document.getElementById("plume-reflexion");
+          plume.replaceChildren(...Object.entries(mistral.niveaux).map(([val, titre]) => new Option(titre, val)));
+          plume.value = mistral.lireReflexionPlume();
           acceder.addEventListener("click", async () => {
               acceder.disabled = true;
               info.textContent = "Vérification de la clé enregistrée…";
@@ -6037,6 +6040,8 @@ window.sauvegarderTemperature = function() {
     const selModele = document.getElementById("mj-modele"), selReflexion = document.getElementById("mj-reflexion");
     if (selModele && selModele.value) localStorage.setItem("ivalis_MJ_MODELE", selModele.value);
     if (selReflexion?.value) window.MISTRAL_NARRATEUR.reglerReflexion(selReflexion.value);
+    const plume = document.getElementById("plume-reflexion");
+    if (plume?.value) window.MISTRAL_NARRATEUR.reglerReflexionPlume(plume.value);
     // (v523) La longueur maximale des réponses du narrateur (en caractères).
     const caracteres = document.getElementById("mj-caracteres-input");
     if (caracteres && Number(caracteres.value) > 0) localStorage.setItem("ivalis_MJ_CARACTERES", String(Math.round(Number(caracteres.value))));

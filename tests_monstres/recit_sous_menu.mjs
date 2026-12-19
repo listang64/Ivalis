@@ -152,8 +152,10 @@ try {
     assert.match(await menu(), /Écrire\s+Narrateur\s+Partir/)
     assert.equal(await p.locator('.place-ecriture, #recit-partir, #recit-postit').count(),0)
     await p.evaluate(()=>{
+    window.__sons = [];
+    window.jouerSonEvenement = id => __sons.push(id);
     window.__requetes=[]
-    localStorage.ivalis_MISTRAL_API_KEY='test'; MISTRAL_NARRATEUR.reglerReflexion('max')
+    localStorage.ivalis_MISTRAL_API_KEY='test'; MISTRAL_NARRATEUR.reglerReflexion('low'); MISTRAL_NARRATEUR.reglerReflexionPlume('max')
     window.SpeechRecognition=class{start(){window.__micro=this}stop(){}}
     const original=window.fetch
     window.fetch=async (url, opts)=>{
@@ -193,7 +195,11 @@ try {
     assert.match(await p.locator('.etat-plume').textContent(),/transcription/)
     assert.equal(await p.evaluate(()=>__envois.length),0)
     await p.click('#recit-envoyer')
+    await p.waitForSelector('#recit-ecriture.combustion .feu-recit')
+    assert.equal(await p.evaluate(()=>__envois.length),1)
+    assert.equal(await p.evaluate(()=>__sons.filter(s=>s==="feuillet-en-flammes").length),1)
     await p.waitForSelector('#recit-ecriture',{state:'hidden'})
+    assert.equal(await p.locator('.feu-recit').count(),0)
     const [requetes,docs]=await p.evaluate(()=>[__requetes,__envois])
     assert.equal(requetes.length, 4)
     const req = requetes[2]
@@ -229,6 +235,19 @@ try {
     console.log('destination',await p.evaluate(()=>[window.__ia,window.__marches[0]?.arrivee,window.__marches[0]?.depart,document.querySelector('#annonce-voyage')?.innerText]))
     assert.equal(await p.evaluate(()=>window.__ia),1)
     assert(await p.evaluate(()=>__marches[0].arrivee.x>__marches[0].depart.x))
+    // L'illustration arrive après le texte et les portraits, sur les deux pages.
+    await p.evaluate(() => {
+        __messages[0].Illustration = { Url: "forge.webp", Format: "double-page", Sujet: "lieu", Batiment: "B-1", Ratio: 1.75 };
+        livreRecitMessages(__messages);
+    })
+    await p.waitForFunction(() => document.querySelectorAll('.fond-recit[data-e="a-croquis"] img').length >= 2)
+    const pic = await p.evaluate(async () => {
+        const ctx = new OfflineAudioContext(1, 88200, 44100);
+        SONS_EVENEMENTS["feuillet-en-flammes"](ctx, ctx.destination);
+        const son = await ctx.startRendering();
+        return son.getChannelData(0).reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    })
+    assert(pic > .01 && pic < 1, "Niveau du feu " + pic);
     assert.deepEqual(erreurs, []);
     console.log("Récit et sous-bandeau vérifiés.");
 } finally {

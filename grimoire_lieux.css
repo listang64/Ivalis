@@ -218,27 +218,30 @@
 .fiche-lieu .batiments-lieu { margin-bottom: calc(1.35 * var(--u)); }
 .batiments-lieu .ligne-atlas { margin: 0 0 calc(.88 * var(--u)); padding: 0; isolation: auto; }
 .batiments-lieu .ligne-atlas:last-child { margin-bottom: 0; }
-.batiments-lieu .ligne-atlas::before { z-index: 0; }
+.batiments-lieu .ligne-atlas::before { z-index: 1; }
 .batiments-lieu .ligne-atlas::after { display: none; }
 .batiments-lieu .ligne-atlas:hover { background: radial-gradient(ellipse,#ffe2a654,transparent); }
 .batiments-lieu .batiment-lieu {
   position: relative; display: grid; grid-template-columns: 12% 1fr 25%; align-items: center; gap: 2.2%;
-  width: 100%; min-height: calc(13 * var(--u)); padding: 0 .6% 0 1.8%; touch-action: pan-y; text-align: left;
+  width: 100%; min-height: calc(13 * var(--u)); border: 0; background: transparent; padding: 0 0 0 1.8%; touch-action: pan-y; text-align: left;
 }
 .embleme-batiment { width: 90%; aspect-ratio: 1; clip-path: polygon(9% 0,91% 0,100% 9%,100% 91%,91% 100%,9% 100%,0 91%,0 9%); }
 .texte-batiment { display: block; padding: .12em 0; min-width: 0; overflow-wrap: anywhere; }
 .texte-batiment b { display: block; font-size: calc(3.85 * var(--u)); letter-spacing: -.025em; line-height: 1.04; }
 .detail-batiment { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: .89em; line-height: 1.1; margin-top: .13em; }
-.vue-batiment { position: relative; width: 100%; height: calc(13 * var(--u)); }
-.vue-batiment > img {
-  width: 100%; height: 100%; object-fit: cover; filter: sepia(.24) saturate(.89);
-  mask-image: radial-gradient(ellipse 66% 64%, #000 53%, transparent 83%);
+.vue-batiment { position: relative; width: 100%; align-self: stretch; }
+.vue-batiment > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.batiment-lieu[aria-expanded=false] .vue-batiment {
+  clip-path: var(--forme);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 32%);
+  mask-image: linear-gradient(to right, transparent, #000 32%);
 }
+.batiment-lieu[aria-expanded=false] .vue-batiment > img { position: absolute; inset: 0; }
 .batiment-lieu[aria-expanded=true] { grid-template-columns: 12% 1fr; padding: 1.6%; row-gap: .5em; }
 .batiment-lieu[aria-expanded=true] .detail-batiment { display: block; font-size: 1em; line-height: 1.2; white-space: pre-line; }
 .batiment-lieu[aria-expanded=true] .vue-batiment:empty { display: none; }
 .batiment-lieu[aria-expanded=true] .vue-batiment { grid-column: 1/-1; height: auto; display: flex; justify-content: center; }
-.batiment-lieu[aria-expanded=true] .vue-batiment > img { max-height: calc(46 * var(--u)); height: auto; width: auto; max-width: 100%; object-fit: contain; mask-image: radial-gradient(ellipse 72% 72%, #000 60%, transparent 96%); }
+.batiment-lieu[aria-expanded=true] .vue-batiment > img { max-height: calc(46 * var(--u)); height: auto; width: auto; max-width: 100%; object-fit: contain; }
 
 /* Le signal discret d'une nouvelle découverte, sur l'onglet Lieux du bandeau */
 .onglet-livre.nouveaute::after { content: ""; position: absolute; top: 18%; right: 10%; width: 7px; height: 7px; border-radius: 50%;

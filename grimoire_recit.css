@@ -287,12 +287,6 @@
 /* Les héros : en gras, sans souligné, mais on peut les toucher (v306). */
 .nom-livre.nom-heros { border-bottom: none; color: #2b1a0e; }
 
-/* LA POUSSIÈRE : les lettres s'envolent vers le livre. */
-.recit-poussiere { position: absolute; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
-.poussiere-texte { position: absolute; box-sizing: border-box; white-space: pre-wrap; word-wrap: break-word; font-style: italic; }
-.poussiere-texte span { display: inline-block; }
-.grain-poussiere { position: absolute; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: rgba(40, 22, 8, 0.75); }
-
 /* v304 : les noms des héros, juste en gras (ils ne s'ouvrent pas). */
 /* (v556) LES DEUX FLÈCHES DU BAS (grimoire_recit.js, #recit-fleches) : au milieu du livre (sous le dos, x 1008), sur
    le bas de la couverture (y 1046 → 1080, le bas de l'écran), toutes petites, blanches ; seulement en récit, en fondu. */
@@ -458,13 +452,27 @@
 /* Le feuillet de saisie est indépendant de la pagination du livre. */
 #recit-ecriture {
     color: #38200e; width: min(91vw, 560px); max-width: none; max-height: 92vh; max-height: 92dvh;
-    box-sizing: border-box; padding: 8px; margin: auto; overflow: auto; overscroll-behavior: contain;
+    box-sizing: border-box; padding: 0; margin: auto; overflow: visible; border: 0; background: transparent;
+}
+#recit-ecriture .feuillet-recit {
+    box-sizing: border-box; padding: 8px; max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain;
     border-radius: 18px; border: 2px solid #d2a361;
     background: linear-gradient(115deg,#45220f,#996338 30%,#3b1a0e 75%,#865123);
     box-shadow: 0 16px 70px #080403cc, 0 0 0 3px #2c1309, inset 0 0 0 2px #583618;
     font: 18px/1.26 'Palatino Linotype',Palatino,Georgia,serif;
 }
 #recit-ecriture::backdrop { background: rgb(9 7 9 / 69%); }
+#recit-ecriture.combustion .feuillet-recit {
+    mask-size: 100% 100%; -webkit-mask-size: 100% 100%;
+    pointer-events: none; overflow: hidden;
+}
+#recit-ecriture.combustion .etat-plume { visibility: hidden; }
+#recit-ecriture .feu-recit {
+    position: absolute; pointer-events: none; max-width: none; max-height: none;
+    filter: drop-shadow(0 0 5px #ff661acc) drop-shadow(0 0 14px #eb45068a);
+}
+#recit-ecriture.combustion::backdrop { animation: fin-feuillet 1.62s ease-out forwards; }
+@keyframes fin-feuillet { 0%, 42% { opacity: 1; } 100% { opacity: 0; } }
 #recit-form {
     margin: 0; padding: 18px clamp(12px,4vw,32px); position: relative; border: 1px solid #ffdf97; border-radius: 11px;
     background: radial-gradient(ellipse at 50% 40%,#fff5db,#f5e1be 68%,#d1a26a);

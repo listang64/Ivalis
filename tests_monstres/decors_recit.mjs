@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+const attendre = () => new Promise(resolve => setImmediate(resolve));
+
+function partie() {
+    const docs = {
+        "Systeme_Parties/P": {},
+        "Messages_Chat/M": { Portraits_PNJ: [{ Nom: "Varos" }] },
+        "Messages_Chat/M2": {}, "Messages_Chat/M3": {}
+    };
+    const images = [];
+    const ctx = {
+        console, Response, db: {}, localStorage: { getItem: () => "test", setItem() {} },
+        doc: (_, col, id) => col + "/" + id,
+        getDoc: async ref => ({ exists: () => !!docs[ref], data: () => docs[ref] }),
+        updateDoc: async (ref, d) => Object.assign(docs[ref], d),
+        setDoc: async (ref, d) => { docs[ref] = d; },
+        query: col => col, collection: (_, col) => col, where() {},
+        getDocs: async col => Object.entries(docs).filter(([k]) => k.startsWith(col + "/"))
+            .map(([k, data]) => ({ id: k.split("/")[1], data: () => data })),
+        IMAGES: { pret: () => true, deposer: async () => ({ url: "image.webp" }) },
+        fetch: async (url, opts) => {
+            images.push({ url, ...JSON.parse(opts.body) });
+            return Response.json({ data: [{ b64_json: "YWJj" }] });
+        },
+        fetchMistral: async usage => {
+            const avis = { illustrer: true, force: 10, description: "An empty hall", pnj_nommes: [] };
+            const part = usage === "illustrateur" ? { text: JSON.stringify(avis) } : { functionCall: { args: ctx.action } };
+            return Response.json({ candidates: [{ content: { parts: [part] } }] });
+        }
+    };
+    ctx.window = ctx;
+    for (const nom of ["ia_master.js", "illustrations_recit.js"]) {
+        const code = readFileSync(new URL("../" + nom, import.meta.url), "utf8").replace(/^export /gm, "").replace(/^import .*$/gm, "");
+        runInNewContext("(() => {\n" + code + "\n})()", ctx, { filename: nom });
+    }
+    ctx.instructionStyleIvalis = async () => "STYLE_TEST";
+    ctx.clesApiIvalis = () => ({ openai: "test" });
+    ctx.televerserImageDetoureeIvalis = async () => "scene.png";
+    return { ctx, docs, images };
+}
+
+test("Le bâtiment illustré tardivement rejoint le bon passage, même avec un portrait et une autre entrée", async () => {
+    const { ctx, docs, images } = partie();
+    let terminer;
+    ctx.IMAGES.deposer = () => new Promise(resolve => { terminer = resolve; });
+    ctx.action = { action: "nouveau", nouveau_nom: "La forge", prompt_image: "A glowing furnace" };
+    const entrer = message => ctx.analyserDeplacementBatiment("P", "L-1", "Le groupe entre.", message);
+    const id = await entrer("M");
+    assert.match(id, /^B-/);
+    await ctx.illustrerLeRecit({ idMessage: "M", texteMJ: "Le groupe entre.", entreeBatiment: true, narrationsSansCroquis: 5 });
+    ctx.action = { action: "existant", id_existant: id };
+    await entrer("M2");
+    await attendre();
+    assert.equal(docs["Messages_Chat/M"].Illustration, undefined);
+    terminer({ url: "forge.webp" });
+    await attendre();
+    assert.equal(docs["Monde_Batiment/" + id].URL_Cloudinary, "forge.webp");
+    assert.equal(docs["Messages_Chat/M"].Portraits_PNJ[0].Nom, "Varos");
+    assert.equal(docs["Messages_Chat/M2"].Illustration.Batiment, id);
+    await ctx.analyserDeplacementBatiment("P", id, "Ils restent.", "M3");
+    assert.equal(docs["Messages_Chat/M3"].Illustration, undefined);
+    await entrer("M3");
+    for (const message of ["M", "M2", "M3"]) {
+        const ill = docs["Messages_Chat/" + message].Illustration;
+        assert.equal(ill.Url, "forge.webp");
+        assert.equal(ill.Format, "double-page");
+    }
+    assert.equal(images.length, 1);
+    assert.match(images[0].prompt, /A glowing furnace/);
+    assert.match(images[0].prompt, /STYLE_TEST/);
+    assert.match(images[0].prompt, /ABSOLUMENT AUCUN PERSONNAGE/);
+});
+
+test("Décors sans personnage ni avatar joint, avec le style de Test IA", async () => {
+    const { ctx, docs, images } = partie();
+    await ctx.illustrerLeRecit({ idMessage: "M2", texteMJ: "Héra avance.", narrationsSansCroquis: 5 });
+    assert.equal(docs["Messages_Chat/M2"].Illustration.Url, "scene.png");
+    await ctx.genererImageLieu("Les sources");
+    assert.equal(images.length, 2);
+    for (const image of images) {
+        assert.match(image.url, /images\/generations$/);
+        assert.equal(image.quality, "low");
+        assert.match(image.prompt, /STYLE_TEST/);
+        assert.match(image.prompt, /ABSOLUMENT AUCUN PERSONNAGE/);
+        assert.doesNotMatch(image.prompt, /Héra|attached reference/);
+    }
+    const essai = ctx.promptIllustrationRecit("Une place", [{ nom: "Héra" }], "STYLE_TEST", "scene");
+    assert.match(essai.texte, /Héra/);
+    assert.doesNotMatch(essai.texte, /ABSOLUMENT AUCUN PERSONNAGE/);
+});

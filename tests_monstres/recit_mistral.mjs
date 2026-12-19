@@ -106,14 +106,14 @@ function plume(repondre, niveau = "high") {
     };
     const storage = { ivalis_MISTRAL_API_KEY: "test", ivalis_MJ_REFLEXION_MISTRAL: niveau };
     runInNewContext(lire("mistral_narrateur.js"), {
-        window, Response, AbortSignal, localStorage: { getItem: nom => storage[nom] },
+        window, Response, AbortSignal, localStorage: { getItem: nom => storage[nom], setItem: (nom,v) => { storage[nom] = v; } },
         fetch: async (_, opts) => {
             requetes.push(JSON.parse(opts.body));
             return repondre(requetes.length);
         }
     });
     const ecrire = signal => window.MISTRAL_NARRATEUR.recrire("Le livre", "Dire bonjour", signal);
-    return { requetes, tokens, depenses, ecrire };
+    return { requetes, tokens, depenses, ecrire, ia: window.MISTRAL_NARRATEUR };
 }
 
 const prose = () => Response.json({
@@ -164,4 +164,15 @@ test("La plume ne rejoue ni un refus de contenu, ni une erreur réseau ou de cl�
     });
     await assert.rejects(annulee.ecrire(controle.signal), { name:"AbortError" });
     assert.equal(annulee.requetes.length, 1);
+});
+
+test("Les paroles et actions ont leur propre niveau de réflexion", async () => {
+    const { ia, ecrire, requetes } = plume(prose, "high");
+    assert.equal(ia.lireReflexionPlume(), "high");
+    ia.reglerReflexionPlume("max");
+    assert.equal(ia.lireReflexion(), "high");
+    ia.reglerReflexion("low");
+    await ecrire();
+    assert.equal(requetes[0].reasoning_effort, "max");
+    assert.equal(ia.lireReflexion(), "low");
 });
