@@ -222,6 +222,7 @@
   border-image: linear-gradient(90deg,transparent,#ffda87,transparent) 1; border-bottom: 2px solid;
 }
 .piste-frise button:disabled { opacity: .65; cursor: default; }
+.piste-frise button[data-cle="depart"]:disabled { color: #bcb8b2; filter: grayscale(1); }
 .piste-frise button.eteint { color: #b7a789; }
 .piste-frise button:is([aria-current],:enabled:hover,:focus-visible) { color: #ffebac; text-shadow: 0 1px 2px #160600,0 0 8px #f7b75566; }
 .piste-frise button:enabled:hover::after { opacity: .54; }

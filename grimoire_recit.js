@@ -774,6 +774,7 @@ const SVG_TETE_PARLE = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class=
 // (v555) Le ruban du marque-page de gauche (l'image de Nico).
 const IMAGE_RUBAN = globalThis.IMAGES.url("img:Marque-page_en_ruban_teal_brod%C3%A9_gibbep.png");
 const SILHOUETTE = `<svg class="silhouette" viewBox="0 0 100 140" aria-hidden="true"><path d="M50 18 C64 18 70 30 69 42 C68 56 60 66 50 66 C40 66 32 56 31 42 C30 30 36 18 50 18 Z"/><path d="M14 136 C16 104 30 84 50 82 C70 84 84 104 86 136"/></svg>`;
+const POINTS_ATTENTE = '<span class="points-attente" aria-hidden="true"><i></i><i></i><i></i></span>';
 function creerElements() {
     const g = G();
     const scene = g.scene(), livre = g.livre();
@@ -799,6 +800,13 @@ function creerElements() {
     notes.className = "recit-notes";
     notes.id = "recit-notes";
     avantLivre(notes);
+    // Dans la marge, hors du texte paginé, pour ne jamais décaler les lignes.
+    const marge = document.createElement("div");
+    marge.className = "marge-attente-recit";
+    marge.setAttribute("role", "status");
+    marge.innerHTML = `<span class="attente-narrateur" aria-label="Le narrateur réfléchit" hidden>${POINTS_ATTENTE}</span>
+        <span class="avis-depart" hidden></span>`;
+    scene.append(marge);
     const ecriture = document.createElement("dialog");
     ecriture.id = "recit-ecriture";
     ecriture.setAttribute("aria-labelledby", "titre-plume");
@@ -814,7 +822,7 @@ function creerElements() {
         </div>
       </fieldset>
       <div role="status" class="etat-plume"></div>
-      <button type="submit" id="recit-envoyer">${SVG_PLUME}Envoyer</button>
+      <button type="submit" id="recit-envoyer">${SVG_PLUME}<span>Envoyer</span>${POINTS_ATTENTE}</button>
     </form></div>`;
     document.body.append(ecriture);
     // (v556) Nico : « le bouton sur les pages RP pour tourner la page : à la place, au milieu du livre, tout en bas de
@@ -826,7 +834,8 @@ function creerElements() {
         + `<button type="button" class="fleche-recit" data-sens="suiv" aria-label="Page suivante" title="Page suivante"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2.5 2 L7.5 8 L2.5 14"/></svg></button>`;
     scene.appendChild(fleches);
     toucherVite(fleches, (cible) => { const b = cible.closest && cible.closest(".fleche-recit"); if (!b) return false; tournerLaPageDuRecit(b.dataset.sens === "suiv"); return true; }, true);
-    elts = { portrait, avatar, avatars, notes, ecriture, fleches,
+    elts = { portrait, avatar, avatars, notes, ecriture, fleches, marge,
+        reflexion: marge.querySelector(".attente-narrateur"), avis: marge.querySelector(".avis-depart"),
         fil: ecriture.querySelector(".fil-plume"), statut: ecriture.querySelector(".etat-plume"),
         envoyer: ecriture.querySelector("#recit-envoyer"), brouillons: new Map() };
     installerPlume(ecriture);
@@ -1160,6 +1169,14 @@ function titreDepart(v) {
     if (!v?.Destination) return "Partir";
     return (v.Destination.mode === "chercher" ? "Chercher " : "Partir vers ") + v.Destination.nom;
 }
+function signalerDepart(texte) {
+    if (!elts || !surLeRecit()) return;
+    const vue = elts;
+    vue.avis.textContent = texte;
+    vue.avis.hidden = false;
+    clearTimeout(vue.finAvis);
+    vue.finAvis = setTimeout(() => { vue.avis.hidden = true; }, 3400);
+}
 async function demanderDepart() {
     if (!elts || etat.departEnCours || !window.VOYAGE_RP) return;
     const vote = window.VOYAGE_RP.voteDepart();
@@ -1169,8 +1186,8 @@ async function demanderDepart() {
     majInterface();
     try {
         const r = await window.VOYAGE_RP.voterDepart(etat.messages, null, vote?.Id);
-        if (r?.refus) window.annoncerVoyage?.(r.refus);
-    } catch (e) { window.annoncerVoyage?.("Impossible d’enregistrer le départ. Réessaie."); }
+        if (r?.refus) signalerDepart(r.refus);
+    } catch (e) { signalerDepart("Impossible d’enregistrer le départ. Réessaie."); }
     finally { etat.departEnCours = false; majInterface(); }
 }
 function allerAuRecit() {
@@ -1242,7 +1259,16 @@ function majInterface() {
     const narrateurOccupe = !!etat.narrateurDemande || bloque || ecrit || lecture.enAttente;
     const appels = appelsNarrateur();
     const participe = appels.attendus.includes(moi());
-    etat.peutPartir = participe && !narrateurOccupe && !enRoute && !etat.envoi && !etat.departEnCours && !vote;
+    const departRefuse = !!window.PARTIE_DATA?.Depart_Refuse;
+    // Le verrou reste pris pendant la génération des portraits après le texte.
+    // Les points, eux, s'arrêtent au premier passage de ce tour.
+    const tour = window.PARTIE_DATA?.IA_Tour;
+    const dernier = derniereNarration();
+    const texteRecu = tour ? dernier?.IA_Tour === tour : dernier?.Recit_En_Cours;
+    const pense = etat.narrateurDemande || (etat.verrou && !texteRecu);
+    elts.reflexion.hidden = !recit || fige || !pense;
+    if (!recit || pense) elts.avis.hidden = true;
+    etat.peutPartir = !departRefuse && participe && !narrateurOccupe && !enRoute && !etat.envoi && !etat.departEnCours && !vote;
     etat.peutAppeler = participe && !narrateurOccupe && !etat.envoi && !vote;
     etat.peutEcrire = participe && !!heros && !narrateurOccupe && !autre && !texteEnCours && !etat.envoi;
     etat.commandes = [];
@@ -1256,7 +1282,8 @@ function majInterface() {
                 inactif: !etat.peutAppeler || (dejaVote && !modeDevRecit()),
                 aide: dejaVote ? "En attente de " + appels.manquants.map(nomJoueurLecture).join(", ") : "Appeler le narrateur" }
         );
-        if (!vote && !enRoute) etat.commandes.push({ id: "depart", nom: "Partir", icone: "expedition", agir: demanderDepart, inactif: !etat.peutPartir });
+        if (!vote && !enRoute) etat.commandes.push({ id: "depart", nom: "Partir", icone: "expedition", agir: demanderDepart, inactif: !etat.peutPartir,
+            aide: departRefuse ? "Attendez le prochain tour du narrateur." : "" });
     }
     if (elts.ecriture.open) {
         if (!etat.envoi && (!heros || !participe || (!fige && !recit) || narrateurOccupe)) fermerEcriture();
@@ -1631,7 +1658,11 @@ function actualiserPlume(autre, texteEnCours) {
     if (verrou && dictee.voulue) arreterDictee();
     elts.ecriture.querySelector("fieldset").disabled = !!verrou || etat.envoi;
     elts.envoyer.disabled = !etat.peutEcrire || !blocsPlume().length;
-    elts.statut.textContent = etat.envoi ? "La plume tisse le récit…" : verrou || elts.erreur || "";
+    const envoye = elts.ecriture.classList.contains("combustion");
+    elts.envoyer.setAttribute("aria-busy", String(etat.envoi && !envoye));
+    elts.envoyer.setAttribute("aria-label", envoye ? "Envoyé" : etat.envoi ? "Envoi du récit en cours" : "Envoyer");
+    if (!etat.envoi) elts.envoyer.querySelector("span").textContent = "Envoyer";
+    elts.statut.textContent = etat.envoi ? "" : verrou || elts.erreur || "";
 }
 function ouvrirEcriture() {
     if (!elts || !etat.peutEcrire || elts.ecriture.open) return;
@@ -1717,7 +1748,9 @@ async function envoyer() {
         if (vue !== elts) return;
         rendrePlume();
         clearTimeout(minuteur);
-        vue.statut.textContent = "Le récit est écrit.";
+        vue.envoyer.setAttribute("aria-busy", "false");
+        vue.envoyer.setAttribute("aria-label", "Envoyé");
+        vue.envoyer.querySelector("span").textContent = "Envoyé";
         // Une erreur graphique ne doit jamais provoquer un second envoi.
         try { await consumerFeuillet(vue.ecriture, son); }
         catch (e) { console.warn("Animation du feuillet indisponible", e); }
@@ -1969,7 +2002,11 @@ window.livreRecitPartie = function (data) {
     const quete = (data && data.Mission_Accomplie && data.Mission_Accomplie.Id) ? data.Mission_Accomplie : null;
     if (JSON.stringify(quete) !== JSON.stringify(etat.queteAccomplie || null)) { etat.queteAccomplie = quete; if (etat.actif) rendre(); }
     etat.appelsNarrateur = { ...appels };
-    const trajet = JSON.stringify([data?.Depart_Recit, data?.Voyage_Groupe?.Etat, data?.Voyage_A_Reprendre,
+    // Afficher le refus aussi chez les autres votants, sans le rejouer au chargement.
+    if (data?.Depart_Refuse && data.Depart_Refuse === etat.voteDepartSuivi)
+        signalerDepart(window.VOYAGE_RP.REFUS_DEPART);
+    etat.voteDepartSuivi = data?.Depart_Recit?.Id;
+    const trajet = JSON.stringify([data?.Depart_Recit, data?.Depart_Refuse, data?.IA_Tour, data?.Voyage_Groupe?.Etat, data?.Voyage_A_Reprendre,
         data?.Expedition?.En_Cours, data?.Expedition?.Membres]);
     const trajetChange = trajet !== etat.trajet;
     etat.trajet = trajet;
@@ -2114,7 +2151,9 @@ function sortir() {
     if (dictee.voulue) arreterDictee();
     elts?.annulation?.abort();
     etat.envoi = false;
-    if (elts) ["avatars", "notes", "ecriture"].forEach(k => { if (elts[k]) elts[k].remove(); });
+    clearTimeout(elts?.finAvis);
+    etat.voteDepartSuivi = null;
+    if (elts) ["avatars", "notes", "ecriture", "marge", "fleches"].forEach(k => { if (elts[k]) elts[k].remove(); });
     elts = null;
     if (mesureur) { mesureur.remove(); mesureur = null; }
     etat.elements = []; etat.htmlPages = []; etat.pagesRecit = 0;

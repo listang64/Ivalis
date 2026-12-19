@@ -2289,7 +2289,7 @@ window.declencherTourIA = async function(options) {
             const snapVerrou = await tx.get(refPartieVerrou);
             const d = snapVerrou.data();
             if (!d || d.IA_En_Cours || (!issueCombat && d.Depart_Recit?.Expire > Date.now())) return false;
-            tx.update(refPartieVerrou, { IA_En_Cours: true, IA_Tour: tourId, IA_Depuis: Date.now(), Appel_Narrateur: {} });
+            tx.update(refPartieVerrou, { IA_En_Cours: true, IA_Tour: tourId, IA_Depuis: Date.now(), Appel_Narrateur: {}, Depart_Refuse: null });
             return true;
         });
     } catch (e) { console.error("[Tour IA] Le verrou :", e); }
@@ -2537,6 +2537,7 @@ window.declencherTourIA = async function(options) {
                         ID_Partie: window.ID_PARTIE_COURANTE,
                         Auteur_ID: "MJ", Auteur_Nom: "MJ", Auteur_Couleur: "#ffffff",
                         Texte,
+                        IA_Tour: tourId,
                         Est_Narration_IA: true, // 🔻 C'EST CETTE LIGNE QUI DÉCLENCHE LE VISUAL NOVEL 🔻
                         // (v369) Chacun clique « Lecture terminée » avant d'écrire (grimoire_recit.js).
                         Lecture_Attendue: true,

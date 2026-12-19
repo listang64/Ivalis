@@ -41,7 +41,7 @@ test("Mistral reçoit le texte, la référence et les paramètres des outils", a
     assert.deepEqual((await res.json()).candidates[0].content.parts[0].functionCall.args, { jets: ["force"] });
 });
 
-function partie() {
+function partie(reponse = { action: "aucun" }) {
     const data = {}, appels = [], voyages = [];
     const window = {
         ID_PARTIE_COURANTE: "P1", PARTIE_DATA: data, addEventListener() {},
@@ -51,7 +51,8 @@ function partie() {
         joursDeMarcheVoyage: () => 5,
         fetchMistral: async (_, corps) => {
             appels.push(JSON.parse(corps));
-            return Response.json({ candidates: [{ content: { parts: [{ text: '{"action":"aucun"}' }] } }] });
+            if (reponse instanceof Error) throw reponse;
+            return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reponse) }] } }] });
         },
         proposerVoyageGroupe: async v => {
             assert.equal(v.accord, data.Depart_Recit.Id);
@@ -68,14 +69,14 @@ function partie() {
         })
     };
     runInNewContext(lire("voyage_rp.js").replace(/^import .*$/gm,"").replace(/^export /gm,""),ctx);
-    return { data, appels, voyages, voter: (joueur, messages, id) => {
+    return { data, appels, voyages, voter: (joueur, messages, id, destination) => {
         ctx.joueur = joueur;
-        return window.VOYAGE_RP.voterDepart(messages, null, id);
+        return window.VOYAGE_RP.voterDepart(messages, destination, id);
     }};
 }
 
 test("Le dernier accord suffit pour partir vers l’est, même si le narrateur a répondu", async () => {
-    const {data, appels, voyages, voter} = partie();
+    const {data, appels, voyages, voter} = partie({ action: "aller", direction: "est" });
     const messages = [{ Auteur_ID: "A", Texte: "Nous partons vers l’est." },
         { Est_Narration_IA: true, Texte: "Le soleil se couche à l’ouest." }];
     assert.ok((await voter("A", messages)).vote);
@@ -85,7 +86,9 @@ test("Le dernier accord suffit pour partir vers l’est, même si le narrateur a
     assert.ok((await voter("B", messages, id)).demarre);
     await voter("B", messages, id);
     assert.equal(appels.length, 1);
-    assert.doesNotMatch(appels[0].contents[0].parts[0].text, /ouest/);
+    const extrait = JSON.parse(appels[0].contents[0].parts[0].text);
+    assert.match(extrait.suiteDuNarrateur, /ouest/);
+    assert.match(extrait.joueurs[0].rp, /vers l’est/);
     assert.equal(voyages.length, 1);
     assert.ok(voyages[0].arrivee.x > voyages[0].depart.x);
 });
@@ -95,7 +98,51 @@ test("Sans destination, le vote se libère et aucun trajet ne démarre", async (
     await voter("A", []);
     assert.ok((await voter("B", [], data.Depart_Recit.Id)).refus);
     assert.equal(data.Depart_Recit, null);
+    assert.ok(data.Depart_Refuse);
     assert.equal(voyages.length, 0);
+});
+
+test("Ni une direction ni un autre poste ne peuvent contourner le refus du départ", async () => {
+    const { data, voyages, voter, appels } = partie();
+    const messages = [
+        { Est_Narration_IA: true, Texte: "Vous êtes prisonniers." },
+        { Auteur_ID: "A", Texte: "Nous partons vers l’est." },
+        { Est_Narration_IA: true, Texte: "Les gardes vous bloquent le passage." }
+    ];
+    await voter("A", messages);
+    const id = data.Depart_Recit.Id;
+    const r = await voter("B", messages, id);
+    assert.equal(r.refus, "Vous ne pouvez pas partir pour le moment.");
+    const extrait = JSON.parse(appels[0].contents[0].parts[0].text);
+    assert.match(extrait.contexte[0], /prisonniers/);
+    assert.match(extrait.suiteDuNarrateur, /gardes/);
+    assert.equal(data.Depart_Refuse, id);
+    assert.equal((await voter("A", messages)).refus, r.refus);
+    assert.equal((await voter("B", [], null, {mode:"aller", nom:"Arcaï"})).refus, r.refus);
+    assert.equal(appels.length, 1);
+    assert.equal(voyages.length, 0);
+});
+
+test("Une ancienne intention et le seul récit du narrateur ne suffisent pas", async () => {
+    const { data, voter, appels } = partie({ action: "aller", direction: "est" });
+    const scene = [{ Auteur_ID: "A", Texte: "Nous partons au nord." },
+        { Est_Narration_IA: true, Texte: "Vous arrivez." },
+        { Est_Narration_IA: true, Texte: "Une route s’ouvre à l’est." },
+        { Auteur_ID: "A", Texte: "🎲 Jet de force" }];
+    await voter("A", scene);
+    await voter("B", scene, data.Depart_Recit.Id);
+    assert.ok(data.Depart_Refuse);
+    assert.equal(appels.length, 0);
+});
+
+test("Une erreur technique rend le vote disponible pour réessayer", async () => {
+    const { data, voter } = partie(new Error("réseau indisponible"));
+    const scene = [{ Auteur_ID: "A", Texte: "Nous partons au nord." }];
+    await voter("A", scene);
+    const r = await voter("B", scene, data.Depart_Recit.Id);
+    assert.match(r.refus, /réessaie/);
+    assert.equal(data.Depart_Refuse, undefined);
+    assert.ok((await voter("A", scene)).vote);
 });
 
 function plume(repondre, niveau = "high") {

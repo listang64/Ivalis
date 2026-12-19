@@ -161,7 +161,10 @@ try {
     window.fetch=async (url, opts)=>{
      if(!String(url).startsWith('https://api.mistral.ai/'))return original(url, opts)
      __requetes.push(JSON.parse(opts.body))
-     if(__requetes.length===1)return Response.json({}, {status:401})
+     if(__requetes.length===1){
+       await new Promise(resolve=>window.__repondre=resolve)
+       return Response.json({}, {status:401})
+     }
      if(__requetes.length===2)return Response.json({choices:[{message:{content:'Daphné : « Achille, quelle route ? »'}}]})
      if(__requetes.length===3)return Response.json({message:'Invalid reasoning_effort'}, {status:400})
      return Response.json({choices:[{message:{content:[{type:'thinking',thinking:'privé'},{type:'text',text:'Sur les braises, un reflet danse. « Quelle route ? » Le forgeron hésite.'}]},finish_reason:'stop'}]})
@@ -187,6 +190,11 @@ try {
     assert.equal(await p.locator('[data-bloc]').count(),2)
     await p.click('#recit-envoyer')
     await wait(500)
+    assert.equal(await p.locator('#recit-envoyer[aria-busy=true] .points-attente i:visible').count(),3)
+    assert.equal(await p.locator('#recit-envoyer .points-attente').evaluate(el=>el.getAnimations({subtree:true}).length),3)
+    await p.evaluate(()=>__repondre())
+    await p.waitForSelector('#recit-envoyer[aria-busy=false]')
+    assert.equal(await p.locator('#recit-envoyer .points-attente:visible').count(),0)
     console.log('retour erreur',await p.locator('.etat-plume').textContent())
     assert.match(await p.locator('.etat-plume').textContent(),/401/)
     assert.equal(await p.evaluate(()=>__envois.length),0)
@@ -232,8 +240,35 @@ try {
     console.log('partir',await p.evaluate(()=>[window.__ia,PARTIE_DATA.Depart_Recit]))
     assert.equal(await p.evaluate(()=>window.__ia),undefined)
     await p.click('[data-cle=depart]');await wait(500)
+    await changer('J1')
+    assert.equal(await p.evaluate(()=>__marches.length),0)
+    assert.equal(await p.locator('.avis-depart:visible').innerText(),"Vous ne pouvez pas partir pour le moment.")
+    assert(await p.locator('[data-cle=depart]').isDisabled())
+    assert.equal(await p.locator('[data-cle=depart]').evaluate(b=>getComputedStyle(b).filter),'grayscale(1)')
+    await p.evaluate(()=>{
+      Object.assign(PARTIE_DATA,{IA_En_Cours:true,IA_Tour:"T2",IA_Depuis:Date.now(),Depart_Refuse:null})
+      livreRecitPartie(PARTIE_DATA)
+    })
+    await p.waitForSelector('.attente-narrateur:visible')
+    assert.equal(await p.locator('.attente-narrateur i:visible').count(),3)
+    await p.evaluate(()=>{
+      __messages.push({idDoc:'c',Auteur_ID:'MJ',Est_Narration_IA:true,IA_Tour:"T2",Timestamp:Date.now(),Recit_En_Cours:true,Texte:"La voie est libre."})
+      livreRecitMessages(__messages)
+    })
+    await p.waitForSelector('.attente-narrateur',{state:'hidden'})
+    assert(await p.evaluate(()=>PARTIE_DATA.IA_En_Cours))
+    await p.evaluate(()=>{
+      __messages.at(-1).Recit_En_Cours=false
+      livreRecitMessages(__messages)
+      Object.assign(PARTIE_DATA,{IA_En_Cours:false,IA_Tour:null})
+      livreRecitPartie(PARTIE_DATA)
+      window.fetchMistral=async()=>{__ia++;return Response.json({candidates:[{content:{parts:[{text:'{"action":"aller","direction":"est"}'}]}}]})}
+    })
+    await p.waitForSelector('[data-cle=depart]:enabled')
+    await p.click('[data-cle=depart]');await wait(300);await changer('J2')
+    await p.click('[data-cle=depart]');await wait(500)
     console.log('destination',await p.evaluate(()=>[window.__ia,window.__marches[0]?.arrivee,window.__marches[0]?.depart,document.querySelector('#annonce-voyage')?.innerText]))
-    assert.equal(await p.evaluate(()=>window.__ia),1)
+    assert.equal(await p.evaluate(()=>window.__ia),2)
     assert(await p.evaluate(()=>__marches[0].arrivee.x>__marches[0].depart.x))
     // L'illustration arrive après le texte et les portraits, sur les deux pages.
     await p.evaluate(() => {
