@@ -4,6 +4,8 @@
     const groupes = new Map();
     const titres = { forge: "Forge de compétences", voyage: "Détour du groupe", camp: "Actions du camp", races: "Peuples", classes: "Classes", carte: "Emplacement du groupe", recit: "Actions du récit" };
     const icones = {
+        plume: "M3 21 15 9M6 17Q7 6 22 2L19 9 14 11H18Q15 17 6 17ZM11 21H21",
+        narrateur: "M12 6Q7 2 2 5v14q5-3 10 0 5-3 10 0V5q-5-3-10 1v13M5 9l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1",
         refermer: "M20 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h14V5ZM3 18a3 3 0 0 1 3-3h14M7 5v10M11 8l4 4m0-4-4 4M7 18h10",
         engrenage: "M10 1h4l.5 3 1.5.6 2.5-1.7 2.6 2.6L19.4 8l.6 1.5 3 .5v4l-3 .5-.6 1.5 1.7 2.5-2.6 2.6-2.5-1.7-1.5.6-.5 3h-4l-.5-3-1.5-.6-2.5 1.7-2.6-2.6L4.6 16 4 14.5 1 14v-4l3-.5.6-1.5-1.7-2.5 2.6-2.6L8 4.6 9.5 4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0Z",
         lecture: "M12 6Q7 2 2 5v14q5-3 10 0 5-3 10 0V5q-5-3-10 1v13M5 10l2 2 3-4m5 2h4m-4 4h3",

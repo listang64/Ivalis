@@ -1622,11 +1622,12 @@ window.MODELES_NARRATEUR = [{ id: MODELE_NARRATEUR_DEFAUT, nom: "Mistral 5 Flash
 const CARACTERES_NARRATEUR_DEFAUT = 1700, CARACTERES_NARRATEUR_MIN = 600, CARACTERES_NARRATEUR_MAX = 4000;
 window.CARACTERES_NARRATEUR = { defaut: CARACTERES_NARRATEUR_DEFAUT, min: CARACTERES_NARRATEUR_MIN, max: CARACTERES_NARRATEUR_MAX };
 window.reglagesNarrateur = function () {
-    let modele = "", reflexion = "", caracteres = NaN;
-    try { modele = localStorage.getItem("ivalis_MJ_MODELE") || ""; reflexion = localStorage.getItem("ivalis_MJ_REFLEXION") || ""; caracteres = Number(localStorage.getItem("ivalis_MJ_CARACTERES")); } catch (e) {}
-    if (!window.MODELES_NARRATEUR.some(m => m.id === modele)) modele = MODELE_NARRATEUR_DEFAUT;
-    if (modele === "mistral-5-flash") reflexion = window.MISTRAL_NARRATEUR.reflexion(localStorage.getItem("ivalis_MJ_REFLEXION_MISTRAL"));
-    else if (reflexion !== "low") reflexion = "medium";
+    const modele = MODELE_NARRATEUR_DEFAUT;
+    let reflexion = "low", caracteres = NaN;
+    try {
+        reflexion = window.MISTRAL_NARRATEUR.lireReflexion();
+        caracteres = Number(localStorage.getItem("ivalis_MJ_CARACTERES"));
+    } catch (e) {}
     caracteres = Number.isFinite(caracteres) && caracteres > 0 ? Math.round(Math.min(CARACTERES_NARRATEUR_MAX, Math.max(CARACTERES_NARRATEUR_MIN, caracteres))) : CARACTERES_NARRATEUR_DEFAUT;
     return { modele, reflexion, caracteres };
 };

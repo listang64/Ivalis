@@ -22,7 +22,7 @@
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
   <link rel="stylesheet" href="grimoire.css?v=57">
-  <link rel="stylesheet" href="grimoire_recit.css?v=41">
+  <link rel="stylesheet" href="grimoire_recit.css?v=42">
   <link rel="stylesheet" href="grimoire_carte.css?v=14">
   <link rel="stylesheet" href="grimoire_regions.css?v=23">
   <link rel="stylesheet" href="loupe_cartes.css?v=11">
@@ -1471,12 +1471,10 @@
       </div>
 
       <div class="champ-cle-api" style="margin: 10px 0;">
-        <label for="mj-reflexion" style="display: block; margin-bottom: 8px; font-family: 'Almendra', serif; font-size: 16px;">Réflexion avant de répondre</label>
+        <label for="mj-reflexion" style="display: block; margin-bottom: 8px; font-family: 'Almendra', serif; font-size: 16px;">Réflexion de Mistral 5 Flash</label>
         <select id="mj-reflexion" class="input-texte-parchemin" style="width: 100%; padding: 6px; border-radius: 5px;">
-          <option value="low">Basse (plus rapide)</option>
-          <option value="high">Élevée</option>
-          <option value="max">Maximale</option>
         </select>
+        <p style="font-size:15px;color:#5c3a21">Ce réglage s’applique au narrateur et à la réécriture de tes actions et dialogues. Une réflexion plus élevée peut allonger l’attente.</p>
         <div id="mj-mistral" hidden>
           <button type="button" class="btn-parametres" id="mj-verifier">Vérifier l’accès à Mistral</button>
           <p role="status" id="mj-acces" style="font-size: 15px; color: #5c3a21; margin-top: 6px;"></p>
@@ -2188,16 +2186,16 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=501"></script>
+<script src="trace_combat.js?v=502"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
 <script src="porte_joueur.js?v=1"></script>
-<script src="mistral_narrateur.js?v=2"></script>
+<script src="mistral_narrateur.js?v=3"></script>
 <!-- LE GRIMOIRE (v297) : StPageFlip 2.0.7 (MIT, dans vendor/), puis le livre -->
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
-<script src="sous_menu.js?v=6"></script>
+<script src="sous_menu.js?v=7"></script>
 <script src="grimoire.js?v=82"></script>
 <script src="grimoire_parametres.js?v=18"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
@@ -2262,13 +2260,13 @@
 <script type="module" src="groupe.js?v=11"></script>
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
 <script type="module" src="rencontres_recit.js?v=2"></script>
-<script type="module" src="ia_master.js?v=71"></script>
+<script type="module" src="ia_master.js?v=72"></script>
 <script type="module" src="illustrations_recit.js?v=23"></script>
-<script type="module" src="app.js?v=224"></script>
+<script type="module" src="app.js?v=225"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=7"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
-<script type="module" src="grimoire_recit.js?v=57"></script>
+<script type="module" src="grimoire_recit.js?v=58"></script>
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
 <script type="module" src="vocal.js?v=9"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->

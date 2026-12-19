@@ -5876,18 +5876,10 @@ document.addEventListener("DOMContentLoaded", function () {
       if (selModele && selReflexion) {
           const acceder = document.getElementById("mj-verifier");
           const info = document.getElementById("mj-acces");
-          const niveaux = () => {
-              const mistral = selModele.value === "mistral-5-flash";
-              document.getElementById("mj-mistral").hidden = !mistral;
-              info.textContent = "";
-              const choix = mistral ? [["low", "Basse (plus rapide)"], ["high", "Élevée"], ["max", "Maximale"]]
-                  : [["medium", "Moyenne (conseillée)"], ["low", "Basse (plus rapide)"]];
-              selReflexion.replaceChildren(...choix.map(([val, titre]) => new Option(titre, val)));
-              const precedent = localStorage.getItem(mistral ? "ivalis_MJ_REFLEXION_MISTRAL" : "ivalis_MJ_REFLEXION");
-              if (choix.some(([val]) => val === precedent)) selReflexion.value = precedent;
-          };
-          niveaux();
-          selModele.addEventListener("change", niveaux);
+          const mistral = window.MISTRAL_NARRATEUR;
+          document.getElementById("mj-mistral").hidden = false;
+          selReflexion.replaceChildren(...Object.entries(mistral.niveaux).map(([val, titre]) => new Option(titre, val)));
+          selReflexion.value = reglages.reflexion;
           acceder.addEventListener("click", async () => {
               acceder.disabled = true;
               info.textContent = "Vérification de la clé enregistrée…";
@@ -6044,8 +6036,7 @@ window.sauvegarderTemperature = function() {
     localStorage.setItem("ivalis_IA_TEMPERATURE", val);
     const selModele = document.getElementById("mj-modele"), selReflexion = document.getElementById("mj-reflexion");
     if (selModele && selModele.value) localStorage.setItem("ivalis_MJ_MODELE", selModele.value);
-    if (selReflexion && selReflexion.value) localStorage.setItem(
-        selModele?.value === "mistral-5-flash" ? "ivalis_MJ_REFLEXION_MISTRAL" : "ivalis_MJ_REFLEXION", selReflexion.value);
+    if (selReflexion?.value) window.MISTRAL_NARRATEUR.reglerReflexion(selReflexion.value);
     // (v523) La longueur maximale des réponses du narrateur (en caractères).
     const caracteres = document.getElementById("mj-caracteres-input");
     if (caracteres && Number(caracteres.value) > 0) localStorage.setItem("ivalis_MJ_CARACTERES", String(Math.round(Number(caracteres.value))));

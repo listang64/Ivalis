@@ -455,75 +455,71 @@
 .copie-sommaire.copie-ratee { border-color: #b3261e !important; }
 
 
-/* =========================================================================
-   v548 — LA PLUME DES JOUEURS ET L'APPEL DU NARRATEUR, DANS LE LIVRE
-   Nico : « le gros post-it où les joueurs écrivent leur RP, intègre-le de façon
-   dynamique à la suite du RP : un bouton en noir stylisé à la main » ; « enlève
-   le post-it narrateur ; à la place, un bouton discret comme écrit à la main,
-   toujours à la fin du récit, avec le nombre de votes des joueurs ».
-   La place est gardée au bout du chapitre (grimoire_recit.js, paginer) ; la zone
-   s'y pose (placerZoneEcriture).
-   ========================================================================= */
-.place-ecriture { position: relative; flex: none; height: calc(var(--u) * 39); margin-top: calc(var(--u) * 1.2); }
-.zone-ecriture-recit {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  gap: calc(var(--u) * 1.4); text-align: center; text-indent: 0;
+/* Le feuillet de saisie est indépendant de la pagination du livre. */
+#recit-ecriture {
+    color: #38200e; width: min(91vw, 560px); max-width: none; max-height: 92vh; max-height: 92dvh;
+    box-sizing: border-box; padding: 8px; margin: auto; overflow: auto; overscroll-behavior: contain;
+    border-radius: 18px; border: 2px solid #d2a361;
+    background: linear-gradient(115deg,#45220f,#996338 30%,#3b1a0e 75%,#865123);
+    box-shadow: 0 16px 70px #080403cc, 0 0 0 3px #2c1309, inset 0 0 0 2px #583618;
+    font: 18px/1.26 'Palatino Linotype',Palatino,Georgia,serif;
 }
-.zone-ecriture-recit .choix-heros { display: none; justify-content: center; gap: calc(var(--u) * 2.4); min-height: 0;
-  font-size: calc(var(--u) * 3.1); }
-.zone-ecriture-recit.sortie:not(.grise) .choix-heros:not(:empty) { display: flex; }
-/* Le bouton noir, comme tracé à la main : de l'encre, un cadre qui ne se referme pas tout à fait. */
-.bouton-main {
-  position: relative; border: 0; background: transparent; padding: 0; margin: 0; cursor: pointer; color: #120b06;
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+#recit-ecriture::backdrop { background: rgb(9 7 9 / 69%); }
+#recit-form {
+    margin: 0; padding: 18px clamp(12px,4vw,32px); position: relative; border: 1px solid #ffdf97; border-radius: 11px;
+    background: radial-gradient(ellipse at 50% 40%,#fff5db,#f5e1be 68%,#d1a26a);
+    box-shadow: inset 0 0 20px #84512d5e; outline: 1px solid #925424aa; outline-offset: -6px;
 }
-.zone-ecriture-recit .bouton-main, .zone-ecriture-recit .bouton-main * { font-family: 'Caveat', 'Kalam', 'Almendra', cursive !important; }
-.bouton-ecrire {
-  display: none; align-items: center; gap: calc(var(--u) * 1.4);
-  padding: calc(var(--u) * 1.2) calc(var(--u) * 4.4) calc(var(--u) * 1.4) calc(var(--u) * 3.4);
-  font-size: calc(var(--u) * 5.2); font-weight: 700; line-height: 1; transform: rotate(-1.2deg);
-  transition: transform 0.25s ease;
+#recit-form fieldset { margin: 0; border: none; min-inline-size: 0; padding: 0; }
+#recit-form h2 { font: bold 32px/1.2 'Almendra', Georgia, serif; text-align:center; margin: 0; color: #50240f; }
+#recit-form h2::before, #recit-form h2::after { content: "◆"; color: #95521f; font-size: 14px; vertical-align: middle; margin: 0 16px; }
+#recit-form button {
+    display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0; cursor: pointer;
+    background: none; border: 0; color: inherit; font: bold 18px/1.1 'Almendra',Georgia,serif; touch-action: manipulation;
 }
-.bouton-ecrire svg { width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); flex: none; overflow: visible; }
-.bouton-ecrire svg path { fill: none; stroke: #120b06; stroke-width: 1.7; stroke-linecap: round; }
-.bouton-ecrire svg path.plein { fill: rgba(18, 11, 6, 0.85); }
-.bouton-main .cadre-main { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.bouton-main .cadre-main path { fill: none; stroke: #120b06; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.bouton-main .cadre-main path.reprise { stroke-width: 1.3; opacity: 0.8; }
-.bouton-ecrire:hover { transform: rotate(-0.4deg) scale(1.04); }
-.zone-ecriture-recit.sortie:not(.ouverte):not(.grise) .bouton-ecrire { display: inline-flex; }
-/* La page d'écriture : des lignes à l'encre pâle, la plume pour l'envoyer. */
-.saisie-livre { display: none; width: 100%; align-items: flex-end; gap: calc(var(--u) * 1.4); }
-.zone-ecriture-recit.sortie.ouverte:not(.grise) .saisie-livre { display: flex; }
-.saisie-livre textarea {
-  flex: 1; min-width: 0; height: calc(var(--u) * 15.5); resize: none; border: 0; outline: none; padding: 0 calc(var(--u) * 0.6);
-  font-family: 'IM Fell English', serif !important; font-style: italic; font-size: calc(var(--u) * 3.6); line-height: 1.4; color: #1b1009; text-align: left;
-  background: transparent repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.4em - 1px), rgba(60, 35, 15, 0.3) calc(1.4em - 1px), rgba(60, 35, 15, 0.3) 1.4em);
-  -webkit-user-select: text; user-select: text;
+#recit-form button:disabled { opacity: .53; cursor: default; }
+#recit-form button:focus-visible { outline: 2px solid #9a5524; outline-offset: 3px; }
+#recit-form .fermer-plume, #recit-form .oter-bloc, #recit-form .dicter-bloc {
+    position: absolute; right: 7px; top: 0; width: 40px; height: 40px; color: #75391c; font-size: 24px;
 }
-.saisie-livre textarea::placeholder { color: rgba(60, 35, 15, 0.5); }
-.outils-saisie { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.8); flex: none; }
-.saisie-livre .ecriture-micro, .saisie-livre .ecriture-plume { grid-column: auto; grid-row: auto; align-self: center; }
-.saisie-livre .ecriture-plume { width: calc(var(--u) * 6.6); height: calc(var(--u) * 6.6); }
-/* Un autre joueur tient la plume (v387), ou la plume écrit encore un texte : un mot à l'encre, à la place. */
-.zone-ecriture-recit .plume-occupee { display: none; }
-.zone-ecriture-recit.sortie.grise .plume-occupee { display: block; position: static; padding: 0 calc(var(--u) * 3);
-  font-family: 'IM Fell English', serif !important; font-style: italic; font-size: calc(var(--u) * 3.4); color: #5c3a21; }
-/* L'appel du Narrateur : discret, au crayon, souligné d'un trait ; le compte des appels à côté. */
-.bouton-narrateur {
-  display: none; align-items: baseline; gap: 0.25em; margin-top: auto; margin-bottom: calc(var(--u) * 0.6);
-  font-size: calc(var(--u) * 4); line-height: 1.1; color: #3a2515; opacity: 0.78; transition: opacity 0.2s ease, transform 0.2s ease;
-  border-bottom: 1px solid rgba(58, 37, 21, 0.55); border-radius: 0 0 40% 60% / 0 0 3px 4px; padding-bottom: 0.08em;
+#recit-form .fermer-plume { top: 6px; font-size: 28px; }
+#recit-choix-heros { display:flex; flex-wrap:wrap; justify-content:center; gap:14px; padding: 5px 0 12px; }
+#recit-choix-heros button { min-height:28px; color:#6c4a31; }
+#recit-choix-heros [aria-pressed=true] { border-bottom: 1px solid #8a4823; color: #862712; }
+#recit-form .fil-plume { max-height: 43vh; max-height: 43dvh; overflow-y:auto; overscroll-behavior:contain; }
+#recit-form [data-bloc] {
+    position: relative; padding: 7px 44px 7px 14px; margin: 3px 4px 10px; text-align:left;
+    border: 1px solid #ab783d99; border-left: 4px solid #953d25; border-radius: 13px;
+    box-shadow: inset 0 1px 5px #9d6c3a27; background: #fff9e579;
 }
-.zone-ecriture-recit .bouton-narrateur.sortie { display: inline-flex; }
-.bouton-narrateur:not(:disabled):hover { opacity: 1; transform: rotate(-0.8deg); }
-.bouton-narrateur .compte-narrateur { font-size: 0.85em; color: #7a1a12; margin-left: 0; }
-/* (v456) Chez ceux qui ne l'ont pas encore appelé, l'appel tremble un peu de temps en temps ; le mien attend, plus pâle. */
-.bouton-narrateur.rappel { opacity: 1; animation: rappel-narrateur 4.5s ease-in-out infinite; transform-origin: 50% 80%; }
-@keyframes rappel-narrateur { 0%, 78%, 100% { transform: rotate(0); } 81% { transform: rotate(-3deg); } 84% { transform: rotate(2.5deg); } 87% { transform: rotate(-1.8deg); } 90% { transform: rotate(1deg); } 93% { transform: rotate(0); } }
-@media (prefers-reduced-motion: reduce) { .bouton-narrateur.rappel { animation: none; color: #7a1a12; } }
-.bouton-narrateur.appele, .bouton-narrateur.eteint { opacity: 0.5; cursor: default; }
-
-#recit-partir { margin-top: 0; color: #643c1b; max-width: 100%; }
-#recit-partir .mot-narrateur { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#recit-partir .compte-narrateur { flex: none; }
+#recit-form [data-bloc="Faire"] { background: #f2dbac8a; border-left-color: #966323; }
+#recit-form [data-bloc]:focus-within { outline: 1px solid #965a27; }
+#recit-form label { display: block; font: bold 17px 'Almendra',Georgia,serif; color: #772e1b; }
+#recit-form textarea {
+    display:block; font: 17px/1.35 Georgia,serif; text-align:left; color:#31190e; background:transparent;
+    margin:3px 0 0; padding:0; border:none; width:100%; min-height:48px; resize:vertical; outline:0; box-shadow:none;
+    user-select:text; -webkit-user-select:text;
+}
+#recit-form textarea::placeholder { color:#806248; font-style:italic; }
+#recit-form .dicter-bloc { bottom:4px; top:auto; border-radius:50%; }
+#recit-form .dicter-bloc[aria-pressed=true] { background:#912218; color:#fff5cb; }
+#recit-form svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linejoin:round; stroke-linecap:round; }
+#recit-form svg .plein { fill:currentColor; }
+#recit-form .bulles-plume { display:flex; justify-content:center; gap:12px; margin:8px 0; }
+#recit-form .bulles-plume button, #recit-form #recit-envoyer {
+    color: #562712; width:min(42%,150px); min-height:46px; border-radius:30px; border:1px solid #996733;
+    background: linear-gradient(#fff5d9, #e9c286); box-shadow: inset 0 0 0 2px #ffe4ad, inset 0 0 0 3px #91542463,0 2px 3px #4e21082e;
+}
+#recit-form #recit-envoyer { margin: 13px auto 2px; width:min(100%,200px); color:#ffedbd; background:linear-gradient(#963a27,#591209); box-shadow:inset 0 0 0 2px #591209,inset 0 0 0 3px #dfb86e,0 2px 3px #4e210855; }
+#recit-form button:enabled:hover { filter: brightness(1.09); }
+#recit-form .etat-plume { text-align:center; font-size:16px; color:#85230f; }
+@media (prefers-reduced-motion:no-preference) {
+    #recit-ecriture[open], #recit-form [data-bloc] { animation: entree-plume .25s ease-out; }
+    @keyframes entree-plume { from { opacity:0; transform:translateY(-10px); } }
+}
+@media (max-height:520px) {
+    #recit-form { padding-block: 9px; }
+    #recit-form h2 { font-size: 23px; }
+    #recit-choix-heros { padding: 0; }
+    #recit-form .fil-plume { max-height: max(100px, 90dvh - 215px); }
+}

@@ -2,8 +2,10 @@
 (() => {
     const modele = "mistral-5-flash";
     const cle = () => (localStorage.getItem("ivalis_MISTRAL_API_KEY") || "").trim();
-    const niveaux = ["low", "high", "max"];
-    const reflexion = valeur => niveaux.includes(valeur) ? valeur : "low";
+    const niveaux = Object.freeze({ low: "Basse · Low", high: "Élevée · High", max: "Maximale · Max" });
+    const reflexion = valeur => Object.hasOwn(niveaux, valeur) ? valeur : "low";
+    const lireReflexion = () => reflexion(localStorage.getItem("ivalis_MJ_REFLEXION_MISTRAL"));
+    const reglerReflexion = valeur => localStorage.setItem("ivalis_MJ_REFLEXION_MISTRAL", reflexion(valeur));
 
     function erreur(statut) {
         const raisons = {
@@ -73,7 +75,7 @@
             .map(f => ({ type: "function", function: { ...f, parameters: schema(f.parameters) } }));
         return requete({
             model: modele, messages, stream, temperature: config.temperature, max_tokens: config.maxOutputTokens,
-            reasoning_effort: reflexion(config.thinkingConfig?.thinkingLevel ?? (stream ? localStorage.getItem("ivalis_MJ_REFLEXION_MISTRAL") : "low")),
+            reasoning_effort: reflexion(config.thinkingConfig?.thinkingLevel ?? (stream ? lireReflexion() : "low")),
             response_format: config.responseMimeType === "application/json" ? { type: "json_object" } : undefined,
             tools: outils.length ? outils : undefined,
             tool_choice: outils.length ? (choix?.mode === "ANY" ? "any" : "auto") : undefined
@@ -127,5 +129,5 @@
             return Response.json({ error: { message: e.message, code: e.statut } }, { status: e.statut });
         }
     };
-    window.MISTRAL_NARRATEUR = { modele, cle, reflexion, verifier, envoyer, morceau, demanderJSON };
+    window.MISTRAL_NARRATEUR = { modele, cle, niveaux, reflexion, lireReflexion, reglerReflexion, verifier, envoyer, morceau, demanderJSON };
 })();
