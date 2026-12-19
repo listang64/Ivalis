@@ -440,7 +440,19 @@ async function ouvrir(options = {}) {
     const partie = window.ID_PARTIE_COURANTE;
     return ouvrirConstellation(ecran, options, {
         modeDev, son, liensDuRegard,
-        lire: async () => sansLesAnonymes(sansLesMorts(await S().lireReseau(partie))).reseau,
+        async lire() {
+            const reseau = await S().lireReseau(partie);
+            // Rattraper aussi les recrues dont le portrait existait avant leurs fils.
+            const id = options.id, fiche = reseau.fiches?.[id];
+            if (fiche?.Membre_Du_Clan && fiche.Statut !== "Mort" && !reseau.ames[id]) {
+                const ajout = await window.RECRUTEMENT?.assurerFilsRecrue?.(partie, id, fiche);
+                if (ajout) {
+                    Object.assign(reseau.ames, ajout.ames);
+                    Object.assign(reseau.liens, ajout.liens);
+                }
+            }
+            return sansLesAnonymes(sansLesMorts(reseau)).reseau;
+        },
         identifier(reseau) {
             const liste = Object.values(reseau.ames);
             if (options.id && reseau.ames[options.id]) return options.id;

@@ -23,7 +23,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, runTransaction, deleteField, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=36";
+import * as CP from "./camp_pur.js?v=37";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -138,6 +138,35 @@ export async function choisirClasse(id, classe) {
         return "";
     } catch (e) { return "La base n'a pas répondu."; }
 }
+// Les mêmes objets communs qu’à la création d’un héros, sans illustration ni rhabillage.
+export async function equiperRecrue(id, depart) {
+    const partie = idPartie();
+    if (!partie || !depart?.arme || !depart.armure) return "Choisis une arme et une armure.";
+    const ref = doc(db, "Personnages", id);
+    const maj = { Equip_Armure: depart.armure };
+    const main = depart.arme.bague ? "Gauche" : "Droite";
+    for (const champ of window.champsPourObjet(depart.arme, main)) maj[champ] = depart.arme;
+    if (depart.bouclier) maj.Equip_Main_Gauche = depart.bouclier;
+    for (const [champ, objet] of Object.entries(maj)) maj[champ] = { ...objet, image: "", sansIllustration: true };
+    const refus = await runTransaction(db, async tx => {
+        const d = (await tx.get(ref)).data();
+        if (!d || d.ID_Partie !== partie || d.PNJ_Source !== id || !d.Libre_Pour_Tous || !d.Equipement_A_Choisir)
+            return "L’équipement de cette recrue a déjà été choisi ou n’est plus disponible.";
+        if (Object.keys(maj).some(champ => d[champ])) return "Un emplacement est déjà occupé. Libère-le avant de valider.";
+        tx.update(ref, { ...maj, Equipement_A_Choisir: false });
+        return "";
+    });
+    if (refus || idPartie() !== partie) return refus;
+    for (const liste of [window.PERSOS_JOUEURS_PARTIE, window.PERSOS_PARTIE]) {
+        const h = liste?.find(x => x.idPersonnage === id);
+        if (!h) continue;
+        h.equipementAChoisir = false;
+        h.equipArmure = maj.Equip_Armure;
+        if (maj.Equip_Main_Droite) h.equipMainDroite = maj.Equip_Main_Droite;
+        if (maj.Equip_Main_Gauche) h.equipMainGauche = maj.Equip_Main_Gauche;
+    }
+    return "";
+}
 // (v503) LA FICHE D'AVENTURIER D'UN PNJ DU CAMP (Personnages, le même identifiant que sa fiche de PNJ), sans joueur, libre
 // pour tous ; créée une fois. Rend "" ou la raison.
 export async function assurerFiche(id, fichePnj) {
@@ -177,17 +206,23 @@ function nomAuHasard(alea) {
     for (let i = 0; i < n; i++) nom += SYLLABES[Math.floor(alea() * SYLLABES.length)];
     return nom.charAt(0).toUpperCase() + nom.slice(1);
 }
-async function inventerRecrue(race, alea) {
+// La posture est un choix fermé pour éviter de réinjecter une anatomie inventée
+// dans le portrait avec les détails individuels de la recrue.
+const POSTURES = ["port altier", "allure détendue", "posture vigilante", "attitude réservée", "allure assurée", "posture songeuse"];
+async function inventerRecrue(race, anatomie, alea) {
     const repli = { nom: nomAuHasard(alea), genre: alea() < 0.5 ? "Homme" : "Femme", occupation: "recrue du clan", physique: "", style: "" };
     if (typeof window.fetchMistral !== "function" || !window.cleMistral || !window.cleMistral("missions")) return repli;
-    const consigne = `Tu inventes une recrue pour un clan nomade, dans un jeu de rôle d'Antiquité fantastique. Son peuple : ${race}.
-Réponds en JSON seul : { "nom": "un prénom (un seul mot, pas un nom connu)", "genre": "Homme ou Femme", "occupation": "son métier d'avant, en quelques mots", "physique": "une phrase sur son allure", "style": "sa façon de parler, en quelques mots" }`;
+    const consigne = `Tu inventes une recrue pour un clan nomade, dans un jeu de rôle d'Antiquité fantastique. Son unique peuple : ${race}.
+Fiche physique obligatoire de ce peuple :
+${anatomie}
+Aucun mélange avec un autre peuple. Ne réinvente pas son anatomie. Pour l’attitude, choisis exactement une des postures suivantes : ${POSTURES.join(', ')}.
+Réponds en JSON seul : { "nom": "un prénom (un seul mot, pas un nom connu)", "genre": "Homme ou Femme", "occupation": "son métier d'avant, en quelques mots", "posture": "une des postures proposées", "style": "sa façon de parler, en quelques mots" }`;
     try {
         const rep = await window.fetchMistral("missions", JSON.stringify({ contents: [{ role: "user", parts: [{ text: consigne }] }], generationConfig: { temperature: 1, responseMimeType: "application/json" } }));
         const j = await rep.json();
         const o = JSON.parse(j.candidates[0].content.parts[0].text) || {};
         const nom = String(o.nom || "").trim().split(/\s+/)[0];
-        return { nom: nom || repli.nom, genre: /^f/i.test(o.genre || "") ? "Femme" : (o.genre ? "Homme" : repli.genre), occupation: String(o.occupation || repli.occupation), physique: String(o.physique || ""), style: String(o.style || "") };
+        return { nom: nom || repli.nom, genre: /^f/i.test(o.genre || "") ? "Femme" : (o.genre ? "Homme" : repli.genre), occupation: String(o.occupation || repli.occupation), physique: POSTURES.includes(o.posture) ? o.posture : "", style: String(o.style || "") };
     } catch (e) { return repli; }
 }
 export async function recruterPnjDev(alea = Math.random) {
@@ -195,46 +230,62 @@ export async function recruterPnjDev(alea = Math.random) {
     if (!avecCamp()) return { refus: "Le clan n'a pas de camp." };
     const races = (window.DONNEES_RACES || []).map(r => r && r.nom).filter(Boolean);
     const race = races.length ? races[Math.min(races.length - 1, Math.floor(alea() * races.length))] : "Humain";
-    const r = await inventerRecrue(race, alea);
+    const partie = idPartie();
+    const anatomie = await window.descriptifRacePNJ(race);
+    if (!anatomie) return { refus: `Le descriptif physique du peuple ${race} est introuvable.` };
+    const r = await inventerRecrue(race, anatomie, alea);
+    if (partie !== idPartie()) return { refus: "La partie a changé." };
     const id = `PNJ_${String(Math.floor(alea() * 10000)).padStart(4, "0")}_${r.nom.normalize("NFD").replace(/[^a-zA-Z0-9]/g, "_")}`;
     const maintenant = Date.now();
     // (v559) Nico : « le bouton dev pour créer pnj, il ne crée pas l'avatar du pnj, mais celui du camp qui se base sur je ne
     // sais quoi ». Son portrait d'abord (celui d'un PNJ né dans le récit : ia_master.js, portraitPnjFaconAvatar), AVANT qu'il
     // entre au camp : ses images du camp (camp_avatars.js) le prennent alors pour référence, au lieu d'un dessin sans modèle.
-    let portrait = "";
-    if (typeof window.portraitPnjFaconAvatar === "function") {
-        const description = [r.genre === "Femme" ? "Une femme" : "Un homme", r.occupation, r.physique].filter(Boolean).join(". ");
-        portrait = await Promise.resolve(window.portraitPnjFaconAvatar(description, race, null)).catch(e => { console.warn("[Recrutement] (DEV) Le portrait :", e); return ""; }) || "";
-    }
-    const f = { Nom_PNJ: r.nom, Race: race, Genre: r.genre, Occupation: r.occupation, Description_Physique: r.physique, Style_De_Parole: r.style, Secret_Mental: "",
+    const description = [r.genre, r.occupation, r.physique].filter(Boolean).join(". ");
+    const portrait = await window.portraitPnjFaconAvatar(description, race, null, anatomie);
+    if (!portrait) return { refus: "Portrait indisponible. Vérifie OpenAI et Cloudinary avant de réessayer." };
+    if (partie !== idPartie()) return { refus: "La partie a changé." };
+    const f = { Nom_PNJ: r.nom, Race: race, Anatomie_Race: anatomie, Genre: r.genre, Occupation: r.occupation, Description_Physique: [anatomie, r.physique].filter(Boolean).join(" · "), Style_De_Parole: r.style, Secret_Mental: "",
                 Statut: "Vivant", URL_Cloudinary: portrait, ID_Lieu: "", ID_Batiment: "", ID_Partie: idPartie(), Membre_Du_Clan: true, Niveau: 1, XP: 0, Classe: "",
                 Version_Creation: Number(window.VERSION_IVALIS) || 0 };
-    await setDoc(doc(db, "Monde_PNJ", id), f);
-    let refus = "";
-    await runTransaction(db, async (tx) => {
-        const s = await tx.get(refPartie());
-        const c = (s.exists() ? s.data() : {}).Camp;
-        if (!c) { refus = "Le clan n'a pas de camp."; return; }
-        tx.update(refPartie(), { ["Camp.Membres." + id]: CP.membreRecrue("invite", r.nom, { maintenant, par: moi() }) });
+    const ref = doc(db, "Personnages", id), pnj = doc(db, "Monde_PNJ", id), groupe = refPartie();
+    const joueur = moi();
+    const fiche = CP.ficheIncarnee(id, f, { partie, joueur: "", caracs: {}, maintenant });
+    const refus = await runTransaction(db, async tx => {
+        if (!(await tx.get(groupe)).data()?.Camp) return "Le clan n'a pas de camp.";
+        if ((await tx.get(pnj)).exists()) return "Cette recrue existe déjà.";
+        tx.set(pnj, f);
+        tx.set(ref, fiche);
+        tx.update(groupe, { ["Camp.Membres." + id]: CP.membreRecrue("invite", r.nom, { maintenant, par: joueur }) });
+        return "";
     });
     if (refus) return { refus };
-    // Sa fiche d'aventurier, libre pour tous, SANS caractéristiques (le premier joueur les répartit) ni classe.
-    const ref = doc(db, "Personnages", id);
-    await setDoc(ref, CP.ficheIncarnee(id, f, { partie: idPartie(), joueur: "", caracs: {}, maintenant }));
+    if (partie !== idPartie()) return { id, nom: r.nom, race };
     const liste = window.PERSOS_JOUEURS_PARTIE || (window.PERSOS_JOUEURS_PARTIE = []);
     if (!liste.some(x => x && x.idPersonnage === id) && typeof window.persoDocVersFront === "function") {
-        const d = (await getDoc(ref)).data();
-        if (d) liste.push(window.persoDocVersFront(id, d));
+        liste.push(window.persoDocVersFront(id, fiche));
     }
-    // Son âme (sa personnalité, ses liens), comme un PNJ né dans le récit.
-    if (window.SOCIAL && typeof window.SOCIAL.naissancePnj === "function") {
-        try { await window.SOCIAL.naissancePnj(idPartie(), id, { nom: r.nom, race, occupation: r.occupation, physique: r.physique, style_parole: r.style }, {}); } catch (e) {}
+    let avertissement = "";
+    try {
+        await assurerFilsRecrue(partie, id, f);
+    } catch (e) {
+        console.warn("[Recrutement] Fils invisibles", e);
+        avertissement = "Les liens seront réessayés à l’ouverture du portrait.";
     }
+    if (partie !== idPartie()) return { id, nom: r.nom, race };
     // (v562) Nico : « le bouton DEV créer un PNJ génère le portrait du PNJ, et ceux du camp » : ses images du camp partent
     // tout de suite (camp_avatars.js, la veille limitée à lui), sur ce portrait.
     dessinerSesImagesDuCamp(id);
     console.log(`⛺ [Recrutement] (DEV) ${r.nom}, ${race}, rejoint le camp, à installer.`);
-    return { id, nom: r.nom, race };
+    return { id, nom: r.nom, race, avertissement };
+}
+
+// Les fiches des PNJ incarnables sont aussi présentes dans la liste des héros.
+// Seuls les vrais héros participent à cette première rencontre.
+export async function assurerFilsRecrue(partie, id, fiche) {
+    if (partie !== idPartie() || !fiche?.URL_Cloudinary || fiche.Narrateur || !fiche.Nom_PNJ) return;
+    const heros = (window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || []).filter(h =>
+        h && h.idPersonnage !== id && !h.pnjSource && !h.librePourTous && !h.estIllusion && !h.estTotem && !h.estMonstre && !CP.estThemesPerso(h) && h.statut !== "Mort");
+    return window.SOCIAL.assurerAmes({ idPartie: partie, pnjs: [{ id, fiche }], heros });
 }
 // La veille des images du camp est peut-être occupée par un autre membre : on la relance pour lui (12 fois, toutes les
 // 5 s) jusqu'à ce qu'elle le prenne. Sans réponse, la veille ordinaire (toutes les 20 s) finira par le dessiner.
@@ -263,4 +314,4 @@ export async function pnjsHorsDuCamp() {
     return out.sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
 }
 
-window.RECRUTEMENT = { recruterPnjDev, assurerFiche, pnjsHorsDuCamp, avecCamp, rejoindreLeCamp, engager, repondreMercenaire, acheterPersonnage, recruterPourLeGroupe, choisirClasse, remplirBourseDev, regles: CP };
+window.RECRUTEMENT = { recruterPnjDev, assurerFilsRecrue, equiperRecrue, assurerFiche, pnjsHorsDuCamp, avecCamp, rejoindreLeCamp, engager, repondreMercenaire, acheterPersonnage, recruterPourLeGroupe, choisirClasse, remplirBourseDev, regles: CP };

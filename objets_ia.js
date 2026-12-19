@@ -381,7 +381,8 @@ window.illustrerObjet = async function(objet, description, style, cles, options)
 //  surImage est appelé dès qu'une image est prête, pas à la fin : les joueurs
 //  voient la fouille avancer objet par objet au lieu de fixer un écran mort.
 window.illustrerLesObjets = async function(objets, surImage, options) {
-    if (!objets || objets.length === 0) return 0;
+    objets = (objets || []).filter(o => !o.sansIllustration);
+    if (!objets.length) return 0;
     const cles = window.clesApiObjets();
     if (!window.peutIllustrerLesObjets()) return 0;
 
@@ -426,12 +427,12 @@ window.objetsAIllustrer = function(butin, idsPersonnages) {
     const sortie = [];
     (idsPersonnages || []).forEach(id => {
         const bloc = butin.parPersonnage[id];
-        (bloc && bloc.items || []).forEach(item => { if (!item.image) sortie.push(item); });
+        (bloc && bloc.items || []).forEach(item => { if (!item.image && !item.sansIllustration) sortie.push(item); });
     });
     // La mise en commun d'office (v269 : surplus, bonus de leader) n'est à
     // personne : le poste du premier héros du butin la fait dessiner.
     if ((idsPersonnages || []).includes((butin.participants || [])[0])) {
-        (butin.commun || []).forEach(item => { if (!item.image) sortie.push(item); });
+        (butin.commun || []).forEach(item => { if (!item.image && !item.sansIllustration) sortie.push(item); });
     }
     return sortie;
 };
@@ -442,7 +443,7 @@ window.avancementImagesButin = function(butin, idsPersonnages) {
     if (butin && butin.parPersonnage) {
         (idsPersonnages || []).forEach(id => {
             const bloc = butin.parPersonnage[id];
-            (bloc && bloc.items || []).forEach(item => { total++; if (item.image) prets++; });
+            (bloc && bloc.items || []).forEach(item => { if (!item.sansIllustration) { total++; if (item.image) prets++; } });
         });
     }
     return { total, prets };
@@ -861,7 +862,7 @@ window.poserAvatarEquipe = async function(idPersonnage, url) {
 // L'image de l'armure peut manquer (butin passé « sans attendre ») : on la fait
 // alors dessiner d'abord, puisqu'il la faut en référence.
 window.suivreArmureEquipee = async function(idPersonnage, objet, urlReference) {
-    if (!objet || objet.emplacement !== "Armure") return "";
+    if (!objet || objet.sansIllustration || objet.emplacement !== "Armure") return "";
     if (!window.peutIllustrerLesObjets()) return "";
 
     const armure = objet;

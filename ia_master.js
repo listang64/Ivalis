@@ -483,8 +483,8 @@ window.PORTRAITS_PNJ_EN_PAUSE = false;
 // (v346) Nico : « pour les nouveaux PNJ, utilise le même procédé que pour créer l'avatar
 // des personnages joueurs, et affiche-les en pleine page de droite ». MIA_ILLUSTRATEUR
 // (illustrations_recit.js) passe outre la pause pour les PNJ présents dans la scène.
-window.portraitPnjFaconAvatar = (description, race, tenue) => genererEtStockerImagePNJ(description, race, true, tenue);
-async function genererEtStockerImagePNJ(descriptionPhysique, racePNJ = "Humain", malgreLaPause = false, tenue = null) {
+window.portraitPnjFaconAvatar = (description, race, tenue, anatomie) => genererEtStockerImagePNJ(description, race, true, tenue, anatomie);
+async function genererEtStockerImagePNJ(descriptionPhysique, racePNJ = "Humain", malgreLaPause = false, tenue = null, anatomie = null) {
     if (!malgreLaPause && window.PORTRAITS_PNJ_EN_PAUSE !== false) return "";
     const cles = { openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim() };
     // (v566) Le dépôt passe par le service des images (images_service.js) : le serveur d'images, sinon les clés du navigateur.
@@ -499,24 +499,13 @@ async function genererEtStockerImagePNJ(descriptionPhysique, racePNJ = "Humain",
     // =====================================================================
     // (v455) La race du Grimoire, retrouvée sans accents ni casse (un pluriel, un singulier) — avant, un nom
     // « contenu » dans un autre suffisait, et le dernier trouvé gagnait ; son allure part toujours, Humain compris.
-    let loreRace = "";
-    try {
-        const r = raceDuGrimoire(racePNJ || "Humain", await lireRacesDuGrimoire());
-        if (r) { racePNJ = r.Nom; loreRace = r.Descriptif_Physique || ""; }
-    } catch (e) {
-        console.error("[MIA_PNJ] Erreur récupération du lore de la race :", e);
-    }
+    const loreRace = anatomie ?? await window.descriptifRacePNJ(racePNJ);
+    let promptOpenAI = `Antiquité fantastique. Un seul personnage, exclusivement de la race ${racePNJ}.
+ANATOMIE OBLIGATOIRE — ${racePNJ}
+${loreRace}
+Respecte exactement cette morphologie, les proportions, le visage, la peau et les attributs de cette race. Aucun métissage, aucun attribut emprunté à une autre espèce. Si un détail individuel, le métier, la tenue ou le style contredit cette fiche, ignore ce détail. Adapte les vêtements à cette anatomie.
 
-    // =====================================================================
-    // 2. NOUVEAU PROMPT : Anatomie de base VS Spécificités du PNJ
-    // =====================================================================
-    let promptOpenAI = "Contexte de l'univers : Antique Fantastique (Mythic Ancient Fantasy, Antiquité Magique).\n\n";
-
-    // (v506) Les traits imposés de l'espèce (lore_ivalis.js) : la peau verdâtre d'un Gob, quoi que dise sa description.
-    const traitsEspece = typeof window.traitsImposesRace === "function" ? window.traitsImposesRace(racePNJ) : "";
-    promptOpenAI += `--- ANATOMIE DE BASE DE L'ESPÈCE (${racePNJ || "Humain"}) ---\n` +
-                    `Le personnage est un(e) ${racePNJ || "Humain"} : son corps, sa peau et son visage sont ceux de cette espèce.\n` +
-                    (loreRace ? loreRace + "\n" : "") + (traitsEspece ? "RÈGLE DE L'ESPÈCE (PRIORITAIRE SUR TOUT, MÊME SUR LA DESCRIPTION) : " + traitsEspece + "\n" : "") + "\n";
+`;
     // (v455) LA TENUE, tirée comme celles des héros (variations_tenues.js) : elle passe devant celle que la
     // description pourrait évoquer, et s'ajuste à l'anatomie de l'espèce.
     const texteTenue = tenue && typeof window.texteVariationTenue === "function" ? window.texteVariationTenue(tenue) : "";
@@ -524,8 +513,7 @@ async function genererEtStockerImagePNJ(descriptionPhysique, racePNJ = "Humain",
         promptOpenAI += "--- LA TENUE DU PERSONNAGE (IMPOSÉE, ajustée à l'anatomie de son espèce) ---\n" + texteTenue + "\n\n";
     }
 
-    promptOpenAI += "--- SPÉCIFICITÉS UNIQUES DU PERSONNAGE (TRÈS IMPORTANT, PRIORITAIRE SUR L'ANATOMIE DE BASE) ---\n" +
-                    "Description du personnage : " + descriptionPhysique + "\n" + (traitsEspece ? "(Rappel, prioritaire : " + traitsEspece + ")\n" : "") + "\n" +
+    promptOpenAI += "Détails individuels compatibles avec cette anatomie uniquement : " + descriptionPhysique + "\n" +
                     "Directives de style artistique : " + instructionStyle + "\n\n" +
                     "🛑 RÈGLE TECHNIQUE DÉFINITIVE (PRIORITAIRE SUR TOUT LE RESTE) : " +
                     "Le personnage DOIT ÊTRE PLACÉ SUR UN FOND TOTALEMENT MAGENTA FLUO UNI (#FF00FF). " +
@@ -748,17 +736,27 @@ function texteRacesAvecAllure(races) {
 }
 // La race du Grimoire qui correspond à un nom (sans accents ni casse ; un pluriel, un singulier) ; rien sinon.
 function raceDuGrimoire(nom, races) {
-    const n = sansAccentPNJ(nom).replace(/s$/, "");
+    const cle = t => sansAccentPNJ(t).replace(/^(?:(?:les?|la|des?|un|une)\s+|l['’])/, "").trim().replace(/s$/, "");
+    const n = cle(nom);
     if (!n) return null;
-    return (races || []).find(r => sansAccentPNJ(r.Nom).replace(/s$/, "") === n) || null;
+    const correspondances = (races || []).filter(r => cle(r.Nom) === n);
+    return correspondances.find(r => r.Descriptif_Physique?.trim()) || correspondances[0] || null;
 }
+// La création, le portrait et le camp doivent tous partir du même descriptif.
+window.descriptifRacePNJ = async function(nom) {
+    const fiche = raceDuGrimoire(nom, await lireRacesDuGrimoire());
+    const cache = raceDuGrimoire(nom, window.RACES_MONDE);
+    const creation = raceDuGrimoire(nom, (window.DONNEES_RACES || []).map(r => ({ Nom: r.nom, Descriptif_Physique: r.description })));
+    const texte = [fiche, cache, creation].map(r => r?.Descriptif_Physique?.trim()).find(Boolean);
+    return [texte, window.traitsImposesRace?.(creation?.Nom || nom)].filter(Boolean).join("\n");
+};
 window.raceDuGrimoirePNJ = async (nom) => { const r = raceDuGrimoire(nom, await lireRacesDuGrimoire()); return r ? r.Nom : "Humain"; };
 
 // 🛡️ SÉCURITÉ ANTI-HALLUCINATION (Le Videur) : la race choisie par l'IA doit
 // exister VRAIMENT, avec l'orthographe exacte du Grimoire ; sinon Humain.
 function validerRacePNJ(race, racesConnues) {
     if (!race) return "Humain";
-    const trouvee = racesConnues.find(r => sansAccentPNJ(r) === sansAccentPNJ(race)) || racesConnues.find(r => sansAccentPNJ(r).replace(/s$/, "") === sansAccentPNJ(race).replace(/s$/, ""));
+    const trouvee = raceDuGrimoire(race, racesConnues.map(Nom => ({ Nom })))?.Nom;
     if (!trouvee) console.warn(`[MIA_PNJ] L'IA a tenté d'inventer la race '${race}'. Remplacement forcé par 'Humain'.`);
     return trouvee || "Humain";
 }

@@ -2,8 +2,9 @@
 // ne doit ni déplacer le défilement ni dérober le focus au joueur.
 (() => {
     const groupes = new Map();
-    const titres = { voyage: "Détour du groupe", camp: "Actions du camp", races: "Peuples", classes: "Classes", carte: "Emplacement du groupe", recit: "Actions du récit" };
+    const titres = { forge: "Forge de compétences", voyage: "Détour du groupe", camp: "Actions du camp", races: "Peuples", classes: "Classes", carte: "Emplacement du groupe", recit: "Actions du récit" };
     const icones = {
+        refermer: "M20 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h14V5ZM3 18a3 3 0 0 1 3-3h14M7 5v10M11 8l4 4m0-4-4 4M7 18h10",
         engrenage: "M10 1h4l.5 3 1.5.6 2.5-1.7 2.6 2.6L19.4 8l.6 1.5 3 .5v4l-3 .5-.6 1.5 1.7 2.5-2.6 2.6-2.5-1.7-1.5.6-.5 3h-4l-.5-3-1.5-.6-2.5 1.7-2.6-2.6L4.6 16 4 14.5 1 14v-4l3-.5.6-1.5-1.7-2.5 2.6-2.6L8 4.6 9.5 4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0Z",
         lecture: "M12 6Q7 2 2 5v14q5-3 10 0 5-3 10 0V5q-5-3-10 1v13M5 10l2 2 3-4m5 2h4m-4 4h3",
         lieu: "M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
@@ -48,7 +49,7 @@
     function rendre() {
         if (!nav) return;
         const source = !window.CAMP_SCENE?.enTransition?.() &&
-            ["voyage", "camp", "races", "classes", "carte", "recit"].find(k => groupes.has(k));
+            ["voyage", "camp", "races", "classes", "forge", "carte", "recit"].find(k => groupes.has(k));
         if (!source || nav.dataset.section !== source) {
             nav.classList.remove("sorti");
             nav.setAttribute("aria-hidden", "true");

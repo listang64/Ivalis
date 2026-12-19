@@ -1384,7 +1384,7 @@ export function ficheIncarnee(id, f, o = {}) {
         Statut: "Vivant", Actif: false, Cree_Le: o.maintenant || 0, XP: Math.max(0, Math.floor(Number(f && f.XP) || 0)),
         PV_Max: pvDeConstitution(c.con), Objets_Max: 3 + modificateur(c.force), Fatigue_Max: 100, Regeneration: 35,
         Esquive: 15, Parade: 0, Critique: 10, Def_Physique: 0, Def_Magique: 0, Competences_Max: 6, Deck_Equipe: [], Etats_Alteres: [],
-        Libre_Pour_Tous: true, PNJ_Source: id
+        Libre_Pour_Tous: true, PNJ_Source: id, Equipement_A_Choisir: true
     };
 }
 // « À terme : automatique à la création d'une partie (camp à un endroit aléatoire, 100 drachmes, 28 provisions,

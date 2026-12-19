@@ -671,16 +671,69 @@ function htmlFicheDroite(h) {
 // avec une feuille de parchemin par-dessus pour que le premier joueur qui l'ouvre installe ses caractéristiques et
 // choisisse sa classe ». Un personnage du camp libre pour tous, sans caractéristiques ou sans classe : la feuille, ses
 // deux étapes (répartir, puis la classe) ; elle s'en va quand les deux sont faites.
-const recrueAInstaller = (h, caracs) => !!(h && h.librePourTous && (!caracs || !classeDe(h)));
+const recrueAInstaller = (h, caracs) => !!(h && h.librePourTous && (!caracs || !classeDe(h) || h.equipementAChoisir));
 function htmlRecrueAInstaller(h) {
     const caracs = caracsDe(h.idPersonnage);
     if (!recrueAInstaller(h, caracs)) return "";
+    if (caracs && classeDe(h) && h.equipementAChoisir) {
+        return `<div class="parchemin-recrue equipement-recrue" id="parchemin-recrue">
+            <div class="titre-parchemin-recrue">Équipement de départ</div>
+            <p>${echapper(nomHeros(h))} · ${echapper(classeDe(h))}</p>
+            <div class="choix-recrue">
+              <label>Arme<select id="recrue-arme"><option value="">Choisir une arme</option></select><span></span></label>
+              <label>Armure<select id="recrue-armure"><option value="">Choisir une armure</option></select><span></span></label>
+            </div>
+            <div class="message-recrue" role="status"></div>
+            <button type="button" class="lien-fiche etape-recrue" disabled>Équiper la recrue</button>
+        </div>`;
+    }
     return `<div class="parchemin-recrue" id="parchemin-recrue">
         <div class="titre-parchemin-recrue">Une nouvelle recrue !</div>
         <p>${echapper(nomHeros(h))} vient d'arriver au camp. Le premier qui ouvre sa fiche l'installe :</p>
         <button type="button" class="lien-fiche etape-recrue${caracs ? " faite" : ""}" data-action="fiches" data-fa="repartir"${caracs ? " disabled" : ""}>1. Répartir ses caractéristiques${caracs ? " ✓" : ""}</button>
-        <button type="button" class="lien-fiche etape-recrue" data-action="fiches" data-fa="classe-recrue"${caracs ? "" : " disabled"}>2. Choisir sa classe</button>
+        <button type="button" class="lien-fiche etape-recrue" data-action="fiches" data-fa="classe-recrue"${caracs && !classeDe(h) ? "" : " disabled"}>2. Choisir sa classe${classeDe(h) ? " ✓" : ""}</button>
+        ${h.equipementAChoisir ? '<span class="etape-recrue attente-equipement">3. Choisir son arme et son armure</span>' : ""}
       </div>`;
+}
+// Garder les objets prévisualisés pendant les rafraîchissements de la fiche.
+// Un changement d’armure ne doit pas relancer le tirage de l’arme.
+function preparerEquipement(el, id) {
+    const arme = el.querySelector("#recrue-arme"), armure = el.querySelector("#recrue-armure");
+    const valider = el.querySelector("button"), message = el.querySelector(".message-recrue");
+    const armes = new Map(), armures = new Map();
+    for (const [select, source] of [[arme, "champ-type-arme"], [armure, "champ-tenue"]]) {
+        const original = document.getElementById(source);
+        if (!original) { message.textContent = "Le catalogue est indisponible."; return; }
+        select.append(...Array.from(original.children, e => e.cloneNode(true)));
+        select.value = "";
+        select.onchange = actualiser;
+    }
+    const decrire = o => [o.nom, o.effetTexte || "Sans bonus"].join(" · ");
+    function actualiser() {
+        if (arme.value && !armes.has(arme.value)) armes.set(arme.value, window.equipementDeDepart(arme.value, ""));
+        if (armure.value && !armures.has(armure.value)) armures.set(armure.value, window.equipementDeDepart("", armure.value).armure);
+        const armesChoisies = armes.get(arme.value), tenue = armures.get(armure.value);
+        arme.nextElementSibling.textContent = [armesChoisies?.arme, armesChoisies?.bouclier].filter(Boolean).map(decrire).join(" / ");
+        armure.nextElementSibling.textContent = tenue ? decrire(tenue) : "";
+        valider.disabled = !armesChoisies?.arme || !tenue;
+        message.textContent = (arme.value && !armesChoisies?.arme) || (armure.value && !tenue) ? "Ce modèle est indisponible." : "";
+    }
+    valider.onclick = async () => {
+        if (valider.disabled || heros !== id) return;
+        son();
+        arme.disabled = armure.disabled = valider.disabled = true;
+        try {
+            const depart = { ...armes.get(arme.value), armure: armures.get(armure.value) };
+            const refus = await window.RECRUTEMENT.equiperRecrue(id, depart);
+            if (refus) message.textContent = refus;
+            else if (heros === id) majPlus(true);
+        } catch (e) {
+            console.warn("[Recrutement] Équipement", e);
+            message.textContent = "Enregistrement impossible. Réessaie.";
+        } finally {
+            arme.disabled = armure.disabled = valider.disabled = false;
+        }
+    };
 }
 // (v529) Nico : « le papier "Une nouvelle recrue !", déplace-le pour le mettre à cheval sur les deux pages du livre ».
 // Une page coupe ce qui la dépasse : la feuille vit donc sur la scène du livre (au-dessus du pli, comme « Quitter le
@@ -693,6 +746,11 @@ function poserParcheminRecrue(h) {
     if (!html) { if (el) el.remove(); return; }
     const tmp = document.createElement("div"); tmp.innerHTML = html;
     const neuf = tmp.firstElementChild;
+    if (neuf.classList.contains("equipement-recrue")) {
+        if (el?.dataset.recrue === h.idPersonnage) { majParcheminRecrue(); return; }
+        neuf.dataset.recrue = h.idPersonnage;
+        preparerEquipement(neuf, h.idPersonnage);
+    }
     if (el) el.replaceWith(neuf); else scene.insertBefore(neuf, g.livre && g.livre() && g.livre().parentNode === scene ? g.livre().nextSibling : null);
     if (!poserParcheminRecrue.ecoute && g.ecran && g.pageFlip && g.pageFlip()) {
         poserParcheminRecrue.ecoute = true;
@@ -994,9 +1052,6 @@ async function ouvrirForge() {
     // la réécriture des pages les détruirait (« Erreur ouverture Forge … null »).
     if (forgeDansLeLivre) fermerForge(false);
     const g = pagesFiche["forge-g"], d = pagesFiche["forge-d"];
-    // (v387) Nico : « enlève le bouton Refermer, et fais dépasser un marque-page en biais
-    // en haut de la page de droite avec Refermer » (majMarqueRefermer) ; « si on peut
-    // descendre, une petite flèche en bas de page » (FLECHE_DEFILE).
     g.innerHTML = `<div class="contenu-page page-forge defile-fiche"><div class="entete-fiche"><span class="titre-page-fiche">La Forge</span></div>
         <div class="forge-dans-livre" id="forge-livre-gauche"></div>
         <div class="apercu-forge-livre" id="forge-livre-apercu"></div></div>${FLECHE_DEFILE}`;
@@ -1121,30 +1176,22 @@ function aquarellerForge() {
         c.insertAdjacentHTML("afterbegin", lavis(c.classList.contains("forge-compteur-duree") ? "bleu" : "beige", "compteur-" + (i % 4)));
     });
 }
-// (v387) LE MARQUE-PAGE « REFERMER » : glissé sous la page de droite, il en sort en
-// biais par le haut tant que la double page de la Forge est ouverte.
-let marqueRefermer = null;
-function majMarqueRefermer() {
-    const g = G(), scene = g && g.scene && g.scene(), livre = g && g.livre && g.livre();
-    if (!forgeDansLeLivre || !scene || !livre) { if (marqueRefermer) marqueRefermer.classList.remove("sortie"); return; }
-    if (!marqueRefermer || !marqueRefermer.isConnected) {
-        marqueRefermer = document.createElement("button");
-        marqueRefermer.type = "button";
-        marqueRefermer.className = "marque-refermer";
-        marqueRefermer.id = "forge-marque-refermer";
-        marqueRefermer.setAttribute("aria-label", "Refermer la Forge");
-        marqueRefermer.innerHTML = `<span class="papier-refermer">${lavis(TEINTE_FORGE, "refermer")}<span class="texte-refermer">Refermer</span></span>`;
-        marqueRefermer.addEventListener("click", (ev) => { ev.stopPropagation(); agir({ dataset: { fa: "fermer-forge" } }); });
-        scene.insertBefore(marqueRefermer, livre);
-    }
-    const pf = g.pageFlip && g.pageFlip(), ici = pf ? pf.getCurrentPageIndex() : -1, i = g.indexDe ? g.indexDe(pagesFiche["forge-g"]) : -1;
-    const ouverte = i >= 0 && (ici === i || ici === i + 1) && pf.getState() === "read";
-    marqueRefermer.classList.toggle("sortie", ouverte);
+// Le sous-bandeau ne suit que la double page de la Forge ouverte et immobile.
+function majSousMenuForge() {
+    const g = G(), pf = g?.pageFlip?.();
+    const i = forgeDansLeLivre && pf ? g.indexDe(pagesFiche["forge-g"]) : -1;
+    const ici = pf?.getCurrentPageIndex();
+    const ouverte = i >= 0 && (ici === i || ici === i + 1) && pf.getState() === "read" && !g.defileEnCours();
+    window.SOUS_MENU?.afficher("forge", ouverte ? [{
+        id: "fermer-forge", nom: "Refermer", icone: "refermer", aide: "Refermer la Forge",
+        agir: () => agir({ dataset: { fa: "fermer-forge" } })
+    }] : []);
 }
 function fermerForge(versCompetences) {
     if (!forgeDansLeLivre) return;
     majApercuForge.sig = "";
     forgeDansLeLivre = false;
+    majSousMenuForge();
     document.body.classList.remove("forge-livre");
     [...ranges.keys()].filter(el => el.closest && el.closest(".page-forge")).forEach(remettre);
     preparerPagesForge();
@@ -1708,11 +1755,11 @@ function veiller() {
             // Pas pendant qu'une page tourne : le livre relit ses pages à la fin.
             const pf = g.pageFlip();
             if (!pf || (pf.getState() === "read" && !g.defileEnCours())) majPlus();
-            majMarqueRefermer();
+            majSousMenuForge();
         } else if (heros) {
             // Hors partie : on oublie les héros de la partie quittée.
             if (forgeDansLeLivre) fermerForge(false);
-            majMarqueRefermer();
+            majSousMenuForge();
             remettreDev();
             rentrerLesModales();
             const f = fenetreAncienne();

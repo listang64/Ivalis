@@ -228,6 +228,7 @@ function persoDocVersFront(id, d) {
     // (v490) Un personnage du camp qu'un joueur incarne (expedition.js, incarner) : jouable par tous, sa fiche de PNJ.
     librePourTous: d.Libre_Pour_Tous === true,
     pnjSource: d.PNJ_Source || "",
+    equipementAChoisir: d.Equipement_A_Choisir === true,
     estIllusion: d.Est_Illusion === true,
     // (v368) Un totem du Chaman (sans tour comme un leurre, mais bien réel) et son effet.
     estTotem: d.Est_Totem === true,

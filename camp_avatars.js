@@ -18,7 +18,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=36";
+import * as CP from "./camp_pur.js?v=37";
 
 const VERROU_MS = 10 * 60 * 1000;
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -180,7 +180,7 @@ async function membresADessiner() {
         if (!f) continue;
         out.push({ id, nom: f.Nom_PNJ || camp.Membres[id].Nom || "", collection: "Monde_PNJ", reference: f.URL_Cloudinary || "", armure: null,
                    description: [f.Race, f.Occupation, f.Description_Physique].filter(Boolean).join(", "),
-                   trait: typeof window.traitsImposesRace === "function" ? window.traitsImposesRace(f.Race) : "",
+                   trait: f.Anatomie_Race || window.traitsImposesRace?.(f.Race) || "",
                    images: f.Images_Camp, essai: f.Images_Camp_Essai, armureFaite: f.Images_Camp_Armure || "", armureActuelle: "", enCours: f.Images_Camp_En_Cours });
     }
     return out;

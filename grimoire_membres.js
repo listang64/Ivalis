@@ -238,6 +238,7 @@ function maj(force) {
 
 // LES GESTES : un membre, sa fiche (un PNJ sans fiche d'aventurier : elle est créée, comme dans la gestion ; le
 // narrateur : ses fils invisibles) ; créer un personnage.
+let recrutementEnCours = false;
 export async function agir(cible) {
     const mb = cible.dataset.mb, id = cible.dataset.id;
     // (v522) DEV : une recrue de toutes pièces (recrutement.js) ; son nom ouvre sa fiche, qui demande son installation.
@@ -245,11 +246,24 @@ export async function agir(cible) {
         son();
         const note = (t) => { const n = document.getElementById("note-membres"); if (n) n.textContent = t; };
         if (!window.RECRUTEMENT || !window.RECRUTEMENT.recruterPnjDev) return note("Le recrutement n'est pas prêt.");
-        note("Une recrue arrive…");
-        const r = await window.RECRUTEMENT.recruterPnjDev();
-        if (r && r.refus) return note(r.refus);
-        await preparer(true);
-        note(r ? `${r.nom} (${r.race}) rejoint le camp : touche son nom pour l'installer.` : "");
+        if (recrutementEnCours) return;
+        recrutementEnCours = true;
+        cible.disabled = true;
+        const partie = window.ID_PARTIE_COURANTE;
+        try {
+            note("Une recrue arrive…");
+            const r = await window.RECRUTEMENT.recruterPnjDev();
+            if (partie !== window.ID_PARTIE_COURANTE) return;
+            if (r?.refus) return note(r.refus);
+            await preparer(true);
+            note(`${r.nom} (${r.race}) rejoint le camp. ${r.avertissement || "Touche son nom pour l’installer."}`);
+        } catch (e) {
+            console.warn("[Recrutement]", e);
+            note("Création interrompue. Vérifie la connexion et les clés d’image.");
+        } finally {
+            recrutementEnCours = false;
+            cible.disabled = false;
+        }
         return;
     }
     // (v524) Nico : « renomme Créer un personnage en Remplacer son personnage, et que ça le remplace » : la création
