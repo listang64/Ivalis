@@ -113,3 +113,7 @@
   #essai-ia > nav button { padding: 6px 3px; font-size: 14px; }
   #essai-ia > nav button:first-child { grid-row: span 2; }
 }
+#essai-ia .ia-cles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+#essai-ia .ia-cles button { flex: 1 1 auto; font-size: 16px; padding: 9px 10px; }
+#essai-ia .ia-cles [data-ia="oublier"]:enabled:hover { background: #e6c58e; color: #752c17; }
+#essai-ia #ia-info-cles { margin: 6px 0; min-height: 1.4em; font-size: 14px; }

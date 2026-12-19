@@ -1,3 +1,4 @@
+import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
 import { MODELES, plan, generer } from "./test_ia_api.js?v=2";
 
 const ids = Object.keys(MODELES);
@@ -17,6 +18,62 @@ let fenetre, onglet = "reglages", serie, occupe = false, arret = false, message 
 const $ = s => fenetre.querySelector(s);
 const valeur = id => $("#" + id).value.trim();
 const fractions = ["I", "II", "III", "IV", "V"];
+
+// Une clé FLUX enregistrée chez un prestataire ne doit jamais partir chez l’autre.
+let stockageEnCours = false, profil, clesSauvees;
+function profilCourant() {
+    return localStorage.getItem("ID_JOUEUR_COURANT") || "hors-compte";
+}
+function viderChamps() {
+    champsCles.forEach(k => { $("#" + k).value = ""; });
+    clesSauvees = null;
+}
+async function gererCles(action) {
+    if (occupe || stockageEnCours) return;
+    const info = $("#ia-info-cles");
+    if (action === "oublier" && !confirm("Effacer les clés de Test IA de ce profil sur ce navigateur ?")) return;
+    stockageEnCours = true;
+    info.textContent = "";
+    afficher();
+    try {
+        if (action === "lire") profil = profilCourant();
+        if (profil !== profilCourant()) {
+            viderChamps();
+            info.textContent = "Le compte a changé. Rouvre Test IA.";
+            return;
+        }
+        if (action === "lire") {
+            clesSauvees = await lireCles(profil);
+            if (!clesSauvees) return;
+            if (!(fait("fast") || fait("quality"))) $("#ia-flux").value = clesSauvees.fournisseur;
+            $("#openai").value = clesSauvees.openai;
+            $("#google").value = clesSauvees.google;
+            $("#flux").value = clesSauvees[valeur("ia-flux")] || "";
+            info.textContent = "Clés restaurées depuis ce navigateur.";
+        } else if (action === "sauver") {
+            const fournisseur = valeur("ia-flux");
+            const donnees = { ...clesSauvees, fournisseur, openai: valeur("openai"),
+                google: valeur("google"), [fournisseur]: valeur("flux") };
+            if (!(donnees.openai || donnees.google || donnees.bfl || donnees.fal)) {
+                info.textContent = "Renseigne au moins une clé de test.";
+                return;
+            }
+            await sauverCles(profil, donnees);
+            clesSauvees = donnees;
+            info.textContent = "Clés enregistrées sur ce navigateur.";
+        } else if (action === "oublier") {
+            await oublierCles(profil);
+            viderChamps();
+            info.textContent = "Clés de test effacées de ce navigateur.";
+        }
+    } catch {
+        info.textContent = action === "lire" ? "Stockage local inaccessible. Tu peux saisir tes clés pour cet essai." :
+            action === "oublier" ? "Impossible d’effacer les clés enregistrées." : "Enregistrement impossible. Vérifie le stockage du navigateur.";
+    } finally {
+        stockageEnCours = false;
+        afficher();
+    }
+}
 
 function monter() {
     fenetre = document.createElement("dialog");
@@ -48,14 +105,18 @@ function monter() {
       </section>
       <section>
         <h3>Clés de test</h3>
-        <p>Les clés restent en mémoire jusqu’à la fermeture. Chaque clé est envoyée uniquement au service indiqué.</p>
+        <p>Enregistre tes clés uniquement sur un appareil personnel. Sans enregistrement, les modifications sont perdues à la fermeture.</p>
         <label>OpenAI · GPT Image 2 <input type="password" id="openai" autocomplete="off" placeholder="Clé OpenAI" spellcheck="false"></label>
         <label>FLUX 3.1 · Fast et Quality
           <select id="ia-flux"><option value="bfl">Black Forest Labs</option><option value="fal">fal.ai</option></select>
           <input type="password" id="flux" autocomplete="off" placeholder="Clé commune aux deux variantes" spellcheck="false"></label>
         <label>Google AI Studio · ${MODELES.nano.nom}
           <input type="password" id="google" autocomplete="off" placeholder="Clé Google" spellcheck="false"></label>
-        <p>Modèle utilisé pour les cinq images · <code>${MODELES.nano.modele}</code></p>
+        <div class="ia-cles">
+          <button type="button" class="ia-lancer" data-ia="sauver">Enregistrer sur ce navigateur</button>
+          <button type="button" data-ia="oublier">Effacer les clés</button>
+        </div>
+        <p id="ia-info-cles" aria-live="polite"></p>
         <details><summary>Formats et tarifs en dollars HT</summary>
           <p>GPT Image 2 et FLUX direct reprennent les dimensions du jeu. Google utilise les ratios correspondants en 1K, fal.ai en 2K et 1K pour le pion. Les qualités propres à OpenAI ne sont pas transposables.</p>
           <p>Calcul selon les unités reçues, sinon estimation indiquée. Tarifs standard du catalogue LiteLLM. Les éventuels changements de janvier 2027 restent à confirmer.</p>
@@ -81,7 +142,8 @@ function monter() {
     });
     fenetre.addEventListener("keydown", e => e.stopPropagation());
     fenetre.addEventListener("input", e => {
-        if (e.target.id === "ia-flux") $("#flux").value = "";
+        if (e.target.id === "ia-flux") $("#flux").value = clesSauvees?.[valeur("ia-flux")] || "";
+        if (champsCles.includes(e.target.id) || e.target.id === "ia-flux") $("#ia-info-cles").textContent = "";
         if (e.target.id === "ia-habit") $("#ia-tenue").disabled = !!e.target.files.length;
         message = "";
         pied();
@@ -89,13 +151,14 @@ function monter() {
 }
 
 function fermer() {
+    if (stockageEnCours) return;
     if (occupe) {
         arret = true;
-        message = "Arrêt après la requête en cours. Les clés seront effacées à la fermeture.";
+        message = "Arrêt après la requête en cours.";
         pied();
         return;
     }
-    champsCles.forEach(k => { $("#" + k).value = ""; });
+    viderChamps();
     fenetre.close();
 }
 function vider() {
@@ -134,7 +197,7 @@ function pied() {
     const liste = cibles();
     const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
     const bouton = $('[data-ia="lancer"]');
-    bouton.disabled = occupe ? arret : !nombre;
+    bouton.disabled = stockageEnCours || (occupe ? arret : !nombre);
     bouton.textContent = occupe ? (arret ? "Arrêt demandé" : "Arrêter après cette image")
         : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
     $('[data-ia="vider"]').hidden = !serie || occupe;
@@ -153,8 +216,10 @@ function afficher() {
     for (const el of fenetre.querySelectorAll(".ia-config input, .ia-config select")) {
         if (el.closest("fieldset")) continue;
         const fige = el.id === "ia-flux" && (fait("fast") + fait("quality") > 0);
-        el.disabled = occupe || fige;
+        el.disabled = occupe || stockageEnCours || fige;
     }
+    for (const b of fenetre.querySelectorAll(".ia-cles button")) b.disabled = occupe || stockageEnCours;
+    $('[data-ia="fermer"]').disabled = stockageEnCours;
     if (onglet !== "reglages") galerie();
     pied();
 }
@@ -318,6 +383,7 @@ function agir(e) {
     if (b.dataset.zoom != null) agrandir(Number(b.dataset.zoom), b.dataset.modele || onglet);
     if (b.dataset.ia === "reduire") $(".ia-zoom").close();
     if (b.dataset.ia === "fermer") fermer();
+    if (b.dataset.ia === "sauver" || b.dataset.ia === "oublier") gererCles(b.dataset.ia);
     if (b.dataset.ia === "vider") vider();
     if (b.dataset.ia === "lancer") lancer();
 }
@@ -328,4 +394,5 @@ window.ouvrirTestIA = () => {
     message = "";
     fenetre.showModal();
     changer("reglages");
+    gererCles("lire");
 };
