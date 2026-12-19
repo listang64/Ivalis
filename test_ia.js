@@ -1,3 +1,4 @@
+import { consignePionFlux, referencePionFlux } from "./pion_flux.js?v=1";
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
 import { MODELES, plan, generer, verifierCleFlux } from "./test_ia_api.js?v=5";
@@ -227,8 +228,12 @@ const termine = r => r?.url && serie && r.essai === serie.uuid;
 const reprendre = id => (tests.get(id) || []).some(r => r?.tache?.id);
 const commence = id => fait(id) || reprendre(id);
 const fait = id => (tests.get(id) || []).filter(termine).length;
+function peutRefairePion(id) {
+    const lot = tests.get(id);
+    return MODELES[id]?.cle === "flux" && termine(lot?.[0]) && termine(lot?.[1]) && !reprendre(id);
+}
 function cibles() {
-    const choix = (onglet === "reglages" ? ids : [onglet]).filter(id => valeur(MODELES[id].cle) && fait(id) < 5);
+    const choix = (onglet === "reglages" ? ids : [onglet]).filter(id => valeur(MODELES[id].cle) && (fait(id) < 5 || reprendre(id)));
     return choix.some(reprendre) ? choix.filter(reprendre) : choix;
 }
 
@@ -287,7 +292,7 @@ function pied() {
     const liste = cibles();
     const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
     const bouton = $('[data-ia="lancer"]');
-    bouton.disabled = stockageEnCours || (occupe ? arret : !nombre);
+    bouton.disabled = stockageEnCours || (occupe ? arret : !liste.length);
     bouton.textContent = occupe ? (arret ? "Arrêt demandé" : "Arrêter après cette image")
         : liste.some(reprendre) ? "Reprendre" : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
     $('[data-ia="vider"]').hidden = !serie || occupe;
@@ -359,6 +364,14 @@ function galerie() {
                 r.fournisseur === "bfl" && "Black Forest Labs"].filter(Boolean).join(" · "));
             if (r.erreur) info.className = "ia-echec";
             a.append(info);
+            if (i === 1 && peutRefairePion(id)) {
+                const b = document.createElement("button");
+                b.dataset.ia = "refaire-pion";
+                b.textContent = "Refaire le pion";
+                b.disabled = occupe || stockageEnCours || !valeur("flux");
+                b.title = !valeur("flux") ? "Renseigne ta clé FLUX dans Paramètres." : "Une seule génération payante";
+                a.append(b);
+            }
         } else {
             cadre.innerHTML = ico(i);
             const statut = a.querySelector(".ia-cout");
@@ -399,14 +412,18 @@ async function preparer() {
 
 async function illustrer(id, lot, i) {
     const refs = [];
+    // Adapter aussi les essais déjà enregistrés avec l’ancienne consigne.
+    const pionFlux = i === 1 && MODELES[id].cle === "flux";
+    const etape = pionFlux ? { ...serie.etapes[i], prompt: consignePionFlux } : serie.etapes[i];
     if (i && !lot[i].tache.id) {
-        const png = await window.imageVersBlobPng(lot[0].url, i === 4 ? "#FFFFFF" : "#FF00FF");
+        const png = pionFlux ? await referencePionFlux(lot[0].url)
+            : await window.imageVersBlobPng(lot[0].url, i === 4 ? "#FFFFFF" : "#FF00FF");
         if (!png) throw new Error("Portrait illisible.");
         refs.push(png);
         if (i === 3 && serie.habit) refs.push(serie.habit);
     }
     const { blob, prix } = await generer(id, valeur(MODELES[id].cle), { ...serie,
-        commandeCreee: () => garder(id, i) }, serie.etapes[i], refs, lot[i].tache);
+        commandeCreee: () => garder(id, i) }, etape, refs, lot[i].tache);
     if (!/^image\/(png|webp|jpeg)$/i.test(blob.type)) throw new Error("Format d’image inattendu.");
     const source = URL.createObjectURL(blob);
     try {
@@ -424,15 +441,19 @@ async function illustrer(id, lot, i) {
     }
 }
 
-async function lancer() {
+async function lancer(pionSeul = false) {
     if (occupe) { arret = true; pied(); return; }
     if (stockageEnCours || profilCourant() !== profil) return;
-    const liste = cibles();
+    if (pionSeul && (!peutRefairePion(onglet) || !valeur("flux"))) return;
+    const liste = pionSeul ? [onglet] : cibles();
     if (!liste.length) return;
     const reprise = liste.some(reprendre);
     const nombre = liste.reduce((n,id) => n + 5 - fait(id), 0);
     const modeles = liste.map(id => MODELES[id].nom);
-    if (!reprise && !confirm("Lancer " + nombre + (nombre === 1 ? " génération payante" : " générations payantes") +
+    if (pionSeul) {
+        if (!confirm("Refaire uniquement le pion avec " + modeles[0] + " ? Une génération payante. " +
+            "Le nouveau pion remplacera le précédent dans la galerie et sur Cloudinary. Les autres images seront conservées.")) return;
+    } else if (!reprise && !confirm("Lancer " + nombre + (nombre === 1 ? " génération payante" : " générations payantes") +
         " ?\n" + modeles.join(" · ") + "\nLes références seront envoyées aux fournisseurs sélectionnés. Les nouvelles images remplaceront les précédentes dans la galerie et sur Cloudinary.")) return;
     occupe = true;
     arret = false;
@@ -449,7 +470,10 @@ async function lancer() {
             tests.set(id, lot);
             if (id === liste[0]) changer(id);
             for (let i=0; i<etapes.length && !arret; i++) {
-                if (termine(lot[i]) || (reprise && !lot[i]?.tache?.id)) continue;
+                // Pendant une reprise, le pion précédent reste affiché jusqu’au succès.
+                if (reprise) {
+                    if (!lot[i]?.tache?.id) continue;
+                } else if (pionSeul ? i !== 1 : termine(lot[i])) continue;
                 if (profilCourant() !== profil) break;
                 message = MODELES[id].nom + " · " + etapes[i] + " · " + (i+1) + "/5";
                 const ancien = lot[i];
@@ -518,6 +542,7 @@ function agir(e) {
     if (["sauver", "oublier", "verifier-flux"].includes(b.dataset.ia)) gererCles(b.dataset.ia);
     if (b.dataset.ia === "vider") vider();
     if (b.dataset.ia === "lancer") lancer();
+    if (b.dataset.ia === "refaire-pion") lancer(true);
 }
 
 window.ouvrirTestIA = () => {

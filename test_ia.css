@@ -127,3 +127,5 @@
 #essai-ia #ia-etat-flux { flex-basis: 100%; color: #752c17; font-size: 15px; font-weight: bold; }
 #essai-ia #ia-etat-flux:empty { display: none; }
 #essai-ia #ia-etat-flux.ia-valide { color: #35511c; }
+#essai-ia [data-ia="refaire-pion"] { margin-top: 8px; padding: 6px 12px; font-size: 15px; color: #602f18; background: #fae9c4; }
+#essai-ia [data-ia="refaire-pion"]:enabled:hover { background: #752c17; color: #fff0cf; }
