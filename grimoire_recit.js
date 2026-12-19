@@ -458,7 +458,16 @@ function paginer(entrees) {
     let boite = boiteDeMesure(true);
     if (!boite) return pages;
     boite.innerHTML = enteteChapitre();
-    const deborde = () => boite.scrollHeight > boite.clientHeight + 1;
+    // WebKit peut omettre la marge basse dans scrollHeight. Vérifier aussi
+    // le bas du dernier paragraphe avant de passer à la feuille suivante.
+    const margeBasse = document.documentElement.classList.contains("lecture-ipad")
+        ? parseFloat(getComputedStyle(boite).paddingBottom) : 0;
+    const deborde = () => {
+        if (boite.scrollHeight > boite.clientHeight + 1) return true;
+        const fin = boite.lastElementChild;
+        return margeBasse > 0 && fin?.classList.contains("para-recit")
+            && fin.offsetTop + fin.offsetHeight > boite.clientHeight - margeBasse;
+    };
     const vide = () => !boite.querySelector(".para-recit");
     // (v346) Une page de droite promise à une image : elle se pose dès que sa page de
     // gauche est pleine ; les images qui attendent leur double page, dans l'ordre.
@@ -2163,7 +2172,9 @@ function sortir() {
 let redim = null;
 window.addEventListener("resize", () => { clearTimeout(redim); redim = setTimeout(() => { if (etat.actif) { etat.htmlPages = []; rendre(); } }, 250); });
 
-window.GRIMOIRE_RECIT = { imageRuban: IMAGE_RUBAN, attendusConnectes, rafraichirConnectes,
+window.GRIMOIRE_RECIT = {
+    messagesDepart: () => etat.idPartie === window.ID_PARTIE_COURANTE && (etat.initialRecu || window.INITIAL_CHAT_LOADED) ? etat.messages : null,
+    imageRuban: IMAGE_RUBAN, attendusConnectes, rafraichirConnectes,
     entrer, sortir, allerAuDepart, allerAuRecit, allerAuSommaireDuRecit, marqueDuRecit, archiverChapitre, supprimerChapitre, rendre, envoyer,
     construireEntrees, jetsEnAttente, reformuler, mesHeros,
     etat: () => ({ actif: etat.actif, idPartie: etat.idPartie, pagesRecit: etat.pagesRecit, verrou: etat.verrou, envoi: etat.envoi,

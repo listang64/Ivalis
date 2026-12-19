@@ -33,7 +33,7 @@ function partie() {
         }
     };
     ctx.window = ctx;
-    for (const nom of ["ia_master.js", "illustrations_recit.js"]) {
+    for (const nom of ["ia_master.js", "illustrations_recit.js", "poi_creation.js"]) {
         const code = readFileSync(new URL("../" + nom, import.meta.url), "utf8").replace(/^export /gm, "").replace(/^import .*$/gm, "");
         runInNewContext("(() => {\n" + code + "\n})()", ctx, { filename: nom });
     }
@@ -91,4 +91,31 @@ test("Décors sans personnage ni avatar joint, avec le style de Test IA", async 
     const essai = ctx.promptIllustrationRecit("Une place", [{ nom: "Héra" }], "STYLE_TEST", "scene");
     assert.match(essai.texte, /Héra/);
     assert.doesNotMatch(essai.texte, /ABSOLUMENT AUCUN PERSONNAGE/);
+});
+
+test("Un POI produit uniquement son illustration, y compris en régénération", async () => {
+    const { ctx, images, docs } = partie();
+    ctx.ID_PARTIE_COURANTE = "P";
+    ctx.tirerGrainePoi = () => ({ typeNom: "Temple" });
+    ctx.motsTerrainPoi = () => [];
+    let calques = 0;
+    ctx.fabriquerCalqueLieu = async () => { calques++; };
+    ctx.fetchMistral = async (_, corps) => {
+        assert.doesNotMatch(corps, /visuel_carte/);
+        return Response.json({ candidates: [{ content: { parts: [{ text: '{"nom":"Eos","prompt_image":"Empty temple"}' }] } }] });
+    };
+    const lieu = await ctx.creerLieuPoi({ region: 2, x: .3, y: .4 });
+    assert.equal((await lieu.images).URL_Cloudinary, "image.webp");
+    assert.equal(images.length, 1);
+    assert.equal(docs["Monde_Lieux/" + lieu.id].Position_Region.x, .3);
+    assert.equal(lieu.fiche.URL_Calque_Region, undefined);
+    ctx.document = { getElementById: () => null };
+    docs["Systeme_Parties/P"].Lieu_Actuel = lieu.id;
+    await ctx.regenererImagesLieuActuel();
+    assert.equal(images.length, 2);
+    assert.equal(docs["Monde_Lieux/" + lieu.id].URL_Icone_Carte, undefined);
+    const repere = await ctx.creerLieuPoi({ region: 2, x: .2, y: .2, sansImages: true });
+    await repere.images;
+    assert.equal(images.length, 2);
+    assert.equal(calques, 0);
 });

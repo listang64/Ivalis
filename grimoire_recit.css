@@ -15,6 +15,13 @@
   font-family: 'IM Fell English', 'Almendra', serif; font-size: calc(var(--u) * 3.75); line-height: 1.42;
   color: #24160b; overflow: hidden; hyphens: auto; -webkit-hyphens: auto;
 }
+/* Même espace imprimable dans le mesureur et sur les feuilles du livre.
+   Safari sur iPad peut agrandir le texte en changeant d'orientation. */
+.lecture-ipad .page-recit {
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  padding: calc(var(--u) * 11) calc(var(--u) * 11.5) calc(var(--u) * 13);
+}
+.lecture-ipad .page-recit > .para-recit { flex: none; overflow-wrap: anywhere; }
 .recit-mesureur { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
 .recit-mesureur::before, .recit-mesureur::after { display: none; }
 .recit-mesureur > .contenu-page { position: absolute; inset: 0; }

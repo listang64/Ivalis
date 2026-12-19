@@ -4070,7 +4070,10 @@ function ecouterPersonnagesDeLaPartie(idPartie) {
              window.afficherPisteInitiative(dataPartie.File_Attente_Combat || [], dataPartie.Phase_Combat || "Preparation");
          }
 
+         const changementDepart = !!window.PARTIE_DATA?.Depart_Refuse !== !!dataPartie.Depart_Refuse ||
+             !!window.PARTIE_DATA?.IA_En_Cours !== !!dataPartie.IA_En_Cours;
          window.PARTIE_DATA = dataPartie;
+         if (changementDepart) window.GRIMOIRE_LIEUX?.actualiserDepart?.();
          campRecu = true;
          preparerRegistre();
          // LE RÉCIT DU LIVRE (v300, grimoire_recit.js) : le Narrateur qui écrit.
@@ -4466,6 +4469,7 @@ window.veillerMusique = veillerMusique;
 //  Une erreur d'image ou une connexion lente ne doit jamais bloquer l'entrée.
 const surIPad = () => /iPad/.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 0 && /Mac/.test(navigator.platform));
+document.documentElement.classList.toggle("lecture-ipad", surIPad());
 window.PRECHARGEMENT_FAIT = false;
 // Ce que le préchargement a fait, en clair : combien d'images et en combien de
 // temps. C'est la première chose à lire quand un poste se traîne.

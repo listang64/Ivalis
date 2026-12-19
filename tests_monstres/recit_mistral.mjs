@@ -52,6 +52,7 @@ function partie(reponse = { action: "aucun" }) {
         fetchMistral: async (_, corps) => {
             appels.push(JSON.parse(corps));
             if (reponse instanceof Error) throw reponse;
+            if (typeof reponse === "function") reponse = reponse(data);
             return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reponse) }] } }] });
         },
         proposerVoyageGroupe: async v => {
@@ -62,7 +63,7 @@ function partie(reponse = { action: "aucun" }) {
         }
     };
     const ctx = {
-        window, crypto, console, EX, setInterval() {}, db: {}, doc() {}, deleteField: () => null,
+        window, crypto, console, EX, AbortSignal, setInterval() {}, db: {}, doc() {}, deleteField: () => null,
         localStorage: { getItem: () => ctx.joueur },
         runTransaction: async (_, agir) => agir({
             get: () => ({ data: () => structuredClone(data) }), update: (_, d) => Object.assign(data, d)
@@ -222,4 +223,36 @@ test("Les paroles et actions ont leur propre niveau de réflexion", async () => 
     await ecrire();
     assert.equal(requetes[0].reasoning_effort, "max");
     assert.equal(ia.lireReflexion(), "low");
+});
+
+const destination = { source: "lieux", mode: "aller", nom: "Arcaï", cibleId: "L-ARCAI" };
+test("Y aller vérifie la liberté du groupe avant tout vote et partage le refus", async () => {
+    const { data, voter, appels, voyages } = partie({ libre: false });
+    const scene = [{ Est_Narration_IA: true, Texte: "Vous êtes retenus dans le cachot." }];
+    const r = await voter("A", scene, null, destination);
+    assert.equal(r.refus, "Vous ne pouvez pas partir pour le moment.");
+    assert.ok(data.Depart_Refuse);
+    assert.equal(data.Depart_Recit, undefined);
+    assert.equal((await voter("B", scene, null, destination)).refus, r.refus);
+    assert.equal(appels.length, 1);
+    assert.match(appels[0].contents[0].parts[0].text, /cachot/);
+    assert.equal(voyages.length, 0);
+});
+
+test("Y aller ouvre le vote sans exiger d'intention écrite", async () => {
+    const { data, voter, appels } = partie({ libre: true });
+    const r = await voter("A", [], null, destination);
+    assert.ok(r.vote);
+    assert.equal(data.Depart_Recit.Destination.cibleId, destination.cibleId);
+    assert.equal(appels.length, 1);
+});
+
+test("Y aller ne verrouille rien sur panne, verdict invalide ou tour remplacé", async () => {
+    for (const reponse of [new Error("hors ligne"), { libre: "false" },
+        data => { data.Dernier_Tour_Recit = "autre"; return { libre: false }; }]) {
+        const { data, voter } = partie(reponse);
+        assert.ok((await voter("A", [], null, destination)).refus);
+        assert.equal(data.Depart_Recit, undefined);
+        assert.equal(data.Depart_Refuse, undefined);
+    }
 });

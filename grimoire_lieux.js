@@ -25,7 +25,7 @@ const reduire = (url, l) => (url && globalThis.IMAGES ? globalThis.IMAGES.url(ur
 
 let pages = null, fiche = null, sig = "";
 // La vue : une région choisie (ou toutes), une fiche ouverte, un bâtiment déplié ; la note d'un geste.
-let regionAutomatique = true;
+let regionAutomatique = true, verification = null;
 const vue = { region: null, fiche: "", batiment: "", note: "" };
 const batiments = new Map();
 
@@ -84,6 +84,9 @@ const nomDe = (e) => e.Nom_Connu || (lieuxDuMonde()[e.ID_Lieu || e.id] || {}).no
 const reelDe = (e) => lieuxDuMonde()[e.ID_Lieu || e.id] || null;
 const ici = () => partie().Lieu_Actuel || "";
 const regionDuGroupe = () => Number((partie().Position_Groupe || {}).Region) || 0;
+const departBloque = () => !!(verification || partie().Depart_Refuse || partie().IA_En_Cours);
+const avisDepart = () => partie().Depart_Refuse ? window.VOYAGE_RP?.REFUS_DEPART :
+    verification ? "Vérification du départ…" : "";
 const voyageEnCours = () => { const v = partie().Voyage_Groupe; return !!(v && v.Id && v.Etat); };
 // Les deux panoramas publics font exception à la règle de la première visite.
 function imageDe(e) {
@@ -255,7 +258,7 @@ function ligneLieu({ e, surPlace, jours: j }) {
         </button>
         <div class="trajet-atlas">${surPlace ? "<em>Sur place</em>" :
             `<button type="button" class="cartel-atlas" data-action="lieux" data-li="${connu ? "aller" : "chercher"}" data-id="${echapper(e.id)}"
-                aria-label="${connu ? "Y aller" : "Chercher"} · ${echapper(nomDe(e))}"${voyageEnCours() ? " disabled" : ""}>${connu ? "Y aller" : "Chercher"}</button>
+                aria-label="${connu ? "Y aller" : "Chercher"} · ${echapper(nomDe(e))}"${voyageEnCours() || departBloque() ? " disabled" : ""}>${connu ? "Y aller" : "Chercher"}</button>
               <em>${j ? j + " jour" + (j > 1 ? "s" : "") : EX.NOMS_ETATS[e.Etat] || ""}</em>`}
         </div>
       </li>`;
@@ -278,7 +281,7 @@ function htmlRegistreDroite(s) {
         <div class="filets-atlas"><span class="cartel-atlas">Lieux découverts</span></div>
         ${l.length ? `<ul class="liste-lieux defile-fiche">${l.map(ligneLieu).join("")}</ul>` :
           `<div class="vide-atlas">${gravure(indexRegion.get(vue.region) ?? 8)}<i>${vide}</i></div>`}
-        <p class="message-lieux" aria-live="polite">${echapper((!vue.fiche && vue.note) || (voyageEnCours() ? "Un voyage est déjà en cours." : ""))}</p>
+        <p class="message-lieux" aria-live="polite">${echapper(avisDepart() || (!vue.fiche && vue.note) || (voyageEnCours() ? "Un voyage est déjà en cours." : ""))}</p>
         <div class="vallee-atlas">${gravure(-1)}</div>
       </div>`;
 }
@@ -291,8 +294,8 @@ function htmlActions(e) {
     if (ici() && ici() === id) return `<p class="note-lieux">Le groupe y est.</p>`;
     const j = joursJusqua(e), occupe = voyageEnCours();
     const bouton = rang >= 2 && (r || e.Position)
-        ? `<button type="button" class="cartel-atlas bouton-lieux" data-action="lieux" data-li="aller" data-id="${echapper(e.id)}"${occupe ? " disabled" : ""}>Y aller${j ? ` <small>(≈ ${j} jour${j > 1 ? "s" : ""})</small>` : ""}</button>`
-        : `<button type="button" class="cartel-atlas bouton-lieux" data-action="lieux" data-li="chercher" data-id="${echapper(e.id)}"${occupe ? " disabled" : ""} title="Le groupe sait seulement qu'il existe : trois jours de recherche au plus, une fois sur place">Chercher ce lieu</button>`;
+        ? `<button type="button" class="cartel-atlas bouton-lieux" data-action="lieux" data-li="aller" data-id="${echapper(e.id)}"${occupe || departBloque() ? " disabled" : ""}>Y aller${j ? ` <small>(≈ ${j} jour${j > 1 ? "s" : ""})</small>` : ""}</button>`
+        : `<button type="button" class="cartel-atlas bouton-lieux" data-action="lieux" data-li="chercher" data-id="${echapper(e.id)}"${occupe || departBloque() ? " disabled" : ""} title="Le groupe sait seulement qu'il existe : trois jours de recherche au plus, une fois sur place">Chercher ce lieu</button>`;
     const dev = estDev() && (r || e.Position)
         ? `<button type="button" class="bouton-dev-clan" data-action="lieux" data-li="teleporter" data-id="${echapper(e.id)}">Téléporter ici (DEV)</button>` : "";
     return `<div class="actions-lieux">${bouton}${occupe ? `<small class="note-lieux">Un voyage est déjà en cours.</small>` : ""}${dev}</div>`;
@@ -355,7 +358,7 @@ function htmlFicheGauche(e) {
           <button type="button" class="cartel-atlas retour-lieux" data-action="lieux" data-li="registre">‹ Lieux découverts</button>
           ${htmlActions(e)}
         </div>
-        <p class="message-lieux" aria-live="polite">${echapper(vue.note)}</p>
+        <p class="message-lieux" aria-live="polite">${echapper(avisDepart() || vue.note)}</p>
         ${grecque}
       </div>`;
 }
@@ -467,10 +470,21 @@ function maj(force, transition = false) {
     if (e) rendreFiche(e, transition && ficheVisible);
     poser();
 }
+// Garder les fiches et le défilement en place pendant la vérification.
+function actualiserDepart() {
+    for (const page of [pages?.d, fiche?.g]) {
+        if (!page) continue;
+        page.querySelectorAll('[data-li="aller"],[data-li="chercher"]').forEach(b => {
+            b.disabled = departBloque() || voyageEnCours();
+        });
+        const note = page.querySelector(".message-lieux");
+        if (note) note.textContent = avisDepart() || (page === (vue.fiche ? fiche.g : pages.d) ? vue.note : "");
+    }
+}
 function noter(t) {
     vue.note = t || "";
     const n = (vue.fiche ? fiche.g : pages.d).querySelector(".message-lieux");
-    if (n) n.textContent = vue.note;
+    if (n) n.textContent = avisDepart() || vue.note;
 }
 // Les bâtiments sont créés avant leur image. Observer les lignes visibles le
 // temps que la vue arrive, puis conserver le résultat pour les rendus suivants.
@@ -565,19 +579,24 @@ export async function agir(cible) {
     if (li === "aller" || li === "chercher") {
         son();
         if (!window.VOYAGE_RP || typeof window.VOYAGE_RP.voterDepart !== "function") return noter("Le voyage n'est pas prêt.");
-        noter("Le groupe en parle…");
+        if (cible.disabled || departBloque() || voyageEnCours()) return;
+        const demande = verification = {};
+        vue.note = "";
+        actualiserDepart();
         const o = li === "aller" ? { mode: "aller", cibleId: e.ID_Lieu || e.id, nom: nomDe(e), source: "lieux", silencieux: true }
                                  : { mode: "chercher", cibleId: e.id, nom: nomDe(e), region: Number(e.Region) || 0, source: "lieux", silencieux: true };
         let r = null;
         try {
-            window.GRIMOIRE_RECIT?.allerAuDepart();
-            r = await window.VOYAGE_RP.voterDepart([], o);
-            if (r?.refus) window.annoncerVoyage?.(r.refus);
+            r = await window.VOYAGE_RP.voterDepart(window.GRIMOIRE_RECIT?.messagesDepart(), o);
         } catch (er) { console.warn("[Lieux] Le voyage :", er); }
+        if (demande !== verification) return;
+        verification = null;
+        actualiserDepart();
         if (!r) return noter("Le voyage n'a pas pu être proposé.");
-        if (r.refus) return noter(r.refus);
+        if (r.refus) return noter(partie().Depart_Refuse ? "" : r.refus);
         if (r.occupe) return noter("Un voyage est déjà en cours.");
         if (r.combat) return noter("Pas pendant un combat.");
+        if (r.vote) window.GRIMOIRE_RECIT?.allerAuDepart();
         noter(r.vote ? "Le vote est lancé : chacun dit s'il est d'accord." : "Le groupe se met en route.");
         return;
     }
@@ -615,7 +634,7 @@ function signaler(oui) {
     const b = document.querySelector('.onglet-livre[data-onglet="lieux"]');
     if (b) b.classList.toggle("nouveaute", !!oui);
 }
-window.addEventListener("partie-courante-maj", () => { regionAutomatique = true; vue.fiche = ""; vue.batiment = ""; vue.note = ""; sig = ""; suspendre(); effacerFiche(); batiments.clear(); });
+window.addEventListener("partie-courante-maj", () => { verification = null; regionAutomatique = true; vue.fiche = ""; vue.batiment = ""; vue.note = ""; sig = ""; suspendre(); effacerFiche(); batiments.clear(); });
 window.addEventListener("lieu-decouvert", () => signaler(true));
 window.addEventListener("zones-livre-maj", () => maj(true));
 window.addEventListener("villages-regionaux-maj", () => maj(true));
@@ -628,4 +647,4 @@ setInterval(() => {
     try { const g = G(); if (!g || !g.enPartie || !g.enPartie()) return; poser(); maj(); } catch (e) { console.warn("Le livre : les lieux connus", e); }
 }, 1500);
 
-window.GRIMOIRE_LIEUX = { ouvrir, agir, regionsConnues, titreRegion, maj: () => maj(true), vue: () => ({ ...vue }), pages: () => vue.fiche ? [fiche.g, fiche.d] : pages ? [pages.g, pages.d] : [] };
+window.GRIMOIRE_LIEUX = { ouvrir, agir, actualiserDepart, regionsConnues, titreRegion, maj: () => maj(true), vue: () => ({ ...vue }), pages: () => vue.fiche ? [fiche.g, fiche.d] : pages ? [pages.g, pages.d] : [] };

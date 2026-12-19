@@ -1,30 +1,15 @@
 // =========================================================================
 //  IVALIS — LA CRÉATION D'UN POINT D'INTÉRÊT (v277, MIA_POI)
 // =========================================================================
-//  Nico : « dès que les joueurs choisissent tous d'aller vers ce POI, tu
-//  lances la création de ce lieu. Base-toi sur ce qui existait (MIA_CARTO).
-//  Envoie le descriptif de la région à l'IA générateur de lieu. Donne-lui,
-//  comme l'IA qui crée les PNJ, une légère ondulation de température, et des
-//  règles de création : pas de trucs farfelus, on reste dans un monde
-//  antique fantastique. Ça enregistre le lieu dans la base. L'image qu'on met
-//  au-dessus de la carte comme pour les villages : on découpe, on envoie, on
-//  dessine au centre du carré le lieu bien intégré. Puis l'IA crée une image
-//  du lieu (affichée quand on clique dessus, et dans sa bulle du chat). Et
-//  tout ce qu'il faut pour ce lieu dans la base : ça peut être des villages,
-//  des camps, plein d'autres choses, un bâtiment comme plusieurs. Juste pas
-//  de grosse ville. »
-//
 //  LE CHEMIN (creerLieuPoi) :
 //    1. le terrain du point (MIA_TERRAIN, environnement_mj.js, sans le garder) ;
 //    2. la graine tirée dans le catalogue (poi_catalogue.js), selon ce
 //       terrain et la région ;
 //    3. MIA_POI (Mistral, 0,80 à 1,20 °C au hasard) brode le lieu : nom,
-//       description, sécurité, peuple, accroche pour le MJ, bâtiments, ce qu'on
-//       dessine sur la carte et l'illustration — sous des règles strictes ;
+//       description, sécurité, peuple, accroche pour le MJ, bâtiments et illustration — sous des règles strictes ;
 //    4. la fiche (Monde_Lieux) en base : le lieu existe dès ce moment, le MJ
 //       peut parler ;
-//    5. EN FOND : le calque sur la carte (comme les villages, v273) et
-//       l'illustration du lieu (comme MIA_CARTO).
+//    5. Une seule illustration, commune au récit et à la fiche du lieu.
 //
 //  (v564) LES BÂTIMENTS NAISSENT QUAND ON Y ENTRE. Nico : « normalement les
 //  bâtiments se créent quand les joueurs vont dedans en RP, pas à la création
@@ -106,7 +91,6 @@ Réponds OBLIGATOIREMENT avec un JSON valide, exactement dans ce format :
   "accroche_mj": "Pour le Maître du Jeu seulement : ce qui se trame ici, qui peut entrer en scène, ce que les héros peuvent y gagner ou y perdre.",
   "stigmates": "L'atmosphère en une phrase courte (odeurs, bruits, lumière)",
   "batiments": [ { "nom": "…", "description": "L'intérieur, ce qu'on y trouve, qui s'y tient", "stigmates": "…", "prompt_image": "ENGLISH, physical elements of the interior only" } ],
-  "visuel_carte": "A very short ENGLISH description of this place seen from above on a map: its shape, materials and one notable feature. Physical elements only, no style words.",
   "prompt_image": "An ENGLISH description of the place as a landscape illustration (physical elements only, no characters, no style words)."
 }
 « securite » est un de : ${SECURITES.join(", ")}. « batiments » contient exactement ${graine.batiments} élément(s).`;
@@ -132,7 +116,7 @@ async function inventerLieu(c, region, graine, terrain, nomsExistants, lieuxProc
         accroche: String(l.accroche_mj || "").trim(), stigmates: String(l.stigmates || "").trim(),
         batiments: batiments.map(b => ({ nom: String(b.nom).trim(), description: String(b.description || "").trim(),
                                          stigmates: String(b.stigmates || "").trim(), prompt: String(b.prompt_image || b.nom).trim() })),
-        visuel: String(l.visuel_carte || graine.typeNom).trim(), prompt: String(l.prompt_image || l.nom).trim(), temperature
+        prompt: String(l.prompt_image || l.nom).trim(), temperature
     };
 }
 
@@ -164,33 +148,25 @@ window.creerLieuPoi = async function(options) {
     const fiche = {
         Nom_Du_Lieu: lieu.nom, Description_Global: lieu.description, Niveau_De_Securite: lieu.securite,
         Peuple_Dominant: lieu.peuple, Type_Lieu: lieu.type, Famille_POI: graine.familleNom, Graine_POI: graine,
-        Accroche_MJ: lieu.accroche, Visuel_Village: lieu.visuel, Prompt_Image: lieu.prompt,
-        Reputations: {}, Stigmates: lieu.stigmates, URL_Cloudinary: "", URL_Calque_Region: "",
+        Accroche_MJ: lieu.accroche, Prompt_Image: lieu.prompt,
+        Reputations: {}, Stigmates: lieu.stigmates, URL_Cloudinary: "",
         Carte_Regionale: region, Position_Region: { x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5, taille: TAILLE_POI },
         Origine: o.origine || (o.impose && !o.impose.rumeur ? "Mission" : "POI"), ...(o.impose && o.impose.missionId ? { Mission_Guilde: o.impose.missionId } : {}),
         // (v563) Le cahier « Exploration RP » : un lieu né d'une partie le dit (ID_Partie) ; le registre des lieux connus
         // de cette partie le suit (decouvertes.js).
-        Decouvert_Par: window.ID_PARTIE_COURANTE || "", ID_Partie: window.ID_PARTIE_COURANTE || "", Cree_Le: Date.now(), Calque_Plein: true,
+        Decouvert_Par: window.ID_PARTIE_COURANTE || "", ID_Partie: window.ID_PARTIE_COURANTE || "", Cree_Le: Date.now(),
         // (v564) Les bâtiments : des idées, créés quand le groupe y entre (MIA_Batiment, ia_master.js).
         Batiments_Prevus: lieu.batiments.map(b => ({ Nom: b.nom, Description: b.description, Stigmates: b.stigmates, Prompt_Image: b.prompt }))
     };
     await setDoc(doc(db, "Monde_Lieux", id), fiche);
     const batiments = [];
-    // Tout de suite sur la carte (le calque viendra).
+    // Garder les coordonnées pour les trajets et le registre.
     if (window.VILLAGES_REGIONAUX && typeof window.appliquerLieuLocal === "function") window.appliquerLieuLocal(id, fiche);
     console.log(`[MIA_POI] 🏛️ « ${lieu.nom} » (${lieu.type}) est né : ${fiche.Batiments_Prevus.length} bâtiment(s) prévu(s), créé(s) quand le groupe y entrera.`);
-    // 5. Les images, en fond. (v563) `o.sansImages` (un lieu repéré par l'éclaireur) : elles attendent la première
-    // visite du groupe (decouvertes.js, illustrerSiBesoin).
+    // L'éclaireur laisse la première visite déclencher l'illustration (decouvertes.js).
     if (o.sansImages) return { id, nom: lieu.nom, type: lieu.type, fiche, graine, batiments, images: Promise.resolve({}) };
     const images = (async () => {
         const maj = {};
-        try {
-            if (typeof window.fabriquerCalqueLieu === "function") {
-                maj.URL_Calque_Region = await window.fabriquerCalqueLieu({ region, x, y, taille: TAILLE_POI }, lieu.visuel, "this small landmark");
-                await updateDoc(doc(db, "Monde_Lieux", id), { URL_Calque_Region: maj.URL_Calque_Region });
-                if (typeof window.appliquerLieuLocal === "function") window.appliquerLieuLocal(id, { ...fiche, ...maj });
-            }
-        } catch (e) { console.error("[MIA_POI] Le calque n'a pas abouti :", e); }
         try {
             if (typeof window.genererImageLieu === "function") {
                 const url = await window.genererImageLieu(`${lieu.nom} — ${lieu.prompt}`);

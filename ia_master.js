@@ -1450,54 +1450,7 @@ Sinon, ne fais rien.`;
     } catch (e) { console.error("[MIA_MORT] Erreur silencieuse :", e); }
 }
 
-// =========================================================================
-//  NOUVEAU : MIA_CARTO (Création procédurale de régions inexplorées)
-// =========================================================================
-
-async function genererEtStockerIconeCarte(nomLieu, descriptionLieu) {
-    const cles = { openai: localStorage.getItem("ivalis_OPENAI_API_KEY")?.trim() };
-    if (!cles.openai) return "";
-
-    console.log("✒️ [MIA_Carto] Dessin de l'icône sur la carte avec gpt-image-1.5...");
-    
-    // NOUVEAU PROMPT : Force un symbole ultra-minimaliste, isolé au centre, sans fond ni cadre.
-    const promptOpenAI = `A single, tiny, extremely minimalist map symbol representing: ${nomLieu}. 
-    STYLE OBLIGATOIRE: Crude ink doodle, stencil style. Only 3 or 4 thick black lines. 
-    CRITICAL: The symbol MUST be completely isolated in the exact center of the image. Leave massive empty transparent space around it. DO NOT draw any background. DO NOT draw a square or a frame. DO NOT draw a full landscape. Just a single floating abstract sketch. No shading, no small details.`;
-
-    // LE PAYLOAD MAGIQUE (gpt-image-1.5 avec fond transparent)
-    const payloadOpenAI = { 
-        model: "gpt-image-1.5", 
-        prompt: promptOpenAI, 
-        size: "1024x1024",
-        background: "transparent",
-        output_format: "png",
-        quality: "low",
-        moderation: "low",
-        n: 1
-    };
-
-    let texteReponseOpenAI = "";
-    try {
-        const res = await fetch("https://api.openai.com/v1/images/generations", {
-            method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai }, body: JSON.stringify(payloadOpenAI)
-        });
-        texteReponseOpenAI = await res.text();
-    } catch (e) { return ""; }
-
-    let jsonOpenAI;
-    try { jsonOpenAI = JSON.parse(texteReponseOpenAI); } catch (e) { return ""; }
-    if (!jsonOpenAI.data || jsonOpenAI.data.length === 0) return "";
-
-    let imageSource = jsonOpenAI.data[0].url || ("data:image/png;base64," + jsonOpenAI.data[0].b64_json);
-
-    // (v566) Le service des images (images_service.js).
-    try { return (await globalThis.IMAGES.deposer(imageSource, { dossier: "Icones_Cartes" })).url; } catch (e) { return ""; }
-}
-
-// (v275) MIA_CARTO, qui inventait un lieu à chaque arrivée sur une case de la
-// grille, n'existe plus : le groupe voyage sur les cartes (voyage_groupe.js).
-// Ses peintres servent aux lieux découverts en voyage (v277, poi_creation.js).
+// Une seule image pour la fiche et le récit.
 window.genererImageLieu = genererEtStockerImageLieu;
 // Le lieu où se tiennent les héros, ses bâtiments et ses PNJ (v278 : le lieu
 // du combat, les ennemis qu'on y affronte).
@@ -1538,7 +1491,7 @@ window.regenererImagesLieuActuel = async function() {
     const imageCharge = document.getElementById("image-chargement-ia");
 
     if (ecranCharge && titreCharge && imageCharge) {
-        titreCharge.innerText = "Régénération de la région en cours...";
+        titreCharge.innerText = "Régénération du lieu en cours…";
         imageCharge.dataset.oldSrc = imageCharge.src;
         imageCharge.src = globalThis.IMAGES.url("img:voyage_yhokpd.png"); 
         ecranCharge.style.display = "flex";
@@ -1547,20 +1500,8 @@ window.regenererImagesLieuActuel = async function() {
     try {
         console.log(`[Régénération] Lancement pour ${dataLieu.Nom_Du_Lieu}...`);
         
-        // 3. On relance les deux requêtes API avec les données existantes
-        const [urlImage, urlIcone] = await Promise.all([
-            genererEtStockerImageLieu(dataLieu.Nom_Du_Lieu + " - " + dataLieu.Description_Global),
-            genererEtStockerIconeCarte(dataLieu.Nom_Du_Lieu, dataLieu.Description_Global)
-        ]);
-
-        let maj = {};
-        if (urlImage) maj.URL_Cloudinary = urlImage;
-        if (urlIcone) maj.URL_Icone_Carte = urlIcone;
-
-        // 4. On écrase les anciennes images dans la BDD
-        if (Object.keys(maj).length > 0) {
-            await updateDoc(doc(db, "Monde_Lieux", idLieu), maj);
-        }
+        const urlImage = await genererEtStockerImageLieu(dataLieu.Nom_Du_Lieu + " - " + dataLieu.Description_Global);
+        if (urlImage) await updateDoc(doc(db, "Monde_Lieux", idLieu), { URL_Cloudinary: urlImage });
     } catch (e) {
         console.error("Erreur lors de la régénération :", e);
         alert("Une interférence magique a fait échouer la peinture.");
@@ -2289,7 +2230,7 @@ window.declencherTourIA = async function(options) {
             const snapVerrou = await tx.get(refPartieVerrou);
             const d = snapVerrou.data();
             if (!d || d.IA_En_Cours || (!issueCombat && d.Depart_Recit?.Expire > Date.now())) return false;
-            tx.update(refPartieVerrou, { IA_En_Cours: true, IA_Tour: tourId, IA_Depuis: Date.now(), Appel_Narrateur: {}, Depart_Refuse: null });
+            tx.update(refPartieVerrou, { IA_En_Cours: true, IA_Tour: tourId, Dernier_Tour_Recit: tourId, IA_Depuis: Date.now(), Appel_Narrateur: {}, Depart_Refuse: null });
             return true;
         });
     } catch (e) { console.error("[Tour IA] Le verrou :", e); }

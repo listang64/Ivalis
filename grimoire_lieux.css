@@ -130,6 +130,7 @@
 .trajet-atlas { flex: none; display: flex; align-items: center; justify-content: center; flex-direction: column; width: 21%; gap: .32em; font-size: calc(2.95 * var(--u)); }
 .trajet-atlas button.cartel-atlas { width: 96%; padding: .25em 0; touch-action: pan-y; }
 .trajet-atlas button:enabled:hover { filter: drop-shadow(0 0 2px #9b580a); }
+.atlas button[data-li="aller"]:disabled { filter: grayscale(1); }
 .trajet-atlas button:disabled { opacity: .5; cursor: default; }
 .vide-atlas { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8em; color: #684728; text-align: center; font-size: calc(3.25 * var(--u)); }
 .vide-atlas .gravure-atlas { width: 30%; aspect-ratio: 2; opacity: .65; }
