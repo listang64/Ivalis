@@ -370,6 +370,7 @@ Réponds UNIQUEMENT en JSON :
 async function appelJson(prompt, consigne, modele) {
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: consigne }] }],
                                    generationConfig: { temperature: 0.9, responseMimeType: "application/json" } });
+    if (modele === "mistral-5-flash") return window.MISTRAL_NARRATEUR.demanderJSON(corps, "missions");
     let rep = await window.fetchGemini("missions", corps, modele ? { modele } : undefined);
     if (!rep.ok && modele) rep = await window.fetchGemini("missions", corps);          // le modèle du Narrateur refusé : le modèle léger
     const json = await rep.json();
@@ -410,9 +411,11 @@ export async function preparerMission() {
             } catch (e) { console.error("Missions : le lieu de la mission", e); await setDoc(refMission(id), { Lieu_En_Creation: deleteField() }, { merge: true }); }
         }
         // Le plan.
-        if (!(missionEnCours && missionEnCours.Plan) && window.cleGemini && window.cleGemini("missions") && await prendre("Plan_En_Cours")) {
+        const modelePlan = modeleNarrateur();
+        const clePlan = modelePlan === "mistral-5-flash" ? window.MISTRAL_NARRATEUR.cle() : window.cleGemini?.("missions");
+        if (!(missionEnCours && missionEnCours.Plan) && clePlan && await prendre("Plan_En_Cours")) {
             try {
-                const plan = await appelJson(promptPlan(d.Mission, d.Mission.Lieu), "Prépare le plan de cette mission.", modeleNarrateur());
+                const plan = await appelJson(promptPlan(d.Mission, d.Mission.Lieu), "Prépare le plan de cette mission.", modelePlan);
                 await setDoc(refMission(id), { Plan: plan, Plan_En_Cours: deleteField() }, { merge: true });
             } catch (e) { console.error("MIA_PLAN_MISSION :", e); await setDoc(refMission(id), { Plan_En_Cours: deleteField() }, { merge: true }); }
         }

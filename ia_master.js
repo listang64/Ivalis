@@ -1654,6 +1654,7 @@ const MODELE_NARRATEUR_DEFAUT = "gemini-3.8-flash";
 const MODELE_NARRATEUR_SECOURS = "gemini-flash-lite-latest";
 window.MODELES_NARRATEUR = [
     { id: "gemini-3.8-flash", nom: "Gemini 3.8 Flash (conseillé)", reflexion: true },
+    { id: "mistral-5-flash", nom: "Mistral 5 Flash", reflexion: true },
     { id: "gemini-4-argon", nom: "Gemini 4 Argon (plus beau style, payant, plus lent)", reflexion: true },
     { id: "gemini-flash-lite-latest", nom: "Gemini Flash-Lite (l'ancien, le plus rapide)", reflexion: false }
 ];
@@ -1665,7 +1666,8 @@ window.reglagesNarrateur = function () {
     let modele = "", reflexion = "", caracteres = NaN;
     try { modele = localStorage.getItem("ivalis_MJ_MODELE") || ""; reflexion = localStorage.getItem("ivalis_MJ_REFLEXION") || ""; caracteres = Number(localStorage.getItem("ivalis_MJ_CARACTERES")); } catch (e) {}
     if (!window.MODELES_NARRATEUR.some(m => m.id === modele)) modele = MODELE_NARRATEUR_DEFAUT;
-    if (reflexion !== "low") reflexion = "medium";
+    if (modele === "mistral-5-flash") reflexion = window.MISTRAL_NARRATEUR.reflexion(localStorage.getItem("ivalis_MJ_REFLEXION_MISTRAL"));
+    else if (reflexion !== "low") reflexion = "medium";
     caracteres = Number.isFinite(caracteres) && caracteres > 0 ? Math.round(Math.min(CARACTERES_NARRATEUR_MAX, Math.max(CARACTERES_NARRATEUR_MIN, caracteres))) : CARACTERES_NARRATEUR_DEFAUT;
     return { modele, reflexion, caracteres };
 };
@@ -1697,7 +1699,9 @@ const texteDesParts = (data) => ((data && data.candidates && data.candidates[0] 
 // bloc (JSON) est acceptée aussi. Rend { texte, tokens } ; une erreur HTTP
 // porte son statut (`e.statut`).
 async function appelNarrateurEnFlux(modele, corps, cle, surTexte) {
-    const reponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:streamGenerateContent?alt=sse&key=${cle}`, {
+    const mistral = modele === "mistral-5-flash";
+    const reponse = mistral ? await window.MISTRAL_NARRATEUR.envoyer(JSON.parse(corps), true)
+        : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:streamGenerateContent?alt=sse&key=${cle}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: corps
     });
     if (!reponse.ok) {
@@ -1708,6 +1712,7 @@ async function appelNarrateurEnFlux(modele, corps, cle, surTexte) {
     let texte = "", tokens = 0, usage = null, fin = "";
     const lireMorceau = (data) => {
         if (!data) return;
+        if (mistral) data = window.MISTRAL_NARRATEUR.morceau(data);
         if (data.error) { const err = new Error(data.error.message || "Erreur"); err.statut = data.error.code; throw err; }
         // (v430) Pourquoi la réponse s'arrête (STOP, MAX_TOKENS…) : une réponse coupée se reprend.
         const c0 = data.candidates && data.candidates[0];
@@ -1778,10 +1783,15 @@ window.raccorderNarrateur = raccorder;
 // pour ouvrir le parchemin avant la fin. Une fois qu'un morceau est parti, on
 // ne recommence plus : en cas de coupure, le récit s'arrête là où il en est.
 async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTentatives = 3, surTexte = null) {
-    const cleGemini = localStorage.getItem("ivalis_GEMINI_API_KEY");
-    if (!cleGemini) return null;
+    const reglages = window.reglagesNarrateur();
+    let modele = reglages.modele;
+    const mistral = modele === "mistral-5-flash";
+    const cles = mistral ? [] : typeof window.clesGeminiPour === "function"
+        ? window.clesGeminiPour() : [localStorage.getItem("ivalis_GEMINI_API_KEY")];
+    if (!mistral && !cles[0]) return null;
 
-    const temperatureIA = parseFloat(localStorage.getItem("ivalis_IA_TEMPERATURE")) || 1.0;
+    const temperature = parseFloat(localStorage.getItem("ivalis_IA_TEMPERATURE"));
+    const temperatureIA = Number.isFinite(temperature) ? temperature : 1.0;
 
     // Le cerveau du Narrateur : celui de la base (Paramètres, INST_10895) s'il
     // existe, sinon celui du livre (v300, PROMPT_NARRATEUR_LIVRE).
@@ -1795,7 +1805,7 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
     const themes = window.CAMP && typeof window.CAMP.consignesThemes === "function" ? window.CAMP.consignesThemes() : "";
     // (v506) La magie est courante à Ivalis (lore_ivalis.js) : quel que soit le cerveau du Narrateur.
     const magie = window.REGLE_MAGIE_IVALIS || "";
-    const longueur = window.consigneLongueurNarrateur(window.reglagesNarrateur().caracteres);   // (v523)
+    const longueur = window.consigneLongueurNarrateur(reglages.caracteres);   // (v523)
     const promptSysteme = instructionMJ + "\n\n" + CONSIGNES_NARRATEUR_TOUJOURS + "\n\n" + longueur + (magie ? "\n\n" + magie : "") + (themes ? "\n\n" + themes : "") + "\n\n" + contexteFormate + "\n\nContinue l'histoire en répondant à la dernière action.";
     const bodyRequete = {
         systemInstruction: { parts: [{ text: promptSysteme }] },
@@ -1809,12 +1819,9 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
         ]
     };
 
-    const reglages = window.reglagesNarrateur();
-    let modele = reglages.modele;
     let dejaEnvoye = false, texteRecu = "";
     // (v312) Les deux clés : la seconde prend le relais d'une première à court
     // de crédit ou de quota (402, 429, 503), comme pour les autres IA.
-    const cles = typeof window.clesGeminiPour === "function" ? window.clesGeminiPour() : [cleGemini];
     let iCle = 0;
     const relais = surTexte ? (t) => { dejaEnvoye = true; texteRecu = t; surTexte(t); } : null;
     // (v430) LA REPRISE d'une réponse coupée (reponseCoupee, plus haut) : deux essais au plus ;
@@ -1823,16 +1830,27 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
         let texteTotal = deja;
         for (let essai = 1; essai <= 2 && reponseCoupee(texteTotal, essai === 1 ? pourquoi : ""); essai++) {
             console.warn(`✂️ [Narrateur] Réponse coupée (${pourquoi || "sans ponctuation finale"}) : reprise ${essai}/2.`);
+            // Mistral peut supprimer l’espace initial. Lui demander de reprendre le
+            // dernier mot permet aussi de recoller un mot coupé entre deux morceaux.
+            const mot = mistral && texteTotal.match(/[\p{L}\p{M}]+$/u)?.[0];
+            const consigne = mot ? "Continue ta réponse coupée. Commence en réécrivant uniquement le dernier mot, même s’il est incomplet, puis poursuis sans préambule." : CONSIGNE_REPRISE;
+            const joindre = (base, suite) => {
+                if (!mot) return raccorder(base, suite);
+                const debut = suite.trimStart();
+                if (debut.startsWith(mot)) return base + debut.slice(mot.length);
+                if (mot.startsWith(debut)) return base;
+                return raccorder(base, /^[\p{L}]/u.test(suite) ? " " + suite : suite);
+            };
             const corpsReprise = { ...bodyRequete, contents: [...bodyRequete.contents, { role: "model", parts: [{ text: texteTotal }] },
-                                                               { role: "user", parts: [{ text: CONSIGNE_REPRISE }] }] };
+                                                               { role: "user", parts: [{ text: consigne }] }] };
             try {
                 const base = texteTotal;
-                const r = await appelNarrateurEnFlux(modele, corpsNarrateur(corpsReprise, modele, reglages.reflexion), cles[iCle] || cleGemini,
-                                                     surTexte ? (t) => { texteRecu = raccorder(base, t); surTexte(texteRecu); } : null);
+                const r = await appelNarrateurEnFlux(modele, corpsNarrateur(corpsReprise, modele, reglages.reflexion), cles[iCle],
+                                                     surTexte ? (t) => { texteRecu = joindre(base, t); surTexte(texteRecu); } : null);
                 if (r.usage && window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, r.usage);
                 if (typeof window.ajouterTokens === "function") window.ajouterTokens(r.tokens);
                 if (!r.texte.trim()) break;
-                texteTotal = raccorder(base, r.texte);
+                texteTotal = joindre(base, r.texte);
                 pourquoi = r.fin;
             } catch (e) { console.warn("[Narrateur] La reprise a échoué :", e.message); break; }
         }
@@ -1842,7 +1860,7 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
     for (let tentative = 1; tentative <= maxTentatives; tentative++) {
         try {
             console.log(`✍️ [Narrateur] ${modele} (réflexion ${reglages.reflexion}) — tentative ${tentative}/${maxTentatives}`);
-            const { texte, tokens, usage, fin } = await appelNarrateurEnFlux(modele, corpsNarrateur(bodyRequete, modele, reglages.reflexion), cles[iCle] || cleGemini, relais);
+            const { texte, tokens, usage, fin } = await appelNarrateurEnFlux(modele, corpsNarrateur(bodyRequete, modele, reglages.reflexion), cles[iCle], relais);
             // Les dépenses du tour (v293, depenses_ia.js) : ce que le narrateur a lu et écrit.
             if (usage && window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, usage);
             if (!texte.trim()) throw new Error("réponse vide");
@@ -1850,6 +1868,14 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
             return reponseCoupee(texte, fin) ? await reprendre(texte, fin) : texte;
         } catch (erreur) {
             console.warn(`⚠️ [Narrateur] Échec tentative ${tentative} (${modele}) :`, erreur.message);
+            if (mistral) {
+                if (dejaEnvoye) return await reprendre(texteRecu, "COUPURE");
+                // Un refus Mistral ne doit ni lancer Gemini ni devenir une page du récit.
+                const message = erreur.message.startsWith("Mistral") ? erreur.message : "Mistral 5 Flash n’a pas pu terminer le récit.";
+                if (window.afficherAlerteCles) window.afficherAlerteCles(message);
+                else alert(message);
+                return null;
+            }
             if (!dejaEnvoye && [402, 429, 503].includes(erreur.statut) && iCle < cles.length - 1) {
                 iCle++;
                 console.warn(`[Narrateur] Clé ${iCle} refusée (${erreur.statut}) : la clé ${iCle + 1} prend le relais.`);
@@ -2346,18 +2372,18 @@ window.declencherTourIA = async function(options) {
     }
 
     // 🔻 SÉCURITÉ : VÉRIFICATION DES CLÉS API 🔻
-    const cles = {
-        gemini: localStorage.getItem("ivalis_GEMINI_API_KEY"),
-        openai: localStorage.getItem("ivalis_OPENAI_API_KEY")
-    };
-    // (v566) Les images : le service (images_service.js), avec le serveur d'images ou les clés du navigateur.
-    if (!cles.gemini || !cles.openai || !globalThis.IMAGES.pret()) {
-        if (typeof window.afficherAlerteCles === "function") {
-            window.afficherAlerteCles("Le Maître du Jeu a besoin que toutes les clés API (Gemini, OpenAI et Cloudinary) soient renseignées dans les paramètres.");
-        } else {
-            alert("Clés API manquantes pour lancer le Maître du Jeu.");
-        }
-        return; // On bloque l'exécution ici, la BDD ne sera jamais verrouillée !
+    const utiliseMistral = window.reglagesNarrateur().modele === "mistral-5-flash";
+    const manque = [];
+    if (utiliseMistral) {
+        if (!window.MISTRAL_NARRATEUR.cle()) manque.push("Mistral 5 Flash");
+    } else if (!localStorage.getItem("ivalis_GEMINI_API_KEY")) manque.push("Gemini");
+    if (!localStorage.getItem("ivalis_OPENAI_API_KEY")) manque.push("OpenAI");
+    if (!globalThis.IMAGES.pret()) manque.push("Cloudinary");
+    if (manque.length) {
+        const message = "Avant de lancer le Maître du Jeu, renseigne les clés de " + manque.join(", ") + " dans Paramètres > Clés API.";
+        if (window.afficherAlerteCles) window.afficherAlerteCles(message);
+        else alert(message);
+        return;
     }
 
     // 1-2. LE VERROU, D'UN SEUL GESTE (v417). Nico : « le MJ a joué deux fois de

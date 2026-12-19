@@ -68,6 +68,7 @@ const FAUX_FIRESTORE = `
     }
   }
   export const getDoc = async (ref) => { const d = docs()[ref.chemin]; return { exists: () => !!d, data: () => cloner(d || {}) }; };
+  export const startAfter = (...a) => ({a}); export const documentId = () => "__id__";
   export const query = (c, ...contraintes) => ({ col: c.col, contraintes });
   export const where = (champ, op, valeur) => ({ type: "where", champ, op, valeur });
   export const orderBy = (champ) => ({ type: "orderBy", champ }); export const limit = (n) => ({ type: "limit", n });
@@ -110,12 +111,17 @@ const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="52
 const URL_ARENE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1789076932/arene_s5qs3e.png";
 const URL_PORTRAIT_KORE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/v1/PNJ/portrait_kore.png";
 
-const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
-const b = await chromium.launch();
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '/opt/node22/lib/node_modules/playwright/index.mjs');
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const p = await b.newPage({ viewport: { width: 1194, height: 834 } });
 await p.route('**', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
 await p.route('**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_APP }));
 await p.route('**/firebase-firestore.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'}, body: FAUX_FIRESTORE }));
+await p.route('**/firebase-auth.js', r => r.fulfill({ contentType: 'text/javascript', headers: {'Access-Control-Allow-Origin':'*'},
+  body: `export const getAuth = () => ({}); export const onAuthStateChanged = () => () => {}; export const signOut = async () => {};
+         export const signInWithEmailAndPassword = async () => ({}); export const createUserWithEmailAndPassword = async () => ({});
+         export const sendPasswordResetEmail = async () => {}; export const setPersistence = async () => {}; export const browserLocalPersistence = {};
+         export const GoogleAuthProvider = class {}; export const signInWithPopup = async () => ({}); export const sendEmailVerification = async () => {};` }));
 await p.route('**res.cloudinary.com**', r => r.fulfill({ contentType: 'image/svg+xml', headers: {'Access-Control-Allow-Origin':'*'}, body: PORTRAIT }));
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
@@ -338,6 +344,73 @@ await section(async () => {
   verifier("versions : ia_master, app, style, trace du combat", v(/ia_master\.js\?v=(\d+)"/) >= 12 && v(/app\.js\?v=(\d+)"/) >= 130
            && v(/style\.css\?v=(\d+)"/) >= 120 && v(/trace_combat\.js\?v=(\d+)"/) >= 196
            && Number((lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1]) >= 291 && Number((lire("version.json").match(/"version": (\d+)/) || [])[1]) >= 291);
+});
+
+titre("7. MISTRAL 5 FLASH — SÉLECTION, REPRISE ET REFUS DE CLÉ");
+await section(async () => {
+  const demandes = [];
+  let refus = false, verification = false;
+  await p.route("https://api.mistral.ai/**", async route => {
+    const req = route.request(), headers = { "Access-Control-Allow-Origin": "*" };
+    verifier("clé Mistral uniquement dans l’en-tête", req.headers().authorization === "Bearer fictive-mistral" && !req.url().includes("fictive"));
+    if (req.method() === "GET") {
+      verification = req.url() === "https://api.mistral.ai/v1/models/mistral-5-flash";
+      return route.fulfill({ headers, json: { id: "mistral-5-flash" } });
+    }
+    demandes.push(req.postDataJSON());
+    if (refus) return route.fulfill({ status: 401, headers, json: { message: "Refus simulé" } });
+    const suite = demandes.length > 1;
+    const donnees = [
+      { choices: [{ delta: { content: [{ type: "thinking", thinking: [{ text: "privé" }] },
+        { type: "text", text: suite ? "du temple." : "Une porte s’ouvre.\nLa flamme vacille près" }] }, finish_reason: suite ? "stop" : "length" }] },
+      { choices: [], usage: { prompt_tokens: 120, completion_tokens: 45, total_tokens: 165, completion_tokens_details: { reasoning_tokens: 15 } } }
+    ];
+    return route.fulfill({ contentType: "text/event-stream", headers, body: donnees.map(x => "data: " + JSON.stringify(x) + "\n\n").join("") + "data: [DONE]\n\n" });
+  });
+  await preparerTable();
+  await p.evaluate(() => {
+    window.ouvrirClesApi();
+    document.getElementById("cle-mistral").value = "  fictive-mistral  ";
+    document.getElementById("btn-sauvegarder-cles").click();
+    const modele = document.getElementById("mj-modele");
+    modele.value = "mistral-5-flash";
+    modele.dispatchEvent(new Event("change"));
+    document.getElementById("mj-reflexion").value = "high";
+    document.getElementById("mj-caracteres-input").value = 2045;
+    window.sauvegarderTemperature();
+  });
+  await p.reload({ waitUntil: "domcontentloaded" });
+  await p.waitForTimeout(1000);
+  await preparerTable();
+  verifier("clé, sélection et niveau conservés au rechargement", await p.evaluate(() => {
+    window.ouvrirClesApi();
+    document.getElementById("mj-verifier").click();
+    return document.getElementById("cle-mistral").value === "fictive-mistral" &&
+      document.getElementById("mj-modele").value === "mistral-5-flash" && document.getElementById("mj-reflexion").value === "high";
+  }));
+  await attendreQue(() => verification, 3000);
+  verifier("vérifier le modèle ne génère rien", verification && !demandes.length);
+  const avant = requetes.length;
+  await p.evaluate(async () => {
+    localStorage.removeItem("ivalis_GEMINI_API_KEY");
+    localStorage.removeItem("ivalis_GEMINI_API_KEY_2");
+    await window.declencherTourIA();
+  });
+  const versions = await versionsDuMessage();
+  verifier("récit et reprise via Mistral sans clé Google", demandes.length === 2 && demandes.every(c =>
+    c.model === "mistral-5-flash" && c.reasoning_effort === "high" && c.stream &&
+    c.messages[0].content.includes("2045") && c.messages[1].content.includes("portes du temple")) && demandes[1].messages[2].role === "assistant");
+  verifier("le récit arrive progressivement sans pensées internes", versions.some(v => v.Recit_En_Cours) &&
+    versions.some(v => !v.Recit_En_Cours && v.Texte.includes("près du temple.")) && !JSON.stringify(versions).includes("privé"));
+  await attendreQue(async () => (await versionsDuMessage()).some(v => v.PNJ_Prets));
+  await preparerTable();
+  refus = true;
+  await p.evaluate(() => window.declencherTourIA());
+  verifier("clé refusée, ni narration fictive ni repli Google", demandes.length === 3 && !(await versionsDuMessage()).length &&
+    /401/.test(await p.textContent("#texte-alerte-cles")) && !requetes.slice(avant).some(r => r.qui === "NARRATEUR" || r.modele.includes("mistral")));
+  verifier("verrou libéré", await p.evaluate(() => window.__docs["Systeme_Parties/P1"].IA_En_Cours === false));
+  await p.evaluate(() => { localStorage.removeItem("ivalis_MISTRAL_API_KEY"); return window.declencherTourIA(); });
+  verifier("clé manquante signalée avant l’envoi", demandes.length === 3 && /Mistral/.test(await p.textContent("#texte-alerte-cles")));
 });
 
 verifier("aucune erreur dans la page", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));

@@ -2840,6 +2840,7 @@ const CLES_LS = {
   gemini: "ivalis_GEMINI_API_KEY", // <-- Ajout de Gemini
   // La seconde clé, celle des IA du combat (v278, cles_gemini.js).
   gemini2: "ivalis_GEMINI_API_KEY_2",
+  mistral: "ivalis_MISTRAL_API_KEY",
   openai: "ivalis_OPENAI_API_KEY",
   cloudName: "ivalis_CLOUDINARY_CLOUD_NAME",
   cloudKey: "ivalis_CLOUDINARY_API_KEY",
@@ -2850,6 +2851,7 @@ function lireClesApi() {
   return {
     gemini: (localStorage.getItem(CLES_LS.gemini) || "").trim(),
     gemini2: (localStorage.getItem(CLES_LS.gemini2) || "").trim(),
+    mistral: (localStorage.getItem(CLES_LS.mistral) || "").trim(),
     openai: (localStorage.getItem(CLES_LS.openai) || "").trim(),
     cloudName: (localStorage.getItem(CLES_LS.cloudName) || "").trim(),
     cloudKey: (localStorage.getItem(CLES_LS.cloudKey) || "").trim(),
@@ -2861,6 +2863,7 @@ function prefillClesApi() {
   const cles = lireClesApi();
   document.getElementById("cle-gemini").value = cles.gemini;
   document.getElementById("cle-gemini-2").value = cles.gemini2;
+  document.getElementById("cle-mistral").value = cles.mistral;
   document.getElementById("cle-openai").value = cles.openai;
   document.getElementById("cle-cloud-name").value = cles.cloudName;
   document.getElementById("cle-cloud-key").value = cles.cloudKey;
@@ -2877,6 +2880,7 @@ function ouvrirClesApi(idFenetreSortante) {
 function sauvegarderClesApi() {
   localStorage.setItem(CLES_LS.gemini, document.getElementById("cle-gemini").value.trim());
   localStorage.setItem(CLES_LS.gemini2, document.getElementById("cle-gemini-2").value.trim());
+  localStorage.setItem(CLES_LS.mistral, document.getElementById("cle-mistral").value.trim());
   localStorage.setItem(CLES_LS.openai, document.getElementById("cle-openai").value.trim());
   localStorage.setItem(CLES_LS.cloudName, document.getElementById("cle-cloud-name").value.trim());
   localStorage.setItem(CLES_LS.cloudKey, document.getElementById("cle-cloud-key").value.trim());
@@ -2887,7 +2891,7 @@ function sauvegarderClesApi() {
 
 function basculerAffichageCles(afficher) {
   const type = afficher ? "text" : "password";
-  ["cle-gemini", "cle-gemini-2", "cle-openai", "cle-cloud-name", "cle-cloud-key", "cle-cloud-secret"].forEach((id) => {
+  ["cle-gemini", "cle-gemini-2", "cle-mistral", "cle-openai", "cle-cloud-name", "cle-cloud-key", "cle-cloud-secret"].forEach((id) => {
     document.getElementById(id).type = type;
   });
 }
@@ -2906,6 +2910,7 @@ function creerFichierExempleClesApi() {
   const exemple = {
     GEMINI_API_KEY: "",
     GEMINI_API_KEY_2: "",
+    MISTRAL_API_KEY: "",
     OPENAI_API_KEY: "",
     CLOUDINARY_CLOUD_NAME: "",
     CLOUDINARY_API_KEY: "",
@@ -2937,6 +2942,7 @@ function importerFichierClesApi(evenement) {
 
       document.getElementById("cle-gemini").value = (donnees.GEMINI_API_KEY || "").trim();
       document.getElementById("cle-gemini-2").value = (donnees.GEMINI_API_KEY_2 || "").trim();
+      if (typeof donnees.MISTRAL_API_KEY === "string") document.getElementById("cle-mistral").value = donnees.MISTRAL_API_KEY.trim();
       document.getElementById("cle-openai").value = (donnees.OPENAI_API_KEY || "").trim();
       document.getElementById("cle-cloud-name").value = (donnees.CLOUDINARY_CLOUD_NAME || "").trim();
       document.getElementById("cle-cloud-key").value = (donnees.CLOUDINARY_API_KEY || "").trim();
@@ -5883,7 +5889,31 @@ document.addEventListener("DOMContentLoaded", function () {
       const reglages = window.reglagesNarrateur();
       const selModele = document.getElementById("mj-modele"), selReflexion = document.getElementById("mj-reflexion");
       if (selModele) selModele.value = reglages.modele;
-      if (selReflexion) selReflexion.value = reglages.reflexion;
+      if (selModele && selReflexion) {
+          const acceder = document.getElementById("mj-verifier");
+          const info = document.getElementById("mj-acces");
+          const niveaux = () => {
+              const mistral = selModele.value === "mistral-5-flash";
+              document.getElementById("mj-mistral").hidden = !mistral;
+              info.textContent = "";
+              const choix = mistral ? [["low", "Basse (plus rapide)"], ["high", "Élevée"], ["max", "Maximale"]]
+                  : [["medium", "Moyenne (conseillée)"], ["low", "Basse (plus rapide)"]];
+              selReflexion.replaceChildren(...choix.map(([val, titre]) => new Option(titre, val)));
+              const precedent = localStorage.getItem(mistral ? "ivalis_MJ_REFLEXION_MISTRAL" : "ivalis_MJ_REFLEXION");
+              if (choix.some(([val]) => val === precedent)) selReflexion.value = precedent;
+          };
+          niveaux();
+          selModele.addEventListener("change", niveaux);
+          acceder.addEventListener("click", async () => {
+              acceder.disabled = true;
+              info.textContent = "Vérification de la clé enregistrée…";
+              try {
+                  await window.MISTRAL_NARRATEUR.verifier();
+                  info.textContent = "Mistral 5 Flash est accessible avec cette clé.";
+              } catch (e) { info.textContent = e.message; }
+              finally { acceder.disabled = false; }
+          });
+      }
       // (v523) La longueur maximale de ses réponses.
       ["mj-caracteres-range", "mj-caracteres-input"].forEach(id => { const el = document.getElementById(id); if (el) el.value = reglages.caracteres; });
   }
@@ -6030,7 +6060,8 @@ window.sauvegarderTemperature = function() {
     localStorage.setItem("ivalis_IA_TEMPERATURE", val);
     const selModele = document.getElementById("mj-modele"), selReflexion = document.getElementById("mj-reflexion");
     if (selModele && selModele.value) localStorage.setItem("ivalis_MJ_MODELE", selModele.value);
-    if (selReflexion && selReflexion.value) localStorage.setItem("ivalis_MJ_REFLEXION", selReflexion.value);
+    if (selReflexion && selReflexion.value) localStorage.setItem(
+        selModele?.value === "mistral-5-flash" ? "ivalis_MJ_REFLEXION_MISTRAL" : "ivalis_MJ_REFLEXION", selReflexion.value);
     // (v523) La longueur maximale des réponses du narrateur (en caractères).
     const caracteres = document.getElementById("mj-caracteres-input");
     if (caracteres && Number(caracteres.value) > 0) localStorage.setItem("ivalis_MJ_CARACTERES", String(Math.round(Number(caracteres.value))));

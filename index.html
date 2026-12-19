@@ -1334,6 +1334,10 @@
         <input type="password" id="cle-gemini-2" class="input-texte-parchemin" placeholder="AIzaSy... (facultative)" autocomplete="off">
       </div>
       <div class="champ-cle-api">
+        <label for="cle-mistral">MISTRAL_API_KEY (Mistral 5 Flash)</label>
+        <input type="password" id="cle-mistral" class="input-texte-parchemin" placeholder="Clé Mistral AI du narrateur" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="champ-cle-api">
         <label for="cle-openai">OPENAI_API_KEY</label>
         <input type="password" id="cle-openai" class="input-texte-parchemin" placeholder="sk-..." autocomplete="off">
       </div>
@@ -1474,6 +1478,7 @@
         <label for="mj-modele" style="display: block; margin-bottom: 8px; font-family: 'Almendra', serif; font-size: 16px;">Modèle du narrateur</label>
         <select id="mj-modele" class="input-texte-parchemin" style="width: 100%; padding: 6px; border-radius: 5px;">
           <option value="gemini-3.8-flash">Gemini 3.8 Flash (conseillé)</option>
+          <option value="mistral-5-flash">Mistral 5 Flash</option>
           <option value="gemini-4-argon">Gemini 4 Argon (plus beau style, payant, plus lent)</option>
           <option value="gemini-flash-lite-latest">Gemini Flash-Lite (l'ancien, le plus rapide)</option>
         </select>
@@ -1485,7 +1490,11 @@
           <option value="medium">Moyenne (conseillée)</option>
           <option value="low">Basse (plus rapide)</option>
         </select>
-        <p style="font-size: 12px; margin: 6px 0 0; color: #5c3a21;">Sans effet sur Flash-Lite, qui ne réfléchit pas.</p>
+        <p style="font-size: 12px; margin: 6px 0 0; color: #5c3a21;">Sans effet sur Flash-Lite.</p>
+        <div id="mj-mistral" hidden>
+          <button type="button" class="btn-parametres" id="mj-verifier">Vérifier l’accès à Mistral</button>
+          <p role="status" id="mj-acces" style="font-size: 15px; color: #5c3a21; margin-top: 6px;"></p>
+        </div>
       </div>
       
       <!-- (v523) Nico : « une jauge chiffrée pour limiter le nombre de caractères du narrateur, sur une base de 1700 ». -->
@@ -2193,12 +2202,13 @@
   });
 </script>
 <script src="style_gravure.js?v=1"></script>
-<script src="trace_combat.js?v=493"></script>
+<script src="trace_combat.js?v=494"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
 <script src="porte_joueur.js?v=1"></script>
 <!-- Les deux clés Gemini (v278) : la seconde pour les IA du combat. -->
+<script src="mistral_narrateur.js?v=1"></script>
 <script src="cles_gemini.js?v=4"></script>
 <!-- LE GRIMOIRE (v297) : StPageFlip 2.0.7 (MIT, dans vendor/), puis le livre -->
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
@@ -2207,7 +2217,7 @@
 <script src="grimoire.js?v=82"></script>
 <script src="grimoire_parametres.js?v=17"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
-<script src="depenses_ia.js?v=5"></script>
+<script src="depenses_ia.js?v=6"></script>
 <!-- LA CARTE DES IMPORTS : LE MÊME NUMÉRO DE VERSION POUR TOUT LE MONDE.
      Les modules s'importent entre eux sans numéro (`from './moteur_pur.js'`).
      Sans cette carte, le navigateur les chargeait à part, à une adresse SANS
@@ -2268,9 +2278,9 @@
 <script type="module" src="groupe.js?v=10"></script>
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
 <script type="module" src="rencontres_recit.js?v=1"></script>
-<script type="module" src="ia_master.js?v=68"></script>
+<script type="module" src="ia_master.js?v=69"></script>
 <script type="module" src="illustrations_recit.js?v=22"></script>
-<script type="module" src="app.js?v=221"></script>
+<script type="module" src="app.js?v=222"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=7"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
@@ -2301,7 +2311,7 @@
 <!-- LE GROUPE (v418) : la double page de la compagnie ; les Aventuriers en sont les sous-pages. -->
 <script type="module" src="grimoire_groupe.js?v=22"></script>
 <!-- LES MISSIONS (v442) : (v477) le créateur d'une mission et la mission en cours ; sa double page. -->
-<script type="module" src="missions_guilde.js?v=16"></script>
+<script type="module" src="missions_guilde.js?v=17"></script>
 <script type="module" src="grimoire_mission.js?v=7"></script>
 <!-- LA DISCUSSION PRIVÉE (v422) : parler en tête-à-tête avec un suiveur, depuis la page du Groupe. -->
 <script type="module" src="discussion_privee.js?v=10"></script>
@@ -2401,7 +2411,7 @@
 <script type="module" src="objets_ia.js?v=21"></script>
 <script type="module" src="loot.js?v=41"></script>
 <!-- LES COMBATS DU RÉCIT (v278) : la détection, la préparation, le retour au récit. -->
-<script type="module" src="combat_rp.js?v=35"></script>
+<script type="module" src="combat_rp.js?v=36"></script>
 
 <!-- ============================================================= -->
 <!--  GÉNÉRATION D'UNE RENCONTRE (bouton 💀 des options de combat)  -->

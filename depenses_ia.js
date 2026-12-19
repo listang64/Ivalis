@@ -38,6 +38,8 @@
     // LES TARIFS ($ par million de tokens), relevés le 01/11/2026 sur les
     // pages de Google. Une période sans `jusqua` vaut ensuite.
     const TARIFS_GEMINI = [
+        // https://docs.mistral.ai/models/mistral-5-flash (catalogue LiteLLM 1.116.0.dev1)
+        { motif: /^mistral-5-flash$/, periodes: [{ entree: 0.21, cache: 0.025, sortie: 0.60 }] },
         { motif: /^gemini-3\.8-flash/, periodes: [{ jusqua: "2026-12-31", entree: 0.75, sortie: 3.75 }, { entree: 1.50, sortie: 7.50 }] },
         { motif: /^gemini-4-argon/,    periodes: [{ jusqua: "2026-11-30", entree: 2.00, sortie: 10.00 }, { entree: 4.00, sortie: 20.00 }] },
         { motif: /flash-lite/,         periodes: [{ entree: 0.30, sortie: 2.50 }] }
@@ -90,7 +92,7 @@
         if (!t) return null;
         const u = usage && "envoyes" in usage ? usage : lireUsage(usage);
         const cache = Math.min(u.cache || 0, u.envoyes);
-        return ((u.envoyes - cache) * t.entree + cache * t.entree * 0.1 + (u.recus + u.reflexion) * t.sortie) / 1e6;
+        return ((u.envoyes - cache) * t.entree + cache * (t.cache ?? t.entree * 0.1) + (u.recus + u.reflexion) * t.sortie) / 1e6;
     };
 
     // Une image : `usage` (la réponse d'OpenAI) si on l'a ; sinon la grille, et
@@ -215,6 +217,10 @@
             return releve;
         },
         // Le narrateur note sa réponse (son usage arrive avec le dernier morceau du flux).
+        noterAppoint(type, modele, usage) {
+            const r = ouverts[ouverts.length - 1] || releveHorsTour();
+            (type === "combat" ? r.combat : r.aides).push({ modele, ...lireUsage(usage) });
+        },
         noterNarrateur(releve, modele, usage) {
             const r = releve || ouverts[ouverts.length - 1];
             if (r && usage) r.narrateur.push({ modele, ...lireUsage(usage) });
@@ -316,8 +322,8 @@
         return x.toLocaleString("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales }) + " €";
     };
     const dollars = (v) => "$" + Number(v || 0).toFixed(4);
-    const nomModele = (m) => ({ "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
-    const reflexionFr = (r) => r === "low" ? "basse" : r === "medium" ? "moyenne" : "";
+    const nomModele = (m) => ({ "mistral-5-flash": "Mistral 5 Flash", "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
+    const reflexionFr = (r) => r === "low" ? "basse" : r === "medium" ? "moyenne" : r === "high" ? "élevée" : r === "max" ? "maximale" : "";
     const echapper = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
     window.ouvrirDepensesMJ = function () {
@@ -387,7 +393,7 @@
         }
         const t = window.tauxDollarEuro();
         html += `<p class="depenses-note">Tout compte : chaque réponse du MJ (le narrateur et ses IA d'appoint), et, hors des réponses, les images (avatars, pions, cartes du combat, croquis, portraits) et les IA du combat (lignes « Hors MJ »). `
-            + `Tarifs publiés de Google (Gemini 3.8 Flash : 0,75 $ / 3,75 $ le million de tokens jusqu'au 31/12/2026, puis 1,50 $ / 7,50 $) et d'OpenAI (images : le coût exact lu dans la réponse — texte envoyé, images de référence, image produite —, sinon la grille de prix). Convertis au taux de la BCE `
+            + `Mistral 5 Flash coûte 0,21 $ en entrée, 0,025 $ en cache et 0,60 $ en sortie par million de tokens. Tarifs publiés de Google (Gemini 3.8 Flash : 0,75 $ / 3,75 $ le million de tokens jusqu'au 31/12/2026, puis 1,50 $ / 7,50 $) et d'OpenAI (images : le coût exact lu dans la réponse — texte envoyé, images de référence, image produite —, sinon la grille de prix). Convertis au taux de la BCE `
             + `(aujourd'hui 1 $ = ${String(t.taux).replace(".", ",")} €${t.secours ? ", taux de secours" : t.date ? `, ${t.date}` : ""}). Le même compteur pour toute la table, quel que soit celui qui lance le MJ. Touchez une ligne pour le détail.</p>`;
         zone.innerHTML = html;
     };

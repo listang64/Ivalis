@@ -238,7 +238,6 @@ const aLesCles = () => {
 // `narrateur` (v312) : le modèle du Narrateur (le payant, avec sa réflexion), et
 // Flash-Lite s'il est refusé.
 async function demanderJSON({ systeme, texte, image, temperature, narrateur }) {
-    if (typeof window.fetchGemini !== "function" || !window.cleGemini("combat")) throw new Error("Aucune clé Gemini");
     const parts = [{ text: texte }];
     if (image) parts.push({ inline_data: { mime_type: "image/jpeg", data: image } });
     const corps = (avecReflexion) => {
@@ -247,8 +246,11 @@ async function demanderJSON({ systeme, texte, image, temperature, narrateur }) {
         return JSON.stringify({ systemInstruction: { parts: [{ text: systeme }] }, contents: [{ role: "user", parts }], generationConfig });
     };
     let res = null;
-    if (narrateur && typeof window.reglagesNarrateur === "function") {
-        const r = window.reglagesNarrateur(), fiche = (window.MODELES_NARRATEUR || []).find(m => m.id === r.modele);
+    const r = narrateur && window.reglagesNarrateur?.();
+    if (r?.modele === "mistral-5-flash") return window.MISTRAL_NARRATEUR.demanderJSON(corps(r.reflexion), "combat");
+    if (typeof window.fetchGemini !== "function" || !window.cleGemini("combat")) throw new Error("Aucune clé Gemini");
+    if (r) {
+        const fiche = (window.MODELES_NARRATEUR || []).find(m => m.id === r.modele);
         res = await window.fetchGemini("combat", corps(fiche && fiche.reflexion ? r.reflexion : null), { modele: r.modele });
         if (!res.ok) { console.warn(`[Combat du récit] ${r.modele} refusé (${res.status}) : Flash-Lite prend le relais.`); res = null; }
     }
