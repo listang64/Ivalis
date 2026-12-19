@@ -1,6 +1,6 @@
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer, verifierCleFlux } from "./test_ia_api.js?v=4";
+import { MODELES, plan, generer, verifierCleFlux } from "./test_ia_api.js?v=5";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -120,13 +120,16 @@ function monter() {
         <h3>Clés de test</h3>
         <p>Enregistre tes clés uniquement sur un appareil personnel. Sans enregistrement, les modifications sont perdues à la fermeture.</p>
         <label>OpenAI · GPT Image 2 <input type="password" id="openai" autocomplete="off" placeholder="Clé OpenAI" spellcheck="false"></label>
-        <label>FLUX 3.1 · Fast et Quality
-          <select id="ia-flux"><option value="bfl">Black Forest Labs</option><option value="fal">fal.ai</option></select>
-          <input type="password" id="flux" autocomplete="off" placeholder="Clé commune aux deux variantes" spellcheck="false"></label>
+        <div class="ia-flux-entete">
+          <label for="flux">FLUX 3.1 · Fast et Quality</label>
+          <select id="ia-flux" aria-label="Fournisseur FLUX"><option value="bfl">Black Forest Labs</option><option value="fal">fal.ai</option></select>
+        </div>
+        <input type="password" id="flux" autocomplete="off" placeholder="Clé Black Forest Labs" spellcheck="false">
         <div id="ia-acces-flux" class="ia-cles">
           <button type="button" data-ia="verifier-flux">Vérifier la clé FLUX</button>
-          <small>Vérification gratuite. Ivalis transmet ta clé à Black Forest Labs sans la conserver sur le serveur.</small>
+          <small>Facultatif et gratuit</small>
           <small id="ia-etat-flux" role="status"></small>
+          <small>Tu peux lancer Fast ou Quality directement. Le serveur du jeu transmet ta clé à Black Forest Labs sans la conserver.</small>
         </div>
         <label>Google AI Studio · ${MODELES.nano.nom}
           <input type="password" id="google" autocomplete="off" placeholder="Clé Google" spellcheck="false"></label>
@@ -162,7 +165,7 @@ function monter() {
     fenetre.addEventListener("input", e => {
         if (e.target.id === "ia-flux") {
             $("#flux").value = clesSauvees?.[valeur("ia-flux")] || "";
-            $("#ia-acces-flux").hidden = valeur("ia-flux") !== "bfl";
+            afficherFournisseurFlux();
         }
         if (e.target.id === "flux" || e.target.id === "ia-flux") $("#ia-etat-flux").textContent = "";
         if (champsCles.includes(e.target.id) || e.target.id === "ia-flux") $("#ia-info-cles").textContent = "";
@@ -288,10 +291,18 @@ function pied() {
     bouton.textContent = occupe ? (arret ? "Arrêt demandé" : "Arrêter après cette image")
         : liste.some(reprendre) ? "Reprendre" : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
     $('[data-ia="vider"]').hidden = !serie || occupe;
+    const modeles = onglet === "reglages" ? ids.filter(id => valeur(MODELES[id].cle)) : [onglet];
+    const essaiTermine = modeles.length > 0 && modeles.every(id => fait(id) === 5);
     const aide = onglet === "reglages" ? "Renseigne au moins une clé pour commencer." : "Ajoute la clé dans Paramètres.";
     $('footer [role="status"]').textContent = alerteStockage || message || (liste.some(reprendre) ? "Récupération uniquement · Aucune nouvelle commande." : nombre ?
         `${liste.length} modèle${liste.length > 1 ? "s" : ""} · Générations payantes · ${serie ? "Réglages figés pour cet essai." : "5 images par modèle."}` :
-        (onglet === "reglages" ? ids : [onglet]).every(id => fait(id) === 5) ? "Essai terminé." : aide);
+        essaiTermine ? "Essai terminé. Choisis « Nouvel essai » pour recommencer." : aide);
+}
+
+function afficherFournisseurFlux() {
+    const bfl = valeur("ia-flux") === "bfl";
+    $("#ia-acces-flux").hidden = !bfl;
+    $("#flux").placeholder = bfl ? "Clé Black Forest Labs" : "Clé fal.ai";
 }
 
 function afficher() {
@@ -300,7 +311,7 @@ function afficher() {
         const disponibles = serie ? fait(id) : (tests.get(id) || []).filter(r => r?.url).length;
         tab.textContent = tests.has(id) ? disponibles + "/5" : "";
     }
-    $("#ia-acces-flux").hidden = valeur("ia-flux") !== "bfl";
+    afficherFournisseurFlux();
     $("fieldset").disabled = !!serie || occupe || stockageEnCours;
     for (const el of fenetre.querySelectorAll(".ia-config input, .ia-config select")) {
         if (el.closest("fieldset")) continue;

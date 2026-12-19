@@ -151,6 +151,7 @@ test("FLUX distingue la session du jeu, le refus de clé, le solde et une panne 
     simulerFlux(t, () => Response.json({ ...erreur, detail: "DONNEE_PRIVEE" }, { status: 502 }));
     for (const [d, attendu] of [
         [{ erreur: "session" }, /compte non validé/],
+        [{ erreur: "firebase" }, /clé n’a pas été envoyée/],
         [{ erreur: "bfl", statut: 401 }, /Clé Black Forest Labs refusée/],
         [{ erreur: "bfl", statut: 402 }, /Crédits Black Forest Labs insuffisants/],
         [{ erreur: "connexion" }, /ne répond pas/]

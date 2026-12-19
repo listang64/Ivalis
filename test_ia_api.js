@@ -112,7 +112,7 @@ async function appelerFlux(cle, demande, signal) {
     if (r.ok && d) return d;
     const erreurs = {
         session: "Session expirée ou compte non validé. Reconnecte-toi au jeu.",
-        firebase: "Impossible de vérifier le compte Ivalis pour le moment.",
+        firebase: "Vérification du compte Ivalis indisponible. Ta clé n’a pas été envoyée à Black Forest Labs.",
         connexion: "Black Forest Labs ne répond pas.",
         image: "Image indisponible. Utilise Reprendre pour la récupérer.",
         cle: "Vérifie le format de la clé Black Forest Labs.",

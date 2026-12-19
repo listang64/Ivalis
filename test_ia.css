@@ -117,7 +117,12 @@
 #essai-ia .ia-cles button { flex: 1 1 auto; font-size: 16px; padding: 9px 10px; }
 #essai-ia .ia-cles [data-ia="oublier"]:enabled:hover { background: #e6c58e; color: #752c17; }
 #essai-ia #ia-info-cles { margin: 6px 0; min-height: 1.4em; font-size: 14px; }
-#essai-ia #ia-acces-flux { margin-top: 8px; }
+#essai-ia .ia-flux-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; margin-top: 13px; }
+#essai-ia .ia-flux-entete label { margin: 0; }
+#essai-ia .ia-flux-entete select { width: auto; max-width: 100%; margin: 0; padding: 5px 7px; font-size: 15px; }
+#essai-ia #ia-acces-flux { margin-top: 8px; align-items: center; }
+#essai-ia #ia-acces-flux button { flex: 0 0 auto; padding: 6px 10px; }
+#essai-ia #ia-acces-flux small:last-child { flex-basis: 100%; color: #654529; }
 #essai-ia #ia-acces-flux button:enabled:hover { background-color: #e6c58e; color: #492b12; }
 #essai-ia #ia-etat-flux { flex-basis: 100%; color: #752c17; font-size: 15px; font-weight: bold; }
 #essai-ia #ia-etat-flux:empty { display: none; }
