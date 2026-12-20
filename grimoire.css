@@ -588,11 +588,13 @@ body > #conteneur-parametres { z-index: 95; }
 .gestes-clan { display: flex; gap: calc(1.05 * var(--u)); }
 .registre-clan .gestes-clan button {
   display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: manipulation;
-  width: max(25px,calc(7.7 * var(--u))); aspect-ratio: 1; border-radius: 50%;
+  position: relative; width: max(25px,calc(6.5 * var(--u))); aspect-ratio: 1; border-radius: 50%;
   background: radial-gradient(ellipse at 42% 33%,#fff9e7,#faedce 57%,#d6b073);
   color: #512e17; border: 1px solid #976636; box-shadow: inset 0 0 0 1px #fff3d4,0 1px 2px #4e220b55;
   transition: transform .15s,filter .15s;
 }
+/* Le bord de la pastille reste facile à toucher sans empiéter sur la voisine. */
+.gestes-clan button::after { content: ""; position: absolute; inset: calc(-.5 * var(--u) - 1px); }
 .gestes-clan svg { width: 65%; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .gestes-clan button:nth-child(2) svg { transform: rotate(7deg); }
 .gestes-clan button:hover { filter: brightness(1.08); transform: translateY(-1px); }
@@ -609,9 +611,9 @@ body > #conteneur-parametres { z-index: 95; }
 .separation-clan::after { transform: scaleX(-1); }
 .separation-clan span { display: flex; align-items: center; gap: .48em; }
 .separation-clan span::before,.separation-clan span::after { content: ""; width: .48em; height: .48em; transform: rotate(45deg); border: 1px solid; background: radial-gradient(currentColor 22%, transparent 32%); }
-.registre-clan .place-narrateur-clan { margin: calc(.7 * var(--u)) .5% calc(2.8 * var(--u)); }
-.place-narrateur-clan .membre-clan { --buste: calc(19.5 * var(--u)); outline: 1px solid #aa6e2d; outline-offset: -3px; border-radius: calc(2 * var(--u)); }
-.place-narrateur-clan .membre-clan::before { --f: max(1px,calc(.4 * var(--u))); background: linear-gradient(110deg,#74340c,#f4c778 37%,#934e15 76%,#d1a353); }
+.registre-clan .place-narrateur-clan { margin-top: calc(.7 * var(--u)); }
+.membre-clan.place-narrateur-clan { --buste: calc(19.5 * var(--u)); outline: 1px solid #aa6e2d; outline-offset: -3px; border-radius: calc(2 * var(--u)); }
+.membre-clan.place-narrateur-clan::before { --f: max(1px,calc(.4 * var(--u))); background: linear-gradient(110deg,#74340c,#f4c778 37%,#934e15 76%,#d1a353); }
 .place-narrateur-clan .ligne-clan { z-index: auto; }
 .place-narrateur-clan .identite-clan { position: relative; z-index: 1; }
 .gravure-clan.encrier { flex: none; width: 39%; height: calc(16 * var(--u)); }

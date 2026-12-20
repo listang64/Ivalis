@@ -192,7 +192,7 @@ function ligne(id, camp, mien, narrateur = false) {
         <div class="portrait-clan" data-nom="${echapper(nom)}">${portrait(i.portrait, nom)}</div>
         <div class="ligne-clan">${identite}<div class="droite-compagnon">${niveau}${actionsCompagnon(id, nom)}</div></div>
     </li>`;
-    return `<li class="membre-clan${id === mien ? " mon-heros" : ""}">
+    return `<li class="membre-clan${narrateur ? " place-narrateur-clan" : id === mien ? " mon-heros" : ""}">
         <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
             aria-label="Fils invisibles de ${echapper(nom)}" title="Ses fils invisibles">${portrait(i.portrait, nom)}</button>
         <button type="button" class="ligne-clan" data-action="membres" data-mb="${narrateur ? "liens" : "fiche"}" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
@@ -224,9 +224,11 @@ function htmlDroite(camp, gr, mien) {
     });
     return `<div class="contenu-page registre-clan page-membres-droite">
         ${titre("Compagnons", "campement")}
-        <ul class="liste-clan defile-fiche">${lignes.join("")}</ul>
+        <ul class="liste-clan defile-fiche">
+            ${lignes.join("")}
+            ${gr.narrateur ? ligne(gr.narrateur, camp, mien, true) : ""}
+        </ul>
         ${lignes.length ? "" : '<p class="vide-clan">Aucun compagnon au camp.</p>'}
-        ${gr.narrateur ? `<ul class="place-narrateur-clan">${ligne(gr.narrateur, camp, mien, true)}</ul>` : ""}
         ${frise}
       </div>`;
 }
