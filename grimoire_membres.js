@@ -170,19 +170,35 @@ function imageAbsente({ target: img }) {
     }
 }
 
+const gestes = [
+    ["liens", "Fils invisibles", "M11.9 5C11.3 1 6 2 6 5.6Q2 6 3.2 10Q.5 13 3.9 16Q3.8 20 7 19C9 23 12 21 12 18V5C13 1 18 2 18 5.6Q22 6 21 10Q24 13 20 16Q20 20 17 19C15 23 12 21 12 18M6 6Q6 9 9 9M3.3 10Q6 10 6 13M7 19Q6 15 9 14M18 6Q18 9 15 9M21 10Q18 10 18 13M17 19Q18 15 15 14"],
+    ["fiche", "Fiche de personnage", "M5 3 15 2.5 20 7 19 21 4 21.5ZM15 3 14.8 8 20 7M8 8 11 7.7M8 12 16 11.6M7.5 15 15 14.8M7.5 18 12 17.5"],
+    ["parler", "Parler en privé", "M5 16C-1 12 2 3 12 3.5S26 18 11 18L4 21ZM7 11h.6m4-.3h.7m4 .2h.6"]
+];
+function actionsCompagnon(id, nom) {
+    return `<span class="gestes-clan">${gestes.map(([cle, texte, dessin]) => `<button type="button" data-action="membres" data-mb="${cle}"
+        data-id="${echapper(id)}" data-nom="${echapper(nom)}" aria-label="${texte} — ${echapper(nom)}" title="${texte}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dessin}"/></svg></button>`).join("")}</span>`;
+}
+
 function ligne(id, camp, mien, narrateur = false) {
     const i = infos[id] || {}, mb = camp.Membres[id];
     const nom = i.nom || mb.Nom || id;
     const classe = i.classe || i.occupation || "sans classe";
     const detail = narrateur ? "Le narrateur" : i.heros ? classe + " · " + nomJoueur(i.joueur || mb.Joueur) : classe;
-    const niveau = `<span class="niveau-clan">${laurier}Niv. ${Number(i.niveau) || 1}${laurier}</span><span class="chevron-clan" aria-hidden="true"></span>`;
+    const niveau = `<span class="niveau-clan">${laurier}Niv. ${Number(i.niveau) || 1}${laurier}</span>`;
+    const identite = `<span class="identite-clan"><b>${echapper(nom)}</b> <i>${echapper(detail)}</i></span>`;
+    if (!narrateur && !i.heros) return `<li class="membre-clan compagnon-clan">
+        <div class="portrait-clan" data-nom="${echapper(nom)}">${portrait(i.portrait, nom)}</div>
+        <div class="ligne-clan">${identite}<div class="droite-compagnon">${niveau}${actionsCompagnon(id, nom)}</div></div>
+    </li>`;
     return `<li class="membre-clan${id === mien ? " mon-heros" : ""}">
         <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
             aria-label="Fils invisibles de ${echapper(nom)}" title="Ses fils invisibles">${portrait(i.portrait, nom)}</button>
         <button type="button" class="ligne-clan" data-action="membres" data-mb="${narrateur ? "liens" : "fiche"}" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
             ${id === mien ? 'aria-current="true" title="Mon héros"' : ""}>
-            <span class="identite-clan"><b>${echapper(nom)}</b> <i>${echapper(detail)}</i></span>
-            ${narrateur ? gravure("encrier") : niveau}
+            ${identite}
+            ${narrateur ? gravure("encrier") : niveau + '<span class="chevron-clan" aria-hidden="true"></span>'}
         </button></li>`;
 }
 function htmlGauche(camp, gr, mien) {
@@ -193,7 +209,7 @@ function htmlGauche(camp, gr, mien) {
         ${joueurs.length ? "" : '<p class="vide-clan">Aucun héros pour le moment.</p>'}
         ${estDev() ? `<button type="button" class="lien-fiche creer-clan bouton-dev-clan" data-action="membres" data-mb="creer" title="Créer un nouveau personnage : l'ancien est effacé une fois le nouveau créé">Remplacer son personnage (DEV)</button>
         <button type="button" class="lien-fiche recruter-clan bouton-dev-clan" data-action="membres" data-mb="recruter-dev" title="Une recrue au peuple tiré au hasard ; sa fiche s'ouvre sur son installation">+ Recruter un PNJ (DEV)</button>
-        <p class="note-membres" id="note-membres" aria-live="polite"></p>` : ""}
+        <p class="note-membres" data-note-membres aria-live="polite"></p>` : ""}
         ${frise}
       </div>`;
 }
@@ -214,6 +230,17 @@ function htmlDroite(camp, gr, mien) {
         ${frise}
       </div>`;
 }
+let flottantes = null;
+function surFeuilles(g, d) {
+    creer();
+    flottantes = { g, d };
+    for (const feuille of [g, d]) {
+        feuille.addEventListener("load", imageChargee, true);
+        feuille.addEventListener("error", imageAbsente, true);
+    }
+    maj(true);
+    preparer(true);
+}
 function maj(force) {
     if (!pages) return;
     const camp = C()?.lire?.();
@@ -225,15 +252,15 @@ function maj(force) {
     }), gr.narrateur]);
     if (!force && s === sig) return;
     sig = s;
-    const positions = [pages.g, pages.d].map(p => p.querySelector(".liste-clan")?.scrollTop || 0);
-    pages.g.innerHTML = htmlGauche(camp, gr, mien);
-    pages.d.innerHTML = htmlDroite(camp, gr, mien);
-    // Décoder les portraits même sur une feuille encore masquée par le livre.
-    for (const feuille of [pages.g, pages.d]) {
-        feuille.querySelectorAll(".visage-clan img").forEach(img => img.decode?.().catch(() => {}));
+    const gauche = htmlGauche(camp, gr, mien), droite = htmlDroite(camp, gr, mien);
+    for (const paire of [pages, flottantes].filter(Boolean)) {
+        for (const [feuille, contenu] of [[paire.g, gauche], [paire.d, droite]]) {
+            const position = feuille.querySelector(".liste-clan")?.scrollTop || 0;
+            feuille.innerHTML = contenu;
+            feuille.querySelector(".liste-clan").scrollTop = position;
+            feuille.querySelectorAll(".visage-clan img").forEach(img => img.decode?.().catch(() => {}));
+        }
     }
-    [pages.g, pages.d].forEach((p, i) => { p.querySelector(".liste-clan").scrollTop = positions[i]; });
-
 }
 
 // LES GESTES : un membre, sa fiche (un PNJ sans fiche d'aventurier : elle est créée, comme dans la gestion ; le
@@ -241,10 +268,10 @@ function maj(force) {
 let recrutementEnCours = false;
 export async function agir(cible) {
     const mb = cible.dataset.mb, id = cible.dataset.id;
-    // (v522) DEV : une recrue de toutes pièces (recrutement.js) ; son nom ouvre sa fiche, qui demande son installation.
+    // (v522) DEV : une recrue de toutes pièces (recrutement.js) ; le bouton de fiche ouvre sa fiche, qui demande son installation.
     if (mb === "recruter-dev") {
         son();
-        const note = (t) => { const n = document.getElementById("note-membres"); if (n) n.textContent = t; };
+        const note = (t) => { document.querySelectorAll("[data-note-membres]").forEach(n => n.textContent = t); };
         if (!window.RECRUTEMENT || !window.RECRUTEMENT.recruterPnjDev) return note("Le recrutement n'est pas prêt.");
         if (recrutementEnCours) return;
         recrutementEnCours = true;
@@ -256,7 +283,7 @@ export async function agir(cible) {
             if (partie !== window.ID_PARTIE_COURANTE) return;
             if (r?.refus) return note(r.refus);
             await preparer(true);
-            note(`${r.nom} (${r.race}) rejoint le camp. ${r.avertissement || "Touche son nom pour l’installer."}`);
+            note(`${r.nom} (${r.race}) rejoint le camp. ${r.avertissement || "Ouvre sa fiche pour l’installer."}`);
         } catch (e) {
             console.warn("[Recrutement]", e);
             note("Création interrompue. Vérifie la connexion et les clés d’image.");
@@ -275,7 +302,10 @@ export async function agir(cible) {
         if (typeof window.ouvrirCreationHero === "function") window.ouvrirCreationHero();
         return;
     }
-    // (v536) Nico : « dans la liste des membres, cliquer sur l'avatar rond d'un PNJ ou d'un joueur ouvre ses fils invisibles ».
+    if (mb === "parler" && id) {
+        son();
+        return window.DISCUSSION?.ouvrir({ id, nom: cible.dataset.nom, fiche: infos[id]?.fiche || {}, depuis: "" });
+    }
     if (mb === "liens" && id) {
         son();
         if (window.GRIMOIRE_LIENS && typeof window.GRIMOIRE_LIENS.ouvrir === "function") window.GRIMOIRE_LIENS.ouvrir({ id, nom: cible.dataset.nom || "", exact: true });
@@ -287,7 +317,7 @@ export async function agir(cible) {
     let aSaFiche = (window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || []).some(h => h && h.idPersonnage === id);
     if (!aSaFiche && m && R() && !R().estThemes(id, m) && window.RECRUTEMENT && window.RECRUTEMENT.assurerFiche) aSaFiche = !(await window.RECRUTEMENT.assurerFiche(id));
     if (aSaFiche && window.GRIMOIRE_FICHES) { window.GRIMOIRE_FICHES.ouvrir(id); return; }
-    if (window.GRIMOIRE_LIENS) window.GRIMOIRE_LIENS.ouvrir({ id, nom: (infos[id] || {}).nom || (m || {}).Nom || id, exact: true });
+    window.alert("La fiche de ce personnage est indisponible pour le moment.");
 }
 export function ouvrir() {
     const g = G();
@@ -309,4 +339,5 @@ setInterval(() => {
     try { const g = G(); if (!g || !g.enPartie || !g.enPartie()) return; poser(); if (cleLue) maj(); } catch (e) { console.warn("Le livre : les membres du clan", e); }
 }, 1500);
 
-window.GRIMOIRE_MEMBRES = { ouvrir, agir, groupes, preparer, gravures, maj: () => maj(true), pages: () => (pages ? [pages.g, pages.d] : []) };
+window.GRIMOIRE_MEMBRES = { surFeuilles, auLivre: () => { flottantes = null; },
+    classesPages: () => "page-papier page-fiches page-membres", ouvrir, agir, groupes, preparer, gravures, maj: () => maj(true), pages: () => (pages ? [pages.g, pages.d] : []) };

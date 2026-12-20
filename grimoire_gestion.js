@@ -280,12 +280,10 @@ function htmlMembre(id, camp, partis, bloque) {
     }
     const histo = (Array.isArray(mb.Moral_Historique) ? mb.Moral_Historique : []).slice(-1)[0];
     // (v500) Parler en privé (un PNJ du camp, resté au camp) ; DEV : le renvoyer du camp.
-    const parler = !parti && !i.heros && window.DISCUSSION && window.DISCUSSION.ouvrir
-        ? `<button type="button" class="parler-gestion" data-action="gestion" data-gc="parler" data-id="${echapper(id)}" title="Lui parler en privé" aria-label="Lui parler en privé">💬</button>` : "";
     const renvoyer = estDev() && !themes ? `<button type="button" class="renvoyer-gestion" data-action="gestion" data-gc="renvoyer-dev" data-id="${echapper(id)}" title="Le renvoyer du camp (DEV)" aria-label="Le renvoyer du camp (DEV)">−</button>` : "";
     return `<li class="membre-gestion${parti ? " parti" : ""}" data-membre="${echapper(id)}">
         ${parti ? `<span class="tampon-expedition">En Expédition</span>` : ""}
-        ${parler || renvoyer ? `<span class="coin-membre-gestion">${parler}${renvoyer}</span>` : ""}
+        ${renvoyer ? `<span class="coin-membre-gestion">${renvoyer}</span>` : ""}
         <button type="button" class="portrait-gestion${principal ? " principal" : ""}" data-action="gestion" data-gc="ame" data-id="${echapper(id)}" title="Ses fils invisibles${principal ? " — personnage principal d'un joueur" : ""}">${portrait}</button>
         <div class="corps-membre-gestion">
           <div class="ligne-nom-gestion"><button type="button" class="nom-gestion${mien ? " mien" : ""}" data-action="gestion" data-gc="fiche" data-id="${echapper(id)}" title="Sa fiche">${echapper(nomDe(id, camp))}</button>${marqueLien(id)}
@@ -422,12 +420,6 @@ async function agir(cible) {
     if (gc === "choisir") {
         choix = null;
         return surChangement({ dataset: { gc: cible.dataset.quoi, id: id || undefined }, value: cible.dataset.valeur || "" });
-    }
-    if (gc === "parler") {
-        const f = (infos[id] || {}).fiche || {};
-        son();
-        if (window.DISCUSSION && window.DISCUSSION.ouvrir) window.DISCUSSION.ouvrir({ id, nom: nomDe(id, C().lire()), fiche: f, depuis: "" });
-        return;
     }
     if (gc === "renvoyer-dev") {
         if (!estDev() || !confirm(`Renvoyer ${nomDe(id, C().lire())} du camp ? (DEV)`)) return;

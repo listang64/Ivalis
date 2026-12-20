@@ -576,13 +576,27 @@ body > #conteneur-parametres { z-index: 95; }
   position: absolute; top: 0; left: 50%; width: auto; height: var(--hauteur); max-width: none; max-height: none;
   transform: translate(var(--tete-x), var(--haut));
 }
-.registre-clan .portrait-clan:hover img { filter: brightness(1.1); }
+.registre-clan button.portrait-clan:hover img { filter: brightness(1.1); }
 .registre-clan button:focus-visible { outline: 2px solid #b57824; outline-offset: 1px; }
 .registre-clan .ligne-clan {
   padding-block: calc(1 * var(--u));
   position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; gap: 3%; align-items: center; align-self: stretch;
   text-align: left; text-shadow: inherit; touch-action: pan-y; font-size: calc(3.5 * var(--u));
 }
+.registre-clan .compagnon-clan .ligne-clan { cursor: default; }
+.droite-compagnon { display: grid; flex: none; align-self: stretch; justify-items: center; align-content: space-between; gap: calc(.5 * var(--u)); }
+.gestes-clan { display: flex; gap: calc(1.05 * var(--u)); }
+.registre-clan .gestes-clan button {
+  display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: manipulation;
+  width: max(25px,calc(7.7 * var(--u))); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(ellipse at 42% 33%,#fff9e7,#faedce 57%,#d6b073);
+  color: #512e17; border: 1px solid #976636; box-shadow: inset 0 0 0 1px #fff3d4,0 1px 2px #4e220b55;
+  transition: transform .15s,filter .15s;
+}
+.gestes-clan svg { width: 65%; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.gestes-clan button:nth-child(2) svg { transform: rotate(7deg); }
+.gestes-clan button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.gestes-clan button:active { transform: scale(.93); }
 .identite-clan { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .registre-clan .identite-clan b { display: block; font-size: calc(5.55 * var(--u)); line-height: 1; text-decoration: none; letter-spacing: -.03em; }
 .page-membres-gauche .identite-clan b { font-size: calc(6.15 * var(--u)); }

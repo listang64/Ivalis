@@ -110,90 +110,10 @@ export function herosPrincipal(joueur, persos, choix) {
 // =========================================================================
 //  (v480) LA PAGE DU CAMP (étape 3) : SES RÈGLES
 // =========================================================================
-// « Liste des poses possibles » — pour chacune des deux images en scène d'un personnage, une pose
-// tirée au hasard, jamais deux fois la même pour un même personnage.
-// (v567) Nico : « remplace celle où le personnage se lave le visage par : le personnage s'étire ».
-export const POSES_CAMP = [
-    "regarder en l'air, les yeux dans les nuages", "s'étirer après une longue nuit", "bâiller en se frottant les yeux", "réchauffer ses mains",
-    "goûter un plat du bout de la cuillère", "éplucher des légumes, assis sur un tabouret", "porter un fagot de bois sur l'épaule", "se tenir debout, détendu, les bras le long du corps",
-    "aiguiser une lame", "nettoyer une dague avec un chiffon", "recoudre un vêtement déchiré", "tendre une corde d'arc", "empenner des flèches",
-    "dépecer un gibier", "porter un seau d'eau", "s'étirer, les bras levés au-dessus de la tête", "secouer un drap", "lire un vieux livre", "écrire dans un carnet",
-    "étudier une carte dépliée", "compter des pièces dans une bourse", "jouer d'un instrument", "chantonner, les mains dans le dos",
-    "rire, une main sur le ventre", "boire dans une chope", "croquer dans une pomme", "fumer la pipe", "s'asseoir sur une caisse, pensif",
-    "somnoler, assis contre un sac", "faire les cent pas", "observer l'horizon, une main en visière", "s'entraîner seul à l'épée", "faire des étirements",
-    "méditer, les yeux fermés", "prier à genoux", "se tenir debout, les mains croisées devant soi, le regard tranquille", "trier des herbes ou des racines", "planter un piquet de tente",
-    "ranger des caisses de vivres", "se gratter la tête, perplexe", "faire un signe de la main à quelqu'un", "raconter une histoire en gesticulant",
-    "ronchonner, les bras croisés", "sculpter un morceau de bois au couteau"
-];
-// (v517) Nico : « enlève la pose qui nettoie une armure, remplace-la par le nettoyage d'une dague » (ci-dessus) ; « un algo
-// pour varier la direction dans laquelle les personnages sont orientés (de face, gauche, droite) » : chacune des deux
-// images a son orientation, jamais la même pour un même personnage.
-export const ORIENTATIONS_CAMP = ["de face", "tourné vers la gauche de l'image (de trois quarts)", "tourné vers la droite de l'image (de trois quarts)"];
-export function deuxOrientations(alea = Math.random) {
-    const n = ORIENTATIONS_CAMP.length, a = Math.floor(alea() * n) % n;
-    let b = Math.floor(alea() * (n - 1)) % (n - 1);
-    if (b >= a) b++;
-    return [ORIENTATIONS_CAMP[a], ORIENTATIONS_CAMP[b]];
-}
-export function deuxPoses(alea = Math.random) {
-    const a = Math.floor(alea() * POSES_CAMP.length) % POSES_CAMP.length;
-    let b = Math.floor(alea() * (POSES_CAMP.length - 1)) % (POSES_CAMP.length - 1);
-    if (b >= a) b++;
-    return [POSES_CAMP[a], POSES_CAMP[b]];
-}
-// (v575) Une seule pose suffit. Les anciennes paires restent utilisables.
-export function imagesCampAFaire(images, armureFaite, armureActuelle) {
-    const ok = Array.isArray(images) && images.some(i => i && i.url);
-    if (!ok) return true;
-    return String(armureFaite || "") !== String(armureActuelle || "");
-}
-
-// QUI EST AU CAMP : ses membres, les héros principaux des joueurs aussi ; « seuls les membres partis
-// en expédition ne sont pas affichés ». `partis` : les identifiants en expédition.
-export function presentsAuCamp(camp, herosPrincipaux, partis) {
-    const out = new Set(Object.keys((camp && camp.Membres) || {}));
-    (herosPrincipaux || []).forEach(id => { if (id) out.add(id); });
-    (partis || []).forEach(id => out.delete(id));
-    return [...out];
-}
-
-// LE PLACEMENT : « les images des personnages présents au camp dans les encarts, de manière
-// aléatoire, à chaque fois qu'on revient sur la fenêtre du camp ; s'il y a plus de personnages que
-// d'encarts, on en choisit au hasard ». Le compagnon du pisteur va dans l'encart de son gabarit
-// (« sol_gros », « sol_petit » ou « air »). `encarts` : { n: { type } } ; `personnages` : [{ id,
-// images: [url…] }] ; `compagnons` : [{ id, gabarit, image }]. Rend { n: { id, image } }.
-export const TYPE_ENCART_GABARIT = { sol_gros: "compagnon_gros", sol_petit: "compagnon_petit", air: "compagnon_air" };
 function melanger(liste, alea) {
     const l = liste.slice();
     for (let i = l.length - 1; i > 0; i--) { const k = Math.floor(alea() * (i + 1)); [l[i], l[k]] = [l[k], l[i]]; }
     return l;
-}
-// (v494) Nico : « s'il y a un encart de libre pour eux, ils ont 50 % de chance d'apparaître » (compagnons compris).
-export const CHANCE_APPARAITRE_CAMP = 0.5;
-export function placerAuCamp(encarts, personnages, compagnons, alea = Math.random) {
-    const out = {};
-    const ids = (type) => melanger(Object.keys(encarts || {}).filter(n => ((encarts[n] || {}).type || "perso") === type), alea);
-    const places = ids("perso");
-    melanger((personnages || []).filter(p => p && p.id && (p.images || []).length), alea).slice(0, places.length).filter(() => alea() < CHANCE_APPARAITRE_CAMP).forEach((p, i) => {
-        out[places[i]] = { id: p.id, image: p.images[Math.floor(alea() * p.images.length) % p.images.length] };
-    });
-    const libres = {};
-    Object.values(TYPE_ENCART_GABARIT).forEach(t => { libres[t] = ids(t); });
-    (compagnons || []).forEach(c => {
-        const t = TYPE_ENCART_GABARIT[c && c.gabarit];
-        if (!t || !c.image || !libres[t].length || !(alea() < CHANCE_APPARAITRE_CAMP)) return;
-        out[libres[t].shift()] = { id: c.id, image: c.image, compagnon: true };
-    });
-    return out;
-}
-
-// CLIQUER SUR UN PERSONNAGE DU CAMP : la discussion privée, « sauf sur son propre personnage, et sauf
-// sur le personnage d'un autre joueur si ce joueur est connecté ».
-export function peutDiscuterAuCamp(perso, moi, connectes) {
-    if (!perso || !perso.id) return false;
-    if (perso.joueur && perso.joueur === moi) return false;
-    if (perso.joueur && connectes && connectes.has(perso.joueur)) return false;
-    return true;
 }
 // Un joueur connecté : il a donné signe de vie il y a moins de 2 min 30.
 export const PRESENCE_MS = 150000;
@@ -233,7 +153,7 @@ export const modificateur = (v) => Math.floor(((Number.isFinite(Number(v)) && v 
 // Commercer : retiré. Entraîner : en Charisme seulement. Éclaireur : en Constitution à la place de la Dextérité. »
 export const TACHES = {
     cuisiner: { nom: "Cuisiner", caracs: ["int"], max: 2, resume: "rend l'entretien du camp moins cher et remonte un peu le moral", aide: "Chaque cuisinier fait économiser (1 + m) drachmes d'entretien par jour (l'entretien ne descend jamais sous 0) ; ses repas : +1 de moral par jour à tous." },
-    chasser: { nom: "Chasseur / Cueilleur", caracs: ["dex", "force"], max: null, resume: "rapporte des ressources et parfois une peau, au risque d'une blessure", aide: "+(3 + m) ressources par jour (1 au moins) ; parfois une peau (3 drachmes) ; un petit risque de blessure." },
+    chasser: { nom: "Chasseur / Cueilleur", caracs: ["dex", "force"], max: null, resume: "rapporte des ressources et parfois une peau", aide: "+(3 + m) ressources par jour (1 au moins). Une chance sur quatre de trouver une peau, vendue 3 drachmes." },
     soigner: { nom: "Soigner", caracs: ["sag"], max: 1, resume: "fait guérir les blessés plus vite", aide: "Si m vaut 1 ou plus : m blessés guérissent deux fois plus vite." },
     eclaireur: { nom: "Éclaireur", caracs: ["con"], max: 1, resume: "repère parfois un lieu intéressant autour du camp", aide: "Chaque jour, une chance (20 % à 40 %) de repérer un vrai lieu autour du camp, à raconter au conseil (une découverte par jour au plus). À chaque trouvaille depuis le même camp, il va plus loin et il lui faut plus de jours ; le camp déplacé, il repart de près." },
     entrainer: { nom: "Entraîner", caracs: ["cha"], max: 2, resume: "fait gagner de l'XP chaque jour à une recrue de niveau inférieur", aide: "+(20 + 10 × m) XP par jour (10 au moins) à une recrue de niveau inférieur." }
@@ -443,16 +363,6 @@ export function effetDuMoral(moral) {
 // =========================================================================
 //  (v482) LA JOURNÉE DU CAMP (étape 5) : à chaque jour de voyage, dans l'ordre du document
 // =========================================================================
-// « Table des blessures de chasse (d10, jamais de mort). »
-export const BLESSURES_CHASSE = [
-    { min: 1, max: 4, nom: "Égratignure de ronces", effet: "aucun effet", jours: 0 },
-    { min: 5, max: 6, nom: "Cheville foulée", effet: "ne peut plus chasser pendant 2 jours", jours: 2, interdit: "chasser" },
-    { min: 7, max: 7, nom: "Coup de corne", effet: "−2 aux jets de Dextérité pendant 3 jours", jours: 3, malus: { dex: -2 } },
-    { min: 8, max: 8, nom: "Morsure", effet: "ne peut plus chasser pendant 3 jours", jours: 3, interdit: "chasser" },
-    { min: 9, max: 9, nom: "Chute dans un ravin", effet: "repos forcé pendant 4 jours", jours: 4, interdit: "tout" },
-    { min: 10, max: 10, nom: "Griffure profonde d'une bête", effet: "−2 aux jets de Force et de Dextérité pendant 5 jours", jours: 5, malus: { force: -2, dex: -2 } }
-];
-export const blessureChasse = (d10) => BLESSURES_CHASSE.find(b => d10 >= b.min && d10 <= b.max) || BLESSURES_CHASSE[0];
 // L'éclaireur : 20 % (m −1), 25 % (m 0), 30 % (m +1), 35 % (m +2), 40 % (m +3).
 export const chanceEclaireur = (m) => [20, 25, 30, 35, 40][Math.max(-1, Math.min(3, Math.round(Number(m) || 0))) + 1] / 100;
 export const JOURS_MORAL_ZERO_MAX = 8, PRIX_PEAU = 3, CHANCE_PEAU = 0.25, JOURNAL_JOURS = 60;
@@ -488,22 +398,20 @@ export function journeeDuCamp(e, alea = Math.random) {
     const partis = (e.partis || []).slice();
     const exp = copie(e.expedition) || null;
     const journal = [], deltas = {}, xp = [], soinsHeros = {}, soinsHorsCamp = {}, departs = [];
-    const ev = { production: 0, peaux: 0, blessures: [], lieuRepere: false, conseilExtraordinaire: false, arret: false, commerce: [], affames: [] };
+    const ev = { production: 0, peaux: 0, lieuRepere: false, conseilExtraordinaire: false, arret: false, commerce: [], affames: [] };
     const nom = (id) => (infos[id] && infos[id].nom) || (membres[id] && membres[id].Nom) || id;
     const liste = (ids) => ids.map(nom).join(", ");
-    const de = (n) => 1 + Math.floor(alea() * n);
     const bouger = (id, delta, raison) => { if (delta && membres[id]) (deltas[id] = deltas[id] || []).push({ delta, raison }); };
     camp.Provisions = Math.max(0, Number(camp.Provisions) || 0);
     camp.Caisse = Math.max(0, Number(camp.Caisse) || 0);
     const provisionsAvant = camp.Provisions;
     const ici = presentsAuCampSeulement(camp, partis);
 
-    // Qui travaille aujourd'hui, et à quel m (le moral compris). Une blessure de chasse peut l'en empêcher.
+    // Qui travaille aujourd'hui, et à quel m (le moral compris).
     const travail = {};
     ici.forEach(id => {
-        const mb = membres[id], t = mb.Tache, b = mb.Blessure_Chasse;
+        const mb = membres[id], t = mb.Tache;
         if (!t || !TACHES[t] || estThemes(id, mb)) return;
-        if (b && b.Jours > 0 && (b.Interdit === "tout" || b.Interdit === t)) return;
         const m = mAvecMoral(mDeTache(t, (infos[id] || {}).caracs), mb.Moral);
         if (m === null) return;
         travail[id] = { tache: t, m };
@@ -511,7 +419,7 @@ export function journeeDuCamp(e, alea = Math.random) {
     const qui = (t) => Object.keys(travail).filter(id => travail[id].tache === t);
     // (v500) Choisi pour l'expédition qui se monte : il a quitté son poste, sans être au repos pour autant.
     const choisis = new Set(e.choisis || []);
-    const auRepos = (id) => { const mb = membres[id], b = mb.Blessure_Chasse; return !choisis.has(id) && (!mb.Tache || !TACHES[mb.Tache] || !!(b && b.Jours > 0 && b.Interdit === "tout")); };
+    const auRepos = id => !choisis.has(id) && !TACHES[membres[id].Tache];
 
     // 1. LA PRODUCTION DES TÂCHES : les chasseurs et cueilleurs rapportent des ressources.
     let chasse = 0;
@@ -540,8 +448,15 @@ export function journeeDuCamp(e, alea = Math.random) {
         }
         if (moral) entretenus.forEach(id => bouger(id, moral, ev.entretien.paye ? `l'entretien (${ENTRETIEN[ent.cran].texte})` : "l'entretien impayé"));
     }
-    // (v514) Nico : « une expédition ne prend plus de ressources et n'en consomme plus. Juste le camp. »
-    if (exp && partis.length) exp.Jours = (Number(exp.Jours) || 0) + 1;
+    // Le journal est tronqué et dédoublonné au retour. Cumuler ici les vrais débits,
+    // indépendamment des ventes, des changements de tarif et des recettes du camp.
+    if (exp) {
+        exp.Jours = (Number(exp.Jours) || 0) + 1;
+        const bilan = exp.Entretien ??= { Jours: 0, Depense: 0, Impayes: 0 };
+        bilan.Jours++;
+        if (ev.entretien.paye) bilan.Depense += ent.total;
+        else bilan.Impayes++;
+    }
     ev.affames = [...affames];
 
     // 3. (v557) Plus d'usure de la jauge des ressources naturelles : la mécanique est retirée.
@@ -573,17 +488,9 @@ export function journeeDuCamp(e, alea = Math.random) {
             departs.push({ id, raison: `son moral est à zéro depuis ${JOURS_MORAL_ZERO_MAX} jours` });
     });
 
-    // 6. LES JETS : la blessure de chasse (d20 + m ≤ 2, puis d10), la peau (1 chance sur 4, 3 drachmes),
-    // le lieu repéré par l'éclaireur ; l'entraînement.
+    // 6. Les peaux, les découvertes et l’entraînement.
     qui("chasser").forEach(id => {
         if (alea() < CHANCE_PEAU) { camp.Caisse += PRIX_PEAU; ev.peaux++; }
-        const b0 = membres[id].Blessure_Chasse, malus = b0 && b0.Jours > 0 && b0.Malus ? Number(b0.Malus.dex) || 0 : 0;
-        if (de(20) + travail[id].m + malus <= 2) {
-            const b = blessureChasse(de(10));
-            ev.blessures.push({ id, nom: b.nom });
-            journal.push(`${nom(id)} se blesse à la chasse : ${b.nom.toLowerCase()} (${b.effet}).`);
-            if (b.jours) membres[id].Blessure_Chasse = { Nom: b.nom, Effet: b.effet, Jours: b.jours, Interdit: b.interdit || null, Malus: b.malus || null };
-        }
     });
     if (ev.peaux) journal.push(`${ev.peaux === 1 ? "Une peau vendue" : ev.peaux + " peaux vendues"} : +${ev.peaux * PRIX_PEAU} drachmes.`);
     // (v563) Nico : « max une découverte » par jour ; « l'éclaireur va plus loin : fais un système où il lui faut plus de
@@ -612,7 +519,7 @@ export function journeeDuCamp(e, alea = Math.random) {
 
     // 7. LA GUÉRISON : le temps (1 jour), le repos (1 de plus), le soigneur (1 de plus pour m patients, ceux qui
     // ont le plus de jours de convalescence d'abord ; rien si son m vaut 0 ou moins).
-    const convalescence = (id) => Math.max(Number(((membres[id] || {}).Blessure_Chasse || {}).Jours) || 0, Number((infos[id] || {}).convalescence) || 0);
+    const convalescence = id => Number(infos[id]?.convalescence) || 0;
     const soignes = new Set();
     const soigneur = qui("soigner")[0];
     if (soigneur && travail[soigneur].m >= 1) {
@@ -623,12 +530,7 @@ export function journeeDuCamp(e, alea = Math.random) {
     Object.keys(membres).forEach(id => {
         const present = ici.includes(id);
         const jours = 1 + (present && auRepos(id) ? 1 : 0) + (soignes.has(id) ? 1 : 0);
-        const b = membres[id].Blessure_Chasse;
-        // Une blessure reçue aujourd'hui ne commence à guérir que demain.
-        if (b && b.Jours > 0 && !ev.blessures.some(x => x.id === id)) {
-            b.Jours = Math.max(0, b.Jours - jours);
-            if (!b.Jours) { delete membres[id].Blessure_Chasse; journal.push(`${nom(id)} est remis de sa blessure de chasse.`); }
-        }
+        delete membres[id].Blessure_Chasse; // Anciennes sauvegardes.
         // (v496) « X jours de repos au camp » : les blessures d'une fiche guérissent au camp ; loin de lui (en
         // expédition), seules celles qui guérissent n'importe où passent un jour (soinsHorsCamp).
         if (soigneCommeHeros(infos[id])) { if (present) soinsHeros[id] = jours; else soinsHorsCamp[id] = 1; }
@@ -822,7 +724,7 @@ export function retourExpedition(d, o = {}) {
     const jours = Number(exp.Jours) || 0;
     const faits = !jours ? [] : [...new Set((Array.isArray(c2.Journal) ? c2.Journal : []).slice(-jours).flatMap(j => j.Lignes || []))]
         .filter(l => !/^Une journée (calme|ordinaire) au camp\.$/.test(l)).slice(-12);
-    const resume = { Numero: Number(exp.Numero) || 1, Jours: jours, Membres: (exp.Membres || []).slice(), Provisions_Rendues: rendues, Livraisons: livrees,
+    const resume = { Numero: Number(exp.Numero) || 1, Jours: jours, Entretien: exp.Entretien || null, Membres: (exp.Membres || []).slice(), Provisions_Rendues: rendues, Livraisons: livrees,
                      Chariot: { Depart: Math.floor(Number(exp.Chariot_Depart) || 0), Rendu: Math.floor(Number(exp.Chariot) || 0), Vendu: Math.floor(Number(exp.Chariot_Vendu) || 0), Gain: Math.floor(Number(exp.Chariot_Gain) || 0), Perdu: Math.floor(Number(exp.Chariot_Perdu) || 0) },
                      Debut: exp.Debut || null, Retour: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" },
                      Avant: exp.Camp_Au_Depart || null, Apres: { Provisions: Number(c2.Provisions) || 0, Caisse: Number(c2.Caisse) || 0 }, Faits: faits };
@@ -834,10 +736,20 @@ export function retourExpedition(d, o = {}) {
 
 // (v514) Nico : « Les derniers jours » devient « Rapport du camp » : un résumé factuel de la dernière expédition
 // (provisions gagnées, perdues…), avec la date en haut. Rend { date, lignes } ou null.
+export function bilanEntretien(r) {
+    const e = r?.Entretien;
+    if (!e?.Jours) return "";
+    const periode = e.Jours === r.Jours ? "sur" : "sur les derniers jours suivis, soit";
+    const impayes = e.Impayes ? `, dont ${e.Impayes} jour${e.Impayes > 1 ? "s" : ""} sans paiement` : "";
+    return `Entretien du camp ${periode} ${e.Jours} jour${e.Jours > 1 ? "s" : ""}${impayes} : ${e.Depense} drachme${e.Depense > 1 ? "s" : ""} versée${e.Depense > 1 ? "s" : ""}.`;
+}
+
 export function rapportDuCamp(r) {
     if (!r) return null;
     const ecart = (a, b, mot) => { const d = b - a; return `${mot} : ${a} → ${b} (${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)})`; };
     const lignes = [`Expédition ${Number(r.Numero) || 1} : ${Number(r.Jours) || 0} jour${(Number(r.Jours) || 0) > 1 ? "s" : ""} hors du camp${(r.Membres || []).length ? `, ${(r.Membres || []).length} partis` : ""}.`];
+    const entretien = bilanEntretien(r);
+    if (entretien) lignes.push(entretien);
     if (r.Avant && r.Apres) {
         lignes.push(ecart(Number(r.Avant.Provisions) || 0, Number(r.Apres.Provisions) || 0, "Ressources du camp"));
         lignes.push(ecart(Number(r.Avant.Caisse) || 0, Number(r.Apres.Caisse) || 0, "Drachmes du camp"));
@@ -847,7 +759,7 @@ export function rapportDuCamp(r) {
     // (v538) Le chariot : ce qui a été vendu, perdu, et ce qui est rentré.
     const ch = r.Chariot || {};
     if (ch.Depart) lignes.push(`Le chariot : ${ch.Depart} ressources chargées${ch.Vendu ? `, ${ch.Vendu} vendues pour ${ch.Gain || 0} drachmes` : ""}${ch.Perdu ? `, ${ch.Perdu} perdues au combat` : ""}${ch.Rendu ? `, ${ch.Rendu} rentrées au camp` : ""}.`);
-    (r.Faits || []).forEach(f => lignes.push(f));
+    (r.Faits || []).filter(f => !r.Entretien || !/^(L.entretien du clan|La caisse ne peut pas payer)/.test(f)).forEach(f => lignes.push(f));
     return { date: (r.Retour && r.Retour.Date_Jeu) || "", lignes };
 }
 
@@ -981,6 +893,7 @@ export function promptRapportIntendant(o) {
     return [
         `Tu écris une page du livre d'Ivalis (Antiquité fantastique), de la main de Thémès, le vieux narrateur du clan nomade. L'expédition ${o.numero || ""} rentre au camp après ${o.jours} jour${o.jours > 1 ? "s" : ""}.`,
         `${o.intendant}, l'intendant resté au camp, fait son rapport aux héros (${(o.heros || []).join(", ") || "les aventuriers"}) : c'est lui qui parle, entre guillemets « », avec sa façon d'être (${o.caractere || "à sa manière"}). Thémès écrit la scène autour, à la première personne.`,
+        o.entretien && `Comptes vérifiés : ${o.entretien} Le détail chiffré sera ajouté séparément. Ne donne aucun montant.`,
         `Ce que le camp a vécu (le journal, jour après jour) :\n${(o.journal || []).map(l => "- " + l).join("\n") || "- rien de notable"}`,
         o.evenements && o.evenements.length ? `Les événements :\n${o.evenements.map(x => "- " + x).join("\n")}` : "",
         `L'état du camp : ${[motCaisse(o.caisse), motProvisions(o.provisions, (o.presents || []).length)].filter(Boolean).join(" ; ")}.`,
@@ -1239,8 +1152,7 @@ export function journeeDuDeplacement(e, alea = Math.random) {
     }
     // Le temps qui passe guérit un peu.
     ids.forEach(id => {
-        const b = membres[id].Blessure_Chasse;
-        if (b && b.Jours > 0) { b.Jours -= 1; if (b.Jours <= 0) delete membres[id].Blessure_Chasse; }
+        delete membres[id].Blessure_Chasse;
         if (soigneCommeHeros(infos[id])) soinsHeros[id] = 1;
     });
     if (camp.Provisions === 0) {
@@ -1380,7 +1292,7 @@ export function ficheIncarnee(id, f, o = {}) {
     return {
         ID_Personnage: id, ID_Partie: o.partie || "", ID_Joueur: o.joueur || "", Camp: "Allié",
         Prenom_Personnage: (f && f.Nom_PNJ) || "", Nom_Personnage: "", Race: (f && f.Race) || "Humain", Classe: (f && f.Classe) || "",
-        URL_Cloudinary: (f && f.URL_Cloudinary) || "", Images_Camp: f && Array.isArray(f.Images_Camp) ? f.Images_Camp : [],
+        URL_Cloudinary: (f && f.URL_Cloudinary) || "",
         Statut: "Vivant", Actif: false, Cree_Le: o.maintenant || 0, XP: Math.max(0, Math.floor(Number(f && f.XP) || 0)),
         PV_Max: pvDeConstitution(c.con), Objets_Max: 3 + modificateur(c.force), Fatigue_Max: 100, Regeneration: 35,
         Esquive: 15, Parade: 0, Critique: 10, Def_Physique: 0, Def_Magique: 0, Competences_Max: 6, Deck_Equipe: [], Etats_Alteres: [],
@@ -1394,24 +1306,6 @@ export function regionAuHasard(cartes, jouable = () => true, alea = Math.random)
     return n.length ? n[Math.min(n.length - 1, Math.floor(alea() * n.length))] : 0;
 }
 
-// =========================================================================
-//  (v491) LES IMAGES DU CAMP ROGNÉES EN HAUT ET EN BAS
-// =========================================================================
-// « Une fois créée, un algo coupe l'image en haut et en bas pour mettre à bord d'image le premier pixel visible. »
-// `alpha(x, y)` : l'opacité (0 à 255) du pixel. Rend { haut, bas } (les lignes visibles extrêmes), ou null (image vide).
-export function bornesVisibles(l, h, alpha, seuil = 16) {
-    const ligneVisible = (y) => { for (let x = 0; x < l; x++) if (alpha(x, y) > seuil) return true; return false; };
-    let haut = 0; while (haut < h && !ligneVisible(haut)) haut++;
-    if (haut >= h) return null;
-    let bas = h - 1; while (bas > haut && !ligneVisible(bas)) bas--;
-    return { haut, bas };
-}
-// Le lien de l'image rognée (une transformation, rien à réenvoyer), compressée. (v566) La règle de rognage du
-// service des images (images_service.js) ; une adresse qui n'est pas à nous passe telle quelle.
-export function urlRognee(url, largeur, b) {
-    if (!b || !globalThis.IMAGES.id(url || "") || globalThis.IMAGES.estId(url)) return url;
-    return globalThis.IMAGES.url(url, { rognage: { x: 0, y: b.haut, largeur, hauteur: b.bas - b.haut + 1 } });
-}
 // Les données du portrait de Thémès pour le générateur des héros (app.js, genererEtStockerPortrait), d'après sa fiche.
 export function donneesPortraitThemes(f = {}) {
     return {

@@ -64,6 +64,7 @@
 .region-lieux b { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .region-lieux .gravure-atlas { width: 15%; height: 87%; flex: none; }
 .nombre-lieux { margin-left: auto; font-size: .91em; letter-spacing: -.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nombre-lieux .tente-atlas { flex: none; width: 1.48em; margin-right: .18em; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .nombre-lieux .laurier-atlas { height: 1.42em; width: .85em; }
 .chevron-atlas { flex: none; width: .42em; height: .42em; border: solid currentColor; border-width: .11em .11em 0 0; transform: rotate(45deg); }
 .atlas .region-lieux.choisie { color: #fff1cd; text-shadow: 0 1px 2px #280900; filter: drop-shadow(0 0 calc(.48 * var(--u)) #c16c15); }

@@ -90,20 +90,10 @@ de texte donne les appels croisés. Inventaire fait sur `dev` à la v476 (commit
   invisibles (l'affinité vaut alors 100), et la familiarité aussi à 100.
 - **Étape 2, sans « Forêt des Murmures ».** La région se cherche par son nom ; si la partie n'en a pas, le
   bouton DEV ne crée rien et le dit.
-- **Étape 3, les encarts.** Des carrés posés en fractions de l'image (x et côté en part de sa largeur, y en
-  part de sa hauteur), chacun dans une couche (1 à 9). Sauvés dans `Carte_Livre/Camp_Encarts` (pour toutes les
-  parties) ; « Copier le code » donne `ENCARTS_DEFAUT`, à coller dans `camp_scene.js` : il vaut tant que la
-  base n'a pas d'encarts. Le bouton « Encarts (DEV) » est sur la page du camp elle-même (en bas à gauche, en
-  mode DEV), là où on les pose.
-- **Étape 3, qui est « le personnage d'un joueur ».** Pour le clic : le héros principal d'un autre joueur
-  (refusé s'il est connecté). Ses autres personnages, non joués, sont « traités comme des PNJ » : on peut
-  leur parler. Ses propres personnages, eux, ne s'ouvrent jamais. Un membre sans ses deux images en scène
-  n'est pas affiché (le temps qu'elles soient dessinées).
-- **Étape 3, les deux images en scène.** Une veille (`camp_avatars.js`) les dessine pour tout le camp, un
-  membre à la fois, sur un poste qui a les clés (OpenAI, Cloudinary), avec un verrou de 10 minutes : c'est
-  ce qui couvre « à l'arrivée d'un PNJ, à la création ou à l'achat d'un personnage, au changement de héros
-  principal ». Un PNJ sans portrait (Thémès au début) est dessiné sans référence, d'après sa description. Le
-  gabarit du compagnon (MIA_GABARIT) se fait par la même veille.
+- **Étape 3, décor et compagnons (v643).** Le camp précharge ses six couches de décor.
+  Les anciens encarts et silhouettes ne sont plus lus. Le sous-onglet Compagnons affiche le registre
+  du livre sur deux feuilles. Les trois boutons de chaque PNJ ouvrent ses fils, sa fiche et la discussion privée.
+  La tente du registre des lieux suit la position du camp installé.
 - **Étape 3, « au camp ».** Le clan est au camp quand son pion est sur l'icône du camp (même région, à moins
   de la taille de l'icône) et qu'aucune expédition n'est en cours — ou quand le pion n'a pas encore de place.
   Alors la détection du combat ne s'annonce pas, et le narrateur sait qu'au camp un RP ne déclenche jamais de
@@ -118,10 +108,10 @@ de texte donne les appels croisés. Inventaire fait sur `dev` à la v476 (commit
   recrutement (étape 12) pourra leur en donner.
 - **Étape 4, Thémès et les tâches.** Il ne prend pas de tâche (il part avec chaque expédition) et ne peut pas
   être intendant ; il mange au camp quand il y est.
-- **Étape 4, le bilan du jour.** Production = (chasse + cueillette) × le rendement de la jauge, arrondie vers le
-  bas ; consommation = 1 par membre resté au camp, moins (1 + m) par cuisinier, jamais sous 1. C'est l'exemple
-  du document : +6 en forêt, +1 sous 60, déficit sous 30. Le moral joue sur le m (80 ou plus : +1 ; 10 à 29 :
-  −1 ; sous 10 : ne travaille plus).
+- **Étape 4, entretien.** Le camp paie les PNJ présents, hors Thémès et héros. Chaque cuisinier
+  économise au moins zéro drachme et au plus 1 + son modificateur si ce nombre est positif.
+  La dépense réelle s'accumule dans `Expedition.Entretien`, indépendamment des ventes de peaux.
+  Le rapport distingue les journées impayées. Leur moral suit le cran 1.
 - **Étape 4, le commerce.** On choisit d'acheter ou de vendre (le tableau des tâches donne les deux prix), et
   combien ; la caisse doit pouvoir payer un achat, le camp avoir les provisions d'une vente. Le prix est noté
   avec la tâche (`Commerce`), payé au premier jour (étape 5), livré au retour de l'expédition (étape 8).
@@ -131,16 +121,13 @@ de texte donne les appels croisés. Inventaire fait sur `dev` à la v476 (commit
   des fils invisibles d'un membre. Chaque variation est gardée (les 12 dernières) ; une variation de 5 points ou
   plus laisse aussi un souvenir (« Mon moral baisse (−10) : la faim ») et une humeur (joyeux ou triste), ce qui
   pèse sur ses relations comme les autres humeurs.
-- **Étape 5, qui fait tourner la journée.** Le poste qui fait passer le jour de voyage (`voyage_groupe.js`,
-  `jourSuivant`) appelle `journeeDuCamp` ; une clé (voyage et jour) empêche de compter deux fois le même jour.
-  En mode DEV, la gestion du camp a un bouton « Faire passer un jour au camp ».
-- **Étape 5, la faim.** « Sans autre pénalité chiffrée que le moral » : −10 par jour ; celui qui a faim garde son
-  +3 de repos, mais n'a pas le +2 du repas cuisiné. Le manque se compte en parts : il manque N provisions, N
-  membres n'ont pas mangé, les derniers dans l'ordre de priorité.
+- **Étape 5, les journées (v643).** La transaction qui avance le calendrier enregistre aussi
+  le camp et le bilan de l'expédition, premier jour de chaque trajet compris. Un saut de date
+  simule chaque journée. Les effets annexes (XP, soins, souvenirs) suivent la validation.
+  Le bouton DEV de gestion simule une journée du camp sans avancer le calendrier.
 - **Étape 5, la guérison.** Chaque jour compte pour tous : les blessures « jours » des héros (expédition comprise)
-  baissent d'un jour, d'un de plus au repos au camp, d'un de plus pour le patient du soigneur. Les blessures de
-  chasse (PNJ et héros restés au camp) se gardent dans le camp ; reçue aujourd'hui, elle ne guérit qu'à partir de
-  demain. Le malus « −2 aux jets » d'une blessure de chasse joue sur le jet de blessure de la chasse.
+  baissent d'un jour, d'un de plus au repos au camp, d'un de plus pour le patient du soigneur.
+  La chasse ne provoque plus de blessure. Les anciens malus sont ignorés et retirés à la journée suivante.
 - **Étape 5, l'expédition.** Elle mange sur ses propres provisions (`Expedition.Provisions`), moins
   `Economie_Provisions` (les suiveurs de Dextérité, étape 6).
 - **Étape 5, l'entraînement.** L'XP va dans la fiche de la recrue (`XP` d'un héros ou d'un PNJ).

@@ -1,7 +1,7 @@
 import { consignePionFlux, referencePionFlux } from "./pion_flux.js?v=1";
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer, verifierCleFlux, racesTest, traitsRace, sceneGPT, prixGPT } from "./test_ia_api.js?v=8";
+import { MODELES, plan, generer, verifierCleFlux, racesTest, traitsRace, sceneGPT, prixGPT } from "./test_ia_api.js?v=9";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];

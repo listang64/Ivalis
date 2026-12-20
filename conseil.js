@@ -19,7 +19,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, onSnapshot, runTransaction, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=38";
+import * as CP from "./camp_pur.js?v=39";
 
 const PARTIES = "Systeme_Parties";
 export const ATTENTE_IA_MS = 6000;
@@ -470,7 +470,7 @@ function avatar(m) {
     // (v501) Thémès parle sous « THEMES » : son portrait est celui de sa fiche de PNJ (le membre narrateur du camp).
     const idA = m.Auteur_ID === "THEMES" ? (CP.idThemesDuCamp(camp() || {}) || "") : m.Auteur_ID;
     if (m.Type === "joueur") { const h = persos().find(x => x.idJoueur === m.Auteur_ID && nomHeros(x) === m.Auteur_Nom) || persos().find(x => x.idJoueur === m.Auteur_ID); url = h ? (h.urlCloudinary || h.urlPortraitReference || "") : ""; }
-    else if (idA && infos[idA]) url = infos[idA].portrait || (((infos[idA].fiche || {}).Images_Camp || [])[0] || {}).url || "";
+    else if (idA && infos[idA]) url = infos[idA].portrait || "";
     return url ? `<img class="avatar-conseil" src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false">` : `<span class="avatar-conseil sans-image">${echapper(String(m.Auteur_Nom || "?").slice(0, 1).toUpperCase())}</span>`;
 }
 export function rendre() {

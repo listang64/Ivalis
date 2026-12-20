@@ -486,7 +486,7 @@ const REESSAYER = Symbol("réessayer");
 async function transactionUneFois(fn, options, peutReessayer) {
     if (!window.ID_PARTIE_COURANTE) return null;
     try {
-        return await runTransaction(db, async (tx) => {
+        const valide = await runTransaction(db, async (tx) => {
             const snap = await tx.get(refPartie());
             const data = snap && snap.exists() ? snap.data() : {};
             let date = null;
@@ -496,10 +496,34 @@ async function transactionUneFois(fn, options, peutReessayer) {
             }
             const r = fn(data || {}, date);
             if (!r) return null;
+            // Le premier jour compte également, que le départ soit direct, voté ou forcé.
+            const depart = r.resultat?.demarre;
+            if (depart) {
+                date = (await tx.get(refDate())).data() || {};
+                r.date = lendemain(date);
+                if (r.maj.Voyage_Groupe) Object.assign(r.maj.Voyage_Groupe, datesDuJour(date));
+                else Object.assign(r.maj, champsVoyage(datesDuJour(date)));
+            }
+            let simulation;
+            if (r.date && data.Camp && window.CAMP?.simulerJours) {
+                const d = { ...data, Position_Groupe: r.maj.Position_Groupe || data.Position_Groupe };
+                if (r.maj["Camp.Deplacement"]) {
+                    d.Camp = { ...data.Camp, Deplacement: r.maj["Camp.Deplacement"] };
+                    delete d.Camp.Deplacement_Vote;
+                    delete r.maj["Camp.Deplacement"];
+                    delete r.maj["Camp.Deplacement_Vote"];
+                }
+                const jour = { cle: `date:${r.date.Annee}:${r.date.Jour}`, dateJeu: texteDate(r.date) };
+                simulation = await window.CAMP.simulerJours(d, [jour], depart ? texteDate(datesDuJour(date).Date_Avant) : "");
+                if (simulation) Object.assign(r.maj, simulation.maj);
+            }
             if (r.maj && Object.keys(r.maj).length) tx.update(refPartie(), r.maj);
             if (r.date) tx.set(refDate(), r.date, { merge: true });
-            return r.resultat === undefined ? true : r.resultat;
+            return { resultat: r.resultat === undefined ? true : r.resultat, simulation };
         });
+        if (!valide) return null;
+        valide.simulation?.apres();
+        return valide.resultat;
     } catch (e) {
         if (peutReessayer && e && ERREURS_REESSAYABLES.includes(e.code)) { console.warn("Voyage du groupe : écriture refusée (" + e.code + "), on réessaie."); return REESSAYER; }
         console.error("Voyage du groupe :", e);
@@ -830,11 +854,6 @@ async function terminerEtape(id, cle) {
                  resultat: { arrivee: true, region: n, lieu: v.Arrivee.Lieu || "", rp: v.RP || null, jours: joursTotal(v) } };
     }, { avecDate: true });
     if (r && r.nuit) posterMessageCampement();
-    // (v482) Le clan nomade : chaque jour de voyage, le camp « tourne » (camp.js, journeeDuCamp) — ce poste-ci,
-    // celui qui a fait passer le jour.
-    if (r && r.jourSuivant && typeof window.journeeDuCamp === "function") {
-        Promise.resolve(window.journeeDuCamp({ cle: `${r.idSuite || id}:${r.jour}` })).catch(e => console.error("Voyage du groupe : la journée du camp", e));
-    }
     // (v563) Le lieu cherché est trouvé : à créer s'il n'existe pas encore (ce poste a les clés).
     if (r && r.trouve && r.createur && !r.poi.Lieu) lancerCreationPoi(id, r.poi);
     // (v457) La halte de la discussion : ce poste la lance (s'il n'y a plus personne pour parler, la route reprend).

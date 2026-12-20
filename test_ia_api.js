@@ -48,7 +48,7 @@ export function plan({ description, race = "Humain", physique = "", tenue, habit
     return [
         etape("Portrait", portrait, "9:16", window.promptPortraitIvalis(identite + "\n" + priorite, style, anatomie)),
         { ...etape("Pion de combat", "1024x1024", "1:1", window.promptPionIvalis("character") + traitsPion, "low"), traitsPion },
-        etape("Au camp", "1024x1536", "2:3", window.CAMP_AVATARS.promptImageCamp("Héros", "étudier une carte dépliée", true, identite, rappel, "de face")),
+        etape("Au camp", "1024x1536", "2:3", promptImageCamp("Héros", "étudier une carte dépliée", true, identite, rappel, "de face")),
         etape("Nouvelle tenue", "1024x1536", "2:3", rhabillage + "\n" + rappel),
         etape(sceneGPT.nom, sceneGPT.taille, "16:9", window.promptIllustrationRecit(scene,
             [{ nom: "Héros", qui: [race, anatomie].filter(Boolean).join(" — ") }], style, "scene").texte)
@@ -243,4 +243,31 @@ export async function generer(id, cle, config, etape, refs, tache = {}) {
         if (e instanceof TypeError) throw new Error("Connexion impossible. Vérifie le réseau et l’accès depuis le navigateur.");
         throw e;
     } finally { clearTimeout(attente); }
+}
+
+// Illustration volontaire du banc de test uniquement, sans lien avec les membres du camp.
+const INTEGRATION_DECOR_CAMP = [
+    // (v530) Nico : « Thémès : toute une image carrée, avec lui et un camp en fond ; il n'est pas découpé ». « Posé dans un
+    // grand décor » faisait dessiner le décor, et « aucune autre couleur » chassait le magenta : plus rien à détourer.
+    "INTÉGRATION AU DÉCOR DU CAMP (PRIORITAIRE SUR LE DÉTAIL DU STYLE CI-DESSUS) : le personnage sera ensuite DÉCOUPÉ puis collé dans un décor gravé à hachures grossières qui existe déjà — NE DESSINE PAS CE DÉCOR (ni camp, ni tente, ni feu, ni sol, ni parchemin autour de lui) ; il doit seulement avoir EXACTEMENT LE MÊME TRAIT que ce décor.",
+    "— TRAIT : contours à l'encre épais et appuyés ; ombres et volumes faits UNIQUEMENT de hachures parallèles ou croisées LARGES, ESPACÉES ET BIEN VISIBLES (des traits grossiers, comme une gravure sur bois rapide). Pas d'ombrage fin, pas de dégradé, pas de pointillé minuscule, pas de modelé délicat ni de micro-détails : un dessin SIMPLIFIÉ, moins détaillé qu'une illustration fine.",
+    "— DENSITÉ D'ENCRE : aussi foncé et contrasté que le décor : des noirs francs dans les ombres, beaucoup d'encre ; jamais pâle, délavé ou grisé. Les parties claires (peau, tissus clairs, cheveux clairs) prennent le beige chaud du parchemin (#E8C994, #D9B47E), jamais du blanc ni du gris clair.",
+    "— STRICTEMENT MONOCHROME : seulement l'encre brun-noir (#1B1712, #342A20, #65513A) et les beiges du parchemin (#E8C994, #F2D9AE, #D9B47E, #C79B65). AUCUNE AUTRE COULEUR, pas même pour les tissus, les voiles, les cheveux, les yeux, les bijoux, la magie ou la peau : ni rose, ni violet, ni bleu, ni vert, ni rouge, ni or. Même si l'image de référence est en couleur, tout est traduit en hachures d'encre sur parchemin. Cette règle vaut pour LE PERSONNAGE ; la SEULE exception est le fond, le magenta uni demandé plus bas."
+].join("\n");
+function promptImageCamp(nom, pose, avecReference, description, trait, orientation) {
+    return [
+        avecReference
+            ? `La première image de référence est le personnage « ${nom} » : redessine-le À L'IDENTIQUE (même visage, même silhouette, même race, même coiffure, la même tenue), mais dans le style demandé plus bas. S'il y a une seconde image, c'est son armure : il la porte, bas compris.`
+            : `Dessine le personnage « ${nom} » : ${description || "un habitant du clan"}.`,
+        trait ? `RÈGLE DE L'ESPÈCE (PRIORITAIRE SUR TOUT, MÊME SUR L'IMAGE DE RÉFÉRENCE) : ${trait}` : "",
+        `Le personnage est EN ENTIER, DES PIEDS À LA TÊTE (on voit ses pieds), dans une scène de la vie d'un camp nomade : il est en train de ${pose}.`,
+        `VUE ET APPUIS : le personnage est vu à hauteur d'homme, ${orientation || "de face"} ; SES DEUX PIEDS SONT À LA MÊME HAUTEUR, posés sur la même ligne horizontale (le même sol plat), jamais l'un plus haut que l'autre ni en contre-plongée.`,
+        "Contexte de l'univers : Antique Fantastique (Antiquité magique, mythologie méditerranéenne).",
+        typeof window.styleGravure === "function" ? window.styleGravure({ personnages: true, support: false }) : "",
+        // (v521) Nico : « les avatars ne s'intègrent pas bien dans l'image du camp, ils font collés : trop détaillés dans
+        // leurs ombres, là où le camp a des hachures plus grossières et visibles ; ils sont plus pâles que le fond ; et un
+        // avatar a eu de la couleur : surtout aucune couleur autre que celles du fond de page du camp ».
+        INTEGRATION_DECOR_CAMP,
+        "🛑 RÈGLE TECHNIQUE DÉFINITIVE (PRIORITAIRE SUR TOUT LE RESTE) : le personnage DOIT ÊTRE PLACÉ SUR UN FOND TOTALEMENT MAGENTA FLUO UNI (#FF00FF), d'un bord à l'autre de l'image. Aucun décor, aucun camp, aucun parchemin, aucun cadre, aucun sol, aucune ombre portée, aucun dégradé : le personnage seul, sur le magenta. Les objets de sa pose (une bûche, un seau, une chope…) restent tenus ou posés contre lui. Le fond magenta n'éclaire rien : aucun reflet rose ou violacé sur le personnage. Aucun texte."
+    ].filter(Boolean).join("\n");
 }

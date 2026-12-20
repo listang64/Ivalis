@@ -221,10 +221,6 @@ function persoDocVersFront(id, d) {
     equipArmure: d.Equip_Armure || null,
     equipMainDroite: objetAuxRegles(d.Equip_Main_Droite),
     equipMainGauche: objetAuxRegles(d.Equip_Main_Gauche),
-    // (v480) Ses images en scène au camp (camp_avatars.js), et l'armure qu'elles montrent.
-    imagesCamp: Array.isArray(d.Images_Camp) ? d.Images_Camp : [],
-    imagesCampEssai: !!d.Images_Camp_Essai,
-    imagesCampArmure: d.Images_Camp_Armure || "",
     // (v490) Un personnage du camp qu'un joueur incarne (expedition.js, incarner) : jouable par tous, sa fiche de PNJ.
     librePourTous: d.Libre_Pour_Tous === true,
     pnjSource: d.PNJ_Source || "",
@@ -247,7 +243,6 @@ function persoDocVersFront(id, d) {
       caractere: d.Compagnon_Caractere || "",
       blessures: Array.isArray(d.Compagnon_Blessures) ? d.Compagnon_Blessures : [],
       mort: !!d.Compagnon_Mort,
-      // (v480) Au sol (gros ou petit gabarit) ou dans les airs : son encart du camp (camp_avatars.js).
       gabarit: d.Compagnon_Gabarit || ""
     } : null,
     // Décoché depuis la liste des héros (mode développeur) : le personnage
@@ -3628,7 +3623,6 @@ function promptPortraitIvalis(descriptionHero, instructionSupplementaire, loreRa
 }
 window.promptPortraitIvalis = promptPortraitIvalis;
 
-// (v491) Le même générateur pour l'avatar de Thémès (camp_avatars.js, refaireTout).
 window.genererPortraitHeros = (donnees) => genererEtStockerPortrait(donnees);
 async function genererEtStockerPortrait(donnees) {
   // 1. Lecture des cles dans le localStorage
@@ -6540,6 +6534,28 @@ window.arreterDefilementJours = function() {
     }
 };
 
+// Un saut de plusieurs jours traverse les mêmes journées que la marche.
+async function avancerCalendrier(n) {
+    const date = doc(db, COL.DATE, DOC_DATE);
+    const ref = window.ID_PARTIE_COURANTE && doc(db, "Systeme_Parties", window.ID_PARTIE_COURANTE);
+    const { fin, simulation } = await runTransaction(db, async tx => {
+        const debut = (await tx.get(date)).data() || {};
+        let jour = Number(debut.Jour) || 1, an = Number(debut.Annee) || 1;
+        const jours = [];
+        for (let i = 0; i < n; i++) {
+            if (++jour > 365) { jour = 1; an++; }
+            jours.push({ calendrier: true, cle: `date:${an}:${jour}`, dateJeu: `Jour ${jour} de l'an ${an}` });
+        }
+        const fin = { Jour: String(jour), Annee: String(an) };
+        const simulation = ref && await window.CAMP?.simulerJours?.((await tx.get(ref)).data() || {}, jours);
+        if (simulation) tx.update(ref, simulation.maj);
+        tx.update(date, fin);
+        return { fin, simulation };
+    });
+    if (simulation) await simulation.apres();
+    return fin;
+}
+
 window.validerChangementDate = async function() {
     if (window.joursAAjouter === 0) {
         window.fermerGestionDate();
@@ -6550,27 +6566,9 @@ window.validerChangementDate = async function() {
     btnValider.innerText = "Calcul...";
     btnValider.style.pointerEvents = "none";
 
-    let jourActuel = parseInt(window.DATE_EN_JEU_ACTUELLE.jour) || 1;
-    let anneeActuelle = parseInt(window.DATE_EN_JEU_ACTUELLE.annee) || 1;
-
-    // On mémorise le nombre de jours passés avant de l'ajouter
-    const joursEcoules = window.joursAAjouter; 
-    jourActuel += window.joursAAjouter;
-
-    // --- LOGIQUE DE CALENDRIER ---
-    const JOURS_PAR_AN = 365; 
-
-    while (jourActuel > JOURS_PAR_AN) {
-        jourActuel -= JOURS_PAR_AN;
-        anneeActuelle += 1;
-    }
-
+    const joursEcoules = window.joursAAjouter;
     try {
-        // 1. Mise à jour de la date dans la base de données
-        await updateDoc(doc(db, COL.DATE, DOC_DATE), {
-            Jour: jourActuel.toString(),
-            Annee: anneeActuelle.toString()
-        });
+        const { Jour: jourActuel, Annee: anneeActuelle } = await avancerCalendrier(joursEcoules);
 
         // Les blessures « jours » des héros se décomptent (blessures_ui.js).
         if (typeof window.decompterJoursBlessures === "function") {
@@ -6732,20 +6730,7 @@ window.posterJetDansLeChat = function(donnees) {
 window.avancerTempsAuto = async function(joursDeVoyage) {
     if (joursDeVoyage <= 0) return;
     
-    let jourActuel = parseInt(window.DATE_EN_JEU_ACTUELLE.jour) || 1;
-    let anneeActuelle = parseInt(window.DATE_EN_JEU_ACTUELLE.annee) || 1;
-    
-    jourActuel += joursDeVoyage;
-    const JOURS_PAR_AN = 365; 
-    while (jourActuel > JOURS_PAR_AN) {
-        jourActuel -= JOURS_PAR_AN;
-        anneeActuelle += 1;
-    }
-    
-    await updateDoc(doc(db, "Date_En_Jeu", "actuelle"), {
-        Jour: jourActuel.toString(),
-        Annee: anneeActuelle.toString()
-    });
+    const { Jour: jourActuel, Annee: anneeActuelle } = await avancerCalendrier(joursDeVoyage);
 
     if (window.ID_PARTIE_COURANTE) {
         let texteAnnonce = joursDeVoyage > 1 ? `${joursDeVoyage} jours de voyage se sont écoulés...` : `1 jour de voyage s'est écoulé...`;

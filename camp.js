@@ -14,7 +14,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, collection, deleteField, runTransaction, increment, addDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=38";
+import * as CP from "./camp_pur.js?v=39";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -39,7 +39,7 @@ window.appliquerCampDeLaPartie = function(data) {
     // (v502) Le retour d'une expédition, chez chaque joueur : le rapport de l'intendant, puis le camp (expedition.js).
     try { if (window.EXPEDITION && window.EXPEDITION.suivreRetour) window.EXPEDITION.suivreRetour(data); } catch (e) {}
     // (v521) Les images du camp se chargent en fond, avant la première ouverture (camp_scene.js).
-    if (camp) setTimeout(() => { try { if (window.CAMP_SCENE && window.CAMP_SCENE.prechargerEnFond) window.CAMP_SCENE.prechargerEnFond(); } catch (e) {} }, 4000);
+    if (camp && avant !== JSON.stringify(camp.Position)) setTimeout(() => { try { if (window.CAMP_SCENE && window.CAMP_SCENE.prechargerEnFond) window.CAMP_SCENE.prechargerEnFond(); } catch (e) {} }, 4000);
     // (v483) L'expédition part quand le groupe quitte la case du camp, finit quand il y revient (expedition.js).
     if (camp && data && data.Expedition) setTimeout(() => { try { if (window.EXPEDITION) window.EXPEDITION.veiller(); } catch (e) {} }, 0);
     // (v487) Le déplacement du camp : le voyage du clan part, puis s'achève (deplacement_camp.js).
@@ -341,11 +341,11 @@ export async function infosMembres() {
 // Le registre a déjà les portraits et niveaux des héros dans la partie.
 // Ne pas doubler les lectures de caractéristiques qui démarrent en parallèle.
 const infosRegistre = () => camp ? infosMembresLues(false) : Promise.resolve({});
-async function infosMembresLues(avecCaracs = true) {
+async function infosMembresLues(avecCaracs = true, source = camp) {
     const persos = window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
     const out = {};
-    await Promise.all(Object.keys(camp.Membres || {}).map(async (id) => {
-        const mb = camp.Membres[id] || {}, h = persos.find(x => x && x.idPersonnage === id);
+    await Promise.all(Object.keys(source.Membres || {}).map(async (id) => {
+        const mb = source.Membres[id] || {}, h = persos.find(x => x && x.idPersonnage === id);
         if (h && !h.librePourTous) {
             const caracs = (window.CARACS_PARTIE || {})[id] || (avecCaracs && await lireDoc("Caracteristiques", id)) || {};
             out[id] = { id, heros: true, joueur: h.idJoueur || "", nom: [h.prenom, h.nom].filter(Boolean).join(" ").trim() || mb.Nom || "", caracs,
@@ -399,25 +399,30 @@ export async function nommerIntendant(id) {
 export async function changerMoral(changes) {
     const p = idPartie();
     if (!p || !camp || !Array.isArray(changes) || !changes.length) return [];
-    const maj = {}, faits = [];
-    changes.forEach(c => {
-        const mb = (camp.Membres || {})[c.id];
-        const delta = Math.round(Number(c.delta) || 0);
-        if (!mb || !delta) return;
-        const avant = Number.isFinite(Number(mb.Moral)) ? Number(mb.Moral) : 60, apres = CP.moralBorne(avant + delta);
-        const histo = (Array.isArray(mb.Moral_Historique) ? mb.Moral_Historique : []).concat([{ Delta: apres - avant, Raison: String(c.raison || ""), Date_Jeu: c.dateJeu || "", Le: Date.now() }]).slice(-CP.MORAL_HISTORIQUE);
-        maj["Camp.Membres." + c.id + ".Moral"] = apres;
-        maj["Camp.Membres." + c.id + ".Moral_Historique"] = histo;
-        mb.Moral = apres; mb.Moral_Historique = histo;
-        faits.push({ id: c.id, avant, apres, delta: apres - avant, raison: c.raison || "", dateJeu: c.dateJeu || "" });
+    const faits = await runTransaction(db, async tx => {
+        const c = (await tx.get(refPartie(p))).data()?.Camp;
+        if (!c) return [];
+        const maj = {}, faits = [];
+        changes.forEach(c => {
+            const mb = (c.Membres || {})[c.id];
+            const delta = Math.round(Number(c.delta) || 0);
+            if (!mb || !delta) return;
+            const avant = Number.isFinite(Number(mb.Moral)) ? Number(mb.Moral) : 60, apres = CP.moralBorne(avant + delta);
+            const histo = (Array.isArray(mb.Moral_Historique) ? mb.Moral_Historique : []).concat([{ Delta: apres - avant, Raison: String(c.raison || ""), Date_Jeu: c.dateJeu || "", Le: Date.now() }]).slice(-CP.MORAL_HISTORIQUE);
+            maj["Camp.Membres." + c.id + ".Moral"] = apres;
+            maj["Camp.Membres." + c.id + ".Moral_Historique"] = histo;
+            mb.Moral = apres; mb.Moral_Historique = histo;
+            faits.push({ id: c.id, avant, apres, delta: apres - avant, raison: c.raison || "", dateJeu: c.dateJeu || "" });
+        });
+        if (faits.length) tx.update(refPartie(p), maj);
+        return faits;
     });
-    if (!faits.length) return [];
-    await updateDoc(refPartie(p), maj);
     await inscrireMoraux(p, faits);
     return faits;
 }
 // Les fils invisibles : pour une variation de 5 points ou plus, un souvenir et une humeur.
 async function inscrireMoraux(p, faits) {
+    if (!faits.some(f => CP.humeurDuMoral(f.delta))) return;
     let tour = 0;
     try { const e = await getDoc(doc(db, PARTIES, p, "Social", "etat")); tour = Number(((e.exists() && e.data()) || {}).tour) || 0; } catch (e) {}
     for (const f of faits) {
@@ -437,40 +442,69 @@ async function lireDateJeu() {
     try { const s = await getDoc(doc(db, "Date_En_Jeu", "actuelle")); const d = s.exists() ? s.data() : {}; return d.Jour ? `Jour ${d.Jour} de l'an ${d.Annee || "?"}` : ""; }
     catch (e) { return ""; }
 }
-export async function journeeDuCamp(o = {}) {
+// Calcul sur l’état lu par la transaction de voyage ou de calendrier. Ne déclencher
+// les effets annexes (XP, soins, souvenirs) qu’après validation de cette transaction.
+async function simulerJours(d, jours, depart = "") {
+    if (!d.Camp) return null;
     const p = idPartie();
-    if (!p || !camp) return null;
-    const infos = await infosMembres();
+    const infos = await infosMembresLues(true, d.Camp);
     const persos = window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
     persos.forEach(h => {
         if (!h || !infos[h.idPersonnage] || typeof window.blessuresDuPerso !== "function") return;
         infos[h.idPersonnage].convalescence = Math.max(0, ...window.blessuresDuPerso(h).map(b => Number(b.jours) || 0));
     });
+    if (depart && d.Expedition?.Montee && !d.Expedition.En_Cours) {
+        const partie = CP.departExpedition(d, { maintenant: Date.now(), dateJeu: depart,
+            caracsDe: id => infos[id]?.caracs || window.CARACS_PARTIE?.[id] || {} });
+        if (partie) d = { ...d, ...partie };
+    }
+    const resultats = [], maj = {};
+    const choix = d.Heros_Principaux || {};
+    const principaux = [...new Set(persos.map(h => h && h.idJoueur).filter(Boolean))]
+        .map(j => CP.herosPrincipal(j, persos, choix)).filter(Boolean);
+    for (const o of jours) {
+        if (o.cle && d.Camp.Derniere_Journee === o.cle) continue;
+        const dateJeu = o.dateJeu;
+        const partis = ((d.Expedition || {}).Membres || []).slice();
+        const choisis = d.Expedition && !d.Expedition.En_Cours ? CP.enExpedition(d.Expedition, d.Camp) : [];
+        const jour = o.jour || (Number(d.Camp.Jours_Ecoules) || 0) + 1;
+        // (v487) Le camp en route : la journée du déplacement (le camp suit le clan sur la carte).
+        const r = d.Camp.Deplacement && d.Camp.Deplacement.En_Cours
+            ? CP.journeeDuDeplacement({ camp: d.Camp, infos, principaux, jour, dateJeu, position: d.Position_Groupe })
+            : CP.journeeDuCamp({ camp: d.Camp, infos, partis, choisis, expedition: d.Expedition && d.Expedition.En_Cours ? d.Expedition : null, principaux, jour, dateJeu });
+        r.camp.Derniere_Journee = o.cle || ("jour_" + r.camp.Jours_Ecoules);
+        maj.Camp = r.camp;
+        if (r.expedition) maj.Expedition = r.expedition;
+        d = { ...d, ...maj };
+        // Seul le dernier résultat a besoin de garder le journal complet du camp.
+        const precedent = resultats.at(-1)?.r;
+        if (precedent) { delete precedent.camp; delete precedent.expedition; }
+        resultats.push({ r, dateJeu });
+    }
+    if (!resultats.length) return null;
+    return { maj, apres: async () => {
+        for (const { r, dateJeu } of resultats) {
+            try { await effetsJournee(p, persos, r, dateJeu, !jours[0].calendrier); }
+            catch (e) { console.warn("[Camp] Suite de la journée :", e); }
+        }
+        return resultats.at(-1).r;
+    } };
+}
+
+export async function journeeDuCamp(o = {}) {
+    const p = idPartie();
+    if (!p || !camp) return null;
     const dateJeu = o.dateJeu || await lireDateJeu();
-    let res = null;
-    try {
-        res = await runTransaction(db, async (tx) => {
-            const s = await tx.get(refPartie(p));
-            const d = s.exists() ? s.data() : {};
-            if (!d.Camp || (o.cle && d.Camp.Derniere_Journee === o.cle)) return null;
-            const choix = d.Heros_Principaux || {};
-            const principaux = [...new Set(persos.map(h => h && h.idJoueur).filter(Boolean))].map(j => CP.herosPrincipal(j, persos, choix)).filter(Boolean);
-            const partis = ((d.Expedition || {}).Membres || []).slice();
-            const choisis = d.Expedition && !d.Expedition.En_Cours ? CP.enExpedition(d.Expedition, d.Camp) : [];
-            const jour = o.jour || (Number(d.Camp.Jours_Ecoules) || 0) + 1;
-            // (v487) Le camp en route : la journée du déplacement (le camp suit le clan sur la carte).
-            const r = d.Camp.Deplacement && d.Camp.Deplacement.En_Cours
-                ? CP.journeeDuDeplacement({ camp: d.Camp, infos, principaux, jour, dateJeu, position: d.Position_Groupe })
-                : CP.journeeDuCamp({ camp: d.Camp, infos, partis, choisis, expedition: d.Expedition && d.Expedition.En_Cours ? d.Expedition : null, principaux, jour, dateJeu });
-            r.camp.Derniere_Journee = o.cle || ("jour_" + r.camp.Jours_Ecoules);
-            const maj = { Camp: r.camp };
-            if (r.expedition) maj.Expedition = r.expedition;
-            tx.update(refPartie(p), maj);
-            return r;
-        });
-    } catch (e) { console.error("[Camp] La journée du camp :", e); return null; }
-    if (!res) return null;
-    camp = res.camp;
+    const simulation = await runTransaction(db, async tx => {
+        const d = (await tx.get(refPartie(p))).data() || {};
+        const sim = await simulerJours(d, [{ ...o, dateJeu }]);
+        if (sim) tx.update(refPartie(p), sim.maj);
+        return sim;
+    });
+    return simulation?.apres() ?? null;
+}
+
+async function effetsJournee(p, persos, res, dateJeu, soins) {
     console.log(`⛺ [Camp] ${dateJeu || "Un jour"} : ${res.journal.join(" ")}`);
     // L'entraînement : l'expérience des recrues.
     for (const x of res.xp) {
@@ -488,8 +522,10 @@ export async function journeeDuCamp(o = {}) {
         if (JSON.stringify(apres) === JSON.stringify(avant)) return;
         try { await updateDoc(doc(db, "Personnages", id), { Blessures: apres }); } catch (e) { console.warn("[Camp] Les blessures :", e); }
     };
-    for (const id of Object.keys(res.soinsHeros)) await guerir(id, res.soinsHeros[id], false);
-    for (const id of Object.keys(res.soinsHorsCamp || {})) await guerir(id, res.soinsHorsCamp[id], true);
+    if (soins) {
+        for (const id of Object.keys(res.soinsHeros)) await guerir(id, res.soinsHeros[id], false);
+        for (const id of Object.keys(res.soinsHorsCamp || {})) await guerir(id, res.soinsHorsCamp[id], true);
+    }
     await inscrireMoraux(p, res.moraux.map(m => ({ ...m, dateJeu })));
     // (v487) La route : l'événement se joue en RP (le Destin l'écrit dans le récit) ; à zéro, le camp s'arrête là.
     if (res.evenements.evenementRoute) {
@@ -591,5 +627,5 @@ export async function renvoyerDuCampDev(id) {
     } catch (e) { console.error("[Camp] Renvoyer :", e); return "La base n'a pas répondu."; }
 }
 window.CAMP = { nomsDuClan, pnjsDuRecit, infoConnue, habitantsDuCamp, nomConnu, regleClanLoyal, ajouterAuCampDev, renvoyerDuCampDev, consignesThemes, echoReputation, contexteReputationMJ, lire: lireCamp, creerCampDev, creerCampAuto, rattraperMembres, REGION_DEPART, regles: CP, estDev, joueursConnectes, auCamp, contexteMJ,
-                partis, partisPourDeBon, postesBloques, infosMembres, infosRegistre, assignerTache, choisirEntretien, nommerIntendant, changerMoral, journeeDuCamp };
+                partis, partisPourDeBon, postesBloques, infosMembres, infosRegistre, assignerTache, choisirEntretien, nommerIntendant, changerMoral, journeeDuCamp, simulerJours };
 window.journeeDuCamp = journeeDuCamp;

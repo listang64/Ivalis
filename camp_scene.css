@@ -27,7 +27,6 @@
 #ecran-grimoire.camp-ouvert :is(.menu-livre, .bandeau-son.ouvert) { visibility: visible; pointer-events: auto; }
 #ecran-grimoire.vers-le-camp #grimoire-scene { pointer-events: none; }
 
-/* LE DÉCOR : un contexte d'empilement, où couches et encarts s'intercalent (z-index posés par le script). */
 /* En portrait, prolonger le paysage sous le menu sans déplacer les personnages. */
 @media (max-aspect-ratio: 4/3) {
   .ecran-camp::before {
@@ -38,37 +37,11 @@
   .decor-camp { mask-image: linear-gradient(transparent, black 12%); }
 }
 .decor-camp { position: absolute; z-index: 0; }
-/* (v532) Nico : « active un filtre sur l'image du camp et des avatars, ce n'est toujours pas la même couleur : un filtre ou
-   des réglages de couleur pour harmoniser toutes les teintes ». Un voile de teinte par-dessus tout le décor (couches et
-   avatars) : en mode « color », il donne à tous la même teinte et la même saturation, chacun gardant sa lumière ; les
-   avatars, plus froids et plus pâles, sont d'abord réchauffés et un peu assombris pour rejoindre le décor. */
+/* Teinte commune aux six couches. */
 .decor-camp::after { content: ""; position: absolute; inset: 0; z-index: 900; pointer-events: none;
   background: #a7773c; mix-blend-mode: color; opacity: 0.42; }
-.silhouette-camp img { filter: sepia(0.35) saturate(0.85) brightness(0.94) contrast(1.06); }
 .couche-camp { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; pointer-events: none;
   -webkit-user-drag: none; }
-.encarts-camp { position: absolute; inset: 0; pointer-events: none; }
-
-/* LES ENCARTS : un personnage debout, les pieds au bas de l'encart, jamais plus haut que lui. */
-.encart-camp { position: absolute; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
-/* (v491) Ni halo ni grossissement au survol ; le clic se juge au pixel de l'image (camp_scene.js, toucherPerso). */
-.perso-camp { box-sizing: border-box; width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
-.silhouette-camp { position: relative; height: 100%; max-width: 100%; display: flex; align-items: flex-end; justify-content: center; }
-.silhouette-camp img { position: relative; z-index: 1; height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: 50% 100%;
-  pointer-events: none; -webkit-user-drag: none; }
-/* L'ombre au pied : un simple dégradé elliptique (pas de filtre), sous les pieds. */
-.silhouette-camp::after { content: ""; position: absolute; z-index: 0; left: 50%; bottom: 0; width: 78%; height: 7%; transform: translate(-50%, 45%);
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.18) 45%, rgba(0, 0, 0, 0) 72%); pointer-events: none; }
-.perso-camp.compagnon .silhouette-camp::after { width: 70%; height: 9%; }
-.ecran-camp.sur-perso { cursor: pointer; }
-
-/* L'OUTIL DEV DES ENCARTS. */
-.encart-camp.edition { pointer-events: auto; cursor: move; border: 2px dashed rgba(255, 255, 255, 0.85); box-sizing: border-box; touch-action: none; }
-.encart-camp.edition.choisi { outline: 3px solid #f0c21a; outline-offset: 1px; }
-.reference-encart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; opacity: 0.65; pointer-events: none; }
-.etiquette-encart { position: absolute; left: 4px; top: 2px; font: 600 11px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
-.poignee-encart { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; background: #fff; border: 2px solid #222; border-radius: 3px;
-  cursor: nwse-resize; touch-action: none; }
 .dev-encarts-camp { display: none; position: absolute; left: 16px; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px); z-index: 210; padding: 6px 10px; border-radius: 6px;
   border: 1px solid #8a1a10; background: rgba(255, 240, 230, 0.92); color: #8a1a10; font: 600 12px system-ui, sans-serif; cursor: pointer; }
 .outils-encarts-camp { display: none; position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 210; gap: 8px; align-items: center; flex-wrap: wrap;
@@ -100,6 +73,7 @@
 .feuille-camp.droite { left: 50%; margin-left: 8px; --penche: 1.2deg; transition-delay: 0.08s; }
 .feuilles-camp.sorties .feuille-camp { transform: translateY(0) rotate(var(--penche)); }
 .feuilles-camp:not(.sorties) .feuille-camp { transition-timing-function: cubic-bezier(0.55, 0, 0.75, 0.2); transition-duration: 0.5s; }
+.page-feuille-camp.page-papier { background-color: #e8d5b9; border-radius: 1.4%; }
 .page-feuille-camp { position: absolute; inset: 0; overflow: hidden; }
 .page-feuille-camp::after { display: none; }   /* pas de pliure : une feuille seule */
 .fermer-feuilles-camp { position: absolute; top: calc(10px + var(--bas-frise)); right: 16px; z-index: 2; pointer-events: auto; width: 40px; height: 40px; border-radius: 50%;
@@ -120,13 +94,5 @@
 .dev-encarts-camp:hover svg { transform: rotate(60deg); }
 
 .feuille-camp { bottom: 2vh; }
-/* (v536) Nico : « l'ombre sous les pieds des personnages, fais-la en hachures, pour qu'elle colle au reste de l'image ».
-   Des traits d'encre obliques, serrés, qui s'éclaircissent vers le bord de l'ellipse (un masque elliptique). */
-.silhouette-camp::after { height: 9%;
-  background: repeating-linear-gradient(-32deg, rgba(27, 20, 13, 0.62) 0, rgba(27, 20, 13, 0.62) 1.4px, transparent 1.4px, transparent 4.2px);
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 0%, rgba(0, 0, 0, 0.85) 38%, rgba(0, 0, 0, 0) 72%);
-  mask-image: radial-gradient(ellipse at center, #000 0%, rgba(0, 0, 0, 0.85) 38%, rgba(0, 0, 0, 0) 72%); }
-.perso-camp.compagnon .silhouette-camp::after { height: 11%; }
-
 .outils-encarts-camp [data-outil="retour-camp"] { background: #761e17; border-color: #e6b872; }
 .outils-encarts-camp [data-outil="retour-camp"]:disabled { cursor: default; opacity: .48; }

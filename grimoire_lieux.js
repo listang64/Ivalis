@@ -240,13 +240,18 @@ function suspendre() {
 }
 
 function htmlRegistreGauche(s) {
+    const regionCamp = regionDe(s.liste.find(e => e.id === ID_CAMP)?.Region);
+    const tente = `<svg class="tente-atlas" viewBox="0 0 28 24" role="img" aria-label="Camp du groupe">
+        <path d="M2 21 12 4 21 21H2ZM12 4 19 6 26 20 21 21M10 1l2 3 2-3M7 21l5-12 5 12M12 9v12M1 18v4m25-5v5"/>
+        <path fill="currentColor" d="M12 10l5 11h-5Z"/>
+    </svg>`;
     const ligne = r => {
         const selection = r.numero === vue.region;
         const ici = r.numero === regionDe(regionDuGroupe()) ? " · Position du groupe" : "";
         return `<li><button type="button" class="region-lieux${selection ? " choisie" : ""}" data-action="lieux" data-li="region" data-region="${r.numero}"
-          aria-pressed="${selection}" title="${echapper(r.nom + ici)}">
+          aria-pressed="${selection}" title="${echapper(r.nom + ici + (r.numero === regionCamp ? " · Camp du groupe" : ""))}">
           ${gravure(indexRegion.get(r.numero) ?? 8)}
-          <b>${echapper(r.nom)}</b><span class="nombre-lieux">${encadre(r.nombre + " / " + OBJECTIF_REGION)}</span>
+          <b>${echapper(r.nom)}</b><span class="nombre-lieux">${r.numero === regionCamp ? tente : ""}${encadre(r.nombre + " / " + OBJECTIF_REGION)}</span>
           <span class="chevron-atlas" aria-hidden="true"></span></button></li>`;
     };
     return `<div class="contenu-page atlas page-lieux-gauche">

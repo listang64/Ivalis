@@ -23,7 +23,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, runTransaction, deleteField, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=38";
+import * as CP from "./camp_pur.js?v=39";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -249,9 +249,7 @@ export async function recruterPnjDev(alea = Math.random) {
     if (partie !== idPartie()) return { refus: "La partie a changé." };
     const id = `PNJ_${String(Math.floor(alea() * 10000)).padStart(4, "0")}_${r.nom.normalize("NFD").replace(/[^a-zA-Z0-9]/g, "_")}`;
     const maintenant = Date.now();
-    // (v559) Nico : « le bouton dev pour créer pnj, il ne crée pas l'avatar du pnj, mais celui du camp qui se base sur je ne
-    // sais quoi ». Son portrait d'abord (celui d'un PNJ né dans le récit : ia_master.js, portraitPnjFaconAvatar), AVANT qu'il
-    // entre au camp : ses images du camp (camp_avatars.js) le prennent alors pour référence, au lieu d'un dessin sans modèle.
+    // Le portrait de la fiche sert aussi au registre des compagnons.
     const description = [r.genre, r.occupation, r.physique].filter(Boolean).join(". ");
     const portrait = await window.portraitPnjFaconAvatar(description, race, null, anatomie);
     if (!portrait) return { refus: "Portrait indisponible. Vérifie OpenAI et Cloudinary avant de réessayer." };
@@ -284,9 +282,6 @@ export async function recruterPnjDev(alea = Math.random) {
         avertissement = "Les liens seront réessayés à l’ouverture du portrait.";
     }
     if (partie !== idPartie()) return { id, nom: r.nom, race };
-    // (v562) Nico : « le bouton DEV créer un PNJ génère le portrait du PNJ, et ceux du camp » : ses images du camp partent
-    // tout de suite (camp_avatars.js, la veille limitée à lui), sur ce portrait.
-    dessinerSesImagesDuCamp(id);
     console.log(`⛺ [Recrutement] (DEV) ${r.nom}, ${race}, rejoint le camp, à installer.`);
     return { id, nom: r.nom, race, avertissement };
 }
@@ -298,14 +293,6 @@ export async function assurerFilsRecrue(partie, id, fiche) {
     const heros = (window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || []).filter(h =>
         h && h.idPersonnage !== id && !h.pnjSource && !h.librePourTous && !h.estIllusion && !h.estTotem && !h.estMonstre && !CP.estThemesPerso(h) && h.statut !== "Mort");
     return window.SOCIAL.assurerAmes({ idPartie: partie, pnjs: [{ id, fiche }], heros });
-}
-// La veille des images du camp est peut-être occupée par un autre membre : on la relance pour lui (12 fois, toutes les
-// 5 s) jusqu'à ce qu'elle le prenne. Sans réponse, la veille ordinaire (toutes les 20 s) finira par le dessiner.
-function dessinerSesImagesDuCamp(id, essais = 12) {
-    const A = window.CAMP_AVATARS;
-    if (!A || typeof A.veiller !== "function") return;
-    if (typeof A.oublierPnj === "function") A.oublierPnj(id);
-    Promise.resolve(A.veiller(id)).then(fait => { if (!fait && essais > 1) setTimeout(() => dessinerSesImagesDuCamp(id, essais - 1), 5000); }).catch(() => {});
 }
 // DEV : de quoi acheter un personnage.
 export async function remplirBourseDev() {
