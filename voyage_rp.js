@@ -208,6 +208,10 @@ export function construire(o = {}) {
         } else if (id || (o.nom && !(Number(o.region) > 0) && !o.direction)) {
             // Une rumeur, ou un nom que personne ne situe : il faut le chercher.
             return construire({ ...o, mode: "chercher", cibleId: id });
+        } else if (o.source==="reprise" && o.destination?.Region && Number.isFinite(o.destination.x) && Number.isFinite(o.destination.y)) {
+            B = {...o.destination};
+            rp.Nom = o.nom || nomRegion(B.Region);
+            rp.Region = B.Region;
         } else if (Number(o.region) > 0) {
             const n = Number(o.region);
             if (n === A.Region) {
@@ -439,7 +443,7 @@ function actionsRoute() {
     if (!r?.Mode || !idPartie() || voyageEnCours() || voteDepart() || window.combatRPActif?.(partie())) return [];
     return [
         { id: "route", nom: "Reprendre la route vers " + (r.Nom || "la destination"), icone: "expedition",
-          agir: () => proposer({ mode: "aller", cibleId: r.Cible, region: r.Region, nom: r.Nom, source: "reprise" }) },
+          agir: () => proposer({ mode: "aller", cibleId: r.Cible, region: r.Region, nom: r.Nom, destination:r.Destination, source: "reprise" }) },
         { id: "oublier-route", nom: "✕", aide: "Abandonner cette route",
           agir: () => updateDoc(refPartie(), { Voyage_A_Reprendre: deleteField() }) }
     ];

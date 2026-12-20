@@ -58,7 +58,7 @@ async function sauvegarder({ nom, numero, ancienNom, zone, regionInitiale, refZo
     });
 }
 
-export function ouvrirGestion({ estDev, refZones, zone = null, numero = 0 }) {
+export function ouvrirGestion({ estDev, refZones, zone = null, numero = 0, creation = false }) {
     if (!estDev() || document.getElementById("gestion-regions")) return;
     const regionInitiale = window.ZONES_LIVRE[zone]?.region;
     const boite = document.createElement("dialog");
@@ -79,7 +79,7 @@ export function ouvrirGestion({ estDev, refZones, zone = null, numero = 0 }) {
     const erreur = form.querySelector('[role="alert"]');
     for (const c of regions()) choix.add(new Option(c.numero + " · " + c.nom, c.numero));
     choix.value = String(numero);
-    choix.parentElement.hidden = !!zone;
+    choix.parentElement.hidden = !!zone || creation;
     let ancienNom;
     const mettreAJour = () => {
         const n = Number(choix.value);

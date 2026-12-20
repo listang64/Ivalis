@@ -36,7 +36,7 @@
 //  rouge du groupe s'y pose (grimoire_regions.js).
 // =========================================================================
 import { JOURS_ECHELLE, LARGEUR_ECHELLE, PAS_JOUR } from "./distances_carte.js?v=2";
-import { exporterRegions, ouvrirGestion } from "./regions_monde.js?v=1";
+import { exporterRegions, ouvrirGestion } from "./regions_monde.js?v=2";
 import { ZONES_MONDE } from "./zones_monde.js?v=1";
 import { CITES } from "./cites_monde.js?v=5";
 import { creerCitesCarte, preparerPanoramas } from "./cites_carte.js?v=6";
@@ -74,7 +74,32 @@ const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return
 const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* poste sans stockage */ } };
 const estDev = () => lire("ivalis_DEV_MODE") === "on";
 const visiblesCoche = () => lire(CLE_VISIBLES) === "on";
-const modeEdition = () => estDev() && visiblesCoche() && !nomsCarte.actif() && !citesCarte.actif();
+let gestion = false, barreRegions;
+function basculerGestion(oui) {
+    if (geste || !estDev() || !G()?.enPartie()) return;
+    if (oui) {
+        window.basculerPopupRegions(false);
+        if (nomsCarte.actif()) nomsCarte.fermer();
+        if (citesCarte.actif()) citesCarte.fermer();
+        ecrire(CLE_VISIBLES,"off");
+        if (!barreRegions) {
+            barreRegions = document.createElement("div");
+            barreRegions.id = "barre-regions";
+            barreRegions.innerHTML = '<strong>Régions</strong><span>Choisis une boîte</span><button>＋ Nouvelle région</button><button>Terminer</button>';
+            barreRegions.querySelector("button").onclick = async () => {
+                const n = await gererRegions(null, 0, true);
+                if (n) window.editerDescriptifRegion(n);
+            };
+            barreRegions.lastElementChild.onclick = () => basculerGestion(false);
+        }
+        G().ecran().appendChild(barreRegions);
+        versLaCarte();
+    }
+    selection = null;
+    gestion = oui;
+    dessiner();
+}
+const modeEdition = () => estDev() && (gestion || visiblesCoche()) && !nomsCarte.actif() && !citesCarte.actif();
 window.modeEditionZonesLivre = modeEdition;
 const borner = (v, max) => Math.max(0, Math.min(max, Math.round(v)));
 const copie = (pts) => pts.map(p => ({ x: p.x, y: p.y }));
@@ -280,6 +305,9 @@ function dessiner() {
     const vue = surLaCarte();
     const edition = modeEdition() && vue;
     svg.classList.toggle("visible", vue);
+    if (!estDev()) gestion = false;
+    if (barreRegions) barreRegions.hidden = !gestion || !edition;
+    svg.classList.toggle("gestion-fixe", gestion && edition);
     svg.classList.toggle("edition", edition);
     svg.innerHTML = "";
     const poignee = 9, police = 22;
@@ -288,7 +316,7 @@ function dessiner() {
                                  + (typeof window.ACTIONS_ZONES_LIVRE[z.numero] === "function" ? " active" : ""), "data-numero": z.numero });
         g.appendChild(el("polygon", { class: "region-forme", points: z.points.map(p => `${p.x},${p.y}`).join(" "), "data-role": "forme" }));
         if (edition) {
-            z.points.forEach((p, i) => {
+            if (!gestion) z.points.forEach((p, i) => {
                 const q = z.points[(i + 1) % z.points.length];
                 g.appendChild(el("line", { class: "region-bord", x1: p.x, y1: p.y, x2: q.x, y2: q.y, "data-role": "bord", "data-index": i }));
             });
@@ -301,7 +329,7 @@ function dessiner() {
             const nom = el("text", { class: "region-numero region-nom-zone", x: c.x, y: c.y + police * 1.05, "font-size": police * 0.6, "stroke-width": 3, "text-anchor": "middle", "dominant-baseline": "central" });
             nom.textContent = carte ? carte.nom : (r ? `Région ${r}` : "sans région");
             g.appendChild(nom);
-            z.points.forEach((p, i) => g.appendChild(el("rect", { class: "region-poignee", x: p.x - poignee / 2, y: p.y - poignee / 2, width: poignee, height: poignee, "data-role": "point", "data-index": i })));
+            if (!gestion) z.points.forEach((p, i) => g.appendChild(el("rect", { class: "region-poignee", x: p.x - poignee / 2, y: p.y - poignee / 2, width: poignee, height: poignee, "data-role": "point", "data-index": i })));
         }
         svg.appendChild(g);
     });
@@ -334,6 +362,12 @@ function brancherGestes(svg) {
         const numero = Number(g.getAttribute("data-numero"));
         const z = window.ZONES_LIVRE[numero];
         if (!z) return;
+        if (gestion) {
+            selection = numero;
+            marquerSelection();
+            geste = {type:"consulter", numero, ecranX:e.clientX, ecranY:e.clientY, bouge:false};
+            return;
+        }
         const role = cible.getAttribute("data-role");
         const ici = pointDepuisEcran(e.clientX, e.clientY);
         let index = Number(cible.getAttribute("data-index")), cree = false;
@@ -352,6 +386,7 @@ function brancherGestes(svg) {
         if (!z) { geste = null; return; }
         if (!geste.bouge && Math.hypot(e.clientX - geste.ecranX, e.clientY - geste.ecranY) < SEUIL_GLISSE) return;
         geste.bouge = true;
+        if (geste.type === "consulter") return;
         e.preventDefault();
         const ici = pointDepuisEcran(e.clientX, e.clientY);
         if (geste.type === "deplacer") {
@@ -362,11 +397,12 @@ function brancherGestes(svg) {
         } else z.points[geste.index] = { x: borner(ici.x, LARGEUR), y: borner(ici.y, HAUTEUR) };
         dessiner();
     });
-    const finir = () => {
+    const finir = (e) => {
         if (!geste) return;
         const { numero, bouge, cree, type } = geste;
         geste = null;
-        if (bouge || cree) enregistrer(numero);
+        if (type !== "consulter" && (bouge || cree)) enregistrer(numero);
+        if (type === "consulter" && gestion && !bouge && e.type === "pointerup") ouvrirRegionDeZone(numero);
         if (enAttente) { const d = enAttente; enAttente = null; appliquer(d); }
         else if (bouge) dessiner();
         // (v564) Un clic sur la boîte, sans la glisser : la fenêtre de sa région.
@@ -399,7 +435,7 @@ function marquerSelection() {
 }
 
 // --- LE BOUTON ROUGE : LES ONGLETS « ANCIEN » ET « NOUVEAU » -----------------
-const gererRegions = (zone, numero) => ouvrirGestion({ estDev, refZones: ref(), zone, numero });
+const gererRegions = (zone, numero, creation = false) => ouvrirGestion({ estDev, refZones: ref(), zone, numero, creation });
 function poserOnglets() {
     const popup = document.getElementById("popup-regions-dev");
     if (!popup || document.getElementById("dev-onglets")) return;
@@ -436,8 +472,9 @@ function poserOnglets() {
     noms.textContent = "Éditer les noms de la carte";
     nomsCarte.installer(noms);
     onglets.after(noms, ancien);
-    noms.addEventListener("click", () => { if (citesCarte.actif()) citesCarte.fermer(); }, true);
+    noms.addEventListener("click", () => { gestion = false; if (citesCarte.actif()) citesCarte.fermer(); }, true);
     citesCarte.installer(noms, () => {
+        gestion = false;
         if (nomsCarte.actif()) nomsCarte.fermer();
         if (visiblesCoche()) afficher(false);
     });
@@ -451,12 +488,7 @@ function poserOnglets() {
     document.getElementById("case-zones-livre-visibles").addEventListener("change", (e) => afficher(e.target.checked));
     document.getElementById("btn-zones-livre-nouvelle").addEventListener("click", () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); creerZone(); });
     document.getElementById("btn-zones-livre-supprimer").addEventListener("click", () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); supprimerZone(); });
-    document.getElementById("btn-gerer-regions").onclick = async () => {
-        const message = document.getElementById("zones-livre-etat");
-        message.textContent = "";
-        const n = await gererRegions();
-        if (n) message.textContent = "Région enregistrée · " + window.CARTES_REGIONALES[n].nom;
-    };
+    document.getElementById("btn-gerer-regions").onclick = () => basculerGestion(!gestion);
     document.getElementById("btn-exporter-zones").onclick = () => {
         if (estDev() && !geste) exporterRegions(LARGEUR, HAUTEUR, prochainNumero);
     };
@@ -477,6 +509,7 @@ function choisirOnglet(nom) {
     majPopup();
 }
 function afficher(oui) {
+    gestion = false;
     if (oui && nomsCarte.actif()) nomsCarte.fermer();
     if (oui && citesCarte.actif()) citesCarte.fermer();
     ecrire(CLE_VISIBLES, oui ? "on" : "off");
@@ -485,6 +518,12 @@ function afficher(oui) {
     dessiner();
 }
 function majPopup() {
+    for (const id of ["btn-zones-livre-nouvelle","case-zones-livre-visibles"]) {
+        const outil = document.getElementById(id);
+        if (outil) outil.disabled = gestion;
+    }
+    const bouton = document.getElementById("btn-gerer-regions");
+    if (bouton) bouton.textContent = gestion ? "Terminer la gestion des régions" : "Gérer les régions";
     const info = document.getElementById("zones-livre-selection");
     const suppr = document.getElementById("btn-zones-livre-supprimer");
     const total = document.getElementById("zones-livre-total");
@@ -499,7 +538,7 @@ function majPopup() {
     const z = selection && window.ZONES_LIVRE[selection];
     const r = z && regionDe(z.numero), carte = r && (window.CARTES_REGIONALES || {})[r];
     if (info) info.textContent = z ? `Boîte n° ${z.numero} · ${carte ? carte.nom : (r ? "Région " + r : "sans région")} · ${z.points.length} points` : "Aucune boîte sélectionnée";
-    if (suppr) suppr.disabled = !z;
+    if (suppr) suppr.disabled = gestion || !z;
     if (total) { const n = Object.keys(window.ZONES_LIVRE).length; total.textContent = n === 0 ? "Aucune boîte pour l'instant" : `${n} boîte${n > 1 ? "s" : ""} sur la carte du monde`; }
     if (caseV) caseV.checked = visiblesCoche() && !nomsCarte.actif() && !citesCarte.actif();
 }

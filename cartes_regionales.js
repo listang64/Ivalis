@@ -130,6 +130,7 @@ function composerCartes() {
             nom: fiche.Nom || defaut.nom || `Région ${n}`,
             image: window.NOUVELLES_CARTES_REGIONALES[n] || fiche.Image || defaut.image || null,
             description: fiche.Description || "",
+            regles: brute.Regles || {},
             titre: {
                 x: Number.isFinite(Number(titre.x)) ? borne(Number(titre.x), 0, 1) : TITRE_DEFAUT.x,
                 y: Number.isFinite(Number(titre.y)) ? borne(Number(titre.y), 0, 1) : TITRE_DEFAUT.y,

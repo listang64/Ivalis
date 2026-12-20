@@ -1881,7 +1881,8 @@ async function reformuler(texte, heros, blocs, signal) {
     const estF = (g) => (typeof window.estGenreFeminin === "function" ? window.estGenreFeminin(g) : /^f/i.test(String(g || "")));
     const groupe = herosDuRecit().filter(h => h.prenom).map(h => `- ${[h.prenom, h.nom].filter(Boolean).join(" ")} : ${h.genre ? (estF(h.genre) ? "une femme (elle)" : "un homme (il)") : "genre non précisé"}`).join("\n");
     const accord = heros.genre ? `\nACCORDE ${String(heros.prenom || "le héros").toUpperCase()} AU ${fem ? "FÉMININ (elle, une aventurière, prête, assise…)" : "MASCULIN (il)"}.` : "";
-    return window.MISTRAL_NARRATEUR.recrire(PROMPT_NARRATEUR_LITE + (window.REGLE_MAGIE_IVALIS ? `\n- ${window.REGLE_MAGIE_IVALIS}` : ""), `LES DERNIÈRES LIGNES DU LIVRE (tu continues la dernière) :\n${lignes || "(le livre commence)"}\n\n`
+    const local = window.REGLES_REGIONS?.contexte(undefined,true);
+    return window.MISTRAL_NARRATEUR.recrire(PROMPT_NARRATEUR_LITE + (local ? "\n"+local : "") + (window.REGLE_MAGIE_IVALIS ? `\n- ${window.REGLE_MAGIE_IVALIS}` : ""), `LES DERNIÈRES LIGNES DU LIVRE (tu continues la dernière) :\n${lignes || "(le livre commence)"}\n\n`
         + (groupe ? `LES HÉROS DU GROUPE (accorde chacun selon son genre) :\n${groupe}\n\n` : "")
         + (presents ? `LES PNJ PRÉSENTS (s'il s'adresse à l'un d'eux, il lui répond) :\n${presents}\n\n` : "")
         + `LE HÉROS : ${qui}${accord}\nPASSAGES À INTÉGRER DANS L’ORDRE :\n${blocs ? JSON.stringify(blocs) : texte}`, signal);

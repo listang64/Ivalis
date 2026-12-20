@@ -44,7 +44,7 @@ window.DEPOT_DEPENSES_MJ = {
 
 // --- 1. LE BACKEND (Le radar qui scanne la zone avant l'IA) ---
 
-async function preparerEnvironnement(lieuActuelId) {
+async function preparerEnvironnement(lieuActuelId, partie = window.PARTIE_DATA) {
     console.log(`[Backend] 📡 Scan de la zone en cours pour l'ID : ${lieuActuelId}`);
     
     let env = {
@@ -71,7 +71,19 @@ async function preparerEnvironnement(lieuActuelId) {
         }
         return avecLesPlaces(e);
     };
-    if (!lieuActuelId) return avecLaCompagnie(env);
+    if (!lieuActuelId) {
+        const route = window.REGLES_REGIONS?.sceneRoute(partie);
+        if (route) {
+            const surRoute = await getDocs(query(collection(db,"Monde_PNJ"),where("ID_Lieu","==",route)));
+            surRoute.forEach(doc => {
+                const f=doc.data();
+                if (f.ID_Lieu!==route || f.Statut==="Mort" || !estDeLaPartiePNJ(f)) return;
+                const {Memoires_Groupes,...fiche}=f;
+                env.pnjsPresents[f.Nom_PNJ]={...fiche,idDoc:doc.id,Memoires:Memoires_Groupes?.[window.ID_PARTIE_COURANTE] || ""};
+            });
+        }
+        return avecLaCompagnie(env);
+    }
 
     let idLieuParent = lieuActuelId;
     const idPartieCourante = window.ID_PARTIE_COURANTE;
@@ -325,7 +337,8 @@ async function analyserDeplacementBatiment(idPartie, idLieuActuel, texteMJ, idMe
         prevus = (Array.isArray(lp) ? lp : []).filter(b => b && b.Nom && !batimentsExistants.some(e => sansAccent(e.nom) === sansAccent(b.Nom)));
     } catch (e) {}
 
-    const promptSysteme = `Tu es MIA_Batiment, l'IA architecte. 
+    const promptSysteme = `Tu es MIA_Batiment, l'IA architecte.
+${window.REGLES_REGIONS?.fiche().architecture || ""}
 Bâtiments connus ici : ${JSON.stringify(batimentsExistants)}.
 ${prevus.length ? `Bâtiments prévus dans ce lieu, pas encore visités (si les joueurs entrent dans l'un d'eux, c'est "nouveau" avec ce nom) : ${JSON.stringify(prevus.map(b => ({ nom: b.Nom, description: b.Description || "" })))}.\n` : ""}État actuel : ${estDansBatiment ? "À L'INTÉRIEUR d'un bâtiment." : "À L'EXTÉRIEUR (Rue, forêt, etc.)."}
 
@@ -751,6 +764,9 @@ async function lireRacesDuGrimoire() {
     } catch (e) {
         console.warn("[MIA_PNJ] Impossible de lire le Grimoire des Races :", e);
     }
+    for (const r of window.DONNEES_RACES || []) {
+        if (r?.nom && !raceDuGrimoire(r.nom,races)) races.push({Nom:r.nom,Descriptif_Physique:r.description || ""});
+    }
     return races;
 }
 async function lireRacesConnues() {
@@ -772,12 +788,13 @@ function raceDuGrimoire(nom, races) {
     return correspondances.find(r => r.Descriptif_Physique?.trim()) || correspondances[0] || null;
 }
 // La création, le portrait et le camp doivent tous partir du même descriptif.
-window.descriptifRacePNJ = async function(nom) {
+window.descriptifRacePNJ = async function(nom, region) {
     const fiche = raceDuGrimoire(nom, await lireRacesDuGrimoire());
     const cache = raceDuGrimoire(nom, window.RACES_MONDE);
     const creation = raceDuGrimoire(nom, (window.DONNEES_RACES || []).map(r => ({ Nom: r.nom, Descriptif_Physique: r.description })));
     const texte = [fiche, cache, creation].map(r => r?.Descriptif_Physique?.trim()).find(Boolean);
-    return [texte, window.traitsImposesRace?.(creation?.Nom || nom)].filter(Boolean).join("\n");
+    const base = [texte, window.traitsImposesRace?.(creation?.Nom || nom)].filter(Boolean).join("\n");
+    return window.REGLES_REGIONS?.anatomie(nom,base,region) || base;
 };
 window.raceDuGrimoirePNJ = async (nom) => { const r = raceDuGrimoire(nom, await lireRacesDuGrimoire()); return r ? r.Nom : "Humain"; };
 
@@ -797,21 +814,22 @@ async function enregistrerFichePNJ(pnj, idLieuActuel) {
     const nomFormate = pnj.nom.replace(/[^a-zA-Z0-9]/g, "_");
     const docId = `PNJ_${numAleatoire}_${nomFormate}`;
     let idLieuGlobal = ""; let idBatimentGlobal = "";
-    if (idLieuActuel && idLieuActuel.startsWith("L")) idLieuGlobal = idLieuActuel;
+    if (idLieuActuel && (idLieuActuel.startsWith("L") || idLieuActuel.startsWith("Route_"))) idLieuGlobal = idLieuActuel;
     else if (idLieuActuel && idLieuActuel.startsWith("B")) {
         idBatimentGlobal = idLieuActuel;
         const bSnap = await getDoc(doc(db, "Monde_Batiment", idLieuActuel));
         if (bSnap.exists()) idLieuGlobal = bSnap.data().ID_Lieu;
     }
-    await setDoc(doc(db, "Monde_PNJ", docId), {
+    const fiche = {
         Description_Physique: pnj.physique || "", ID_Batiment: idBatimentGlobal, ID_Lieu: idLieuGlobal,
         Nom_PNJ: pnj.nom, Occupation: pnj.occupation || "", Race: pnj.race || "Humain", Secret_Mental: pnj.secret || "",
         Statut: "Vivant", Style_De_Parole: pnj.style_parole || "", URL_Cloudinary: "",
         ...(pnj.tenue && typeof pnj.tenue === "object" ? { Tenue: pnj.tenue } : {}),   // (v455) sa tenue, tirée comme celles des héros
         ID_Partie: window.ID_PARTIE_COURANTE || "",    // (v330 : pour le retrouver, où qu'il aille)
         Version_Creation: Number(window.VERSION_IVALIS) || 0   // (v409) sa marque de naissance (la version du jeu)
-    });
-    retenirPnjDeLaPartie({ Nom_PNJ: pnj.nom, URL_Cloudinary: "", __id: docId });
+    };
+    await setDoc(doc(db, "Monde_PNJ", docId), fiche);
+    retenirPnjDeLaPartie({ ...fiche, __id: docId });
     // (v411) Son âme : sa personnalité et ses liens d'avant (PNJ déjà créés dans ce lieu).
     if (window.SOCIAL && typeof window.SOCIAL.naissancePnj === "function") {
         try { await window.SOCIAL.naissancePnj(window.ID_PARTIE_COURANTE || "", docId, pnj, { idLieu: idLieuGlobal }); }
@@ -836,7 +854,12 @@ function consigneRacesEtTenues(races, tenues) {
         t += `\nTENUES POSSIBLES (choisis pour chacun, dans cette liste, celle qui va le mieux à son métier et à son rang, et recopie son titre EXACT dans "tenue" ; ne décris pas d'autre tenue dans le physique) :\n${window.texteTenuesProposeesPNJ(tenues)}`;
     return t;
 }
-async function preparerNouveauxPNJ(contexteScene, historique4, nomsPnjExistants, nomsHeros) {
+function consigneTirages(tirages, noms = []) {
+    if (!tirages.length) return "";
+    return "RACES TIRÉES PAR LE JEU, OBLIGATOIRES si tu crées ces fiches (ne crée aucun personnage pour remplir la liste) :\n"
+        + tirages.map((race,i) => (noms[i] || "Fiche "+(i+1))+" — "+race).join("\n");
+}
+async function preparerNouveauxPNJ(contexteScene, historique4, nomsPnjExistants, nomsHeros, tirages = []) {
     const cleMistral = localStorage.getItem("ivalis_MISTRAL_API_KEY");
     if (!cleMistral) return [];
     const racesGrimoire = await lireRacesDuGrimoire(), racesConnues = racesGrimoire.map(r => r.Nom);
@@ -851,6 +874,7 @@ UN BLUFF N'EST PAS UN FAIT (v312) : un nom qu'un héros invente pour mentir ou b
 IMPORTANCE (v312) : seulement un personnage qui a un minimum d'importance — un rôle à jouer avec les héros (une information, une demande, un marché, un conflit), qu'on reverra sans doute. Un simple paysan, un passant, un serviteur, quelqu'un qu'on croise sans enjeu : PAS de fiche, même s'ils échangent deux mots.
 Chaque personnage a un VRAI nom propre, court, antique (un prénom, éventuellement un surnom).
 ${consigneRacesEtTenues(racesGrimoire, tenues)}
+${consigneTirages(tirages)}
 
 Personnages DÉJÀ connus : ${JSON.stringify(nomsPnjExistants)}.
 Héros : ${JSON.stringify(nomsHeros)}.
@@ -896,12 +920,12 @@ ${contexteScene}`;
         const data = await res.json();
         const appel = (data.candidates?.[0]?.content?.parts || []).find(p => p.functionCall && p.functionCall.name === "preparerPNJ");
         const fiches = [];
-        ((appel && appel.functionCall.args && appel.functionCall.args.pnjs) || []).forEach(f => {
+        ((appel && appel.functionCall.args && appel.functionCall.args.pnjs) || []).forEach((f,i) => {
             const nom = String((f && f.nom) || "").trim();
             if (!nom || nomsHeros.some(h => memeNomPNJ(h, nom)) || nomsPnjExistants.some(n => memeNomPNJ(n, nom))) return;
             if (estNomDeLieu(nom, lieux)) { console.warn(`[MIA_CASTING] « ${nom} » est un lieu, pas un personnage : écarté.`); return; }
             if (fiches.some(x => memeNomPNJ(x.nom, nom)) || fiches.length >= MAX_PNJ_PREPARES) return;
-            fiches.push({ ...f, nom, race: validerRacePNJ(f.race, racesConnues), ...(tenues.length && typeof window.choisirTenuePNJ === "function" ? { tenue: window.choisirTenuePNJ(f.tenue, tenues) } : {}) });
+            fiches.push({ ...f, nom, race: tirages[i] || tirages[fiches.length] || validerRacePNJ(f.race, racesConnues), ...(tenues.length && typeof window.choisirTenuePNJ === "function" ? { tenue: window.choisirTenuePNJ(f.tenue, tenues) } : {}) });
         });
         if (fiches.length) console.log(`[MIA_CASTING] 🎭 ${fiches.map(f => f.nom).join(", ")} prêt(s) à entrer en scène (sans portrait tant que le MJ ne les cite pas).`);
         return fiches;
@@ -993,6 +1017,15 @@ Si oui, utilise l'outil 'signalerNoms' pour lister leurs prénoms. Sinon, liste 
         .filter(nom => !dejaConnu(nom))
         .filter(nom => nomCiteDans(nom, narration) || (console.warn(`[MIA_PNJ] « ${nom} » n'est pas dans la dernière narration : écarté.`), false))
         .slice(0, MAX_PNJ_RATTRAPES);
+    // Les tirages annoncés au narrateur suivent l’ordre du récit, même si
+    // le détecteur ou la forge rendent les noms dans un autre ordre.
+    if (suivi.tirages?.length) {
+        const ordre = nom => {
+            const i = sansAccentPNJ(narration).indexOf(sansAccentPNJ(nom));
+            return i < 0 ? Infinity : i;
+        };
+        nouveauxNomsDetectes.sort((a,b) => ordre(a)-ordre(b));
+    }
     // (v330) Déjà connu ailleurs dans la partie ou le monde : pas de double.
     const retrouves = await Promise.all(nouveauxNomsDetectes.map(n => pnjExistant(n).catch(() => null)));
     retrouves.forEach((f, i) => { if (f) console.log(`[MIA_PNJ] « ${nouveauxNomsDetectes[i]} » est ${f.Nom_PNJ}, déjà connu : pas de nouvelle fiche ni de nouveau portrait.`); });
@@ -1022,9 +1055,12 @@ Si oui, utilise l'outil 'signalerNoms' pour lister leurs prénoms. Sinon, liste 
     const temperatureAleatoire = parseFloat((Math.random() * (1.20 - 0.80) + 0.80).toFixed(2));
     console.log(`[MIA_PNJ] 🎲 ${nouveauxNomsDetectes.length} nouveau(x) PNJ détecté(s) ! Forge créative à ${temperatureAleatoire}°C...`);
 
+    const tirages = suivi.tirages || window.REGLES_REGIONS?.distribution(suivi.region,nouveauxNomsDetectes.length) || [];
     const promptCreation = `Tu es MIA_PNJ, le forgeron d'âmes.
 Tu dois inventer les fiches détaillées de ces nouveaux personnages : ${JSON.stringify(nouveauxNomsDetectes)}.
 ${consigneRacesEtTenues(racesGrimoire, tenues)}
+${consigneTirages(tirages.slice(0,nouveauxNomsDetectes.length),nouveauxNomsDetectes)}
+${window.REGLES_REGIONS?.contexte(suivi.region,true) || ""}
 Assure-toi que tous les éléments de la fiche sont cohérents entre eux et adaptés à l'univers Antique Fantastique (Antiquité magique, mythologie).
 ÉQUIPEMENT DE L'ANTIQUITÉ SEULEMENT (v312) : lances, glaives, épées courtes, haches, arcs, frondes, javelots, boucliers, cuirasses de bronze ou de lin, tuniques, capes. JAMAIS d'arbalète, d'arme à feu, d'armure de plaques, de heaume médiéval.${window.SOCIAL ? window.SOCIAL.consigneCreation(nomsPnjExistants) : ""}
 Utilise l'outil 'creerNouveauxPNJ' pour générer leurs fiches.`;
@@ -1084,7 +1120,7 @@ Utilise l'outil 'creerNouveauxPNJ' pour générer leurs fiches.`;
             await Promise.all(nouveauxPNJs.map(async (pnj) => {
                 if (!pnj || !pnj.nom || nomsHeros.includes(pnj.nom)) return; 
 
-                pnj.race = validerRacePNJ(pnj.race, racesConnues);
+                pnj.race = tirages[nouveauxNomsDetectes.findIndex(n => memeNomPNJ(n,pnj.nom))] || validerRacePNJ(pnj.race, racesConnues);
                 if (tenues.length && typeof window.choisirTenuePNJ === "function") pnj.tenue = window.choisirTenuePNJ(pnj.tenue, tenues);
                 const docId = await enregistrerFichePNJ(pnj, idLieuActuel);
 
@@ -2314,7 +2350,12 @@ window.declencherTourIA = async function(options) {
         const narrationsSansCroquis = messages.slice(derniereImage + 1).filter(m => m.Est_Narration_IA).length;
         // =========================================================================
 
-        const env = await preparerEnvironnement(lieuActuel);
+        const env = await preparerEnvironnement(lieuActuel,dataPartieMJ);
+        const regles = window.REGLES_REGIONS;
+        const regionRP = regles?.ici(dataPartieMJ);
+        const route = regles?.sceneRoute(dataPartieMJ);
+        const casting = regles?.distribution(regionRP,MAX_PNJ_PREPARES) || [];
+        const improvises = regles?.distribution(regionRP,MAX_PNJ_RATTRAPES) || [];
         const nomsPnjPresents = Object.keys(env.pnjsPresents);
 
         // (v418) LA COMPAGNIE (groupe.js) : les demandes des héros (rejoindre, renvoyer,
@@ -2367,6 +2408,8 @@ window.declencherTourIA = async function(options) {
             try { const ce = await window.contexteEnvironnementMJ(dataPartieMJ); contexte += `\n${auCampMJ ? "--- LES ALENTOURS DU CAMP (la région autour du camp ; les héros, eux, sont dans le camp, à l'abri) ---\n" : ""}${ce}\n`; }
             catch (e) { console.error("Environnement du MJ (le tour continue) :", e); }
         }
+        const local = regles?.contexte(regionRP);
+        if (local) contexte += "\n"+local+"\n";
         // (v443) LA MISSION DE GUILDE EN COURS (missions_guilde.js) : un rappel ; au lieu de la mission, son plan.
         if (typeof window.contexteMissionMJ === "function") {
             try { const cm = window.contexteMissionMJ(dataPartieMJ, lieuActuel); if (cm) contexte += `\n${cm}\n`; }
@@ -2428,7 +2471,7 @@ window.declencherTourIA = async function(options) {
         // tant qu'il ne les cite pas.
         const [pnjCibles, fichesPreparees] = await Promise.all([
             promessePnjCibles,
-            lieuActuel && !issueCombat ? preparerNouveauxPNJ(contexte, historique4, nomsPnjPresents, nomsHeros) : Promise.resolve([])
+            (lieuActuel || route) && !issueCombat ? preparerNouveauxPNJ(contexte, historique4, nomsPnjPresents, nomsHeros, casting) : Promise.resolve([])
         ]);
 
         if (pnjCibles.length > 0) {
@@ -2446,6 +2489,7 @@ window.declencherTourIA = async function(options) {
         // (v421) LES RENCONTRES RÉCENTES (rencontres_recit.js) : ne pas retomber toujours sur les mêmes.
         if (window.RENCONTRES && typeof window.RENCONTRES.contexteNarrateur === "function") contexte += window.RENCONTRES.contexteNarrateur(dataPartieMJ.Rencontres_Recentes);
         contexte += contexteFichesPreparees(fichesPreparees);
+        if (improvises.length) contexte += "\nUniquement pour les nouveaux PNJ nommés non préparés, si le récit en a besoin, respecte dans leur ordre d’apparition ces races déjà tirées : "+improvises.join(", ")+". N’en ajoute pas pour remplir la liste.\n";
 
         if (issueCombat) contexte += `\n${issueCombat}\n`;
 
@@ -2520,13 +2564,13 @@ window.declencherTourIA = async function(options) {
                     const connu = await pnjExistant(f.nom).catch(() => null);
                     if (connu) {
                         console.log(`[MIA_CASTING] ${f.nom} est ${connu.Nom_PNJ}, déjà connu : son portrait, pas de double.`);
-                        await ramenerDansLaScene(connu, await lieuDuRecit);   // (v462)
+                        await ramenerDansLaScene(connu, (await lieuDuRecit) || route);   // (v462)
                         const cree = { Nom_PNJ: connu.Nom_PNJ, URL_Cloudinary: connu.URL_Cloudinary || "" };
                         pnjAffiches[cle] = cree; await ecrireMessage(null, {});
                         return cree;
                     }
                     const promesseUrl = genererEtStockerImagePNJ(f.physique, f.race, false, f.tenue).catch(e => { console.error("[MIA_CASTING] Portrait :", e); return ""; });
-                    const lieu = await lieuDuRecit;
+                    const lieu = (await lieuDuRecit) || route;
                     const docId = lieu ? await enregistrerFichePNJ(f, lieu) : null;
                     const url = await promesseUrl;
                     if (url && docId) await updateDoc(doc(db, "Monde_PNJ", docId), { URL_Cloudinary: url });
@@ -2582,10 +2626,10 @@ window.declencherTourIA = async function(options) {
             const nomsConnus = [...nomsPnjPresents, ...adoptes.map(a => a.fiche.nom)];
             let rattrapes = [];
             const promesseAdoptes = Promise.all(adoptes.map(a => a.promesse));
-            if (lieuActuel) {
+            if (lieuActuel || route) {
                 const contexteEtNarration = historique4 + "\n\n--- SUITE DE L'HISTOIRE (MJ) ---\n" + reponseTexte;
-                rattrapes = await analyserNouveauxPNJ(promesseLieu, nomsConnus, nomsHeros, contexteEtNarration, {
-                    narration: reponseTexte,
+                rattrapes = await analyserNouveauxPNJ(promesseLieu.then(id => id || route), nomsConnus, nomsHeros, contexteEtNarration, {
+                    narration: reponseTexte, tirages:improvises, region:regionRP,
                     surNoms: (noms) => ecrireMessage(null, { PNJ_Attendus: [...new Set([...nomsAnnonces, ...noms])] }),
                     surPortrait: (pnj) => { pnjAffiches[pnj.Nom_PNJ] = pnj; portraitsPeints.push(pnj); return ecrireMessage(null, {}); }
                 }).catch(e => { console.error("[MIA_PNJ] Erreur :", e); return []; }) || [];
@@ -2606,7 +2650,7 @@ window.declencherTourIA = async function(options) {
                 const decorActuel = auCampMJ ? "Camp du clan" : lieuFinal !== lieuActuel ? "" :
                     [env.details?.Nom_Batiment || env.details?.Nom_Du_Lieu,
                      env.details?.Description_Details || env.details?.Description_Global].filter(Boolean).join(" — ").slice(0, 800);
-                window.illustrerLeRecit({ idMessage, entreeBatiment, decorActuel, herosDuGroupe, premiereImage: derniereImage < 0,
+                window.illustrerLeRecit({ idMessage, regionRP, route, entreeBatiment, decorActuel, herosDuGroupe, premiereImage: derniereImage < 0,
                                           texteMJ: reponseTexte, texteJoueurs: historique4, narrationsSansCroquis, portraitsPoses,
                                           pnjConnus: { ...pnjAffiches, ...Object.fromEntries(nouveauxPnj.map(p => [p.Nom_PNJ, p])) } })
                     .catch(e => console.error("[MIA_ILLUSTRATEUR] :", e));

@@ -37,7 +37,7 @@ export const SOUS_COLLECTIONS_EFFACEES = ["Decouvertes", "Souvenirs", "Social", 
 export const SOUS_COLLECTIONS_TRIEES = ["Ames", "Liens"];
 // Les champs de la partie qui parlent d'un lieu, d'un voyage ou d'une mission.
 export const CHAMPS_PARTIE_EFFACES = ["Mission_En_Cours", "Mission_Accomplie", "Voyage_Groupe", "Voyage_Termine", "Voyage_Annule",
-    "Voyage_A_Reprendre", "Voyage_RP_Consomme", "Discussion_Route", "Liens_Proposes", "Analyse_Terrain"];
+    "Voyage_A_Reprendre", "Rencontres_Regions", "Voyage_RP_Consomme", "Discussion_Route", "Liens_Proposes", "Analyse_Terrain"];
 export const TEXTE_CAMP = "Vous êtes au camp.";
 const SITUATION_NATURE = "Dans la nature";
 const PAR_LOT = 400;

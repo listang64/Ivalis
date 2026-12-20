@@ -19,7 +19,7 @@
 //  (Monde_Batiment) quand le groupe y entre, en reprenant l'idée prévue.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
-import { doc, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { doc, setDoc, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 const TAILLE_POI = 0.04;          // comme un village : 4 % de la hauteur de la carte (v281 : la moitié)
 const SECURITES = ["Inconnue", "Faible", "Moyenne", "Élevée", "Cauchemar"];
@@ -59,6 +59,8 @@ LA RÉGION : « ${carte.nom || "région inconnue"} ».
 ${descriptif ? `Descriptif de la région : ${descriptif}\n` : ""}LE LORE (à respecter scrupuleusement) :
 ${lore}
 
+${window.REGLES_REGIONS?.contexte(region) || ""}
+${graine.famille==="regional" ? "TIRAGE RÉGIONAL IMPOSÉ. Respecte exactement le type et la variante de la graine dans le lieu, son nom, sa description et ses images. Le tirage est déjà fait. Adapte le nombre de bâtiments au lieu." : ""}
 LE TERRAIN à cet endroit (lu sur la carte) : ${t}.
 ${lieuxProches && lieuxProches.length ? `Lieux connus non loin : ${lieuxProches.join(" ; ")}.\n` : ""}Les lieux qui existent déjà sur cette carte : ${JSON.stringify(nomsExistants)}.
 
@@ -93,7 +95,7 @@ Réponds OBLIGATOIREMENT avec un JSON valide, exactement dans ce format :
   "batiments": [ { "nom": "…", "description": "L'intérieur, ce qu'on y trouve, qui s'y tient", "stigmates": "…", "prompt_image": "ENGLISH, physical elements of the interior only" } ],
   "prompt_image": "An ENGLISH description of the place as a landscape illustration (physical elements only, no characters, no style words)."
 }
-« securite » est un de : ${SECURITES.join(", ")}. « batiments » contient exactement ${graine.batiments} élément(s).`;
+« securite » est un de : ${SECURITES.join(", ")}. « batiments » contient ${graine.batiments} élément(s).`;
 }
 
 // LA FORGE : MIA_POI, à une température qui ondule (comme MIA_PNJ).
@@ -135,7 +137,13 @@ window.creerLieuPoi = async function(options) {
     }
     // 2. La graine.
     const texteTerrain = terrain ? [terrain.terrain, terrain.sous_le_groupe, terrain.resume_mj].join(" ") : "";
-    const graine = window.tirerGrainePoi({ terrains: window.motsTerrainPoi(texteTerrain), region });
+    const regional = !o.impose && o.regional;
+    const partie = window.ID_PARTIE_COURANTE || "";
+    const graine = regional ? {
+        famille:"regional", familleNom:"Lieu régional", type:regional.nom, typeNom:regional.nom,
+        variante:regional.variante || "libre", etat:"selon le contexte local", ambiance:"cohérente avec la région",
+        accroche:"à inventer pour ce lieu", batiments:"de 0 à "+MAX_BATIMENTS
+    } : window.tirerGrainePoi({ terrains: window.motsTerrainPoi(texteTerrain), region });
     // 3. MIA_POI.
     const surCarte = Object.values(window.VILLAGES_REGIONAUX || {}).filter(v => v.numero === region);
     const proches = typeof window.lieuxProchesDuGroupe === "function"
@@ -144,7 +152,8 @@ window.creerLieuPoi = async function(options) {
     const lieu = await inventerLieu(c, region, graine, terrain, surCarte.map(v => v.nom), proches, o.impose || null);
     if (o.impose && o.impose.nom) lieu.nom = String(o.impose.nom).trim();
     // 4. La fiche et les bâtiments.
-    const id = nouvelIdLieu(lieu.nom);
+    if (regional) lieu.type=regional.nom.trim();
+    const id = regional && o.evenement ? "L_POI_"+nettoyerId(partie)+"_"+o.evenement : nouvelIdLieu(lieu.nom);
     const fiche = {
         Nom_Du_Lieu: lieu.nom, Description_Global: lieu.description, Niveau_De_Securite: lieu.securite,
         Peuple_Dominant: lieu.peuple, Type_Lieu: lieu.type, Famille_POI: graine.familleNom, Graine_POI: graine,
@@ -158,7 +167,23 @@ window.creerLieuPoi = async function(options) {
         // (v564) Les bâtiments : des idées, créés quand le groupe y entre (MIA_Batiment, ia_master.js).
         Batiments_Prevus: lieu.batiments.map(b => ({ Nom: b.nom, Description: b.description, Stigmates: b.stigmates, Prompt_Image: b.prompt }))
     };
-    await setDoc(doc(db, "Monde_Lieux", id), fiche);
+    const refLieu = doc(db, "Monde_Lieux", id);
+    if (regional && o.evenement) {
+        // En cas de reprise sur un autre poste, un seul lieu peut naître pour ce détour.
+        await runTransaction(db,async tx => {
+            const v = (await tx.get(doc(db,"Systeme_Parties",partie))).data()?.Voyage_Groupe;
+            if (partie !== window.ID_PARTIE_COURANTE || v?.Poi?.Id !== o.evenement || v.Poi.Createur !== localStorage.getItem("ID_JOUEUR_COURANT"))
+                throw Error("Le détour a changé de poste ou est terminé.");
+            const existant = await tx.get(refLieu);
+            if (existant.exists()) {
+                Object.assign(fiche,existant.data());
+                lieu.nom=fiche.Nom_Du_Lieu;
+                return;
+            }
+            if (window.REGLES_REGIONS.places(region,regional)<=0) throw Error("Maximum régional atteint.");
+            tx.set(refLieu,fiche);
+        });
+    } else await setDoc(refLieu, fiche);
     const batiments = [];
     // Garder les coordonnées pour les trajets et le registre.
     if (window.VILLAGES_REGIONAUX && typeof window.appliquerLieuLocal === "function") window.appliquerLieuLocal(id, fiche);

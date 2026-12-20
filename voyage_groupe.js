@@ -260,8 +260,8 @@ function dureeMarche(v, de, a, delai) {
 }
 // Le départ d'une journée k (le premier jour, ou après une nuit) : le POI de
 // la journée est tiré à ce moment (planifierPoi), et la marche s'arrêtera là.
-function lancerJournee(v, k, delaiDepart) {
-    const poi = v.Type === "region" ? planifierPoi(v, k) : null;
+function lancerJournee(v, k, delaiDepart, data = partie) {
+    const poi = v.Type === "region" ? planifierPoi(v, k, {data}) : null;
     const vv = { ...v, Jour: k, Segment: null, Poi_Prevu: poi };
     const t = troncon(vv);
     const { delai, duree } = dureeMarche(vv, t.de, t.a, delaiDepart === undefined ? DELAI_JOUR_MS : delaiDepart);
@@ -328,12 +328,17 @@ function placeHalte(v) {
 }
 // ARRIVÉS AU LIEU (v281) : le voyage s'achève là. Chacun ouvre le chat ; le
 // poste qui a créé le lieu réveille le MJ (Voyage_Termine.Poi, arriverAuPoi).
+function repriseVoyage(v) {
+    const rp = v.RP;
+    return { Mode:"aller", Cible:rp.Cible || "", Region:Number(rp.Region) || 0, Nom:rp.Nom || "",
+        Destination:v.Suite?.Arrivee || v.Arrivee, Le:Date.now() };
+}
 function arriveeAuLieu(v, place) {
     const n = Number(v.Arrivee && v.Arrivee.Region);
     // (v563) Le cahier « Exploration RP » : « garder l'intention initiale si le détour met fin au voyage : proposer
     // « Reprendre la route vers … » après le RP du lieu » (voyage_rp.js). Un lieu cherché et trouvé : la recherche est finie.
     const rp = v.RP || null, trouve = !!v.Poi.Trouve;
-    const reprendre = rp && !trouve && rp.Mode === "aller" ? { Mode: "aller", Cible: rp.Cible || "", Region: Number(rp.Region) || 0, Nom: rp.Nom || "", Le: Date.now() } : null;
+    const reprendre = rp && !trouve && rp.Mode === "aller" ? repriseVoyage(v) : null;
     return { Voyage_Groupe: deleteField(),
              Voyage_Termine: { Id: v.Id, Le: Date.now(), Poi: { Id: v.Poi.Id, Lieu: v.Poi.Lieu, Nom: v.Poi.Nom || "", Type: v.Poi.Type || "",
                                                                 ...(trouve ? { Trouve: true, Cherche: (rp && rp.Cible) || "" } : {}) } },
@@ -376,7 +381,12 @@ function planifierPoi(v, k, o = {}) {
     const chance = Number.isFinite(reglages.chancePoi) ? reglages.chancePoi : CHANCE_POI_DEFAUT;
     if (!o.toujours && !(hasard() < chance)) return null;
     const n = Number(v.Arrivee.Region), asp = Number(v.Aspect) || aspectRegion(n), j = journee(v, k);
-    if (!o.toujours && aDesSuiveurs() && hasard() < CHANCE_DIALOGUE)
+    // Le plan, variante comprise, est écrit une seule fois dans Voyage_Groupe.
+    const tirage = !o.toujours && window.REGLES_REGIONS?.evenement(n, hasard, o.data || partie);
+    if (!o.toujours && tirage === false) return null;
+    if (tirage?.Rencontre) return { ...tirage, Id: "R"+Date.now().toString(36),
+        f: arrondi(j.de + (j.a-j.de)*(0.2+0.65*hasard())) };
+    if (!o.toujours && !tirage && aDesSuiveurs() && hasard() < CHANCE_DIALOGUE)
         return { Id: "D" + Date.now().toString(36) + Math.floor(hasard() * 1e5).toString(36), f: arrondi(j.de + (j.a - j.de) * (0.2 + 0.65 * hasard())), Dialogue: true };
     for (let essai = 0; essai < 60; essai++) {
         const f = Number.isFinite(o.f) ? o.f : j.de + (j.a - j.de) * (0.2 + 0.65 * hasard());
@@ -395,7 +405,7 @@ function planifierPoi(v, k, o = {}) {
         // JAMAIS APRÈS L'ARRIVÉE : le point de la route le plus proche du lieu
         // n'est pas plus loin que le groupe.
         if (partProcheDuVoyage(v, x, y, asp) > f + 0.01) continue;
-        return { Id: "P" + Date.now().toString(36) + Math.floor(hasard() * 1e5).toString(36), f: arrondi(f), x: arrondi(x), y: arrondi(y) };
+        return { ...tirage, Id: "P" + Date.now().toString(36) + Math.floor(hasard() * 1e5).toString(36), f: arrondi(f), x: arrondi(x), y: arrondi(y) };
     }
     return null;
 }
@@ -528,7 +538,7 @@ function champsDepart(data, v, votes) {
     return {
         maj: {
             "Voyage_Groupe.Votes": votes,
-            ...champsVoyage(lancerJournee(v, 1)),
+            ...champsVoyage(lancerJournee(v, 1, undefined, data)),
             Voyages_Effectues: numero,
             Lieu_Actuel: "", Situation: SITUATION_NATURE,
             ...champsConvoi(data, v), Voyage_A_Reprendre: deleteField()
@@ -615,7 +625,7 @@ window.proposerVoyageGroupe = async function(proposition) {
         const maj = { Voyage_Groupe: v, Voyage_Annule: deleteField(), Depart_Recit: deleteField() };
         if (v.Votants.every(x => v.Votes[x.id] === "oui")) {
             const numero = (Number(data.Voyages_Effectues) || 0) + 1;
-            const depart = { ...v, ...lancerJournee(v, 1) };
+            const depart = { ...v, ...lancerJournee(v, 1, undefined, data) };
             Object.keys(depart).forEach(k => { if (depart[k] === null) delete depart[k]; });
             return { maj: { ...maj, Voyage_Groupe: depart, Voyages_Effectues: numero, Lieu_Actuel: "", Situation: SITUATION_NATURE,
                             ...champsConvoi(data, v), Voyage_A_Reprendre: deleteField() },
@@ -705,13 +715,13 @@ function trouvaille(v, k, f) {
 }
 // (v563) LA DEUXIÈME RÉGION : le voyage RP vers une région voisine se fait en deux étapes (jusqu'à la frontière, puis de
 // l'autre côté). Le passage compte un jour ; l'étape garde son vote et son intention (RP), sous un nouvel Id.
-function etapeSuivante(v, date) {
+function etapeSuivante(v, date, data) {
     const s = v.Suite;
     const jAvant = (Number(v.RP && v.RP.Jours_Avant) || 0) + (Number(v.Jours) || 1);
     const vv = { ...v, Id: v.Id + "b", Depart: s.Depart, Arrivee: s.Arrivee, Trace: s.Trace, Aspect: s.Aspect || 1, Longueur: s.Longueur || 0,
                  Jours: s.Jours || 1, Etapes: s.Etapes || [1], Jour: 1, RP: { ...(v.RP || {}), Jours_Avant: jAvant } };
     ["Suite", "Poi", "Poi_Prevu", "Segment", "Poi_Ignore", "Dialogue", "Arret", "Choix_Halte"].forEach(x => delete vv[x]);
-    const suite = { ...vv, ...lancerJournee(vv, 1, DELAI_JOUR_SUIVANT_MS), ...datesDuJour(date) };
+    const suite = { ...vv, ...lancerJournee(vv, 1, DELAI_JOUR_SUIVANT_MS, data), ...datesDuJour(date) };
     Object.keys(suite).forEach(x => { if (suite[x] === null || suite[x] === undefined) delete suite[x]; });
     const e = s.Depart;
     return { maj: { Voyage_Groupe: suite, Position_Groupe: { Region: Number(e.Region), x: arrondi(e.x), y: arrondi(e.y) } },
@@ -755,7 +765,7 @@ async function terminerEtape(id, cle) {
                 // repart aussitôt sur le jour suivant, et la date avance.
                 const c = { x: arrondi(ici.x), y: arrondi(ici.y) };
                 const vv = { ...v, ...base, Poi: null };
-                return { maj: { ...champsVoyage({ ...base, ...lancerJournee(vv, k + 1, DELAI_JOUR_SUIVANT_MS), ...datesDuJour(date) }), Position_Groupe: { Region: n, x: c.x, y: c.y } },
+                return { maj: { ...champsVoyage({ ...base, ...lancerJournee(vv, k + 1, DELAI_JOUR_SUIVANT_MS, data), ...datesDuJour(date) }), Position_Groupe: { Region: n, x: c.x, y: c.y } },
                          date: lendemain(date), resultat: { jourSuivant: true, jour: k + 1 } };
             }
             const vv = { ...v, Etapes: plan.Etapes, Jours: plan.Jours, Segment: { de: v.Poi.f, a: plan.fin }, Poi_Prevu: null };
@@ -766,6 +776,20 @@ async function terminerEtape(id, cle) {
         }
         // Un tronçon de marche s'achève sur le POI prévu : il apparaît.
         const t = troncon(v);
+        if (v.Poi_Prevu?.Rencontre && Math.abs(t.a - v.Poi_Prevu.f) < 1e-9) {
+            const evenement = v.Poi_Prevu.Rencontre;
+            const r = arretAccepte(v, t.a);
+            const compte = (data.Rencontres_Regions?.[n] || []).map(x => ({...x}));
+            const cle = window.REGLES_REGIONS.cle;
+            const ligne = compte.find(l => cle(l.nom)===cle(evenement.nom));
+            if (ligne) ligne.nombre++;
+            else compte.push({nom:evenement.nom,nombre:1});
+            r.maj["Rencontres_Regions."+n] = compte;
+            r.maj.Voyage_Termine.Rencontre = evenement;
+            if (v.RP?.Mode === "aller") r.maj.Voyage_A_Reprendre = repriseVoyage(v);
+            r.resultat.rencontre = evenement;
+            return r;
+        }
         // (v457) …ou, à sa place, un suiveur prend la parole : la marche s'arrête le temps de la discussion.
         if (v.Poi_Prevu && v.Poi_Prevu.Dialogue && Math.abs(t.a - v.Poi_Prevu.f) < 1e-9) {
             const ici = pointDuVoyage(v, v.Poi_Prevu.f);
@@ -776,7 +800,7 @@ async function terminerEtape(id, cle) {
         if (v.Poi_Prevu && Math.abs(t.a - v.Poi_Prevu.f) < 1e-9) {
             const ici = pointDuVoyage(v, v.Poi_Prevu.f);
             return { maj: { ...champsVoyage({ Etat: "poi", Poi_Prevu: null, Segment: null,
-                                              Poi: { Id: v.Poi_Prevu.Id, x: v.Poi_Prevu.x, y: v.Poi_Prevu.y, f: v.Poi_Prevu.f, Votes: {} } }),
+                                              Poi: { ...v.Poi_Prevu, Votes: {} } }),
                             Position_Groupe: { Region: n, x: arrondi(ici.x), y: arrondi(ici.y) } },
                      resultat: { poi: true } };
         }
@@ -796,11 +820,11 @@ async function terminerEtape(id, cle) {
         if (k < (Number(v.Jours) || 1)) {
             const ici = pointDuVoyage(v, v.Etapes[k - 1]);
             const c = { x: arrondi(ici.x), y: arrondi(ici.y) };
-            return { maj: { ...champsVoyage({ ...lancerJournee(v, k + 1, DELAI_JOUR_SUIVANT_MS), ...datesDuJour(date) }),
+            return { maj: { ...champsVoyage({ ...lancerJournee(v, k + 1, DELAI_JOUR_SUIVANT_MS, data), ...datesDuJour(date) }),
                             Position_Groupe: { Region: n, x: c.x, y: c.y } },
                      date: lendemain(date), resultat: { jourSuivant: true, jour: k + 1 } };
         }
-        if (v.Suite && Array.isArray(v.Suite.Trace)) return etapeSuivante(v, date);
+        if (v.Suite && Array.isArray(v.Suite.Trace)) return etapeSuivante(v, date, data);
         return { maj: { ...fini, Position_Groupe: { Region: n, x: arrondi(v.Arrivee.x), y: arrondi(v.Arrivee.y) }, Lieu_Actuel: v.Arrivee.Lieu || "",
                         Situation: situationDe(v.Arrivee.Lieu) },
                  resultat: { arrivee: true, region: n, lieu: v.Arrivee.Lieu || "", rp: v.RP || null, jours: joursTotal(v) } };
@@ -928,6 +952,10 @@ async function annoncerArrivee(r, terrain) {
     let texte = `*Le groupe ${ou}.* (Narrateur, décris de manière immersive leur arrivée, l'atmosphère et ce qu'ils voient en premier, d'après ce que tu sais du lieu et de ses environs ; le récit tourne autour de ce lieu.)`;
     // (v563) Le voyage RP : la recherche bredouille, le camp qui s'installe.
     const rp = r.rp || null, j = Math.max(1, Number(r.jours) || 1), region = nomRegion(r.region);
+    if (r.rencontre) {
+        const sujet = [r.rencontre.nom,r.rencontre.variante].filter(Boolean).join(" — ");
+        texte = `*Le groupe suspend sa marche en ${region}.* (Narrateur, joue maintenant cette rencontre imposée : ${sujet}. Respecte le type et la variante, la culture et le terrain. Laisse les héros réagir. Aucun nouveau lieu, aucun second événement, la destination reste à atteindre.)`;
+    }
     if (rp && rp.Mode === "chercher") texte = `*Après ${j} jour${j > 1 ? "s" : ""} de route et de recherches, le groupe n'a trouvé aucune trace de ${rp.Nom || "ce qu'il cherchait"}.* (Narrateur, décris ce retour bredouille : la fatigue, les fausses pistes, le doute ; il leur faudra d'autres indices — une rumeur, un guide, une carte — avant de chercher encore. Ne leur fais pas trouver le lieu.)`;
     if (rp && rp.Mode === "camp") texte = r.arret
         ? `*Le clan décide de s'arrêter ici, en ${region}, et y installe son camp.* (Narrateur, décris l'installation du camp en ce lieu : les tentes qu'on dresse, le feu, les premiers regards sur les environs.)`
@@ -1030,11 +1058,11 @@ async function lancerCreationPoi(id, poi) {
     if (!poi || creationsIci.has(poi.Id) || typeof window.creerLieuPoi !== "function") return;
     creationsIci.add(poi.Id);
     try {
-        const lieu = await window.creerLieuPoi({ region: Number(voyage && voyage.Arrivee ? voyage.Arrivee.Region : poi.Region), x: poi.x, y: poi.y, ...(poi.Impose ? { impose: poi.Impose } : {}) });
+        const lieu = await window.creerLieuPoi({ region: Number(voyage && voyage.Arrivee ? voyage.Arrivee.Region : poi.Region), x: poi.x, y: poi.y, ...(poi.LieuRegional ? { regional:poi.LieuRegional, evenement:poi.Id } : {}), ...(poi.Impose ? { impose: poi.Impose } : {}) });
         if (lieu && lieu.images) imagesPoi.set(poi.Id, lieu.images);
         await transaction((data) => {
             const v = data.Voyage_Groupe;
-            if (!memeVoyage(v, id) || !v.Poi || v.Poi.Id !== poi.Id) return null;
+            if (!memeVoyage(v, id) || !v.Poi || v.Poi.Id !== poi.Id || (poi.LieuRegional && v.Poi.Createur !== idJoueur())) return null;
             // Le groupe attendait au bord : il y est (v281), le voyage s'achève.
             if (v.Etat === "halte") return { maj: arriveeAuLieu({ ...v, Poi: { ...v.Poi, Lieu: lieu.id, Nom: lieu.nom, Type: lieu.type } }, placeHalte(v)) };
             return { maj: { "Voyage_Groupe.Poi.Lieu": lieu.id, "Voyage_Groupe.Poi.Nom": lieu.nom, "Voyage_Groupe.Poi.Type": lieu.type } };
@@ -1043,7 +1071,7 @@ async function lancerCreationPoi(id, poi) {
         console.error("[MIA_POI] Le lieu n'a pas pu naître :", e);
         await transaction((data) => {
             const v = data.Voyage_Groupe;
-            if (!memeVoyage(v, id) || !v.Poi || v.Poi.Id !== poi.Id) return null;
+            if (!memeVoyage(v, id) || !v.Poi || v.Poi.Id !== poi.Id || (poi.LieuRegional && v.Poi.Createur !== idJoueur())) return null;
             return { maj: { "Voyage_Groupe.Poi.Echec": String(e && e.message || e).slice(0, 200) } };
         });
     }
@@ -1156,7 +1184,7 @@ window.choisirNuitVoyageGroupe = async function(reponse, options) {
                             Position_Groupe: { Region: Number(v.Arrivee.Region), x: arrondi(camp.x), y: arrondi(camp.y) }, Lieu_Actuel: "", Situation: SITUATION_NATURE },
                      date: lendemain(date), resultat: { reste: true } };
         }
-        return { maj: champsVoyage({ ...lancerJournee(v, k + 1), Choix_Nuit: {}, Camp: null }),
+        return { maj: champsVoyage({ ...lancerJournee(v, k + 1, undefined, data), Choix_Nuit: {}, Camp: null }),
                  date: lendemain(date), resultat: { repart: true, jour: k + 1 } };
     }, { avecDate: true });
     clic();

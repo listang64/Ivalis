@@ -121,7 +121,8 @@
             if (vus.has(cle)) return;
             vus.add(cle);
             const ecrit = Object.entries(PEUPLES).find(([n]) => racine(n) === cle);
-            const physique = String(r.Descriptif_Physique || "").trim().replace(/\s+/g, " ");
+            const base = String(r.Descriptif_Physique || "").trim().replace(/\s+/g, " ");
+            const physique = window.REGLES_REGIONS?.anatomie(r.Nom,base) || base;
             const place = String(r.Place_Monde || "").trim().replace(/\s+/g, " ") || (ecrit ? ecrit[1] : "");
             const morceaux = [];
             if (physique) morceaux.push("APPARENCE : " + physique);

@@ -318,16 +318,18 @@ async function fichesPnj(noms, connus) {
 // Un PNJ nommé sans portrait : son portrait, rangé dans sa fiche (créée s'il le faut).
 // (v346) Le procédé de l'avatar des héros (ia_master.js : le style de la base, le
 // fond magenta détouré, 1024 × 1792) ; le livre le pose en pleine page de droite.
-async function portraitDuPnj(p, fiche) {
+async function portraitDuPnj(p, fiche, scene) {
     const description = (fiche && fiche.Description_Physique) || p.description_physique || "";
     // (v455) Nico : « pour la création des PNJ, s'assurer qu'il gère bien les races » et « le même algo pour le
     // skin des fringues que les personnages » : la race, celle du Grimoire (son nom exact) ; la tenue, celle de
     // sa fiche, sinon une tirée dans les listes des héros (variations_tenues.js).
-    let race = (fiche && fiche.Race) || p.race || "Humain";
-    if (typeof window.raceDuGrimoirePNJ === "function") race = await window.raceDuGrimoirePNJ(race).catch(() => race);
+    const tirage = !fiche && window.REGLES_REGIONS?.race(scene.regionRP);
+    let race = fiche?.Race || tirage || p.race || "Humain";
+    if (!tirage && typeof window.raceDuGrimoirePNJ === "function") race = await window.raceDuGrimoirePNJ(race).catch(() => race);
     const tenue = (fiche && fiche.Tenue) || (typeof window.choisirTenuePNJ === "function" && typeof window.tenuesProposeesPNJ === "function"
         ? window.choisirTenuePNJ("", window.tenuesProposeesPNJ(2)) : null);
-    const url = typeof window.portraitPnjFaconAvatar === "function" ? await window.portraitPnjFaconAvatar(description, race, tenue) : "";
+    const anatomie = fiche?.Anatomie_Race || await window.descriptifRacePNJ?.(race,scene.regionRP);
+    const url = typeof window.portraitPnjFaconAvatar === "function" ? await window.portraitPnjFaconAvatar(description, race, tenue, anatomie) : "";
     // (Un dépôt manqué rend l'image brute, en data: : elle ne va pas dans la fiche.)
     if (!url || String(url).startsWith("data:")) throw new Error("MIA_ILLUSTRATEUR : pas de portrait");
     const img = { url, ratio: ratioDe("1024x1792") };
@@ -342,7 +344,7 @@ async function portraitDuPnj(p, fiche) {
             const place = lieuActuel && typeof window.placeDuLieuPNJIvalis === "function" ? await window.placeDuLieuPNJIvalis(lieuActuel).catch(() => null) : null;
             const fichePnj = {
                 Nom_PNJ: p.nom, Race: race, Description_Physique: description, URL_Cloudinary: img.url, ...(tenue ? { Tenue: tenue } : {}),
-                Statut: "Vivant", Occupation: "", Secret_Mental: "", Style_De_Parole: "", ID_Lieu: (place && place.ID_Lieu) || "", ID_Batiment: (place && place.ID_Batiment) || "",
+                Statut: "Vivant", Occupation: "", Secret_Mental: "", Style_De_Parole: "", ID_Lieu: (place && place.ID_Lieu) || scene.route || "", ID_Batiment: (place && place.ID_Batiment) || "",
                 Origine: "MIA_ILLUSTRATEUR", ID_Partie: window.ID_PARTIE_COURANTE || "", Cree_Le: Date.now(),
                 Version_Creation: Number(window.VERSION_IVALIS) || 0   // (v409) né avec la refonte des PNJ
             };
@@ -393,7 +395,7 @@ window.illustrerLeRecit = async function (options) {
     }
     const fiches = nommes.length ? await fichesPnj(nommes.map(p => p.nom), o.pnjConnus) : {};
     const sansPortrait = nommes.filter(p => !(fiches[p.nom] && fiches[p.nom].URL_Cloudinary)).slice(0, R.portraitsMax);
-    resultat.portraits = (await Promise.all(sansPortrait.map(p => portraitDuPnj(p, fiches[p.nom])
+    resultat.portraits = (await Promise.all(sansPortrait.map(p => portraitDuPnj(p, fiches[p.nom], o)
         .catch(e => { console.warn("[MIA_ILLUSTRATEUR] Portrait de " + p.nom, e); return null; })))).filter(Boolean);
 
     // Seul un portrait effectivement obtenu réserve la page.

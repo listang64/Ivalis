@@ -203,3 +203,67 @@ body:has(#calque-zones-livre.visible.edition-noms) .note-lieu { pointer-events: 
   font: 700 clamp(18px, 2.3vw, 34px) 'Cinzel', Georgia, serif; letter-spacing: .1em;
   background: linear-gradient(transparent, #100703e8); text-shadow: 0 2px 6px black;
 }
+
+/* Le mode gestion consulte les polygones, le mode tracé reste indépendant. */
+#ecran-grimoire:has(#barre-regions:not([hidden])) #sous-menu-livre { visibility:hidden; pointer-events:none; }
+#calque-zones-livre.gestion-fixe .region-forme { cursor:pointer; touch-action:none; fill:#34231233; stroke:#ffe5a1; }
+#calque-zones-livre.gestion-fixe .region-forme:hover { fill:#e6ab3759; }
+#calque-zones-livre.gestion-fixe .region-numero { pointer-events:none; }
+#barre-regions:not([hidden]) {
+  position:absolute; z-index:76; top:calc(var(--bas-menu-livre) + 5px); left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:12px; width:max-content; max-width:97%; padding:6px 12px;
+  color:#efd095; background:linear-gradient(#36261a,#170e09); border:1px solid #c49249;
+  box-shadow:inset 0 0 0 2px #150c07,0 6px 18px #0009; border-radius:6px;
+}
+#barre-regions strong { font: bold 14px Cinzel,serif; }
+#fenetre-descriptif-region {
+  padding: max(12px,env(safe-area-inset-top)) max(2vw,calc(50vw - 570px)) max(12px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 0,#452d19,#19110c 70%); color:#f7dfb3;
+  gap:10px; font: 17px/1.35 'Almendra', Georgia,serif; overflow:auto;
+}
+#descriptif-region-titre { font: bold clamp(20px,3vw,34px)/1.2 Cinzel,serif; }
+#fenetre-descriptif-region button:not(.descriptif-region-fermer), #barre-regions button {
+  cursor:pointer; border:1px solid #ab8149; border-radius:5px; padding:7px 12px; font: bold 16px 'Almendra',Georgia,serif;
+  color:#f6da9c; background:linear-gradient(#48321f,#24160d); box-shadow:inset 0 0 0 2px #180d07;
+}
+#fenetre-descriptif-region button:hover,#barre-regions button:hover { filter:brightness(1.23); }
+#fenetre-descriptif-region button:disabled { opacity:.5; }
+#fenetre-descriptif-region :is(#region-sauver,button[aria-pressed=true]):not(.descriptif-region-fermer) {
+  background:linear-gradient(#8d2819,#4f100b); color:#ffeaaf; border-color:#ffcf77; box-shadow:inset 0 0 7px #ed9c4659,0 0 8px #dd812635;
+}
+#region-onglets:not([hidden]) { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; }
+#region-onglets button { flex:auto; }
+#region-contenu {
+  flex:1; min-height:170px; overflow:auto; overscroll-behavior:contain; padding:14px clamp(10px,2vw,28px);
+  border:1px solid #c29653; border-radius:6px; background:linear-gradient(115deg,#efdbb2,#fbedd0 60%,#ebd3a7);
+  color:#402714; box-shadow:inset 0 0 26px #905e2755;
+}
+#region-contenu p { margin:0 0 8px; }
+#region-contenu label { display:block; font-weight:bold; margin:9px 0; }
+#region-contenu :is(input,textarea) {
+  box-sizing:border-box; width:100%; min-width:0; background:#fff8e4ba; border:1px solid #b6945d;
+  border-radius:4px; padding:7px 9px; color:#301b0c; font:16px/1.35 Georgia,serif; user-select:text; -webkit-user-select:text;
+}
+#region-contenu :focus-visible { outline:2px solid #903d1c; outline-offset:1px; }
+#region-contenu textarea { display:block; height:95px; margin-top:5px; resize:vertical; }
+#region-contenu #descriptif-region-texte { min-height:calc(100% - 65px); font-size:18px; }
+#region-contenu input[type=number] { width:92px; }
+.table-region table { width:100%; border-collapse:collapse; text-align:left; }
+.table-region th { font-weight:bold; border-bottom:1px solid #996f3e; }
+.table-region :is(td,th) { padding:5px; }
+.table-region :is(td,th):not(:first-child) { width:1%; white-space:nowrap; }
+.table-region details { margin:0 0 4px 12px; border-left:2px solid #b08751; padding:0 10px 6px; }
+.table-region details[open] { background:#b985341c; }
+.table-region summary { cursor:pointer; color:#7f3517; padding:5px; }
+.table-region footer { display:flex; align-items:center; gap:8px; padding-top:10px; border-top:1px solid #ae884b; }
+.table-region footer b { margin-left:auto; }
+.table-region .invalide { color:#a51a0d; }
+@media(max-width:680px) {
+  #barre-regions span { display:none; }
+  #fenetre-descriptif-region .descriptif-region-pied { gap:5px; flex-wrap:wrap; }
+  #descriptif-region-etat { flex-basis:100%; }
+  #region-contenu input[type=number] { width:62px; }
+  .table-region :is(td,th) { padding:3px; white-space:normal!important; }
+  .table-region input[type=text] { min-width:82px!important; }
+  #fenetre-descriptif-region button:not(.descriptif-region-fermer) { padding:6px; font-size:14px; }
+}
