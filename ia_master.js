@@ -2389,7 +2389,7 @@ window.declencherTourIA = async function(options) {
         // de mon personnage ; envoie-lui les fiches personnages avec ce genre d'infos ».
         // Chaque héros du groupe : son nom, son genre (pour accorder), son peuple, sa
         // classe (au féminin s'il le faut), son âge et son allure.
-        const herosDuGroupe = enJeu((window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || []).filter(p => p && !p.estMonstre && !p.estIllusion && p.actif !== false && p.prenom));
+        const herosDuGroupe = enJeu((window.PERSOS_JOUEURS_PARTIE?.length ? window.PERSOS_JOUEURS_PARTIE : window.PERSOS_PARTIE || []).filter(p => p && !p.estMonstre && !p.estIllusion && p.actif !== false && p.prenom));
         if (herosDuGroupe.length) {
             const feminin = (g) => typeof window.estGenreFeminin === "function" ? window.estGenreFeminin(g) : /^f/i.test(String(g || ""));
             contexte += `\n--- LES HÉROS DU GROUPE (accorde-les selon leur genre : il, elle) ---\n`;
@@ -2599,14 +2599,14 @@ window.declencherTourIA = async function(options) {
 
             const lieuFinal = await promesseLieu;
             const entreeBatiment = lieuFinal !== lieuActuel && lieuFinal?.startsWith("B");
-            // MIA_ILLUSTRATEUR (illustrations_recit.js) : le décor en double page
+            // MIA_ILLUSTRATEUR (illustrations_recit.js) : la scène en double page
             // quand le moment le mérite, et le portrait en pied des PNJ nommés qui
             // n'en ont pas. Pendant la lecture, sans rien retenir.
             if (typeof window.illustrerLeRecit === "function" && idMessage) {
                 const decorActuel = auCampMJ ? "Camp du clan" : lieuFinal !== lieuActuel ? "" :
                     [env.details?.Nom_Batiment || env.details?.Nom_Du_Lieu,
                      env.details?.Description_Details || env.details?.Description_Global].filter(Boolean).join(" — ").slice(0, 800);
-                window.illustrerLeRecit({ idMessage, entreeBatiment, decorActuel, premiereImage: derniereImage < 0,
+                window.illustrerLeRecit({ idMessage, entreeBatiment, decorActuel, herosDuGroupe, premiereImage: derniereImage < 0,
                                           texteMJ: reponseTexte, texteJoueurs: historique4, narrationsSansCroquis, portraitsPoses,
                                           pnjConnus: { ...pnjAffiches, ...Object.fromEntries(nouveauxPnj.map(p => [p.Nom_PNJ, p])) } })
                     .catch(e => console.error("[MIA_ILLUSTRATEUR] :", e));

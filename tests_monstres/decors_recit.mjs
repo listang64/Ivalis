@@ -13,7 +13,7 @@ function partie() {
     };
     const images = [];
     const ctx = {
-        console, Response, db: {}, localStorage: { getItem: () => "test", setItem() {} },
+        console, Response, FormData, db: {}, localStorage: { getItem: () => "test", setItem() {} },
         doc: (_, col, id) => col + "/" + id,
         getDoc: async ref => ({ exists: () => !!docs[ref], data: () => docs[ref] }),
         updateDoc: async (ref, d) => Object.assign(docs[ref], d),
@@ -23,11 +23,13 @@ function partie() {
             .map(([k, data]) => ({ id: k.split("/")[1], data: () => data })),
         IMAGES: { pret: () => true, deposer: async () => ({ url: "image.webp" }) },
         fetch: async (url, opts) => {
-            images.push({ url, ...JSON.parse(opts.body) });
+            const body = opts.body;
+            images.push(body instanceof FormData ? { url, ...Object.fromEntries(body), refs:body.getAll("image[]") }
+                : { url, ...JSON.parse(body) });
             return Response.json({ data: [{ b64_json: "YWJj" }] });
         },
         fetchMistral: async usage => {
-            const avis = { illustrer: true, force: 10, description: "An empty hall", pnj_nommes: [] };
+            const avis = ctx.avis || { force: 10, description: "A messenger runs through the hall", acteurs: [{type:"autre", nom:"a messenger"}], pnj_nommes: [] };
             const part = usage === "illustrateur" ? { text: JSON.stringify(avis) } : { functionCall: { args: ctx.action } };
             return Response.json({ candidates: [{ content: { parts: [part] } }] });
         }
@@ -75,18 +77,29 @@ test("Le bâtiment illustré tardivement rejoint le bon passage, même avec un p
     assert.match(images[0].prompt, /ABSOLUMENT AUCUN PERSONNAGE/);
 });
 
-test("Décors sans personnage ni avatar joint, avec le style de Test IA", async () => {
+test("Le lieu reste vide et la scène RP utilise l’avatar équipé en plan dynamique", async () => {
     const { ctx, docs, images } = partie();
-    await ctx.illustrerLeRecit({ idMessage: "M2", texteMJ: "Héra avance.", narrationsSansCroquis: 5 });
-    assert.equal(docs["Messages_Chat/M2"].Illustration.Url, "scene.png");
+    ctx.avis = {force:9, description:"Héra leaps forward.", mise_en_scene:"Ground-level view through the sparks",
+        acteurs:[{type:"heros", id:"H1", nom:"Héra", action:"leaping forward"}]};
+    ctx.imageVersBlobPng = async url => new Blob([url], {type:"image/png"});
+    const herosDuGroupe = [{prenom:"Héra",urlCloudinary:"tenue.png",urlPortraitReference:"ancienne.png"}];
+    await ctx.illustrerLeRecit({idMessage:"M2",texteMJ:"Héra bondit.",herosDuGroupe,narrationsSansCroquis:5});
+    assert.equal(docs["Messages_Chat/M2"].Illustration.Sujet, "personnage");
     await ctx.genererImageLieu("Les sources");
     assert.equal(images.length, 2);
+    const [rp, lieu] = images;
+    assert.match(rp.url, /images\/edits$/);
+    assert.deepEqual(await Promise.all(rp.refs.map(b=>b.text())),["tenue.png"]);
+    assert.match(rp.prompt, /EXACTLY 1 figure in the whole drawing: Héra/);
+    assert.match(rp.prompt, /Ground-level view through the sparks/);
+    assert.match(rp.prompt, /leaping forward/);
+    assert.doesNotMatch(rp.prompt, /ABSOLUMENT AUCUN PERSONNAGE/);
+    assert.match(lieu.url, /images\/generations$/);
+    assert.match(lieu.prompt, /ABSOLUMENT AUCUN PERSONNAGE/);
+    assert.doesNotMatch(lieu.prompt, /Héra|attached reference/);
     for (const image of images) {
-        assert.match(image.url, /images\/generations$/);
         assert.equal(image.quality, "low");
         assert.match(image.prompt, /STYLE_TEST/);
-        assert.match(image.prompt, /ABSOLUMENT AUCUN PERSONNAGE/);
-        assert.doesNotMatch(image.prompt, /Héra|attached reference/);
     }
     const essai = ctx.promptIllustrationRecit("Une place", [{ nom: "Héra" }], "STYLE_TEST", "scene");
     assert.match(essai.texte, /Héra/);
@@ -127,7 +140,7 @@ test("Première scène forte, écart partagé et découverte après trois répon
         const { contents, systemInstruction } = JSON.parse(corps);
         assert.match(contents[0].parts[0].text, /Temple de marbre/);
         const seuil = Number(systemInstruction.parts[0].text.match(/À partir de (\d+)\/10/)[1]);
-        const avis = { force, description: force >= seuil ? "Empty marble court" : "", pnj_nommes: [] };
+        const avis = { force, acteurs:[{type:"autre",nom:"a guard"}], description: force >= seuil ? "A guard in the marble court" : "", pnj_nommes: [] };
         return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(avis) }] } }] });
     };
     const tour = (n, opts) => ctx.illustrerLeRecit({ idMessage:"M2", texteMJ:"La voûte s'effondre.",
@@ -143,7 +156,7 @@ test("Première scène forte, écart partagé et découverte après trois répon
     assert.equal(images.length, 1);
     await tour(3, { idMessage:"M3" });
     assert.equal(images.length, 2);
-    assert.equal(docs["Messages_Chat/M3"].Illustration.Consigne, "Empty marble court");
+    assert.match(docs["Messages_Chat/M3"].Illustration.Consigne, /A guard in the marble court/);
 });
 
 test("Un refus des paramètres JSON est repris sans doubler la génération", async () => {
@@ -162,12 +175,43 @@ test("Un refus des paramètres JSON est repris sans doubler la génération", as
     assert.equal(images.length, 1);
 });
 
-test("Un portrait de PNJ en échec ne réserve pas la page du décor", async () => {
+test("Un portrait de PNJ en échec ne réserve pas la page de la scène RP", async () => {
     const { ctx, images, docs } = partie();
-    const avis = {force:9, description:"Empty ruins", pnj_nommes:[{nom:"Varos", present:true}]};
+    const avis = {force:9, description:"Varos points to the ruins", acteurs:[{type:"pnj",nom:"Varos"}], pnj_nommes:[{nom:"Varos", present:true}]};
     ctx.fetchMistral = async () => Response.json({candidates:[{content:{parts:[{text:JSON.stringify(avis)}]}}]});
     ctx.portraitPnjFaconAvatar = async () => "";
     await ctx.illustrerLeRecit({ idMessage:"M2", texteMJ:"Varos révèle les ruines.", narrationsSansCroquis:2 });
     assert.equal(docs["Messages_Chat/M2"].Illustration.Url, "scene.png");
     assert.equal(images.length, 1);
+});
+
+test("Deux acteurs maximum, portraits avant l’arme et aucune troisième figure dans le prompt", async () => {
+    const {ctx, docs, images} = partie();
+    ctx.avis = {force:9, description:"Héra fights Varos as Lyra looks on", mise_en_scene:"Lyra in the distance",
+        acteurs:[{id:"H1", type:"heros", nom:"Héra", action:"parrying"}, {type:"pnj", nom:"Varos", action:"attacking"}, {id:"H2", type:"heros", nom:"Lyra"}]};
+    ctx.imageVersBlobPng = async url => new Blob([url], {type:"image/png"});
+    const herosDuGroupe = [{prenom:"Héra", urlCloudinary:"hera.png", equipMainDroite:{nom:"Lance",image:"lance.png"}},
+        {prenom:"Lyra", urlCloudinary:"lyra.png"}];
+    const pnjConnus = {Varos:{Nom_PNJ:"Varos",URL_Cloudinary:"varos.png"}};
+    await ctx.illustrerLeRecit({idMessage:"M2",texteMJ:"Héra pare le coup de Varos.",herosDuGroupe,pnjConnus,narrationsSansCroquis:5});
+    assert.equal(images.length, 1);
+    const [rp] = images;
+    assert.deepEqual(await Promise.all(rp.refs.map(b=>b.text())),["hera.png","varos.png","lance.png"]);
+    assert.match(rp.prompt, /EXACTLY 2 figures in the whole drawing: Héra and Varos/);
+    assert.match(rp.prompt, /Dynamic close cinematic action shot/);
+    assert.match(rp.prompt, /image 3 is Héra's weapon/);
+    assert.doesNotMatch(rp.prompt, /Lyra|ABSOLUMENT AUCUN PERSONNAGE/);
+    assert.equal(docs["Messages_Chat/M2"].Illustration.Sujet,"scene");
+});
+
+test("Une réponse sans liste d’acteurs retrouve le héros cité sans ajouter son compagnon", async () => {
+    const {ctx, images} = partie();
+    ctx.avis = {force:9, description:"Héra leaps over the chasm."};
+    ctx.imageVersBlobPng = async url => new Blob([url], {type:"image/png"});
+    const herosDuGroupe = [{prenom:"Lyra",urlCloudinary:"lyra.png"},{prenom:"Héra",urlCloudinary:"hera.png"}];
+    await ctx.illustrerLeRecit({idMessage:"M2",texteMJ:"Héra saute.",herosDuGroupe,narrationsSansCroquis:2});
+    assert.equal(images.length,1);
+    assert.deepEqual(await Promise.all(images[0].refs.map(b=>b.text())),["hera.png"]);
+    assert.match(images[0].prompt,/EXACTLY 1 figure/);
+    assert.doesNotMatch(images[0].prompt,/Lyra/);
 });

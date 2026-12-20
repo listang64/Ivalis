@@ -1,6 +1,5 @@
-// Les doubles pages du récit représentent uniquement le décor. Les portraits
-// de PNJ restent des illustrations individuelles. Test IA peut toujours joindre
-// le portrait de référence à son propre essai de scène.
+// Les scènes RP reprennent les personnages de l'action et leurs références.
+// Seules les vues de lieux et de bâtiments passent par promptDecorRecit.
 import { db } from "./firebase-config.js?v=2";
 import { doc, updateDoc, setDoc, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -54,23 +53,24 @@ const ecrireEcart = (n) => { try { localStorage.setItem(cleCadence(), String(n))
 // ---------------------------------------------------------------------
 //  1. LE REGARD : Y A-T-IL UN MOMENT À DESSINER ?
 // ---------------------------------------------------------------------
-const PROMPT_AGENT = `Tu es l'illustrateur du carnet d'aventures d'Ivalis, un monde d'Antiquité fantastique. Relève les PNJ pour leurs fiches séparées et décide si le décor mérite une double page.
+const PROMPT_AGENT = `Tu es l'illustrateur du carnet d'aventures d'Ivalis, un monde d'Antiquité fantastique. Relève les PNJ pour leurs fiches séparées et décide si la scène mérite une double page.
 Évalue la force visuelle de la NOUVELLE réponse du Narrateur et renvoie un entier "force" de 0 à 10. Les messages antérieurs et le cadre servent uniquement de contexte.
 8 à 10 : découverte saisissante, danger qui surgit, révélation, bascule de l'histoire, affrontement. 7 : nouveau panorama marquant, transformation visible du lieu ou indice matériel important. 0 à 6 : conversation ordinaire, trajet banal, décor inchangé ou déjà décrit sans événement nouveau.
-Une scène avec des personnages peut être marquante. Note l'événement avant d'en retirer les personnages pour le dessin.
-Dans "description", décris en anglais uniquement l'ENVIRONNEMENT VIDE de cet instant. Traduis l'action par les traces sur les objets, la lumière, la météo, la poussière, l'architecture et le paysage. Aucune personne, créature, silhouette, foule ou action d'un protagoniste. N'inclus ni noms ni citations. Reste fidèle aux éléments matériels du texte. Place le point focal à droite.
+DEUX PERSONNAGES AU PLUS, créatures comprises. Choisis l'instant le plus expressif et un ou deux protagonistes physiquement présents. Un personnage qui agit seul reste seul. Jamais de narrateur, figurant, foule ou silhouette au loin. Les héros disponibles ne sont pas forcément dans le plan.
+Dans "acteurs", une entrée par figure, par ordre d'importance. Pour un héros, "type":"heros", "id" exact H1, H2… et prénom fourni. Pour un PNJ, "type":"pnj" et nom connu. Pour un être anonyme, "type":"autre" et description individuelle. Précise en anglais sa place à droite, son geste en cours et son expression. Chacun porte TOUT son équipement du moment.
+Plans RAPPROCHÉS et DYNAMIQUES. Dans "mise_en_scene", choisis en anglais une prise de vue originale adaptée à l'action (contre-plongée, plongée, courte focale, profil en contre-jour, par-dessus l'épaule d'un des deux acteurs). Précise la profondeur, la lumière et le mouvement. Moitié gauche dégagée pour le texte. Dans "description", décris en anglais cet instant avec ces seuls acteurs et le cadre fidèle au récit. Aucune pose de portrait.
 LES PNJ NOMMÉS : liste les personnages non-joueurs PRÉSENTS dans la scène (v330 : physiquement là, que les héros voient ou à qui ils parlent ; mets "present": true) et désignés par un VRAI nom propre dans la réponse du Narrateur — jamais un nom lu sur un parchemin, une lettre, un sceau ou une inscription, ni entendu dans une rumeur ou un souvenir (alors "present": false) ; un personnage déjà connu sous un autre titre (« Maître Valerius » pour « Valerius ») garde son nom connu (pas les héros, pas « l'aubergiste », pas un nom inventé par un héros pour bluffer), avec leur race (parmi celles du monde, Humain par défaut) et une description physique précise tirée du texte (ou plausible).
 
 Réponds uniquement en JSON :
-{"force":9,"moment":"lieu","description":"An empty marble courtyard at dusk, a cracked mosaic on the right, lamplight on wet paving stones","pnj_nommes":[{"nom":"Varos","present":true,"race":"Humain","description_physique":"..."}]}
-Pour une scène ordinaire, par exemple {"force":3,"description":"","pnj_nommes":[]}`;
+{"force":9,"moment":"fuite","description":"The hero ducks under a collapsing arch in the marble courtyard.","acteurs":[{"type":"heros","id":"H1","nom":"Kaya","place":"foreground right","action":"ducking under falling stone","expression":"alarmed"}],"mise_en_scene":"Low angle through flying dust, hard backlight on the face","pnj_nommes":[]}
+Pour une scène ordinaire, par exemple {"force":3,"description":"","acteurs":[],"pnj_nommes":[]}`;
 
-async function demanderAgent({ texteJoueurs, texteMJ, pnjConnus, decorActuel }, seuil) {
-    const heros = herosDeLaPartie().map((h, i) => `H${i + 1} = ${h.prenom}${h.genre ? ` (${/f/i.test(h.genre) ? "femme" : "homme"})` : ""}${h.race ? ", " + h.race : ""}${h.classe ? ", " + h.classe : ""}`).join(" ; ");
+async function demanderAgent({ texteJoueurs, texteMJ, pnjConnus, decorActuel }, seuil, groupe) {
+    const heros = groupe.map((h, i) => `H${i + 1} = ${h.prenom} (${decrireHeros(h)})`).join(" ; ");
     // (v428) les PNJ de la scène qui ont leur portrait : l'agent les nomme exactement
     const pnj = [...new Set(Object.values(pnjConnus || {}).filter(p => p && p.Nom_PNJ && p.URL_Cloudinary && p.Statut !== "Mort").map(p => p.Nom_PNJ))];
     const corps = {
-        systemInstruction: { parts: [{ text: PROMPT_AGENT + `\nÀ partir de ${seuil}/10 inclus, fournis toujours la description du décor vide. En dessous, laisse-la vide.` }] },
+        systemInstruction: { parts: [{ text: PROMPT_AGENT + `\nÀ partir de ${seuil}/10 inclus, fournis la description, les acteurs et la mise en scène. En dessous, laisse ces champs vides.` }] },
         contents: [{ role: "user", parts: [{ text: `--- LES HÉROS ---\n${heros || "(aucun)"}\n\n--- LES PNJ DE LA SCÈNE (avec portrait) ---\n${pnj.join(" ; ") || "(aucun)"}\n\n--- CADRE ACTUEL ---\n${decorActuel || "(selon le récit)"}\n\n--- HISTORIQUE RÉCENT ---\n${texteJoueurs || "(rien)"}\n\n--- LA RÉPONSE DU NARRATEUR ---\n${texteMJ}` }] }],
         generationConfig: { responseMimeType: "application/json" }
     };
@@ -154,16 +154,101 @@ function promptIllustrationRecit(prompt, blobs, style, sujet, o = {}) {
 }
 window.promptIllustrationRecit = promptIllustrationRecit;
 
-// Même source de style et même composition que la scène de Test IA.
+// Illustrations de lieux et de bâtiments, y compris à l’entrée dans le récit.
 window.promptDecorRecit = async function (description) {
     let style;
     try { style = await window.instructionStyleIvalis?.(); } catch { style = STYLE_SECOURS; }
     return promptIllustrationRecit(description, [], style, "lieu").texte;
 };
 
-async function dessiner(description) {
+const MAX_FIGURES = 2;
+window.MAX_FIGURES_ILLUSTRATEUR = MAX_FIGURES;
+// (v417) L'apparence actuelle d'un héros : son avatar du moment (la tenue qu'il porte,
+// ses blessures), sinon son portrait de référence.
+const apparenceActuelle = h => h.urlAvatarEquipe || h.urlCloudinary || h.urlPortraitReference || "";
+// (v367) Ce qu'un héros a en main : main droite, main gauche (une arme, un bouclier).
+const armesDuHeros = (h) => [h && h.equipMainDroite, h && h.equipMainGauche].filter(o => o && o.nom)
+    .map(o => ({ nom: String(o.nom), type: String(o.type || ""), image: String(o.image || "") }));
+window.armesDuHerosIllustrateur = armesDuHeros;   // (pour les bancs)
+const decrireHeros = h => [h.genre, h.race, h.classe, h.cheveux, h.signes].filter(Boolean).join(", ");
+const angles = [
+    "low-angle tracking shot, strong diagonal composition",
+    "tight three-quarter view with dramatic foreshortening",
+    "high-angle shot through a soft foreground, layered depth",
+    "profile in strong rim light, sweeping diagonal motion"
+];
+
+// Les identifiants H1, H2… correspondent à la liste envoyée à Mistral pour ce tour.
+function acteursDuCroquis(avis, groupe, connus) {
+    const acteurs = [];
+    let liste = Array.isArray(avis.acteurs) ? avis.acteurs : [];
+    // Si Mistral omet la liste, ne récupérer que les noms présents dans le plan.
+    if (!liste.length && window.nomCiteDansIvalis) {
+        liste = [...groupe.map(h => ({type:"heros", nom:h.prenom})),
+            ...Object.values(connus).map(p => ({type:"pnj", nom:p?.Nom_PNJ}))]
+            .filter(a => a.nom && window.nomCiteDansIvalis(a.nom, avis.description));
+    }
+    for (const a of liste) {
+        if (!a) continue;
+        if (acteurs.length >= (avis.sujet === "personnage" ? 1 : MAX_FIGURES)) break;
+        const id = /^H(\d+)$/i.exec(a.id || "");
+        const nom = String(a.nom || "").trim();
+        const estHeros = a.type === "heros" || id;
+        const parNom = a.type !== "pnj" && a.type !== "autre" && groupe.find(x => memeNom(x.prenom, nom));
+        const h = parNom || (id && groupe[Number(id[1]) - 1]);
+        if (estHeros && !h) continue;
+        const sujet = h?.prenom || nom;
+        if (!sujet || acteurs.some(x => sansAccent(x.nom) === sansAccent(sujet))) continue;
+        const scene = [a.place, a.action, a.expression].filter(Boolean).join(", ");
+        acteurs.push({ nom: sujet, h, pnj: !h && a.type === "pnj", scene });
+    }
+    return { acteurs, excedent: liste.length > acteurs.length };
+}
+
+async function preparerScene(avis, groupe, connus) {
+    const { acteurs, excedent } = acteursDuCroquis(avis, groupe, connus);
+    if (!acteurs.length) throw new Error("Aucun acteur identifié dans le passage");
+    const pnjs = acteurs.filter(a => a.pnj).map(a => a.nom);
+    const fiches = pnjs.length ? await fichesPnj(pnjs, connus) : {};
+    const portraits = [], armes = [], indications = [];
+    for (const {nom, h, scene} of acteurs) {
+        const fiche = fiches[nom] || connus?.[nom];
+        const url = h ? apparenceActuelle(h) : fiche?.URL_Cloudinary;
+        const qui = h ? decrireHeros(h) : [fiche?.Race, fiche?.Description_Physique].filter(Boolean).join(", ");
+        if (url) portraits.push({nom, url, qui, scene});
+        else indications.push([nom, qui, scene].filter(Boolean).join(" — "));
+        if (h) for (const objet of armesDuHeros(h)) {
+            if (objet.image) armes.push({nom: nom + "'s weapon (" + objet.nom + ")", url: objet.image, arme: true});
+            else indications.push(nom + " carries " + objet.nom);
+        }
+    }
+    // Ne jamais substituer une autre identité si le portrait enregistré est illisible.
+    const blobs = [];
+    const refs = [...portraits, ...armes];
+    const png = await Promise.all(refs.map(ref => window.imageVersBlobPng(ref.url, "#FFFFFF").catch(() => null)));
+    for (const [i, ref] of refs.entries()) {
+        const blob = png[i];
+        if (blob) blobs.push({...ref, blob});
+        else if (ref.arme) indications.push(ref.nom);
+        else throw new Error("Portrait de référence illisible");
+    }
+    const nombre = acteurs.length;
+    const noms = acteurs.map(a => a.nom).join(" and ");
+    // Si l'avis contient des figurants en trop, reconstruire le plan à partir
+    // des seuls acteurs retenus, sans transmettre le texte qui les réintroduit.
+    const angle = (!excedent && String(avis.mise_en_scene || "").trim()) || angles[Math.floor(Math.random() * angles.length)];
+    const description = excedent ? "Focus on " + noms + "." : avis.description.trim();
+    const cadre = `EXACTLY ${nombre} figure${nombre > 1 ? "s" : ""} in the whole drawing: ${noms}. No other person or creature, no narrator, no crowd or distant silhouette`;
+    const miseEnScene = `Dynamic close cinematic action shot, caught mid-motion. ${angle}. Keep the action on the right, no posed lineup. ${cadre}`;
+    let style;
+    try { style = await window.instructionStyleIvalis?.(); } catch { style = STYLE_SECOURS; }
+    const sujet = nombre === 1 ? "personnage" : "scene";
+    const {texte, entete} = promptIllustrationRecit([description, ...indications].join(" "), blobs, style, sujet, {miseEnScene});
+    return {texte, blobs, sujet, consigne: texte.slice(entete.length).trim()};
+}
+
+async function dessiner({texte, blobs}) {
     const cles = lireCles();
-    const texte = await window.promptDecorRecit(description);
     const modeles = ["gpt-image-2", "gpt-image-1.5", "gpt-image-1"];
     const delais = [5000, 15000, 30000];
     let json = null, taille = "", dernierStatut = 0;
@@ -172,10 +257,19 @@ async function dessiner(description) {
         for (let essai = 0; essai < 3 && !json; essai++) {
             let statut = 0, rep = "";
             try {
-                const r = await fetch("https://api.openai.com/v1/images/generations", {
-                    method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
-                    body: JSON.stringify({ model, prompt: texte, n: 1, size: taille, quality: R.qualite, output_format: "png", moderation: "low" })
-                });
+                const headers = { Authorization: "Bearer " + cles.openai };
+                const params = { model, prompt: texte, n: 1, size: taille, quality: R.qualite, output_format: "png" };
+                let body;
+                if (blobs.length) {
+                    body = new FormData();
+                    for (const [k,v] of Object.entries(params)) body.append(k, String(v));
+                    blobs.forEach((b, i) => body.append("image[]", b.blob, `ref${i + 1}.png`));
+                    if (model !== "gpt-image-2") body.append("input_fidelity", "high");
+                } else {
+                    headers["Content-Type"] = "application/json";
+                    body = JSON.stringify({ ...params, moderation: "low" });
+                }
+                const r = await fetch("https://api.openai.com/v1/images/" + (blobs.length ? "edits" : "generations"), { method: "POST", headers, body });
                 statut = r.status; rep = await r.text();
             } catch (e) { rep = "error code: 1015"; }
             dernierStatut = statut;
@@ -276,11 +370,12 @@ window.illustrerLeRecit = async function (options) {
     const premiere = partage ? o.premiereImage === true : brut === null;
     const ecart = (partage ? o.narrationsSansCroquis : Number(brut) || 0) + 1;
     ecrireEcart(o.entreeBatiment ? 0 : ecart);
-    // Après trois réponses sans décor, accepter aussi une découverte visuelle
+    // Après trois réponses sans image, accepter aussi une découverte visuelle
     // marquante. La cadence seule ne déclenche jamais une génération.
     const seuil = R.forceMin ?? (ecart > 3 ? 7 : 8);
+    const groupe = o.herosDuGroupe || herosDeLaPartie().filter(h => h.actif !== false);
     let avis;
-    try { avis = await demanderAgent(o, seuil); }
+    try { avis = await demanderAgent(o, seuil, groupe); }
     catch (e) { console.warn("[MIA_ILLUSTRATEUR]", e); return null; }
     const ref = doc(db, "Messages_Chat", o.idMessage);
     const resultat = { illustration: null, portraits: [] };
@@ -309,18 +404,19 @@ window.illustrerLeRecit = async function (options) {
         o.portraitsPoses?.length || resultat.portraits.length ? "portrait de PNJ" :
         !premiere && ecart < R.ecart ? "illustration récente" :
         !fort || avis.illustrer === false ? "scène non retenue" :
-        !description ? "description du décor absente" : "";
+        !description ? "description de la scène absente" : "";
     if (motif) {
         console.info("[MIA_ILLUSTRATEUR]", motif, { force, seuil, ecart });
     } else {
         try {
-            const img = await dessiner(description);
+            const scene = await preparerScene(avis, groupe, { ...o.pnjConnus, ...fiches });
+            const img = await dessiner(scene);
             const illustration = { Url: img.url, Ratio: img.ratio, Format: "double-page", Moment: String(avis.moment || ""),
-                Sujet: "lieu", Le: Date.now(), References: [], Consigne: String(avis.description).slice(0, 1800) };
+                Sujet: scene.sujet, Le: Date.now(), References: scene.blobs.map(b => b.nom), Consigne: scene.consigne.slice(0, 1800) };
             await updateDoc(ref, { Illustration: illustration });
             resultat.illustration = illustration;
             ecrireEcart(0);
-        } catch (e) { console.warn("[MIA_ILLUSTRATEUR] Décor :", e); }
+        } catch (e) { console.warn("[MIA_ILLUSTRATEUR] Scène :", e); }
     }
     if (resultat.portraits.length) {
         // (v408) Après ceux que le tour du Narrateur a déjà posés (ia_master.js), sans les effacer.
