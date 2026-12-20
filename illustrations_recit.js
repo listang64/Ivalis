@@ -12,8 +12,12 @@ const R = window.REGLAGES_ILLUSTRATIONS = window.REGLAGES_ILLUSTRATIONS || {
 };
 
 const lireCles = () => (typeof window.clesApiIvalis === "function" ? window.clesApiIvalis() : {});
-// (v566) Le dépôt des images : le service des images (images_service.js), serveur d'images ou clés du navigateur.
-const aLesCles = () => { const c = lireCles(); return !!(c.openai && globalThis.IMAGES.pret()) && typeof window.fetchMistral === "function"; };
+function indisponibilite() {
+    if (!lireCles().openai) return "clé OpenAI absente";
+    if (!globalThis.IMAGES?.pret?.()) return "dépôt Cloudinary indisponible";
+    if (typeof window.fetchMistral !== "function") return "module Mistral absent";
+    return "";
+}
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 // v323 : un nom se reconnaît à ses mots. Le héros « A- Fargus » est « Fargus »
 // dans le récit : comparer le premier mot (« a- » contre « fargus ») le perdait,
@@ -51,29 +55,40 @@ const ecrireEcart = (n) => { try { localStorage.setItem(cleCadence(), String(n))
 //  1. LE REGARD : Y A-T-IL UN MOMENT À DESSINER ?
 // ---------------------------------------------------------------------
 const PROMPT_AGENT = `Tu es l'illustrateur du carnet d'aventures d'Ivalis, un monde d'Antiquité fantastique. Relève les PNJ pour leurs fiches séparées et décide si le décor mérite une double page.
-Réserve les illustrations aux tournants de l'histoire et aux découvertes saisissantes. Note la force du moment de 0 à 10. Les conversations et déplacements ordinaires ne suffisent pas.
+Évalue la force visuelle de la NOUVELLE réponse du Narrateur et renvoie un entier "force" de 0 à 10. Les messages antérieurs et le cadre servent uniquement de contexte.
+8 à 10 : découverte saisissante, danger qui surgit, révélation, bascule de l'histoire, affrontement. 7 : nouveau panorama marquant, transformation visible du lieu ou indice matériel important. 0 à 6 : conversation ordinaire, trajet banal, décor inchangé ou déjà décrit sans événement nouveau.
+Une scène avec des personnages peut être marquante. Note l'événement avant d'en retirer les personnages pour le dessin.
 Dans "description", décris en anglais uniquement l'ENVIRONNEMENT VIDE de cet instant. Traduis l'action par les traces sur les objets, la lumière, la météo, la poussière, l'architecture et le paysage. Aucune personne, créature, silhouette, foule ou action d'un protagoniste. N'inclus ni noms ni citations. Reste fidèle aux éléments matériels du texte. Place le point focal à droite.
 LES PNJ NOMMÉS : liste les personnages non-joueurs PRÉSENTS dans la scène (v330 : physiquement là, que les héros voient ou à qui ils parlent ; mets "present": true) et désignés par un VRAI nom propre dans la réponse du Narrateur — jamais un nom lu sur un parchemin, une lettre, un sceau ou une inscription, ni entendu dans une rumeur ou un souvenir (alors "present": false) ; un personnage déjà connu sous un autre titre (« Maître Valerius » pour « Valerius ») garde son nom connu (pas les héros, pas « l'aubergiste », pas un nom inventé par un héros pour bluffer), avec leur race (parmi celles du monde, Humain par défaut) et une description physique précise tirée du texte (ou plausible).
 
 Réponds uniquement en JSON :
-{"illustrer":true,"force":9,"moment":"lieu","description":"An empty marble courtyard at dusk, a cracked mosaic on the right, lamplight on wet paving stones","pnj_nommes":[{"nom":"Varos","present":true,"race":"Humain","description_physique":"..."}]}
-ou {"illustrer":false,"pnj_nommes":[]}`;
+{"force":9,"moment":"lieu","description":"An empty marble courtyard at dusk, a cracked mosaic on the right, lamplight on wet paving stones","pnj_nommes":[{"nom":"Varos","present":true,"race":"Humain","description_physique":"..."}]}
+Pour une scène ordinaire, par exemple {"force":3,"description":"","pnj_nommes":[]}`;
 
-async function demanderAgent(texteJoueurs, texteMJ, pnjConnus) {
+async function demanderAgent({ texteJoueurs, texteMJ, pnjConnus, decorActuel }, seuil) {
     const heros = herosDeLaPartie().map((h, i) => `H${i + 1} = ${h.prenom}${h.genre ? ` (${/f/i.test(h.genre) ? "femme" : "homme"})` : ""}${h.race ? ", " + h.race : ""}${h.classe ? ", " + h.classe : ""}`).join(" ; ");
     // (v428) les PNJ de la scène qui ont leur portrait : l'agent les nomme exactement
     const pnj = [...new Set(Object.values(pnjConnus || {}).filter(p => p && p.Nom_PNJ && p.URL_Cloudinary && p.Statut !== "Mort").map(p => p.Nom_PNJ))];
-    const corps = JSON.stringify({
-        systemInstruction: { parts: [{ text: PROMPT_AGENT }] },
-        contents: [{ role: "user", parts: [{ text: `--- LES HÉROS ---\n${heros || "(aucun)"}\n\n--- LES PNJ DE LA SCÈNE (avec portrait) ---\n${pnj.join(" ; ") || "(aucun)"}\n\n--- LES DERNIERS MESSAGES DES JOUEURS ---\n${texteJoueurs || "(rien)"}\n\n--- LA RÉPONSE DU NARRATEUR ---\n${texteMJ}` }] }],
-        generationConfig: { temperature: 0.5, responseMimeType: "application/json" }
-    });
-    const rep = await window.fetchMistral("illustrateur", corps);
+    const corps = {
+        systemInstruction: { parts: [{ text: PROMPT_AGENT + `\nÀ partir de ${seuil}/10 inclus, fournis toujours la description du décor vide. En dessous, laisse-la vide.` }] },
+        contents: [{ role: "user", parts: [{ text: `--- LES HÉROS ---\n${heros || "(aucun)"}\n\n--- LES PNJ DE LA SCÈNE (avec portrait) ---\n${pnj.join(" ; ") || "(aucun)"}\n\n--- CADRE ACTUEL ---\n${decorActuel || "(selon le récit)"}\n\n--- HISTORIQUE RÉCENT ---\n${texteJoueurs || "(rien)"}\n\n--- LA RÉPONSE DU NARRATEUR ---\n${texteMJ}` }] }],
+        generationConfig: { responseMimeType: "application/json" }
+    };
+    let rep = await window.fetchMistral("illustrateur", JSON.stringify(corps));
+    // Après un refus HTTP des paramètres, réessayer une fois sans imposer le format à l’API.
+    if (rep?.status === 400 || rep?.status === 422) {
+        rep = await window.fetchMistral("illustrateur", JSON.stringify({ ...corps, generationConfig: {} }));
+    }
     if (!rep || !rep.ok) throw new Error("MIA_ILLUSTRATEUR : HTTP " + (rep && rep.status));
     const j = await rep.json();
     const texte = (((j.candidates || [])[0] || {}).content || {}).parts?.map(p => p.text || "").join("") || "";
     const debut = texte.indexOf("{"), fin = texte.lastIndexOf("}");
-    return JSON.parse(debut >= 0 ? texte.slice(debut, fin + 1) : "{}");
+    let avis;
+    try { avis = JSON.parse(texte.slice(debut, fin + 1)); } catch {}
+    if (!avis || (avis.force == null && typeof avis.illustrer !== "boolean")) {
+        throw new Error("Avis de l’illustrateur incomplet ou illisible");
+    }
+    return avis;
 }
 
 // ---------------------------------------------------------------------
@@ -151,7 +166,7 @@ async function dessiner(description) {
     const texte = await window.promptDecorRecit(description);
     const modeles = ["gpt-image-2", "gpt-image-1.5", "gpt-image-1"];
     const delais = [5000, 15000, 30000];
-    let json = null, taille = "";
+    let json = null, taille = "", dernierStatut = 0;
     for (const model of modeles) {
         taille = TAILLES[model] || "1536x1024";
         for (let essai = 0; essai < 3 && !json; essai++) {
@@ -163,6 +178,8 @@ async function dessiner(description) {
                 });
                 statut = r.status; rep = await r.text();
             } catch (e) { rep = "error code: 1015"; }
+            dernierStatut = statut;
+            if (statut === 401 || statut === 403) throw new Error("OpenAI : HTTP " + statut);
             if (statut === 429 || rep.includes("error code: 1015") || rep.includes("Rate Limited")) { await new Promise(ok => setTimeout(ok, delais[essai])); continue; }
             if (statut === 404 || rep.includes("model_not_found") || rep.includes("does not support")) break;
             try { const j = JSON.parse(rep); if (j && j.data && j.data.length) json = j; } catch (e) {}
@@ -170,7 +187,7 @@ async function dessiner(description) {
         }
         if (json) break;
     }
-    if (!json) throw new Error("MIA_ILLUSTRATEUR : aucune image");
+    if (!json?.data?.[0]?.url && !json?.data?.[0]?.b64_json) throw new Error("OpenAI : aucune image (" + (dernierStatut ? "HTTP " + dernierStatut : "réseau") + ")");
     const source = json.data[0].url || ("data:image/png;base64," + json.data[0].b64_json);
     // (v346) Une image pleine, avec son décor : déposée telle quelle.
     const url = typeof window.televerserImageDetoureeIvalis === "function"
@@ -248,19 +265,23 @@ async function portraitDuPnj(p, fiche) {
 // `options` : { idMessage, texteMJ, texteJoueurs, pnjConnus, portraitsPoses }.
 window.illustrerLeRecit = async function (options) {
     const o = options || {};
-    if (!R.actif || !o.idMessage || !o.texteMJ || !aLesCles()) return null;
-    // (v326) Les réponses du Narrateur sans croquis, comptées dans les messages de la
-    // partie (ia_master.js) : le même compte sur tous les postes. Sinon, ce poste-ci.
-    // (Sans compte enregistré sur ce poste : le croquis est permis, mais rien n'est
-    // encore forcé — le premier passage compte pour un.)
-    const brut = (() => { try { return localStorage.getItem(cleCadence()); } catch (e) { return null; } })();
+    if (!R.actif || !o.idMessage || !o.texteMJ) return null;
+    const manque = indisponibilite();
+    if (manque) {
+        console.warn("[MIA_ILLUSTRATEUR]", manque);
+        return null;
+    }
+    const brut = (() => { try { return localStorage.getItem(cleCadence()); } catch { return null; } })();
     const partage = Number.isFinite(o.narrationsSansCroquis);
-    const ecart = partage ? o.narrationsSansCroquis + 1 : (brut === null ? 99 : (Number(brut) || 0) + 1);
-    ecrireEcart(o.entreeBatiment ? 0 : (brut === null && !partage ? 1 : ecart));
+    const premiere = partage ? o.premiereImage === true : brut === null;
+    const ecart = (partage ? o.narrationsSansCroquis : Number(brut) || 0) + 1;
+    ecrireEcart(o.entreeBatiment ? 0 : ecart);
+    // Après trois réponses sans décor, accepter aussi une découverte visuelle
+    // marquante. La cadence seule ne déclenche jamais une génération.
+    const seuil = R.forceMin ?? (ecart > 3 ? 7 : 8);
     let avis;
-    try { avis = await demanderAgent(o.texteJoueurs || "", o.texteMJ, o.pnjConnus); }
-    catch (e) { console.warn("[MIA_ILLUSTRATEUR]", e); avis = { illustrer: false, pnj_nommes: [] }; }
-    avis = avis && typeof avis === "object" ? avis : { illustrer: false };
+    try { avis = await demanderAgent(o, seuil); }
+    catch (e) { console.warn("[MIA_ILLUSTRATEUR]", e); return null; }
     const ref = doc(db, "Messages_Chat", o.idMessage);
     const resultat = { illustration: null, portraits: [] };
 
@@ -277,14 +298,23 @@ window.illustrerLeRecit = async function (options) {
     }
     const fiches = nommes.length ? await fichesPnj(nommes.map(p => p.nom), o.pnjConnus) : {};
     const sansPortrait = nommes.filter(p => !(fiches[p.nom] && fiches[p.nom].URL_Cloudinary)).slice(0, R.portraitsMax);
-    const promessesPortraits = sansPortrait.map(p => portraitDuPnj(p, fiches[p.nom]).catch(e => { console.warn("[MIA_ILLUSTRATEUR] Portrait de " + p.nom, e); return null; }));
+    resultat.portraits = (await Promise.all(sansPortrait.map(p => portraitDuPnj(p, fiches[p.nom])
+        .catch(e => { console.warn("[MIA_ILLUSTRATEUR] Portrait de " + p.nom, e); return null; })))).filter(Boolean);
 
-    // Le bâtiment a sa propre image, indépendante des portraits et de la cadence.
-    const fort = avis.force == null || Number(avis.force) >= (R.forceMin || 8);
-    const nouveauPortrait = o.portraitsPoses?.length || sansPortrait.length;
-    if (!o.entreeBatiment && !nouveauPortrait && avis.illustrer && fort && avis.description && ecart >= R.ecart) {
+    // Seul un portrait effectivement obtenu réserve la page.
+    const description = typeof avis.description === "string" ? avis.description.trim() : "";
+    const force = Number(avis.force);
+    const fort = avis.force == null ? avis.illustrer === true : force >= seuil && force <= 10;
+    const motif = o.entreeBatiment ? "image du bâtiment" :
+        o.portraitsPoses?.length || resultat.portraits.length ? "portrait de PNJ" :
+        !premiere && ecart < R.ecart ? "illustration récente" :
+        !fort || avis.illustrer === false ? "scène non retenue" :
+        !description ? "description du décor absente" : "";
+    if (motif) {
+        console.info("[MIA_ILLUSTRATEUR]", motif, { force, seuil, ecart });
+    } else {
         try {
-            const img = await dessiner(avis.description);
+            const img = await dessiner(description);
             const illustration = { Url: img.url, Ratio: img.ratio, Format: "double-page", Moment: String(avis.moment || ""),
                 Sujet: "lieu", Le: Date.now(), References: [], Consigne: String(avis.description).slice(0, 1800) };
             await updateDoc(ref, { Illustration: illustration });
@@ -292,7 +322,6 @@ window.illustrerLeRecit = async function (options) {
             ecrireEcart(0);
         } catch (e) { console.warn("[MIA_ILLUSTRATEUR] Décor :", e); }
     }
-    resultat.portraits = (await Promise.all(promessesPortraits)).filter(Boolean);
     if (resultat.portraits.length) {
         // (v408) Après ceux que le tour du Narrateur a déjà posés (ia_master.js), sans les effacer.
         const poses = Array.isArray(o.portraitsPoses) ? o.portraitsPoses : [];

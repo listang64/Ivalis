@@ -440,9 +440,22 @@ function chargerImagesRecit(el) {
     el.querySelectorAll("img[data-src]").forEach(img => {
         if (img.getAttribute("src")) return;
         const url = img.dataset.src;
-        const pret = () => { etat.fondsPrets.add(url); img.classList.add("pret"); };
+        let reprise = false;
+        img.onload = () => {
+            etat.fondsPrets.add(url);
+            img.classList.add("pret");
+        };
+        img.onerror = () => {
+            // Le CDN peut livrer le fichier un peu après la mise à jour du récit.
+            // Retenter une fois sur la page en cours, sans relancer la génération.
+            img.removeAttribute("src");
+            if (reprise) return;
+            reprise = true;
+            setTimeout(() => {
+                if (img.isConnected && !img.hasAttribute("src")) img.src = url;
+            }, 1200);
+        };
         img.src = url;
-        if (typeof img.decode === "function") img.decode().then(pret, pret); else img.onload = pret;
     });
 }
 function prechargerImagesRecit() {

@@ -119,3 +119,55 @@ test("Un POI produit uniquement son illustration, y compris en régénération",
     assert.equal(images.length, 2);
     assert.equal(calques, 0);
 });
+
+test("Première scène forte, écart partagé et découverte après trois réponses sans image", async () => {
+    const { ctx, images, docs } = partie();
+    let force = 9;
+    ctx.fetchMistral = async (_, corps) => {
+        const { contents, systemInstruction } = JSON.parse(corps);
+        assert.match(contents[0].parts[0].text, /Temple de marbre/);
+        const seuil = Number(systemInstruction.parts[0].text.match(/À partir de (\d+)\/10/)[1]);
+        const avis = { force, description: force >= seuil ? "Empty marble court" : "", pnj_nommes: [] };
+        return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(avis) }] } }] });
+    };
+    const tour = (n, opts) => ctx.illustrerLeRecit({ idMessage:"M2", texteMJ:"La voûte s'effondre.",
+        decorActuel:"Temple de marbre", narrationsSansCroquis:n, ...opts });
+    await tour(0, { premiereImage:true });
+    assert.equal(docs["Messages_Chat/M2"].Illustration.Format, "double-page");
+    await tour(0);
+    await tour(5, { portraitsPoses:[{ Nom:"Koré", Url:"k.png" }] });
+    force = 3;
+    await tour(10);
+    force = 7;
+    await tour(2);
+    assert.equal(images.length, 1);
+    await tour(3, { idMessage:"M3" });
+    assert.equal(images.length, 2);
+    assert.equal(docs["Messages_Chat/M3"].Illustration.Consigne, "Empty marble court");
+});
+
+test("Un refus des paramètres JSON est repris sans doubler la génération", async () => {
+    const { ctx, images } = partie();
+    const repondre = ctx.fetchMistral;
+    const formats = [];
+    ctx.fetchMistral = async (usage, corps) => {
+        formats.push(JSON.parse(corps).generationConfig.responseMimeType);
+        return formats.length === 1 ? new Response("", {status:400}) : repondre(usage);
+    };
+    await ctx.illustrerLeRecit({ idMessage:"M2", texteMJ:"La digue cède.", narrationsSansCroquis:2 });
+    assert.deepEqual(formats, ["application/json", undefined]);
+    assert.equal(images.length, 1);
+    ctx.fetchMistral = async () => new Response("", {status:401});
+    await ctx.illustrerLeRecit({ idMessage:"M3", texteMJ:"Le pont s’écroule.", narrationsSansCroquis:5 });
+    assert.equal(images.length, 1);
+});
+
+test("Un portrait de PNJ en échec ne réserve pas la page du décor", async () => {
+    const { ctx, images, docs } = partie();
+    const avis = {force:9, description:"Empty ruins", pnj_nommes:[{nom:"Varos", present:true}]};
+    ctx.fetchMistral = async () => Response.json({candidates:[{content:{parts:[{text:JSON.stringify(avis)}]}}]});
+    ctx.portraitPnjFaconAvatar = async () => "";
+    await ctx.illustrerLeRecit({ idMessage:"M2", texteMJ:"Varos révèle les ruines.", narrationsSansCroquis:2 });
+    assert.equal(docs["Messages_Chat/M2"].Illustration.Url, "scene.png");
+    assert.equal(images.length, 1);
+});

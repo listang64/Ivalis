@@ -133,6 +133,19 @@ try {
     })
     await wait(2200)
 
+    // Un premier échec du CDN ne doit pas enregistrer un faux succès.
+    let indisponible = true
+    await p.route('**/decor-test.png', r => indisponible ? r.fulfill({ status:503 }) :
+        r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1792" height="1024"><rect width="100%" height="100%" fill="blue"/></svg>'}))
+    await p.evaluate(()=>{
+        livreRecitMessages([{idDoc:'a',Auteur_ID:'MJ',Est_Narration_IA:true,Timestamp:1,Texte:"Les braises rougeoient.",
+          Illustration:{ Url:"https://res.cloudinary.com/dlkjq4kvg/image/upload/v1/Recit/decor-test.png", Format:"double-page", Sujet:"lieu" }}])
+    })
+    await p.waitForFunction(()=>[...document.querySelectorAll('.fond-recit img[data-src]')].some(i=>i.complete && !i.hasAttribute('src') && !i.classList.contains('pret')),null,{timeout:3500})
+    indisponible = false
+    await p.waitForFunction(()=>[...document.querySelectorAll('.fond-recit img.pret')].filter(i=>i.src.includes('/q_auto,f_auto/') &&
+        i.naturalWidth && i.getBoundingClientRect().width && getComputedStyle(i).opacity==='1').length===2,null,{timeout:5000})
+
     p.setDefaultTimeout(4500)
     await p.evaluate(async()=>{
     window.__envois=[];window.__appels=0;window.declencherTourIA=async()=>window.__appels++

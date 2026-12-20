@@ -2308,10 +2308,10 @@ window.declencherTourIA = async function(options) {
         // les quatre dernières lignes.
         const derniereNarrationIdx = (() => { for (let i = messagesFiltres.length - 1; i >= 0; i--) if (messagesFiltres[i] && messagesFiltres[i].Est_Narration_IA) return i; return -1; })();
         const rpDesJoueurs = messagesFiltres.slice(derniereNarrationIdx + 1).filter(m => m && !m.Est_Narration_IA && m.Auteur_ID !== "SYSTEME_TEMPS").map(ligneDuLivre).join("\n").slice(-8000) || historique4;
-        // (v326) Les réponses du Narrateur depuis le dernier croquis (MIA_ILLUSTRATEUR) :
-        // compté dans les messages, le même pour tous les postes.
-        const narrationsSansCroquis = (() => { let n = 0; for (let i = messagesFiltres.length - 1; i >= 0; i--) { const m = messagesFiltres[i] || {};
-            if (m.Illustration && m.Illustration.Url) break; if (m.Est_Narration_IA) n++; } return n; })();
+        // Aucune illustration dans le chapitre n'est pas la même chose qu'une
+        // illustration au tour précédent. Compter aussi les décors des bâtiments.
+        const derniereImage = messages.findLastIndex(m => m.Illustration?.Url);
+        const narrationsSansCroquis = messages.slice(derniereImage + 1).filter(m => m.Est_Narration_IA).length;
         // =========================================================================
 
         const env = await preparerEnvironnement(lieuActuel);
@@ -2603,7 +2603,11 @@ window.declencherTourIA = async function(options) {
             // quand le moment le mérite, et le portrait en pied des PNJ nommés qui
             // n'en ont pas. Pendant la lecture, sans rien retenir.
             if (typeof window.illustrerLeRecit === "function" && idMessage) {
-                window.illustrerLeRecit({ idMessage, entreeBatiment, texteMJ: reponseTexte, texteJoueurs: historique4, narrationsSansCroquis, portraitsPoses,
+                const decorActuel = auCampMJ ? "Camp du clan" : lieuFinal !== lieuActuel ? "" :
+                    [env.details?.Nom_Batiment || env.details?.Nom_Du_Lieu,
+                     env.details?.Description_Details || env.details?.Description_Global].filter(Boolean).join(" — ").slice(0, 800);
+                window.illustrerLeRecit({ idMessage, entreeBatiment, decorActuel, premiereImage: derniereImage < 0,
+                                          texteMJ: reponseTexte, texteJoueurs: historique4, narrationsSansCroquis, portraitsPoses,
                                           pnjConnus: { ...pnjAffiches, ...Object.fromEntries(nouveauxPnj.map(p => [p.Nom_PNJ, p])) } })
                     .catch(e => console.error("[MIA_ILLUSTRATEUR] :", e));
             }
