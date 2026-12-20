@@ -220,7 +220,7 @@ await section(async () => {
              dev: (document.querySelector(".recrue-dev-gestion") || {}).textContent || "", dernier: (() => { const g = document.querySelector(".page-gestion-gauche"); const enfants = g ? [...g.querySelectorAll(":scope > *")].filter(x => !x.classList.contains("note-gestion")) : []; return enfants.length ? enfants[enfants.length - 1].className : ""; })() };
   });
   verifier("à qui appartient un héros (« Héros de toi », « Héros de Lyra-joueur »)", /Héros de toi/.test(r.h1) && /Héros de /.test(r.h2), `${r.h1} / ${r.h2}`);
-  verifier("la case « Personnage principal » : sur ses héros seulement", r.caseH1 && !r.caseH2 && !r.caseAra && r.cocheH1);
+  verifier("aucun sélecteur de personnage principal", !r.caseH1 && !r.caseH2 && !r.caseAra);
   verifier("le cadre doré autour des personnages principaux des joueurs (pas des PNJ)", r.dorH1 && r.dorH2 && !r.dorAra, JSON.stringify({ h1: r.dorH1, h2: r.dorH2, ara: r.dorAra }));
   // (v514) suivie du résumé du rôle (corrections_v514).
   verifier("le rôle dit sa carac déterminante (plus de « m +0 »)", r.options.some(o => /^Chasseur \/ Cueilleur \(Dextérité ou Force( — [^)]*)?\)/.test(o)) && r.options.some(o => /^Cuisiner \(Intelligence( — [^)]*)?\)/.test(o)) && !r.options.some(o => /\(m /.test(o)), r.options.slice(1, 4).join(" | "));
@@ -236,19 +236,16 @@ await section(async () => {
     return { liste: liste.map(x => x.id), refus, membre: (window.__docs["Systeme_Parties/P1"].Camp.Membres || {}).PNJ_ZED || null };
   });
   verifier("…la liste : les PNJ de la partie hors du camp ; il entre au camp sans rien payer", rec.liste.includes("PNJ_ZED") && !rec.liste.includes("PNJ_ARA") && rec.refus === "" && rec.membre && rec.membre.Type === "invite", JSON.stringify(rec));
-  // Le personnage principal choisi d'une case.
+  // Les anciennes parties avec plusieurs héros restent en lecture seule.
   const pr = await p.evaluate(async () => {
     window.PERSOS_JOUEURS_PARTIE.push({ idPersonnage: "H1B", idJoueur: "J1", prenom: "Bran", niveau: 1, creeLe: 5, actif: false });
     window.__docs["Systeme_Parties/P1"].Camp.Membres.H1B = { Type: "heros", Joueur: "J1", Moral: 60 };
     window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"])));
     await window.GESTION_CAMP.lireInfos(true); await new Promise(r => setTimeout(r, 400));
-    const c = document.querySelector('.membre-gestion[data-membre="H1B"] [data-gc="principal"]');
-    if (!c) return { absente: true };
-    c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true }));
-    await new Promise(r => setTimeout(r, 500));
-    return { choix: (window.__docs["Systeme_Parties/P1"].Heros_Principaux || {}).J1 };
+    const ligne = document.querySelector('.membre-gestion[data-membre="H1B"]');
+    return { present: !!ligne, choix: !!ligne?.querySelector('[data-gc="principal"]') };
   });
-  verifier("cocher la case : il devient son personnage principal", pr.choix === "H1B", JSON.stringify(pr));
+  verifier("ancien deuxième héros sans case de sélection", pr.present && !pr.choix, JSON.stringify(pr));
 });
 
 titre("4. LES VERSIONS");

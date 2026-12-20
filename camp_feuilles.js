@@ -17,7 +17,7 @@
 
 // (v513) Entraînement : les pages des combats du livre (grimoire_combats.js). Rejoindre un combat, l'arène : par le livre.
 const MODULES = { gestion: () => window.GESTION_CAMP, expedition: () => window.GRIMOIRE_GROUPE, entrainement: () => window.GRIMOIRE_COMBATS };
-const VERS_LE_LIVRE = { gestion: ["choisir-classe", "parler", "ame", "fiche"], groupe: ["heros", "revenir", "ame", "parler"], combats: ["combat-en-cours", "rejoindre", "arene"] };
+const VERS_LE_LIVRE = { gestion: ["parler", "ame", "fiche"], groupe: ["heros", "revenir", "ame", "parler"], combats: ["combat-en-cours", "rejoindre", "arene"] };
 const DUREE_MS = 600;
 let etat = null;    // { quoi, el }
 

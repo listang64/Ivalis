@@ -1360,13 +1360,13 @@ export function jouablesExpedition(joueur, persos, camp, exp) {
     const pris = new Set([...(((exp && exp.Suiveurs) || [])), ...(persos || []).filter(h => h && h.statut === "Mort").map(h => h.idPersonnage)]);
     return { siens, libres: personnagesLibres(camp).filter(id => !siens.includes(id) && !pris.has(id)) };
 }
-// Incarner un PNJ du camp pour la première fois : il lui faut sa classe (« donnée par les joueurs », la Gestion du camp).
+// Incarner un PNJ du camp pour la première fois : il lui faut une classe sur sa fiche.
 // `fichePnj` : sa fiche Monde_PNJ (null pour une recrue du clan, qui a déjà sa fiche d'aventurier).
 export function peutIncarner(camp, id, fichePnj) {
     const mb = ((camp && camp.Membres) || {})[id];
     if (!libreAuCamp(id, mb)) return "Ce personnage n'est pas libre pour tous.";
     if (fichePnj && fichePnj.Statut === "Mort") return "Ce personnage est mort.";
-    if (fichePnj && !fichePnj.Classe) return `${fichePnj.Nom_PNJ || mb.Nom || "Ce personnage"} n'a pas encore de classe : donnez-lui-en une dans la Gestion du camp.`;
+    if (fichePnj && !fichePnj.Classe) return `${fichePnj.Nom_PNJ || mb.Nom || "Ce personnage"} n’a pas encore de classe. Ouvre sa fiche pour la choisir.`;
     return "";
 }
 // Les PV d'un aventurier : le calcul de la création (app.js, pvMaxDepuisConstitution).

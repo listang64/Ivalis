@@ -258,14 +258,11 @@ function htmlMembre(id, camp, partis, bloque) {
     const themes = P.estThemes(id, mb), parti = !themes && (partis.includes(id) || enExpe(camp).includes(id));
     // (v514) Nico : « cache les avatars des membres en expédition » : leur portrait ne s'affiche pas (le tampon reste).
     const portrait = parti ? "" : i.portrait ? `<img src="${echapper(globalThis.IMAGES.url(i.portrait))}" alt="" draggable="false">` : `<span>${echapper(String(nomDe(id, camp)).slice(0, 1).toUpperCase())}</span>`;
-    // (v514) Nico : « le nom de mes propres personnages en rouge ».
-    const mien = !!i.joueur && i.joueur === moi() && (i.heros || i.incarne);
-    // (v494) À qui appartient le héros ; son joueur en fait son personnage principal d'une case (les siens seulement).
+    // Le dernier joueur d’un PNJ ne lui est pas attribué dans le camp.
+    const mien = i.heros && i.joueur && i.joueur === moi();
     const nomJoueur = (j) => j === moi() ? "toi" : ((typeof window.nomDuJoueurLivre === "function" && window.nomDuJoueurLivre(j)) || "un joueur");
     const qui = themes ? "Le narrateur du clan" : i.heros ? `Héros${i.joueur ? ` de ${nomJoueur(i.joueur)}` : ""}` : (i.occupation || "Membre du clan");
-    const principal = estPrincipal(id);
-    const casePrincipal = i.heros && i.joueur && i.joueur === moi()
-        ? `<label class="principal-gestion"><input type="checkbox" data-gc="principal" data-id="${echapper(id)}"${principal ? " checked disabled" : ""}> Personnage principal</label>` : "";
+    const principal = i.heros && estPrincipal(id);
     const vouluBrut = (brouillons[id] && brouillons[id].tache) !== undefined ? brouillons[id].tache : (mb.Tache || "");
     const voulu = P.TACHES[vouluBrut] ? vouluBrut : "";   // (v538) une tâche retirée (cueillir, forger, commercer) : le repos
     let controle;
@@ -297,10 +294,7 @@ function htmlMembre(id, camp, partis, bloque) {
             <span>Moral</span><span class="barre-moral-gestion${moral < 30 ? " bas" : moral >= 80 ? " haut" : ""}"><i style="width:${moral}%"></i></span><b>${moral}</b></div>
           ${htmlRetablissement(id, i)}
           <div class="tache-gestion">${controle}</div>
-          ${casePrincipal}
-          ${i.incarne && i.joueur ? `<div class="classe-gestion">Classe : ${echapper(i.classe || "—")}${i.joueur ? ` · joué par ${echapper(i.joueur === moi() ? "toi" : ((typeof window.nomDuJoueurLivre === "function" && window.nomDuJoueurLivre(i.joueur)) || "un joueur"))}` : ""}</div>` : ""}
-          ${!i.heros && !(i.incarne && i.joueur) && !themes && !parti ? `<div class="classe-gestion">Classe : <b>${echapper(i.classe || "—")}</b>
-            <button type="button" class="lien-fiche choisir-classe-gestion" data-action="gestion" data-gc="choisir-classe" data-id="${echapper(id)}">${i.classe ? "Changer" : "Choisir sa classe"}</button></div>` : ""}
+          ${!i.heros && !themes && i.classe ? `<div class="classe-gestion">Classe <b>${echapper(i.classe)}</b></div>` : ""}
         </div></li>`;
 }
 // (v504) Nico : « quand il y a une blessure sur un personnage, faire apparaître sa jauge de rétablissement sous la jauge
@@ -429,13 +423,6 @@ async function agir(cible) {
         choix = null;
         return surChangement({ dataset: { gc: cible.dataset.quoi, id: id || undefined }, value: cible.dataset.valeur || "" });
     }
-    // (v503) Sa classe : la première page des classes de la création ; validée, retour aux membres du camp.
-    if (gc === "choisir-classe") {
-        const f = (infos[id] || {}).fiche || {};
-        son();
-        if (window.GRIMOIRE_CREATION && window.GRIMOIRE_CREATION.commencer({ pourPnj: { id, nom: nomDe(id, C().lire()), race: f.Race || "Humain", genre: f.Genre || null } })) return;
-        return noter("Le choix des classes n'est pas disponible.");
-    }
     if (gc === "parler") {
         const f = (infos[id] || {}).fiche || {};
         son();
@@ -511,13 +498,6 @@ async function agir(cible) {
 }
 async function surChangement(el) {
     const gc = el.dataset.gc, id = el.dataset.id;
-    if (gc === "principal") {
-        son();
-        if (!el.checked) { el.checked = true; return; }
-        const ok = window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.definirHerosPrincipal ? await window.GRIMOIRE_FICHES.definirHerosPrincipal(id) : false;
-        noter(ok ? `${nomDe(id, C().lire())} est ton personnage principal.` : "Ce personnage ne peut pas être ton personnage principal.");
-        return maj(true);
-    }
     if (gc === "choix-recrue-dev") return;
     if (gc === "tache") {
         son();

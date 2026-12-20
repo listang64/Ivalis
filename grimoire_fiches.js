@@ -1614,8 +1614,9 @@ function agir(cible) {
         return;
     }
     if (fa === "retour-fiche") { son(); aller(pagesFiche["fiche-g"]); return; }
-    // (v522) La classe d'une recrue : la première page des classes de la création, comme dans la gestion du camp.
+    // Le premier choix de classe fait partie de l’installation de la recrue.
     if (fa === "classe-recrue") {
+        if (!h?.librePourTous || classeDe(h) || !caracsDe(h.idPersonnage)) return;
         son();
         if (window.GRIMOIRE_CREATION && window.GRIMOIRE_CREATION.commencer({ pourPnj: { id: h.idPersonnage, nom: nomHeros(h), race: h.race || "Humain", genre: h.genre || null, retour: "fiche" } })) return;
         return;

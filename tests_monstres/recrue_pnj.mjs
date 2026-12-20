@@ -14,7 +14,7 @@ function simulation() {
         "Monde_Races/2": { Nom: "Les Vargens", Descriptif_Physique: "Fourrure blanche" }
     };
     const lire = id => ({ id: id.split("/").pop(), exists: () => !!docs[id], data: () => structuredClone(docs[id]) });
-    const set = (id, d) => { docs[id] = structuredClone(d); };
+    const set = (id, d, opts) => { docs[id] = opts?.merge ? { ...docs[id], ...structuredClone(d) } : structuredClone(d); };
     const update = (id, d) => Object.assign(docs[id], structuredClone(d));
     const chemin = (_, ...ids) => ids.join("/");
     const window = {
@@ -98,3 +98,29 @@ for (const arme of ["Arc court","Bagues Soins","Dague","Bouclier lourd"]) {
         assert.deepEqual(trace,[]);
     });
 }
+
+test("La première classe d’une recrue est définitive pour tous les joueurs", async () => {
+    const {window, docs} = simulation();
+    docs["Systeme_Parties/p"].Camp.Membres.C = {Type:"invite", Nom:"Ara"};
+    docs["Monde_PNJ/C"] = {Nom_PNJ:"Ara", Classe:""};
+    docs["Personnages/C"] = CP.ficheIncarnee("C", docs["Monde_PNJ/C"], {partie:"p", joueur:"J1"});
+    const choisir = window.RECRUTEMENT.choisirClasse;
+    assert.equal(await choisir("C", "Oracle"), "");
+    assert.match(await choisir("C", "Pisteur"), /déjà définie/);
+    assert.ok(await choisir("C", ""));
+    assert.equal(docs["Personnages/C"].Classe, "Oracle");
+    assert.equal(docs["Monde_PNJ/C"].Classe, "Oracle");
+    assert.equal(docs["Personnages/C"].ID_Joueur, "J1");
+    assert.equal(docs["Monde_PNJ/C"].Nom_PNJ, "Ara");
+    assert.equal(window.PERSOS_JOUEURS_PARTIE.find(h => h.idPersonnage === "C").classe, "Oracle");
+});
+
+test("Une fiche encore vide ne permet pas de remplacer la classe enregistrée sur le PNJ", async () => {
+    const {window, docs} = simulation();
+    docs["Systeme_Parties/p"].Camp.Membres.C = {Type:"invite", Nom:"Ara"};
+    docs["Monde_PNJ/C"] = {Nom_PNJ:"Ara", Classe:"Oracle"};
+    docs["Personnages/C"] = CP.ficheIncarnee("C", {}, {partie:"p"});
+    assert.match(await window.RECRUTEMENT.choisirClasse("C", "Pisteur"), /déjà définie/);
+    assert.equal(docs["Monde_PNJ/C"].Classe, "Oracle");
+    assert.equal(docs["Personnages/C"].Classe, "");
+});

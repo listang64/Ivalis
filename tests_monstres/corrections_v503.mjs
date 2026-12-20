@@ -151,31 +151,24 @@ await p.evaluate(() => { window.ID_PARTIE_COURANTE = "P1"; });
 
 const etat = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"])));
 
-titre("1. LA CLASSE D'UN PNJ DU CAMP : LES PAGES DES CLASSES DE LA CRÉATION");
+titre("1. LA CLASSE D'UN PNJ DU CAMP EN LECTURE SEULE");
 await section(async () => {
   await p.evaluate(() => window.CAMP_SCENE.ouvrir()); await p.waitForTimeout(2600);
   await p.evaluate(() => document.querySelector('[data-camp="gestion"]').click()); await p.waitForTimeout(1200);
   // (v512) Depuis le camp, la gestion sort sur deux feuilles de parchemin ; ce banc se joue ensuite dans le livre.
   await p.evaluate(async () => { await window.CAMP_FEUILLES.fermer(); await window.CAMP_SCENE.fermer(); window.GESTION_CAMP.ouvrir(); }); await p.waitForTimeout(2500);
   await p.evaluate(() => window.GESTION_CAMP.lireInfos(true)); await p.waitForTimeout(600);
-  const b = await p.evaluate(() => { const li = document.querySelector('.membre-gestion[data-membre="PNJ_ARA"]'); const x = li && li.querySelector('[data-gc="choisir-classe"]'); return { bouton: x ? x.textContent.trim() : "", select: !!(li && li.querySelector("select.select-classe")), heros: !!document.querySelector('.membre-gestion[data-membre="H1"] [data-gc="choisir-classe"]') }; });
-  verifier("un PNJ entré au camp : « Choisir sa classe » (plus de liste déroulante), pas pour les héros", b.bouton === "Choisir sa classe" && !b.select && !b.heros, JSON.stringify(b));
-  const c = await p.evaluate(async () => {
-    window.GESTION_CAMP.agir(document.querySelector('.membre-gestion[data-membre="PNJ_ARA"] [data-gc="choisir-classe"]'));
-    await new Promise(r => setTimeout(r, 2500));
-    const g = window.GRIMOIRE, cr = window.GRIMOIRE_CREATION, s = cr.sections(), ici = g.pageFlip().getCurrentPageIndex(), premiere = g.indexDe(cr.page("classe-0"));
-    return { actif: cr.actif(), pour: cr.pourPnj(), ici, premiere, classes: s.classes.length };
+  const b = await p.evaluate(async () => {
+    window.PERSOS_JOUEURS_PARTIE.push({ idPersonnage: "PNJ_ARA", idJoueur: "J1", librePourTous: true, classe: "Pisteur", prenom: "Ara" });
+    await window.GESTION_CAMP.lireInfos(true);
+    await new Promise(r => setTimeout(r, 500));
+    const li = document.querySelector('.membre-gestion[data-membre="PNJ_ARA"]');
+    return { classe: li?.querySelector(".classe-gestion")?.textContent, texte: li?.textContent,
+             choix: !!document.querySelector('.membre-gestion [data-gc="choisir-classe"], .membre-gestion select.select-classe'),
+             mien: !!li?.querySelector(".nom-gestion.mien, .portrait-gestion.principal") };
   });
-  verifier("…la première page des classes s'ouvre, pour Ara", c.actif && c.pour && c.pour.id === "PNJ_ARA" && c.classes > 0 && Math.abs(c.ici - c.premiere) <= 1, JSON.stringify(c));
-  const v = await p.evaluate(async () => {
-    const bouton = document.querySelector('.page-classe [data-ca="classe"]');
-    const nom = bouton ? bouton.closest(".page-classe").dataset.classe : "";
-    if (bouton) bouton.click();
-    await new Promise(r => setTimeout(r, 3500));
-    const g = window.GRIMOIRE, ig = g.indexDe(window.GESTION_CAMP.pages()[0]), ici = g.pageFlip().getCurrentPageIndex();
-    return { nom, classe: (window.__docs["Monde_PNJ/PNJ_ARA"] || {}).Classe, actif: window.GRIMOIRE_CREATION.actif(), surGestion: ici === ig || ici === ig + 1 };
-  });
-  verifier("…une classe choisie : écrite sur sa fiche, et retour direct aux membres du camp", !!v.classe && !v.actif && v.surGestion, JSON.stringify(v));
+  verifier("Ara conserve sa classe en lecture seule", /Pisteur/.test(b.classe) && !b.choix, JSON.stringify(b));
+  verifier("le PNJ reste partagé après son incarnation", !b.mien && !/joué par/i.test(b.texte), JSON.stringify(b));
 });
 
 titre("2. LA FICHE D'AVENTURIER D'UN PNJ DU CAMP");

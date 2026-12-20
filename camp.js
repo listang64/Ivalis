@@ -14,7 +14,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, collection, deleteField, runTransaction, increment, addDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=37";
+import * as CP from "./camp_pur.js?v=38";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -355,7 +355,7 @@ async function infosMembresLues(avecCaracs = true) {
         const f = await lireDoc("Monde_PNJ", id) || {};
         if (h) {   // (v490) un personnage du camp qu'un joueur a incarné : un PNJ du camp, dont la fiche d'aventurier dit les caracs et le niveau
             const caracs = (window.CARACS_PARTIE || {})[id] || (avecCaracs && await lireDoc("Caracteristiques", id)) || f.Caracs || {};
-            out[id] = { id, heros: false, incarne: true, joueur: h.idJoueur || "", nom: f.Nom_PNJ || [h.prenom, h.nom].filter(Boolean).join(" ").trim() || mb.Nom || "", caracs,
+            out[id] = { id, heros: false, incarne: true, nom: f.Nom_PNJ || [h.prenom, h.nom].filter(Boolean).join(" ").trim() || mb.Nom || "", caracs,
                         niveau: Number(h.niveau) || 1, portrait: f.URL_Cloudinary || h.urlCloudinary || h.urlPortraitReference || "", occupation: f.Occupation || "", classe: h.classe || f.Classe || "", fiche: f };
             return;
         }

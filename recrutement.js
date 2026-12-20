@@ -23,7 +23,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, runTransaction, deleteField, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=37";
+import * as CP from "./camp_pur.js?v=38";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -125,16 +125,28 @@ export async function recruterPourLeGroupe() {
     if (!refus) lancerCreation();
     return refus;
 }
-// LA CLASSE d'une recrue : « donnée par n'importe quel joueur ».
+// Le premier choix vaut pour tout le clan, même si deux fiches sont ouvertes en parallèle.
 export async function choisirClasse(id, classe) {
-    if (!avecCamp() || !((camp().Membres || {})[id])) return "Ce personnage n'est pas au camp.";
+    const partie = idPartie(), nom = String(classe || "").trim();
+    if (!partie || !camp()?.Membres?.[id]) return "Ce personnage n'est pas au camp.";
+    if (!nom) return "Choisis une classe.";
     try {
-        await setDoc(doc(db, "Monde_PNJ", id), { Classe: String(classe || "") }, { merge: true });
-        // (v503) Sa fiche d'aventurier suit (elle existe depuis son entrée au camp).
-        const ref = doc(db, "Personnages", id), s = await getDoc(ref);
-        if (s.exists()) await setDoc(ref, { Classe: String(classe || "") }, { merge: true });
-        const h = (window.PERSOS_JOUEURS_PARTIE || []).find(x => x && x.idPersonnage === id);
-        if (h) h.classe = String(classe || "");
+        const pnj = doc(db, "Monde_PNJ", id), perso = doc(db, "Personnages", id);
+        const refus = await runTransaction(db, async tx => {
+            const fiche = (await tx.get(perso)).data();
+            if (!fiche?.Libre_Pour_Tous || fiche.ID_Partie !== partie || fiche.PNJ_Source !== id)
+                return "Cette recrue n’est plus disponible.";
+            const source = (await tx.get(pnj)).data();
+            if (fiche.Classe || source?.Classe) return "La classe de cette recrue est déjà définie.";
+            tx.set(pnj, { Classe: nom }, { merge: true });
+            tx.update(perso, { Classe: nom });
+            return "";
+        });
+        if (refus || idPartie() !== partie) return refus;
+        for (const liste of [window.PERSOS_JOUEURS_PARTIE, window.PERSOS_PARTIE]) {
+            const h = liste?.find(x => x.idPersonnage === id);
+            if (h) h.classe = nom;
+        }
         return "";
     } catch (e) { return "La base n'a pas répondu."; }
 }
