@@ -127,3 +127,6 @@
   -webkit-mask-image: radial-gradient(ellipse at center, #000 0%, rgba(0, 0, 0, 0.85) 38%, rgba(0, 0, 0, 0) 72%);
   mask-image: radial-gradient(ellipse at center, #000 0%, rgba(0, 0, 0, 0.85) 38%, rgba(0, 0, 0, 0) 72%); }
 .perso-camp.compagnon .silhouette-camp::after { height: 11%; }
+
+.outils-encarts-camp [data-outil="retour-camp"] { background: #761e17; border-color: #e6b872; }
+.outils-encarts-camp [data-outil="retour-camp"]:disabled { cursor: default; opacity: .48; }

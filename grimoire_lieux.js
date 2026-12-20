@@ -79,7 +79,22 @@ function poser() {
 // ---------------------------------------------------------------------
 //  CE QUE LE GROUPE SAIT
 // ---------------------------------------------------------------------
-const entrees = () => (DEC() && typeof DEC().liste === "function" ? DEC().liste() : []);
+// Le camp suit la partie, sans créer de découverte permanente à chaque déplacement.
+const ID_CAMP = "camp-du-clan";
+const GRAVURE_CAMP = "img:v1797755377/Ivalis/Lieux/camp-gravure-640.png";
+function entreeCamp() {
+    const camp = window.CAMP?.lire?.(), p = camp?.Position;
+    if (!p || camp.Deplacement?.En_Cours || !(Number(p.Region) > 0) ||
+        !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+    return { id: ID_CAMP, Region: p.Region, Position: p, Etat: "visite", Nom_Connu: "Camp",
+        Description_Connue: "Les tentes du clan et le foyer de vos compagnons.",
+        surPlace: window.CAMP.auCamp() };
+}
+function entrees() {
+    const liste = DEC()?.liste?.() || [];
+    const camp = entreeCamp();
+    return camp ? [...liste, camp] : liste;
+}
 const nomDe = (e) => e.Nom_Connu || (lieuxDuMonde()[e.ID_Lieu || e.id] || {}).nom || "Lieu sans nom";
 const reelDe = (e) => lieuxDuMonde()[e.ID_Lieu || e.id] || null;
 const ici = () => partie().Lieu_Actuel || "";
@@ -90,6 +105,7 @@ const avisDepart = () => partie().Depart_Refuse ? window.VOYAGE_RP?.REFUS_DEPART
 const voyageEnCours = () => { const v = partie().Voyage_Groupe; return !!(v && v.Id && v.Etat); };
 // Les deux panoramas publics font exception à la règle de la première visite.
 function imageDe(e) {
+    if (e.id === ID_CAMP) return GRAVURE_CAMP;
     const cite = citeDe(e.ID_Lieu || e.id);
     if (cite) return imageCite(cite, reelDe(e)?.image);
     return e.Etat === "visite" ? reelDe(e)?.image || "" : "";
@@ -103,7 +119,7 @@ function joursJusqua(e) {
 }
 // Un zéro de l’estimateur indique une distance inconnue, sauf au lieu actuel.
 function trajetRegistre(e) {
-    const surPlace = ici() === (e.ID_Lieu || e.id);
+    const surPlace = e.id === ID_CAMP ? e.surPlace : ici() === (e.ID_Lieu || e.id);
     const jours = joursJusqua(e);
     return { e, surPlace, jours, distance: surPlace ? 0 : jours || Infinity };
 }
@@ -146,7 +162,7 @@ export function regionsConnues(liste, regionGroupe, choisie) {
     ajouter(choisie);
     for (const e of liste || []) {
         const n = ajouter(e.Region);
-        if (n) nombres.set(n, nombres.get(n) + 1);
+        if (n && e.id !== ID_CAMP) nombres.set(n, nombres.get(n) + 1);
     }
     return [...nombres].map(([numero, nombre]) => ({ numero, nom: titreRegion(numero), nombre }));
 }
@@ -155,8 +171,8 @@ function etat() {
     const groupe = regionDe(regionDuGroupe());
     const regions = regionsConnues(liste, groupe, vue.region);
     if (regionAutomatique) {
-        vue.region = regions.find(r => r.numero === groupe && r.nombre)?.numero
-            || regions.find(r => r.nombre)?.numero || groupe || regions[0].numero;
+        vue.region = liste.some(e => regionDe(e.Region) === groupe) ? groupe :
+            regions.find(r => r.nombre)?.numero || regionDe(liste[0]?.Region) || groupe || regions[0].numero;
     }
     return { liste, regions };
 }
@@ -213,7 +229,7 @@ function chargerSuite() {
 function precharger(liste) {
     const lieux = liste.map(imageDe).filter(Boolean);
     file = [...panoramas, ...lieux.map(i => reduire(i, 360)), ornements, emblemes,
-        ...lieux.map(i => reduire(i, 900))].filter(url => !demandes.has(url));
+        ...lieux.filter(i => i !== GRAVURE_CAMP).map(i => reduire(i, 900))].filter(url => !demandes.has(url));
     chargerSuite();
 }
 function suspendre() {
@@ -251,7 +267,7 @@ function ligneLieu({ e, surPlace, jours: j }) {
         || (note.length > 108 ? note.slice(0, 108).replace(/\s+\S*$/, "") + "…" : note);
     const vignette = img ? `<img src="${echapper(reduire(img, 360))}" alt="" draggable="false" loading="lazy">` : '<span aria-hidden="true">?</span>';
     return `<li class="ligne-atlas">
-        <button type="button" class="lieu-connu etat-${echapper(e.Etat)}" data-action="lieux" data-li="fiche" data-id="${echapper(e.id)}">
+        <button type="button" class="lieu-connu etat-${echapper(e.Etat)}" data-action="lieux" data-li="${e.id === ID_CAMP ? "camp" : "fiche"}" data-id="${echapper(e.id)}">
           <span class="vignette-lieu${img ? "" : " inconnue"}">${vignette}</span>
           <span class="texte-lieu"><b>${echapper(nomDe(e))}</b>${vue.region ? "" : `<small>${echapper(nomRegion(e.Region))}</small>`}
             <i>${echapper(resume)}</i></span>
@@ -275,7 +291,7 @@ function htmlRegistreDroite(s) {
         <div class="panorama-atlas">
           ${panoramaRegion(vue.region)}
           <h2 class="${titre.length > 18 ? "long" : ""}">${encadre(echapper(titre))}</h2>
-          <span class="cartel-atlas">Lieux découverts : ${region ? region.nombre + " / " + OBJECTIF_REGION : s.liste.length}</span>
+          <span class="cartel-atlas">Lieux découverts : ${region ? region.nombre + " / " + OBJECTIF_REGION : s.liste.filter(e => e.id !== ID_CAMP).length}</span>
         </div>
         ${texte ? `<p class="legende-atlas">${texte}</p>` : ""}
         <div class="filets-atlas"><span class="cartel-atlas">Lieux découverts</span></div>
@@ -555,6 +571,10 @@ export async function agir(cible) {
         G().allerALaPage(() => G().indexDe(pages.g));
         return;
     }
+    if (li === "camp") {
+        if (entreeCamp()) return window.CAMP_SCENE?.ouvrir();
+        return;
+    }
     if (li === "fiche") {
         if (!DEC()?.entree(id)) return;
         son();
@@ -574,8 +594,8 @@ export async function agir(cible) {
         }
         return;
     }
-    const e = DEC() && DEC().entree(id);
-    if (!e) return;
+    const e = id === ID_CAMP ? entreeCamp() : DEC()?.entree(id);
+    if (!e || (id === ID_CAMP && e.surPlace)) return;
     if (li === "aller" || li === "chercher") {
         son();
         if (!window.VOYAGE_RP || typeof window.VOYAGE_RP.voterDepart !== "function") return noter("Le voyage n'est pas prêt.");
@@ -583,7 +603,8 @@ export async function agir(cible) {
         const demande = verification = {};
         vue.note = "";
         actualiserDepart();
-        const o = li === "aller" ? { mode: "aller", cibleId: e.ID_Lieu || e.id, nom: nomDe(e), source: "lieux", silencieux: true }
+        const o = id === ID_CAMP ? { mode: "retour_camp", nom: "le camp", source: "lieux", silencieux: true }
+                : li === "aller" ? { mode: "aller", cibleId: e.ID_Lieu || e.id, nom: nomDe(e), source: "lieux", silencieux: true }
                                  : { mode: "chercher", cibleId: e.id, nom: nomDe(e), region: Number(e.Region) || 0, source: "lieux", silencieux: true };
         let r = null;
         try {

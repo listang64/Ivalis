@@ -304,17 +304,47 @@ async function partir() {
     } catch (e) { console.error("[Expédition] Le départ :", e); return null; }
     finally { occupe = false; }
 }
-async function revenir() {
+// Le raccourci DEV saute la marche. La clôture, le rangement du récit et le
+// rapport de l'intendant restent ceux du retour normal, une fois pour le groupe.
+export async function forcerRetourCampDev() {
+    if (!window.CAMP?.estDev?.() || !idPartie()) return { refus: "Mode DEV requis." };
+    if (occupe) return { refus: "Une opération est déjà en cours." };
+    const numero = expedition()?.Numero;
+    if (!expedition()?.En_Cours) return { refus: "Aucune expédition en cours." };
+    return revenir({ numero });
+}
+
+async function revenir(force = null) {
     occupe = true;
     try {
+        const ref = refPartie(), id = idPartie();
         const dateJeu = await lireDateJeu();
         const r = await runTransaction(db, async (tx) => {
-            const s = await tx.get(refPartie());
-            const m = CP.retourExpedition(s.exists() ? s.data() : {}, { maintenant: Date.now(), dateJeu });
+            const s = await tx.get(ref);
+            const d = s.exists() ? s.data() : {};
+            const maj = {};
+            if (force) {
+                if (!window.CAMP?.estDev?.() || id !== idPartie() || !d.Expedition?.En_Cours || d.Expedition.Numero !== force.numero)
+                    return { refus: "Cette expédition n’est plus en cours." };
+                if (window.combatRPActif?.(d)) return { refus: "Termine d’abord le combat." };
+                if (d.IA_En_Cours) return { refus: "Le narrateur est en train d’écrire." };
+                const p = d.Camp?.Position;
+                if (!p || !(Number(p.Region) > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y) || d.Camp.Deplacement?.En_Cours)
+                    return { refus: "Le camp n’est pas installé." };
+                Object.assign(maj, {
+                    Position_Groupe: { Region: Number(p.Region), x: p.x, y: p.y },
+                    Lieu_Actuel: "", Situation: "Dans la nature", Voyage_Groupe: deleteField(),
+                    Voyage_A_Reprendre: deleteField(), Discussion_Route: deleteField(),
+                    Voyage_Termine: { Id: d.Voyage_Groupe?.Id || "retour-" + crypto.randomUUID(), Le: Date.now() },
+                    Depart_Recit: deleteField(), Depart_Refuse: deleteField(), Appel_Narrateur: {}
+                });
+            }
+            const m = CP.retourExpedition(d, { maintenant: Date.now(), dateJeu });
             if (!m) return null;
-            tx.update(refPartie(), { Camp: m.Camp, Expedition: deleteField() });
+            tx.update(ref, { ...maj, Camp: m.Camp, Expedition: deleteField() });
             return m.resume;
         });
+        if (r?.refus) return r;
         if (!r) return null;
         console.log(`⛺ [Expédition] L'expédition ${r.Numero} rentre au camp après ${r.Jours} jour(s).`);
         // Ce poste-ci a clos l'expédition : son récit se range dans le livre (« Expédition N »).
@@ -464,5 +494,5 @@ export async function choisirPourArene(perso, coche = true) {
     });
 }
 
-window.EXPEDITION = { placesSansAbsents, libererLesAbsents, charger, detecterVente, perdreDuChariot, estPnjDePlace, estSeul, relireSeul, placePourUnPnj, relirePlacePnj, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
+window.EXPEDITION = { forcerRetourCampDev, placesSansAbsents, libererLesAbsents, charger, detecterVente, perdreDuChariot, estPnjDePlace, estSeul, relireSeul, placePourUnPnj, relirePlacePnj, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
                       choixArene, areneActive, choisirPourArene, regles: CP };

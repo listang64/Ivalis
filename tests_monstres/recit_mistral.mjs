@@ -256,3 +256,16 @@ test("Y aller ne verrouille rien sur panne, verdict invalide ou tour remplacé",
         assert.equal(data.Depart_Refuse, undefined);
     }
 });
+
+test("Y aller vers le camp demande la même vérification avant le vote", async () => {
+    const retour = { source: "lieux", mode: "retour_camp", nom: "le camp" };
+    for (const libre of [true, false]) {
+        const { data, voter, appels, voyages } = partie({ libre });
+        const r = await voter("A", [], null, retour);
+        assert.equal(appels.length, 1);
+        assert.equal(!!r.vote, libre);
+        assert.equal(!!data.Depart_Refuse, !libre);
+        assert.equal(data.Depart_Recit?.Destination.mode, libre ? "retour_camp" : undefined);
+        assert.equal(voyages.length, 0);
+    }
+});

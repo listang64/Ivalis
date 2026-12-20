@@ -416,12 +416,16 @@ function majBoutons() {
     if (dep) dep.classList.toggle("eteint", !!r);
     const dev = e.querySelector(".dev-encarts-camp");
     if (dev) dev.style.display = estDev() ? "block" : "none";
+    if (edition && !estDev()) quitterEdition();
+    const retour = e.querySelector('[data-outil="retour-camp"]');
+    if (retour) retour.disabled = retourDemande || !window.EXPEDITION?.expedition()?.En_Cours;
 }
 // ---------------------------------------------------------------------
 //  L'OUTIL DEV DES ENCARTS
 // ---------------------------------------------------------------------
 function entrerEdition() { if (!estDev()) return; edition = true; selection = null; dessinerEncarts(); }
 function quitterEdition() { if (!edition) return; edition = false; selection = null; dessinerEncarts(); }
+let retourDemande = false;
 function majOutils() {
     const z = $("outils-encarts-camp");
     if (!z) return;
@@ -438,6 +442,7 @@ function majOutils() {
           <select data-outil-type>${Object.keys(TYPES_ENCART).map(t => `<option value="${t}"${(e.type || "perso") === t ? " selected" : ""}>${TYPES_ENCART[t]}</option>`).join("")}</select>
           <button type="button" data-outil="supprimer">Supprimer</button>` : ""}
         <button type="button" data-outil="copier">Copier le code</button>
+        <button type="button" data-outil="retour-camp" ${retourDemande || !window.EXPEDITION?.expedition()?.En_Cours ? "disabled" : ""}>Forcer le retour au camp</button>
         <button type="button" data-outil="avatars" title="(v530) Effacer les avatars de tous les personnages du camp et les refaire, l'un après l'autre">Refaire les avatars du camp</button>
         <button type="button" data-outil="fermer">Fermer</button>`;
     const sel = z.querySelector("[data-outil-type]");
@@ -446,6 +451,21 @@ function majOutils() {
 async function outil(quoi) {
     son();
     if (quoi === "fermer") return quitterEdition();
+    if (quoi === "retour-camp") {
+        if (!estDev() || !edition || retourDemande || !window.EXPEDITION?.expedition()?.En_Cours) return;
+        if (!confirm("Téléporter le groupe au camp et terminer l’expédition en cours ? Le récit sera archivé.")) return;
+        retourDemande = true;
+        majBoutons();
+        try {
+            const r = await window.EXPEDITION.forcerRetourCampDev();
+            if (!r?.retour) return noter(r?.refus || "Impossible de terminer l’expédition.");
+            await fermer(() => window.GRIMOIRE_RECIT?.allerAuRecit());
+        } finally {
+            retourDemande = false;
+            majBoutons();
+        }
+        return;
+    }
     if (quoi === "nouveau" || quoi.startsWith("nouveau-")) {
         const n = String(prochainNumero++), type = quoi.startsWith("nouveau-") ? quoi.slice(8) : "perso";
         encarts[n] = { x: 0.45, y: type === "compagnon_air" ? 0.35 : 0.55, cote: 0.08, couche: 3, type: TYPES_ENCART[type] ? type : "perso" };

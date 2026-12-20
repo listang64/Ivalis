@@ -628,7 +628,7 @@ async function voterDepart(messages, destination, idVote) {
     const equipe = await votantsConnectes();
     if (p !== idPartie()) return {};
     if (!equipe.some(j => j.id === qui)) return { refus: "Tu ne participes pas à ce départ." };
-    const verification = destination?.source === "lieux" && destination.mode === "aller";
+    const verification = destination?.source === "lieux" && ["aller", "retour_camp"].includes(destination.mode);
     let libre = true;
     if (verification) {
         if (avant.Depart_Refuse) return { refus: REFUS_DEPART };
