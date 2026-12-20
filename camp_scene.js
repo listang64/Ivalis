@@ -1,19 +1,24 @@
 // Le décor du camp et les transitions entre le livre et les feuilles.
-// Les couches, du premier plan au plus éloigné (le document, « Le graphique du camp »).
-// (v513) Nico : « les nouvelles images des couches du camp — il y a moins d'images qu'avant, c'est voulu » : cinq plans
-// et le fond (1448 × 1086), compressés (q_auto,f_auto).
-export const COUCHES = [
-    globalThis.IMAGES.url("img:IMG_2324_ejucad.png"),
-    globalThis.IMAGES.url("img:IMG_2325_rq1nho.png"),
-    globalThis.IMAGES.url("img:IMG_2326_aqdbjf.png"),
-    globalThis.IMAGES.url("img:IMG_2327_kbyh8f.png"),
-    globalThis.IMAGES.url("img:IMG_2328_fi2lts.png"),
-    globalThis.IMAGES.url("img:IMG_2329_mtrtvl.png")
-];
-const N = COUCHES.length;
-const zCouche = (c) => (N + 1 - c) * 10;
-// La hauteur sur la largeur de l'image (lue sur la première couche chargée ; un iPad en attendant).
-let aspect = 1536 / 2048;
+// Région du bivouac → illustration et point de cadrage horizontal sur écran haut.
+// Les anciens numéros des deux cités renvoient à leur campagne environnante.
+const PANORAMAS = {
+    1: ["murmures", 24],
+    2: ["soufre", 57],
+    3: ["pletia", 38],
+    5: ["etheria", 66],
+    6: ["enclave", 78],
+    7: ["marches", 27],
+    8: ["atrium", 50],
+    10: ["sentinelle", 28],
+    11: ["aurelya", 79],
+    12: ["pendu", 22],
+    13: ["maudits", 79],
+    14: ["givrees", 22]
+};
+function regionCamp() {
+    const n = Number(camp()?.Position?.Region);
+    return ({ 4: 2, 9: 10 })[n] || (PANORAMAS[n] ? n : 1);
+}
 
 const $ = (id) => document.getElementById(id);
 const son = () => { try { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); } catch (e) {} };
@@ -35,11 +40,8 @@ function construire() {
     e = document.createElement("div");
     e.id = "ecran-camp";
     e.className = "ecran-camp";
-    e.style.setProperty("--paysage-camp", `url("${COUCHES[N-1]}")`);
     e.innerHTML = `
-      <div class="decor-camp" id="decor-camp">
-        ${COUCHES.map((u, i) => `<img class="couche-camp" data-couche="${i + 1}" src="${u}" alt="" draggable="false" style="z-index:${zCouche(i + 1)}">`).join("")}
-      </div>
+      <div class="decor-camp" id="decor-camp" aria-hidden="true"></div>
       <p class="note-camp" id="note-camp" aria-live="polite"></p>
       <button type="button" class="dev-encarts-camp" data-camp="dev" aria-label="Outils du camp (DEV)" title="Outils du camp (DEV)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6c.7.2 1.3.5 1.9.9l2.3-1.3 2.4 2.4-1.3 2.3c.4.6.7 1.2.9 1.9l2.6.5v3.4l-2.6.5c-.2.7-.5 1.3-.9 1.9l1.3 2.3-2.4 2.4-2.3-1.3c-.6.4-1.2.7-1.9.9l-.5 2.6h-3.4l-.5-2.6c-.7-.2-1.3-.5-1.9-.9l-2.3 1.3-2.4-2.4 1.3-2.3c-.4-.6-.7-1.2-.9-1.9L2 13.7v-3.4l2.6-.5c.2-.7.5-1.3.9-1.9L4.2 5.6l2.4-2.4 2.3 1.3c.6-.4 1.2-.7 1.9-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>
       <div class="outils-encarts-camp" id="outils-encarts-camp"></div>`;
@@ -47,22 +49,9 @@ function construire() {
     // ne peut pas passer devant le camp pendant qu'il glisse, et la transition ne se voit pas.
     conteneurDuLivre().appendChild(e);
     e.addEventListener("click", surClic);
-    window.addEventListener("resize", () => { if (ouvert) cadrer(); });
-    e.querySelector(`.couche-camp[data-couche="${N}"]`).addEventListener("load", (ev) => {
-        const img = ev.target;
-        if (img.naturalWidth) { aspect = img.naturalHeight / img.naturalWidth; cadrer(); }
-    });
     return e;
 }
 function conteneurDuLivre() { const g = $("ecran-grimoire"); return (g && g.parentNode) || document.body; }
-// LE CADRAGE : bord à bord ; le bas collé au bas de l'écran (le haut tronqué s'il dépasse).
-function cadrer() {
-    const d = $("decor-camp");
-    if (!d) return;
-    const l = window.innerWidth, h = l * aspect;
-    Object.assign(d.style, { width: l + "px", height: h + "px", left: "0px", top: (window.innerHeight - h) + "px" });
-}
-
 // ---------------------------------------------------------------------
 //  LES TRANSITIONS
 // ---------------------------------------------------------------------
@@ -104,7 +93,6 @@ export async function ouvrir() {
     await attendre(FONDU);
     await Promise.race([pret, attendre(ATTENTE_IMAGES_MAX)]);
     e.classList.add("affiche", "sans-fondu", "visible");   // le camp, prêt, sous le noir
-    cadrer();
     if (g) g.classList.add("camp-dessous");          // 2. le noir s'efface : le camp apparaît, derrière le livre
     await attendre(FONDU);
     glisserLivre(true);                               // 3. puis le livre se baisse
@@ -146,24 +134,62 @@ export async function fermer(puis) {
     window.SOUS_MENU.actualiser();
     return true;
 }
-// Seul le décor est nécessaire pour entrer au camp.
-export function precharger() {
-    const urls = COUCHES;
-    return Promise.all(urls.map(u => new Promise(r => {
-        const i = new Image();
-        i.crossOrigin = "anonymous";
-        i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).catch(() => {}).then(r); };
-        i.onerror = () => r();
-        i.src = u;
-    })));
+// Précharger et afficher le même élément, sans charger les onze autres régions.
+// Lorsque le paysage sépare trop le bivouac du point d’intérêt, une autre
+// composition réunit les deux en portrait. Réagir aussi à la rotation de l’iPad.
+const portrait = window.matchMedia("(orientation: portrait)");
+const illustrationsVerticales = new Set([2, 10, 12, 13]);
+let panorama = null;
+portrait.addEventListener("change", () => {
+    if (panorama) prechargerEnFond();
+});
+function chargerPanorama(region, nom, foyer) {
+    const image = new Image();
+    image.alt = "";
+    image.draggable = false;
+    image.decoding = "async";
+    image.dataset.region = region;
+    image.style.objectPosition = foyer + "% 47%";
+    const pret = new Promise(resolve => {
+        const secours = () => {
+            clearTimeout(delai);
+            image.onerror = () => resolve(null);
+            image.src = `images/camps/${nom}.webp`;
+        };
+        const delai = setTimeout(secours, 5500);
+        image.onload = async () => {
+            clearTimeout(delai);
+            try { await image.decode(); } catch { /* déjà chargée */ }
+            resolve(image);
+        };
+        image.onerror = secours;
+        image.src = globalThis.IMAGES.url(`img:Ivalis/Camps/bivouac-${nom}-645.png`);
+    });
+    return { nom, pret };
 }
-let prechargeDe = "";
-export async function prechargerEnFond() {
-    const partie = window.ID_PARTIE_COURANTE || "";
-    if (!partie || prechargeDe === partie || ouvert || enTransition || !camp()) return false;
-    prechargeDe = partie;
-    await precharger();
+
+export async function precharger() {
+    if (!camp()) return false;
+    const region = regionCamp();
+    const [base, foyer] = PANORAMAS[region];
+    const vertical = portrait.matches && illustrationsVerticales.has(region);
+    const nom = vertical ? base + "-portrait" : base;
+    if (panorama?.nom !== nom) panorama = chargerPanorama(region, nom, vertical ? 50 : foyer);
+    const demande = panorama;
+    const image = await demande.pret;
+    // Un déplacement ou une autre partie a pu intervenir pendant le décodage.
+    if (demande !== panorama || !camp() || regionCamp() !== region) return false;
+    if (!image) {
+        panorama = null;
+        return false;
+    }
+    const decor = $("decor-camp");
+    if (decor && decor.firstElementChild !== image) decor.replaceChildren(image);
     return true;
+}
+export async function prechargerEnFond() {
+    if (!window.ID_PARTIE_COURANTE) return false;
+    return precharger();
 }
 function noterLivre(texte) {
     const n = $("grimoire-note-index");
@@ -273,4 +299,4 @@ setInterval(() => {
 }, 1500);
 
 window.CAMP_SCENE = { ouvrir, fermer, majBoutons, enTransition: () => enTransition, ouvert: () => ouvert,
-    entrerEdition, quitterEdition, COUCHES, precharger, prechargerEnFond };
+    entrerEdition, quitterEdition, precharger, prechargerEnFond };

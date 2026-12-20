@@ -90,7 +90,7 @@ de texte donne les appels croisés. Inventaire fait sur `dev` à la v476 (commit
   invisibles (l'affinité vaut alors 100), et la familiarité aussi à 100.
 - **Étape 2, sans « Forêt des Murmures ».** La région se cherche par son nom ; si la partie n'en a pas, le
   bouton DEV ne crée rien et le dit.
-- **Étape 3, décor et compagnons (v643).** Le camp précharge ses six couches de décor.
+- **Étape 3, décor et compagnons (v643).** Depuis la v645, le camp précharge uniquement le panorama de sa région. Les douze bivouacs sont en pleine nature, sans personnages.
   Les anciens encarts et silhouettes ne sont plus lus. Le sous-onglet Compagnons affiche le registre
   du livre sur deux feuilles. Les trois boutons de chaque PNJ ouvrent ses fils, sa fiche et la discussion privée.
   La tente du registre des lieux suit la position du camp installé.

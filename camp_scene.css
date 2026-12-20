@@ -1,10 +1,4 @@
-/* =========================================================================
-   IVALIS — LA PAGE DU CAMP (v480, camp_scene.js)
-   =========================================================================
-   L'image pleine page en 9 couches, bord à bord, le bas collé au bas de
-   l'écran ; les encarts des personnages glissés entre les couches ; les cinq
-   actions du sous-menu.
-   ========================================================================= */
+/* Ivalis — Camp du clan, panorama régional et transitions du livre. */
 .ecran-camp {
   position: fixed; inset: 0; z-index: 32; display: none; overflow: hidden; background: #000;
   opacity: 0; transition: opacity 0.6s ease;
@@ -27,21 +21,12 @@
 #ecran-grimoire.camp-ouvert :is(.menu-livre, .bandeau-son.ouvert) { visibility: visible; pointer-events: auto; }
 #ecran-grimoire.vers-le-camp #grimoire-scene { pointer-events: none; }
 
-/* En portrait, prolonger le paysage sous le menu sans déplacer les personnages. */
-@media (max-aspect-ratio: 4/3) {
-  .ecran-camp::before {
-    content: ""; position: absolute; inset: -12px; pointer-events: none;
-    background: linear-gradient(#110b0799, #24150447), var(--paysage-camp) center / cover;
-    filter: blur(7px);
-  }
-  .decor-camp { mask-image: linear-gradient(transparent, black 12%); }
+/* Le panorama remplit la surface disponible, sous le bord du bandeau.
+   Son foyer propre à chaque région garde le bivouac dans le champ en portrait. */
+.decor-camp {
+  position: absolute; inset: clamp(40px, 4vw, 66px) 0 0; pointer-events: none;
 }
-.decor-camp { position: absolute; z-index: 0; }
-/* Teinte commune aux six couches. */
-.decor-camp::after { content: ""; position: absolute; inset: 0; z-index: 900; pointer-events: none;
-  background: #a7773c; mix-blend-mode: color; opacity: 0.42; }
-.couche-camp { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; pointer-events: none;
-  -webkit-user-drag: none; }
+.decor-camp img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .dev-encarts-camp { display: none; position: absolute; left: 16px; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px); z-index: 210; padding: 6px 10px; border-radius: 6px;
   border: 1px solid #8a1a10; background: rgba(255, 240, 230, 0.92); color: #8a1a10; font: 600 12px system-ui, sans-serif; cursor: pointer; }
 .outils-encarts-camp { display: none; position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 210; gap: 8px; align-items: center; flex-wrap: wrap;

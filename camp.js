@@ -33,13 +33,18 @@ let areneAvant = "", recitAvant = "";
 window.appliquerCampDeLaPartie = function(data) {
     const avant = JSON.stringify(camp && camp.Position);
     camp = (data && data.Camp) || null;
-    if (JSON.stringify(camp && camp.Position) !== avant) redessiner();
+    const deplace = JSON.stringify(camp && camp.Position) !== avant;
+    if (deplace) redessiner();
     // (v490) La partie vient de naître : son camp se pose tout seul.
     if (!camp && data && data.Camp_A_Creer) setTimeout(() => creerCampAuto(), 0);
     // (v502) Le retour d'une expédition, chez chaque joueur : le rapport de l'intendant, puis le camp (expedition.js).
     try { if (window.EXPEDITION && window.EXPEDITION.suivreRetour) window.EXPEDITION.suivreRetour(data); } catch (e) {}
-    // (v521) Les images du camp se chargent en fond, avant la première ouverture (camp_scene.js).
-    if (camp && avant !== JSON.stringify(camp.Position)) setTimeout(() => { try { if (window.CAMP_SCENE && window.CAMP_SCENE.prechargerEnFond) window.CAMP_SCENE.prechargerEnFond(); } catch (e) {} }, 4000);
+    // En jeu, attendre la fin du chargement initial. Au camp, changer le décor dès l’arrivée.
+    if (camp && deplace) {
+        const scene = window.CAMP_SCENE;
+        if (scene?.ouvert() || scene?.enTransition()) scene.prechargerEnFond();
+        else setTimeout(() => window.CAMP_SCENE?.prechargerEnFond(), 4000);
+    }
     // (v483) L'expédition part quand le groupe quitte la case du camp, finit quand il y revient (expedition.js).
     if (camp && data && data.Expedition) setTimeout(() => { try { if (window.EXPEDITION) window.EXPEDITION.veiller(); } catch (e) {} }, 0);
     // (v487) Le déplacement du camp : le voyage du clan part, puis s'achève (deplacement_camp.js).
