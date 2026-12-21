@@ -1,6 +1,7 @@
 // La frise ne pilote ni la durée du voyage ni les votes. Le récit lui transmet
 // les étapes validées et le groupe fournit la fraction réellement parcourue.
-import { dessinateur, DUREE_PANORAMIQUE, VITESSE_ROUTE } from "./voyage_dessin.js?v=2";
+import { dessinateur, DUREE_PANORAMIQUE, VITESSE_ROUTE } from "./voyage_dessin.js?v=3";
+import { preparerAtmosphere } from "./voyage_atmosphere.js?v=1";
 import { disperser } from "./voyage_sable.js?v=2";
 
 const PAYSAGES = {
@@ -64,6 +65,7 @@ function charger(id) {
     if (!paysages.has(id)) {
         const jour = chargerImage(id, false);
         const nuit = chargerImage(id, true);
+        preparerAtmosphere(id);
         const chargement = jour.then(async image => {
             const fond = image || await nuit;
             if (!fond && paysages.get(id) === chargement) paysages.delete(id);

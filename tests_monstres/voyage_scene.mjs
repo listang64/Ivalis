@@ -7,6 +7,7 @@ import "../images_cloudinary.js";
 import * as EX from "../exploration_pur.js";
 import { regionEtape, preparerEtapes, boutonsEtape } from "../voyage_scene.js";
 import { cycleLumiere } from "../voyage_dessin.js";
+import { milieu, preparerAtmosphere, sableProche } from "../voyage_atmosphere.js";
 import { progressionSable } from "../voyage_sable.js";
 
 const etape = (Region) => ({ Depart: { Region } });
@@ -200,4 +201,56 @@ test("Le vote ne lance pas le sable. Refuser relance la marche, accepter maintie
     assert.ok(afficher(halte).sable);
     assert.ok(!classes.has("dialogue-route"));
     assert.ok(afficher(null, { Id: "X", Poi: { Lieu: "L1" } }).termine);
+});
+
+test("Les effets suivent le panorama, épargnent les autres régions et réutilisent leurs textures", async (t) => {
+    const calcul = preparerAtmosphere(5);
+    assert.equal(preparerAtmosphere(2), calcul);
+    assert.equal(preparerAtmosphere(6), calcul);
+    assert.equal(preparerAtmosphere(1), undefined);
+    await calcul;
+    let textures = 0;
+    globalThis.document = {
+        createElement() {
+            textures++;
+            return { getContext: () => ({
+                createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+                putImageData({ data }) { assert.ok(data.some((x, i) => i % 4 === 3 && x > 0 && x < 255)); },
+            }) };
+        },
+    };
+    t.after(() => { delete globalThis.document; });
+    function dessiner(id, temps, nuit) {
+        const pile = [], positions = [], traits = [];
+        const c = {
+            globalAlpha: 0.6,
+            save() { pile.push(this.globalAlpha); },
+            restore() { this.globalAlpha = pile.pop(); },
+            translate(x, y) { positions.push([x, y]); },
+            scale() {}, rotate() {}, fillRect() {}, beginPath() {}, stroke() {}, moveTo() {},
+            lineTo(x, y) { traits.push([x, y]); },
+            createRadialGradient: () => ({ addColorStop() {} }),
+            drawImage() { assert.ok(this.globalAlpha >= 0 && this.globalAlpha <= 0.6); },
+        };
+        milieu(c, id, temps, nuit, 210, 14);
+        if (id === 5) sableProche(c, temps, 120, nuit);
+        assert.equal(c.globalAlpha, 0.6);
+        assert.equal(pile.length, 0);
+        return { positions, traits };
+    }
+    assert.deepEqual(dessiner(1, 0, 0), { positions: [], traits: [] });
+    assert.equal(textures, 0);
+    const sable = dessiner(5, 0, 0);
+    assert.deepEqual(sable.positions[0], [-210, -14]);
+    assert.notDeepEqual(sable.positions, dessiner(5, 0.2, 0).positions);
+    assert.equal(textures, 1);
+    dessiner(5, 5, 1);
+    assert.equal(textures, 2);
+    assert.equal(dessiner(2, 0, 0).traits.length, 0);
+    assert.ok(dessiner(2, 1.32, 0).traits.length > 0);
+    assert.ok(dessiner(2, 5.04, 1).traits.length > 0);
+    const eau = dessiner(6, 1, 0);
+    assert.ok(eau.traits.length > 0);
+    assert.notDeepEqual(eau.traits, dessiner(6, 1.1, 0).traits);
+    assert.deepEqual(eau, dessiner(6, 1, 0));
 });

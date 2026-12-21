@@ -1,3 +1,5 @@
+import { milieu, sableProche } from "./voyage_atmosphere.js?v=1";
+
 // Frise de voyage. Toutes les coordonnées sont en unités du dessin original.
 export const VITESSE_ROUTE = 82;
 export const DUREE_PANORAMIQUE = 6.4;
@@ -793,7 +795,6 @@ export function dessinateur(c) {
                 }
             }
         }
-        if (id === 2) light(1310 * 0.66 - dx, 67, 135 + sin(t * 4.4) * 14, "#ff440093");
         if ([1, 3, 6, 8, 13].includes(id)) {
             for (let j = 0; j < 12; j++) {
                 local(mod(j * 128 + t * (8 + j) - dx, 1610) - 240, 205 + sin(t * 0.41 + j * 72) * 42, 0, 1, 0.21);
@@ -815,13 +816,13 @@ export function dessinateur(c) {
             end();
         }
     }
-    function particules(id, t, dist) {
+    function particules(id, t, dist, nuit) {
+        if (id === 5) return sableProche(c, t, dist, nuit);
         seed = 415 + id;
         const couleur = {
             1: "#ffdf52",
             2: "#ff8119",
             3: "#fffef2",
-            5: "#ffcd7a",
             6: "#cba2f9",
             7: "#e44b73",
             8: "#d7f0ff",
@@ -837,19 +838,19 @@ export function dessinateur(c) {
         for (let i = 0; i < (neige || pluie ? 128 : 68); i++) {
             let vitesse = 0.55 + rnd(),
                 p = sin(t * 0.9 + i);
-            let vent = ({ 2: 55, 5: 138, 8: 72, 14: 32 }[id] || 19) * vitesse;
+            let vent = ({ 2: 55, 8: 72, 14: 32 }[id] || 19) * vitesse;
             let x = mod(1200 * rnd() - dist * 0.29 - vent * t + 11 * p, 1200) - 50;
             let chute =
-                { 1: -6, 2: -49, 3: 9, 5: -3, 6: 16, 7: 29, 8: 312, 10: 22, 11: 23, 12: -14, 13: -9, 14: 47 }[id] *
+                { 1: -6, 2: -49, 3: 9, 6: 16, 7: 29, 8: 312, 10: 22, 11: 23, 12: -14, 13: -9, 14: 47 }[id] *
                 vitesse;
             let y = mod(420 * rnd() + t * chute + 8 * cos(t + i), 420) - 38;
-            if (id === 5 || id === 12) y = 241 + mod(y, 90);
+            if (id === 12) y = 241 + mod(y, 90);
             let a = 0.48 + 0.37 * sin(i * 8 + t * 2.1),
                 sz = 0.48 + rnd() * 1.45;
             local(x, y);
             c.globalAlpha *= a;
-            if (pluie || id === 5) {
-                line([[0, 0], pluie ? [3, -13] : [12, p * 1.55]], couleur, 0.8);
+            if (pluie) {
+                line([[0, 0], [3, -13]], couleur, 0.8);
                 end();
                 continue;
             }
@@ -865,7 +866,7 @@ export function dessinateur(c) {
         }
     }
     function paysage(couche, alpha, route, t) {
-        if (!couche || !alpha) return;
+        if (!couche || !alpha) return 0;
         local();
         c.globalAlpha *= alpha;
         const { image, imageNuit, id } = couche;
@@ -881,8 +882,10 @@ export function dessinateur(c) {
             light(550, 265, 360, "#abcdff36");
             end();
         }
+        milieu(c, id, t, nuit, dx, haut);
         atmosphere(id, t, dx, nuit);
         end();
+        return nuit;
     }
     function cadre() {
         for (let [b, w, f] of [
@@ -956,8 +959,8 @@ export function dessinateur(c) {
         local();
         c.clip(new Path2D(cut(0, 0, W, H, 16)));
         rect(0, 0, W, 365, vert(0, 325, "#33243c", "#ed9e6d", "#f3d9b2"));
-        paysage(avant, 1, route, t);
-        paysage(actuel, fondu, route, t);
+        const nuitAvant = paysage(avant, 1, route, t);
+        const nuit = paysage(actuel, fondu, route, t);
         const id = actuel?.id || info.region;
         // La longueur d'une foulée au sol est indépendante de la durée du trajet.
         const avance = Math.min(route * 0.32, info.studio ? 130 : part * 257),
@@ -970,12 +973,12 @@ export function dessinateur(c) {
         if (avant && fondu < 1) {
             local();
             c.globalAlpha *= 1 - fondu;
-            particules(avant.id, t, route);
+            particules(avant.id, t, route, nuitAvant);
             end();
         }
         local();
         c.globalAlpha *= fondu;
-        particules(id, t, route);
+        particules(id, t, route, nuit);
         end();
         if (info.signe) marker(groupe + 307, 111, t, bulle, info.signe);
         panneau(info, t, part, survol);
