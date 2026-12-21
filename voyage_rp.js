@@ -21,6 +21,7 @@
 //  · LE DÉTECTEUR vérifie le contexte du récit après le vote unanime pour Partir.
 //  · LES LIEUX CITÉS dans la narration (apresLeMJ, MIA_LIEUX) entrent au registre des lieux connus (decouvertes.js).
 // =========================================================================
+import { preparerEtapes, regionEtape, boutonsEtape, creerFrise } from "./voyage_scene.js?v=1";
 import { distanceMarche, distanceRegion, positionLivre } from "./distances_carte.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, addDoc, collection, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -174,11 +175,24 @@ function trouverDansRegistre(nom) {
 //  CONSTRUIRE UN VOYAGE (une proposition pour voyage_groupe.js, ou un refus)
 // =========================================================================
 //  o = { mode, cibleId, nom, region, direction, raison, source }
+// Enregistrer le départ avant que Lieu_Actuel soit vidé. Le nom reste
+// identique quand la deuxième région remplace la première étape.
+function origineRoute(A) {
+    if (auCamp()) return { Depart: "Camp" };
+    const id = partie().Lieu_Actuel;
+    if (id) {
+        const fiche = window.DECOUVERTES?.entree?.(id) || window.DECOUVERTES?.liste?.()?.find(e =>
+            e.ID_Lieu === id || e.Batiments_Connus?.some(b => b.Id === id));
+        const nom = fiche?.Nom_Connu || lieux()[fiche?.ID_Lieu || id]?.nom;
+        if (nom) return { Depart: nom, Depart_Lieu: true };
+    }
+    return { Depart: nomRegion(A.Region) };
+}
 export function construire(o = {}) {
     const mode = o.mode;
     const A = positionDepart();
     if (!A) return { refus: "Le groupe n'a pas encore de place dans le monde." };
-    const rp = { Mode: mode, Source: o.source || "rp", Jours_Avant: 0, ...(o.raison ? { Raison: String(o.raison).slice(0, 200) } : {}) };
+    const rp = { ...origineRoute(A), Mode: mode, Source: o.source || "rp", Jours_Avant: 0, ...(o.raison ? { Raison: String(o.raison).slice(0, 200) } : {}) };
     let B = null, recherche = null;
     if (mode === "retour_camp") {
         const c = campDuClan();
@@ -314,7 +328,6 @@ export async function proposer(o = {}) {
 //  LA FENÊTRE DU VOYAGE (l'écran se noircit ; les jours défilent)
 // =========================================================================
 const SANS_FENETRE = ["vote", "dialogue", "nuit"];
-let derniereCleJour = "", minuteurRoule = null;
 function voile() {
     let el = $("voile-voyage-rp");
     if (el) return el;
@@ -322,11 +335,14 @@ function voile() {
     el.id = "voile-voyage-rp";
     el.className = "voile-voyage-rp";
     el.setAttribute("aria-hidden", "true");
-    el.innerHTML = `<div class="vrp-carte" role="dialog" aria-live="polite" aria-label="Le voyage">
-        <div class="vrp-tete"><span class="vrp-icone" aria-hidden="true">🧭</span><span class="vrp-titre"></span></div>
-        <div class="vrp-date"></div>
-        <div class="vrp-route"><span class="vrp-borne vrp-borne-depart"></span><div class="vrp-piste"><div class="vrp-fait"></div><div class="vrp-groupe"></div></div><span class="vrp-borne vrp-borne-arrivee"></span></div>
-        <div class="vrp-jour"></div>
+    el.innerHTML = `<div class="vrp-frise" role="dialog" aria-label="Le voyage">
+        <canvas width="1152" height="680" aria-hidden="true"></canvas>
+        <canvas class="vrp-sable" width="0" height="0" aria-hidden="true"></canvas>
+        <div class="vrp-resume" role="status"></div>
+        <div class="vrp-commandes"></div>
+    </div>
+    <div class="vrp-attente" aria-hidden="true">Le lieu se révèle…</div>
+    <div class="vrp-carte" role="dialog" aria-label="Halte">
         <div class="vrp-evenement"></div>
         <div class="vrp-actions"></div>
     </div>`;
@@ -334,6 +350,7 @@ function voile() {
         const b = e.target.closest && e.target.closest("[data-vrp]");
         if (!b || b.disabled) return;
         const a = b.getAttribute("data-vrp");
+        if (a === "explorer" || a === "passer") window.voterPoiGroupe(a === "explorer" ? "oui" : "non");
         if (a === "arreter" && typeof window.demanderArretVoyageGroupe === "function") window.demanderArretVoyageGroupe();
         if ((a === "arret-oui" || a === "arret-non") && typeof window.voterArretVoyageGroupe === "function") window.voterArretVoyageGroupe(a === "arret-oui" ? "oui" : "non");
         if (a === "arret-forcer" && typeof window.voterArretVoyageGroupe === "function") window.voterArretVoyageGroupe("oui", { forcer: true });
@@ -342,17 +359,16 @@ function voile() {
     return el;
 }
 function titreDuVoyage(v) {
-    const rp = v.RP || {}, nom = echapper(rp.Nom || (v.Arrivee && v.Arrivee.Nom) || "");
-    const k = Number(v.Jour) || 1;
-    if (v.Etat === "detour" && v.Poi && v.Poi.Trouve) return `Vous l'avez trouvé : <b>${echapper(v.Poi.Nom || rp.Nom || "le lieu")}</b>`;
+    const rp = v.RP, nom = (rp.Nom || v.Arrivee?.Nom || "la destination").replace(/^L(?=es? |a |[’'])/, "l");
+    if (v.Etat === "retour") return "Retour sur la route";
+    if (v.Etat === "detour" || v.Etat === "halte") return v.Poi?.Trouve ? "Lieu découvert · " + nom : "Détour du groupe";
     if (rp.Mode === "chercher") {
-        const approche = Number(rp.Jours_Approche) || 0;
-        if (!v.Suite && k > approche) return `À la recherche de <b>${nom}</b> — jour de recherche ${Math.min(EX.JOURS_RECHERCHE_MAX, k - approche)} sur ${EX.JOURS_RECHERCHE_MAX}`;
-        return `En route pour chercher <b>${nom}</b>`;
+        const recherche = Number(v.Jour) - (Number(rp.Jours_Approche) || 0);
+        return "À la recherche de " + nom + (!v.Suite && recherche > 0 ? ` · ${recherche}/${EX.JOURS_RECHERCHE_MAX}` : "");
     }
     if (rp.Mode === "retour_camp") return "Retour au camp";
-    if (rp.Mode === "camp") return `Le clan en route vers <b>${nom}</b>`;
-    return `En route vers <b>${nom || "sa destination"}</b>`;
+    if (rp.Mode === "camp") return "Le clan en route vers " + nom;
+    return /^vers /i.test(nom) ? "En route " + nom : "En route vers " + nom;
 }
 // La part du voyage déjà faite (toutes étapes comprises), d'après la marche jouée sur ce poste.
 function partFaite(v) {
@@ -363,6 +379,7 @@ function partFaite(v) {
     let f = de;
     const p = typeof window.progressionVoyageGroupe === "function" ? window.progressionVoyageGroupe() : null;
     if (v.Etat === "marche" && p) f = p.f;
+    else if (v.Etat === "marche" && v.Segment) f = v.Segment.de ?? de;
     else if (v.Poi && Number.isFinite(Number(v.Poi.f))) f = Number(v.Poi.f);
     else if (v.Etat === "arret" && v.Arret) f = Number(v.Arret.f) || de;
     const jour = borne((f - de) / ((a - de) || 1), 0, 1);
@@ -372,7 +389,6 @@ function actionsDuVoyage(v) {
     const rp = v.RP || {}, moi = idJoueur();
     const votants = Array.isArray(v.Votants) ? v.Votants : [];
     const jeVote = votants.some(x => x.id === moi);
-    if (rp.Mode === "camp" && v.Etat === "marche") return jeVote ? `<button type="button" class="vrp-bouton" data-vrp="arreter">⛺ Arrêter le convoi ici</button>` : "";
     if (v.Etat === "arret" && v.Arret) {
         const votes = v.Arret.Votes || {};
         const lignes = votants.map(x => { const r = votes[x.id]; return `<li class="${r === "oui" ? "oui" : r === "non" ? "non" : "attente"}"><span>${echapper(x.nom)}</span><b>${r === "oui" ? "✔" : r === "non" ? "✖" : "…"}</b></li>`; }).join("");
@@ -384,45 +400,90 @@ function actionsDuVoyage(v) {
     }
     return "";
 }
+let frise, vue, sortie = 0, partieAffichee = "";
 function rendreFenetre() {
-    const v = voyageEnCours();
-    const visible = !!(v && v.RP && !SANS_FENETRE.includes(v.Etat) && idPartie());
+    const v = voyageEnCours(), partieId = idPartie();
+    if (v?.RP && v.Etat === "vote" && partieId) preparerEtapes(v);
+    const visible = v?.RP && !SANS_FENETRE.includes(v.Etat) && partieId;
+    if (!visible && !$("voile-voyage-rp")) return;
     const el = voile();
     const boite = $("boite-voyage"), zone = el.querySelector(".vrp-evenement");
+    if (partieAffichee !== partieId) {
+        vue = null; sortie = 0; frise?.fermer(); partieAffichee = partieId;
+    }
     if (!visible) {
-        if (el.classList.contains("visible")) { el.classList.remove("visible"); el.setAttribute("aria-hidden", "true"); }
+        // Une rencontre termine le trajet dans la même transaction. Conserver
+        // brièvement le dernier tableau, sans retarder le narrateur ni revoter.
+        const fin = partie().Voyage_Termine;
+        if (!v && vue && fin?.Id === vue.voyage.Id && (fin.Rencontre || (vue.etat.sable && fin.Poi))) {
+            if (!sortie) {
+                sortie = performance.now() + (fin.Rencontre ? 2050 : 970);
+                const etat = { ...vue.etat, marche: false, boutons: [], termine: true };
+                if (fin.Rencontre) {
+                    etat.signe = "?";
+                    etat.titre = "Une rencontre inattendue";
+                    etat.sousTitre = "Le groupe suspend sa marche.";
+                }
+                frise.suivre(vue.voyage, etat);
+                el.classList.add("fin-route");
+            }
+            if (performance.now() < sortie) return;
+        }
+        el.classList.remove("visible", "fin-route", "choix-poi");
+        el.setAttribute("aria-hidden", "true");
         if (boite && zone.contains(boite)) ($("ecran-jeu") || document.body).appendChild(boite);
+        frise?.fermer(); vue = null; sortie = 0;
         return;
     }
+    el.classList.remove("fin-route");
     el.classList.toggle("choix-poi", v.Etat === "poi");
-    el.classList.add("visible"); el.setAttribute("aria-hidden", "false");
-    el.classList.toggle("convoi", v.RP.Mode === "camp");
-    // Le post-it des événements (un lieu aperçu, la halte) prend place dans la fenêtre.
+    el.classList.add("visible");
+    el.setAttribute("aria-hidden", "false");
     if (boite && !zone.contains(boite)) zone.appendChild(boite);
-    const titre = el.querySelector(".vrp-titre"), html = titreDuVoyage(v);
-    if (titre.__html !== html) { titre.innerHTML = html; titre.__html = html; }
-    const { part, jour, total } = partFaite(v);
-    el.querySelector(".vrp-fait").style.width = `${(part * 100).toFixed(2)}%`;
-    el.querySelector(".vrp-groupe").style.left = `${(part * 100).toFixed(2)}%`;
-    const dep = el.querySelector(".vrp-borne-depart"), arr = el.querySelector(".vrp-borne-arrivee");
-    dep.textContent = "Départ";
-    arr.textContent = v.RP.Mode === "retour_camp" ? "Le camp" : v.RP.Mode === "chercher" ? "La zone" : (v.RP.Nom || "Arrivée");
-    el.querySelector(".vrp-jour").textContent = `Jour ${Math.min(jour, total)} sur ${total}`;
-    // La date qui roule : à chaque jour nouveau.
-    const cleJour = `${v.Id}:${v.Jour}`, date = el.querySelector(".vrp-date");
-    if (cleJour !== derniereCleJour) {
-        derniereCleJour = cleJour;
-        const ici = window.DATE_EN_JEU_ACTUELLE || {};
-        clearTimeout(minuteurRoule);
-        date.classList.remove("roule");
-        if (v.Date_Avant && v.Date_Apres && typeof window.htmlDateQuiRouleVoyage === "function") {
-            date.innerHTML = window.htmlDateQuiRouleVoyage(v.Date_Avant, v.Date_Apres);
-            void date.offsetWidth;
-            minuteurRoule = setTimeout(() => date.classList.add("roule"), 500);
-        } else date.textContent = `Jour ${ici.jour || "?"} de l'an ${ici.annee || "?"}`;
+    if (sortie || (vue && v.Id !== vue.voyage.Id && v.Id !== vue.voyage.Id + "b")) {
+        frise?.fermer(); vue = null;
     }
-    const actions = el.querySelector(".vrp-actions"), ah = actionsDuVoyage(v);
-    if (actions.__html !== ah) { actions.innerHTML = ah; actions.__html = ah; }
+    sortie = 0;
+    // Le vote d'arrêt du convoi et la récupération après erreur gardent
+    // leurs commandes complètes (votants, nouvelle tentative, forçage DEV).
+    const dialogue = v.Etat === "arret" || (v.Etat === "halte" && v.Poi?.Echec);
+    el.classList.toggle("dialogue-route", !!dialogue);
+    if (dialogue) {
+        frise?.fermer(); vue = null;
+        const actions = el.querySelector(".vrp-actions"), html = actionsDuVoyage(v);
+        if (actions.__html !== html) { actions.innerHTML = html; actions.__html = html; }
+        return;
+    }
+    if (!frise) frise = creerFrise(el);
+    const region = regionEtape(v);
+    const { part, jour, total } = partFaite(v);
+    const destination = v.RP.Mode === "retour_camp" ? "Camp" : (v.RP.Nom || v.Suite?.Arrivee?.Nom || v.Arrivee?.Nom || nomRegion(v.RP.Region || region));
+    const date = v.Date_Apres || {};
+    const ici = window.DATE_EN_JEU_ACTUELLE || {};
+    const j = date.Jour || ici.jour, an = date.Annee || ici.annee;
+    const detour = (v.Etat === "detour" || v.Etat === "halte") && v.Poi;
+    const etat = {
+        depart: v.RP.Depart || v.Depart?.Nom || vue?.etat.depart || nomRegion(v.Depart?.Region || region),
+        depLieu: !!v.RP.Depart_Lieu, arrivee: destination, lieu: !!(v.RP.Cible || v.Arrivee?.Lieu),
+        titre: titreDuVoyage(v), sousTitre: nomRegion(region) + (j && an ? ` · Jour ${j} de l’an ${an}` : ""),
+        region, part, jour: Math.min(jour, total), total, boutons: boutonsEtape(v, idJoueur()),
+        marche: v.Etat === "marche" || v.Etat === "retour", signe: "",
+        // L'accord est acquis dès le détour, même si un autre poste doit
+        // encore réclamer la création. Garder les grains jusqu'à l'arrivée.
+        sable: !!(detour && !detour.Echec && (!detour.Lieu || detour.Createur || vue?.etat.sable)),
+        attente: detour?.Lieu ? "Le groupe approche…" :
+            detour?.Createur ? "Le lieu se révèle…" : "En attente d’un joueur disposant des clés de création…"
+    };
+    if (v.Etat === "poi") {
+        etat.signe = "!";
+        etat.titre = "Faire un détour ?";
+        etat.sousTitre = "Le groupe décide du détour…";
+    } else if (detour && !etat.sable) {
+        etat.signe = "!";
+        etat.sousTitre = detour.Echec ? "Le lieu n’a pas pu être révélé." : etat.attente;
+    }
+    frise.suivre(v, etat);
+    vue = { voyage: v, etat };
 }
 let minuteurFenetre = null;
 function suivre() {

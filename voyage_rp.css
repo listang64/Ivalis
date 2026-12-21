@@ -23,21 +23,6 @@
 .vrp-icone { font-size: 22px; }
 .vrp-titre { font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive; font-weight: var(--poids-titres, 400); font-size: 22px; line-height: 1.2; }
 .vrp-titre b { color: #7a1d12; font-weight: inherit; }
-.vrp-date { text-align: center; font-size: 19px; letter-spacing: 0.5px; margin: 8px 0 14px; color: #4a2c12; min-height: 1.2em; }
-.vrp-date .chiffre-date { display: inline-block; }
-.vrp-date .chiffre-date.roule { position: relative; overflow: hidden; vertical-align: bottom; height: 1.2em; line-height: 1.2em; }
-.vrp-date .chiffre-date.roule .ancien, .vrp-date .chiffre-date.roule .nouveau { display: block; transition: transform 0.55s ease, opacity 0.55s ease; }
-.vrp-date .chiffre-date.roule .nouveau { position: absolute; left: 0; top: 0; transform: translateY(100%); opacity: 0; }
-.vrp-date.roule .chiffre-date.roule .ancien { transform: translateY(-100%); opacity: 0; }
-.vrp-date.roule .chiffre-date.roule .nouveau { transform: translateY(0); opacity: 1; }
-.vrp-route { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; font-size: 13px; color: #5a3a1a; }
-.vrp-borne { flex: 0 0 auto; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
-.vrp-piste { position: relative; flex: 1 1 auto; height: 8px; border-radius: 4px;
-  background: repeating-linear-gradient(90deg, rgba(60, 36, 14, 0.35) 0 8px, transparent 8px 14px); }
-.vrp-fait { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; background: #7a1d12; opacity: 0.75; }
-.vrp-groupe { position: absolute; top: 50%; left: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
-  background: #f6e9c8; border: 3px solid #7a1d12; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
-.vrp-jour { text-align: center; font-size: 15px; margin-bottom: 6px; }
 .vrp-texte { font-style: italic; line-height: 1.4; margin: 6px 0; color: #3a2210; }
 .vrp-votants { list-style: none; margin: 6px 0; padding: 0; }
 .vrp-votants li { display: flex; justify-content: space-between; padding: 3px 2px; border-bottom: 1px dashed rgba(43, 26, 14, 0.4); }
@@ -65,9 +50,58 @@
 .vrp-region-jours { font-family: 'IM Fell English', 'Almendra', serif; font-size: 13px; font-style: italic; color: #4a2c12; }
 @media (max-width: 480px) { .vrp-carte { padding: 18px 16px 16px; } .vrp-titre { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) {
-  .voile-voyage-rp, .vrp-carte, .vrp-date .chiffre-date.roule .ancien, .vrp-date .chiffre-date.roule .nouveau { transition: none; }
+  .voile-voyage-rp, .vrp-carte, .vrp-frise { transition: none; }
 }
 /* Le voile du voyage laisse le menu et son vote de détour accessibles. */
 .voile-voyage-rp.choix-poi {
   clip-path: inset(calc(var(--marge-haute, 0px) + clamp(44px, 4.4vw, 72px) + clamp(40px, 3.74vw, 60px)) 0 0);
 }
+/* Frise 1152 × 680. Garder la même place pour le bandeau même sans vote. */
+#voile-voyage-rp {
+  --haut-route: calc(var(--marge-haute, 0px) + clamp(44px, 4.4vw, 72px) + clamp(40px, 3.74vw, 60px));
+  background: none;
+  padding: var(--haut-route) 0 max(env(safe-area-inset-bottom), 8px);
+  overflow: hidden;
+  isolation: isolate;
+}
+#voile-voyage-rp::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(ellipse at 50% 45%, #120c0699, #060402e6);
+  opacity: var(--voile-route, 1);
+}
+#voile-voyage-rp:not(.dialogue-route) .vrp-carte, .dialogue-route .vrp-frise { display: none; }
+.vrp-frise {
+  width: min(94vw, 1152px, calc((100dvh - var(--haut-route) - 12px) * 1.694));
+  aspect-ratio: 1152 / 680; position: relative; transform: translateY(14px) scale(.97);
+  transition: transform .6s cubic-bezier(.2,.8,.2,1); user-select: none;
+}
+.visible .vrp-frise { transform: none; }
+.vrp-frise canvas { display: block; position: absolute; width: 100%; height: 100%; pointer-events: none; }
+.vrp-frise canvas.vrp-sable {
+  display: none; top: -15.88235%; left: -16.66667%; width: 133.33333%; height: 131.76471%;
+}
+.vrp-resume { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.vrp-commandes button {
+  position: absolute; top: 87.65%; transform: translateY(-50%); height: 9.5%; min-height: 36px;
+  padding: 0; background: transparent; color: transparent; font-size: 0; border: 0; cursor: pointer; touch-action: manipulation;
+}
+.vrp-commandes button:disabled { cursor: default; }
+.vrp-commandes button:focus-visible { outline: 2px solid #fff3af; outline-offset: -2px; }
+#voile-voyage-rp.fin-route { pointer-events: none; }
+.dispersion .vrp-frise canvas:first-child { visibility: hidden; }
+.dispersion .vrp-frise canvas.vrp-sable { display: block; }
+.dispersion-sobre .vrp-frise { opacity: 0; }
+#voile-voyage-rp.dispersion-sobre::before { opacity: .14; }
+@media (prefers-reduced-motion: reduce) {
+  .vrp-frise { transition: none; }
+}
+/* Le fond ne doit pas se réassombrir quand les derniers grains disparaissent. */
+#voile-voyage-rp.dissous { transition: none; opacity: 0; }
+.vrp-attente {
+  position: absolute; bottom: max(4%, env(safe-area-inset-bottom)); pointer-events: none;
+  padding: .38em 1.8em; opacity: 0; transition: opacity .55s;
+  font: italic clamp(18px, 1.6vw, 26px) 'IM Fell English', Georgia, serif;
+  color: #ffedc1; text-shadow: 0 1px 5px #160903;
+  background: linear-gradient(90deg, transparent, #170d0af0 20%, #170d0af0 80%, transparent);
+}
+.lieu-en-cours .vrp-attente, .dispersion-sobre .vrp-attente { opacity: 1; }

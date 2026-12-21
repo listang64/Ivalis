@@ -1718,7 +1718,7 @@ function dessinerTout() {
 // patienter ») : à la halte, tant que le lieu ne s'est pas révélé.
 let minuteurAttente = null;
 function actualiserAttentePoi() {
-    const attendre = !!(voyage && voyage.Etat === "halte" && voyage.Poi && !voyage.Poi.Arrive && !voyage.Poi.Echec && ecranJeuVisible());
+    const attendre = !!(voyage && !voyage.RP && voyage.Etat === "halte" && voyage.Poi && !voyage.Poi.Arrive && !voyage.Poi.Echec && ecranJeuVisible());
     let el = $("attente-poi");
     if (!el && !attendre) return;
     if (!el) {
