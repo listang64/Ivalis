@@ -21,7 +21,7 @@
 //  · LE DÉTECTEUR vérifie le contexte du récit après le vote unanime pour Partir.
 //  · LES LIEUX CITÉS dans la narration (apresLeMJ, MIA_LIEUX) entrent au registre des lieux connus (decouvertes.js).
 // =========================================================================
-import { preparerEtapes, regionEtape, boutonsEtape, creerFrise } from "./voyage_scene.js?v=1";
+import { preparerEtapes, regionEtape, boutonsEtape, creerFrise } from "./voyage_scene.js?v=2";
 import { distanceMarche, distanceRegion, positionLivre } from "./distances_carte.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, addDoc, collection, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -400,7 +400,7 @@ function actionsDuVoyage(v) {
     }
     return "";
 }
-let frise, vue, sortie = 0, partieAffichee = "";
+let frise, vue, sortie = null, partieAffichee = "";
 function rendreFenetre() {
     const v = voyageEnCours(), partieId = idPartie();
     if (v?.RP && v.Etat === "vote" && partieId) preparerEtapes(v);
@@ -409,30 +409,30 @@ function rendreFenetre() {
     const el = voile();
     const boite = $("boite-voyage"), zone = el.querySelector(".vrp-evenement");
     if (partieAffichee !== partieId) {
-        vue = null; sortie = 0; frise?.fermer(); partieAffichee = partieId;
+        vue = null; sortie = null; frise?.fermer(); partieAffichee = partieId;
     }
     if (!visible) {
         // Une rencontre termine le trajet dans la même transaction. Conserver
         // brièvement le dernier tableau, sans retarder le narrateur ni revoter.
         const fin = partie().Voyage_Termine;
-        if (!v && vue && fin?.Id === vue.voyage.Id && (fin.Rencontre || (vue.etat.sable && fin.Poi))) {
-            if (!sortie) {
-                sortie = performance.now() + (fin.Rencontre ? 2050 : 970);
-                const etat = { ...vue.etat, marche: false, boutons: [], termine: true };
-                if (fin.Rencontre) {
-                    etat.signe = "?";
-                    etat.titre = "Une rencontre inattendue";
-                    etat.sousTitre = "Le groupe suspend sa marche.";
-                }
-                frise.suivre(vue.voyage, etat);
-                el.classList.add("fin-route");
+        if (!v && vue && !sortie && fin?.Id === vue.voyage.Id && (fin.Rencontre || (vue.etat.sable && fin.Poi))) {
+            const etat = { ...vue.etat, marche: false, boutons: [], termine: true };
+            if (fin.Rencontre) {
+                etat.signe = "?";
+                etat.titre = "Une rencontre inattendue";
+                etat.sousTitre = "Le groupe suspend sa marche.";
             }
-            if (performance.now() < sortie) return;
+            frise.suivre(vue.voyage, etat);
+            el.classList.add("fin-route");
+            // Le récit peut commencer. Seul l'affichage du sable reste en vie,
+            // même si la partie ne conserve plus le résultat du voyage.
+            sortie = fin.Rencontre ? { jusquA: performance.now() + 2050 } : { sable: true };
         }
+        if (!v && sortie && (sortie.sable ? frise.sableEnCours() : performance.now() < sortie.jusquA)) return;
         el.classList.remove("visible", "fin-route", "choix-poi");
         el.setAttribute("aria-hidden", "true");
         if (boite && zone.contains(boite)) ($("ecran-jeu") || document.body).appendChild(boite);
-        frise?.fermer(); vue = null; sortie = 0;
+        frise?.fermer(); vue = null; sortie = null;
         return;
     }
     el.classList.remove("fin-route");
@@ -443,7 +443,7 @@ function rendreFenetre() {
     if (sortie || (vue && v.Id !== vue.voyage.Id && v.Id !== vue.voyage.Id + "b")) {
         frise?.fermer(); vue = null;
     }
-    sortie = 0;
+    sortie = null;
     // Le vote d'arrêt du convoi et la récupération après erreur gardent
     // leurs commandes complètes (votants, nouvelle tentative, forçage DEV).
     const dialogue = v.Etat === "arret" || (v.Etat === "halte" && v.Poi?.Echec);
@@ -471,6 +471,7 @@ function rendreFenetre() {
         // L'accord est acquis dès le détour, même si un autre poste doit
         // encore réclamer la création. Garder les grains jusqu'à l'arrivée.
         sable: !!(detour && !detour.Echec && (!detour.Lieu || detour.Createur || vue?.etat.sable)),
+        lieuPret: !!detour?.Lieu,
         attente: detour?.Lieu ? "Le groupe approche…" :
             detour?.Createur ? "Le lieu se révèle…" : "En attente d’un joueur disposant des clés de création…"
     };

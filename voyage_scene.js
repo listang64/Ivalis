@@ -1,7 +1,7 @@
 // La frise ne pilote ni la durée du voyage ni les votes. Le récit lui transmet
 // les étapes validées et le groupe fournit la fraction réellement parcourue.
 import { dessinateur } from "./voyage_dessin.js?v=1";
-import { disperser } from "./voyage_sable.js?v=1";
+import { disperser } from "./voyage_sable.js?v=2";
 
 const PAYSAGES = {
     1: "murmures",
@@ -100,6 +100,7 @@ export function creerFrise(el) {
     const dessiner = dessinateur(toile.getContext("2d"));
     const sobre = window.matchMedia("(prefers-reduced-motion: reduce)");
     let info, numero, actuel, avant, transition, raf, dernier, disperse, debutSable, cleBoutons;
+    let sableFini = false;
     let t = 0,
         route = 0,
         vitesse = 0,
@@ -125,14 +126,16 @@ export function creerFrise(el) {
     function afficher(now) {
         if (!info) return;
         raf = requestAnimationFrame(afficher);
-        if (now - dernier < (sobre.matches ? 95 : 31)) return;
+        if (now - dernier < (sobre.matches ? 95 : 15)) return;
         const dt = Math.min(0.09, (now - dernier) / 1000);
         dernier = now;
         t += dt;
         if (disperse) {
-            const f = disperse(t - debutSable, info.termine);
-            el.style.setProperty("--voile-route", String(1 - 0.86 * f));
-            el.classList.toggle("lieu-en-cours", !info.termine && t - debutSable > 2.8);
+            if (sableFini) return;
+            const { voile, fini } = disperse(t - debutSable, info.lieuPret || info.termine);
+            sableFini = fini;
+            el.style.setProperty("--voile-route", String(voile));
+            el.classList.toggle("lieu-en-cours", !info.termine && !info.lieuPret && t - debutSable > 2.8);
             return;
         }
         const fondu = actuel ? douceur(borne((t - transition) / (sobre.matches ? 0.16 : 1.24))) : 0;
@@ -156,6 +159,7 @@ export function creerFrise(el) {
     }
     function nettoyerSable() {
         disperse = null;
+        sableFini = false;
         el.style.removeProperty("--voile-route");
         el.classList.remove("dispersion", "lieu-en-cours");
         vent.width = vent.height = 0;
@@ -185,7 +189,7 @@ export function creerFrise(el) {
             vent.height = 896;
             disperse = disperser(toile, vent);
             debutSable = t;
-            disperse(0, false);
+            disperse(0, etat.lieuPret);
             el.classList.add("dispersion");
         } else if ((!etat.sable || sobre.matches) && disperse) nettoyerSable();
         el.classList.toggle("dispersion-sobre", etat.sable && sobre.matches);
@@ -212,5 +216,5 @@ export function creerFrise(el) {
         nettoyerSable();
         el.classList.remove("dispersion-sobre");
     }
-    return { suivre, fermer };
+    return { suivre, fermer, sableEnCours: () => !!disperse && !sableFini };
 }

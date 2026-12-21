@@ -4,6 +4,23 @@ const L = 576,
     H = 340;
 const palette = ["#482410", "#91542a", "#c98e48", "#efb95f", "#ffe19d", "#fff4d2"];
 
+// Temps en secondes depuis le vote. Le vent avance à vitesse constante.
+// Dans le dernier quart, il ralentit uniquement si le lieu manque encore.
+const DUREE = 5.6;
+const RALENTIR_APRES = DUREE * 0.75;
+const RESERVE = DUREE - RALENTIR_APRES;
+
+export function progressionSable(t, pretA = Infinity) {
+    if (t <= RALENTIR_APRES) return { front: t / DUREE, souffle: 1 };
+    const attente = Math.max(0, Math.min(t, pretA) - RALENTIR_APRES);
+    // Tant qu'on attend, la distance restante décroît exponentiellement.
+    // À la réponse, prolonger la pente exacte atteinte, sans rattrapage.
+    const vitesse = Math.exp(-attente / RESERVE) / DUREE;
+    const reste = Math.max(0, DUREE + attente - t);
+    const souffle = Math.min(1, reste / RESERVE);
+    return { front: 1 - reste * vitesse, souffle: souffle * souffle * (3 - 2 * souffle) };
+}
+
 function relief() {
     const seuil = new Float32Array(L * H);
     // Du bruit à différentes échelles donne des volutes et un bord friable.
@@ -26,8 +43,8 @@ function relief() {
         const x = (i % L) / L,
             y = Math.floor(i / L) / H;
         seuil[i] = Math.max(
-            0.002,
-            Math.min(0.995, 0.04 + 0.91 * (1 - x) + 0.092 * (y - 0.5) + seuil[i] + 0.037 * (Math.random() - 0.5)),
+            0.014,
+            Math.min(0.986, 0.04 + 0.91 * (1 - x) + 0.092 * (y - 0.5) + seuil[i] + 0.037 * (Math.random() - 0.5)),
         );
     }
     return seuil;
@@ -62,15 +79,11 @@ export function disperser(source, vent) {
     }
     for (let i = 0; i < pixels.length; i += 4) pixels[i] = pixels[i + 1] = pixels[i + 2] = 255;
     grains.sort((a, b) => a.debut - b.debut);
-    let suivant = 0,
-        actifs = [],
-        fin = null,
-        dernier = 0;
-    return (t, termine) => {
-        // La durée de réponse est inconnue. Ralentir la désagrégation puis
-        // emporter le reste à la réponse, sans imposer de délai au narrateur.
-        if (termine && !fin) fin = { t, part: dernier };
-        const front = fin ? Math.min(1, fin.part + (t - fin.t) * 1.32) : 1 - Math.pow(1 + t / 5, -1.62);
+    const actifs = [];
+    let suivant = 0, pretA = Infinity;
+    return (t, pret) => {
+        if (pret && pretA === Infinity) pretA = t;
+        const { front, souffle } = progressionSable(t, pretA);
         c.clearRect(0, 0, vent.width, vent.height);
         c.save();
         c.translate(192, 108);
@@ -90,7 +103,6 @@ export function disperser(source, vent) {
             g.depart = t;
             actifs.push(g);
         }
-        dernier = front;
         let n = 0;
         for (const g of actifs) {
             const age = t - g.depart,
@@ -109,8 +121,8 @@ export function disperser(source, vent) {
         actifs.length = n;
         // Dans une longue attente, continuer de soulever une poussière fine
         // au-dessus des derniers fragments, même quand le front ralentit.
-        if (front > 0.55 && front < 1) {
-            const densite = Math.min(1, (front - 0.55) * 4, (1 - front) * 50);
+        if (front > 0.55 && souffle > 0) {
+            const densite = Math.min(1, (front - 0.55) * 4) * souffle;
             for (let i = 0; i < 650; i++) {
                 const f = (t * (0.22 + (i % 13) * 0.02) + i * 0.618034) % 1;
                 const y = 320 + 265 * Math.sin(i * 37) + 28 * Math.sin(i * 0.27 + t * 2) - 85 * f;
@@ -121,6 +133,6 @@ export function disperser(source, vent) {
             }
         }
         c.restore();
-        return front;
+        return { voile: 1 - front + 0.14 * front * souffle, fini: souffle === 0 && actifs.length === 0 };
     };
 }

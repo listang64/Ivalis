@@ -6,6 +6,7 @@ import "../images_service.js";
 import "../images_cloudinary.js";
 import * as EX from "../exploration_pur.js";
 import { regionEtape, preparerEtapes, boutonsEtape } from "../voyage_scene.js";
+import { progressionSable } from "../voyage_sable.js";
 
 const etape = (Region) => ({ Depart: { Region } });
 
@@ -72,7 +73,7 @@ function simuler() {
         joursTotalVoyage: (v) => v.Jours + (v.Suite?.Jours || 0) + (v.RP.Jours_Avant || 0),
         progressionVoyageGroupe: () => ({ f: 0.5 }),
     };
-    let ms = 0;
+    let ms = 0, sable = true;
     const ctx = {
         window,
         EX,
@@ -82,12 +83,13 @@ function simuler() {
         performance: { now: () => ms },
         regionEtape,
         boutonsEtape,
-        creerFrise: () => ({ suivre: (_, etat) => etats.push(etat), fermer() {} }),
+        creerFrise: () => ({ suivre: (_, etat) => etats.push(etat), fermer() {}, sableEnCours: () => sable }),
     };
     const js = readFileSync(new URL("../voyage_rp.js", import.meta.url), "utf8");
     runInNewContext(js.replace(/^import .*$/gm, "").replace(/^export /gm, ""), ctx);
     return {
         classes,
+        finirSable() { sable = false; },
         afficher(v, fin, duree = 0) {
             ms += duree;
             window.PARTIE_DATA = { Voyage_Groupe: v, Voyage_Termine: fin };
@@ -119,6 +121,47 @@ test("Le changement de région conserve les bornes et la progression. La rencont
     assert.equal(afficher(null, fin).signe, "?");
     assert.ok(classes.has("visible"));
     afficher(null, fin, 2200);
+    assert.ok(!classes.has("visible"));
+});
+
+test("Si le lieu est prêt, la dispersion reste régulière jusqu'au dernier quart inclus", () => {
+    for (const pretA of [0, 1, 2.6, 4.2]) {
+        for (let i = 0; i <= 336; i++) {
+            const { front } = progressionSable(i / 60, pretA);
+            assert.ok(Math.abs(front - i / 336) < 1e-10);
+        }
+        assert.deepEqual(progressionSable(6, pretA), { front: 1, souffle: 0 });
+    }
+});
+
+test("Une réponse tardive prolonge exactement le rythme ralenti, sans saut ni accélération", () => {
+    for (const pretA of [4.3, 5.6, 7.5, 15]) {
+        const front = (t) => progressionSable(t, pretA).front;
+        const pas = 1 / 60;
+        let vitesse = 1 / 5.6;
+        for (let t = pas; t < pretA + 2; t += pas) {
+            const v = (front(t) - front(t - pas)) / pas;
+            assert.ok(v >= -1e-10 && v <= vitesse + 1e-10);
+            vitesse = v;
+        }
+        const avant = (front(pretA) - front(pretA - 0.0001)) / 0.0001;
+        const apres = (front(pretA + 0.5) - front(pretA)) / 0.5;
+        assert.ok(apres > 0 && Math.abs(avant - apres) < 0.00001);
+        assert.deepEqual(progressionSable(pretA + 1.5, pretA), { front: 1, souffle: 0 });
+    }
+    assert.equal(progressionSable(90).souffle, 1);
+});
+
+test("Seule la fin effective des grains ferme le voile, même si le résultat du voyage est déjà effacé", () => {
+    const { afficher, classes, finirSable } = simuler();
+    const v = { ...aller, Etat: "detour", Poi: { Createur: "B", f: 0.5 } };
+    assert.equal(afficher(v).lieuPret, false);
+    assert.equal(afficher({ ...v, Poi: { ...v.Poi, Lieu: "L1" } }).lieuPret, true);
+    afficher(null, { Id: "X", Poi: { Lieu: "L1" } });
+    afficher(null, null, 3000);
+    assert.ok(classes.has("visible"));
+    finirSable();
+    afficher(null, null, 200);
     assert.ok(!classes.has("visible"));
 });
 
