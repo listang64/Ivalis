@@ -31,7 +31,7 @@
 //  (v302), 7-8 le sommaire du récit, 9… les pages du chapitre, toujours en
 //  nombre pair, puis la quatrième de couverture.
 // =========================================================================
-import { consumerFeuillet } from "./combustion_recit.js?v=1";
+import { dicter, disperserEncre } from "./plume_recit.js?v=1";
 import { chargerMedaillon } from "./portrait_livre.js?v=3";
 import { db } from "./firebase-config.js?v=2";
 import { collection, doc, getDoc, getDocs, addDoc, updateDoc, setDoc, deleteDoc, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -516,7 +516,7 @@ function paginer(entrees) {
             fermer();
         } else enAttente.push(im);
     };
-    for (const para of paragraphesDuChapitre(entrees)) {
+    for (const para of [...paragraphesDuChapitre(entrees), ...paragraphesProvisoires()]) {
         // (v314) LES IMAGES : le croquis suit le texte (v328 : toujours une demi-page ;
         // sur la page suivante s'il n'y tient pas) ; le portrait d'un PNJ prend une page entière.
         // (v346) Le portrait, en pleine page de droite ; l'illustration, en double page.
@@ -547,13 +547,17 @@ function paginer(entrees) {
         let debut = 0, premier = true;
         // (le petit dé de la marge se pose sur la ligne du premier mot de son action)
         const remplir = (p, a, b) => {
+            if (para.type === "provisoire") {
+                p.innerHTML = mots.slice(a, b).map(m => `<span class="mot-rp">${m.h}</span>`).join(" ");
+                return;
+            }
             p.innerHTML = mots.slice(a, b).map(m => (m.de ? deDeMarge(m.de, m.e) : "") + (m.cerveau ? cerveauDeMarge(m.cerveau, m.e) : "")
                 + `<span class="mot" data-e="${echapper(m.e)}" data-i="${m.i}">${m.h}</span>`).join(" ");
         };
         while (debut < mots.length) {
             const p = document.createElement("p");
             p.className = `para-recit type-${para.type}${premier ? " premier" : " suite"}`;
-            p.dataset.e = para.e;
+            if (para.e) p.dataset.e = para.e;
             remplir(p, debut, mots.length);
             boite.appendChild(p);
             if (!deborde()) { debut = mots.length; break; }
@@ -658,16 +662,20 @@ function rendre() {
     const recit = paginer(entrees);
     // (Une page de droite garde sa marge basse pour le parchemin d'écriture.)
     const html = [...sommaireHtml(), ...recit.map(h => `<div class="contenu-page page-recit">${h}</div>`)];
-    let change = html.length !== etat.elements.length;
+    // Une intention longue peut avoir ajouté une double page temporaire.
+    const replier = html.length < etat.elements.length && surLeRecit()
+        && g.pageFlip().getCurrentPageIndex() >= premiereSuite() + html.length;
+    const change = html.length !== etat.elements.length;
     while (etat.elements.length < html.length) etat.elements.push(creerPage(etat.elements.length));
     if (etat.elements.length > html.length) etat.elements.length = html.length;
     html.forEach((h, i) => {
         if (etat.htmlPages[i] !== h) { etat.elements[i].innerHTML = h; etat.htmlPages[i] = h; }
     });
     etat.htmlPages.length = html.length;
-    const avant = etat.pagesRecit;
+
     etat.pagesRecit = recit.length;
     if (change) g.definirSuite(etat.elements);
+    if (replier) g.allerALaPage(premiereSuite() + html.length - 2);
     prechargerImagesRecit();
     appliquerEcriture();
     // (v304 : le livre ne tourne plus tout seul quand le récit passe à la page
@@ -788,11 +796,6 @@ function pageALire() {
 //  LES ÉLÉMENTS DU RÉCIT AUTOUR DU LIVRE
 // ---------------------------------------------------------------------
 let elts = null;
-const SVG_PLUME = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class="plein" d="M34 3 C24 8 15 18 11 31 C18 24 28 16 34 3 Z"/><path d="M34 3 C26 14 18 24 7 37"/></svg>`;
-// LA TÊTE QUI PARLE (v312) : Nico, « récupère le bouton du micro pour le mettre
-// au-dessus de la plume, dans l'encart où les joueurs écrivent ; un dessin en noir
-// dans le même style que la plume, d'un symbole de tête qui parle, discret ».
-const SVG_TETE_PARLE = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class="plein" d="M9 33 C8 27 6 24 6.5 18 C7 10 13 5.5 19.5 6 C25 6.4 28.5 10.5 28.6 15.5 C28.7 17.5 30.5 19.5 30.6 20.6 C30.7 21.6 29 21.8 28.7 22.4 C28.5 23 29 24.6 28.4 25.4 C27.8 26.2 26.6 25.8 26.6 26.8 C26.6 28 27.4 29.6 25.8 30.4 C24.2 31.2 21 30.3 20.2 31.3 C19.6 32 19.8 33 19.8 34"/><path d="M32.5 13.5 C34.4 15.2 34.6 18.6 32.6 20.6"/><path d="M35.2 10.6 C38.6 13.8 38.8 20.6 35.4 23.8"/></svg>`;
 // (v555) Le ruban du marque-page de gauche (l'image de Nico).
 const IMAGE_RUBAN = globalThis.IMAGES.url("img:Marque-page_en_ruban_teal_brod%C3%A9_gibbep.png");
 const SILHOUETTE = `<svg class="silhouette" viewBox="0 0 100 140" aria-hidden="true"><path d="M50 18 C64 18 70 30 69 42 C68 56 60 66 50 66 C40 66 32 56 31 42 C30 30 36 18 50 18 Z"/><path d="M14 136 C16 104 30 84 50 82 C70 84 84 104 86 136"/></svg>`;
@@ -829,22 +832,34 @@ function creerElements() {
     marge.innerHTML = `<span class="attente-narrateur" aria-label="Le narrateur réfléchit" hidden>${POINTS_ATTENTE}</span>
         <span class="avis-depart" hidden></span>`;
     scene.append(marge);
+    const barre = document.createElement("div");
+    barre.className = "frise-livre plume-rp";
+    barre.setAttribute("role", "group");
+    barre.setAttribute("aria-label", "Jouer son personnage");
+    barre.hidden = true;
+    const niveaux = '<span class="niveau-rp" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
+    barre.innerHTML = `<select aria-label="Personnage" hidden></select>
+      <button type="button" class="mode-rp" role="switch" aria-label="Mode oral">
+        <i aria-hidden="true"></i><span></span></button>
+      <button type="button" data-type="Dire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17Q2 15 2 11a10 8 0 1 1 10 8l-3-.4L4 21Z M7 10h10m-10 4h6"/></svg>${niveaux}Paroles</button>
+      <button type="button" data-type="Faire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5ZM4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>${niveaux}Actions</button>
+      <div class="sablier-rp" hidden></div>`;
+    const suivi = document.createElement("div");
+    suivi.className = "suivi-rp";
+    suivi.hidden = true;
+    suivi.innerHTML = `<span role="status"></span>${POINTS_ATTENTE}
+        <button type="button" class="corriger-rp">Modifier</button>
+        <button type="button" class="reprendre-rp">Réessayer</button>`;
+    document.getElementById("sous-menu-livre").append(barre, suivi);
     const ecriture = document.createElement("dialog");
     ecriture.id = "recit-ecriture";
     ecriture.setAttribute("aria-labelledby", "titre-plume");
     ecriture.innerHTML = `<div class="feuillet-recit"><form id="recit-form">
       <button type="button" class="fermer-plume" aria-label="Fermer">×</button>
-      <h2 id="titre-plume">Écrire</h2>
-      <fieldset>
-        <div id="recit-choix-heros"></div>
-        <div class="fil-plume"></div>
-        <div class="bulles-plume">
-          <button type="button" data-type="Dire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17Q2 15 2 11a10 8 0 1 1 10 8l-3-.4L4 21Z M7 10h10m-10 4h6"/></svg>Dire</button>
-          <button type="button" data-type="Faire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5ZM4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Faire</button>
-        </div>
-      </fieldset>
+      <h2 id="titre-plume"></h2>
+      <fieldset><div class="fil-plume"></div></fieldset>
       <div role="status" class="etat-plume"></div>
-      <button type="submit" id="recit-envoyer">${SVG_PLUME}<span>Envoyer</span>${POINTS_ATTENTE}</button>
+      <button type="submit" id="recit-envoyer">Inscrire dans le livre</button>
     </form></div>`;
     document.body.append(ecriture);
     // (v556) Nico : « le bouton sur les pages RP pour tourner la page : à la place, au milieu du livre, tout en bas de
@@ -859,8 +874,8 @@ function creerElements() {
     elts = { portrait, avatar, avatars, notes, ecriture, fleches, marge,
         reflexion: marge.querySelector(".attente-narrateur"), avis: marge.querySelector(".avis-depart"),
         fil: ecriture.querySelector(".fil-plume"), statut: ecriture.querySelector(".etat-plume"),
-        envoyer: ecriture.querySelector("#recit-envoyer"), brouillons: new Map() };
-    installerPlume(ecriture);
+        envoyer: ecriture.querySelector("#recit-envoyer"), brouillons: new Map(), barre, suivi, lignes: [], vie: new AbortController() };
+    installerPlume(elts);
     // (v312) Les papiers des avatars : un toucher ouvre la fiche du héros.
     toucherVite(avatar, () => ouvrirFicheDuPapier(avatar));
     toucherVite(portrait, () => ouvrirFicheDuPapier(portrait));
@@ -888,84 +903,6 @@ function creerElements() {
         return false;
     }, true);
 }
-// LA DICTÉE (v312). L'ancien bouton du chat (app.js, toggleMicro) récrivait, à
-// chaque phrase, seulement celle en cours : après une pause, ce qu'on venait de
-// dire s'effaçait (Nico : « si je faisais une pause, il effaçait tout ce que je
-// venais de dire au lieu d'ajouter à la suite »). Ici, on garde tout : le texte
-// d'avant, chaque phrase finie, et celle qu'on dit encore. Si le navigateur coupe
-// l'écoute sur un silence, elle reprend toute seule, à la suite, jusqu'au
-// prochain toucher.
-const dictee = { reco: null, voulue: false, base: "", finies: "", annoncee: false };
-// (v396) Le chat vocal (vocal.js) ferme son micro pendant la dictée : les autres
-// n'entendent pas ce qu'on écrit (un point violet), et la dictée a le micro.
-function annoncerDictee(active) {
-    if (dictee.annoncee === active) return;
-    dictee.annoncee = active;
-    try { window.dispatchEvent(new CustomEvent("ivalis-dictee", { detail: { active } })); } catch (e) {}
-}
-const joindre = (a, b) => { a = a || ""; b = (b || "").trim(); if (!b) return a; return a + (a && !/\s$/.test(a) ? " " : "") + b; };
-function basculerDictee() {
-    if (!elts) return;
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { elts.statut.textContent = "Dictée indisponible sur ce navigateur."; return; }
-    if (dictee.voulue) { arreterDictee(); return; }
-    dictee.voulue = true;
-    dictee.base = elts.saisie.value;
-    dictee.finies = "";
-    annoncerDictee(true);
-    demarrerDictee(SR);
-    elts.micro.setAttribute("aria-pressed", String(dictee.voulue));
-    son("page-prise", 0.4);
-}
-function demarrerDictee(SR) {
-    const reco = new SR();
-    reco.lang = "fr-FR"; reco.interimResults = true; reco.continuous = true;
-    reco.onresult = (ev) => {
-        // (v506) Nico : « plusieurs fois j'ai envoyé le RP dans le récit, mais il ne s'est pas effacé du post-it ». Le
-        // navigateur livre encore la dernière phrase APRÈS l'arrêt de la dictée (l'envoi l'arrête) : elle réécrivait le
-        // texte envoyé dans le papier qu'on venait de vider. Une dictée arrêtée n'écrit plus rien.
-        if (!dictee.voulue || dictee.reco !== reco) return;
-        // TOUS les résultats de la séance (pas seulement depuis resultIndex) : les phrases finies restent.
-        let finies = "", enCours = "";
-        for (let i = 0; i < ev.results.length; i++) {
-            const t = ev.results[i][0].transcript;
-            if (ev.results[i].isFinal) finies = joindre(finies, t); else enCours = joindre(enCours, t);
-        }
-        dictee.finies = finies;
-        elts.saisie.value = joindre(joindre(dictee.base, finies), enCours);
-        surSaisie();
-    };
-    reco.onend = () => {
-        if (dictee.reco !== reco) return;   // (v506) une ancienne séance, déjà arrêtée
-        // Une pause a coupé l'écoute : on garde ce qui est dit, et on reprend à la suite.
-        dictee.base = joindre(dictee.base, dictee.finies);
-        dictee.finies = "";
-        if (dictee.voulue && elts) { try { demarrerDictee(SR); return; } catch (e) {} }
-        finirDictee();
-    };
-    reco.onerror = ev => {
-        if (dictee.reco !== reco || ev.error === "no-speech") return;
-        arreterDictee();
-        elts.statut.textContent = "Dictée interrompue. Vérifie l’accès au micro.";
-    };
-    dictee.reco = reco;
-    try { reco.start(); } catch (e) { dictee.voulue = false; finirDictee(); }
-}
-function arreterDictee() {
-    dictee.voulue = false;
-    const reco = dictee.reco;
-    dictee.reco = null;                  // (v506) ses derniers résultats, s'ils arrivent, n'écrivent plus rien
-    dictee.finies = "";
-    if (reco) { try { reco.stop(); } catch (e) { try { reco.abort(); } catch (e2) {} } }
-    finirDictee();
-}
-function finirDictee() {
-    if (elts && elts.micro) elts.micro.setAttribute("aria-pressed", "false");
-    if (!dictee.voulue) { dictee.reco = null; annoncerDictee(false); }
-    // (comme l'ancien bouton) l'iPad rend le volume du jeu une fois le micro fermé
-    setTimeout(() => { if (typeof window.appliquerVolumesAudio === "function") window.appliquerVolumesAudio(); }, 500);
-}
-
 // Un toucher ailleurs : le papier du nom touché rentre dans le livre (le sien reste).
 document.addEventListener("pointerdown", (ev) => {
     if (!elts || !elts.portrait.classList.contains("sortie")) return;
@@ -1290,16 +1227,36 @@ function majInterface() {
     const pense = etat.narrateurDemande || (etat.verrou && !texteRecu);
     elts.reflexion.hidden = !recit || fige || !pense;
     if (!recit || pense) elts.avis.hidden = true;
-    etat.peutPartir = !departRefuse && participe && !narrateurOccupe && !enRoute && !etat.envoi && !etat.departEnCours && !vote;
-    etat.peutAppeler = participe && !narrateurOccupe && !etat.envoi && !vote;
+    // Un changement de personnage imposé par la partie ne doit jamais
+    // attribuer le tour en attente à un autre héros.
+    if (heros && !etat.envoi && elts.lignes.length && elts.auteur !== heros.idPersonnage) {
+        suspendre();
+        elts.brouillons.set(elts.auteur + "/attente", elts.lignes);
+        elts.lignes = [];
+        elts.erreur = "";
+        rendrePlume();
+        rendre();
+        return;
+    }
+    const attenteHeros = heros && heros.idPersonnage + "/attente";
+    if (attenteHeros && elts.brouillons.has(attenteHeros) && !elts.voix && !elts.ecriture.open) {
+        elts.auteur = heros.idPersonnage;
+        elts.nom = heros.prenom;
+        elts.lignes = elts.brouillons.get(attenteHeros);
+        elts.brouillons.delete(attenteHeros);
+        elts.erreur = "Brouillon retrouvé. Vérifie ton texte avant de le renvoyer.";
+        rendre();
+        return;
+    }
+    const compose = !!(elts.voix || elts.lignes.length || autre);
+    etat.peutPartir = !compose && !departRefuse && participe && !narrateurOccupe && !enRoute && !etat.envoi && !etat.departEnCours && !vote;
+    etat.peutAppeler = !compose && participe && !narrateurOccupe && !etat.envoi && !vote;
     etat.peutEcrire = participe && !!heros && !narrateurOccupe && !autre && !texteEnCours && !etat.envoi;
     etat.commandes = [];
     if (!narrateurOccupe && participe) {
-        const aide = autre ? `${autre.Nom || "Un compagnon"} écrit…` : texteEnCours ? "La plume écrit encore…" : "";
         const dejaVote = appels.qui.includes(moi()) && appels.manquants.length > 0;
         const compte = appels.attendus.length > 1 ? ` · ${appels.qui.length}/${appels.attendus.length}` : "";
         etat.commandes.push(
-            { id: "ecrire", nom: "Écrire", icone: "plume", agir: ouvrirEcriture, inactif: !etat.peutEcrire, aide },
             { id: "narrateur", nom: "Narrateur" + compte, icone: "narrateur", agir: lancerNarrateur,
                 inactif: !etat.peutAppeler || (dejaVote && !modeDevRecit()),
                 aide: dejaVote ? "En attente de " + appels.manquants.map(nomJoueurLecture).join(", ") : "Appeler le narrateur" }
@@ -1307,10 +1264,11 @@ function majInterface() {
         if (!vote && !enRoute) etat.commandes.push({ id: "depart", nom: "Partir", icone: "expedition", agir: demanderDepart, inactif: !etat.peutPartir,
             aide: departRefuse ? "Attendez le prochain tour du narrateur." : "" });
     }
-    if (elts.ecriture.open) {
-        if (!etat.envoi && (!heros || !participe || (!fige && !recit) || narrateurOccupe)) fermerEcriture();
-        else actualiserPlume(autre, texteEnCours);
-    }
+    const perte = !heros || !participe || narrateurOccupe || (!fige && !recit) || (elts.auteur && elts.auteur !== heros?.idPersonnage);
+    if (perte && elts.ecriture.open) fermerEcriture();
+    if (elts.voix && (perte || !etat.peutEcrire)) elts.voix.micro?.annuler();
+    if (!fige) elts.barre.hidden = !recit || narrateurOccupe || !participe || !heros;
+    actualiserPlume();
     if (etat.narrateurDemande) { clearTimeout(etat.revoirNarrateur); etat.revoirNarrateur = setTimeout(majInterface, 15200); }
     // (v306) Son papier : sorti tant qu'on est dans le récit, avec l'avatar de son héros.
     if (heros) remplirPapier("recit-avatar-image", "recit-avatar-nom", heros.prenom, heros);
@@ -1636,120 +1594,266 @@ async function lancerNarrateur() {
 }
 
 // (v548) Le bouton noir : la page d'écriture s'ouvre sous le récit, le curseur dedans.
-// Un brouillon distinct par héros, conservé dans le dialogue jusqu'à l'envoi.
-function blocsPlume() {
-    return [...elts.fil.children].map(b => ({ type: b.dataset.bloc, texte: b.querySelector("textarea").value.trim() }))
-        .filter(b => b.texte);
+// Les intentions validées ne deviennent un message qu'après réécriture.
+// Elles utilisent la pagination du chapitre mais jamais son marque-page.
+function paragraphesProvisoires() {
+    if (!elts || etat.lecture || elts.efface || elts.auteur !== monHeros()?.idPersonnage) return [];
+    return elts.lignes.map(({type, texte}) => {
+        const dit = type === "Dire";
+        const ligne = elts.nom + (dit ? " dit : « " + texte + " »" : " fait : " + texte);
+        return { type: "provisoire", mots: ligne.split(/\s+/).map(m => ({ h: echapper(m) })) };
+    });
 }
-function installerPlume(dialogue) {
-    dialogue.addEventListener("cancel", e => { e.preventDefault(); fermerEcriture(); });
-    dialogue.addEventListener("click", e => {
-        if (e.target.closest(".fermer-plume")) { fermerEcriture(); return; }
-        if (e.target === dialogue) {
-            const r = dialogue.getBoundingClientRect();
-            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) fermerEcriture();
+const SILENCE_RP = 5000;
+function suspendre() {
+    clearTimeout(elts.alarme);
+    elts.alarme = null;
+    elts.barre.querySelector(".sablier-rp").hidden = true;
+}
+function programmer() {
+    suspendre();
+    if (!elts.lignes.length || elts.erreur || elts.ecriture.open || elts.voix || etat.envoi) return;
+    const vue = elts;
+    const sablier = vue.barre.querySelector(".sablier-rp");
+    sablier.style.animationDuration = SILENCE_RP + "ms";
+    sablier.hidden = false;
+    vue.alarme = setTimeout(() => { if (vue === elts) envoyer(); }, SILENCE_RP);
+}
+function inscrire(blocs) {
+    const hero = monHeros();
+    if (!hero || elts.auteur !== hero.idPersonnage) return;
+    if (!elts.lignes.length) elts.scene = derniereNarration()?.Timestamp;
+    elts.nom = hero.prenom;
+    elts.lignes.push(...blocs);
+    elts.erreur = "";
+    elts.avisMicro = "";
+    prendrePlume();
+    programmer();
+    rendre();
+    const page = etat.elements.findLastIndex(el => el.querySelector(".type-provisoire"));
+    if (page >= 0 && surLeRecit()) {
+        const cible = premiereSuite() + page;
+        const ici = G().pageFlip().getCurrentPageIndex();
+        if (Math.floor((ici - 1) / 2) !== Math.floor((cible - 1) / 2)) G().allerALaPage(cible);
+    }
+}
+function choisirMode(oral) {
+    elts.oral = oral;
+    const mode = elts.barre.querySelector(".mode-rp");
+    mode.setAttribute("aria-checked", String(oral));
+    mode.querySelector("span").textContent = oral ? "Mode oral" : "Mode écrit";
+    mode.title = oral ? "Passer au mode écrit" : "Passer au mode oral";
+    for (const b of elts.barre.querySelectorAll("[data-type]"))
+        b.title = oral ? "Maintenir pour parler, relâcher pour inscrire" : "Écrire dans le livre";
+    elts.barre.classList.toggle("oral", oral);
+}
+function installerPlume(vue) {
+    const { barre, ecriture, suivi } = vue;
+    choisirMode(localStorage.getItem("ivalis_mode_rp") === "oral");
+    barre.querySelector(".mode-rp").onclick = () => {
+        if (vue.voix) return;
+        choisirMode(!vue.oral);
+        localStorage.setItem("ivalis_mode_rp", vue.oral ? "oral" : "ecrit");
+        vue.avisMicro = "";
+        actualiserPlume();
+    };
+    barre.querySelector("select").onchange = e => { etat.heros = e.target.value; majInterface(); };
+    for (const bouton of barre.querySelectorAll("[data-type]")) {
+        const type = bouton.dataset.type;
+        bouton.onclick = () => { if (!vue.oral) ouvrirEcriture(type); };
+        bouton.oncontextmenu = e => { if (vue.oral) e.preventDefault(); };
+        bouton.onpointerdown = e => {
+            if (!vue.oral || e.button !== 0 || !e.isPrimary || vue.voix) return;
+            e.preventDefault();
+            bouton.setPointerCapture(e.pointerId);
+            commencerDictee(bouton, e.pointerId);
+        };
+        bouton.onpointerup = e => { if (vue.voix?.id === e.pointerId) vue.voix.micro?.relacher(); };
+        bouton.onpointercancel = bouton.onlostpointercapture = e => {
+            if (vue.voix?.id === e.pointerId && bouton.classList.contains("ecoute")) vue.voix.micro?.annuler();
+        };
+        bouton.onkeydown = e => {
+            if (!vue.oral || ![" ", "Enter"].includes(e.key)) return;
+            e.preventDefault();
+            if (!e.repeat) commencerDictee(bouton, bouton);
+        };
+        bouton.onkeyup = e => {
+            if (vue.voix?.id === bouton && [" ", "Enter"].includes(e.key)) vue.voix.micro?.relacher();
+        };
+        bouton.onblur = () => { if (vue.voix?.id === bouton) vue.voix.micro?.annuler(); };
+    }
+    const signal = vue.vie.signal;
+    window.addEventListener("blur", () => vue.voix?.micro?.annuler(), {signal});
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) vue.voix?.micro?.annuler();
+    }, {signal});
+    suivi.querySelector(".corriger-rp").onclick = () => ouvrirEcriture();
+    suivi.querySelector(".reprendre-rp").onclick = () => {
+        vue.scene = derniereNarration()?.Timestamp;
+        vue.erreur = "";
+        envoyer();
+    };
+    ecriture.oncancel = e => { e.preventDefault(); fermerEcriture(); };
+    ecriture.querySelector(".fermer-plume").onclick = fermerEcriture;
+    ecriture.oninput = () => {
+        if (blocsPlume().length || vue.lignes.length) prendrePlume();
+        else rendrePlume();
+        actualiserPlume();
+    };
+    ecriture.onkeydown = e => {
+        if (e.target.matches("textarea") && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            if (!vue.envoyer.disabled) vue.envoyer.click();
+        }
+    };
+    ecriture.querySelector("form").onsubmit = e => {
+        e.preventDefault();
+        if (!etat.peutEcrire || vue.envoyer.disabled || !ecriture.open) return;
+        const blocs = blocsPlume();
+        ecriture.close();
+        vue.brouillons.delete(vue.cle);
+        if (vue.correction) vue.lignes = [];
+        if (blocs.length) inscrire(blocs);
+        else { vue.erreur = ""; rendrePlume(); rendre(); }
+    };
+}
+function commencerDictee(bouton, id) {
+    if (!etat.peutEcrire || elts.voix || !surLeRecit()) return;
+    suspendre();
+    const vue = elts, hero = monHeros();
+    const session = vue.voix = { id, texte: "" };
+    vue.auteur = hero.idPersonnage;
+    vue.avisMicro = "";
+    prendrePlume();
+    majInterface();
+    function terminer(texte, erreur, annuler) {
+        if (vue !== elts || !etat.actif || vue.voix !== session) return;
+        vue.voix = null;
+        if (texte && !erreur && etat.peutEcrire && vue.auteur === monHeros()?.idPersonnage) {
+            inscrire([{type: bouton.dataset.type, texte}]);
             return;
         }
-        if (etat.envoi) return;
-        const bouton = e.target.closest("button");
-        if (!bouton) return;
-        if (bouton.dataset.heros) {
-            etat.heros = bouton.dataset.heros;
-            choisirBrouillon();
-            majInterface();
-        } else if (bouton.dataset.type) ajouterBloc(bouton.dataset.type);
-    });
-    dialogue.querySelector("form").addEventListener("submit", e => { e.preventDefault(); envoyer(); });
-    dialogue.addEventListener("input", surSaisie);
-    dialogue.addEventListener("keydown", e => {
-        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); envoyer(); }
-    });
+        vue.avisMicro = annuler ? "" : erreur || "Aucune parole détectée. Maintiens le bouton pendant que tu parles.";
+        if (!vue.lignes.length) rendrePlume();
+        programmer();
+        majInterface();
+    }
+    try {
+        session.micro = dicter(bouton, terminer, texte => {
+            session.texte = texte;
+            prendrePlume();
+            actualiserPlume();
+        });
+    } catch (e) { terminer("", e.message); }
 }
-function choisirBrouillon() {
-    const heros = monHeros();
-    if (dictee.voulue) arreterDictee();
-    if (elts.auteur) elts.brouillons.set(elts.auteur, [...elts.fil.children]);
-    elts.auteur = heros.idPersonnage;
-    elts.fil.replaceChildren(...(elts.brouillons.get(elts.auteur) || []));
-    elts.ecriture.querySelector("#recit-choix-heros").innerHTML = mesHeros().map(h =>
-        `<button type="button" data-heros="${echapper(h.idPersonnage)}" aria-pressed="${h.idPersonnage === elts.auteur}">${echapper(h.prenom)}</button>`).join("");
-    surSaisie();
+function blocsPlume() {
+    return [...elts.fil.children].map(b => ({type: b.dataset.bloc, texte: b.querySelector("textarea").value.trim()}))
+        .filter(b => b.texte);
 }
-function actualiserPlume(autre, texteEnCours) {
-    const verrou = autre ? `${autre.Nom || "Un compagnon"} écrit…` : texteEnCours ? "La plume écrit encore…" : "";
-    if (verrou && dictee.voulue) arreterDictee();
-    elts.ecriture.querySelector("fieldset").disabled = !!verrou || etat.envoi;
-    elts.envoyer.disabled = !etat.peutEcrire || !blocsPlume().length;
-    const envoye = elts.ecriture.classList.contains("combustion");
-    elts.envoyer.setAttribute("aria-busy", String(etat.envoi && !envoye));
-    elts.envoyer.setAttribute("aria-label", envoye ? "Envoyé" : etat.envoi ? "Envoi du récit en cours" : "Envoyer");
-    if (!etat.envoi) elts.envoyer.querySelector("span").textContent = "Envoyer";
-    elts.statut.textContent = etat.envoi ? "" : verrou || elts.erreur || "";
-}
-function ouvrirEcriture() {
-    if (!elts || !etat.peutEcrire || elts.ecriture.open) return;
-    son("page-prise", .4);
-    elts.ecriture.showModal();
-    choisirBrouillon();
+function ouvrirEcriture(type) {
+    if (!elts || !etat.peutEcrire || elts.ecriture.open || elts.voix || !surLeRecit()) return;
+    suspendre();
+    const vue = elts;
+    vue.avisMicro = "";
+    vue.auteur = monHeros().idPersonnage;
+    vue.correction = !type;
+    vue.cle = vue.auteur + "/" + type;
+    vue.ecriture.querySelector("h2").textContent = !type ? "Modifier" : type === "Dire" ? "Paroles" : "Actions";
+    const blocs = type ? [{ type, texte: vue.brouillons.get(vue.cle) || "" }] : vue.lignes;
+    vue.fil.replaceChildren(...blocs.map(b => {
+        const bloc = document.createElement("div");
+        bloc.dataset.bloc = b.type;
+        bloc.innerHTML = '<label><span></span><textarea rows="3" maxlength="900"></textarea></label>';
+        bloc.querySelector("span").textContent = monHeros().prenom + (b.type === "Dire" ? " dit" : " fait");
+        const champ = bloc.querySelector("textarea");
+        champ.value = b.texte;
+        champ.placeholder = b.type === "Dire" ? "Tes paroles…" : "Ton action…";
+        return bloc;
+    }));
+    vue.ecriture.showModal();
     actualiserPlume();
-    (elts.fil.querySelector("textarea") || elts.ecriture.querySelector("[data-type]")).focus({ preventScroll: true });
+    vue.fil.querySelector("textarea").focus({preventScroll: true});
 }
 function fermerEcriture() {
-    if (etat.envoi) {
-        elts.annulation?.abort("fermer");
-        return;
-    }
-    if (dictee.voulue) arreterDictee();
-    rendrePlume();
+    if (!elts.ecriture.open) return;
+    if (!elts.correction) elts.brouillons.set(elts.cle, elts.fil.querySelector("textarea").value);
     elts.ecriture.close();
+    if (!elts.lignes.length) rendrePlume();
+    programmer();
 }
-function ajouterBloc(type) {
-    if (dictee.voulue) arreterDictee();
-    const bulles = elts.ecriture.querySelector(".bulles-plume");
-    const y = bulles.getBoundingClientRect().top;
-    const bloc = document.createElement("div");
-    bloc.dataset.bloc = type;
-    const parole = type === "Dire";
-    bloc.innerHTML = `<label>${type}<textarea rows="2" maxlength="900" placeholder="${parole ? "Tes paroles…" : "Ton action…"}"></textarea></label>
-        <button type="button" class="oter-bloc" aria-label="Supprimer ce passage">×</button>
-        <button type="button" class="dicter-bloc" aria-label="Dicter" aria-pressed="false">${SVG_TETE_PARLE}</button>`;
-    const champ = bloc.querySelector("textarea"), micro = bloc.querySelector(".dicter-bloc");
-    bloc.querySelector(".oter-bloc").onclick = () => {
-        if (elts.micro === micro && dictee.voulue) arreterDictee();
-        bloc.remove();
-        surSaisie();
-    };
-    micro.onclick = () => {
-        if (dictee.voulue && elts.micro !== micro) arreterDictee();
-        elts.micro = micro;
-        elts.saisie = champ;
-        basculerDictee();
-    };
-    elts.fil.append(bloc);
-    champ.focus({ preventScroll: true });
-    elts.fil.scrollTop = elts.fil.scrollHeight;
-    if (bulles.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        bulles.animate([{ transform: `translateY(${y - bulles.getBoundingClientRect().top}px)` }, { transform: "none" }], { duration: 260, easing: "ease-out" });
+function actualiserPlume() {
+    const vue = elts;
+    const autre = plumeDUnAutre();
+    const verrou = autre ? (autre.Nom || "Un compagnon") + " écrit…" : texteDeJoueurEnEcriture() ? "La plume écrit encore…" : "";
+    const select = vue.barre.querySelector("select");
+    const heros = mesHeros();
+    const noms = JSON.stringify(heros.map(h => [h.idPersonnage,h.prenom]));
+    if (vue.noms !== noms) {
+        vue.noms = noms;
+        select.replaceChildren(...heros.map(h => new Option(h.prenom, h.idPersonnage)));
     }
+    select.hidden = heros.length < 2;
+    select.value = monHeros()?.idPersonnage || "";
+    select.disabled = !!vue.voix || !!vue.lignes.length || etat.envoi;
+    vue.barre.querySelector(".mode-rp").disabled = !!vue.voix || etat.envoi;
+    for (const b of vue.barre.querySelectorAll("[data-type]")) b.disabled = !etat.peutEcrire;
+    if (vue.ecriture.open) {
+        vue.ecriture.querySelector("fieldset").disabled = !etat.peutEcrire;
+        const vide = !blocsPlume().length;
+        vue.envoyer.disabled = !etat.peutEcrire || (!vue.correction && vide);
+        vue.envoyer.textContent = vide && vue.correction ? "Effacer le brouillon" : "Inscrire dans le livre";
+        vue.statut.textContent = verrou;
+    }
+    const ligne = vue.voix ? vue.voix.texte || "Maintiens le bouton pour parler…" : vue.erreur || vue.avisMicro || verrou;
+    vue.suivi.hidden = !ligne && !etat.envoi && !vue.lignes.length;
+    const message = etat.envoi ? "Réécriture" : ligne || "Réécriture après 5 s de silence";
+    const statut = vue.suivi.querySelector("[role=status]");
+    if (statut.textContent !== message) {
+        statut.textContent = message;
+        if (vue.voix) statut.scrollTop = statut.scrollHeight;
+    }
+    vue.suivi.querySelector(".points-attente").hidden = !etat.envoi;
+    vue.suivi.querySelector(".corriger-rp").hidden = !vue.lignes.length || !etat.peutEcrire || !!vue.voix;
+    vue.suivi.querySelector(".reprendre-rp").hidden = !vue.erreur || !etat.peutEcrire || !!vue.voix;
 }
 async function envoyer() {
-    if (!elts?.ecriture.open || !etat.peutEcrire || etat.envoi) return;
-    if (dictee.voulue) arreterDictee();
-    const blocs = blocsPlume(), heros = monHeros(), partie = etat.idPartie;
-    if (!blocs.length || !partie || !heros || elts.auteur !== heros.idPersonnage || plumeDUnAutre() || texteDeJoueurEnEcriture()) return;
+    const vue = elts;
+    if (!vue || etat.envoi || !vue.lignes.length || vue.voix || vue.ecriture.open) return;
+    suspendre();
+    const blocs = vue.lignes.slice(), heros = monHeros(), partie = etat.idPartie;
+    const dernier = derniereNarration();
+    if (!etat.peutEcrire || !heros || !partie || partie !== window.ID_PARTIE_COURANTE || vue.auteur !== heros.idPersonnage
+        || plumeDUnAutre() || texteDeJoueurEnEcriture() || vue.scene !== dernier?.Timestamp) {
+        vue.erreur = "La scène a changé ou la plume est occupée. Vérifie ton texte avant de réessayer.";
+        rendrePlume();
+        majInterface();
+        return;
+    }
     const texte = blocs.map(b => b.type === "Dire" ? `« ${b.texte} »` : b.texte).join("\n");
-    const vue = elts, dernier = derniereNarration();
+
     const annulation = vue.annulation = new AbortController();
     // Renouveler la réservation avant une réécriture potentiellement longue.
     etat.plumeRafraichie = 0;
-    prendrePlume();
+    const prise = prendrePlume();
     const minuteur = setTimeout(() => annulation.abort(), DELAI_LITE_MS);
     etat.envoi = true;
     majInterface();
     try {
+        try {
+            const mots = surLeRecit() ? etat.elements.flatMap(el => [...el.querySelectorAll(".mot-rp")]) : [];
+            await disperserEncre(mots, annulation.signal);
+        } catch (e) { console.warn("Dispersion de l’encre indisponible", e); }
+        annulation.signal.throwIfAborted();
+        if (vue !== elts) return;
+        vue.efface = true;
+        rendre();
         const livre = await new Promise((resolve, reject) => {
             annulation.signal.addEventListener("abort", () => reject(annulation.signal.reason), { once: true });
-            reformuler(texte, heros, blocs, annulation.signal).then(resolve, reject);
+            Promise.resolve(prise).then(ok => {
+                annulation.signal.throwIfAborted();
+                if (!ok) throw new Error("Impossible de réserver la plume. Ton brouillon est conservé.");
+                return reformuler(texte, heros, blocs, annulation.signal);
+            }).then(resolve, reject);
         });
         annulation.signal.throwIfAborted();
         if (vue !== elts || partie !== window.ID_PARTIE_COURANTE) return;
@@ -1767,18 +1871,8 @@ async function envoyer() {
             Texte: texte, Texte_Livre: livre, Livre: true,
             Date_Jour: date.jour || "", Date_An: date.annee || "", Timestamp: Date.now()
         });
-        if (vue !== elts) return;
-        rendrePlume();
-        clearTimeout(minuteur);
-        vue.envoyer.setAttribute("aria-busy", "false");
-        vue.envoyer.setAttribute("aria-label", "Envoyé");
-        vue.envoyer.querySelector("span").textContent = "Envoyé";
-        // Une erreur graphique ne doit jamais provoquer un second envoi.
-        try { await consumerFeuillet(vue.ecriture, son); }
-        catch (e) { console.warn("Animation du feuillet indisponible", e); }
-        vue.fil.replaceChildren();
-        vue.brouillons.delete(vue.auteur);
-        vue.ecriture.close();
+        vue.lignes = [];
+        vue.erreur = "";
     } catch (e) {
         vue.erreur = annulation.signal.aborted ? "Réécriture interrompue. Ton brouillon est conservé."
             : vue.annulation ? e.message : "Enregistrement impossible. Ton brouillon est conservé.";
@@ -1787,8 +1881,9 @@ async function envoyer() {
         vue.annulation = null;
         if (vue === elts) {
             etat.envoi = false;
-            if (annulation.signal.aborted && annulation.signal.reason === "fermer") fermerEcriture();
-            majInterface();
+            vue.efface = false;
+            rendrePlume();
+            rendre();
         }
     }
 }
@@ -2044,7 +2139,7 @@ window.livreRecitPartie = function (data) {
     etat.plume = pl;
     // (v387) La plume à mon nom dans la base, mais plus rien d'écrit ici (la page
     // rechargée) : elle est rendue, les autres n'attendent pas l'échéance.
-    if (pl && pl.Joueur === moi() && !etat.plumeMoi && elts && !etat.envoi && (!elts.ecriture.open || !blocsPlume().length)) rendrePlume(true);
+    if (pl && pl.Joueur === moi() && !etat.plumeMoi && elts && !etat.envoi && !elts.voix && !elts.lignes.length && (!elts.ecriture.open || !blocsPlume().length)) rendrePlume(true);
     if (v === etat.verrou && !combatChange && !plumeChange && !appelsChange && !trajetChange) {
         actualiserLieuRecit();
         return;
@@ -2080,27 +2175,25 @@ function plumeDUnAutre() {
     if (Date.now() - (Number(p.Depuis) || 0) >= DELAI_PLUME_MS) return null;
     return p;
 }
-function surSaisie() {
-    if (!elts || plumeDUnAutre()) return;
-    elts.erreur = "";
-    if (blocsPlume().length) prendrePlume(); else rendrePlume();
-    actualiserPlume(null, texteDeJoueurEnEcriture());
-}
 function prendrePlume() {
     const qui = moi(), heros = monHeros();
-    if (!qui || typeof window.modifierPartie !== "function" || !window.ID_PARTIE_COURANTE) return;
-    if (etat.plumeMoi && Date.now() - (etat.plumeRafraichie || 0) < RAFRAICHIR_PLUME_MS) return;
+    if (!qui || typeof window.modifierPartie !== "function" || !window.ID_PARTIE_COURANTE) return false;
+    if (etat.plumeMoi && Date.now() - (etat.plumeRafraichie || 0) < RAFRAICHIR_PLUME_MS) return true;
     etat.plumeMoi = true;
     etat.plumeRafraichie = Date.now();
-    const plume = { Joueur: qui, Nom: (heros && heros.prenom) || "", Depuis: Date.now() };
-    Promise.resolve(window.modifierPartie((data) => {
+    const plume = { Joueur: qui, Nom: (heros && heros.prenom) || "", Depuis: etat.plumeRafraichie };
+    const vue = elts;
+    return Promise.resolve(window.modifierPartie((data) => {
         const p = data.Plume_Recit;
         if (p && p.Joueur && p.Joueur !== qui && joueursAttendusLecture().includes(p.Joueur) && Date.now() - (Number(p.Depuis) || 0) < DELAI_PLUME_MS) return { resultat: false };
         return { maj: { Plume_Recit: plume }, resultat: true };
-    })).then((pris) => {
-        // Un autre l'a prise juste avant : mon papier se grise (mon texte reste).
-        if (pris === false) { etat.plumeMoi = false; majInterface(); }
-    }).catch(e => console.warn("Le livre : la plume", e));
+    })).catch(e => console.warn("Le livre : la plume", e)).then(pris => {
+        if (pris !== true && vue === elts && etat.plumeRafraichie === plume.Depuis) {
+            etat.plumeMoi = false;
+            majInterface();
+        }
+        return pris === true;
+    });
 }
 function rendrePlume(force) {
     if (!etat.plumeMoi && !force) return;
@@ -2171,12 +2264,12 @@ function sortir() {
     clearTimeout(etat.surveillanceIA); etat.tourSurveille = null;
     const g = G();
     if (g && g.ecran()) g.ecran().removeEventListener("grimoire-page", majInterface);
-    if (dictee.voulue) arreterDictee();
+    if (elts) { suspendre(); elts.vie.abort(); elts.voix?.micro?.annuler(); }
     elts?.annulation?.abort();
     etat.envoi = false;
     clearTimeout(elts?.finAvis);
     etat.voteDepartSuivi = null;
-    if (elts) ["avatars", "notes", "ecriture", "marge", "fleches"].forEach(k => { if (elts[k]) elts[k].remove(); });
+    if (elts) ["avatars", "notes", "ecriture", "marge", "fleches", "barre", "suivi"].forEach(k => { if (elts[k]) elts[k].remove(); });
     elts = null;
     if (mesureur) { mesureur.remove(); mesureur = null; }
     etat.elements = []; etat.htmlPages = []; etat.pagesRecit = 0;
