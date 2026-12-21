@@ -6,11 +6,12 @@ import "../images_service.js";
 import "../images_cloudinary.js";
 import * as EX from "../exploration_pur.js";
 import { regionEtape, preparerEtapes, boutonsEtape } from "../voyage_scene.js";
+import { cycleLumiere } from "../voyage_dessin.js";
 import { progressionSable } from "../voyage_sable.js";
 
 const etape = (Region) => ({ Depart: { Region } });
 
-test("La frise charge le paysage courant et le suivant, puis réutilise la seconde image à la frontière", async (t) => {
+test("La frise réutilise les deux variantes de l’étape suivante à la frontière", async (t) => {
     const images = [];
     globalThis.Image = class {
         constructor() {
@@ -27,16 +28,35 @@ test("La frise charge le paysage courant et le suivant, puis réutilise la secon
     });
     const regions = [1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 14];
     for (const [i, id] of regions.entries()) {
-        const { image } = await preparerEtapes({ ...etape(id), Suite: etape(regions[i + 1] || id) });
-        assert.equal(image, images[i]);
-        assert.equal(images.length, Math.min(i + 2, regions.length));
-        assert.equal(image.crossOrigin, "anonymous");
-        const nom = image.url.match(/\/q_auto,f_auto\/Ivalis\/Voyages\/route-(\w+)-\d+\.png$/)?.[1];
-        assert.ok(nom && existsSync(new URL("../images/voyages/" + nom + ".webp", import.meta.url)), image.url);
+        const { image, nuit } = await preparerEtapes({ ...etape(id), Suite: etape(regions[i + 1] || id) });
+        const nocturne = await nuit;
+        assert.equal(image, images[i * 2]);
+        assert.equal(nocturne, images[i * 2 + 1]);
+        assert.equal(images.length, Math.min(i + 2, regions.length) * 2);
+        for (const fond of [image, nocturne]) {
+            assert.equal(fond.crossOrigin, "anonymous");
+            const nom = fond.url.match(/\/q_auto,f_auto\/Ivalis\/Voyages\/route-([\w-]+)-\d+\.png$/)?.[1];
+            assert.ok(nom && existsSync(new URL("../images/voyages/" + nom + ".webp", import.meta.url)), fond.url);
+        }
+        assert.equal(image.url.includes("-jour-"), [13, 14].includes(id));
+        assert.equal(nocturne.url.includes("-nuit-"), ![13, 14].includes(id));
     }
-    assert.equal(new Set(images.map((i) => i.url)).size, 12);
+    assert.equal(new Set(images.map((i) => i.url)).size, 24);
     assert.equal(regionEtape(etape(4)), 2);
     assert.equal(regionEtape(etape(9)), 10);
+});
+
+test("Jour et nuit se superposent aux deux extrémités, sans saut à la reprise", () => {
+    for (const [t, dx, nuit] of [
+        [0, 0, 0], [3.2, 105, 0], [6.4, 210, 0], [7.2, 210, 0.5], [8, 210, 1],
+        [11.2, 105, 1], [14.4, 0, 1], [15.2, 0, 0.5], [16, 0, 0],
+    ]) {
+        for (const temps of [t, t + 16, t + 160]) {
+            const etat = cycleLumiere(temps);
+            assert.ok(Math.abs(etat.dx - dx) < 1e-8);
+            assert.ok(Math.abs(etat.nuit - nuit) < 1e-8);
+        }
+    }
 });
 
 test("Au vote, seuls les votants décident, l'exploration ne compte pas les votes extérieurs", () => {

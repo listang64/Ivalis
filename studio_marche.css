@@ -1,0 +1,79 @@
+#studio-marche {
+    --haut-route: 176px;
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    margin: auto;
+    padding: 12px 0;
+    width: 100vw;
+    max-width: none;
+    max-height: 100dvh;
+    text-align: center;
+    color: #ffe5ad;
+    font-family: 'IM Fell English', Georgia, serif;
+    border: 0;
+    background: transparent;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+}
+#studio-marche::backdrop {
+    background: radial-gradient(ellipse at center, #1d100bbb, #090709ef 82%);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+}
+#studio-marche h2 {
+    margin: 0 auto 10px;
+    font: 600 clamp(17px, 2.4vw, 25px)/1.3 Cinzel, Georgia, serif;
+    letter-spacing: .08em;
+    text-shadow: 0 2px 6px #000;
+}
+#studio-marche :is(.sm-regions, .sm-essais) {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    gap: clamp(5px, 1vw, 14px);
+}
+#studio-marche :is(.sm-regions button, .sm-essais button, .sm-fermer, select) {
+    box-sizing: border-box;
+    cursor: pointer;
+    color: #ffe7b5;
+    background: linear-gradient(175deg, #432c21, #1c1313 70%);
+    border: 1px solid #c29450;
+    border-radius: 6px;
+    min-height: 42px;
+    padding: 3px 14px;
+    font: 400 clamp(16px, 1.65vw, 21px)/1.1 'IM Fell English', Georgia, serif;
+    box-shadow: inset 0 0 0 2px #1a0e0a, inset 0 0 0 3px #ab744438, 0 4px 8px #0005;
+    touch-action: manipulation;
+}
+#studio-marche select { width: min(60vw, 335px); text-align: center; color-scheme: dark; }
+#studio-marche option { background: #261b15; }
+#studio-marche :is(.sm-fermer,.sm-regions button) { width: 42px; border-radius: 50%; padding: 0; font: 28px Georgia, serif; }
+#studio-marche .sm-fermer { position: absolute; top: 8px; right: 3vw; background: linear-gradient(#7b2c1e, #411410); }
+#studio-marche .vrp-frise { margin: 0 auto; width: min(98vw, 1152px, max(340px, calc((100dvh - var(--haut-route)) * 1.694))); }
+#studio-marche .sm-essais button { display: flex; align-items: center; justify-content: center; gap: .5em; padding: 8px 18px; }
+#studio-marche .sm-essais b {
+    border: 1px solid #e8ba6e;
+    background: radial-gradient(circle at 35% 20%, #a73721, #5c1713);
+    border-radius: 50%;
+    font: bold 19px/24px Georgia, serif;
+    flex: none;
+    width: 24px;
+}
+#studio-marche [data-essai="rencontre"] b { background: radial-gradient(circle at 35% 20%, #456183, #182a43); }
+#studio-marche .sm-essais svg { width: 26px; flex: none; color: #e8ba6e; }
+#studio-marche :is(.sm-essais,.sm-regions) button:is(:hover,:disabled), #studio-marche select:hover {
+    border-color: #ffe4a6;
+    background: linear-gradient(175deg, #794227, #341816);
+}
+#studio-marche button:disabled { cursor: default; }
+#studio-marche :focus-visible { outline: 2px solid #fff3af; outline-offset: 2px; }
+@media (max-width: 640px) {
+    #studio-marche .sm-essais button { flex-direction: column; gap: 4px; padding: 6px; flex: 0 1 30%; font-size: 15px; }
+}
+@media (max-height: 520px) {
+    #studio-marche { --haut-route: 110px; padding: 4px 0; }
+    #studio-marche h2 { position: absolute; clip-path: inset(50%); }
+    #studio-marche .sm-fermer { top: 4px; }
+    #studio-marche .sm-essais button { padding: 3px 8px; }
+}

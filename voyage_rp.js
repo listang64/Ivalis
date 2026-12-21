@@ -21,7 +21,7 @@
 //  · LE DÉTECTEUR vérifie le contexte du récit après le vote unanime pour Partir.
 //  · LES LIEUX CITÉS dans la narration (apresLeMJ, MIA_LIEUX) entrent au registre des lieux connus (decouvertes.js).
 // =========================================================================
-import { preparerEtapes, regionEtape, boutonsEtape, creerFrise } from "./voyage_scene.js?v=2";
+import { contenuFrise, preparerEtapes, regionEtape, boutonsEtape, creerFrise } from "./voyage_scene.js?v=3";
 import { distanceMarche, distanceRegion, positionLivre } from "./distances_carte.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, addDoc, collection, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -336,10 +336,7 @@ function voile() {
     el.className = "voile-voyage-rp";
     el.setAttribute("aria-hidden", "true");
     el.innerHTML = `<div class="vrp-frise" role="dialog" aria-label="Le voyage">
-        <canvas width="1152" height="680" aria-hidden="true"></canvas>
-        <canvas class="vrp-sable" width="0" height="0" aria-hidden="true"></canvas>
-        <div class="vrp-resume" role="status"></div>
-        <div class="vrp-commandes"></div>
+        ${contenuFrise}
     </div>
     <div class="vrp-attente" aria-hidden="true">Le lieu se révèle…</div>
     <div class="vrp-carte" role="dialog" aria-label="Halte">

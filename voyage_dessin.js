@@ -1,4 +1,22 @@
 // Frise de voyage. Toutes les coordonnées sont en unités du dessin original.
+export const VITESSE_ROUTE = 82;
+export const DUREE_PANORAMIQUE = 6.4;
+const FONDU = 1.6;
+export const DUREE_CYCLE = 2 * (DUREE_PANORAMIQUE + FONDU);
+
+// Le paysage reste calé sur le même bord pendant le fondu, puis repart
+// dans l’autre sens. La marche et le premier plan gardent leur direction.
+export function cycleLumiere(secondes) {
+    const phase = Math.max(0, secondes) % DUREE_CYCLE;
+    const nuit = phase >= DUREE_CYCLE / 2;
+    const t = phase % (DUREE_CYCLE / 2);
+    const u = Math.min(1, t / DUREE_PANORAMIQUE);
+    const avance = (1 - Math.cos(Math.PI * u)) / 2;
+    const f = Math.max(0, (t - DUREE_PANORAMIQUE) / FONDU);
+    const fondu = f * f * (3 - 2 * f);
+    return { dx: 210 * (nuit ? 1 - avance : avance), nuit: nuit ? 1 - fondu : fondu };
+}
+
 export function dessinateur(c) {
     const W = 1100,
         H = 584;
@@ -751,9 +769,14 @@ export function dessinateur(c) {
         }
     }
     // Les reflets restent attachés à leur étendue d’eau pendant le travelling.
-    function atmosphere(id, t, dx) {
+    function atmosphere(id, t, dx, nuit) {
         seed = 880 + id;
-        if ([3, 7, 8, 10, 11, 12].includes(id)) birds(t);
+        if (nuit < 1 && [3, 7, 8, 10, 11, 12].includes(id)) {
+            local();
+            c.globalAlpha *= 1 - nuit;
+            birds(t);
+            end();
+        }
         const eau = { 6: 265, 7: 203, 8: 300, 11: 227, 12: 254, 13: 258, 14: 277 }[id];
         if (eau) {
             for (let j = 0; j < 90; j++) {
@@ -778,8 +801,9 @@ export function dessinateur(c) {
                 end();
             }
         }
-        if (id === 14) {
+        if (id === 14 && nuit) {
             local();
+            c.globalAlpha *= nuit;
             c.globalCompositeOperation = "screen";
             for (let i = 0; i < 32; i++) {
                 let x = i * 34 - dx,
@@ -844,14 +868,20 @@ export function dessinateur(c) {
         if (!couche || !alpha) return;
         local();
         c.globalAlpha *= alpha;
-        // Un panoramique lent de 210 unités. Chaque tranche de la marche
-        // conserve son paysage à l’arrêt, même pendant un vote prolongé.
-        const dx = 210 * (1 - Math.exp(-Math.max(0, route - couche.depart) / 1300));
-        const { image, id } = couche;
+        const { image, imageNuit, id } = couche;
+        const secondes = (route - couche.depart) / VITESSE_ROUTE;
+        const { dx, nuit } = cycleLumiere(imageNuit ? secondes : Math.min(secondes, DUREE_PANORAMIQUE));
         // Tenir le cratère, les sommets, les astres et les aurores dans le champ.
-        const haut = { 2: 12, 3: 24, 5: 14, 7: 11, 8: 13, 10: 63, 11: 62, 13: 22, 14: 8 }[id] ?? 73;
-        c.drawImage(image, -dx, -haut, 1310, 434);
-        atmosphere(id, t, dx);
+        const haut = { 1: 6, 2: 12, 3: 24, 5: 14, 7: 11, 8: 13, 10: 15, 11: 40, 12: 34, 13: 22, 14: 8 }[id] ?? 73;
+        if (nuit < 1) c.drawImage(image, -dx, -haut, 1310, 434);
+        if (nuit > 0) {
+            local();
+            c.globalAlpha *= nuit;
+            c.drawImage(imageNuit, -dx, -haut, 1310, 434);
+            light(550, 265, 360, "#abcdff36");
+            end();
+        }
+        atmosphere(id, t, dx, nuit);
         end();
     }
     function cadre() {
@@ -930,7 +960,7 @@ export function dessinateur(c) {
         paysage(actuel, fondu, route, t);
         const id = actuel?.id || info.region;
         // La longueur d'une foulée au sol est indépendante de la durée du trajet.
-        const avance = Math.min(route * 0.32, part * 257),
+        const avance = Math.min(route * 0.32, info.studio ? 130 : part * 257),
             distance = route - avance,
             groupe = 236 + avance;
         for (let i = 0; i < 3; i++)

@@ -1,6 +1,6 @@
 // La frise ne pilote ni la durée du voyage ni les votes. Le récit lui transmet
 // les étapes validées et le groupe fournit la fraction réellement parcourue.
-import { dessinateur } from "./voyage_dessin.js?v=1";
+import { dessinateur, DUREE_PANORAMIQUE, VITESSE_ROUTE } from "./voyage_dessin.js?v=2";
 import { disperser } from "./voyage_sable.js?v=2";
 
 const PAYSAGES = {
@@ -22,20 +22,25 @@ export function regionEtape(v) {
     return { 4: 2, 9: 10 }[n] || (PAYSAGES[n] ? n : 1);
 }
 
-const paysages = new Map();
-function charger(id) {
-    if (paysages.has(id)) return paysages.get(id);
-    const nom = PAYSAGES[id];
-    const pret = new Promise((resolve) => {
+export const regionsVoyage = Object.keys(PAYSAGES).map(Number);
+export const contenuFrise = `<canvas width="1152" height="680" aria-hidden="true"></canvas>
+    <canvas class="vrp-sable" width="0" height="0" aria-hidden="true"></canvas>
+    <div class="vrp-resume" role="status"></div>
+    <div class="vrp-commandes"></div>`;
+
+function chargerImage(id, nuit) {
+    // Ces deux panoramas de la v646 étaient déjà nocturnes.
+    const original = nuit === (id === 13 || id === 14);
+    const nom = PAYSAGES[id] + (original ? "" : nuit ? "-nuit" : "-jour");
+    const reference = `img:Ivalis/Voyages/route-${nom}-${original ? 646 : 648}.png`;
+    return new Promise((resolve) => {
         const image = new Image();
         image.decoding = "async";
         image.crossOrigin = "anonymous";
+        if (nuit) image.fetchPriority = "low";
         function secours() {
             clearTimeout(delai);
-            image.onerror = () => {
-                paysages.delete(id);
-                resolve(null);
-            };
+            image.onerror = () => resolve(null);
             image.src = "images/voyages/" + nom + ".webp";
         }
         const delai = setTimeout(secours, 3500);
@@ -46,14 +51,29 @@ function charger(id) {
             } catch {
                 /* déjà chargée */
             }
-            resolve({ image, id });
+            resolve(image);
         };
         image.onerror = secours;
-        image.src = globalThis.IMAGES.url(`img:Ivalis/Voyages/route-${nom}-646.png`);
+        image.src = globalThis.IMAGES.url(reference);
     });
-    paysages.set(id, pret);
-    return pret;
 }
+
+// Ne jamais retarder le premier dessin pour attendre la variante nocturne.
+const paysages = new Map();
+function charger(id) {
+    if (!paysages.has(id)) {
+        const jour = chargerImage(id, false);
+        const nuit = chargerImage(id, true);
+        const chargement = jour.then(async image => {
+            const fond = image || await nuit;
+            if (!fond && paysages.get(id) === chargement) paysages.delete(id);
+            return fond ? { image: fond, nuit, id } : null;
+        });
+        paysages.set(id, chargement);
+    }
+    return paysages.get(id);
+}
+
 export function preparerEtapes(v) {
     const id = regionEtape(v);
     const suite = v.Suite && regionEtape(v.Suite);
@@ -90,7 +110,7 @@ export function boutonsEtape(v, moi) {
 
 const borne = (x) => Math.max(0, Math.min(1, x));
 const douceur = (x) => x * x * (3 - 2 * x);
-export function creerFrise(el) {
+export function creerFrise(el, { simulation, apresSable } = {}) {
     const cadre = el.querySelector(".vrp-frise");
     const toile = cadre.querySelector("canvas");
     const vent = cadre.querySelector(".vrp-sable");
@@ -99,6 +119,7 @@ export function creerFrise(el) {
     const attente = el.querySelector(".vrp-attente");
     const dessiner = dessinateur(toile.getContext("2d"));
     const sobre = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const reduire = () => !simulation && sobre.matches;
     let info, numero, actuel, avant, transition, raf, dernier, disperse, debutSable, cleBoutons;
     let sableFini = false;
     let t = 0,
@@ -126,7 +147,7 @@ export function creerFrise(el) {
     function afficher(now) {
         if (!info) return;
         raf = requestAnimationFrame(afficher);
-        if (now - dernier < (sobre.matches ? 95 : 15)) return;
+        if (now - dernier < (reduire() ? 95 : 15)) return;
         const dt = Math.min(0.09, (now - dernier) / 1000);
         dernier = now;
         t += dt;
@@ -136,19 +157,24 @@ export function creerFrise(el) {
             sableFini = fini;
             el.style.setProperty("--voile-route", String(voile));
             el.classList.toggle("lieu-en-cours", !info.termine && !info.lieuPret && t - debutSable > 2.8);
+            if (fini) apresSable?.();
             return;
         }
-        const fondu = actuel ? douceur(borne((t - transition) / (sobre.matches ? 0.16 : 1.24))) : 0;
+        const fondu = actuel ? douceur(borne((t - transition) / (reduire() ? 0.16 : 1.24))) : 0;
         if (fondu === 1) avant = null;
         vitesse += (Number(info.marche) - vitesse) * borne(6 * dt);
-        route += vitesse * dt * 82;
+        route += vitesse * dt * VITESSE_ROUTE;
+        if (simulation && info.marche) {
+            simulation(info, dt);
+            if (part > info.part) part = info.part;
+        }
         part += (info.part - part) * borne(dt * 9);
         const survol = controles.querySelector("button:hover,button:focus-visible")?.dataset.vrp;
         dessiner({
             info,
-            t: sobre.matches ? 0 : t,
-            route: sobre.matches ? 0 : route,
-            vitesse: sobre.matches ? 0 : vitesse,
+            t: reduire() ? 0 : t,
+            route: reduire() ? 0 : route,
+            vitesse: reduire() ? 0 : vitesse,
             part,
             avant,
             actuel,
@@ -177,11 +203,18 @@ export function creerFrise(el) {
             preparerEtapes(v).then((couche) => {
                 if (!couche || couche.id !== numero || couche.image === actuel?.image) return;
                 avant = actuel;
-                actuel = { ...couche, depart: route };
+                const nouvelle = { id: couche.id, image: couche.image, depart: route };
+                actuel = nouvelle;
+                couche.nuit.then((nuit) => {
+                    // En cas de chargement lent, ne jamais sauter au milieu du fondu.
+                    if (actuel !== nouvelle || !nuit) return;
+                    nouvelle.imageNuit = nuit;
+                    nouvelle.depart = Math.max(nouvelle.depart, route - DUREE_PANORAMIQUE * VITESSE_ROUTE);
+                });
                 transition = avant ? t : t - 1.24;
             });
         }
-        if (etat.sable && !disperse && !sobre.matches) {
+        if (etat.sable && !disperse && !reduire()) {
             // Sur un rechargement en pleine génération il n'y a pas de
             // fenêtre précédente à désagréger. Attendre le premier dessin.
             if (depart) dessiner({ info: etat, t, route, vitesse: 0, part, actuel, fondu: 1, bulle: 0 });
@@ -191,8 +224,8 @@ export function creerFrise(el) {
             debutSable = t;
             disperse(0, etat.lieuPret);
             el.classList.add("dispersion");
-        } else if ((!etat.sable || sobre.matches) && disperse) nettoyerSable();
-        el.classList.toggle("dispersion-sobre", etat.sable && sobre.matches);
+        } else if ((!etat.sable || reduire()) && disperse) nettoyerSable();
+        el.classList.toggle("dispersion-sobre", etat.sable && reduire());
         info = etat;
         actions(etat.boutons);
         if (etat.sable && attente.textContent !== etat.attente) attente.textContent = etat.attente;
