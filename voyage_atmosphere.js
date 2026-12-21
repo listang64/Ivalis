@@ -62,9 +62,10 @@ const palettes = {
     cendre: [[24, 15, 44], [207, 114, 55]],
     vapeur: [[166, 209, 250], [248, 255, 255]],
 };
+const regionsAnimees = new Set([1, 2, 5, 6]);
 let matiere, calcul;
 export function preparerAtmosphere(id) {
-    if (id !== 2 && id !== 5 && id !== 6) return;
+    if (!regionsAnimees.has(id)) return;
     calcul ??= volume().then(resultat => { matiere = resultat; });
     return calcul;
 }
@@ -106,50 +107,54 @@ function nuage(c, jour, soir, nuit, x, y, w, h, angle, opacite) {
     c.restore();
 }
 
-// Vent de droite à gauche. Le sable décolle de la lèvre des dunes,
-// s'étire puis se disperse. Les voiles proches défilent plus vite.
+// Une même brise porte les trois plans. On intègre ses variations dans
+// le temps pour que les grains ne changent jamais brusquement de direction.
+const souffle = t => t + 0.38 * sin(t * 0.76) + 0.16 * sin(t * 1.17);
 const dunes = [[129, 190], [232, 222], [386, 235], [550, 196], [670, 174], [937, 241], [1066, 219]];
 function dunesAuVent(c, t, nuit) {
+    const vent = souffle(t);
     for (const [x, y] of dunes) {
         const loin = y < 200;
-        const force = (loin ? 0.48 : 1) * (0.76 + 0.24 * sin(t * 1.6 + x));
-        for (let i = 0; i < 10; i++) {
+        const force = (loin ? 0.54 : 1) * (0.65 + 0.35 * cos(t * 0.76 + x * 0.008));
+        for (let i = 0; i < 8; i++) {
             const s = variation(x + i);
-            const u = fraction(t * (0.32 + s * 0.19) + variation(y + i));
+            const u = fraction(vent * (0.15 + s * 0.08) + variation(y + i));
             const vol = sin(PI * u);
-            nuage(c, "sable", "lune", nuit, x - (loin ? 92 : 142) * u, y - (5 + 22 * s) * vol * force,
-                (i % 2 ? 1 : -1) * (44 + u * 192), 10 + u * (19 + 55 * s) * force,
-                0.17 * cos(PI * u) + 0.1 * sin(t + i), 0.48 * force * vol);
+            nuage(c, "sable", "lune", nuit, x - (loin ? 74 : 106) * u, y - (3 + 10 * s) * vol * force,
+                (i % 2 ? 1 : -1) * (34 + u * 147), 7 + u * (12 + 30 * s) * force,
+                0.10 * cos(PI * u) + 0.04 * sin(t * 0.55 + i), 0.35 * force * vol);
         }
     }
-    for (let i = 0; i < 38; i++) {
+    for (let i = 0; i < 26; i++) {
         const s = variation(i);
-        const x = 1530 * fraction(variation(i + 42) - t * (0.072 + 0.061 * s)) - 230;
-        const levee = 0.5 + 0.5 * sin(x * 0.012 - t * 1.2 + i * 0.27);
-        nuage(c, "sable", "lune", nuit, x, 286 - 56 * s * levee,
-            (i % 2 ? 1 : -1) * (210 + 250 * s), 46 + levee * (54 + 110 * s),
-            0.22 * sin(t * 1.6 + i), 0.16 + levee * 0.31);
+        const x = 1530 * fraction(variation(i + 42) - vent * (30 + 22 * s) / 1530) - 230;
+        const levee = 0.5 + 0.5 * sin(x * 0.008 + t * 0.76 + i * 0.27);
+        nuage(c, "sable", "lune", nuit, x, 279 - 29 * s * levee,
+            (i % 2 ? 1 : -1) * (210 + 250 * s), 26 + levee * (28 + 54 * s),
+            0.09 * sin(t * 0.52 + i), 0.09 + levee * 0.17);
     }
 }
 
-// Premier plan dans le repère de la fenêtre. La poussière rase les bottes.
-export function sableProche(c, t, route, nuit) {
+// Les filets de sable glissent sur le sol et les grains retombent vite.
+export function sableProche(c, t, distance, nuit) {
     const alpha = c.globalAlpha;
-    for (let i = 0; i < 16; i++) {
+    const vent = souffle(t);
+    for (let i = 0; i < 11; i++) {
         const s = variation(i + 203);
-        const x = 1680 * fraction(variation(i + 231) - (t * (206 + 130 * s) + route) / 1680) - 290;
-        const rafale = 0.5 + 0.5 * sin(t * 1.8 + x * 0.008 + i * 0.3);
-        nuage(c, "sable", "lune", nuit, x, 332 - 21 * rafale,
-            305 + 265 * s, 38 + 94 * rafale, 0.13 * cos(t * 2 + i), 0.11 + 0.31 * rafale);
+        const x = 1680 * fraction(variation(i + 231) - (vent * (38 + 18 * s) + distance) / 1680) - 290;
+        const levee = 0.5 + 0.5 * cos(t * 0.76 + x * 0.004 + i * 0.3);
+        nuage(c, "sable", "lune", nuit, x, 324 - 8 * levee,
+            250 + 185 * s, 24 + 44 * levee, 0.045 * cos(t * 0.53 + i), 0.09 + 0.15 * levee);
     }
     c.fillStyle = `rgb(${255 - nuit * 62}, ${228 - nuit * 8}, ${156 + nuit * 99})`;
-    for (let i = 0; i < 285; i++) {
+    for (let i = 0; i < 120; i++) {
         const s = variation(i + 117);
-        const x = 1120 * fraction(variation(i) - (t * (152 + 292 * s) + route * s) / 1120) - 10;
-        const hauteur = variation(i + 39) ** 2;
-        const y = 320 - hauteur * (89 + 39 * sin(0.014 * x + 1.8 * t)) + 6 * cos(i + x * 0.04);
-        c.globalAlpha = alpha * (0.4 + 0.34 * sin(i + 3.2 * t)) * (1 - hauteur * 0.65);
-        c.fillRect(x, y, 0.9 + s * s * 3, 0.47 + 0.81 * s);
+        const x = 1120 * fraction(variation(i) - (vent * (36 + 32 * s) + distance) / 1120) - 10;
+        const u = fraction(variation(i + 21) + vent * (0.38 + s * 0.28));
+        const arc = 4 * u * (1 - u);
+        const y = 322 - (3 + 32 * variation(i + 39) ** 2) * arc;
+        c.globalAlpha = alpha * (0.16 + 0.27 * s) * arc;
+        c.fillRect(x, y, 0.65 + s, 0.45 + 0.55 * s);
     }
     c.globalAlpha = alpha;
 }
@@ -254,7 +259,12 @@ function panache(c, t, nuit) {
 }
 
 // Lèvre gauche, hauteur, largeur, dénivelé et dérive de chaque chute.
-const chutes = [
+const chutesForet = [
+    [718, 170, 7, 33, -8], [807, 132, 9, 73, -22],
+    [817, 129, 17, 74, -18], [835, 126, 11, 72, -10],
+    [851, 124, 6, 62, -8], [873, 121, 4, 60, -10],
+];
+const chutesEnclave = [
     [315, 211, 38, 48, 3], [411, 154, 22, 30, -7],
     [477, 177, 37, 61, -12], [546, 120, 25, 45, -9],
     [575, 109, 32, 132, -20], [642, 100, 14, 115, -12],
@@ -262,7 +272,7 @@ const chutes = [
     [796, 230, 29, 34, -6], [934, 223, 25, 28, -7],
     [725, 275, 68, 15, -7], [841, 275, 88, 24, -6],
 ];
-function cascades(c, t, nuit) {
+function cascades(c, t, nuit, chutes) {
     const alpha = c.globalAlpha;
     for (const [x, y, largeur, hauteur, derive] of chutes) {
         // La nappe se courbe en haut puis accélère en tombant.
@@ -291,7 +301,7 @@ function cascades(c, t, nuit) {
 }
 
 export function milieu(c, id, t, nuit, dx, haut) {
-    if (id !== 2 && id !== 5 && id !== 6) return;
+    if (!regionsAnimees.has(id)) return;
     c.save();
     c.translate(-dx, -haut);
     c.scale(1310 / 1070, 434 / 355);
@@ -300,6 +310,7 @@ export function milieu(c, id, t, nuit, dx, haut) {
         panache(c, t, nuit);
     }
     if (id === 5) dunesAuVent(c, t, nuit);
-    if (id === 6) cascades(c, t, nuit);
+    if (id === 1) cascades(c, t, nuit, chutesForet);
+    if (id === 6) cascades(c, t, nuit, chutesEnclave);
     c.restore();
 }

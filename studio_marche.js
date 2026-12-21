@@ -1,7 +1,7 @@
 // Le studio utilise la vraie frise avec une horloge et des choix locaux.
 // Aucun vote, aucune écriture de partie et aucun appel au narrateur.
-import { creerFrise, contenuFrise, boutonsEtape, regionsVoyage, regionEtape } from "./voyage_scene.js?v=4";
-import { DUREE_CYCLE } from "./voyage_dessin.js?v=3";
+import { creerFrise, contenuFrise, boutonsEtape, regionsVoyage, regionEtape } from "./voyage_scene.js?v=5";
+import { DUREE_CYCLE } from "./voyage_dessin.js?v=4";
 import { REGIONS_MONDE } from "./zones_monde.js?v=1";
 
 window.ouvrirStudioMarche = function () {

@@ -203,12 +203,7 @@ test("Le vote ne lance pas le sable. Refuser relance la marche, accepter maintie
     assert.ok(afficher(null, { Id: "X", Poi: { Lieu: "L1" } }).termine);
 });
 
-test("Les effets suivent le panorama, épargnent les autres régions et réutilisent leurs textures", async (t) => {
-    const calcul = preparerAtmosphere(5);
-    assert.equal(preparerAtmosphere(2), calcul);
-    assert.equal(preparerAtmosphere(6), calcul);
-    assert.equal(preparerAtmosphere(1), undefined);
-    await calcul;
+function simulerTextures(t) {
     let textures = 0;
     globalThis.document = {
         createElement() {
@@ -220,6 +215,17 @@ test("Les effets suivent le panorama, épargnent les autres régions et réutili
         },
     };
     t.after(() => { delete globalThis.document; });
+    return () => textures;
+}
+
+test("Les effets suivent le panorama, épargnent les autres régions et réutilisent leurs textures", async (t) => {
+    const calcul = preparerAtmosphere(5);
+    assert.equal(preparerAtmosphere(2), calcul);
+    assert.equal(preparerAtmosphere(6), calcul);
+    assert.equal(preparerAtmosphere(1), calcul);
+    assert.equal(preparerAtmosphere(3), undefined);
+    await calcul;
+    const textures = simulerTextures(t);
     function dessiner(id, temps, nuit) {
         const pile = [], positions = [], traits = [];
         const c = {
@@ -238,14 +244,14 @@ test("Les effets suivent le panorama, épargnent les autres régions et réutili
         assert.equal(pile.length, 0);
         return { positions, traits };
     }
-    assert.deepEqual(dessiner(1, 0, 0), { positions: [], traits: [] });
-    assert.equal(textures, 0);
+    assert.deepEqual(dessiner(3, 0, 0), { positions: [], traits: [] });
+    assert.equal(textures(), 0);
     const sable = dessiner(5, 0, 0);
     assert.deepEqual(sable.positions[0], [-210, -14]);
     assert.notDeepEqual(sable.positions, dessiner(5, 0.2, 0).positions);
-    assert.equal(textures, 1);
+    assert.equal(textures(), 1);
     dessiner(5, 5, 1);
-    assert.equal(textures, 2);
+    assert.equal(textures(), 2);
     assert.equal(dessiner(2, 0, 0).traits.length, 0);
     assert.ok(dessiner(2, 1.32, 0).traits.length > 0);
     assert.ok(dessiner(2, 5.04, 1).traits.length > 0);
@@ -253,4 +259,26 @@ test("Les effets suivent le panorama, épargnent les autres régions et réutili
     assert.ok(eau.traits.length > 0);
     assert.notDeepEqual(eau.traits, dessiner(6, 1.1, 0).traits);
     assert.deepEqual(eau, dessiner(6, 1, 0));
+    const foret = dessiner(1, 1, 0);
+    assert.ok(foret.traits.length > 0);
+    assert.ok(foret.traits.every(([x, y]) => x >= 710 && x <= 877 && y >= 121 && y <= 205));
+    assert.deepEqual(foret.traits, dessiner(1, 1, 1).traits);
+    assert.notDeepEqual(foret.traits, dessiner(1, 1.1, 1).traits);
+});
+
+test("À Étheria le vent soulève peu les grains et les ramène doucement au sol", (t) => {
+    simulerTextures(t);
+    const grains = t => {
+        const points = [];
+        sableProche({ globalAlpha: 1, fillRect(x, y) { points.push([x, y]); },
+            save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, drawImage() {} }, t, 0, 0);
+        return points;
+    };
+    const avant = grains(0);
+    assert.ok(avant.length > 0);
+    for (const [i, [x, y]] of grains(0.1).entries()) {
+        const dx = (avant[i][0] - x + 1120) % 1120;
+        assert.ok(dx > 0 && dx < 11);
+        assert.ok(y >= 287 && y <= 322);
+    }
 });

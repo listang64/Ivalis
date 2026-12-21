@@ -1,4 +1,4 @@
-import { milieu, sableProche } from "./voyage_atmosphere.js?v=1";
+import { milieu, sableProche } from "./voyage_atmosphere.js?v=2";
 
 // Frise de voyage. Toutes les coordonnées sont en unités du dessin original.
 export const VITESSE_ROUTE = 82;
@@ -816,8 +816,8 @@ export function dessinateur(c) {
             end();
         }
     }
-    function particules(id, t, dist, nuit) {
-        if (id === 5) return sableProche(c, t, dist, nuit);
+    function particules(id, t, dist, nuit, sol) {
+        if (id === 5) return sableProche(c, t, sol, nuit);
         seed = 415 + id;
         const couleur = {
             1: "#ffdf52",
@@ -973,12 +973,12 @@ export function dessinateur(c) {
         if (avant && fondu < 1) {
             local();
             c.globalAlpha *= 1 - fondu;
-            particules(avant.id, t, route, nuitAvant);
+            particules(avant.id, t, route, nuitAvant, distance);
             end();
         }
         local();
         c.globalAlpha *= fondu;
-        particules(id, t, route, nuit);
+        particules(id, t, route, nuit, distance);
         end();
         if (info.signe) marker(groupe + 307, 111, t, bulle, info.signe);
         panneau(info, t, part, survol);

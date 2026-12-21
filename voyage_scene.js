@@ -1,7 +1,7 @@
 // La frise ne pilote ni la durée du voyage ni les votes. Le récit lui transmet
 // les étapes validées et le groupe fournit la fraction réellement parcourue.
-import { dessinateur, DUREE_PANORAMIQUE, VITESSE_ROUTE } from "./voyage_dessin.js?v=3";
-import { preparerAtmosphere } from "./voyage_atmosphere.js?v=1";
+import { dessinateur, DUREE_PANORAMIQUE, VITESSE_ROUTE } from "./voyage_dessin.js?v=4";
+import { preparerAtmosphere } from "./voyage_atmosphere.js?v=2";
 import { disperser } from "./voyage_sable.js?v=2";
 
 const PAYSAGES = {

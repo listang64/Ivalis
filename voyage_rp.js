@@ -21,7 +21,7 @@
 //  · LE DÉTECTEUR vérifie le contexte du récit après le vote unanime pour Partir.
 //  · LES LIEUX CITÉS dans la narration (apresLeMJ, MIA_LIEUX) entrent au registre des lieux connus (decouvertes.js).
 // =========================================================================
-import { contenuFrise, preparerEtapes, regionEtape, boutonsEtape, creerFrise } from "./voyage_scene.js?v=4";
+import { contenuFrise, preparerEtapes, regionEtape, boutonsEtape, creerFrise } from "./voyage_scene.js?v=5";
 import { distanceMarche, distanceRegion, positionLivre } from "./distances_carte.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, addDoc, collection, updateDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
