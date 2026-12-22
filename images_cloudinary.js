@@ -120,7 +120,9 @@
     }
 
     // --- DÉPOSER, SUPPRIMER ----------------------------------------------------------------------------------------------
-    async function deposer(source, { dossier, cle }, signer) {
+    // L'espace dit le type de ressource (« image » ou « video » : les sons, v654).
+    const envoi = (s, espace, geste) => `${API}${s.compte}/${(ESPACES[espace] || ESPACES.img).ressource}/${geste}`;
+    async function deposer(source, { dossier, cle, espace }, signer) {
         const params = cle ? { public_id: cle } : (dossier ? { folder: dossier } : {});
         const s = await signer("deposer", params);
         const form = new FormData();
@@ -128,7 +130,7 @@
         form.append("timestamp", s.timestamp); form.append("signature", s.signature);
         if (params.public_id) form.append("public_id", params.public_id);
         else if (params.folder) form.append("folder", params.folder);
-        const rep = await fetch(`${API}${s.compte}/image/upload`, { method: "POST", body: form });
+        const rep = await fetch(envoi(s, espace, "upload"), { method: "POST", body: form });
         // Saturé (429, 5xx) : on pourra réessayer ; une réponse sans adresse : l'image est refusée.
         if (rep.status === 429 || rep.status >= 500) throw Object.assign(new Error(`Cloudinary saturé (HTTP ${rep.status})`), { sature: true });
         const json = await rep.json().catch(() => null);
@@ -136,12 +138,12 @@
         const d = lire(json.secure_url);
         return { chemin: d ? d.chemin : String(json.public_id || ""), original: json.secure_url };
     }
-    async function supprimer(cle, signer) {
+    async function supprimer(cle, signer, espace) {
         const s = await signer("supprimer", { public_id: cle });
         const form = new FormData();
         form.append("public_id", cle); form.append("api_key", s.cle_api);
         form.append("timestamp", s.timestamp); form.append("signature", s.signature);
-        await fetch(`${API}${s.compte}/image/destroy`, { method: "POST", body: form });
+        await fetch(envoi(s, espace, "destroy"), { method: "POST", body: form });
     }
 
     G.IMAGES.enregistrerFournisseur("cloudinary", {

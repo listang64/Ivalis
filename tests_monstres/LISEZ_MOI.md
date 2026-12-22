@@ -13154,6 +13154,16 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v654 — La synthèse vocale : enregistrer un extrait, l'écouter en boucle dans quatre voix, l'affiner avec des tirettes
+
+Nico : « dans paramètres, tu vas me créer un nouvel outil synthèse vocale. Dedans, un bouton qui permet d'enregistrer un bout de voix et l'héberger sur Cloudinary. Et en dessous, cet extrait en répétition, quand on appuie sur un bouton, avec le modificateur de voix […] deux voix féminines et deux voix masculines différentes […] et la possibilité d'affiner avec des tirettes. Un super algorithme, qui sera utilisé plus tard pour le chat en direct dans le récit. »
+
+- **`voix_moteur.js`** : le modificateur, sans dépendance (page, fil audio, Node). Il suit la hauteur, repère chaque battement des cordes vocales, les repose à la nouvelle hauteur et change la gorge à part ; puis viennent le souffle et le grain rauque. Retard constant de 60 ms. `VOIX` : Callisto et Médée (féminines), Lysandre et Charon (masculines). `TIRETTES` : les huit réglages. Le vocal du récit n'est pas encore branché ; l'en-tête du fichier dit comment.
+- **`synthese_vocale.js`** (Paramètres › L'atelier, chargé à la demande) : un seul extrait à la fois, 20 secondes au plus, en WAV dans le dossier `Voix`. L'adresse de l'extrait et les voix retouchées sont gardées pour toute la table dans `Vocal_Config/synthese`.
+- **`images_service.js` / `images_cloudinary.js`** : `deposer(…, { espace: "son" })` envoie un son ; la suppression suit la sorte du fichier.
+- Banc : `synthese_vocale.mjs`. Le moteur d'abord (chaque voix à sa hauteur, chaque tirette fait ce qu'elle dit, rien ne le casse de 16 à 96 kHz), puis l'outil dans le livre, avec un faux micro et un faux Cloudinary.
+- `corrections_v566.mjs` accepte maintenant les versions plus récentes du service des images.
+
 ## v568 — Le nouveau livre ouvert et les nouvelles pages, au même endroit que les anciens
 
 Nico : « J'aimerais que tu me changes les images du livre ouvert, et des pages utilisées dans le livre. Et que tu leur rajoutes dans leurs liens le q_auto,f_auto/ […] Fais bien attention à ce que tout soit à la même place qu'avec les anciennes pages et livres, quitte à déformer la taille des nouvelles pages. »

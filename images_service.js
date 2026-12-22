@@ -18,7 +18,8 @@
 //                             largeur (nombre) ou un objet { largeur, hauteur, ajustement, rognage, qualite, format }.
 //    · original(ref)          l'adresse de l'image originale, sans aucune transformation.
 //    · id(ref) / cle(ref)     l'identifiant indépendant du fournisseur / la clé de stockage (sans extension).
-//    · deposer(source, { dossier, remplacer, regle }) → { id, url, original, cle } : envoie une image.
+//    · deposer(source, { dossier, remplacer, regle, espace }) → { id, url, original, cle } : envoie une image
+//                             (espace « son » : un son, v654).
 //    · deposerRetouchee(source, { dossier, retoucher }) : le dépôt en deux temps des images détourées.
 //    · supprimer(ref)         efface une image hébergée (rien si l'adresse n'est pas à nous).
 //    · pret()                 peut-on déposer ? (serveur de signature configuré, ou anciennes clés locales).
@@ -155,12 +156,13 @@
     // --- DÉPOSER, SUPPRIMER -----------------------------------------------------------------------------------------------
     // source : une adresse (http, data:) ou un Blob/File. dossier : le dossier de rangement (« Lieux », « PNJ »…).
     // remplacer : un identifiant, une adresse ou une clé à écraser (même clé, nouveau contenu).
-    async function deposer(source, { dossier = "", remplacer = "", regle: r } = {}) {
+    // espace : la sorte de fichier (« img » par défaut ; « son » pour un son, v654).
+    async function deposer(source, { dossier = "", remplacer = "", regle: r, espace = "img" } = {}) {
         const f = actif();
         if (!f) throw new Error("Aucun fournisseur d'images.");
         const cleARemplacer = remplacer ? (cle(remplacer) || String(remplacer)) : "";
-        const rep = await f.deposer(source, { dossier, cle: cleARemplacer }, signer);
-        const i = `img:${rep.chemin}`;
+        const rep = await f.deposer(source, { dossier, cle: cleARemplacer, espace }, signer);
+        const i = `${espace}:${rep.chemin}`;
         return { id: i, cle: cle(i), original: rep.original, url: url(rep.original, r) };
     }
     // Le dépôt en deux temps des images à retoucher (le détourage du fond magenta des portraits, des pions…) :
@@ -182,7 +184,7 @@
         const a = estId(ref) ? null : lireAdresse(ref);
         const f = a ? a.f : actif();
         if (!f || typeof f.supprimer !== "function" || !pret()) return false;
-        try { await f.supprimer(c, signer, a ? a.d : null); console.log(`[Images] Image supprimée : ${c}`); return true; }
+        try { await f.supprimer(c, signer, decouper(id(ref)).espace); console.log(`[Images] Image supprimée : ${c}`); return true; }
         catch (e) { console.error("[Images] La suppression de l'image :", e); return false; }
     }
 

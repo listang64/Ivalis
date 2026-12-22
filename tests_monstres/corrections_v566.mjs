@@ -46,10 +46,11 @@ await section(async () => {
   const ix = lire("index.html");
   const vTrace = Number((lire('trace_combat.js').match(/VERSION_IVALIS\s*=\s*(\d+)/) || [])[1]), vJson = JSON.parse(lire('version.json') || "{}").version;
   verifier("version 566 ou plus, identique dans trace_combat.js et version.json", vTrace >= 566 && vTrace === vJson, `${vTrace} / ${vJson}`);
-  const iService = ix.indexOf('<script src="images_service.js?v=1">'), iAdapt = ix.indexOf('<script src="images_cloudinary.js?v=4">');
+  const vDe = (f) => (ix.match(new RegExp(`<script src="${f}\\?v=(\\d+)">`)) || [])[1];                  // (v654) le numéro suit les livraisons
+  const iService = ix.indexOf(`<script src="images_service.js?v=${vDe("images_service.js")}">`), iAdapt = ix.indexOf(`<script src="images_cloudinary.js?v=${vDe("images_cloudinary.js")}">`);
   const iPremier = ix.search(/<script (type="module" )?src="(?!images_)/);
   verifier("index.html : le service puis l'adaptateur, chargés avant les autres scripts", iService > 0 && iAdapt > iService && iAdapt < iPremier, `${iService} ${iAdapt} ${iPremier}`);
-  verifier("…et dans l'importmap (les modules purs les importent)", ix.includes('"./images_service.js": "./images_service.js?v=1"') && ix.includes('"./images_cloudinary.js": "./images_cloudinary.js?v=4"'));
+  verifier("…et dans l'importmap (les modules purs les importent)", ["images_service.js", "images_cloudinary.js"].every(f => ix.includes(`"./${f}": "./${f}?v=${vDe(f)}"`)));
 
   // Aucun fichier du jeu (hors l'adaptateur) ne contient d'adresse Cloudinary ni de nom de compte.
   const jeu = fs.readdirSync(RACINE).filter(f => /\.(js|html|css)$/.test(f) && f !== "images_cloudinary.js");

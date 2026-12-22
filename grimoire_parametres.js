@@ -66,6 +66,8 @@
               ["test-ia", "Test IA", () => window.ouvrirTestIA()],
               ["studio", "Studio d'animation", () => window.ouvrirStudioAnimation && window.ouvrirStudioAnimation()],
               ["marche", "Animation marche", () => window.ouvrirStudioMarche()],
+              // (v654) Nico : « dans paramètres, un nouvel outil synthèse vocale » (synthese_vocale.js).
+              ["synthese", "Synthèse vocale", () => ouvrirSynthese()],
               // (v540) Nico : « fais-moi cet export directement dans mon jeu, dans paramètres,
               // que je n'aie rien à installer » (export_firestore.js).
               ["export", "Exporter la base (anonymisée)", () => montrer("export")],
@@ -341,8 +343,16 @@
         remise.enCours = false;
         if (vue === "remise" && actif()) montrer("remise");
     }
+    // (v654) LA SYNTHÈSE VOCALE (synthese_vocale.js, chargé seulement ici) : enregistrer un extrait, l'écouter dans les quatre voix.
+    let synthese = null;
+    async function ouvrirSynthese() {
+        try { synthese = synthese || await import("./synthese_vocale.js?v=1"); await synthese.charger(); }
+        catch (e) { console.error("Paramètres : la synthèse vocale", e); return; }
+        if (vue === "menu" && actif()) montrer("synthese");
+    }
     function html() {
         if (vue === "verrou") return htmlVerrou();
+        if (vue === "synthese") return synthese.html({ bouton, cadre, fleuron: FLEURON });
         if (vue === "remise") return htmlRemise();
         if (vue === "export") return htmlExport();
         if (vue === "menu") return htmlMenu();
@@ -362,6 +372,7 @@
             }, 900);
             return;
         }
+        if (vue === "synthese") { synthese.rempli(); return; }
         const sp = SOUS_PAGES[vue];
         if (!sp) return;
         const el = document.getElementById(vue);
@@ -382,6 +393,7 @@
     }
     // Avant que la double page ne soit réécrite : la fenêtre retourne à sa place.
     function ranger() {
+        if (synthese) synthese.arreter();              // (v654) ni micro ni boucle hors de sa page
         if (deplace) {
             const { el, parent, suivant } = deplace;
             deplace = null;
@@ -491,6 +503,7 @@
         if (a === "param-remise-apercu") { son(); apercuRemise(); return; }
         if (a === "param-remise-effacer") { son(); lancerRemise(); return; }
         if (a === "param-remise-recharger") { son(); location.reload(); return; }
+        if (vue === "synthese" && a.startsWith("param-synthese-")) { if (a !== "param-synthese-voix") son(); synthese.agir(a.slice(15), cible); return; }
         if (a === "param-ouvrir") {
             son();
             const entree = CATEGORIES.flatMap(c => c.entrees).find(e => e[0] === cible.dataset.cle);
