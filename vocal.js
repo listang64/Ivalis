@@ -712,8 +712,17 @@ function ecouterNiveaux() {
 // ---------------------------------------------------------------------
 //  LE RÉCIT (grimoire_recit.js) : la dictée et la lecture
 // ---------------------------------------------------------------------
-// La dictée du RP : le micro du vocal se ferme (les autres n'entendent pas
-// ce qu'on écrit, et la dictée a le micro pour elle) ; il se rouvre après.
+// Le récit public utilise sa propre copie locale du micro. Seule la piste
+// d'origine est transmise par WebRTC et suit le bouton de sourdine du joueur.
+function copierMicroPourRecit() {
+    if (!v.rejoint || v.dictee || v.piste?.readyState !== "live") return null;
+    const copie = v.piste.clone();
+    copie.enabled = true;
+    return new MediaStream([copie]);
+}
+
+// Seules les dictées confidentielles (discussions privées et conseil)
+// réservent le micro et interrompent la transmission au groupe.
 window.addEventListener("ivalis-dictee", (ev) => {
     const active = !!(ev.detail && ev.detail.active);
     if (active === v.dictee) return;
@@ -741,7 +750,7 @@ window.addEventListener("pagehide", () => {
 });
 
 window.GRIMOIRE_VOCAL = {
-    verifierPairs, ctx: () => v.ctx,
+    verifierPairs, copierMicroPourRecit, relancerSon, ctx: () => v.ctx,
     // (bancs) une liaison coupée net, de ce côté seulement, sans prévenir
     __couper: (id) => { const p = v.pairs.get(id); if (p) { try { p.pc.close(); } catch (e) {} } },
     entrer, sortir, rejoindre, quitter, couperMicro, basculerSourdine, basculerMuet, basculerReglage, poser,

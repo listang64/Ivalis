@@ -7,7 +7,9 @@ export function dicter(bouton, terminer, apercu) {
     let acquis = "", courant = "";
     const barres = [...bouton.querySelectorAll(".niveau-rp i")];
     const texte = () => [acquis, courant].filter(Boolean).join(" ").trim();
-    const annoncer = active => window.dispatchEvent(new CustomEvent("ivalis-dictee", { detail: { active } }));
+    // Éviter une seconde ouverture du micro, qui peut suspendre le vocal sur iPad.
+    const copie = window.GRIMOIRE_VOCAL?.copierMicroPourRecit?.();
+    flux = copie;
     function fermerMicro() {
         cancelAnimationFrame(image);
         flux?.getTracks().forEach(piste => piste.stop());
@@ -24,17 +26,17 @@ export function dicter(bouton, terminer, apercu) {
         clearTimeout(relance);
         fermerMicro();
         try { reco?.abort(); } catch {}
-        annoncer(false);
+        window.GRIMOIRE_VOCAL?.relancerSon?.();
         setTimeout(() => window.appliquerVolumesAudio?.(), 500);
         terminer(annuler ? "" : texte(), erreur, annuler);
     }
     async function niveau() {
         const Audio = window.AudioContext || window.webkitAudioContext;
-        if (!Audio || !navigator.mediaDevices?.getUserMedia) return;
+        if (!Audio || (!copie && !navigator.mediaDevices?.getUserMedia)) return;
         try {
             contexte = new Audio();
             contexte.resume().catch(() => {});
-            const son = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const son = copie || await navigator.mediaDevices.getUserMedia({ audio: true });
             if (finie || relache) { son.getTracks().forEach(p => p.stop()); return; }
             flux = son;
             const analyse = contexte.createAnalyser();
@@ -81,10 +83,12 @@ export function dicter(bouton, terminer, apercu) {
                 courant = "";
                 relance = setTimeout(ecouter, 180);
             };
-            session.start();
+            // Les navigateurs récents acceptent la piste audio en entrée.
+            // Les anciens ignorent cet argument et gardent leur micro par défaut.
+            if (copie) session.start(copie.getAudioTracks()[0]);
+            else session.start();
         } catch { finir("Impossible d’activer la dictée. Essaie le mode écrit."); }
     }
-    annoncer(true);
     bouton.classList.add("ecoute");
     niveau();
     ecouter();
@@ -93,10 +97,10 @@ export function dicter(bouton, terminer, apercu) {
         relacher() {
             if (finie || relache) return;
             relache = true;
-            fermerMicro();
             if (!reco) return finir();
             delai = setTimeout(() => finir(), 1800);
             try { reco.stop(); } catch { finir(); }
+            fermerMicro();
         }
     };
 }
