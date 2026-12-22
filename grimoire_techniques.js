@@ -30,7 +30,7 @@ import { db } from "./firebase-config.js?v=2";
 import { collection, getDocs, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 const COLLECTION = "Grimoire_Techniques";
-const ONGLETS = [["joueurs", "Joueurs / monstres"], ["creatures", "Créatures"]];
+const ONGLETS = [["joueurs", "Joueurs / monstres"]];
 // Les types d'armes de la Forge, dans l'ordre de son menu.
 const ARMES = [
     ["Arme légère CAC", "🗡️ Arme légère"], ["Arme lourde CAC", "🪓 Arme lourde"], ["Arme polyvalente", "⚔️ Arme polyvalente"],
@@ -216,16 +216,16 @@ function htmlZone(t, a) {
 // l'arme) ». Comme la carte du menu personnage (lignesEffets, grimoire_fiches.js) : une technique d'arme à distance a
 // toujours sa ligne Distance (ajoutée en tête s'il n'y en a pas) ; sans héros ni arme tenue, sa portée s'écrit
 // « (portée de l'arme) », plus la Distance posée à la Forge (« Portée de l'arme + 2 hexagones » → « +2 hexagones (portée de l'arme) »).
-const PORTEE_ARME = "(portée de l'arme)";
+const PORTEE_ARME = "(+ Portée de l’arme)";
 const texteDistanceArme = (desc) => {
-    const reste = String(desc || "").replace(/^\s*Portée de l'arme\s*\+\s*/i, "+").trim();
+    const reste = String(desc || "").replace(/^\s*Portée de l['’]arme\s*(\+)?\s*/i, "$1").trim();
     return reste && reste !== "+" ? `${reste} ${PORTEE_ARME}` : PORTEE_ARME;
 };
 function htmlTechnique({ t, cout, valeurs }) {
     const arme = etat.tri === "arme" || !t.Arme ? "" : `<span class="gt-arme">${echapper(t.Arme)}</span>`;
     const puissance = PLAGES.slice(1).map(([cle, titre]) =>
         valeurs[cle] ? `<span title="${titre} de base">${titre} ${valeurs[cle].toLocaleString("fr-FR")}</span>` : "").join("");
-    const aDistance = String(t.Arme || "").includes("Distance");
+    const aDistance = /distance/i.test(t.Arme || "");
     const ligne = (e, desc) => `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${echapper(e && e.nom)}</b> — ${echapper(desc)}</li>`;
     let effets = (t.Effets_Compiles || []).map(e => ligne(e, aDistance && e && e.nom === "Distance" ? texteDistanceArme(texteSeul(e.desc)) : texteSeul(e && e.desc))).join("");
     if (aDistance && !(t.Effets_Compiles || []).some(e => e && e.nom === "Distance")) effets = ligne({ nom: "Distance" }, PORTEE_ARME) + effets;
@@ -328,18 +328,16 @@ function html(tous) {
         `<button type="button" role="tab" class="gt-onglet${etat.onglet === id ? " actif" : ""}" data-gt="onglet" data-onglet="${id}" aria-selected="${etat.onglet === id}">${titre}</button>`).join("")}</div>`;
     const intro = etat.mode === "forge"
         ? `<p class="gt-intro">Les techniques du Grimoire que ce héros peut porter (son arme, le cap de ses caractéristiques). « Choisir » la pose dans la Forge : tu pourras encore la retoucher.</p>`
-        : etat.onglet === "creatures"
-            ? `<p class="gt-intro">Les compétences des créatures ennemies.</p>`
-            : `<p class="gt-intro">Les techniques que les joueurs peuvent prendre dans la Forge, et qui serviront aux monstres.</p>`;
+        : `<p class="gt-intro">Les techniques que les joueurs peuvent prendre dans la Forge, et qui serviront aux monstres.</p>`;
     const nouvelle = etat.mode === "forge" ? "" : `<button type="button" class="btn-parametres gt-nouvelle" data-gt="nouvelle">＋ Nouvelle technique</button>`;
     let corps;
     if (etat.erreur) corps = `<p class="gt-vide gt-alerte">${echapper(etat.erreur)}</p>`;
     else if (etat.techniques === null) corps = `<p class="gt-vide">Le Grimoire s'ouvre…</p>`;
     else if (!tous.length) corps = `<p class="gt-vide">${etat.mode === "forge" ? "Aucune technique du Grimoire n'est à la portée de ce héros pour l'instant." : "Aucune technique dans cet onglet."}</p>`;
     else corps = "";
-    // (v567) Nico : « dans le grimoire des techniques, rajoute en haut un compteur du nombre de techniques créées » (tous onglets).
-    const n = (etat.techniques || []).length;
-    const compteur = etat.techniques ? `<span class="gt-compteur" title="Les techniques créées dans le Grimoire (tous onglets)">${n} technique${n > 1 ? "s" : ""} créée${n > 1 ? "s" : ""}</span>` : "";
+    // (v567) Nico : « dans le grimoire des techniques, rajoute en haut un compteur du nombre de techniques créées ».
+    const n = tous.length;
+    const compteur = etat.techniques ? `<span class="gt-compteur" title="Techniques disponibles">${n} technique${n > 1 ? "s" : ""} créée${n > 1 ? "s" : ""}</span>` : "";
     return `<div class="forge-grimoire-entete"><h3>📖 Grimoire</h3>${compteur}<button type="button" class="btn-parametres" data-gt="fermer">Fermer</button></div>
         ${onglets}
         <div class="gt-corps">${intro}${nouvelle}
@@ -414,7 +412,7 @@ async function charger() {
 function ouvrir({ mode = "atelier" } = {}) {
     etat.tri = TRI_INITIAL;
     etat.mode = mode === "forge" ? "forge" : "atelier";
-    if (etat.mode === "forge") etat.onglet = "joueurs";
+    etat.onglet = "joueurs";
     etat.confirmer = null;
     effacerFiltres();
     const f = fenetre();
@@ -432,7 +430,7 @@ async function agir(c) {
     const a = c.dataset.gt, id = c.dataset.id;
     const tech = id ? (etat.techniques || []).find(t => t.id === id) : null;
     if (a === "fermer") { son(); fermer(); return; }
-    if (a === "onglet") { son(); etat.onglet = c.dataset.onglet === "creatures" ? "creatures" : "joueurs"; effacerFiltres(); etat.confirmer = null; dessiner(); return; }
+    if (a === "onglet") { son(); etat.onglet = "joueurs"; effacerFiltres(); etat.confirmer = null; dessiner(); return; }
     if (a === "filtre") {
         son();
         const k = c.dataset.cle;
@@ -485,7 +483,7 @@ async function agir(c) {
 function inscrite(tech) {
     if (!tech || !tech.id) return;
     if (Array.isArray(etat.techniques)) etat.techniques = [...etat.techniques.filter(t => t.id !== tech.id), tech];
-    etat.onglet = tech.Onglet === "creatures" ? "creatures" : "joueurs";
+    etat.onglet = "joueurs";
     dessiner();
 }
 

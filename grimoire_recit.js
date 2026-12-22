@@ -31,7 +31,7 @@
 //  (v302), 7-8 le sommaire du récit, 9… les pages du chapitre, toujours en
 //  nombre pair, puis la quatrième de couverture.
 // =========================================================================
-import { dicter, disperserEncre } from "./plume_recit.js?v=1";
+import { dicter, disperserEncre } from "./plume_recit.js?v=2";
 import { chargerMedaillon } from "./portrait_livre.js?v=3";
 import { db } from "./firebase-config.js?v=2";
 import { collection, doc, getDoc, getDocs, addDoc, updateDoc, setDoc, deleteDoc, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -1839,15 +1839,7 @@ async function envoyer() {
     etat.envoi = true;
     majInterface();
     try {
-        try {
-            const mots = surLeRecit() ? etat.elements.flatMap(el => [...el.querySelectorAll(".mot-rp")]) : [];
-            await disperserEncre(mots, annulation.signal);
-        } catch (e) { console.warn("Dispersion de l’encre indisponible", e); }
-        annulation.signal.throwIfAborted();
-        if (vue !== elts) return;
-        vue.efface = true;
-        rendre();
-        const livre = await new Promise((resolve, reject) => {
+        const reponse = new Promise((resolve, reject) => {
             annulation.signal.addEventListener("abort", () => reject(annulation.signal.reason), { once: true });
             Promise.resolve(prise).then(ok => {
                 annulation.signal.throwIfAborted();
@@ -1855,6 +1847,12 @@ async function envoyer() {
                 return reformuler(texte, heros, blocs, annulation.signal);
             }).then(resolve, reject);
         });
+        // La plume travaille pendant que l'encre se disperse. Même une
+        // réponse immédiate laisse le temps de voir le dernier souffle.
+        const mots = surLeRecit() ? etat.elements.flatMap(el => [...el.querySelectorAll(".mot-rp")]) : [];
+        const sable = disperserEncre(mots, annulation.signal, reponse)
+            .catch(e => console.warn("Dispersion de l’encre indisponible", e));
+        const [livre] = await Promise.all([reponse, sable]);
         annulation.signal.throwIfAborted();
         if (vue !== elts || partie !== window.ID_PARTIE_COURANTE) return;
         if (!livre) throw new Error("Mistral n’a pas rendu de récit. Réessaie.");
@@ -1864,6 +1862,8 @@ async function envoyer() {
         if (etat.verrou || plumeDUnAutre() || !mesHeros().some(h => h.idPersonnage === vue.auteur)
             || derniereNarration()?.Timestamp !== dernier?.Timestamp)
             throw new Error("La scène a changé. Relis le passage avant de le renvoyer.");
+        vue.efface = true;
+        rendre();
         vue.annulation = null;
         const date = window.DATE_EN_JEU_ACTUELLE || {};
         await addDoc(collection(db, "Messages_Chat"), {
@@ -1881,6 +1881,8 @@ async function envoyer() {
         vue.annulation = null;
         if (vue === elts) {
             etat.envoi = false;
+            // Restaurer aussi les mots partiellement effacés en cas de refus.
+            if (vue.lignes.length) etat.htmlPages = [];
             vue.efface = false;
             rendrePlume();
             rendre();

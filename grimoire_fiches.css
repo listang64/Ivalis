@@ -187,8 +187,6 @@
 .codex-armes { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.4) calc(var(--u) * 4); }
 .codex-armes .fiche-attente { width: 100%; }
 .codex-armes [hidden] { display: none !important; }
-/* v367 : l'arme choisie, seule, cerclée ; la toucher rouvre le choix. */
-.codex-armes .arme-forge.choisie { font-weight: bold; text-decoration: none; padding: 0 calc(var(--u) * 1.2); border: 1.5px solid #3a2210; border-radius: calc(var(--u) * 3); }
 .codex-armes.appelle { animation: codex-appelle 0.6s ease 2; }
 @keyframes codex-appelle { 50% { color: #6b1a10; transform: translateX(calc(var(--u) * 0.6)); } }
 .compte-tags { font-size: calc(var(--u) * 3); color: #5c3a21; }
@@ -401,12 +399,6 @@
 /* Le titre du codex, centré sur sa page (le compte des tags reste à droite). */
 .page-codex .entete-fiche { position: relative; justify-content: center; }
 .page-codex .compte-tags { position: absolute; right: 0; bottom: 0; }
-/* À l'ouverture : le choix de l'arme seul, en gros, au milieu de la page ; choisi,
-   il glisse en haut (grimoire_fiches.js, glisserChoixArme) et les effets montent en fondu. */
-.page-codex.au-centre .codex-armes { flex: 1; flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: center;
-  gap: calc(var(--u) * 2.6); font-size: calc(var(--u) * 4.6); padding-bottom: calc(var(--u) * 10); }
-.page-codex.au-centre .codex-armes .fiche-attente { width: auto; text-align: center; font-size: 0.82em; margin-bottom: calc(var(--u) * 1); }
-.page-codex.au-centre .codex-armes .arme-forge { font-size: 1em !important; align-self: center !important; }
 .page-codex.au-centre .codex-liste { display: none; }
 .codex-armes .arme-forge { transform-origin: 50% 50%; }
 /* Une grosse tache d'aquarelle par caractéristique, sous tous ses effets. */
@@ -508,3 +500,80 @@
 .message-recrue:empty { display: none; }
 .message-recrue { color: #81251c; }
 .parchemin-recrue .etape-recrue.faite { opacity: 0.65; text-decoration: line-through; }
+
+/* La Forge du livre. Les mêmes contrôles retournent dans la fenêtre DEV à la fermeture. */
+.page-forge .entete-fiche { justify-content:center; flex:none; }
+.forge-dans-livre { display:flex; flex-direction:column; gap:calc(var(--u)*1.5); }
+.forge-dans-livre :is(.forge-cout,.forge-btn-aide), .forge-dans-livre .forge-entete:not(:has(.forge-arme)),
+.forge-dans-livre .forge-element:empty, .forge-dans-livre #forge-contenu-carte:empty { display:none !important; }
+.forge-dans-livre .nom-forge-livre { text-align:center; }
+.forge-dans-livre .forge-libelle {
+    width:94%; margin:.5em auto .15em; padding:.48em .2em; box-sizing:border-box;
+    background:linear-gradient(90deg,transparent,#a6662820 14%,#8d4a202d 50%,#a6662820 86%,transparent);
+    border-block:1px solid #77431b66; letter-spacing:.14em; font-size:calc(var(--u)*3.1);
+}
+.forge-dans-livre .forge-bandeau { justify-content:center; flex-wrap:wrap; align-items:stretch; }
+.forge-dans-livre .forge-bandeau > .forge-surpuissance {
+    flex:0 0 100%; max-width:none; margin:0; text-align:center; font-size:calc(var(--u)*2.95); color:#65411f; line-height:1.15;
+}
+.forge-dans-livre .forge-bandeau > .forge-surpuissance:empty { display:none; }
+.forge-dans-livre .forge-medaillons { display:contents; }
+.forge-dans-livre :is(.forge-cap,.forge-medaillon) {
+    display:flex; flex:1 1 0; min-width:0; max-width:112px; flex-direction:column;
+    justify-content:center; align-items:center; gap:2px; min-height:calc(var(--u)*13);
+}
+.forge-dans-livre .forge-medaillon-valeur { font-size: min(26px,calc(var(--u)*5.5)); white-space:nowrap; }
+.forge-dans-livre .forge-medaillon-libelle { font-size:min(11px,calc(var(--u)*2.65)); letter-spacing:.1em; }
+.forge-dans-livre .forge-corps { order:1; }
+.forge-dans-livre .forge-entete { padding:.35em 0; }
+.forge-dans-livre .forge-arme-conteneur { margin-top:0; }
+.forge-dans-livre #forge-contenu-carte { padding:.6em 0; }
+.forge-dans-livre .forge-pied { display:flex; justify-content:center; gap:4%; }
+.forge-dans-livre .forge-pied :is(#btn-valider-forge,#forge-dissoudre) {
+    width:46%; margin:0; border-radius:10px; text-align:center; min-height:calc(var(--u)*10);
+    letter-spacing:.08em; font-weight:bold; text-shadow:none; line-height:1.15;
+}
+.forge-dans-livre .forge-valider:enabled:hover { background:#92440c1c !important; }
+.forge-dans-livre + .apercu-forge-livre { margin-top:0; }
+.apercu-forge-livre .fiche-attente { text-align:center; margin:1em 4%; padding:1.2em .5em; border-block:1px solid #73441748; }
+#confirmer-dissolution {
+    position:fixed; inset:0; margin:auto; width:min(80vw,410px); padding:28px; color:#41230e;
+    background:radial-gradient(ellipse,#fff1ce,#e8cf9f); text-align:center;
+    border:3px double #6f401b; outline:1px solid #ffdf97; outline-offset:-8px;
+    box-shadow:0 12px 55px #0f0705a6; border-radius:14px; font: bold 22px/1.26 'Almendra', Georgia, serif;
+}
+#confirmer-dissolution::backdrop { background:#110905ab; }
+#confirmer-dissolution p { margin:0 0 1em; }
+#confirmer-dissolution button {
+    background:#e9cf9d; border:1px solid #613318; color:#4e2717; border-radius:9px;
+    font:bold 17px Georgia,serif; padding:12px; width:36%; margin:0 3%; cursor:pointer;
+}
+#confirmer-dissolution [value=oui] { background:linear-gradient(#963a27,#591209); color:#ffe2ae; }
+
+/* Les six armes occupent au plus deux rangées de trois. Une fois l'arme
+   choisie, les effets ont la place et le raccourci reste accessible. */
+.page-codex .codex-armes { justify-content:center; align-content:center; gap:calc(var(--u)*1.8); }
+.page-codex.au-centre .codex-armes { flex:0 0 36%; }
+.page-codex .codex-armes .fiche-attente { text-align:center; margin:0 0 .45em; font-size:calc(var(--u)*4.3); }
+.page-codex .codex-armes .arme-forge {
+    display:flex; align-items:center; justify-content:center; gap:.3em; padding:.45em .55em;
+    min-height:calc(var(--u)*8); border:1px solid #754116a8; border-radius:2em;
+    background:radial-gradient(ellipse,#fff0cf6e,#a45c1a14); box-shadow:inset 0 0 0 2px #f7e2bb70, 0 2px 3px #4c24141a;
+    color:#422512; font-size:calc(var(--u)*3.4) !important; font-weight:bold; line-height:1.08; text-decoration:none;
+}
+.page-codex .arme-forge svg { flex:none; width:1.4em; height:1.4em; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.page-codex.au-centre .arme-forge { width:31%; flex-direction:column; min-height:calc(var(--u)*15); border-radius:calc(var(--u)*4); }
+.page-codex.au-centre .arme-forge svg { width:1.75em; height:1.75em; }
+.page-codex .codex-armes .arme-forge:is(:hover,.choisie) { color:#7f2a13; border-color:#8f431e; background:#b5682436; }
+.codex-ou { display:flex; align-items:center; gap:.6em; margin:0 5%; font:bold calc(var(--u)*6) 'Almendra',Georgia,serif; color:#683716; }
+.codex-ou::before, .codex-ou::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,transparent,#74401c); }
+.codex-ou::after { transform:scaleX(-1); }
+.page-codex .ouvrir-grimoire-codex {
+    display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:.55em;
+    color:#512808; font:bold calc(var(--u)*4.5)/1.15 'Almendra',Georgia,serif !important;
+}
+.livre-codex { width:39%; filter:drop-shadow(0 3px 2px #54280c40); transition:transform .24s ease; }
+.ouvrir-grimoire-codex:hover .livre-codex { transform:translateY(-3%) rotate(-3deg); }
+.page-codex:not(.au-centre) .codex-ou { display:none; }
+.page-codex:not(.au-centre) .ouvrir-grimoire-codex { flex:none; flex-direction:row; font-size:calc(var(--u)*3.4) !important; }
+.page-codex:not(.au-centre) .livre-codex { width:9%; }

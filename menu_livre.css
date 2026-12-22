@@ -4,7 +4,8 @@
   --haut-menu-livre: clamp(44px, 4.4vw, 72px);
   --bas-menu-livre: calc(var(--marge-haute, 0px) + var(--haut-menu-livre));
 }
-#ecran-grimoire:not(.visible) .menu-livre { display: none; }
+#ecran-grimoire:not(.visible) .menu-livre,
+#ecran-grimoire:not(.en-partie) :is(#menu-livre, #sous-menu-livre, .bandeau-son) { display: none; }
 .menu-livre {
   --h: var(--haut-menu-livre);
   position: absolute; inset: 0 0 auto; z-index: 75; box-sizing: border-box;

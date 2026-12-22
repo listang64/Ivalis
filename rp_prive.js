@@ -13,6 +13,7 @@
 //    · (v563) Nico : « les RP privés ne se font qu'au camp ; quitter le camp lors d'un RP privé fait quitter le dialogue
 //      privé » : refusé hors du camp ; le groupe parti (un voyage, une expédition, le camp en route), la scène se clôt.
 // =========================================================================
+import { chargerPortraitPrive } from "./portraits_prives.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, addDoc, collection, query, where } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -118,7 +119,7 @@ export async function commencer(o) {
         try { await setDoc(doc(db, PARTIES, p, "RP_Prives", id), { Joueur: j, Heros: o.heros.idPersonnage, Pnj: o.idPnj, Nom_Pnj: o.nomPnj, Ouvert: true, Debut: Date.now(), Date_Jeu: dateJeu() }); }
         catch (e) { console.warn("[Moment à part] La scène :", e); }
     }
-    scene = { id, p, idPnj: o.idPnj, nomPnj: o.nomPnj, fiche: o.fiche || {}, heros: o.heros, messages, attente: false, avant: (o.lignes || []).slice(-6), analyseJusqua, violences: 0, fini: false };
+    scene = { id, p, idPnj: o.idPnj, portrait: o.portrait, nomPnj: o.nomPnj, fiche: o.fiche || {}, heros: o.heros, messages, attente: false, avant: (o.lignes || []).slice(-6), analyseJusqua, violences: 0, fini: false };
     clorePerdues(p, j, id);   // (v537) les autres scènes de ce joueur restées ouvertes : lues et closes
     scene.k = window.DISCUSSION && window.DISCUSSION.connaissances ? window.DISCUSSION.connaissances({ p, idPnj: o.idPnj, heros: o.heros }).catch(() => ({})) : Promise.resolve({});
     // Le livre : la page du camp se ferme, la double page s'ouvre.
@@ -246,16 +247,16 @@ function maj(force) {
     const s = scene, sig = JSON.stringify([s.id, s.messages.length, s.attente, s.fini]);
     if (!force && sig === signature) return;
     signature = sig;
-    const url = (s.fiche || {}).URL_Cloudinary || "";
     pages.g.innerHTML = `<div class="contenu-page page-prive-gauche">
         <div class="entete-groupe">${lavis(TEINTE, "prive-titre")}<span class="titre-page-fiche">Un moment à part</span></div>${FLEURON}
-        <div class="portrait-prive">${url ? `<img src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false">` : `<span>${echapper(String(s.nomPnj).slice(0, 1).toUpperCase())}</span>`}</div>
+        <div class="portrait-prive"><span>${echapper(String(s.nomPnj).slice(0, 1).toUpperCase())}</span></div>
         <div class="nom-prive">${echapper(s.nomPnj)}</div>
         <p class="avec-prive">avec ${echapper(nomHeros(s.heros))}, à l'écart du camp</p>
         <p class="discret-prive">Ce moment n'appartient qu'à toi : les autres joueurs ne le voient pas.</p>
         <button type="button" class="bouton-aquarelle-camp" data-prive="camp">${lavis(TEINTE_CAMP, "prive-camp")}${cadre("prive-camp", 1.4)}<span>⛺ Revenir au camp</span></button>
       </div>`;
     const actif = document.activeElement, enCours = actif && actif.classList && actif.classList.contains("texte-prive") ? actif.value : null;
+    chargerPortraitPrive(pages.g.querySelector(".portrait-prive"), s);
     pages.d.innerHTML = `<div class="contenu-page page-prive-droite">
         <div class="recit-prive defile-fiche">${s.messages.map(m => `<div class="ligne-prive ${m.qui}">${m.qui === "pj" ? `<b>${echapper(s.heros.prenom || nomHeros(s.heros))}</b> ` : ""}${htmlTexte(m.texte)}</div>`).join("")}
           ${s.attente ? `<div class="ligne-prive mj attente-prive"><span></span><span></span><span></span></div>` : ""}</div>

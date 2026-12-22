@@ -103,7 +103,7 @@ export function dicter(bouton, terminer, apercu) {
 
 // On prélève les grains dans l'encre des mots visibles. Le front d'érosion
 // suit le même balayage que les particules et ne touche jamais au parchemin.
-export async function disperserEncre(mots, signal) {
+export async function disperserEncre(mots, signal, reponse) {
     if (!mots.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const visibles = mots.map(mot => ({ mot, r: mot.getBoundingClientRect() }))
         .filter(({r}) => r.width && r.height && r.right > 0 && r.left < innerWidth && r.top < innerHeight);
@@ -141,8 +141,19 @@ export async function disperserEncre(mots, signal) {
     try {
         await new Promise(resolve => {
             const debutAnimation = performance.now();
-            const limite = setTimeout(fin, 1350);
+            // Garder de l’encre et des grains en mouvement même quand la
+            // réponse tarde. Le dernier souffle commence à la réception.
+            const attente = ms => .55 * ms / (ms + 3300);
+            let limite, reprise, depart, duree, termine = false;
+            reponse.then(() => {
+                if (termine) return;
+                reprise = performance.now();
+                depart = attente(reprise - debutAnimation);
+                duree = (1 - depart) * 1750;
+                limite = setTimeout(fin, duree + 100);
+            }, fin);
             function fin() {
+                termine = true;
                 cancelAnimationFrame(frame);
                 clearTimeout(limite);
                 signal.removeEventListener("abort", fin);
@@ -150,7 +161,10 @@ export async function disperserEncre(mots, signal) {
             }
             signal.addEventListener("abort", fin, { once: true });
             function dessiner(maintenant) {
-                const t = (maintenant - debutAnimation) / 1200;
+                const ms = Math.max(0, maintenant - debutAnimation);
+                const uFin = Math.max(0, (maintenant - reprise) / duree);
+                const t = reprise === undefined ? attente(ms)
+                    : depart + (1 - depart) * uFin * (.38 + .62 * uFin);
                 if (signal.aborted || t >= 1) return fin();
                 for (const {mot, r} of visibles) {
                     const x = (t - debut(r.left - x0)) / (debut(r.width) + 0.06);
@@ -163,7 +177,7 @@ export async function disperserEncre(mots, signal) {
                     if (u < 0 || u >= 1) continue;
                     c.fillStyle = u < 0.18 ? "#563019" : g.phase < 3 ? "#ad6c2b" : "#dfab5a";
                     c.globalAlpha = (1 - u) ** 1.4;
-                    c.fillRect(g.x + g.vent * u * u, g.y - u * g.hauteur + 12 * u * Math.sin(g.phase + u * 10 + g.y * 0.04), g.taille, g.taille);
+                    c.fillRect(g.x + g.vent * u * u, g.y - u * g.hauteur + 12 * u * Math.sin(g.phase + u * 7 + g.y * 0.04 + ms * .002), g.taille, g.taille);
                 }
                 frame = requestAnimationFrame(dessiner);
             }

@@ -977,7 +977,7 @@ function majApercuForge() {
     const h = herosParId(heros);
     let data = null;
     try { data = typeof window.carteEnCoursDeForge === "function" ? window.carteEnCoursDeForge() : null; } catch (e) { console.warn("Le livre : l'aperçu de la Forge", e); }
-    if (!data || !h) { ici.innerHTML = `<p class="fiche-attente">L'encart de la technique s'écrira ici, effet après effet.</p>`; return; }
+    if (!data || !h) { ici.innerHTML = `<p class="fiche-attente">L'encart de la technique s'écrira ici, effet par effet.</p>`; return; }
     const sig = JSON.stringify(data);
     if (sig === majApercuForge.sig && ici.querySelector(".carte-encre")) return;
     majApercuForge.sig = sig;
@@ -1026,12 +1026,47 @@ const ARMES_FORGE = [
     ["Arme légère CAC", "Arme légère"], ["Arme lourde CAC", "Arme lourde"], ["Arme polyvalente", "Arme polyvalente"],
     ["Arme légère Distance", "Arme à distance"], ["Magie", "Magie"], ["Sans arme / Arme rp", "Sans arme"]
 ];
+// Silhouettes en encre, dans le même ordre que les types de la Forge.
+const INSIGNES_ARMES = {
+    "Arme légère CAC": "M8 22l13-17 6-1-2 6-15 14M5 19l8 8m-4-4-5 5m-2-2 4 4",
+    "Arme lourde CAC": "M4 28 24 4l3 2L7 30ZM14 4q6 5 15 10l-2 10q-8-6-10-12Q10 10 5 9Z",
+    "Arme polyvalente": "M7 25 26 6m-2 9 2-9-9 2M4 20l8 8m-4-4-5 5m17-9 9 9m-9-2 7-7M12 14 5 8 4 4l5 2 5 6",
+    "Arme légère Distance": "M4 5q20 2 22 22L4 5Zm1 22L28 4l-7 1m7-1-1 7M4 22l1 5 5 1",
+    "Magie": "m16 2 3 10 10 4-10 3-3 11-3-11-10-3 10-4ZM5 4l4 4m15 16 3 3M5 27l4-4m14-14 4-4",
+    "Sans arme / Arme rp": "M8 28Q2 21 5 12q2-3 5 0V7q2-5 5 0V5q3-5 5 0v3q3-5 5 0v4q4-3 4 2v5l-4 9ZM10 12l8 2q2 4-5 4l3 6m-1-17v6m5-5v7m5-3v5"
+};
+const GRIMOIRE_CODEX = `<svg class="livre-codex" viewBox="0 0 160 112" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M5 26l15-3q32-6 60 8 30-16 60-8l15 3 3 72q-39-10-72 6-6 7-12 0Q40 88 2 98Z" fill="#57321d" stroke-width="2"/>
+    <path d="M10 19q34-9 70 9 36-18 70-9l3 72q-37-8-73 9Q44 83 7 91Z" fill="#c1995d" stroke-width="2"/>
+    <path d="M15 12Q49 6 80 25q31-19 65-13l3 74q-39-6-68 11-29-17-68-11Z" fill="#efdbab" stroke-width="2"/>
+    <path d="M80 25v72M20 18Q44 14 74 28v57Q49 74 18 79Zm120 0q-24-4-54 10v57q25-11 56-6Z"/>
+    <path d="m47 27 4 14 13 6-13 3-5 15-3-16-13-6 13-2ZM94 36q17-9 38-9m-38 18q18-9 37-9m-37 18q17-8 39-9M94 63q12-6 29-8" stroke-width="2"/>
+    <path d="M99 77q7-3 15-3l1 33-9-7-7 9Z" fill="#92351c"/>
+</svg>`;
+function confirmerDissolution() {
+    if (!forgeDansLeLivre || document.getElementById("confirmer-dissolution")) return;
+    const dialogue = document.createElement("dialog");
+    dialogue.id = "confirmer-dissolution";
+    dialogue.setAttribute("aria-labelledby", "question-dissolution");
+    dialogue.innerHTML = `<form method="dialog">
+        <p id="question-dissolution">Êtes-vous certain d’annuler la création de cette compétence ?</p>
+        <button value="oui">OUI</button><button value="non" autofocus>NON</button></form>`;
+    document.body.append(dialogue);
+    dialogue.onclose = () => {
+        dialogue.remove();
+        if (!forgeDansLeLivre || dialogue.returnValue !== "oui") return;
+        majCodex.choixOuvert = false;
+        window.dissoudreCreationForge();
+        pagesFiche["forge-g"].querySelector(".defile-fiche").scrollTop = 0;
+    };
+    dialogue.showModal();
+}
 // Magie et Sans arme se forgent toujours, quelle que soit l'arme en main.
 const ARMES_TOUJOURS_FORGE = ["Magie", "Sans arme / Arme rp"];
 function htmlForgeVide() {
     return [`<div class="contenu-page page-forge"><div class="entete-fiche"><span class="titre-page-fiche">La Forge</span></div>
               <p class="fiche-attente">Depuis les compétences, « Forger une compétence » ouvre ici l'enclume.</p></div>`,
-            `<div class="contenu-page page-forge page-codex"><div class="entete-fiche"><span class="titre-page-fiche">Le codex</span></div>
+            `<div class="contenu-page page-forge page-codex"><div class="entete-fiche"><span class="titre-page-fiche">Le Codex</span></div>
               <p class="fiche-attente">Les effets s'écriront ici, avec ce qu'ils font.</p></div>`];
 }
 function preparerPagesForge() {
@@ -1055,23 +1090,37 @@ async function ouvrirForge() {
     g.innerHTML = `<div class="contenu-page page-forge defile-fiche"><div class="entete-fiche"><span class="titre-page-fiche">La Forge</span></div>
         <div class="forge-dans-livre" id="forge-livre-gauche"></div>
         <div class="apercu-forge-livre" id="forge-livre-apercu"></div></div>${FLECHE_DEFILE}`;
-    d.innerHTML = `<div class="contenu-page page-forge page-codex au-centre"><div class="entete-fiche"><span class="titre-page-fiche">Le codex</span>
+    d.innerHTML = `<div class="contenu-page page-forge page-codex au-centre"><div class="entete-fiche"><span class="titre-page-fiche">Le Codex</span>
         <span class="compte-tags" id="forge-livre-tags"></span></div>
         <div class="codex-armes" id="forge-livre-armes">
           <p class="fiche-attente">D'abord, l'arme de la technique :</p>
-          ${ARMES_FORGE.map(([v, t]) => `<button type="button" class="lien-fiche arme-forge" data-action="fiches" data-fa="arme" data-arme="${echapper(v)}">${t}</button>`).join("")}
+          ${ARMES_FORGE.map(([v, t]) => `<button type="button" class="arme-forge" data-action="fiches" data-fa="arme" data-arme="${echapper(v)}">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="${INSIGNES_ARMES[v]}"/></svg>${t}</button>`).join("")}
         </div>
+        <div class="codex-ou">OU</div>
+        <button type="button" class="ouvrir-grimoire-codex" data-action="fiches" data-fa="grimoire">
+          ${GRIMOIRE_CODEX}<span>Chercher dans le Grimoire..</span>
+        </button>
         <div class="defile-fiche codex-liste" id="forge-livre-codex"></div></div>${FLECHE_DEFILE}`;
     const modale = document.getElementById("modale-creation-competence");
     const gauche = g.querySelector("#forge-livre-gauche");
     forgeDansLeLivre = true;
     if (modale) [...modale.children].forEach(el => ranger(el, gauche));
+    const nom = document.createElement("div");
+    nom.className = "nom-forge-livre";
+    gauche.prepend(nom);
+    ranger(gauche.querySelector(".forge-libelle"), nom);
+    ranger(gauche.querySelector("#forge-nom"), nom);
+    // Le texte de surpuissance peut occuper plusieurs lignes selon la race.
+    ranger(gauche.querySelector("#forge-surpuissance"), gauche.querySelector(".forge-bandeau"));
+    gauche.querySelector(".forge-pied").insertAdjacentHTML("beforeend",
+        `<button type="button" class="btn-parametres forge-valider" id="forge-dissoudre" data-action="fiches" data-fa="dissoudre">DISSOUDRE</button>`);
     const menu = document.getElementById("forge-menu-caracs");
     ranger(menu, d.querySelector("#forge-livre-codex"));
     document.body.classList.add("forge-livre");
     // v318 — Nico : « une couleur aquarelle dans ses bulles, quelque chose de
-    // léger » : un lavis sous le cap, la fatigue, l'initiative et l'aide.
-    [[".forge-cap", "beige"], [".forge-medaillon-fatigue", "jaune"], [".forge-medaillon-initiative", "bleu"], [".forge-btn-aide", "vert"]].forEach(([sel, teinte]) => {
+    // léger » : un lavis sous le cap, la fatigue, et l'initiative.
+    [[".forge-cap", "beige"], [".forge-medaillon-fatigue", "jaune"], [".forge-medaillon-initiative", "bleu"]].forEach(([sel, teinte]) => {
         const el = gauche.querySelector(sel);
         if (el && !el.querySelector(":scope > .lavis-bulle")) el.insertAdjacentHTML("afterbegin", lavis(teinte, "forge-" + teinte).replace('class="lavis ', 'class="lavis lavis-bulle '));
     });
@@ -1193,7 +1242,9 @@ function fermerForge(versCompetences) {
     forgeDansLeLivre = false;
     majSousMenuForge();
     document.body.classList.remove("forge-livre");
-    [...ranges.keys()].filter(el => el.closest && el.closest(".page-forge")).forEach(remettre);
+    document.getElementById("confirmer-dissolution")?.close("non");
+    document.getElementById("forge-dissoudre")?.remove();
+    [...ranges.keys()].filter(el => el.closest && el.closest(".page-forge")).reverse().forEach(remettre);
     preparerPagesForge();
     majPlus(true);
     if (versCompetences) aller(pagesFiche["comp-g"]);
@@ -1593,6 +1644,8 @@ function agir(cible) {
     if (fa === "effacer") { if (typeof window.supprimerCompetencePerso === "function") { window.ID_PERSONNAGE_DECK = h.idPersonnage; window.supprimerCompetencePerso(cible.dataset.id).then(() => majPlus(true)); } return; }
     if (fa === "forger") { son(); ouvrirForge(); return; }
     if (fa === "fermer-forge") { son(); if (typeof window.fermerForgeCompetence === "function") window.fermerForgeCompetence(); else fermerForge(true); return; }
+    if (fa === "grimoire") { son(); window.ouvrirGrimoireForge(); return; }
+    if (fa === "dissoudre") { son(); confirmerDissolution(); return; }
     if (fa === "arme") {
         son();
         const choisie = window.forgeState && window.forgeState.armePrincipale;

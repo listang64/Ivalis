@@ -306,7 +306,7 @@ export async function agir(cible) {
     }
     if (mb === "parler" && id) {
         son();
-        return window.DISCUSSION?.ouvrir({ id, nom: cible.dataset.nom, fiche: infos[id]?.fiche || {}, depuis: "" });
+        return window.DISCUSSION?.ouvrir({ id, nom: cible.dataset.nom, portrait: infos[id]?.portrait, fiche: infos[id]?.fiche || {}, depuis: "" });
     }
     if (mb === "liens" && id) {
         son();

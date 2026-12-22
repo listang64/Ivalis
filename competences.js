@@ -1682,6 +1682,21 @@ function effetsDeLaForge(garder) {
 
 // =========================================================================
 
+// Une dissolution conserve le héros, ses caractéristiques et les effets
+// accessibles. Rien n'est écrit dans sa collection de compétences.
+function reinitialiserCreationForge() {
+    Object.assign(window.forgeState, {
+        actions: [], isCapReached: false, armePrincipale: null, zoneActionIdEnCours: null,
+        selectedZoneHexes: [], surChoixElement: null, elementsInterdits: [], listeChoixLien: null
+    });
+    document.getElementById("forge-nom").value = "";
+}
+window.dissoudreCreationForge = function() {
+    if (window.forgeState.modeGrimoire || window.OUVERTURE_FORGE_EN_COURS || window.forgeState.sauvegarde) return;
+    reinitialiserCreationForge();
+    window.rafraichirForge();
+};
+
 window.ouvrirCreationCompetence = async function() {
     // Garde-fou anti double-appui : le bouton était réputé "buggé" (il fallait cliquer plusieurs
     // fois, ou fermer/rouvrir la fiche). La vraie cause : la fonction relançait 3 lectures
@@ -1715,16 +1730,9 @@ window.ouvrirCreationCompetence = async function() {
             window.masquerApercuCarteHD();
         }
 
-        window.forgeState.actions = [];
-        window.forgeState.isCapReached = false;
-        window.forgeState.armePrincipale = null;
-        // (v541) La Forge d'un héros, pas celle du Grimoire des techniques.
         window.forgeState.modeGrimoire = null;
-        // Une Forge neuve : le bouton dit ce qu'il fera, pas ce qu'il faisait.
-        const btnValiderForge = document.getElementById("btn-valider-forge");
-        if (btnValiderForge) btnValiderForge.innerText = LIBELLE_VALIDER_FORGE;
-
-        document.getElementById("forge-nom").value = "";
+        reinitialiserCreationForge();
+        document.getElementById("btn-valider-forge").innerText = LIBELLE_VALIDER_FORGE;
 
         const idPerso = document.getElementById("champ-id-personnage").value;
         window.forgeState.idPersonnage = idPerso;
@@ -1908,15 +1916,22 @@ function estSeulementPhysique(effet) {
 }
 
 // LE SOUS-EFFET DISTANCE N'EST PAS POUR TOUTES LES ARMES (règle de Nico) :
-// seulement une arme polyvalente, une arme à distance, la magie — ou, quelle
-// que soit l'arme, une action de soin (un soin se lance de loin).
+// Les soins et la Provocation autonome ont leurs propres exceptions.
 window.armePermetDistance = function(arme) {
     const a = String(arme || "");
     return a === "Arme polyvalente" || a === "Magie" || a.includes("Distance");
 };
+// La Provocation autonome se lance à distance en achetant des cases.
+// Avec une attaque lourde sur la carte, elle garde la portée de mêlée.
+const degatsLourds = effet => /attaque lourde|dégâts physiques?/i.test(effet?.Nom);
+function frappeLourde(arme, actions) {
+    return arme === "Arme lourde CAC" && actions.some(a => degatsLourds(a.baseEffet)
+        || Object.keys(a.mods || {}).some(id => degatsLourds(window.forgeState.effetsBDD.find(e => e.id === id))));
+}
 window.distancePermiseSurAction = function distancePermiseSurAction(act, arme) {
     if (window.armePermetDistance(arme)) return true;
     const nom = ((act && act.baseEffet && act.baseEffet.Nom) || "").toLowerCase();
+    if (/^provocations?$/.test(nom.trim())) return !frappeLourde(arme, window.forgeState.actions);
     return (nom.includes("soin") || nom.includes("guérison") || nom.includes("guerison")) && !nom.includes("bouclier");
 };
 const distancePermiseSurAction = window.distancePermiseSurAction;
@@ -1937,8 +1952,10 @@ function purgerIncompatibilitesArme() {
         });
     }
 
-    // Une Distance posée avant de changer d'arme tombe si la nouvelle ne la
-    // permet pas (sauf sur un soin).
+    purgerDistancesInterdites();
+}
+
+function purgerDistancesInterdites() {
     window.forgeState.actions.forEach(act => {
         if (distancePermiseSurAction(act, window.forgeState.armePrincipale)) return;
         Object.keys(act.mods).forEach(modId => {
@@ -1977,6 +1994,7 @@ window.ajouterComposantPrincipal = function(effetId) {
             modsDuree: {},
             ...(lien || {})
         });
+        if (degatsLourds(eff) && window.forgeState.armePrincipale === "Arme lourde CAC") purgerDistancesInterdites();
         window.rafraichirForge();
     };
 
@@ -2154,19 +2172,20 @@ window.modifierActionCount = function(idInst, delta) {
 
 window.modifierModCount = function(idInst, modId, delta) {
     const act = window.forgeState.actions.find(a => a.idInst === idInst);
+    const modEffet = window.forgeState.effetsBDD.find(e => e.id === modId);
+    if (!act || !modEffet) return;
+    if (delta > 0 && modEffet.Nom === "Distance"
+        && !distancePermiseSurAction(act, window.forgeState.armePrincipale)) return;
     act.mods[modId] = (act.mods[modId] || 0) + delta;
-
     if (act.mods[modId] <= 0) {
         delete act.mods[modId];
-        if (act.modsDuree && act.modsDuree[modId] !== undefined) delete act.modsDuree[modId];
-        const modEffet = window.forgeState.effetsBDD.find(e => e.id === modId);
-        if (modEffet && modEffet.Nom === "Zone") act.zoneHexes = [];
+        if (act.modsDuree) delete act.modsDuree[modId];
+        if (modEffet.Nom === "Zone") act.zoneHexes = [];
     } else {
-        const modEffet = window.forgeState.effetsBDD.find(e => e.id === modId);
-        if (act.mods[modId] > getMaxStacks(modEffet)) act.mods[modId] = getMaxStacks(modEffet);
+        act.mods[modId] = Math.min(act.mods[modId], getMaxStacks(modEffet));
+        if (degatsLourds(modEffet) && window.forgeState.armePrincipale === "Arme lourde CAC") purgerDistancesInterdites();
     }
-    
-    const modEffet = window.forgeState.effetsBDD.find(e => e.id === modId);
+
     if (modEffet && modEffet.Nom === "Zone") {
         if (act.zoneHexes.length === 0 && act.mods[modId] > 0) act.zoneHexes = [];
     }
@@ -2781,7 +2800,7 @@ function etatSousEffet(mod, actionCourante, activeTags) {
     // défense magique — il lui faut donc une action à dégâts magiques.
     const estIncompatibleLumiere = (nomModLower.startsWith("lumi") || nomModLower === "magie du sang")
         && !actionADegatsMagiques(actionCourante);
-    // LA DISTANCE : arme polyvalente, à distance, magie — ou un soin.
+    // Même règle pour le menu, les boutons + et un changement d’arme.
     const estIncompatibleDistance = mod.Nom === "Distance"
         && typeof window.distancePermiseSurAction === "function"
         && !window.distancePermiseSurAction(actionCourante, window.forgeState.armePrincipale);
@@ -3334,6 +3353,7 @@ window.chargerTechniqueDansLaForge = function(tech) {
     if (!actions) return false;
     window.forgeState.actions = actions;
     window.forgeState.armePrincipale = tech.Arme || null;
+    if (frappeLourde(tech.Arme, actions)) purgerDistancesInterdites();
     const nom = document.getElementById("forge-nom");
     if (nom) nom.value = tech.Nom || "";
     window.rafraichirForge();
@@ -3373,7 +3393,7 @@ window.ouvrirForgeGrimoire = async function({ onglet = "joueurs", technique = nu
 // Le libellé du bouton de la Forge, au repos. Il restait sur « Forge en
 // cours... » après une forge réussie : à la réouverture, le bouton parlait
 // encore de la technique d'avant.
-const LIBELLE_VALIDER_FORGE = "✔️ Forger cette compétence";
+const LIBELLE_VALIDER_FORGE = "FORGER";
 const LIBELLE_GRIMOIRE_FORGE = "📖 Inscrire au Grimoire";
 
 // LA TECHNIQUE EN COURS, telle qu'elle serait forgée (v316) : l'aperçu de
@@ -3395,6 +3415,19 @@ window.carteEnCoursDeForge = function() {
 };
 
 window.sauvegarderCompetence = async function() {
+    const fs = window.forgeState;
+    if (fs.sauvegarde) return;
+    fs.sauvegarde = true;
+    const annuler = document.getElementById("forge-dissoudre");
+    if (annuler) annuler.disabled = true;
+    try { await enregistrerCompetence(); }
+    finally {
+        fs.sauvegarde = false;
+        if (annuler) annuler.disabled = false;
+    }
+};
+
+async function enregistrerCompetence() {
     const nomCompetence = document.getElementById("forge-nom").value.trim();
     const arme = window.forgeState.armePrincipale || "Non spécifié";
 
@@ -3403,7 +3436,7 @@ window.sauvegarderCompetence = async function() {
 
     const fatigue = parseInt(document.getElementById("forge-fatigue-val").innerText);
     const initiative = parseInt(document.getElementById("forge-initiative-val").innerText);
-    const coutPc = parseFrenchFloat(document.getElementById("forge-cout-pc").innerText.replace(" PC", ""));
+    const coutPc = Number(window.forgeState.bilan.totalPC.toFixed(1));
 
     const btn = document.getElementById("btn-valider-forge");
     const libelleInitial = btn.innerText;

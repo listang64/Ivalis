@@ -24,6 +24,7 @@
 //      liens des deux côtés, l'humeur, les souvenirs ; sans témoin, sans trace
 //      dans le récit.
 // =========================================================================
+import { chargerPortraitPrive } from "./portraits_prives.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { collection, query, where, getDocs, getDoc, orderBy, doc, setDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -232,7 +233,7 @@ export async function ouvrir(s) {
     if (refus) { alert(refus); return false; }
     const p = window.ID_PARTIE_COURANTE;
     const heros = window.GROUPE.herosDeLaPartie().find(h => h.idJoueur === moi());
-    d = { p, id: `${Date.now()}_${s.id}`, idPnj: s.id, nomPnj: s.nom || (s.fiche || {}).Nom_PNJ || "?", fiche: s.fiche || {}, depuis: s.depuis || "", heros, joueur: moi(),
+    d = { p, id: `${Date.now()}_${s.id}`, idPnj: s.id, portrait: s.portrait, nomPnj: s.nom || (s.fiche || {}).Nom_PNJ || "?", fiche: s.fiche || {}, depuis: s.depuis || "", heros, joueur: moi(),
           lignes: [{ qui: "pnj", texte: "Oui ?" }], dateJeu: dateJeu(), ouverte: Date.now(), attente: false, fini: false, k: null };
     construire();
     rattraper(p, d.id);
@@ -253,7 +254,7 @@ function construire() {
     const h = d.heros;
     fenetre.innerHTML = `
       ${avatar(h.urlCloudinary || h.urlAvatarEquipe || h.urlPortraitReference || "", nomHeros(h), "pj")}
-      ${avatar((d.fiche || {}).URL_Cloudinary || "", d.nomPnj, "pnj")}
+      ${avatar("", d.nomPnj, "pnj")}
       <div class="encart-dp pnj"><div class="texte-dp"></div><div class="suite-dp"></div></div>
       <form class="encart-dp pj" autocomplete="off">
         <div class="nom-dp">${echapper(h.prenom || nomHeros(h))}</div>
@@ -264,6 +265,7 @@ function construire() {
       <div class="rappel-dp" hidden></div>
       <button type="button" class="quitter-dp">Quitter la discussion</button>
       ${auCampIci() ? `<button type="button" class="inviter-dp">L'inviter en privé</button>` : ""}`;
+    chargerPortraitPrive(fenetre.querySelector(".avatar-dp.pnj"), d);
     document.body.appendChild(fenetre);
     $(".quitter-dp").addEventListener("click", () => fermer("joueur"));
     // (v503) Nico : « en discussion privée avec un personnage au camp, un bouton en haut : L'inviter en privé ; ça ouvre
@@ -272,7 +274,7 @@ function construire() {
     if (inviter) inviter.addEventListener("click", async (e) => {
         e.stopPropagation();
         if (!d || !window.RP_PRIVE) return;
-        const x = { idPnj: d.idPnj, nomPnj: d.nomPnj, fiche: d.fiche, heros: d.heros, lignes: d.lignes.slice() };
+        const x = { idPnj: d.idPnj, portrait: d.portrait, nomPnj: d.nomPnj, fiche: d.fiche, heros: d.heros, lignes: d.lignes.slice() };
         await fermer("joueur");
         window.RP_PRIVE.commencer(x);
     });

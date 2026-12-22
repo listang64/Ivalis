@@ -474,7 +474,7 @@ async function agir(cible) {
         const s = (donnees.suiveurs || []).find(x => x.id === cible.dataset.id && x.etat === "avec");
         if (!s || !window.DISCUSSION) return;
         son();
-        window.DISCUSSION.ouvrir({ id: s.id, nom: s.nom, fiche: s.fiche || {}, depuis: s.depuis || "" });
+        window.DISCUSSION.ouvrir({ id: s.id, nom: s.nom, portrait: s.image, fiche: s.fiche || {}, depuis: s.depuis || "" });
         return;
     }
     if (gp === "renvoyer") {
