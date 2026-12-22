@@ -176,6 +176,7 @@ function persoDocVersFront(id, d) {
     psychologie: d.Psychologie || "",
     traits: d.Traits_Psy && typeof d.Traits_Psy === "object" ? { ...d.Traits_Psy } : null,
     totemsConnus: Array.isArray(d.Totems_Connus) ? d.Totems_Connus.slice() : [],   // (v512) les totems que le Chaman connaît
+    voix: d.Voix || null,   // (v655) { base, reglages, origine } : la voix du personnage en RP oral (voix_moteur.js) ; null : celle du joueur
     expression: d.Expression_Du_Visage || "",
     idFaction: d.ID_Faction || "",
     PV_Max: d.PV_Max || 0,
@@ -2231,6 +2232,7 @@ function frontVersPersoDoc(donnees, idPersonnage) {
     Psychologie: donnees.psychologie || "",   // (v510)
     Traits_Psy: donnees.traits && typeof donnees.traits === "object" ? { ...donnees.traits } : null,
     Totems_Connus: Array.isArray(donnees.totemsConnus) ? donnees.totemsConnus.slice() : [],   // (v512)
+    Voix: donnees.voix || null,   // (v655)
     Expression_Du_Visage: donnees.expression || "",
     ID_Faction: donnees.idFaction || "",
     // 🔻 NOUVEAU : On sauvegarde les états altérés ! 🔻

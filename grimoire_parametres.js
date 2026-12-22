@@ -346,13 +346,13 @@
     // (v654) LA SYNTHÈSE VOCALE (synthese_vocale.js, chargé seulement ici) : enregistrer un extrait, l'écouter dans les quatre voix.
     let synthese = null;
     async function ouvrirSynthese() {
-        try { synthese = synthese || await import("./synthese_vocale.js?v=1"); await synthese.charger(); }
+        try { synthese = synthese || await import("./synthese_vocale.js?v=2"); await synthese.charger(); }
         catch (e) { console.error("Paramètres : la synthèse vocale", e); return; }
         if (vue === "menu" && actif()) montrer("synthese");
     }
     function html() {
         if (vue === "verrou") return htmlVerrou();
-        if (vue === "synthese") return synthese.html({ bouton, cadre, fleuron: FLEURON });
+        if (vue === "synthese") return synthese.html({ cadre, fleuron: FLEURON, geste: g => `data-action="param-synthese-${g}"` });
         if (vue === "remise") return htmlRemise();
         if (vue === "export") return htmlExport();
         if (vue === "menu") return htmlMenu();

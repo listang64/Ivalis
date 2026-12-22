@@ -26,6 +26,9 @@
 //  navigateur refuse le micro. Les serveurs STUN de Google suffisent à la
 //  plupart des connexions ; un relais TURN (réseaux d'entreprise, 4G stricte)
 //  peut s'ajouter dans Firestore : Vocal_Config/ice, { Serveurs: [...] }.
+//
+//  (v655) Pendant « Paroles » (RP oral), les autres reçoivent la voix du
+//  personnage : le micro passe par voix_moteur.js avant de partir (prendreVoix).
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { collection, doc, setDoc, deleteDoc, addDoc, getDoc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -77,6 +80,7 @@ const v = {
     coupe: false, sourdine: false, dictee: false, lecture: false, muets: new Set(),
     pairs: new Map(), attente: [], file: Promise.resolve(),
     ctx: null, analyseLocale: null, sourceLocale: null, parleMoi: false, parleMoiJusqua: 0,
+    masque: null,                        // (v655) la voix du personnage : { pret, filtre, piste, parle, retour }
     note: ""
 };
 
@@ -340,7 +344,7 @@ async function rejoindre() {
     // (iPad) le son ne s'ouvre que dans le geste du joueur : avant tout « await ».
     try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!v.ctx && Ctx) { v.ctx = new Ctx(); v.ctx.onstatechange = () => relancerSon(); }   // (v511)
+        if (!v.ctx && Ctx) { v.ctx = new Ctx(); v.ctx.onstatechange = () => { relancerSon(); if (v.masque?.parle) envoyerVoix(); }; }   // (v511)
         if (v.ctx && v.ctx.state !== "running") v.ctx.resume().catch(() => {});
     } catch (e) { console.error("Vocal : le son", e); }
     v.rejoint = true;
@@ -377,6 +381,7 @@ function quitter() {
     if (v.ecouteSignaux) { try { v.ecouteSignaux(); } catch (e) {} v.ecouteSignaux = null; }
     [...v.pairs.keys()].forEach(fermerPair);
     fermerMicro();
+    if (v.masque) { clearTimeout(v.masque.retour); v.masque.filtre?.fermer(); v.masque = null; }
     v.parleMoi = false;
     v.attente = [];
     if (v.partie && moi()) deleteDoc(doc(db, "Vocal", v.partie, "Presents", moi())).catch(() => {});
@@ -412,7 +417,7 @@ async function ouvrirMicro() {
                 v.sourceLocale.connect(v.analyseLocale);          // écouté, jamais rejoué
             } catch (e) { v.analyseLocale = null; }
         }
-        v.pairs.forEach(pair => { if (pair.envoi) pair.envoi.replaceTrack(v.piste).catch(() => {}); });
+        envoyerVoix();
     } catch (e) {
         v.micro = "refuse";
         v.note = "Micro refusé : tu entends les autres, eux ne t'entendent pas.";
@@ -426,6 +431,52 @@ function fermerMicro() {
     v.flux = null; v.piste = null;
     if (v.micro === "ok") v.micro = "aucun";
     v.pairs.forEach(pair => { if (pair.envoi) pair.envoi.replaceTrack(null).catch(() => {}); });
+}
+// (v655) LA VOIX DU PERSONNAGE. Nico : « en RP oral, quand on clique pour enregistrer ce que dit le personnage (pas ce
+// qu'il fait), ça change en direct la voix du joueur pour prendre celle de son personnage, pour que les autres joueurs
+// entendent la voix du personnage parler ». Le micro entre dans le filtre de voix_moteur.js, et sa sortie part aux autres à
+// la place du micro. Le reste du temps, c'est le micro lui-même qui part, comme avant ; la dictée n'écoute que lui.
+// Si le filtre ne peut pas marcher (vieux navigateur, son suspendu par l'appareil), la vraie voix passe : jamais un silence.
+const FIN_VOIX_MS = 200;                 // la fin du dernier mot traverse encore le filtre quand le bouton est relâché
+const pisteEnvoyee = () => (v.masque?.parle && v.masque.piste && v.sourceLocale && v.ctx.state === "running" ? v.masque.piste : v.piste);
+function envoyerVoix() {
+    const m = v.masque, piste = pisteEnvoyee();
+    if (m?.filtre && v.sourceLocale) {
+        if (piste === m.piste) v.sourceLocale.connect(m.filtre.noeud);
+        else { try { v.sourceLocale.disconnect(m.filtre.noeud); } catch (e) {} }        // (sans rien qui y entre, il dort)
+    }
+    v.pairs.forEach(pair => { if (pair.envoi) pair.envoi.replaceTrack(piste).catch(() => {}); });
+}
+// Le filtre se fabrique une fois, et reste tant qu'on est dans le vocal : il retient la voix du joueur d'une phrase à l'autre.
+function preparerMasque() {
+    if (v.masque || !v.rejoint || !v.ctx?.audioWorklet) return v.masque;
+    const m = v.masque = { filtre: null, piste: null, parle: false, retour: 0 };
+    m.pret = import("./voix_moteur.js?v=2").then(async ({ creerFiltreVoix, filtreDe }) => {
+        const filtre = await creerFiltreVoix(v.ctx);
+        if (v.masque !== m) { filtre.fermer(); return; }                               // le vocal a été quitté entre-temps
+        const sortie = v.ctx.createMediaStreamDestination();
+        sortie.channelCount = 1;
+        filtre.noeud.connect(sortie);
+        Object.assign(m, { filtre, filtreDe, piste: sortie.stream.getAudioTracks()[0] });
+    }).catch(e => { console.error("Vocal : la voix du personnage", e); if (v.masque === m) v.masque = null; });
+    return m;
+}
+async function prendreVoix(voix) {
+    const m = voix && preparerMasque();
+    if (!m) return;
+    clearTimeout(m.retour);
+    m.parle = true;
+    await m.pret;
+    if (v.masque !== m || !m.parle) return;                                            // déjà relâché
+    m.filtre.regler(m.filtreDe(voix));
+    m.filtre.profiler(voix.origine);
+    envoyerVoix();
+}
+function rendreVoix() {
+    const m = v.masque;
+    if (!m?.parle) return;
+    clearTimeout(m.retour);
+    m.retour = setTimeout(() => { m.parle = false; if (v.masque === m) envoyerVoix(); }, FIN_VOIX_MS);
 }
 function couperMicro() {
     if (!v.rejoint || v.micro === "refuse") return;
@@ -504,7 +555,7 @@ function refaire(id, pair, pourquoi) {
 }
 async function appeler(id, session) {
     const pair = creerPair(id, session, true, nouvelAppel());
-    const tr = pair.pc.addTransceiver(v.piste || "audio", { direction: "sendrecv", streams: v.flux ? [v.flux] : [] });
+    const tr = pair.pc.addTransceiver(pisteEnvoyee() || "audio", { direction: "sendrecv", streams: v.flux ? [v.flux] : [] });
     pair.envoi = tr.sender;
     try {
         const offre = await pair.pc.createOffer();
@@ -551,7 +602,7 @@ async function recevoir(idDoc, s) {
         if (tr) {
             tr.direction = "sendrecv";
             pair.envoi = tr.sender;
-            if (v.piste) await tr.sender.replaceTrack(v.piste);
+            if (v.piste) await tr.sender.replaceTrack(pisteEnvoyee());
             if (v.flux && tr.sender.setStreams) { try { tr.sender.setStreams(v.flux); } catch (e) {} }
         }
         const reponse = await pair.pc.createAnswer();
@@ -585,6 +636,8 @@ async function viderCandidats(pair) {
 async function verifierPairs() {
     if (!v.rejoint) return;
     relancerSon();
+    // (v655) Un de mes héros a sa voix : le filtre se prépare d'avance, pour être là dès le premier mot.
+    if ((window.PERSOS_JOUEURS_PARTIE || []).some(h => h && h.voix && h.idJoueur === moi())) preparerMasque();
     const t = Date.now();
     for (const [id, pair] of [...v.pairs.entries()]) {
         const e = pair.pc.connectionState;
@@ -750,13 +803,13 @@ window.addEventListener("pagehide", () => {
 });
 
 window.GRIMOIRE_VOCAL = {
-    verifierPairs, copierMicroPourRecit, relancerSon, ctx: () => v.ctx,
+    verifierPairs, copierMicroPourRecit, relancerSon, prendreVoix, rendreVoix, ctx: () => v.ctx,
     // (bancs) une liaison coupée net, de ce côté seulement, sans prévenir
     __couper: (id) => { const p = v.pairs.get(id); if (p) { try { p.pc.close(); } catch (e) {} } },
     entrer, sortir, rejoindre, quitter, couperMicro, basculerSourdine, basculerMuet, basculerReglage, poser,
     __rebrancher: (id) => { const p = v.pairs.get(id); return p ? rebrancherSon(p, "banc") : false; },
     etat: () => ({ partie: v.partie, rejoint: v.rejoint, micro: v.micro, coupe: v.coupe, sourdine: v.sourdine, dictee: v.dictee,
-                   lecture: v.lecture, parleMoi: v.parleMoi, muets: [...v.muets], session: v.session, volumesVoix: { ...v.volumesVoix }, reglageOuvert: v.reglageOuvert,
+                   lecture: v.lecture, parleMoi: v.parleMoi, masque: pisteEnvoyee() !== v.piste ? "parle" : v.masque?.piste ? "pret" : "", muets: [...v.muets], session: v.session, volumesVoix: { ...v.volumesVoix }, reglageOuvert: v.reglageOuvert,
                    pairs: [...v.pairs.values()].map(p => ({ id: p.id, etat: p.pc.connectionState, parle: p.parle, volume: volumeDe(p.id), appel: p.appel,
                        gain: p.gain ? p.gain.gain.value : null })),
                    joueurs: joueursDeLaTable().map(id => ({ id, nom: nomDe(id), couleur: couleurDe(id), parle: parle(id), connecte: connecte(id) })) })

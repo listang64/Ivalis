@@ -17,6 +17,8 @@
 //      à droite un loup à la plume, en emblème ;
 //    · LES CHAMPS À REMPLIR : deux doubles pages (l'identité ; le visage ; le
 //      corps ; l'équipement de départ) ;
+//    · SA VOIX (v655) : une double page à elle, ouverte par le bouton des champs
+//      (l'outil des Paramètres, synthese_vocale.js) ;
 //    · LA NAISSANCE : à gauche le portrait qui se dessine (la barre et les
 //      phrases d'attente), à droite la répartition des caractéristiques.
 //
@@ -76,6 +78,7 @@ const pg = {};                  // clé → page
 let sections = { races: [], classes: [] };   // [{ cle, nom, page }]
 let avecCompagnon = false;
 let avecTotem = false;          // (v512) le Chaman choisit son premier totem
+let avecVoix = false, surLaVoix = false;     // (v655) la double page de sa voix : dans le livre ; ouverte devant le joueur
 let sectionOuverte = null, pageOnglet = null;
 const ranges = new Map();       // élément rangé dans le livre → { parent, suivant }
 const crochets = {};            // les fonctions d'origine, le temps de la création
@@ -266,6 +269,7 @@ function pageFormulaire(cle, titre) {
     el.innerHTML = `<div class="contenu-page page-formulaire-creation defile-fiche">
         ${titre ? `<div class="sur-titre-creation sur-titre-qui">Le nouvel aventurier</div><h2 class="titre-creation titre-qui">${lavis(TEINTE_OR, "titre-qui")}<span>${titre}</span></h2>${FLEURON}` : ""}
         <div class="blocs-creation"></div>
+        ${cle === "form2-g" ? htmlBlocVoix() : ""}
         ${cle === "form2-d" ? `<div class="actions-creation">
             <button type="button" class="bouton-encre grand" data-action="creation" data-ca="creer">${cadre("creer", 1.2)}<span>Donner vie à ce héros</span></button>
             ${modeDev() ? `<button type="button" class="lien-fiche dev-creation" data-action="creation" data-ca="creer-vite">[DEV] Création rapide (sans IA)</button>` : ""}
@@ -284,6 +288,50 @@ const TEINTES_TITRES = {
     "identite": "beige", "visage / tete": "rouge", "details": "jaune", "physique / corps": "vert",
     "equipement de depart": "bleu", "psychologie": "gris"
 };
+// (v655) SA VOIX. Nico : « quand on crée un nouveau personnage, un bouton Voix. Dedans, pouvoir choisir sa voix d'origine ou une
+// voix pré-enregistrée, qu'on peut modifier à souhait. Et quand on enregistre, ça enregistre les paramètres de voix pour ce
+// personnage. » Le choix attend dans VOIX_TEMP et part avec le héros (creation_personnage.js), comme le premier totem.
+let synthese = null;             // l'outil des Paramètres, chargé à la demande
+let saVoix = null;               // { garder, etat } : où en est l'outil, pour ce héros
+const nouvelleVoix = () => ({ nom: "Ta voix d'origine", garder(voix, nom) {
+    window.VOIX_TEMP = voix; this.nom = nom;
+    const ici = document.getElementById("creation-voix-choisie"); if (ici) ici.textContent = nom;
+    synthese.arreter(); aller(pg["form2-g"]);
+} });
+const htmlBlocVoix = () => `<div class="bloc-formulaire bloc-voix-creation">
+        <h4>${lavis("rouge", "titre-creation-voix")}Voix</h4>
+        <p class="voix-choisie-creation" id="creation-voix-choisie">${echapper(saVoix ? saVoix.nom : "")}</p>
+        <p class="note-voix-creation">En mode oral, les autres joueurs l'entendent parler avec cette voix.</p>
+        <button type="button" class="bouton-encre grand" data-action="creation" data-ca="voix">${cadre("voix", 1.2)}<span>Choisir sa voix</span></button>
+      </div>`;
+async function ouvrirVoix() {
+    if (!avecVoix) {
+        try { synthese = synthese || await import("./synthese_vocale.js?v=2"); await synthese.charger(); }
+        catch (e) { console.error("Le livre : la voix du héros", e); return; }
+        if (!actif || avecVoix) return;                          // (quittée, ou touché deux fois, pendant le chargement)
+        const [g, d] = synthese.html({ cadre, fleuron: FLEURON.replace("fleuron-creation", "fleuron-parametres"), geste: x => `data-action="creation" data-ca="voix-${x}"` }, saVoix);
+        page("voix-g", "gauche", "page-parametres page-voix").innerHTML = g;
+        page("voix-d", "droite", "page-parametres page-voix").innerHTML = d;
+        avecVoix = true; surLaVoix = false;
+        poser();
+        const dessiner = () => { if (!avecVoix) return; if (pg["voix-g"].isConnected) synthese.rempli(); else setTimeout(dessiner, 80); };   // (une page qui tourne : le livre les prend quand elle se pose)
+        dessiner();
+    }
+    setTimeout(() => aller(pg["voix-g"]), 60);
+}
+// Une fois quittée, de quelque façon que ce soit : ni micro ni boucle, et la double page sort du livre.
+function veillerVoix() {
+    const g = G(), pf = g && g.pageFlip();
+    if (!avecVoix || !pf || g.defileEnCours() || pf.getState() !== "read") return;
+    const i = g.indexDe(pg["voix-g"]), ici = pf.getCurrentPageIndex();
+    if (i > 0 && (ici === i || ici === i + 1)) { surLaVoix = true; return; }
+    if (!surLaVoix) return;
+    synthese.arreter();
+    avecVoix = surLaVoix = false;
+    [pg["voix-g"], pg["voix-d"]].forEach(p => { p.innerHTML = ""; });
+    delete pg["voix-g"]; delete pg["voix-d"];
+    poser();
+}
 // (v371) Nico : « sur la première double page, une flèche pour indiquer qu'il faut
 // tourner la page pour accéder à la suite du formulaire ». Un toucher la tourne.
 const TOURNER = `<button type="button" class="tourner-creation" data-action="creation" data-ca="tourner" aria-label="Tourner la page pour la suite">
@@ -379,7 +427,9 @@ function poser() {
     listeClasses().forEach((c, i) => pages.push(pg["classe-" + i], pg["classe-" + i + "-d"]));
     if (avecCompagnon) pages.push(pg["compagnon-g"], pg["compagnon-d"]);
     if (avecTotem) pages.push(pg["totem-g"], pg["totem-d"]);
-    pages.push(pg["form1-g"], pg["form1-d"], pg["form2-g"], pg["form2-d"], pg["naissance-g"], pg["naissance-d"]);
+    pages.push(pg["form1-g"], pg["form1-d"], pg["form2-g"], pg["form2-d"]);
+    if (avecVoix) pages.push(pg["voix-g"], pg["voix-d"]);
+    pages.push(pg["naissance-g"], pg["naissance-d"]);
     pages = pages.filter(Boolean);
     if (F() && F().poser) F().poser();
 }
@@ -551,6 +601,14 @@ function agir(cible) {
     if (ca === "creer") { son(); if (typeof window.validerEtapeDescriptif === "function") window.validerEtapeDescriptif(); return; }
     if (ca === "creer-vite") { son(); if (typeof window.validerEtapeDescriptifRapide === "function") window.validerEtapeDescriptifRapide(); return; }
     if (ca === "retour-formulaire") { son(); aller(pg["form1-g"]); return; }
+    if (ca === "voix") { son(); ouvrirVoix(); return; }
+    if (ca.startsWith("voix-")) {
+        surLaVoix = true;                                        // (un geste de sa page, avant même le passage de la veille)
+        if (ca !== "voix-voix") son();                           // (une voix touchée s'entend elle-même)
+        if (ca === "voix-revenir") { synthese.arreter(); aller(pg["form2-g"]); }
+        else synthese.agir(ca.slice(5), cible);
+        return;
+    }
 }
 // Les champs : remis à zéro, la race, le genre et la classe posés, les champs
 // de la race montrés (ouvrirEtapeIdentite, dont l'ancienne fenêtre reste cachée).
@@ -576,6 +634,7 @@ function commencer(o = {}) {
     actif = true;
     pourPnj = o.pourPnj || null;
     avecCompagnon = false; avecTotem = false; window.TOTEM_TEMP = null;
+    window.VOIX_TEMP = null; saVoix = nouvelleVoix();
     etat.raceChoisie = !!pourPnj;
     window.RACE_SELECTIONNEE_TEMP = (pourPnj && pourPnj.race) || "Humain";
     window.GENRE_SELECTIONNE_TEMP = (pourPnj && pourPnj.genre) || null;
@@ -598,6 +657,8 @@ function terminer() {
     if (!actif) return;
     actif = false;
     pourPnj = null;
+    if (avecVoix) synthese.arreter();
+    avecVoix = surLaVoix = false;
     oterCrochets();
     toutRemettre();
     retirerOnglets();
@@ -616,6 +677,7 @@ setInterval(() => {
         if (!g || !g.enPartie || !g.enPartie()) { terminer(); return; }
         majOnglets();
         prechargerAutour();
+        veillerVoix();
     } catch (e) { console.warn("Le livre : la création", e); }
 }, 250);
 

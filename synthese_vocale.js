@@ -13,43 +13,53 @@
 //
 //  Gardé pour toute la table dans Vocal_Config/synthese :
 //    { Extrait: "https://…/Voix/….wav", Voix: { callisto: { hauteur: 230, … } } }
-//  (seules les voix retouchées y sont). Le vocal du récit y lira plus tard les
-//  mêmes réglages. Chargé à la demande par grimoire_parametres.js.
+//  (seules les voix retouchées y sont). Chargé à la demande par grimoire_parametres.js.
+//
+//  (v655) Nico : « intègre ce module à la création de personnage : un bouton Voix ;
+//  dedans, choisir sa voix d'origine ou une voix pré-enregistrée, qu'on peut modifier
+//  à souhait ; et quand on enregistre, ça enregistre les paramètres de voix pour ce
+//  personnage ». La même double page, ouverte par grimoire_creation.js avec `perso` :
+//  elle ne touche ni à la table ni à Cloudinary, l'extrait reste sur l'appareil, et
+//  la voix choisie est rendue par perso.garder(voix, nom).
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, setDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import { VOIX, TIRETTES, creerFiltreVoix, mesurerVoix, preparerSon } from "./voix_moteur.js?v=1";
+import { VOIX, TIRETTES, NEUTRE, creerFiltreVoix, filtreDe, mesurerVoix, preparerSon } from "./voix_moteur.js?v=2";
 
 const DUREE_MAX = 20;                    // secondes d'un extrait
 const ref = () => doc(db, "Vocal_Config", "synthese");
-const S = {
+const neuf = () => ({
     lu: false, adresse: "", reglages: {},   // ce qui est gardé dans la base
     extrait: null,                       // { x, fs, profil, wav } : la voix, prête à tourner
     choix: VOIX[0].cle, joue: "",        // la voix réglée à droite ; celle qu'on entend ("" : aucune, "nature" : ma voix)
     ctx: null, prise: null, lecture: null,
     note: "", alerte: false, envoi: false, aEnvoyer: false, garde: ""
-};
-let A = null;                            // les dessins du livre (bouton, cadre, fleuron), donnés par grimoire_parametres.js
+});
+const TABLE = neuf();
+let S = TABLE;                           // (v655) la page ouverte : l'outil de la table, ou la voix d'un personnage (S.perso)
+let A = null;                            // les dessins et les gestes (cadre, fleuron, geste), donnés par la page qui l'ouvre
 const $ = (id) => document.getElementById(id);
 const secondes = (s) => Math.round(s) + " s";
 const voixDe = (cle) => VOIX.find(v => v.cle === cle);
-const reglagesDe = (cle) => ({ ...voixDe(cle).reglages, ...(S.reglages[cle] || {}) });
+// Une voix, retouchée par la table, puis par le personnage. « nature » (v655) : ma voix, telle que mon extrait l'a mesurée.
+const reglagesDe = (cle) => ({ ...(cle === "nature" ? maVoix() : { ...voixDe(cle).reglages, ...TABLE.reglages[cle] }), ...S.reglages[cle] });
+const maVoix = () => { const p = S.extrait.profil; return { ...NEUTRE, hauteur: Math.round(p.hauteur), gorge: Math.round(p.gorge * 10) / 10 }; };
 
 // ---------------------------------------------------------------------
 //  LA BASE
 // ---------------------------------------------------------------------
 // Relue à chaque ouverture : l'extrait a pu être enregistré, ou une voix retouchée, sur un autre appareil.
 export async function charger() {
-    if (S.envoi) return;
+    if (TABLE.envoi) return;
     try {
         const s = await getDoc(ref()), d = (s.exists() && s.data()) || {}, adresse = typeof d.Extrait === "string" ? d.Extrait : "";
-        if (adresse !== S.adresse && !S.aEnvoyer) S.extrait = null;
-        S.adresse = adresse; S.reglages = {};
+        if (adresse !== TABLE.adresse && !TABLE.aEnvoyer) TABLE.extrait = null;
+        TABLE.adresse = adresse; TABLE.reglages = {};
         for (const v of VOIX) {
             const r = d.Voix && d.Voix[v.cle]; if (!r) continue;
-            S.reglages[v.cle] = Object.fromEntries(TIRETTES.map(t => [t.cle, Number.isFinite(r[t.cle]) ? Math.min(t.max, Math.max(t.min, r[t.cle])) : v.reglages[t.cle]]));
+            TABLE.reglages[v.cle] = Object.fromEntries(TIRETTES.map(t => [t.cle, Number.isFinite(r[t.cle]) ? Math.min(t.max, Math.max(t.min, r[t.cle])) : v.reglages[t.cle]]));
         }
-        S.lu = true;
+        TABLE.lu = true;
     } catch (e) { console.error("Synthèse vocale : la lecture", e); }
 }
 async function garder(maj) {
@@ -60,39 +70,45 @@ async function garder(maj) {
 // ---------------------------------------------------------------------
 //  LES PAGES
 // ---------------------------------------------------------------------
-export function html(aide) {
+// (v655) `perso` : { garder }, un objet par personnage en création ; l'outil y range où il en est, d'une ouverture à l'autre.
+export function html(aide, perso) {
     A = aide;
+    S = perso ? (perso.etat = perso.etat || Object.assign(neuf(), { perso, choix: "nature" })) : TABLE;
+    S.ctx = TABLE.ctx;                                                     // (iPad) un seul son ouvert pour les deux
     return [
         `<div class="contenu-page page-parametres-g page-synthese">
-           <div class="sur-titre-parametres">L'atelier</div>
-           <div class="titre-page-fiche titre-parametres">Synthèse vocale</div>
+           <div class="sur-titre-parametres">${perso ? "Le nouvel aventurier" : "L'atelier"}</div>
+           <div class="titre-page-fiche titre-parametres">${perso ? "Sa voix" : "Synthèse vocale"}</div>
            ${A.fleuron}
            <div id="synthese-prise"></div>
            <div id="synthese-voix"></div>
-           <button type="button" class="lien-fiche revenir-parametres" data-action="param-menu">← Retour aux paramètres</button>
+           ${perso ? `<button type="button" class="lien-fiche revenir-parametres" ${A.geste("revenir")}>‹ Revenir aux champs</button>`
+                : `<button type="button" class="lien-fiche revenir-parametres" data-action="param-menu">← Retour aux paramètres</button>`}
          </div>`,
         `<div class="contenu-page page-parametres-d page-synthese defile-fiche"><div id="synthese-tirettes"></div></div>`
     ];
 }
 export function rempli() {
-    if (!S.lu) { S.note = "L'extrait et les réglages gardés n'ont pas pu être lus (connexion ?)."; S.alerte = true; }
+    if (S === TABLE && !S.lu) { S.note = "L'extrait et les réglages gardés n'ont pas pu être lus (connexion ?)."; S.alerte = true; }
     dessinerPrise(); dessinerVoix(); dessinerTirettes();
 }
-function noter(texte, alerte = false) {
-    S.note = texte; S.alerte = alerte;
+function noter(texte, alerte = false, s = S) {
+    s.note = texte; s.alerte = alerte; if (s !== S) return;
     const p = $("synthese-note"); if (p) { p.textContent = texte; p.classList.toggle("alerte-export", alerte); p.classList.toggle("discret", !alerte); }
 }
+const bouton = (id, texte, geste) => `<button type="button" class="bouton-grimoire" id="${id}" ${A.geste(geste)}>${A.cadre(id, 1.6)}<span>${texte}</span></button>`;
 // L'enregistrement : le bouton, l'onde de l'extrait, où il en est.
 function dessinerPrise() {
     const z = $("synthese-prise"); if (!z) return;
     const p = S.prise;
-    z.innerHTML = `${p ? A.bouton("synthese-arreter", `<i class="point-prise"></i>Arrêter <b id="synthese-temps">${secondes(p.duree)}</b>`, "param-synthese-arreter")
-            : A.bouton("synthese-enregistrer", S.extrait || S.adresse ? "Enregistrer un autre extrait" : "Enregistrer un extrait", "param-synthese-enregistrer")}
+    z.innerHTML = `${p ? bouton("synthese-arreter", `<i class="point-prise"></i>Arrêter <b id="synthese-temps">${secondes(p.duree)}</b>`, "arreter")
+            : bouton("synthese-enregistrer", S.extrait || S.adresse ? "Enregistrer un autre extrait" : "Enregistrer un extrait", "enregistrer")}
         <canvas class="onde-synthese" id="synthese-onde" width="900" height="120" aria-hidden="true"></canvas>
         <p class="texte-parametres ${S.alerte ? "alerte-export" : "discret"}" id="synthese-note" aria-live="polite"></p>
-        ${S.aEnvoyer && !S.envoi && !p ? `<button type="button" class="lien-fiche lien-synthese" data-action="param-synthese-envoyer">Réessayer l'envoi</button>` : ""}`;
+        ${S.aEnvoyer && !S.envoi && !p ? `<button type="button" class="lien-fiche lien-synthese" ${A.geste("envoyer")}>Réessayer l'envoi</button>` : ""}`;
     if (S.envoi) $("synthese-enregistrer").disabled = true;
-    if (!S.note && !p) noter(S.extrait || S.adresse ? "Appuie sur une voix : ton extrait tourne en boucle." : `Parle normalement, comme à la table. ${DUREE_MAX} secondes au plus.`);
+    if (!S.note && !p) noter(S.extrait || S.adresse ? "Appuie sur une voix : ton extrait tourne en boucle."
+        : `${S.perso ? "Parle, et entends-toi dans chaque voix." : "Parle normalement, comme à la table."} ${DUREE_MAX} secondes au plus.`);
     else noter(S.note, S.alerte);
     peindreOnde();
 }
@@ -101,25 +117,26 @@ function dessinerVoix() {
     const z = $("synthese-voix"); if (!z) return;
     const carte = (cle, nom, dit, genre) => {
         const joue = S.joue === cle, choisie = cle === S.choix;
-        return `<button type="button" class="entree-parametre carte-voix${joue ? " joue" : ""}${choisie ? " choisie" : ""}" id="synthese-voix-${cle}" data-action="param-synthese-voix" data-cle="${cle}" aria-pressed="${joue}">
+        return `<button type="button" class="entree-parametre carte-voix${joue ? " joue" : ""}${choisie ? " choisie" : ""}" id="synthese-voix-${cle}" ${A.geste("voix")} data-cle="${cle}" aria-pressed="${joue}">
             ${A.cadre("synthese-" + cle, 1.1)}<span class="nom-carte-voix"><i class="signe-voix">${joue ? "■" : "▶"}</i>${nom}${genre ? ` <em>${genre === "f" ? "♀" : "♂"}</em>` : ""}</span><span class="dit-carte-voix">${dit}</span></button>`;
     };
-    z.innerHTML = `<div class="titre-encart-parametres">L'extrait en boucle</div>
+    z.innerHTML = `<div class="titre-encart-parametres">${S.perso ? "Choisis sa voix" : "L'extrait en boucle"}</div>
         <div class="grille-voix">${VOIX.map(v => carte(v.cle, v.nom, v.dit, v.genre)).join("")}</div>
-        ${carte("nature", "Ma voix", "sans filtre, pour comparer", "")}`;
+        ${S.perso ? carte("nature", "Ma voix d'origine", "telle quelle, ou retouchée à ton goût", "") : carte("nature", "Ma voix", "sans filtre, pour comparer", "")}`;
 }
 const dire = (t, v) => `${t.signe && v > 0 ? "+" : ""}${String(v).replace(".", ",").replace("-", "−")}${t.unite ? " " + t.unite : ""}`;
 const pct = (t, v) => ((v - t.min) / (t.max - t.min) * 100).toFixed(1) + "%";
 function dessinerTirettes() {
     const z = $("synthese-tirettes"); if (!z) return;
-    const v = voixDe(S.choix), r = reglagesDe(S.choix), retouchee = !!S.reglages[S.choix];
-    z.innerHTML = `<div class="titre-encart-parametres">Affiner ${v.nom}</div>
-        <p class="texte-parametres discret">Voix ${v.genre === "f" ? "féminine" : "masculine"}, ${v.dit}.</p>
-        <div class="tirettes-synthese">${TIRETTES.map(t => `<label class="ligne-tirette"><span class="nom-tirette">${t.nom}</span>
+    const v = voixDe(S.choix), r = v || S.extrait ? reglagesDe(S.choix) : null, retouchee = !!S.reglages[S.choix];   // (v655) sans extrait à moi, ma voix n'a pas de mesures à retoucher
+    z.innerHTML = `<div class="titre-encart-parametres">Affiner ${v ? v.nom : "ta voix"}</div>
+        <p class="texte-parametres discret">${v ? `Voix ${v.genre === "f" ? "féminine" : "masculine"}, ${v.dit}.` : r ? "Ta voix d'origine, telle que ton extrait l'a gardée." : "Ta voix d'origine, telle quelle. Pour la retoucher, enregistre d'abord un extrait."}</p>
+        <div class="tirettes-synthese">${(r ? TIRETTES : []).map(t => `<label class="ligne-tirette"><span class="nom-tirette">${t.nom}</span>
             <input type="range" class="tirette-synthese" id="synthese-tirette-${t.cle}" data-cle="${t.cle}" min="${t.min}" max="${t.max}" step="${t.pas}" value="${r[t.cle]}" style="--pct:${pct(t, r[t.cle])}">
             <output>${dire(t, r[t.cle])}</output><span class="bouts-tirette"><i>${t.bas}</i><i>${t.haut}</i></span></label>`).join("")}</div>
         <p class="texte-parametres discret" id="synthese-garde" aria-live="polite">${S.garde}</p>
-        <button type="button" class="lien-fiche lien-synthese" id="synthese-origine" data-action="param-synthese-origine"${retouchee ? "" : " disabled"}>Revenir aux réglages d'origine</button>`;
+        <button type="button" class="lien-fiche lien-synthese" id="synthese-origine" ${A.geste("origine")}${retouchee ? "" : " disabled"}>Revenir aux réglages d'origine</button>
+        ${S.perso ? bouton("synthese-garder", "Donner cette voix à ce héros", "garder") : ""}`;
     const boite = z.querySelector(".tirettes-synthese");
     boite.addEventListener("input", (ev) => {
         const t = TIRETTES.find(x => x.cle === ev.target.dataset.cle); if (!t) return;
@@ -133,6 +150,7 @@ function dessinerTirettes() {
 }
 function noterGarde(texte) { S.garde = texte; const p = $("synthese-garde"); if (p) p.textContent = texte; }
 async function garderReglages(voix) {
+    if (S.perso) return;                                                   // (v655) un personnage : rien pour la table
     noterGarde(await garder({ Voix: voix }) ? "✔️ Gardé pour toute la table." : "⚠️ Non gardé (connexion ?).");
 }
 
@@ -153,7 +171,7 @@ function peindreOnde() {
         const tour = () => { if (!S.prise) return; peindre(S.prise.niveaux, BARRES); const t = $("synthese-temps"); if (t) t.textContent = secondes(S.prise.duree); image = requestAnimationFrame(tour); };
         tour(); return;
     }
-    const x = S.extrait && S.extrait.x, hauteurs = [];
+    const ex = S.extrait || (S.lecture && TABLE.extrait), x = ex && ex.x, hauteurs = [];
     if (x) { const n = x.length / BARRES; let max = 0.05; for (let i = 0; i < BARRES; i++) { let v = 0; for (let j = Math.floor(i * n); j < (i + 1) * n; j++) v = Math.max(v, Math.abs(x[j] || 0)); hauteurs.push(v); max = Math.max(max, v); } hauteurs.forEach((v, i) => { hauteurs[i] = v / max; }); }
     const tour = () => { const k = S.lecture; peindre(hauteurs, k ? ((S.ctx.currentTime - k.debut + k.duree) % k.duree) / k.duree * BARRES : 0); if (k) image = requestAnimationFrame(tour); };
     tour();
@@ -164,7 +182,7 @@ function peindreOnde() {
 // ---------------------------------------------------------------------
 // (iPad) le son ne s'ouvre que dans le geste du joueur : avant tout « await ».
 function ouvrirSon() {
-    if (!S.ctx || S.ctx.state === "closed") S.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "playback" });
+    if (!S.ctx || S.ctx.state === "closed") TABLE.ctx = S.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "playback" });
     if (S.ctx.state !== "running") S.ctx.resume().catch(() => {});
     return S.ctx;
 }
@@ -220,8 +238,9 @@ function terminer(prise) {
     prise.morceaux.forEach(m => { x.set(m, i); i += m.length; });
     const fs = S.ctx.sampleRate, propre = preparer(x, fs), profil = propre && mesurerVoix(propre, fs);
     if (!profil) { noter("Je n'ai pas entendu de voix. Parle plus près du micro, puis recommence.", true); dessinerPrise(); return; }
-    S.extrait = { x: propre, fs, profil, wav: enWav(propre, fs) }; S.aEnvoyer = true;
-    dessinerPrise(); dessinerVoix(); envoyer();
+    S.extrait = { x: propre, fs, profil, wav: S.perso ? null : enWav(propre, fs) };
+    if (S.perso) { noter(""); dessinerPrise(); dessinerVoix(); dessinerTirettes(); return; }   // (v655) il reste sur l'appareil
+    S.aEnvoyer = true; dessinerPrise(); dessinerVoix(); envoyer();
 }
 // Le silence des bouts part, le niveau est ramené au même pour tous les extraits (−20 dB en parlant, sans saturer).
 function preparer(x, fs) {
@@ -245,45 +264,46 @@ async function envoyer() {
     const ex = S.extrait; if (!ex || !ex.wav || S.envoi) return;
     const duree = secondes(ex.x.length / ex.fs);
     if (!window.IMAGES.pret()) { noter(`Extrait de ${duree}, gardé seulement sur cette page : les clés Cloudinary manquent sur cet appareil (Paramètres › Clés API).`, true); dessinerPrise(); return; }
-    S.envoi = true; noter(`Extrait de ${duree}. Envoi vers Cloudinary…`); dessinerPrise();
+    TABLE.envoi = true; noter(`Extrait de ${duree}. Envoi vers Cloudinary…`); dessinerPrise();
     try {
-        const { original } = await window.IMAGES.deposer(ex.wav, { dossier: "Voix", espace: "son" }), ancien = S.adresse;
+        const { original } = await window.IMAGES.deposer(ex.wav, { dossier: "Voix", espace: "son" }), ancien = TABLE.adresse;
         if (!await garder({ Extrait: original })) { window.IMAGES.supprimer(original); throw new Error("son adresse n'a pas pu être gardée."); }
-        S.adresse = original; S.aEnvoyer = false;
+        TABLE.adresse = original; TABLE.aEnvoyer = false;
         if (ancien) window.IMAGES.supprimer(ancien);                               // un seul extrait hébergé à la fois
-        noter(`Extrait de ${duree}, hébergé sur Cloudinary.`);
+        noter(`Extrait de ${duree}, hébergé sur Cloudinary.`, false, TABLE);
     } catch (e) {
         console.error("Synthèse vocale : l'envoi", e);
-        noter(`Extrait de ${duree}, gardé seulement sur cette page. L'envoi a échoué : ${e.message}`, true);
+        noter(`Extrait de ${duree}, gardé seulement sur cette page. L'envoi a échoué : ${e.message}`, true, TABLE);
     }
-    S.envoi = false; dessinerPrise();
+    TABLE.envoi = false; if (S === TABLE) dessinerPrise();
 }
 
 // ---------------------------------------------------------------------
 //  L'EXTRAIT EN BOUCLE, DANS UNE VOIX
 // ---------------------------------------------------------------------
 async function chargerExtrait(ctx) {
-    if (S.extrait) return S.extrait;
-    if (!S.adresse) return null;
-    const rep = await fetch(window.IMAGES.original(S.adresse)); if (!rep.ok) throw new Error("HTTP " + rep.status);
+    if (S.extrait || TABLE.extrait) return S.extrait || TABLE.extrait;     // (v655) tant qu'un joueur ne s'est pas enregistré, l'extrait de la table fait entendre les voix
+    if (!TABLE.adresse) return null;
+    const rep = await fetch(window.IMAGES.original(TABLE.adresse)); if (!rep.ok) throw new Error("HTTP " + rep.status);
     const son = await ctx.decodeAudioData(await rep.arrayBuffer()), x = son.getChannelData(0).slice();
-    return (S.extrait = { x, fs: son.sampleRate, profil: mesurerVoix(x, son.sampleRate) || { hauteur: 120 }, wav: null });
+    return (TABLE.extrait = { x, fs: son.sampleRate, profil: mesurerVoix(x, son.sampleRate) || { hauteur: 120 }, wav: null });
 }
 function reglerFiltre() {
     const f = S.lecture && S.lecture.filtre; if (!f) return;
-    if (S.joue === "nature") f.regler({ nature: true });
-    else { const v = voixDe(S.joue); f.regler({ reglages: reglagesDe(S.joue), timbre: v.timbre, gain: v.gain, nature: false }); }
+    if (S.joue === "nature" && !S.reglages.nature) f.regler({ nature: true });
+    else f.regler(filtreDe({ base: S.joue, reglages: reglagesDe(S.joue) }));
 }
 async function ecouter(cle) {
     if (S.prise) return;
-    if (cle !== "nature" && cle !== S.choix) { S.choix = cle; S.garde = ""; dessinerTirettes(); }
-    if (S.joue === cle) { arreterLecture(); dessinerVoix(); peindreOnde(); return; }
+    if ((S.perso || cle !== "nature") && cle !== S.choix) { S.choix = cle; S.garde = ""; dessinerTirettes(); }
+    const absente = S.perso && cle === "nature" && !S.extrait;                // (v655) ma voix, c'est la mienne : pas l'extrait de la table
+    if (S.joue === cle || absente) { arreterLecture(); dessinerVoix(); peindreOnde(); if (absente) noter("Enregistre un extrait pour t'entendre."); return; }
     const dejaEnBoucle = !!S.lecture; S.joue = cle;
     if (dejaEnBoucle) { reglerFiltre(); dessinerVoix(); return; }              // la voix change sans couper la boucle
     const ctx = ouvrirSon(); dessinerVoix();
     try {
         const ex = await chargerExtrait(ctx);
-        if (!ex) { S.joue = ""; noter("Enregistre d'abord un extrait.", true); dessinerVoix(); return; }
+        if (!ex) { S.joue = ""; noter(S.perso ? "Enregistre un extrait pour l'entendre." : "Enregistre d'abord un extrait.", !S.perso); dessinerVoix(); return; }
         const filtre = await creerFiltreVoix(ctx);
         if (!S.joue || S.lecture) { filtre.fermer(); return; }                  // arrêté (ou relancé) pendant le chargement
         const n = ex.x.length, son = ctx.createBuffer(1, n + Math.round(ex.fs * 0.5), ex.fs); son.copyToChannel(ex.x, 0);   // une demi-seconde de souffle entre deux tours
@@ -307,7 +327,7 @@ function arreterLecture() {
 }
 
 // ---------------------------------------------------------------------
-//  LES GESTES (grimoire_parametres.js, « param-synthese-… »)
+//  LES GESTES (grimoire_parametres.js, « param-synthese-… » ; grimoire_creation.js, « voix-… »)
 // ---------------------------------------------------------------------
 export function agir(geste, cible) {
     if (geste === "enregistrer") enregistrer();
@@ -319,6 +339,14 @@ export function agir(geste, cible) {
         if (S.joue === S.choix) reglerFiltre();
         garderReglages({ [S.choix]: deleteField() });
     }
+    else if (geste === "garder") garderPourLeHeros();
+}
+// (v655) La voix du personnage : null (la voix d'origine, telle quelle), ou { base, reglages, origine }. `origine` : ma voix, mesurée
+// dans tout mon extrait ; sans elle, le filtre la suit en direct.
+function garderPourLeHeros() {
+    const v = voixDe(S.choix), retouchee = !!S.reglages[S.choix], p = S.extrait && S.extrait.profil;
+    const voix = v || retouchee ? { base: S.choix, reglages: reglagesDe(S.choix), ...(p && { origine: { hauteur: p.hauteur, gorge: p.gorge } }) } : null;
+    S.perso.garder(voix, (v ? v.nom : "Ta voix") + (retouchee ? ", retouchée" : v ? `, ${v.dit}` : " d'origine"));
 }
 /** La page est quittée : plus de micro, plus de boucle. */
 export function arreter() {

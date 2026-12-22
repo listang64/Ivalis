@@ -225,3 +225,9 @@ body.creation-livre #overlay-jeu-modale { display: none !important; }
 .effet-totem-creation small { font-size: calc(var(--u) * 2.3); color: #6b4a2b; text-align: center; }
 .page-creation .effet-totem-creation.choisi { border-color: #8a1a10 !important; box-shadow: 0 0 0 2px rgba(138, 26, 16, 0.35); background: rgba(240, 210, 150, 0.55) !important; }
 .embleme-totem-creation { width: 46%; height: auto; margin: 0 auto; display: block; filter: drop-shadow(0 6px 10px rgba(40, 20, 6, 0.35)); }
+
+/* (v655) SA VOIX : le bouton parmi les champs ; la double page de l'outil (son dessin : grimoire_parametres.css). */
+.bloc-voix-creation { display: flex; flex-direction: column; }
+.voix-choisie-creation { margin: 0; font-size: calc(var(--u) * 4.2); color: #24150a; }
+.note-voix-creation { margin: calc(var(--u) * 0.6) 0 calc(var(--u) * 1.4); font-size: calc(var(--u) * 3); font-style: italic; color: #6b4a2b; }
+.page-voix .carte-voix.choisie { background: radial-gradient(ellipse at 50% 50%, rgba(220, 170, 60, 0.42), rgba(220, 170, 60, 0.08) 75%); }

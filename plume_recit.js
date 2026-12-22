@@ -1,6 +1,7 @@
 // Le flux du sonomètre reste local. La reconnaissance vocale du navigateur
 // fournit les mots et peut livrer une dernière correction après le relâchement.
-export function dicter(bouton, terminer, apercu) {
+// (v655) `voix` : celle du personnage (sa fiche), que les autres joueurs du vocal entendent tant que le micro écoute.
+export function dicter(bouton, terminer, apercu, voix) {
     const Reconnaissance = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Reconnaissance) throw new Error("Dictée indisponible sur ce navigateur. Utilise le mode écrit.");
     let reco, contexte, flux, image, delai, relance, finie = false, relache = false;
@@ -16,6 +17,7 @@ export function dicter(bouton, terminer, apercu) {
         flux = null;
         contexte?.close().catch(() => {});
         contexte = null;
+        if (voix) window.GRIMOIRE_VOCAL?.rendreVoix?.();
         bouton.classList.remove("ecoute");
         barres.forEach(b => b.style.removeProperty("height"));
     }
@@ -90,6 +92,7 @@ export function dicter(bouton, terminer, apercu) {
         } catch { finir("Impossible d’activer la dictée. Essaie le mode écrit."); }
     }
     bouton.classList.add("ecoute");
+    if (voix) window.GRIMOIRE_VOCAL?.prendreVoix?.(voix);
     niveau();
     ecouter();
     return {

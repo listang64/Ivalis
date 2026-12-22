@@ -11,10 +11,10 @@
 //   4. il ajoute les petites irrégularités d'une vraie voix, puis le souffle et le grain rauque demandés.
 // Le retard est de 60 ms, constant : assez court pour parler en direct.
 //
-// PLUS TARD, POUR LE VOCAL DU RÉCIT (pas encore branché) :
-//   const filtre = await creerFiltreVoix(ctx);  filtre.regler(VOIX[0]);              // sans profiler() : la voix est suivie en direct
-//   ctx.createMediaStreamSource(micro).connect(filtre.noeud);
-//   const sortie = ctx.createMediaStreamDestination();  filtre.noeud.connect(sortie); // sortie.stream → la piste à envoyer
+// EN DIRECT, DANS LE VOCAL (v655, vocal.js) : le micro → le filtre → la piste envoyée aux autres joueurs.
+//   const filtre = await creerFiltreVoix(ctx);  filtre.regler(filtreDe(hero.voix));  filtre.profiler(hero.voix.origine);
+//   La voix gardée sur un personnage : { base, reglages, origine } — la voix de départ (une des quatre, ou "nature" : la
+//   sienne), les huit tirettes, et la voix du joueur mesurée d'avance. Sans `origine`, elle est suivie en direct.
 
 const PI = Math.PI;
 
@@ -41,6 +41,12 @@ export const VOIX = [
     { cle: "charon", nom: "Charon", genre: "m", dit: "profonde et rocailleuse",
         reglages: { hauteur: 84, gorge: 18.9, bouche: -65, rauque: 42, souffle: 14, melodie: 86, chaleur: 3, eclat: -1.5 }, timbre: [[220, 2, 0.8], [1200, -2, 0.9]], gain: 0 }
 ];
+
+/** (v655) Ce que `regler` attend, pour une voix gardée sur un personnage : { base, reglages }. */
+export function filtreDe({ base, reglages }) {
+    const v = VOIX.find((x) => x.cle === base);
+    return { reglages, timbre: v ? v.timbre : [], gain: v ? v.gain : 0, nature: false };
+}
 
 /** La longueur de gorge probable d'une voix, d'après sa hauteur habituelle : 17,2 cm en dessous de 140 Hz, 14,6 cm au-dessus de 185 Hz. */
 export const gorgeProbable = (hz) => 17.2 - 2.6 * Math.min(1, Math.max(0, (hz - 140) / 45));
@@ -133,7 +139,7 @@ class Hauteur {
 
 /* ===== 2. LE MOTEUR ===== */
 const M = (1 << 15) - 1;                                         // mémoires tournantes : position absolue & M
-const NEUTRE = { hauteur: 120, gorge: 17.2, bouche: 0, rauque: 0, souffle: 0, melodie: 100, chaleur: 0, eclat: 0 };
+export const NEUTRE = { hauteur: 120, gorge: 17.2, bouche: 0, rauque: 0, souffle: 0, melodie: 100, chaleur: 0, eclat: 0 };
 
 export class MoteurVoix {
     constructor(fs, { latence = 0.06, graine = 1 } = {}) {
@@ -162,7 +168,7 @@ export class MoteurVoix {
         // les irrégularités
         this.r1 = 0; this.r2 = 0; this.lent = 0; this.gj = 0; this.alt = 1; this.env = -180;
         // la voix d'origine, suivie en direct tant qu'on ne l'impose pas
-        this.histo = new Float64Array(80); this.histo[24] = 0.4; this.poids = 1; this.kh = 0; this.impose = false; this.src = { hauteur: 120, gorge: 17.2 };   // (120 Hz, le temps d'une syllabe)
+        this.histo = new Float64Array(80); this.poids = 1; this.entendu = 0; this.kh = 0; this.impose = false; this.src = { hauteur: 120, gorge: 17.2 };
         // les réglages : `but` = demandés, `r` = en cours (ils glissent en ~50 ms, sans clic)
         this.but = { ...NEUTRE }; this.r = { ...NEUTRE }; this.timbre = []; this.gain = 1; this.gainR = 1; this.pose = false;
         this.nature = false; this.fondu = 0; this.F = 120;
@@ -219,9 +225,10 @@ export class MoteurVoix {
         const { h, histo } = this;
         for (; this.kh < h.nf; this.kh++) {
             const f = h.f0[this.kh & 1023]; if (!f || this.impose) continue;
-            histo[quart(f)] += this.poids * h.am[this.kh & 1023]; this.poids *= 1.00017;
+            const p = h.am[this.kh & 1023]; histo[quart(f)] += this.poids * p; this.poids *= 1.00017; this.entendu += p;
             if (this.poids > 1e6) { for (let i = 0; i < 80; i++) histo[i] /= this.poids; this.poids = 1; }
-            this.src.hauteur *= Math.pow(mediane(histo) / this.src.hauteur, 0.06); this.src.gorge = gorgeProbable(this.src.hauteur);
+            // (v655) la première syllabe donne la hauteur d'un coup, puis on glisse de plus en plus doucement vers la médiane
+            this.src.hauteur *= Math.pow(mediane(histo) / this.src.hauteur, Math.max(0.06, 1 / (1 + 4 * this.entendu))); this.src.gorge = gorgeProbable(this.src.hauteur);
         }
     }
 
@@ -442,10 +449,14 @@ export async function creerFiltreVoix(ctx) {
 if (typeof registerProcessor === "function") {
     registerProcessor("ivalis-voix", class extends AudioWorkletProcessor {
         constructor() {
-            super(); this.m = new MoteurVoix(sampleRate); this.vide = new Float32Array(128);
+            super(); this.m = new MoteurVoix(sampleRate); this.vide = new Float32Array(128); this.sans = 0;
             this.port.onmessage = ({ data: d }) => { if (d.regler) this.m.regler(d.regler); if ("profil" in d) this.m.profiler(d.profil); if (d.fin) this.fin = true; };
         }
-        process([e], [s]) { this.m.traiter(e[0] || (this.vide.length === s[0].length ? this.vide : (this.vide = new Float32Array(s[0].length))), s[0]); return !this.fin; }
+        process([e], [s]) {
+            this.sans = e[0] ? 0 : this.sans + s[0].length;                         // (v655) plus rien de branché : la fin de la voix sort, puis il dort (il ne coûte plus rien, et retient la voix suivie)
+            if (this.sans < 3 * this.m.D) this.m.traiter(e[0] || (this.vide.length === s[0].length ? this.vide : (this.vide = new Float32Array(s[0].length))), s[0]);
+            return !this.fin;
+        }
     });
     // la prise de son : renvoie la voix brute par paquets
     registerProcessor("ivalis-prise", class extends AudioWorkletProcessor {

@@ -25,12 +25,12 @@ const FAUX_FIRESTORE = `
   export const setDoc = async (ref, data) => { (window.__ecrits = window.__ecrits || []).push({ chemin: ref.chemin, data: JSON.parse(JSON.stringify(data)) }); docs()[ref.chemin] = JSON.parse(JSON.stringify(data)); };
   export const updateDoc = async (ref, data) => { docs()[ref.chemin] = Object.assign(docs()[ref.chemin] || {}, data); };
   export const deleteDoc = async (ref) => { (window.__effaces = window.__effaces || []).push(ref.chemin); delete docs()[ref.chemin]; };
-  export const addDoc = async (c,d) => {if(c.col==="Messages_Chat")window.__envois.push(d); return {id:"n"}};
+  export const addDoc = async (c,d) => {if(c.col==="Messages_Chat")window.__envois.push(d); window.__ajouter?.(c.col, d); return {id:"n"}};
   export const deleteField = () => "x"; export class FieldPath { constructor(...s){this.s=s;} }
   export const arrayUnion = (...v) => v; export const arrayRemove = (...v) => v;
   export const increment = (n) => n; export const serverTimestamp = () => Date.now();
   export const onSnapshot = (ref, actualiser) => {
-    if (!ref.chemin?.startsWith("Monde_Batiment/")) return () => {};
+    if (!ref.chemin?.startsWith("Monde_Batiment/")) return window.__ecouter?.(ref, actualiser) || (() => {});
     const ecoutes = window.__ecoutesBatiments ||= {};
     const lire = async () => actualiser(await getDoc(ref));
     ecoutes[ref.chemin] = lire;

@@ -31,7 +31,7 @@
 //  (v302), 7-8 le sommaire du récit, 9… les pages du chapitre, toujours en
 //  nombre pair, puis la quatrième de couverture.
 // =========================================================================
-import { dicter, disperserEncre } from "./plume_recit.js?v=3";
+import { dicter, disperserEncre } from "./plume_recit.js?v=4";
 import { chargerMedaillon } from "./portrait_livre.js?v=3";
 import { db } from "./firebase-config.js?v=2";
 import { collection, doc, getDoc, getDocs, addDoc, updateDoc, setDoc, deleteDoc, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -1743,7 +1743,7 @@ function commencerDictee(bouton, id) {
             session.texte = texte;
             prendrePlume();
             actualiserPlume();
-        });
+        }, bouton.dataset.type === "Dire" && hero.voix);   // (v655) ce qu'il dit, pas ce qu'il fait
     } catch (e) { terminer("", e.message); }
 }
 function blocsPlume() {

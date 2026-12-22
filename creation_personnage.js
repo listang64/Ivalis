@@ -36,6 +36,7 @@ window.RACE_SELECTIONNEE_TEMP = "Humain"; // Par défaut
 // --- ÉTAPE 0 : LE NOUVEL ÉCRAN DE SÉLECTION DE LA RACE ---
 window.ouvrirCreationHero = function() {
     window.COMPAGNON_TEMP = null;   // un compagnon décrit pour un héros d'avant ne suit pas
+    window.VOIX_TEMP = null;        // (v655) sa voix non plus
     // On ouvre le grand écran en forçant l'affichage sur les Humains au démarrage
     window.changerRaceSelection('Humain');
     document.getElementById("ecran-selection-race").style.display = "block";
@@ -376,6 +377,8 @@ async function validerEtapeDescriptifUne() {
         traits: window.lireJaugesPsy(),
         // (v512) le premier totem du Chaman, choisi à la création
         totemsConnus: window.TOTEM_TEMP && (document.getElementById("champ-classe") || {}).value === "Chaman" ? [window.TOTEM_TEMP] : [],
+        // (v655) sa voix, choisie à la création (grimoire_creation.js) ; null : la voix d'origine du joueur
+        voix: window.VOIX_TEMP || null,
         expression: document.getElementById("champ-expression").value,
         corpulence: document.getElementById("champ-corpulence").value,
         peau: document.getElementById("champ-peau") ? document.getElementById("champ-peau").value : "",
@@ -454,6 +457,7 @@ async function validerEtapeDescriptifRapideUne() {
         cheveux: "", yeux: "", pilosite: "", signes: "", secret: "", expression: "", corpulence: "", peau: "", style: "", couleursDom: "",
         psychologie: document.getElementById("champ-psychologie") ? document.getElementById("champ-psychologie").value.trim() : "", traits: window.lireJaugesPsy(),   // (v510)
         totemsConnus: window.TOTEM_TEMP && (document.getElementById("champ-classe") || {}).value === "Chaman" ? [window.TOTEM_TEMP] : [],   // (v512)
+        voix: window.VOIX_TEMP || null,   // (v655)
         ecailles: "", aretes: "", pelage: "", cornes: "", champignons: "", ecorce: "", peauGob: "", oreilles: "", masque: "", colonne: ""
     };
 
