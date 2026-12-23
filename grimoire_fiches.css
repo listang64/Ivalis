@@ -525,7 +525,26 @@
 .forge-dans-livre .forge-medaillon-valeur { font-size: min(26px,calc(var(--u)*5.5)); white-space:nowrap; }
 .forge-dans-livre .forge-medaillon-libelle { font-size:min(11px,calc(var(--u)*2.65)); letter-spacing:.1em; }
 .forge-dans-livre .forge-corps { order:1; }
-.forge-dans-livre .forge-entete { padding:.35em 0; }
+/* Sans arme, répartir les trois commandes sur la hauteur disponible. */
+.forge-dans-livre:not(:has(.forge-arme)) { flex:1 0 auto; justify-content:space-around; }
+.forge-dans-livre:not(:has(.forge-arme)) :is(.forge-corps,#forge-surpuissance),
+.forge-dans-livre .forge-aucun-tag, .apercu-forge-livre:empty { display:none !important; }
+.forge-dans-livre #forge-dissoudre:disabled { filter:grayscale(.7); opacity:.55; cursor:not-allowed; transform:none; }
+.forge-dans-livre .forge-entete {
+    display:flex; flex:0 0 100%; align-items:center; justify-content:center;
+    padding:.35em 0; border:none; gap:1.4%; container-type:inline-size;
+}
+.forge-dans-livre .forge-tags { display:contents; }
+.forge-dans-livre .forge-arme-conteneur { order:1; }
+.forge-dans-livre .forge-entete :is(.forge-arme,.forge-tag-carac) {
+    display:inline-flex; align-items:center; padding:.46em .78em; border-radius:2em;
+    background:linear-gradient(#5c3a21,#3b2412); border:1px solid #a8841f; color:#f3dfa6;
+    font:bold calc(var(--u)*3)/1.15 Georgia,serif; font-size:min(15px,3.2cqi);
+    letter-spacing:.04em; white-space:nowrap; box-shadow:0 2px 4px #44200645;
+}
+.forge-dans-livre .forge-entete:has(.forge-tag-carac + .forge-tag-carac) :is(.forge-arme,.forge-tag-carac) {
+    font-size:min(14px,2.88cqi); padding-inline:.55em;
+}
 .forge-dans-livre .forge-arme-conteneur { margin-top:0; }
 .forge-dans-livre #forge-contenu-carte { padding:.6em 0; }
 .forge-dans-livre .forge-pied { display:flex; justify-content:center; gap:4%; }
@@ -554,7 +573,7 @@
    choisie, les effets ont la place et le raccourci reste accessible. */
 .page-codex .codex-armes { justify-content:center; align-content:center; gap:calc(var(--u)*1.8); }
 .page-codex.au-centre .codex-armes { flex:0 0 36%; }
-.page-codex .codex-armes .fiche-attente { text-align:center; margin:0 0 .45em; font-size:calc(var(--u)*4.3); }
+.page-codex .codex-armes .fiche-attente { text-align:center; margin:0 0 .45em; }
 .page-codex .codex-armes .arme-forge {
     display:flex; align-items:center; justify-content:center; gap:.3em; padding:.45em .55em;
     min-height:calc(var(--u)*8); border:1px solid #754116a8; border-radius:2em;
@@ -570,6 +589,8 @@
 .codex-ou::after { transform:scaleX(-1); }
 .page-codex .ouvrir-grimoire-codex {
     display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:.55em;
+}
+.page-codex .codex-armes .fiche-attente, .page-codex .ouvrir-grimoire-codex {
     color:#512808; font:bold calc(var(--u)*4.5)/1.15 'Almendra',Georgia,serif !important;
 }
 .livre-codex { width:39%; filter:drop-shadow(0 3px 2px #54280c40); transition:transform .24s ease; }

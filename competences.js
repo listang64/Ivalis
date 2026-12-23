@@ -3040,11 +3040,21 @@ window.rafraichirForge = function() {
     window.forgeState.bilan = { totalPC, fatigue: fatigueConsommee, cap: capFatigue, initiative, fatigueSurpuissance };
 
     const armeContainer = document.getElementById("forge-weapon-tag-container");
+    const arme = window.forgeState.armePrincipale;
+    const elements = elementsDeLaCarte();
+    const livre = document.getElementById("forge-livre-gauche");
     if (armeContainer) {
-        if (window.forgeState.armePrincipale) {
-            armeContainer.innerHTML = `<span class="forge-arme" onclick="jouerSonClic(); window.ouvrirMenuArme()" title="Changer l'arme de la technique">${window.forgeState.armePrincipale.toUpperCase()} 🔄</span>`;
-        } else {
-            armeContainer.innerHTML = ``;
+        armeContainer.replaceChildren();
+        if (arme) {
+            const bulle = document.createElement("button");
+            bulle.type = "button";
+            bulle.className = "forge-arme";
+            bulle.onclick = () => { jouerSonClic(); window.ouvrirMenuArme(); };
+            const choix = Array.from(document.querySelectorAll("#forge-livre-armes [data-arme]")).find(b => b.dataset.arme === arme);
+            const symboles = arme === "Magie" && livre ? elements.map(el => el.icone) : [];
+            bulle.textContent = [choix?.textContent.trim() || arme, ...symboles].join(" ");
+            bulle.title = ["Changer l’arme de la compétence", ...elements.map(el => el.nom)].join(" · ");
+            armeContainer.append(bulle);
         }
     }
 
@@ -3062,7 +3072,7 @@ window.rafraichirForge = function() {
     // montre tous : c'est sur eux que se partage la résistance d'une cible.
     const affichageElement = document.getElementById("forge-element-affichage");
     if (affichageElement) {
-        affichageElement.innerText = elementsDeLaCarte().map(el => `${el.icone} ${el.nom.toUpperCase()}`).join("  ");
+        affichageElement.innerText = livre ? "" : elements.map(el => `${el.icone} ${el.nom.toUpperCase()}`).join("  ");
     }
 
     document.getElementById("forge-cout-pc").innerText = totalPC.toFixed(1) + " PC";
@@ -3279,6 +3289,7 @@ window.rafraichirForge = function() {
 
     const btnValider = document.getElementById("btn-valider-forge");
     const nomSaisi = document.getElementById("forge-nom").value.trim();
+    actualiserDissolutionForge();
 
     // Une Attaque Magique sans élément ne se forge pas (une technique d'avant,
     // ou LIA qui n'en a pas trouvé) : son rond le demande.
@@ -3414,6 +3425,14 @@ window.carteEnCoursDeForge = function() {
     };
 };
 
+function actualiserDissolutionForge() {
+    const bouton = document.getElementById("forge-dissoudre");
+    if (!bouton) return;
+    const fs = window.forgeState;
+    const commence = document.getElementById("forge-nom").value.trim() || fs.armePrincipale || fs.actions.length;
+    bouton.disabled = !!fs.sauvegarde || !commence;
+}
+
 window.sauvegarderCompetence = async function() {
     const fs = window.forgeState;
     if (fs.sauvegarde) return;
@@ -3423,7 +3442,7 @@ window.sauvegarderCompetence = async function() {
     try { await enregistrerCompetence(); }
     finally {
         fs.sauvegarde = false;
-        if (annuler) annuler.disabled = false;
+        actualiserDissolutionForge();
     }
 };
 

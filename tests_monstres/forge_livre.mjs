@@ -24,13 +24,40 @@ await testerEnPartie(async ({p, wait})=>{
             const zone = s=>document.querySelector(s).getBoundingClientRect()
             const cap = zone('.forge-cap'), fatigue = zone('.forge-medaillon-fatigue')
             return [zone('#forge-nom').bottom < cap.top, Math.abs(cap.top-fatigue.top)<2,
-                Math.abs(cap.width-fatigue.width)<2, zone("#forge-surpuissance").top>=fatigue.bottom, zone('#forge-dissoudre').top>cap.bottom,
+                Math.abs(cap.width-fatigue.width)<2, !zone("#forge-surpuissance").height, zone('#forge-dissoudre').top>cap.bottom,
                 zone('.codex-ou').top>zone('.arme-forge').bottom,
                 zone('.livre-codex').bottom<zone('.page-codex').bottom]
         })
         assert(positions.every(Boolean),width+' '+positions)
         if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/forge-'+width+'.jpg'})
     }
+    const dissoudre = p.locator('#forge-dissoudre')
+    assert(await dissoudre.isDisabled())
+    assert.equal(await p.locator('#forge-livre-apercu').innerText(),'')
+    await p.fill('#forge-nom','Nom')
+    assert(await dissoudre.isEnabled())
+    await p.fill('#forge-nom','  ')
+    assert(await dissoudre.isDisabled())
+    await p.click('[data-arme="Magie"]')
+    await wait(800)
+    assert(await dissoudre.isEnabled())
+    await p.evaluate(()=>{
+        const action = (element, Modificateur) => ({idInst:element,baseEffet:{Nom:'Attaque magique',Modificateur,Type_Mecanique:'Action/Global',Cout_PT:1,Valeur:2},count:1,mods:{},element})
+        forgeState.actions=[action('Feu','INTELLIGENCE'),action('Glace','SAGESSE')]
+        rafraichirForge()
+    })
+    await wait(350)
+    if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/magie.jpg'})
+    assert.match(await p.locator('.forge-entete .forge-arme').textContent(),/Magie.*🔥.*❄/)
+    assert(await p.evaluate(()=>{
+        const [a,b,arme] = [...document.querySelectorAll('.forge-entete .forge-tag-carac,.forge-entete .forge-arme')]
+            .map(el=>el.getBoundingClientRect()).sort((a,b)=>a.left-b.left)
+        return a.right < b.left && b.right < arme.left && Math.abs(a.top-arme.top)<3
+    }))
+    assert.equal(await p.locator('.titre-apercu-forge').textContent(),'Votre Compétence')
+    await p.evaluate(()=>dissoudreCreationForge())
+    await wait(300)
+    assert(await dissoudre.isDisabled())
     await p.fill('#forge-nom','Cri du rempart')
     await p.click('[data-arme="Arme lourde CAC"]')
     await wait(850)

@@ -977,11 +977,11 @@ function majApercuForge() {
     const h = herosParId(heros);
     let data = null;
     try { data = typeof window.carteEnCoursDeForge === "function" ? window.carteEnCoursDeForge() : null; } catch (e) { console.warn("Le livre : l'aperçu de la Forge", e); }
-    if (!data || !h) { ici.innerHTML = `<p class="fiche-attente">L'encart de la technique s'écrira ici, effet par effet.</p>`; return; }
+    if (!data || !h) { ici.replaceChildren(); return; }
     const sig = JSON.stringify(data);
     if (sig === majApercuForge.sig && ici.querySelector(".carte-encre")) return;
     majApercuForge.sig = sig;
-    ici.innerHTML = `<div class="titre-apercu-forge">L'encart</div><div class="carte-encre deja-ecrite apercu-forge">${corpsDeCarte(data, h, "forge-apercu")}</div>`;
+    ici.innerHTML = `<div class="titre-apercu-forge">Votre Compétence</div><div class="carte-encre deja-ecrite apercu-forge">${corpsDeCarte(data, h, "forge-apercu")}</div>`;
 }
 function htmlCompetencesDroite(h) {
     const carte = carteOuverte ? htmlCarte(h, carteOuverte) : "";
@@ -1093,13 +1093,13 @@ async function ouvrirForge() {
     d.innerHTML = `<div class="contenu-page page-forge page-codex au-centre"><div class="entete-fiche"><span class="titre-page-fiche">Le Codex</span>
         <span class="compte-tags" id="forge-livre-tags"></span></div>
         <div class="codex-armes" id="forge-livre-armes">
-          <p class="fiche-attente">D'abord, l'arme de la technique :</p>
+          <p class="fiche-attente">D’abord, l’arme de la compétence</p>
           ${ARMES_FORGE.map(([v, t]) => `<button type="button" class="arme-forge" data-action="fiches" data-fa="arme" data-arme="${echapper(v)}">
             <svg viewBox="0 0 32 32" aria-hidden="true"><path d="${INSIGNES_ARMES[v]}"/></svg>${t}</button>`).join("")}
         </div>
         <div class="codex-ou">OU</div>
         <button type="button" class="ouvrir-grimoire-codex" data-action="fiches" data-fa="grimoire">
-          ${GRIMOIRE_CODEX}<span>Chercher dans le Grimoire..</span>
+          ${GRIMOIRE_CODEX}<span>Chercher dans le Grimoire...</span>
         </button>
         <div class="defile-fiche codex-liste" id="forge-livre-codex"></div></div>${FLECHE_DEFILE}`;
     const modale = document.getElementById("modale-creation-competence");
@@ -1111,10 +1111,11 @@ async function ouvrirForge() {
     gauche.prepend(nom);
     ranger(gauche.querySelector(".forge-libelle"), nom);
     ranger(gauche.querySelector("#forge-nom"), nom);
+    ranger(gauche.querySelector(".forge-entete"), gauche.querySelector(".forge-bandeau"));
     // Le texte de surpuissance peut occuper plusieurs lignes selon la race.
     ranger(gauche.querySelector("#forge-surpuissance"), gauche.querySelector(".forge-bandeau"));
     gauche.querySelector(".forge-pied").insertAdjacentHTML("beforeend",
-        `<button type="button" class="btn-parametres forge-valider" id="forge-dissoudre" data-action="fiches" data-fa="dissoudre">DISSOUDRE</button>`);
+        `<button type="button" class="btn-parametres forge-valider" id="forge-dissoudre" disabled data-action="fiches" data-fa="dissoudre">DISSOUDRE</button>`);
     const menu = document.getElementById("forge-menu-caracs");
     ranger(menu, d.querySelector("#forge-livre-codex"));
     document.body.classList.add("forge-livre");
