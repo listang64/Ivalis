@@ -302,31 +302,62 @@ function chanceCourte(texte, effet) {
     return taux ? " " + taux[1].replace(".", ",") + " %" : "";
 }
 
+function libelleType(nom, desc, action, effet, crans, armeDistance) {
+    const valeur = desc.split("⏳")[0].match(/\d+(?:[.,]\d+)?/)?.[0];
+    if (nom === "Initiative +") {
+        const gain = ((effet && window.outilsForge?.parseFrenchFloat(effet.Valeur)) || 8) * crans;
+        return nom + (valeur || gain ? " " + (valeur || gain.toLocaleString("fr-FR")) : "");
+    }
+    if (nom === "Zone" || nom === "Distance") {
+        const n = nom === "Zone" ? action?.zoneHexes?.length || valeur || crans : valeur;
+        const taille = n ? " " + n + " hexagone" + (Number(n) === 1 ? "" : "s") : "";
+        return nom + taille + (nom === "Distance" && armeDistance ? " " + PORTEE_ARME : "");
+    }
+    const tours = desc.match(/(\d+)\s*(?:tours?|trs?)\b/i)?.[1];
+    return nom + (tours ? " " + tours + " tour" + (tours === "1" ? "" : "s") : "");
+}
+
 function resumeEffets(t) {
     const actions = t.Composants?.actions || [];
     const elements = elementsDe(t);
-    const lignes = [];
+    const degats = [], soins = [], effets = [];
+    const types = new Map(TYPES.map(n => [n, new Set()]));
+    const armeDistance = /distance/i.test(t.Arme || "");
     let index = -1;
     for (const e of t.Effets_Compiles || []) {
         if (!e?.nom) continue;
         if (!e.isMod) index++;
         const action = actions[index];
-        const nom = nomFiltre(e.nom);
+        const nom = nomFiltre(e.nom.trim());
         const desc = texteSeul(e.desc);
-        if (!e.isMod && (/^attaque\b/i.test(nom) || window.outilsForge?.estUneAttaqueDeBase(nom)
-            || window.outilsForge?.estUnSoinDeBase(nom) || /^soin$/i.test(nom))) {
+        const soin = window.outilsForge?.estUnSoinDeBase(nom) || /^soin$/i.test(nom);
+        if (!e.isMod && (soin || /^attaque\b/i.test(nom) || window.outilsForge?.estUneAttaqueDeBase(nom))) {
             const element = elements.find(el => el.id === action?.element)
                 || elements.find(el => desc.includes(el.icone))
                 || (!action?.element && elements.length === 1 && /magique/i.test(nom) ? elements[0] : null);
             const detail = element ? desc.split(" · " + element.icone)[0].replaceAll(element.icone, "").trim() : desc;
-            lignes.push(`<strong class="gt-impact">${element ? echapper(element.icone) + " " : ""}${echapper(detail)}</strong>`);
+            (soin ? soins : degats).push(`<strong>${element ? echapper(element.icone) + " " : ""}${echapper(detail)}</strong>`);
+            continue;
+        }
+        const id = e.isMod ? Object.keys(action?.mods || {}).find(k => nomEffet(k) === e.nom) : action?.baseEffetId;
+        const effet = window.EFFETS_BDD_CACHE?.[id];
+        if (types.has(nom)) {
+            const crans = e.isMod ? action?.mods?.[id] : action?.count;
+            types.get(nom).add(libelleType(nom, desc, action, effet, crans, armeDistance));
         } else {
-            const id = e.isMod ? Object.keys(action?.mods || {}).find(k => nomEffet(k) === e.nom) : action?.baseEffetId;
-            const chance = chanceCourte(desc, window.EFFETS_BDD_CACHE?.[id]);
-            lignes.push(`<span>${orbe(nom)}<b>${echapper(nom)}</b>${chance}</span>`);
+            const chance = chanceCourte(desc, effet);
+            effets.push(`<span class="gt-etat">${orbe(nom)}<b>${echapper(nom)}</b>${chance}</span>`);
         }
     }
-    return lignes.join("");
+    for (const a of actions) {
+        if (a.zoneHexes?.length) types.get("Zone").add(libelleType("Zone", "", a));
+    }
+    if (armeDistance && !types.get("Distance").size) types.get("Distance").add("Distance " + PORTEE_ARME);
+    const liste = TYPES.flatMap(n => [...types.get(n)]).map(s => `<span>${echapper(s)}</span>`);
+    return `<span class="gt-impact">${degats.join("")}</span>
+        <span class="gt-impact gt-soins">${soins.join("")}</span>
+        <span class="gt-types">${liste.join("")}</span>
+        <span class="gt-resume-effets">${effets.join("")}</span>`;
 }
 
 function extremite({t, cout}) {
@@ -334,12 +365,15 @@ function extremite({t, cout}) {
         <span class="gt-ligne-nom"><span class="gt-technique-nom" title="${echapper(t.Nom)}">${echapper(t.Nom || "Sans nom")}</span>
             <span class="gt-couts"><span title="Fatigue">⚡ ${echapper(cout.fatigue ?? "?")}</span><span title="Initiative">⏱ ${echapper(cout.initiative ?? "?")}</span></span>
         </span>
-        <span class="gt-resume-effets">${resumeEffets(t)}</span>
+        ${resumeEffets(t)}
     </span>`;
 }
 
+const niveauActif = () => [...etat.filtres].some(cle => cle.startsWith("niveau:"));
+const vueGroupee = () => etat.regrouper && !niveauActif();
+
 function htmlCarte(carte) {
-    if (!etat.regrouper) return htmlTechnique(carte);
+    if (!vueGroupee()) return htmlTechnique(carte);
     const fin = carte.derniere;
     return `<button type="button" class="gt-technique gt-serie" data-gt="serie" data-id="${echapper(carte.t.id)}">
         ${extremite(carte)}${fin ? `<span class="gt-fleche" aria-hidden="true">→</span>${extremite(fin)}` : ""}
@@ -378,7 +412,7 @@ function htmlSerie(tous) {
 }
 
 function htmlListe(liste) {
-    if (etat.regrouper) liste = regrouper(liste);
+    if (vueGroupee()) liste = regrouper(liste);
     if (etat.tri === "arme") return htmlParArme(liste);
     const section = (titre, cartes) => cartes.length
         ? `<section class="gt-section"><h4>${titre} <span class="gt-compte">${cartes.length}</span></h4>${cartes.map(htmlCarte).join("")}</section>` : "";
@@ -467,7 +501,7 @@ function html(tous) {
     return entete + `<div class="gt-corps">${intro}${nouvelle}
           ${etat.techniques && tous.length ? htmlFiltres(tous) : ""}
           ${tous.length ? `<div class="gt-resultats"><div class="gt-total" role="status"></div>
-            <button type="button" class="gt-filtre gt-mode" data-gt="mode">${etat.regrouper ? "Fiches individuelles" : "Regrouper par nom"}</button>
+            <button type="button" class="gt-filtre gt-mode" ${niveauActif() ? "hidden" : ""} data-gt="mode">${etat.regrouper ? "Fiches individuelles" : "Regrouper par nom"}</button>
             <label class="gt-tri">Trier par <select>${TRIS.map(([cle, texte]) =>
                 `<option value="${cle}"${cle === etat.tri ? " selected" : ""}>${texte}</option>`).join("")}</select></label></div>` : ""}
           <div class="gt-liste">${corps}</div></div>`;

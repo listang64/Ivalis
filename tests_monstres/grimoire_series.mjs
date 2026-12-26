@@ -32,7 +32,7 @@ await testerEnPartie(async ({p, wait}) => {
         creer("Tempête de flammes I",4);
         creer("Tempête de flammes XV",22);
         __docs["Grimoire_Techniques/Saut"] = {Nom:"Saut",Arme:"Arme légère CAC",Fatigue:8,Initiative:92,
-            Effets_Compiles:["Poussée","Bond","Initiative +","Persistance terrain","Durée étalement dégâts","Aveuglement"].map(nom=>({nom,desc:""}))};
+            Effets_Compiles:["Poussée","Bond","Durée étalement dégâts","Persistance terrain","Initiative +","Aveuglement"].map(nom=>({nom,desc:nom==="Initiative +"?"+16 en initiative":""}))};
         GRIMOIRE_TECHNIQUES.ouvrir();
     },niveaux);
     const zone=p.locator("#modale-grimoire-techniques"), cartes=zone.locator(".gt-serie");
@@ -44,6 +44,10 @@ await testerEnPartie(async ({p, wait}) => {
         await p.setViewportSize({width,height:834});
         await wait(120);
         assert(await zone.locator(".gt-corps").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        assert(await cartes.locator(".gt-types span").evaluateAll(items=>items.every(el=>{
+            const bloc=el.parentElement.getBoundingClientRect(), ligne=el.getBoundingClientRect();
+            return ligne.height>0 && ligne.bottom<=bloc.bottom+1;
+        })));
         await capture('groupes-'+width);
     }
     await p.setViewportSize({width:1194,height:834});
@@ -52,10 +56,15 @@ await testerEnPartie(async ({p, wait}) => {
     await niveauxUI.click();
     assert.deepEqual(await zone.locator(".gt-choix-niveau button").allTextContents(),[...niveaux,"⊘"]);
     await choix('niveau:sans').click();
-    assert.equal(await cartes.count(),3);
+    assert.equal(await cartes.count(),0);
+    assert.equal(await zone.locator(".gt-technique .gt-effets").count(),3);
+    assert(await zone.locator(".gt-mode").isHidden());
     await niveauxUI.click();
     await choix('niveau:XV').click();
-    assert.equal(await cartes.count(),2);
+    assert.equal(await cartes.count(),0);
+    assert.equal(await zone.locator(".gt-technique .gt-effets").count(),3);
+    assert(await zone.locator('.gt-technique[data-id="Brasier XV"] [data-gt=modifier]').isVisible());
+    await capture("niveau-XV");
     await niveauxUI.click();
     await choix('niveau:XV').click();
     assert.equal(await zone.locator('.gt-niveau-actuel').innerText(),"");
@@ -64,6 +73,7 @@ await testerEnPartie(async ({p, wait}) => {
     assert.deepEqual(await groupes.nth(2).locator("button").allTextContents(),["Distance","Zone","Initiative +","Persistance terrain","Durée étalement des dégâts"]);
     assert.deepEqual(await groupes.nth(3).locator("button").allTextContents(),["Aveuglement","Bond","Brûlé","Poussée"]);
     assert.equal(await choix('effet:Brûlé').locator('.gt-orbe').evaluate(el=>el.style.getPropertyValue('--orbe')===COULEUR_ETAT['Brûlé']),true);
+    assert.deepEqual(await cartes.filter({hasText:"Saut"}).locator(".gt-types span").allTextContents(),["Initiative + 16","Persistance terrain","Durée étalement des dégâts"]);
     await choix("type:Initiative +").click();
     await choix("effet:Bond").click();
     assert.equal(await cartes.count(),1);
@@ -71,10 +81,12 @@ await testerEnPartie(async ({p, wait}) => {
     const brasier=cartes.filter({hasText:"Brasier"});
     assert.deepEqual(await brasier.locator(".gt-technique-nom").allTextContents(),["Brasier II","Brasier X"]);
     assert.equal(await brasier.locator('.gt-fleche').count(),1);
-    assert.doesNotMatch(await brasier.innerText(),/Attaque Magique|brûler|max 60|hexagones/);
+    assert.doesNotMatch(await brasier.innerText(),/Attaque Magique|brûler|max 60/);
     assert.match(await brasier.locator('strong').first().innerText(),/🔥 Inflige 8 dégâts/);
     assert.match(await brasier.innerText(),/20 %/);
     assert.equal(await brasier.locator(".gt-orbe").count(),2);
+    assert.deepEqual(await brasier.locator(".gt-types").first().locator("span").allTextContents(),["Distance 2 hexagones","Zone 3 hexagones"]);
+    assert.equal(await brasier.locator(".gt-etat").first().evaluate(e=>getComputedStyle(e).whiteSpace),"nowrap");
     await choix("type:Zone").click();
     await choix("type:Distance").click();
     await choix("element:Feu").click();
