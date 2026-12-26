@@ -3,6 +3,11 @@ import { testerEnPartie } from './partie_simulee.mjs';
 
 await testerEnPartie(async ({p, wait})=>{
     p.setDefaultTimeout(5000)
+    await p.route('**/ankylar-volcanisse-657.png*', r=>r.fulfill({
+        headers:{'Access-Control-Allow-Origin':'*'},
+        ...(process.env.CAPTURES ? {path:process.env.CAPTURES+'/forge.webp',contentType:'image/jpeg'} :
+        {contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="brown"/></svg>'})
+    }))
     await p.evaluate(()=>{
         window.EFFETS_BDD_CACHE = {
             EFF_PROVOCATION:{Nom:'Provocation', Modificateur:'AUCUN',Type_Mecanique:'Action/Global', Type_Mecanique_2:'Physique',Cout_PT:1,Pourcent_Base:10,Pourcent_Max:60,Tours:2,Description:'Provoque'},
@@ -22,9 +27,10 @@ await testerEnPartie(async ({p, wait})=>{
         await wait(550)
         const positions = await p.evaluate(()=>{
             const zone = s=>document.querySelector(s).getBoundingClientRect()
-            const cap = zone('.forge-cap'), fatigue = zone('.forge-medaillon-fatigue')
-            return [zone('#forge-nom').bottom < cap.top, Math.abs(cap.top-fatigue.top)<2,
-                Math.abs(cap.width-fatigue.width)<2, !zone("#forge-surpuissance").height, zone('#forge-dissoudre').top>cap.bottom,
+            return [!zone('#forge-nom').width,!zone('.forge-cap').width,!zone('#forge-dissoudre').width,
+                zone('.arme-forge').right < zone('.fonderie').left,
+                document.querySelector('.fonderie img').naturalWidth>0,
+                !zone('.illustration-forge .entete-fiche').height,
                 zone('.codex-ou').top>zone('.arme-forge').bottom,
                 zone('.livre-codex').bottom<zone('.page-codex').bottom]
         })
@@ -34,12 +40,12 @@ await testerEnPartie(async ({p, wait})=>{
     const dissoudre = p.locator('#forge-dissoudre')
     assert(await dissoudre.isDisabled())
     assert.equal(await p.locator('#forge-livre-apercu').innerText(),'')
-    await p.fill('#forge-nom','Nom')
-    assert(await dissoudre.isEnabled())
-    await p.fill('#forge-nom','  ')
-    assert(await dissoudre.isDisabled())
     await p.click('[data-arme="Magie"]')
-    await wait(800)
+    await p.waitForFunction(()=>document.querySelector('.fonderie img').style.opacity==='0')
+    await p.evaluate(()=>{const v=document.querySelector(".fonderie canvas"),i=document.querySelector(".fonderie img");if(Math.abs(v.getBoundingClientRect().width/i.getBoundingClientRect().width-4/3)>.01)throw Error("Sable décalé")})
+    if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/sable.jpg'})
+    await p.waitForSelector('#forge-nom')
+    assert(await p.locator('.fonderie').isHidden())
     assert(await dissoudre.isEnabled())
     await p.evaluate(()=>{
         const action = (element, Modificateur) => ({idInst:element,baseEffet:{Nom:'Attaque magique',Modificateur,Type_Mecanique:'Action/Global',Cout_PT:1,Valeur:2},count:1,mods:{},element})
@@ -58,8 +64,8 @@ await testerEnPartie(async ({p, wait})=>{
     await p.evaluate(()=>dissoudreCreationForge())
     await wait(300)
     assert(await dissoudre.isDisabled())
-    await p.fill('#forge-nom','Cri du rempart')
     await p.click('[data-arme="Arme lourde CAC"]')
+    await p.fill('#forge-nom','Cri du rempart')
     await wait(850)
     await p.evaluate(()=>ajouterComposantPrincipal('EFF_PROVOCATION'))
     await wait(250)
@@ -89,6 +95,11 @@ await testerEnPartie(async ({p, wait})=>{
     await p.click('.ouvrir-grimoire-codex')
     await p.waitForSelector('[data-gt=fermer]')
     await p.click('[data-gt=fermer]')
+    assert(await p.locator('.accueil-forge .codex-armes').isVisible())
+    await p.evaluate(()=>chargerTechniqueDansLaForge({Nom:'Garde',Arme:'Arme lourde CAC',
+        Composants:{actions:[{baseEffetId:'EFF_PROVOCATION',count:1}]}}))
+    await p.waitForSelector('#forge-nom')
+    assert.equal(await p.inputValue('#forge-nom'),'Garde')
     await p.evaluate(()=>{
         GRIMOIRE_FICHES.rangerLaForge()
         __docs["Grimoire_Techniques/T1"]={Nom:'Tir',Arme:'Arme légère Distance',Effets_Compiles:[]}

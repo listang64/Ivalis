@@ -33,6 +33,7 @@
 //  elle garde ses rôles (le deck, l'onglet DEV, la Forge) ; elle reprend sa
 //  place en combat, où le livre n'est pas là.
 // =========================================================================
+import { disperser } from "./voyage_sable.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, updateDoc, getDocs, collection } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -1090,7 +1091,9 @@ async function ouvrirForge() {
     g.innerHTML = `<div class="contenu-page page-forge defile-fiche"><div class="entete-fiche"><span class="titre-page-fiche">La Forge</span></div>
         <div class="forge-dans-livre" id="forge-livre-gauche"></div>
         <div class="apercu-forge-livre" id="forge-livre-apercu"></div></div>${FLECHE_DEFILE}`;
-    d.innerHTML = `<div class="contenu-page page-forge page-codex au-centre"><div class="entete-fiche"><span class="titre-page-fiche">Le Codex</span>
+    d.innerHTML = `<div class="contenu-page page-forge page-codex">
+        <div class="fonderie"><img crossorigin="anonymous" draggable="false" alt="Un forgeron ankylar dans les fonderies de Volcanisse" src="${echapper(globalThis.IMAGES.url("img:v1798294478/Ivalis/Forge/ankylar-volcanisse-657.png"))}"><canvas width="1536" height="896" aria-hidden="true"></canvas></div>
+        <div class="entete-fiche"><span class="titre-page-fiche">Le Codex</span>
         <span class="compte-tags" id="forge-livre-tags"></span></div>
         <div class="codex-armes" id="forge-livre-armes">
           <p class="fiche-attente">D’abord, l’arme de la compétence</p>
@@ -1125,6 +1128,7 @@ async function ouvrirForge() {
         const el = gauche.querySelector(sel);
         if (el && !el.querySelector(":scope > .lavis-bulle")) el.insertAdjacentHTML("afterbegin", lavis(teinte, "forge-" + teinte).replace('class="lavis ', 'class="lavis lavis-bulle '));
     });
+    disposerForge(true);
     aller(g);
     majCodex.choixOuvert = false;
     try { await window.ouvrirCreationCompetence(); } catch (err) { console.error("Le livre : la Forge", err); }
@@ -1138,9 +1142,74 @@ function cacherModalesForge() {
         if (el && forgeDansLeLivre) el.style.display = "none";
     });
 }
+// Un seul jeu de commandes pour l'entrée et la création, y compris au retour du Grimoire.
+function disposerForge(accueil) {
+    const gauche = document.getElementById("forge-livre-gauche").parentElement;
+    const droite = document.getElementById("forge-livre-codex").parentElement;
+    if (gauche.classList.contains("accueil-forge") === accueil) return;
+    gauche.classList.toggle("accueil-forge", accueil);
+    gauche.classList.toggle("page-codex", accueil);
+    gauche.classList.toggle("au-centre", accueil);
+    droite.classList.toggle("illustration-forge", accueil);
+    droite.classList.toggle("page-codex", !accueil);
+    const cible = document.getElementById(accueil ? "forge-livre-gauche" : "forge-livre-codex");
+    for (const selecteur of ["#forge-livre-armes", ".codex-ou", ".ouvrir-grimoire-codex"]) {
+        cible.before((accueil ? droite : gauche).querySelector(selecteur));
+    }
+    gauche.scrollTop = droite.scrollTop = 0;
+    if (!accueil && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        for (const page of [gauche, droite]) page.animate?.([{opacity:0}, {opacity:1}], {duration:350});
+    }
+}
+
+// La même érosion et les mêmes grains que lors d'un détour, sur un temps de menu.
+async function evaporerForge(suite) {
+    const accueil = pagesFiche["forge-g"].querySelector(".accueil-forge");
+    if (!accueil || matchMedia("(prefers-reduced-motion: reduce)").matches) return suite();
+    if (accueil.inert) return;
+    accueil.inert = true;
+    const scene = pagesFiche["forge-d"].querySelector(".fonderie");
+    const image = scene.querySelector("img");
+    const vent = scene.querySelector("canvas");
+    const choix = [...accueil.querySelectorAll(".codex-armes,.codex-ou,.ouvrir-grimoire-codex")];
+    let dessin;
+    try {
+        if (image.naturalWidth) {
+            const source = document.createElement("canvas");
+            source.width = 1152;
+            source.height = 680;
+            source.getContext("2d").drawImage(image, 0, 0, source.width, source.height);
+            dessin = disperser(source, vent);
+        }
+    } catch { /* Image indisponible à la lecture : fondu du parchemin. */ }
+    const debut = performance.now();
+    try {
+        while (accueil.isConnected && accueil.classList.contains("accueil-forge")) {
+            const t = (await new Promise(requestAnimationFrame) - debut) / 1100;
+            if (t >= 1) break;
+            if (dessin) {
+                dessin(t * 7.4, true);
+                image.style.opacity = "0";
+            } else image.style.opacity = String(Math.max(0, 1 - t * 1.4));
+            const front = 140 - 210 * t;
+            for (const el of choix) el.style.maskImage = `linear-gradient(105deg, black ${front-35}%, transparent ${front}%)`;
+        }
+    } finally {
+        accueil.inert = false;
+        image.style.opacity = "";
+        vent.getContext("2d")?.clearRect(0, 0, vent.width, vent.height);
+        for (const el of choix) el.style.maskImage = "";
+    }
+    const g = G(), pf = g?.pageFlip?.();
+    const index = g?.indexDe(pagesFiche["forge-g"]);
+    if (accueil.isConnected && accueil.classList.contains("accueil-forge") &&
+        pf?.getState() === "read" && [index, index + 1].includes(pf.getCurrentPageIndex())) suite();
+}
+
 function majCodex() {
     if (!forgeDansLeLivre) return;
     const arme = window.forgeState && window.forgeState.armePrincipale;
+    disposerForge(!arme);
     const armes = document.getElementById("forge-livre-armes");
     // (v367, Nico : « avant d'avoir les effets il faut choisir un type d'arme :
     // affiche que les types d'arme selon celui équipé, et aussi Magie et Sans arme ;
@@ -1645,7 +1714,7 @@ function agir(cible) {
     if (fa === "effacer") { if (typeof window.supprimerCompetencePerso === "function") { window.ID_PERSONNAGE_DECK = h.idPersonnage; window.supprimerCompetencePerso(cible.dataset.id).then(() => majPlus(true)); } return; }
     if (fa === "forger") { son(); ouvrirForge(); return; }
     if (fa === "fermer-forge") { son(); if (typeof window.fermerForgeCompetence === "function") window.fermerForgeCompetence(); else fermerForge(true); return; }
-    if (fa === "grimoire") { son(); window.ouvrirGrimoireForge(); return; }
+    if (fa === "grimoire") { son(); evaporerForge(() => window.ouvrirGrimoireForge()); return; }
     if (fa === "dissoudre") { son(); confirmerDissolution(); return; }
     if (fa === "arme") {
         son();
@@ -1653,8 +1722,10 @@ function agir(cible) {
         // (v367) L'arme déjà choisie, touchée : le choix se rouvre (rien ne change encore).
         if (choisie && cible.dataset.arme === choisie && !majCodex.choixOuvert) { majCodex.choixOuvert = true; majCodex(); return; }
         majCodex.choixOuvert = false;
-        if (typeof window.selectionnerArme === "function") window.selectionnerArme(cible.dataset.arme);
-        setTimeout(majCodex, 30);
+        evaporerForge(() => {
+            window.selectionnerArme(cible.dataset.arme);
+            majCodex();
+        });
         return;
     }
     // Les talents ont leur double page (v315) ; un talent qu'on peut prendre

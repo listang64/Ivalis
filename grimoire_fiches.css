@@ -598,3 +598,15 @@
 .page-codex:not(.au-centre) .codex-ou { display:none; }
 .page-codex:not(.au-centre) .ouvrir-grimoire-codex { flex:none; flex-direction:row; font-size:calc(var(--u)*3.4) !important; }
 .page-codex:not(.au-centre) .livre-codex { width:9%; }
+
+/* Le seuil de la Forge. La gravure se fond dans le papier du livre. */
+.accueil-forge :is(.forge-dans-livre,.apercu-forge-livre),
+.illustration-forge > :not(.fonderie), .page-codex > .fonderie { display:none !important; }
+.fonderie {
+    position:relative; flex:1; min-height:0; pointer-events:none;
+    mask-image:linear-gradient(to bottom,transparent,#000 7%,#000 92%,transparent),
+        linear-gradient(to right,transparent,#000 8%,#000 92%,transparent);
+    mask-composite:intersect;
+}
+.fonderie img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.fonderie canvas { position:absolute; inset:0; width:100%; height:100%; transform:scale(1.33333,1.31765); }
