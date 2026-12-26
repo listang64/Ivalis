@@ -48,6 +48,9 @@ await testerEnPartie(async ({p, wait}) => {
     const capture=async nom=>{if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/'+nom+'.jpg'})};
     await cartes.first().waitFor();
     assert.equal(await cartes.count(),4);
+    assert.equal(await zone.locator(".gt-compteur").innerText(),"31 Compétences");
+    assert.equal(await cartes.locator(".gt-croix svg").count(),2);
+    assert.match(await cartes.filter({hasText:"Entaille"}).innerText(),/🪓 10 dégâts/);
     const fiche=nom=>zone.locator('article.gt-technique[data-id="'+nom+'"]');
     for (const nom of ["Brasier","Souffle de vie","Saut","Unique IV"])
         assert(await fiche(nom).locator(".gt-effets").isVisible());
@@ -125,8 +128,11 @@ await testerEnPartie(async ({p, wait}) => {
     await choix("effet:Brûlé").click();
     await zone.locator('[data-borne=fatigueMax]').fill('9');
     assert.deepEqual(await brasier.locator(".gt-technique-nom").allTextContents(),["Brasier II","Brasier V"]);
+    assert.deepEqual(await brasier.locator(".gt-types").first().locator("b").allTextContents(),["Distance","Zone"]);
     await brasier.click();
-    assert.deepEqual(await zone.locator(".gt-technique-nom").allTextContents(),niveaux.map(n=>"Brasier "+n));
+    const variantes=["IIa","II b","III-c","IV (d)","Xe","XVf"];
+    const attendus=niveaux.flatMap(n=>[n,...variantes.filter(v=>v.match(/^[IVX]+/)[0]===n)]);
+    assert.deepEqual(await zone.locator(".gt-technique-nom").allTextContents(),attendus.map(n=>"Brasier "+n));
     await capture("niveaux");
     await zone.locator('[data-gt=retour]').click();
     assert.equal(await zone.locator('[data-borne=fatigueMax]').inputValue(),'9');
@@ -134,5 +140,41 @@ await testerEnPartie(async ({p, wait}) => {
     await zone.locator('[data-gt=mode]').click();
     assert.equal(await zone.locator(".gt-technique").count(),31);
     assert.equal(await zone.locator('.gt-technique[data-id="Brasier IIa"] [data-gt=modifier]').count(),1);
+    // Rendre deux variantes extrêmes et vérifier toutes les vues accessibles depuis la Forge.
+    await p.evaluate(async ()=>{
+        __docs["Grimoire_Techniques/Brasier IIa"].Fatigue=1;
+        __docs["Grimoire_Techniques/Brasier XVf"].Fatigue=99;
+        for (const [suffixe,prix] of [["I",2],["II",6],["IIIg",80]]) {
+            const Nom="Mirage "+suffixe;
+            __docs["Grimoire_Techniques/"+Nom]={Nom,Fatigue:prix,Initiative:80,Arme:"Magie",
+                Effets_Compiles:[{nom:"Distorsion mentale",desc:prix+" dégât brut mental : ni armure, ni esquive, ni parade"},
+                ...["Initiative +","Persistance terrain","Durée étalement dégâts"].map(nom=>({nom,isMod:true,desc:"4"}))]};
+        }
+        window.outilsForge.typesArmesEquipeesPourForge=()=>null;
+        window.techniquePourLaForge=t=>({ok:true,fatigue:t.Fatigue,initiative:t.Initiative});
+        await ouvrirGrimoireForge();
+    });
+    assert.equal(await zone.locator(".gt-compteur").innerText(),"27 Compétences");
+    assert.deepEqual(await brasier.locator(".gt-technique-nom").allTextContents(),["Brasier II","Brasier X"]);
+    const mirage=cartes.filter({hasText:"Mirage"});
+    assert.equal(await mirage.locator(".gt-mental svg").count(),2);
+    assert.deepEqual((await mirage.locator(".gt-impact strong").allInnerTexts()).map(s=>s.trim()),["2 dégât brut","6 dégât brut"]);
+    assert.doesNotMatch(await mirage.innerText(),/armure|esquive|parade/);
+    assert.deepEqual(await mirage.locator(".gt-types").first().locator("b").allTextContents(),["Initiative","Persistance terrain","Durée étalement des dégâts"]);
+    await mirage.scrollIntoViewIfNeeded();
+    await capture("joueur");
+    await brasier.click();
+    assert.deepEqual(await zone.locator(".gt-technique-nom").allTextContents(),niveaux.map(n=>"Brasier "+n));
+    await zone.locator('[data-gt=retour]').click();
+    await niveauxUI.click();
+    await choix('niveau:II').click();
+    assert.equal(await zone.locator(".gt-technique-nom").filter({hasText:"Brasier"}).count(),1);
+    await zone.locator('[data-gt=effacer-filtres]').click();
+    await zone.locator('[data-gt=mode]').click();
+    assert.equal(await zone.locator(".gt-technique").count(),27);
+    assert.equal(await fiche("Brasier IIa").count(),0);
+    await p.evaluate(()=>GRIMOIRE_TECHNIQUES.ouvrir());
+    assert.equal(await zone.locator(".gt-compteur").innerText(),"34 Compétences");
+    assert.deepEqual(await brasier.locator(".gt-technique-nom").allTextContents(),["Brasier IIa","Brasier XVf"]);
     console.log("Niveaux, effets, seuils, variantes et retour vérifiés.");
 });

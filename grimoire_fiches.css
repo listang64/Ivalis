@@ -629,3 +629,84 @@
   padding:.55em 1.5em; border:1px solid #793416; border-radius:14px; cursor:pointer;
   background:#efd7ad; color:#58280f; font:bold 16px Georgia,serif;
 }
+
+/* Création dans le livre. Les deux feuilles défilent indépendamment. */
+.nom-forge-livre { position:relative; margin:1% 4%; }
+.nom-forge-livre .forge-libelle {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+.nom-forge-livre svg { position:absolute; top:24%; right:5%; height:52%; fill:#875634; stroke:currentColor; pointer-events:none; }
+.forge-dans-livre .nom-forge-livre #forge-nom {
+    box-sizing:border-box; width:100%; margin:0; text-align:center;
+    padding:.48em 1.9em !important; height:auto; font:bold calc(var(--u)*4.1)/1.15 'Almendra',serif !important;
+    background:linear-gradient(90deg,transparent,#fff0ca66,transparent) !important;
+    border-block:1px solid #7b4a1b99 !important; border-radius:0;
+}
+.nom-forge-livre #forge-nom::placeholder { color:#5b3214; opacity:1; font-variant:small-caps; }
+.nom-forge-livre #forge-nom:focus { outline:2px solid #ae7438; outline-offset:2px; }
+.forge-dans-livre .forge-arme svg {
+    width:1.55em; height:1.55em; fill:none; stroke:currentColor; stroke-width:2;
+    stroke-linejoin:round; stroke-linecap:round; margin-right:.45em;
+}
+.forge-dans-livre .forge-entete .forge-arme { padding-block:.26em; }
+#forge-livre-gauche { flex:none; }
+.ajouter-forge { order:2; padding-bottom:1em; }
+.ajouter-forge summary { display:flex; align-items:center; gap:4%; justify-content:center; list-style:none; cursor:pointer; padding:3px; }
+.ajouter-forge summary::-webkit-details-marker { display:none; }
+.ajouter-forge summary::before,.ajouter-forge summary::after {
+    content:""; height:1px; width:21%; background:linear-gradient(90deg,transparent,#925524);
+}
+.ajouter-forge summary::after { transform:scaleX(-1); }
+.ajouter-forge summary span {
+    display:grid; place-items:center; width:1.38em; aspect-ratio:1; border-radius:50%;
+    color:#ffe4a3; background:radial-gradient(at 45% 28%,#974935,#50180c);
+    border:2px solid #e6bf77; box-shadow:0 0 0 1px #70411e,0 3px 6px #39200657,inset 0 0 0 2px #522817;
+    font:calc(var(--u)*6.5)/1 Georgia,serif; transition:transform .23s;
+}
+.ajouter-forge[open] summary span { transform:rotate(45deg); }
+.compte-ajouts { text-align:center; font-style:italic; margin:.6em 0; }
+.ajouter-forge .forge-grimoire-ligne .btn-rond-plus {
+    display:grid; place-items:center; border-radius:50%; border:1px solid #935322 !important;
+    background:#fff0c76b !important; font:bold 22px/1 serif;
+}
+.ajouter-forge .forge-grimoire-ligne:hover { outline:1px solid #834e1c; }
+.ajouter-forge .forge-grimoire-desc,.forge-dans-livre .forge-menus:empty,.page-forge .outils-enclume { display:none; }
+.ajouter-forge .forge-grimoire-ligne { padding:.48em .68em; }
+.page-forge .ouvrir-guide,.page-codex:not(.au-centre) .ouvrir-grimoire-codex {
+    display:flex; justify-content:center; align-items:center; gap:.6em; padding:.52em 0;
+    font-size:calc(var(--u)*3.95) !important; font-weight:bold; color:#4b260e;
+    background:linear-gradient(90deg,transparent,#c7995233,transparent);
+    border-block:1px solid #8a562b66;
+}
+.page-forge .ouvrir-guide svg { height:1.6em; width:1.6em; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; }
+.page-forge .ouvrir-guide[aria-expanded=true] { background:#81351b1c; color:#782716; }
+#forge-livre-codex { position:relative; flex:1; min-height:0; overflow:hidden; }
+#forge-livre-codex > div, #forge-livre-codex > section {
+    position:absolute; inset:0; padding:1% 2%; touch-action:pan-y;
+}
+#forge-livre-codex > [inert] { opacity:0; visibility:hidden; transform:translateY(4%); }
+.bilan-enclume { display:flex; flex-direction:column; gap:1.3em; }
+.bilan-enclume .apercu-forge-livre { margin-block:auto; flex:none; }
+.bilan-enclume .titre-apercu-forge { text-align:center; padding-bottom:.25em; }
+.bilan-enclume .commandes-enclume { flex:none; }
+.commandes-enclume .forge-pied .forge-valider {
+    background:linear-gradient(#724127,#452311) !important; color:#ffe4ab !important;
+    border:1px solid #a87c34 !important; box-shadow:inset 0 0 0 2px #341705,0 2px 4px #331e1144 !important;
+}
+.commandes-enclume .forge-pied #forge-dissoudre { background:#f6dfa738 !important; color:#692d19 !important; }
+.commandes-enclume button:disabled { opacity:.5; }
+.guide-effets { font-size:calc(var(--u)*3.3); line-height:1.32; text-align:left; }
+.guide-effets h3 { text-align:center; margin:.5em 0; font-size:1.35em; }
+.guide-effets article {
+    padding:.55em .85em; margin:.55em 0; border-left:3px solid var(--encre);
+    background:linear-gradient(90deg,#ffedc876,transparent); border-bottom:1px solid #75411642;
+}
+.guide-effets .bulle-effet-titre { font-weight:bold; font-size:1.12em; color:#44210f; }
+.guide-effets .bulle-effet-carac { font-size:.72em; margin-left:.6em; color:var(--encre); }
+.guide-effets .bulle-effet-notes { font-style:italic; margin:.2em 0; }
+.guide-effets .bulle-effet-cout { color:#754116; font-size:.92em; }
+@media (prefers-reduced-motion:no-preference) {
+    #forge-livre-codex > * { transition:opacity .22s ease, transform .3s ease, visibility .3s; }
+    .ajouter-forge[open] #forge-menu-caracs { animation:apparition-ajouts .28s ease-out; }
+    @keyframes apparition-ajouts { from {opacity:0; transform:translateY(-.6em)} }
+}

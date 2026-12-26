@@ -85,13 +85,13 @@ const NIVEAUX = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "X
 // ordinaires (par exemple « de vie ») intacts lors du découpage.
 function serieDe(nom) {
     const texte = String(nom || "").normalize("NFKC").trim().replace(/\s+/g, " ");
-    const suffixe = texte.match(/(?:^|[ (\[–—-])([IVX]+)[)\]]?(?:[ .–—-]*[(\[]?([a-fA-F])[)\]]?)?$/)
+    const suffixe = texte.match(/(?:^|[ (\[–—-])([IVX]+)[)\]]?(?:[ .–—-]*[(\[]?([a-zA-Z])[)\]]?)?$/)
         || texte.match(/(?:^|[ (\[–—-])([ivx]+)[)\]]?$/);
     const niveau = suffixe?.[1].toUpperCase();
     const rang = NIVEAUX.indexOf(niveau);
     const base = rang < 0 ? texte : texte.slice(0, suffixe.index).replace(/[ –—-]+$/, "");
     return { cle: (base || texte).toLocaleLowerCase("fr"), nom: base || texte,
-        niveau: rang < 0 ? "sans" : niveau, rang, variante: !!suffixe?.[2] && rang >= 0 };
+        niveau: rang < 0 ? "sans" : niveau, rang, variante: rang >= 0 ? suffixe?.[2]?.toLowerCase() || "" : "" };
 }
 
 const TYPES = ["Distance", "Zone", "Initiative +", "Persistance terrain", "Durée étalement des dégâts"];
@@ -185,6 +185,8 @@ function visibles() {
     const outils = window.outilsForge;
     const enMain = outils && typeof outils.typesArmesEquipeesPourForge === "function" ? outils.typesArmesEquipeesPourForge() : null;
     return liste.map(t => {
+        // Exclure les variantes avant tout calcul, filtre et regroupement du joueur.
+        if (serieDe(t.Nom).variante) return null;
         if (!ARMES_TOUJOURS.includes(t.Arme) && enMain && !enMain.has(t.Arme)) return null;
         const cout = typeof window.techniquePourLaForge === "function" ? window.techniquePourLaForge(t) : { ok: false };
         return cout.ok ? { t, cout } : null;
@@ -290,12 +292,36 @@ const texteDistanceArme = (desc) => {
     const reste = String(desc || "").replace(/^\s*Portée de l['’]arme\s*(\+)?\s*/i, "$1").trim();
     return reste && reste !== "+" ? `${reste} ${PORTEE_ARME}` : PORTEE_ARME;
 };
-function htmlTechnique({ t, cout, valeurs }) {
+// Les montants compilés sont ceux de la fiche. Ne pas appliquer les bonus
+// de combat, ni reprendre les explications longues sur la vue d’ensemble.
+function impactInitial(t, nom, desc, action) {
+    const nature = window.natureEffetEncart?.(nom, desc);
+    const symboles = window.SYMBOLES_ENCART || {};
+    if (nature === "mental") {
+        const valeur = desc.match(/(\d+(?:[.,]\d+)?)\s*d[ée]g[âa]ts?/i)?.[1]
+            || desc.match(/\d+(?:[.,]\d+)?/)?.[0]
+            || window.outilsForge?.parseFrenchFloat(window.EFFETS_BDD_CACHE?.[action?.baseEffetId]?.Valeur) * action?.count;
+        const montant = valeur ? String(valeur).replace(".", ",") + " dégât brut" : "Dégât brut";
+        return `<span class="gt-mental" title="Distorsion mentale">${symboles.mental || "🧠"}</span> ${montant}`;
+    }
+    if (nature === "soin") return `<span class="gt-croix" title="Soin">${symboles.soin || "✚"}</span> ${echapper(desc)}`;
+    if (nature === "physique") {
+        const arme = ARMES.find(([id]) => id === t.Arme)?.[1].split(" ")[0] || "⚔️";
+        return `${arme} ${echapper(desc.replace(/^inflige\s+(?=\d)/i, ""))}`;
+    }
+    return null;
+}
+
+function htmlTechnique({ t, cout, valeurs }, initial = false) {
     const arme = etat.tri === "arme" || !t.Arme ? "" : `<span class="gt-arme">${echapper(t.Arme)}</span>`;
     const puissance = PLAGES.slice(1).map(([cle, titre]) =>
         valeurs[cle] ? `<span title="${titre} de base">${titre} ${valeurs[cle].toLocaleString("fr-FR")}</span>` : "").join("");
     const aDistance = /distance/i.test(t.Arme || "");
-    const ligne = (e, desc) => `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${orbe(e?.nom)}${echapper(e && e.nom)}</b> — ${echapper(desc)}</li>`;
+    const ligne = (e, desc) => {
+        const impact = initial && !e?.isMod && impactInitial(t, e?.nom, desc);
+        if (impact) return `<li><strong>${impact}</strong></li>`;
+        return `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${orbe(e?.nom)}${echapper(e && e.nom)}</b> — ${echapper(desc)}</li>`;
+    };
     let effets = effetsPourFiche(t.Effets_Compiles).map(e => ligne(e, aDistance && e && e.nom === "Distance" ? texteDistanceArme(texteSeul(e.desc)) : texteSeul(e && e.desc))).join("");
     if (aDistance && !(t.Effets_Compiles || []).some(e => e && e.nom === "Distance")) effets = ligne({ nom: "Distance" }, PORTEE_ARME) + effets;
     const zones = ((t.Composants && t.Composants.actions) || []).map(a => a ? htmlZone(t, a) : "").join("");
@@ -364,6 +390,11 @@ function resumeEffets(t) {
         const nom = nomFiltre(e.nom.trim());
         const desc = texteSeul(e.desc);
         const soin = window.outilsForge?.estUnSoinDeBase(nom) || /^soin$/i.test(nom);
+        const impact = !e.isMod && impactInitial(t, nom, desc, action);
+        if (impact) {
+            (soin ? soins : degats).push(`<strong>${impact}</strong>`);
+            continue;
+        }
         if (!e.isMod && (soin || /^attaque\b/i.test(nom) || window.outilsForge?.estUneAttaqueDeBase(nom))) {
             const element = elements.find(el => el.id === action?.element)
                 || elements.find(el => desc.includes(el.icone))
@@ -387,7 +418,10 @@ function resumeEffets(t) {
     }
     if (armeDistance && !types.get("Distance").size) types.get("Distance").add("Distance " + PORTEE_ARME);
     effets.sort((a,b) => comparerEffets(a.nom, b.nom));
-    const liste = TYPES.flatMap(n => [...types.get(n)]).map(s => `<span>${echapper(s)}</span>`);
+    const liste = TYPES.flatMap(n => [...types.get(n)].map(libelle => {
+        const titre = n === "Initiative +" ? "Initiative" : n;
+        return `<span><b>${titre}</b>${echapper(libelle.slice(titre.length))}</span>`;
+    }));
     return `<span class="gt-impact">${degats.join("")}</span>
         <span class="gt-impact gt-soins">${soins.join("")}</span>
         <span class="gt-types">${liste.join("")}</span>
@@ -409,7 +443,7 @@ const vueGroupee = () => etat.regrouper && !niveauActif();
 
 function htmlCarte(carte) {
     const fin = carte.derniere;
-    if (!fin) return htmlTechnique(carte);
+    if (!fin) return htmlTechnique(carte, vueGroupee());
     return `<button type="button" class="gt-technique gt-serie" data-gt="serie" data-id="${echapper(carte.t.id)}">
         ${extremite(carte)}<span class="gt-fleche" aria-hidden="true">→</span>${extremite(fin)}
     </button>`;
@@ -426,7 +460,7 @@ function regrouper(liste) {
         groupes.get(cle).push(carte);
     }
     return [...groupes.values()].flatMap(groupe => {
-        if (groupe.length === 1 || groupe.every(c => c.serie.variante)) return groupe;
+        if (groupe.length === 1) return groupe;
         groupe.sort((a,b) => (a.valeurs.fatigue ?? Infinity) - (b.valeurs.fatigue ?? Infinity)
             || a.serie.rang - b.serie.rang || parNom(a,b));
         return {...groupe[0], derniere: groupe.at(-1)};
@@ -436,15 +470,14 @@ function regrouper(liste) {
 function htmlSerie(tous) {
     // Repartir des fiches accessibles au héros, indépendamment des filtres de la liste.
     const famille = tous.filter(c => c.serie.cle === etat.serie.cle);
-    const niveaux = famille.filter(c => c.serie.rang >= 0 && !c.serie.variante)
-        .sort((a,b) => a.serie.rang - b.serie.rang || parFatigue(a,b));
-    // Une compétence autonome sans chiffre doit aussi rester consultable.
-    const fiches = niveaux.length ? niveaux : famille.filter(c => c.serie.rang < 0);
+    const fiches = famille.filter(c => c.serie.rang >= 0)
+        .sort((a,b) => a.serie.rang - b.serie.rang
+            || a.serie.variante.localeCompare(b.serie.variante, "fr") || parFatigue(a,b));
     return `<div class="gt-corps"><div class="gt-retour">
         <button type="button" data-gt="retour" class="gt-filtre">‹ Retour aux résultats</button>
         <strong>${echapper(etat.serie.nom)}</strong></div>
-        <div class="gt-section">${fiches.map(htmlTechnique).join("")}</div>
-        ${!fiches.length ? '<p class="gt-vide">Aucun niveau de I à XV sans lettre. Les variantes sont disponibles dans les fiches individuelles.</p>' : ""}
+        <div class="gt-section">${fiches.map(carte => htmlTechnique(carte)).join("")}</div>
+        ${!fiches.length ? '<p class="gt-vide">Aucune compétence à afficher.</p>' : ""}
     </div>`;
 }
 
@@ -512,7 +545,7 @@ function actualiserResultats(f, tous) {
         plages.every(({ cle, min, max }) => valeurs[cle] >= min && valeurs[cle] <= max));
     const total = f.querySelector(".gt-total");
     total.classList.toggle("gt-alerte", !!erreur);
-    total.textContent = erreur || `${liste.length} technique${liste.length > 1 ? "s" : ""}${actif ? ` sur ${tous.length}` : ""}`;
+    total.textContent = erreur || `${liste.length} compétence${liste.length > 1 ? "s" : ""}${actif ? ` sur ${tous.length}` : ""}`;
     f.querySelector(".gt-liste").innerHTML = erreur ? "" : liste.length ? htmlListe(liste)
         : `<p class="gt-vide">Aucune technique ne contient tous ces filtres.</p>`;
 }
@@ -522,7 +555,7 @@ function html(tous) {
         `<button type="button" role="tab" class="gt-onglet${etat.onglet === id ? " actif" : ""}" data-gt="onglet" data-onglet="${id}" aria-selected="${etat.onglet === id}">${titre}</button>`).join("")}</div>`;
     const intro = etat.mode === "forge"
         ? `<p class="gt-intro">Les techniques du Grimoire que ce héros peut porter (son arme, le cap de ses caractéristiques). « Choisir » la pose dans la Forge : tu pourras encore la retoucher.</p>`
-        : `<p class="gt-intro">Les techniques que les joueurs peuvent prendre dans la Forge, et qui serviront aux monstres.</p>`;
+        : `<p class="gt-intro">Les variantes avec une lettre après le niveau sont réservées au Grimoire développeur.</p>`;
     const nouvelle = etat.mode === "forge" ? "" : `<button type="button" class="btn-parametres gt-nouvelle" data-gt="nouvelle">＋ Nouvelle technique</button>`;
     let corps;
     if (etat.erreur) corps = `<p class="gt-vide gt-alerte">${echapper(etat.erreur)}</p>`;
@@ -531,7 +564,7 @@ function html(tous) {
     else corps = "";
     // (v567) Nico : « dans le grimoire des techniques, rajoute en haut un compteur du nombre de techniques créées ».
     const n = tous.length;
-    const compteur = etat.techniques ? `<span class="gt-compteur" title="Techniques disponibles">${n} technique${n > 1 ? "s" : ""} créée${n > 1 ? "s" : ""}</span>` : "";
+    const compteur = etat.techniques ? `<span class="gt-compteur" title="Compétences disponibles">${n} Compétence${n > 1 ? "s" : ""}</span>` : "";
     const entete = `<div class="forge-grimoire-entete"><h3>📖 Grimoire</h3>${compteur}<button type="button" class="btn-parametres" data-gt="fermer">Fermer</button></div>
         ${onglets}`;
     if (etat.serie) return entete + htmlSerie(tous);

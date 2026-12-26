@@ -40,9 +40,9 @@ const cadre = () => new Promise(requestAnimationFrame);
 function poussiere(c, largeur, hauteur) {
     const embleme = graverEmbleme();
     const taille = hauteur * .53;
-    const grains = Array.from({length: 1350}, () => ({
+    const grains = Array.from({length: 2050}, () => ({
         angle: Math.random() * Math.PI * 2, phase: Math.random() * Math.PI * 2,
-        distance: Math.sqrt(Math.random()), rayon: .45 + Math.random() ** 3 * 1.65,
+        distance: Math.sqrt(Math.random()), rayon: .24 + Math.random() ** 3 * .7,
         couleur: ["#793417","#d58038","#ffc276","#fff1b1"][Math.floor(Math.random()*4)]
     }));
     const halo = c.createRadialGradient(0,0,0,0,0,taille);
@@ -58,16 +58,16 @@ function poussiere(c, largeur, hauteur) {
         for (const g of grains) {
             const vague = Math.sin(g.phase + t * 2);
             const angle = g.angle + force * (1.3 + .4 * vague) + t * .42;
-            const bord = .21 + .23 * g.distance + .05 * vague;
+            const bord = .14 + .66 * g.distance ** 2 + .09 * vague;
             const r = (1-force) * g.distance * 1.38;
             const x = Math.cos(angle) * (r * largeur + force * bord * taille);
             const y = Math.sin(angle) * (r * hauteur + force * bord * taille) + 10 * vague;
-            const a = force * (.55 + .4 * Math.sin(g.phase + t * 6));
-            if (g.rayon > 1.7) {
-                c.globalAlpha = a * .13;
+            const a = force * (.51 + .37 * Math.sin(g.phase + t * 4)) * (1 - .6 * g.distance ** 4);
+            if (g.rayon > .68) {
+                c.globalAlpha = a * .09;
                 c.fillStyle = "#ffae3d";
                 c.beginPath();
-                c.arc(x,y,g.rayon*3,0,Math.PI*2);
+                c.arc(x,y,g.rayon*5,0,Math.PI*2);
                 c.fill();
             }
             c.globalAlpha = a;

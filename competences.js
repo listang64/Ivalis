@@ -1836,6 +1836,7 @@ window.ouvrirMenuAjoutForge = function() {
     }
 
     const conteneurMenu = document.getElementById("forge-menu-caracs");
+    const dansLivre = !!conteneurMenu.closest(".ajouter-forge");
     conteneurMenu.innerHTML = "";
 
     const activeTags = getActiveTags();
@@ -1876,6 +1877,9 @@ window.ouvrirMenuAjoutForge = function() {
 
                 const isDisabled = isLocked || capAtteint || isArmeIncompatible || isAttackLocked || isPoisonLocked || isSoinLocked;
                 
+                if (dansLivre && (isDisabled || bilanDesActions([...window.forgeState.actions,
+                    {baseEffet:eff, count:1, mods:{}, modsDuree:{}, zoneHexes:[], baseDuree:0}]).capErreur)) return;
+
                 // Calcul de la fatigue
                 const coutFatigue = texteCoutFatigue(eff);   // (v427) « +30 % » pour une Persistance en %
 
@@ -2251,7 +2255,7 @@ window.texteBulleEffet = function(idEffet, idAction) {
     const cout = texteCoutFatigue(eff);
     const notes = String(eff.Notes || "").replace(/^\s*EFFET\s+[ÉE]TAT\s+[^=]*=\s*/i, "").trim();
     return `<div class="bulle-effet-titre">${echapper(nettoyerNomEffet(eff.Nom))}${carac ? `<span class="bulle-effet-carac">${echapper(carac)}</span>` : ""}</div>`
-        + (base ? `<div class="bulle-effet-base">${base}</div>` : "")
+        + (base ? `<div class="bulle-effet-base">${base}</div>` : echapper(eff.Description))
         + (notes ? `<div class="bulle-effet-notes">${echapper(notes)}</div>` : "")
         // (v427) Une Persistance réglée en % : sa part du coût de la carte.
         + `<div class="bulle-effet-cout">⚡ ${cout.endsWith("%") ? `${cout} du coût de la carte` : `${cout} de fatigue par cran`}</div>`;
@@ -3053,6 +3057,8 @@ window.rafraichirForge = function() {
             const choix = Array.from(document.querySelectorAll("#forge-livre-armes [data-arme]")).find(b => b.dataset.arme === arme);
             const symboles = arme === "Magie" && livre ? elements.map(el => el.icone) : [];
             bulle.textContent = [choix?.textContent.trim() || arme, ...symboles].join(" ");
+            const dessin = choix?.querySelector("svg");
+            if (dessin && livre) bulle.prepend(dessin.cloneNode(true));
             bulle.title = ["Changer l’arme de la compétence", ...elements.map(el => el.nom)].join(" · ");
             armeContainer.append(bulle);
         }
@@ -3129,7 +3135,7 @@ window.rafraichirForge = function() {
 
         modsDispos.forEach(mod => {
             const etat = etatSousEffet(mod, actionCourante, activeTags);
-            if (etat === "masque") return;
+            if (etat === "masque" || (livre && etat !== "ok")) return;
             const carac = (mod.Modificateur && mod.Modificateur !== "AUCUN") ? mod.Modificateur.toUpperCase() : "GÉNÉRAL";
             if (!groupesMods[carac]) groupesMods[carac] = [];
             // Calcul de la fatigue pour l'affichage
@@ -3147,6 +3153,7 @@ window.rafraichirForge = function() {
             if (!ORDRE_MODS.includes(carac)) options += groupe(carac);
         });
 
+        if (livre && (capDepasse || !options)) return "";
         // UN MENU À NOUS, PLUS UN <select> : une option native ne sait pas
         // montrer de bulle au survol, et sur iPad elle ouvre la roue d'iOS.
         // Chaque sous-effet y porte sa bulle d'explication (data-bulle-effet,

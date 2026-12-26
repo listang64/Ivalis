@@ -12,7 +12,7 @@ await testerEnPartie(async ({p, wait})=>{
         window.EFFETS_BDD_CACHE = {
             EFF_PROVOCATION:{Nom:'Provocation', Modificateur:'AUCUN',Type_Mecanique:'Action/Global', Type_Mecanique_2:'Physique',Cout_PT:1,Pourcent_Base:10,Pourcent_Max:60,Tours:2,Description:'Provoque'},
             EFF_ATTAQUE_LOURDE:{Nom:'Attaque lourde',Modificateur:'FORCE',Type_Mecanique:'Action/Global',Cout_PT:1,Valeur:2,Description:'Inflige des dégâts'},
-            EFF_DISTANCE:{Nom:'Distance',Modificateur:'AUCUN',Type_Mecanique:'Spatial',Cout_PT:2,Valeur:1,Description:'Améliore la portée'}
+            EFF_DISTANCE:{Nom:'Distance',Modificateur:'AUCUN',Type_Mecanique:'Spatial',Cout_PT:2,Valeur:1,Description:'Améliore la portée',Notes:'Portée de la cible. '.repeat(100)}
         }
         window.outilsForge.typesArmesEquipeesPourForge=()=>null
         window.GRIMOIRE_FICHES.ouvrir('H1','onglet-competences')
@@ -59,6 +59,32 @@ await testerEnPartie(async ({p, wait})=>{
     await p.waitForSelector('#forge-nom')
     assert(await p.locator('.fonderie').isHidden())
     assert(await dissoudre.isEnabled())
+    assert(await p.locator('#forge-livre-gauche .forge-arme svg').isVisible())
+    assert(await p.locator('.droite #forge-dissoudre').isVisible())
+    assert(await p.locator('.droite #forge-livre-apercu').isVisible())
+    assert.equal(await p.locator('#forge-nom').getAttribute('placeholder'),'Nom de la compétence')
+    const capture=async nom=>{if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/'+nom+'.jpg'})}
+    await capture('creation')
+    await p.click('.ouvrir-guide')
+    await p.waitForSelector('#guide-effets:not([inert])')
+    await p.fill('#forge-nom','Essai de magie')
+    await wait(350)
+    await capture('guide')
+    assert.match(await p.locator('#guide-effets').innerText(),/Distance/)
+    assert(await p.locator('#guide-effets').evaluate(el=>{el.scrollTop=120;return el.scrollTop>0}))
+    await p.click('.ouvrir-guide')
+    await p.click('.forge-entete .forge-arme')
+    await p.click('.changer-arme [data-arme="Magie"]')
+    assert.equal(await p.inputValue('#forge-nom'),'Essai de magie')
+    await p.click('.ajouter-forge summary')
+    await wait(500)
+    await capture('ajouts')
+    assert.equal(await p.locator('#forge-menu-caracs .desactive').count(),0)
+    assert.equal(await p.locator('#forge-menu-caracs [data-bulle-effet=EFF_ATTAQUE_LOURDE]').count(),0)
+    await p.click('#forge-menu-caracs [data-bulle-effet=EFF_PROVOCATION] button')
+    await wait(300)
+    assert(await p.locator('.ajouter-forge:not([open])').count())
+    assert.equal(await p.evaluate(()=>forgeState.actions.length),1)
     await p.evaluate(()=>{
         const action = (element, Modificateur) => ({idInst:element,baseEffet:{Nom:'Attaque magique',Modificateur,Type_Mecanique:'Action/Global',Cout_PT:1,Valeur:2},count:1,mods:{},element})
         forgeState.actions=[action('Feu','INTELLIGENCE'),action('Glace','SAGESSE')]
