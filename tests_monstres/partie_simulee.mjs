@@ -18,6 +18,7 @@ const FAUX_FIRESTORE = `
   export const getDoc = async (ref) => instantane(ref.chemin);
   export const getDocs = async (q) => {
     const col = (q && (q.col || (q.a && q.a[0] && q.a[0].col))) || "";
+    if (window.__avantLecture) await window.__avantLecture(col);
     if (window.__echecLecture && col === window.__echecLecture) throw new Error("hors ligne");
     const liste = Object.keys(docs()).filter(c => c.startsWith(col + "/") && !c.slice(col.length + 1).includes("/")).map(instantane);
     return { docs: liste, empty: !liste.length, size: liste.length, forEach: (f) => liste.forEach(f) };

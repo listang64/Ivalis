@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { testerEnPartie } from "./partie_simulee.mjs";
+
+await testerEnPartie(async ({p, wait}) => {
+    p.setDefaultTimeout(5000);
+    const niveaux = "I II III IV V VI VII VIII IX X XI XII XIII XIV XV".split(" ");
+    await p.evaluate(niveaux => {
+        window.EFFETS_BDD_CACHE = {
+            feu:{Nom:"Attaque Magique",Valeur:4}, soin:{Nom:"Soin",Valeur:3},
+            brule:{Nom:"Brûlé",Pourcent_Base:10}, zone:{Nom:"Zone"}, portee:{Nom:"Distance"}
+        };
+        function creer(Nom, Fatigue, soin = false) {
+            const action = soin ? {baseEffetId:"soin", count:2} :
+                {baseEffetId:"feu", element:"Feu", count:Fatigue, mods:{brule:2,zone:1,portee:2}};
+            __docs["Grimoire_Techniques/"+Nom] = {
+                Nom, Arme:"Magie", Fatigue, Initiative:100-Fatigue,
+                Composants:{actions:[action]},
+                Effets_Compiles:soin ? [{nom:"Soin",desc:"Soigne 6 PV."}] : [
+                    {nom:"Attaque Magique", desc:"Inflige <b>"+Fatigue*4+"</b> dégâts magiques. · 🔥 Feu"},
+                    {nom:"Brûlé",isMod:true,desc:"20% de chance de brûler (max 60%)"},
+                    {nom:"Zone",isMod:true,desc:"3 hexagones"},
+                    {nom:"Distance",isMod:true,desc:"2 cases"}
+                ]
+            };
+        }
+        niveaux.forEach((n,i)=>creer("Brasier "+n,i===1?2:i===9?32:i+5));
+        for(const suffixe of ["IIa","II b","III-c","IV (d)","Xe","XVf"]) creer("Brasier "+suffixe,7);
+        creer("Brasier", 9);
+        creer("Souffle de vie",8,true);
+        creer("Souffle de vie I",10,true);
+        creer("Souffle de vie II",17,true);
+        creer("Tempête de flammes I",4);
+        creer("Tempête de flammes XV",22);
+        __docs["Grimoire_Techniques/Saut"] = {Nom:"Saut",Arme:"Arme légère CAC",Fatigue:8,Initiative:92,
+            Effets_Compiles:["Poussée","Bond","Initiative +","Persistance terrain","Durée étalement dégâts","Aveuglement"].map(nom=>({nom,desc:""}))};
+        GRIMOIRE_TECHNIQUES.ouvrir();
+    },niveaux);
+    const zone=p.locator("#modale-grimoire-techniques"), cartes=zone.locator(".gt-serie");
+    const choix=n=>zone.locator('[data-cle="'+n+'"]');
+    const capture=async nom=>{if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/'+nom+'.jpg'})};
+    await cartes.first().waitFor();
+    assert.equal(await cartes.count(),4);
+    for(const width of [1194,1024,390]){
+        await p.setViewportSize({width,height:834});
+        await wait(120);
+        assert(await zone.locator(".gt-corps").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        await capture('groupes-'+width);
+    }
+    await p.setViewportSize({width:1194,height:834});
+    const niveauxUI=zone.locator('.gt-niveaux summary');
+    assert.equal(await zone.locator('.gt-niveau-actuel').innerText(),"");
+    await niveauxUI.click();
+    assert.deepEqual(await zone.locator(".gt-choix-niveau button").allTextContents(),[...niveaux,"⊘"]);
+    await choix('niveau:sans').click();
+    assert.equal(await cartes.count(),3);
+    await niveauxUI.click();
+    await choix('niveau:XV').click();
+    assert.equal(await cartes.count(),2);
+    await niveauxUI.click();
+    await choix('niveau:XV').click();
+    assert.equal(await zone.locator('.gt-niveau-actuel').innerText(),"");
+    const groupes=zone.locator(".gt-filtres-groupe");
+    assert.deepEqual(await groupes.locator(".gt-filtres-titre").allTextContents(),["Arme","Magie","Type","Effet"]);
+    assert.deepEqual(await groupes.nth(2).locator("button").allTextContents(),["Distance","Zone","Initiative +","Persistance terrain","Durée étalement des dégâts"]);
+    assert.deepEqual(await groupes.nth(3).locator("button").allTextContents(),["Aveuglement","Bond","Brûlé","Poussée"]);
+    assert.equal(await choix('effet:Brûlé').locator('.gt-orbe').evaluate(el=>el.style.getPropertyValue('--orbe')===COULEUR_ETAT['Brûlé']),true);
+    await choix("type:Initiative +").click();
+    await choix("effet:Bond").click();
+    assert.equal(await cartes.count(),1);
+    await zone.locator('[data-gt=effacer-filtres]').click();
+    const brasier=cartes.filter({hasText:"Brasier"});
+    assert.deepEqual(await brasier.locator(".gt-technique-nom").allTextContents(),["Brasier II","Brasier X"]);
+    assert.equal(await brasier.locator('.gt-fleche').count(),1);
+    assert.doesNotMatch(await brasier.innerText(),/Attaque Magique|brûler|max 60|hexagones/);
+    assert.match(await brasier.locator('strong').first().innerText(),/🔥 Inflige 8 dégâts/);
+    assert.match(await brasier.innerText(),/20 %/);
+    assert.equal(await brasier.locator(".gt-orbe").count(),2);
+    await choix("type:Zone").click();
+    await choix("type:Distance").click();
+    await choix("element:Feu").click();
+    await choix("effet:Brûlé").click();
+    await zone.locator('[data-borne=fatigueMax]').fill('9');
+    assert.deepEqual(await brasier.locator(".gt-technique-nom").allTextContents(),["Brasier II","Brasier V"]);
+    await brasier.click();
+    assert.deepEqual(await zone.locator(".gt-technique-nom").allTextContents(),niveaux.map(n=>"Brasier "+n));
+    await capture("niveaux");
+    await zone.locator('[data-gt=retour]').click();
+    assert.equal(await zone.locator('[data-borne=fatigueMax]').inputValue(),'9');
+    await zone.locator('[data-gt=effacer-filtres]').click();
+    await zone.locator('[data-gt=mode]').click();
+    assert.equal(await zone.locator(".gt-technique").count(),28);
+    assert.equal(await zone.locator('.gt-technique[data-id="Brasier IIa"] [data-gt=modifier]').count(),1);
+    console.log("Niveaux, effets, seuils, variantes et retour vérifiés.");
+});

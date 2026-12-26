@@ -1,112 +1,91 @@
-// La feuille reste immobile. Le contenu des deux pages se résorbe dans le
-// sceau de la reliure puis se reforme autour de lui, avec les mêmes étoiles.
-const tour = Math.PI * 2;
-const lisser = x => x * x * (3 - 2 * x);
-
-function tracerSceau(c, r, temps, force) {
-    c.save();
-    c.rotate(temps * .7);
-    c.scale(r, r);
-    c.globalAlpha = force;
-    c.lineWidth = .012;
-    c.strokeStyle = "#ffda79";
-    c.shadowBlur = 6;
-    c.shadowColor = "#dd5400";
-    for (const rayon of [.67, .93, 1]) {
-        c.beginPath();
-        c.arc(0, 0, rayon, 0, tour);
-        c.stroke();
+// Entrelacs en relief au-dessus du titre Ivalis sur la couverture.
+// Les deux derniers traits passent par-dessus les boucles centrales.
+function graverEmbleme() {
+    const plaque = document.createElement("canvas");
+    plaque.width = plaque.height = 380;
+    const c = plaque.getContext("2d");
+    if (!c) return null;
+    const cuivre = c.createLinearGradient(98, 42, 250, 289);
+    for (const [pos, teinte] of [[0,"#713317"],[.19,"#e39757"],[.35,"#8c4123"],
+        [.51,"#ffba78"],[.64,"#a35029"],[.81,"#e3985b"],[1,"#6b2b13"]]) cuivre.addColorStop(pos, teinte);
+    c.translate(0, 17);
+    c.lineJoin = c.lineCap = "round";
+    function graver(d) {
+        const trait = new Path2D(d);
+        for (const [largeur, couleur, dy] of [[17,"#35170f",3],[15,"#5a2415",0],
+            [11,cuivre,0],[3,"#ffe1ab",-3],[2,"#713117",4]]) {
+            c.save();
+            c.translate(0, dy);
+            c.lineWidth = largeur;
+            c.strokeStyle = couleur;
+            c.stroke(trait);
+            c.restore();
+        }
     }
-    c.strokeStyle = "#fff6cb";
-    c.beginPath();
-    for (let i = 0; i < 48; i++) {
-        c.moveTo(0, -.99);
-        c.lineTo(0, i % 4 ? -.95 : -.84);
-        c.rotate(tour / 48);
-    }
-    for (let i = 0; i < 8; i++) {
-        c.moveTo(0, -.85);
-        c.lineTo(.18, -.4);
-        c.lineTo(0, -.24);
-        c.lineTo(-.18, -.4);
-        c.closePath();
-        c.rotate(tour / 8);
-    }
-    c.stroke();
-    c.restore();
+    graver("M155 181 Q105 168 101 151 Q91 135 94 113 Q141 122 155 181 Z");
+    graver("M224 180 Q236 128 283 119 Q271 165 224 180 Z");
+    graver("M171 207 C118 176 98 190 44 216 C84 235 111 258 158 225 Q184 203 201 171 C233 112 209 87 187 42 C165 96 138 123 188 181");
+    graver("M159 224 Q216 258 190 305 Q155 265 192 233 C246 176 277 190 338 217 Q281 251 227 215");
+    graver("M126 241 Q120 261 126 279 Q155 281 173 260 M207 261 Q225 279 253 276 Q259 246 235 231");
+    graver("M157 224 Q182 200 191 182");
+    graver("M175 163 Q190 186 213 211");
+    return plaque;
 }
 
-function creerLueurs(c, rayon) {
-    const toile = c.canvas;
-    const astres = Array.from({length: 190}, () => ({
-        x: Math.random() * 2 - 1, y: Math.random() * 2 - 1,
-        taille: .5 + Math.random() ** 3 * 2.5, phase: Math.random() * tour
+const lisser = x => x * x * (3 - 2 * x);
+const cadre = () => new Promise(requestAnimationFrame);
+
+// Des grains très fins, avec un halo diffus sous les plus lumineux.
+// En attente, la poussière reste en suspension autour du cuivre.
+function poussiere(c, largeur, hauteur) {
+    const embleme = graverEmbleme();
+    const taille = hauteur * .53;
+    const grains = Array.from({length: 1350}, () => ({
+        angle: Math.random() * Math.PI * 2, phase: Math.random() * Math.PI * 2,
+        distance: Math.sqrt(Math.random()), rayon: .45 + Math.random() ** 3 * 1.65,
+        couleur: ["#793417","#d58038","#ffc276","#fff1b1"][Math.floor(Math.random()*4)]
     }));
-    const halo = c.createRadialGradient(0, 0, 0, 0, 0, rayon);
-    halo.addColorStop(0, "#fffde6");
-    halo.addColorStop(.08, "#ffeb9d");
-    halo.addColorStop(.31, "#ffb433a8");
-    halo.addColorStop(.68, "#da54034a");
-    halo.addColorStop(1, "#9a250000");
-    return (t, centre, largeur, hauteur) => {
-        c.clearRect(0, 0, toile.width, toile.height);
-        c.save();
-        c.translate(centre.x, centre.y);
-        const force = Math.sin(Math.PI * t);
-        const ouverture = Math.abs(2 * t - 1);
+    const halo = c.createRadialGradient(0,0,0,0,0,taille);
+    halo.addColorStop(0, "#ffe6b9");
+    halo.addColorStop(.32, "#fcb363c9");
+    halo.addColorStop(.72, "#dd61072a");
+    halo.addColorStop(1, "#cc580000");
+    return (t, force) => {
+        c.clearRect(-c.canvas.width, -c.canvas.height, c.canvas.width*2, c.canvas.height*2);
+        c.globalAlpha = force * (.9 + .09 * Math.cos(t * 4));
         c.fillStyle = halo;
-        c.globalAlpha = force ** 3;
-        c.fillRect(-rayon, -rayon, 2 * rayon, 2 * rayon);
-        tracerSceau(c, rayon * (.25 + .22 * force), t, force ** 2);
-        // Les filaments suivent les mêmes orbites à l'aller et au retour.
-        c.scale(largeur, hauteur);
-        c.lineWidth = 1 / largeur;
-        for (let i = 0; i < 8; i++) {
-            c.rotate(tour / 8);
+        c.fillRect(-taille,-taille,taille*2,taille*2);
+        for (const g of grains) {
+            const vague = Math.sin(g.phase + t * 2);
+            const angle = g.angle + force * (1.3 + .4 * vague) + t * .42;
+            const bord = .21 + .23 * g.distance + .05 * vague;
+            const r = (1-force) * g.distance * 1.38;
+            const x = Math.cos(angle) * (r * largeur + force * bord * taille);
+            const y = Math.sin(angle) * (r * hauteur + force * bord * taille) + 10 * vague;
+            const a = force * (.55 + .4 * Math.sin(g.phase + t * 6));
+            if (g.rayon > 1.7) {
+                c.globalAlpha = a * .13;
+                c.fillStyle = "#ffae3d";
+                c.beginPath();
+                c.arc(x,y,g.rayon*3,0,Math.PI*2);
+                c.fill();
+            }
+            c.globalAlpha = a;
+            c.fillStyle = g.couleur;
             c.beginPath();
-            c.moveTo(0, 0);
-            c.bezierCurveTo(.12, -.3 * force, .48, .22 * force, .98, 0);
-            c.globalAlpha = .55 * force * Math.sin(Math.PI * ouverture);
-            c.strokeStyle = "#ffda75";
-            c.stroke();
+            c.arc(x,y,g.rayon,0,Math.PI*2);
+            c.fill();
         }
-        c.restore();
-        c.save();
-        c.translate(centre.x, centre.y);
-        for (const a of astres) {
-            const k = ouverture ** (1.2 + a.taille * .24);
-            const angle = (1 - k) * (1.6 + a.phase * .25);
-            const x = (a.x * Math.cos(angle) - a.y * Math.sin(angle)) * k * largeur;
-            const y = (a.x * Math.sin(angle) + a.y * Math.cos(angle)) * k * hauteur;
-            const s = a.taille * (.88 + .48 * Math.sin(t * 19 + a.phase));
-            c.globalAlpha = Math.min(1, force * 2) * .85;
-            c.fillStyle = "#e88724";
-            c.fillRect(x-s, y-s, 2*s, 2*s);
-            c.fillStyle = "#fffbd0";
-            c.fillRect(x-s*2, y-.6, 4*s, 1.2);
-            c.fillRect(x-.6, y-s*2, 1.2, 4*s);
+        if (embleme) {
+            const cote = taille * (.82 + force * .18);
+            c.globalAlpha = Math.min(1, force * 1.8);
+            c.drawImage(embleme,-cote/2,-cote/2,cote,cote);
         }
-        // Éclat bref, limité au centre du sceau quand la nouvelle page se forme.
-        const eclat = force ** 24;
-        c.globalAlpha = eclat;
-        c.fillStyle = "#fffbe1";
-        c.shadowBlur = 12;
-        c.shadowColor = "#ffb81d";
-        c.beginPath();
-        for (let i = 0; i < 8; i++) {
-            const longueur = rayon * eclat * (i % 2 ? .14 : .34);
-            c.moveTo(-2, 0);
-            c.quadraticCurveTo(0, -longueur * .18, 0, -longueur);
-            c.quadraticCurveTo(0, -longueur * .18, 2, 0);
-            c.rotate(tour / 8);
-        }
-        c.fill();
-        c.restore();
     };
 }
 
-// La fenêtre du Grimoire occupe l'écran entier. Son point de convergence
-// reste celui du livre, même quand le livre est placé en bas de l'écran.
+// Deux phases indépendantes du temps de lecture de la base. Le nouveau
+// contenu reste masqué jusqu'au rendu, même si la lecture prend plusieurs secondes.
 export async function transmuter(gauche, droite, changer, surPlace) {
     if (gauche.inert) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return changer();
@@ -119,14 +98,13 @@ export async function transmuter(gauche, droite, changer, surPlace) {
     toile.height = innerHeight;
     const c = toile.getContext("2d");
     if (!c) return changer();
-    const dessiner = creerLueurs(c, rect.height * .39);
-    const fenetre = () => document.querySelector("#modale-grimoire-techniques.depuis-forge");
+    c.translate(centre.x, centre.y);
+    const dessiner = poussiere(c, rect.width, rect.height / 2);
     const livre = [gauche, droite];
     const actives = new Set(livre);
     function surfaces() {
-        const f = fenetre();
+        const f = document.querySelector("#modale-grimoire-techniques.depuis-forge");
         if (!f?.getClientRects().length) return livre;
-        // Bloquer les appuis à travers la fenêtre tant qu’elle se recompose.
         toile.style.pointerEvents = "auto";
         actives.add(f);
         f.inert = true;
@@ -137,36 +115,60 @@ export async function transmuter(gauche, droite, changer, surPlace) {
         for (const el of elements) {
             el.style.setProperty("--rayon-forge", (142 * u - 38) + "%");
             el.style.opacity = Math.min(1, u * 2);
-            el.style.filter = `brightness(${1 + (1-u)*1.8}) blur(${(1-u)**2 * 5}px)`;
         }
     }
     document.body.append(toile);
     gauche.inert = droite.inert = true;
+    const debut = performance.now();
+    const ici = () => gauche.isConnected && surPlace();
+    const annuler = document.createElement("button");
     try {
         let cibles = surfaces();
         if (cibles !== livre) reveler(livre, 0);
-        let change = false;
-        const debut = performance.now();
-        while (true) {
-            const maintenant = await new Promise(requestAnimationFrame);
-            if (!gauche.isConnected || !surPlace()) break;
-            const t = Math.max(0, Math.min(1, (maintenant - debut) / 1180));
-            if (!change && t >= .5) {
-                reveler(cibles, 0);
-                changer();
-                change = true;
-                cibles = surfaces();
+        async function phase(entree) {
+            const depart = performance.now();
+            while (ici()) {
+                const maintenant = await cadre();
+                const t = Math.max(0, Math.min(1, (maintenant - depart) / 540));
+                const u = lisser(entree ? t : 1-t);
+                reveler(cibles, u);
+                dessiner((maintenant - debut)/1000, 1-u);
+                if (t >= 1) break;
             }
-            const u = lisser(Math.abs(2*t - 1));
-            reveler(cibles, u);
-            dessiner(t, centre, rect.width, rect.height / 2);
-            if (t >= 1) break;
         }
+        await phase(false);
+        if (!ici()) return;
+        const resultat = changer();
+        cibles = surfaces();
+        reveler(cibles, 0);
+        let pret = false, erreur;
+        Promise.resolve(resultat).then(() => { pret = true; }, e => { erreur = e; pret = true; });
+        const attente = performance.now();
+        annuler.className = "annuler-sceau-forge";
+        annuler.textContent = "Annuler";
+        annuler.onclick = () => {
+            window.GRIMOIRE_TECHNIQUES.fermer();
+            cibles = livre;
+            pret = true;
+        };
+        do {
+            const maintenant = await cadre();
+            if (!ici()) {
+                if (cibles !== livre) window.GRIMOIRE_TECHNIQUES.fermer();
+                return;
+            }
+            dessiner((maintenant - debut)/1000, 1);
+            if (!pret && maintenant - attente > 2000 && !annuler.isConnected) document.body.append(annuler);
+        } while (!pret || performance.now() - attente < 140);
+        annuler.remove();
+        if (erreur) throw erreur;
+        await phase(true);
     } finally {
+        annuler.remove();
         toile.remove();
         for (const el of actives) {
             el.inert = false;
-            for (const cle of ["opacity", "filter", "--centre-forge", "--rayon-forge"]) el.style.removeProperty(cle);
+            for (const cle of ["opacity", "--centre-forge", "--rayon-forge"]) el.style.removeProperty(cle);
         }
     }
 }

@@ -40,11 +40,12 @@ const ARMES = [
 const ARMES_TOUJOURS = ["Magie", "Sans arme / Arme rp"];
 
 const TRI_INITIAL = "arme";
-const etat = { mode: "atelier", onglet: "joueurs", techniques: null, erreur: "", filtres: new Set(), bornes: {}, tri: TRI_INITIAL, confirmer: null };
+const etat = { mode: "atelier", onglet: "joueurs", techniques: null, erreur: "", filtres: new Set(), bornes: {}, tri: TRI_INITIAL, confirmer: null, serie: null, regrouper: true, defilement: 0 };
 
 const echapper = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Le texte d'un effet compilé (il porte quelques balises de mise en forme) : en texte seul.
 const texteSeul = (html) => {
+    if (!/[<&]/.test(html)) return String(html || "").trim();
     try { return (new DOMParser().parseFromString(String(html || ""), "text/html").body.textContent || "").trim(); }
     catch (e) { return String(html || "").replace(/<[^>]*>/g, "").trim(); }
 };
@@ -75,27 +76,57 @@ function effetsDe(t) {
     ((t.Composants && t.Composants.actions) || []).forEach(a => {
         [a.baseEffetId, ...Object.keys(a.mods || {})].forEach(id => { const n = nomEffet(id); if (n) noms.add(n); });
     });
-    if (!noms.size) (t.Effets_Compiles || []).forEach(e => { if (e && e.nom) noms.add(String(e.nom).trim()); });
+    if (t.Composants?.actions?.some(a => a.zoneHexes?.length)) noms.add("Zone");
+    (t.Effets_Compiles || []).forEach(e => { if (e && e.nom) noms.add(String(e.nom).trim()); });
     return [...noms];
 }
-// Seul un nombre romain entier, isolé à la fin du nom, indique un niveau.
-// NFKC accepte aussi les chiffres typographiques (Ⅳ, Ⅷ…) et les espaces insécables.
-const NIVEAUX = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "XIX"];
-function niveauDe(nom) {
-    const suffixe = String(nom || "").normalize("NFKC").trim().match(/(?:^|[\s(\[–—-])([IVXLCDM]+)[)\]]?$/i);
-    const n = suffixe?.[1].toUpperCase();
-    return n && /^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(n) ? n : "sans";
+const NIVEAUX = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"];
+// Les suffixes IIa, II-b, II (c) désignent des variantes. Garder les mots
+// ordinaires (par exemple « de vie ») intacts lors du découpage.
+function serieDe(nom) {
+    const texte = String(nom || "").normalize("NFKC").trim().replace(/\s+/g, " ");
+    const suffixe = texte.match(/(?:^|[ (\[–—-])([IVX]+)[)\]]?(?:[ .–—-]*[(\[]?([a-fA-F])[)\]]?)?$/)
+        || texte.match(/(?:^|[ (\[–—-])([ivx]+)[)\]]?$/);
+    const niveau = suffixe?.[1].toUpperCase();
+    const rang = NIVEAUX.indexOf(niveau);
+    const base = rang < 0 ? texte : texte.slice(0, suffixe.index).replace(/[ –—-]+$/, "");
+    return { cle: (base || texte).toLocaleLowerCase("fr"), nom: base || texte,
+        niveau: rang < 0 ? "sans" : niveau, rang, variante: !!suffixe?.[2] && rang >= 0 };
+}
+
+const TYPES = ["Distance", "Zone", "Initiative +", "Persistance terrain", "Durée étalement des dégâts"];
+const simple = nom => String(nom).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+const nomsFiltres = new Map([...TYPES, "Poussée", "Bond"].map(n => [simple(n), n]));
+nomsFiltres.set("duree etalement degats", TYPES[4]);
+nomsFiltres.set("dot", TYPES[4]);
+nomsFiltres.set("initiative+", "Initiative +");
+const nomFiltre = nom => nomsFiltres.get(simple(nom)) || nom;
+
+// Quelques fiches de la Forge portent le nom de l'action, le pion celui de l'état.
+const etatsCombat = new Map([
+    ["aveuglement", "Aveuglé"], ["etourdit", "Étourdi"], ["etourdissement", "Étourdi"],
+    ["provocations", "Provocation"], ["poison", "Empoisonnement"], ["brulure", "Brûlé"],
+    ["gel", "Glacé"], ["benediction", "Béni"]
+]);
+function orbe(nom) {
+    const couleurs = window.COULEUR_ETAT || {};
+    const cle = simple(nom);
+    const etat = etatsCombat.get(cle) || Object.keys(couleurs).find(n => simple(n) === cle);
+    const couleur = couleurs[etat];
+    return couleur ? `<span aria-hidden="true" class="gt-orbe" style="--orbe:${echapper(couleur)}"></span>` : "";
 }
 const MAGIES = [
     ["arme:Magie", "Tous"], ["element:Feu", "Feu"], ["element:Glace", "Glace"],
     ["element:Foudre", "Électrique"], ["element:Arcane", "Arcane"],
     ["magie:distorsion", "Distorsion mentale"], ["magie:soin", "Soin"]
 ];
-function etiquettesDe(t) {
-    const tags = new Set([`arme:${t.Arme || ""}`, `niveau:${niveauDe(t.Nom)}`]);
+function etiquettesDe(t, serie = serieDe(t.Nom)) {
+    const tags = new Set([`arme:${t.Arme || ""}`, `niveau:${serie.niveau}`]);
     for (const e of elementsDe(t)) tags.add(`element:${e.id}`);
-    for (const n of effetsDe(t)) {
-        if (window.estDistorsionMentale?.(n)) tags.add("magie:distorsion");
+    for (const nom of effetsDe(t)) {
+        const n = nomFiltre(nom);
+        if (TYPES.includes(n)) tags.add(`type:${n}`);
+        else if (window.estDistorsionMentale?.(n)) tags.add("magie:distorsion");
         else if (window.outilsForge?.estUnSoinDeBase(n)) tags.add("magie:soin");
         else if (!/^attaque(?:\s|$)/i.test(n) && !window.outilsForge?.estUneAttaqueDeBase(n)) tags.add(`effet:${n}`);
     }
@@ -139,6 +170,7 @@ const TRIS = [
 ];
 
 function effacerFiltres() {
+    etat.serie = null;
     etat.filtres.clear();
     etat.bornes = {};
 }
@@ -175,23 +207,27 @@ function htmlPlages() {
 }
 
 function htmlFiltres(liste) {
-    const presentes = new Set();
+    const presentes = new Set(["effet:Poussée", "effet:Bond"]);
     liste.forEach(({ etiquettes }) => etiquettes.forEach(e => presentes.add(e)));
     // Un filtre coché reste visible, même s'il ne correspond plus à rien.
     etat.filtres.forEach(f => presentes.add(f));
-    const puce = (cle, texte) => `<button type="button" class="gt-filtre${etat.filtres.has(cle) ? " actif" : ""}" data-gt="filtre"${cle === "niveau:sans" ? ' aria-label="Sans niveau" title="Sans niveau"' : ""} data-cle="${echapper(cle)}" aria-pressed="${etat.filtres.has(cle)}">${echapper(texte)}</button>`;
+    const puce = (cle, texte) => `<button type="button" class="gt-filtre${etat.filtres.has(cle) ? " actif" : ""}" data-gt="filtre"${cle === "niveau:sans" ? ' aria-label="Sans niveau" title="Sans niveau"' : ""} data-cle="${echapper(cle)}" aria-pressed="${etat.filtres.has(cle)}">${cle.startsWith("effet:") ? orbe(texte) : ""}${echapper(texte)}</button>`;
     const groupe = (titre, puces) => puces.length ? `<div class="gt-filtres-groupe"><span class="gt-filtres-titre">${titre}</span>${puces.join("")}</div>` : "";
     const armes = ARMES.filter(([v]) => !ARMES_TOUJOURS.includes(v)).map(([v, t]) => puce(`arme:${v}`, t));
     const magies = MAGIES.map(([cle, titre]) => puce(cle, titre));
     const effets = [...presentes].filter(c => c.startsWith("effet:")).sort((a, b) => a.localeCompare(b, "fr"))
         .map(c => puce(c, c.slice(6)));
-    const niveaux = NIVEAUX.map(n => puce("niveau:" + n, n)).join("");
-    const sans = puce("niveau:sans", "⊘");
-    const tout = groupe("Arme", armes) + groupe("Magie", magies) + groupe("Effet", effets);
+    const types = TYPES.map(n => puce("type:" + n, n));
+    const niveaux = [...NIVEAUX, "sans"];
+    const selection = niveaux.find(n => etat.filtres.has("niveau:" + n));
+    const libelle = n => n === "sans" ? "⊘" : n || "";
+    const tout = groupe("Arme", armes) + groupe("Magie", magies) + groupe("Type", types) + groupe("Effet", effets);
     return `<div class="gt-filtres"><div class="gt-plages">${htmlPlages()}
-        <div class="gt-niveaux" role="group" aria-label="Niveau de compétence">
-            <span class="gt-filtres-titre">Niveau de compétence :</span>${niveaux}${sans}
-        </div></div>${tout}
+        <details class="gt-niveaux">
+            <summary><span class="gt-filtres-titre">Niveau de compétence</span>
+                <span class="gt-niveau-actuel">${libelle(selection)}</span></summary>
+            <div class="gt-choix-niveau">${niveaux.map(n => puce("niveau:" + n, libelle(n))).join("")}</div>
+        </details></div>${tout}
         <button type="button" class="gt-lien" data-gt="effacer-filtres" hidden>Effacer les filtres</button></div>`;
 }
 
@@ -226,7 +262,7 @@ function htmlTechnique({ t, cout, valeurs }) {
     const puissance = PLAGES.slice(1).map(([cle, titre]) =>
         valeurs[cle] ? `<span title="${titre} de base">${titre} ${valeurs[cle].toLocaleString("fr-FR")}</span>` : "").join("");
     const aDistance = /distance/i.test(t.Arme || "");
-    const ligne = (e, desc) => `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${echapper(e && e.nom)}</b> — ${echapper(desc)}</li>`;
+    const ligne = (e, desc) => `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${orbe(e?.nom)}${echapper(e && e.nom)}</b> — ${echapper(desc)}</li>`;
     let effets = (t.Effets_Compiles || []).map(e => ligne(e, aDistance && e && e.nom === "Distance" ? texteDistanceArme(texteSeul(e.desc)) : texteSeul(e && e.desc))).join("");
     if (aDistance && !(t.Effets_Compiles || []).some(e => e && e.nom === "Distance")) effets = ligne({ nom: "Distance" }, PORTEE_ARME) + effets;
     const zones = ((t.Composants && t.Composants.actions) || []).map(a => a ? htmlZone(t, a) : "").join("");
@@ -255,10 +291,97 @@ function htmlTechnique({ t, cout, valeurs }) {
 const parNom = (a, b) => String(a.t.Nom || "").localeCompare(String(b.t.Nom || ""), "fr");
 const parFatigue = (a, b) => (a.valeurs.fatigue ?? Infinity) - (b.valeurs.fatigue ?? Infinity) || parNom(a, b);
 
+// Les descriptions compilées contiennent aussi des plafonds et des bonus.
+// Un pourcentage de dégâts absorbés n'est pas une chance d'application.
+function chanceCourte(texte, effet) {
+    const sansMax = texte.replace(/(?:max(?:imum)?|plafond)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*%/gi, "");
+    const taux = sansMax.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:de\s+)?(?:chances?|probabilit)/i)
+        || sansMax.match(/(?:chance|probabilité)[^%\d]{0,20}(\d+(?:[.,]\d+)?)\s*%/i)
+        || ((parseFloat(effet?.Pourcent_Base) > 0 || /^\s*\d+(?:[.,]\d+)?\s*%\s*$/.test(sansMax))
+            && sansMax.match(/(\d+(?:[.,]\d+)?)\s*%/));
+    return taux ? " " + taux[1].replace(".", ",") + " %" : "";
+}
+
+function resumeEffets(t) {
+    const actions = t.Composants?.actions || [];
+    const elements = elementsDe(t);
+    const lignes = [];
+    let index = -1;
+    for (const e of t.Effets_Compiles || []) {
+        if (!e?.nom) continue;
+        if (!e.isMod) index++;
+        const action = actions[index];
+        const nom = nomFiltre(e.nom);
+        const desc = texteSeul(e.desc);
+        if (!e.isMod && (/^attaque\b/i.test(nom) || window.outilsForge?.estUneAttaqueDeBase(nom)
+            || window.outilsForge?.estUnSoinDeBase(nom) || /^soin$/i.test(nom))) {
+            const element = elements.find(el => el.id === action?.element)
+                || elements.find(el => desc.includes(el.icone))
+                || (!action?.element && elements.length === 1 && /magique/i.test(nom) ? elements[0] : null);
+            const detail = element ? desc.split(" · " + element.icone)[0].replaceAll(element.icone, "").trim() : desc;
+            lignes.push(`<strong class="gt-impact">${element ? echapper(element.icone) + " " : ""}${echapper(detail)}</strong>`);
+        } else {
+            const id = e.isMod ? Object.keys(action?.mods || {}).find(k => nomEffet(k) === e.nom) : action?.baseEffetId;
+            const chance = chanceCourte(desc, window.EFFETS_BDD_CACHE?.[id]);
+            lignes.push(`<span>${orbe(nom)}<b>${echapper(nom)}</b>${chance}</span>`);
+        }
+    }
+    return lignes.join("");
+}
+
+function extremite({t, cout}) {
+    return `<span class="gt-extremite">
+        <span class="gt-ligne-nom"><span class="gt-technique-nom" title="${echapper(t.Nom)}">${echapper(t.Nom || "Sans nom")}</span>
+            <span class="gt-couts"><span title="Fatigue">⚡ ${echapper(cout.fatigue ?? "?")}</span><span title="Initiative">⏱ ${echapper(cout.initiative ?? "?")}</span></span>
+        </span>
+        <span class="gt-resume-effets">${resumeEffets(t)}</span>
+    </span>`;
+}
+
+function htmlCarte(carte) {
+    if (!etat.regrouper) return htmlTechnique(carte);
+    const fin = carte.derniere;
+    return `<button type="button" class="gt-technique gt-serie" data-gt="serie" data-id="${echapper(carte.t.id)}">
+        ${extremite(carte)}${fin ? `<span class="gt-fleche" aria-hidden="true">→</span>${extremite(fin)}` : ""}
+    </button>`;
+}
+
+// Les bornes s'appliquent avant le regroupement. La fiche de coût minimal
+// détermine la position du groupe dans les tris déjà disponibles.
+function regrouper(liste) {
+    const groupes = new Map();
+    for (const carte of liste) {
+        const cle = carte.serie.cle;
+        if (!groupes.has(cle)) groupes.set(cle, []);
+        groupes.get(cle).push(carte);
+    }
+    return [...groupes.values()].map(groupe => {
+        groupe.sort((a,b) => (a.valeurs.fatigue ?? Infinity) - (b.valeurs.fatigue ?? Infinity)
+            || a.serie.rang - b.serie.rang || parNom(a,b));
+        return {...groupe[0], derniere: groupe.length > 1 ? groupe.at(-1) : null};
+    });
+}
+
+function htmlSerie(tous) {
+    // Repartir des fiches accessibles au héros, indépendamment des filtres de la liste.
+    const famille = tous.filter(c => c.serie.cle === etat.serie.cle);
+    const niveaux = famille.filter(c => c.serie.rang >= 0 && !c.serie.variante)
+        .sort((a,b) => a.serie.rang - b.serie.rang || parFatigue(a,b));
+    // Une compétence autonome sans chiffre doit aussi rester consultable.
+    const fiches = niveaux.length ? niveaux : famille.filter(c => c.serie.rang < 0);
+    return `<div class="gt-corps"><div class="gt-retour">
+        <button type="button" data-gt="retour" class="gt-filtre">‹ Retour aux résultats</button>
+        <strong>${echapper(etat.serie.nom)}</strong></div>
+        <div class="gt-section">${fiches.map(htmlTechnique).join("")}</div>
+        ${!fiches.length ? '<p class="gt-vide">Aucun niveau de I à XV sans lettre. Les variantes sont disponibles dans les fiches individuelles.</p>' : ""}
+    </div>`;
+}
+
 function htmlListe(liste) {
+    if (etat.regrouper) liste = regrouper(liste);
     if (etat.tri === "arme") return htmlParArme(liste);
     const section = (titre, cartes) => cartes.length
-        ? `<section class="gt-section"><h4>${titre} <span class="gt-compte">${cartes.length}</span></h4>${cartes.map(htmlTechnique).join("")}</section>` : "";
+        ? `<section class="gt-section"><h4>${titre} <span class="gt-compte">${cartes.length}</span></h4>${cartes.map(htmlCarte).join("")}</section>` : "";
     if (etat.tri === "defaut") {
         const effets = [], autres = [];
         for (const carte of liste) {
@@ -281,16 +404,16 @@ function htmlParArme(liste) {
     const sections = ARMES.map(([v, titre]) => {
         const ici = liste.filter(x => x.t.Arme === v);
         if (!ici.length) return "";
-        if (v !== "Magie") return `<section class="gt-section"><h4>${titre} <span class="gt-compte">${ici.length}</span></h4>${ici.sort(parNom).map(htmlTechnique).join("")}</section>`;
+        if (v !== "Magie") return `<section class="gt-section"><h4>${titre} <span class="gt-compte">${ici.length}</span></h4>${ici.sort(parNom).map(htmlCarte).join("")}</section>`;
         // Les éléments d'abord (Feu, Foudre, Glace, Arcane), puis les autres sorts par nom.
         const rang = (ty) => { const i = elementsMagiques().findIndex(e => ty === `${e.icone} ${e.nom}`); return i < 0 ? 100 : i; };
         const types = [...new Set(ici.map(x => typeDeMagie(x.t)))].sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, "fr"));
         return `<section class="gt-section"><h4>${titre} <span class="gt-compte">${ici.length}</span></h4>${types.map(ty => {
             const ceux = ici.filter(x => typeDeMagie(x.t) === ty).sort(parNom);
-            return `<div class="gt-sous-section"><h5>${echapper(ty)} <span class="gt-compte">${ceux.length}</span></h5>${ceux.map(htmlTechnique).join("")}</div>`;
+            return `<div class="gt-sous-section"><h5>${echapper(ty)} <span class="gt-compte">${ceux.length}</span></h5>${ceux.map(htmlCarte).join("")}</div>`;
         }).join("")}</section>`;
     }).join("");
-    const reste = autres.length ? `<section class="gt-section"><h4>Autres <span class="gt-compte">${autres.length}</span></h4>${autres.sort(parNom).map(htmlTechnique).join("")}</section>` : "";
+    const reste = autres.length ? `<section class="gt-section"><h4>Autres <span class="gt-compte">${autres.length}</span></h4>${autres.sort(parNom).map(htmlCarte).join("")}</section>` : "";
     return sections + reste;
 }
 
@@ -338,11 +461,13 @@ function html(tous) {
     // (v567) Nico : « dans le grimoire des techniques, rajoute en haut un compteur du nombre de techniques créées ».
     const n = tous.length;
     const compteur = etat.techniques ? `<span class="gt-compteur" title="Techniques disponibles">${n} technique${n > 1 ? "s" : ""} créée${n > 1 ? "s" : ""}</span>` : "";
-    return `<div class="forge-grimoire-entete"><h3>📖 Grimoire</h3>${compteur}<button type="button" class="btn-parametres" data-gt="fermer">Fermer</button></div>
-        ${onglets}
-        <div class="gt-corps">${intro}${nouvelle}
+    const entete = `<div class="forge-grimoire-entete"><h3>📖 Grimoire</h3>${compteur}<button type="button" class="btn-parametres" data-gt="fermer">Fermer</button></div>
+        ${onglets}`;
+    if (etat.serie) return entete + htmlSerie(tous);
+    return entete + `<div class="gt-corps">${intro}${nouvelle}
           ${etat.techniques && tous.length ? htmlFiltres(tous) : ""}
           ${tous.length ? `<div class="gt-resultats"><div class="gt-total" role="status"></div>
+            <button type="button" class="gt-filtre gt-mode" data-gt="mode">${etat.regrouper ? "Fiches individuelles" : "Regrouper par nom"}</button>
             <label class="gt-tri">Trier par <select>${TRIS.map(([cle, texte]) =>
                 `<option value="${cle}"${cle === etat.tri ? " selected" : ""}>${texte}</option>`).join("")}</select></label></div>` : ""}
           <div class="gt-liste">${corps}</div></div>`;
@@ -361,21 +486,31 @@ function fenetre() {
     f.setAttribute("aria-label", "Grimoire des techniques");
     f.addEventListener("click", (ev) => {
         const c = ev.target.closest("[data-gt]");
+        const niveaux = f.querySelector(".gt-niveaux[open]");
+        if (niveaux && !niveaux.contains(ev.target)) niveaux.open = false;
         if (c && f.contains(c)) agir(c);
+    });
+    f.addEventListener("keydown", ev => {
+        const niveaux = f.querySelector(".gt-niveaux[open]");
+        if (ev.key === "Escape" && niveaux) {
+            niveaux.open = false;
+            niveaux.querySelector("summary").focus();
+        }
     });
     document.body.appendChild(f);
     return f;
 }
-function dessiner() {
+function dessiner(position) {
     const f = document.getElementById("modale-grimoire-techniques");
     if (!f || f.style.display === "none") return;
     const defile = f.querySelector(".gt-corps");
-    const haut = defile ? defile.scrollTop : 0;
-    const tous = visibles().map(({ t, cout }) => ({
-        t, cout, etiquettes: etiquettesDe(t), valeurs: valeursDeBase(t, cout)
-    }));
+    const haut = position ?? defile?.scrollTop ?? 0;
+    const tous = visibles().map(({ t, cout }) => {
+        const serie = serieDe(t.Nom);
+        return { t, cout, serie, etiquettes: etiquettesDe(t, serie), valeurs: valeursDeBase(t, cout) };
+    });
     f.innerHTML = html(tous);
-    if (tous.length) {
+    if (!etat.serie && tous.length) {
         actualiserResultats(f, tous);
         f.querySelector(".gt-tri select").addEventListener("change", ({ target }) => {
             etat.tri = target.value;
@@ -391,16 +526,20 @@ function dessiner() {
     const nouveau = f.querySelector(".gt-corps");
     if (nouveau) nouveau.scrollTop = haut;
 }
+let lecture = 0;
 async function charger() {
+    const numero = ++lecture;
     etat.techniques = null; etat.erreur = "";
     dessiner();
     try {
         if (!Object.keys(window.EFFETS_BDD_CACHE || {}).length) await window.chargerCacheEffetsBDD?.();
         const snap = await getDocs(collection(db, COLLECTION));
+        if (numero !== lecture) return;
         const liste = [];
         snap.forEach(d => liste.push({ id: d.id, ...d.data() }));
         etat.techniques = liste;
     } catch (e) {
+        if (numero !== lecture) return;
         console.error("Grimoire des techniques : la lecture", e);
         etat.techniques = [];
         etat.erreur = "Le Grimoire n'a pas pu être lu. Vérifie la connexion et rouvre-le.";
@@ -411,6 +550,7 @@ async function charger() {
 // `mode` : "atelier" (Paramètres) ou "forge" (le bouton de la Forge).
 function ouvrir({ mode = "atelier" } = {}) {
     etat.tri = TRI_INITIAL;
+    etat.regrouper = true;
     etat.mode = mode === "forge" ? "forge" : "atelier";
     etat.onglet = "joueurs";
     etat.confirmer = null;
@@ -418,9 +558,10 @@ function ouvrir({ mode = "atelier" } = {}) {
     const f = fenetre();
     f.classList.toggle("depuis-forge", etat.mode === "forge");
     f.style.display = "flex";
-    charger();
+    return charger();
 }
 function fermer() {
+    lecture++;
     const f = document.getElementById("modale-grimoire-techniques");
     if (f) f.style.display = "none";
     etat.confirmer = null;
@@ -431,14 +572,31 @@ async function agir(c) {
     const tech = id ? (etat.techniques || []).find(t => t.id === id) : null;
     if (a === "fermer") { son(); fermer(); return; }
     if (a === "onglet") { son(); etat.onglet = "joueurs"; effacerFiltres(); etat.confirmer = null; dessiner(); return; }
+    if (a === "serie" && tech) {
+        son();
+        etat.defilement = c.closest(".gt-corps").scrollTop;
+        etat.serie = serieDe(tech.Nom);
+        etat.confirmer = null;
+        dessiner(0);
+        fenetre().querySelector('[data-gt="retour"]').focus({preventScroll:true});
+        return;
+    }
+    if (a === "retour" || a === "mode") {
+        son();
+        if (a === "mode") etat.regrouper = !etat.regrouper;
+        etat.serie = null;
+        etat.confirmer = null;
+        dessiner(a === "retour" ? etat.defilement : 0);
+        return;
+    }
     if (a === "filtre") {
         son();
         const k = c.dataset.cle;
         // Un niveau et une famille (arme ou magie) à la fois. Les effets se cumulent.
         if (!etat.filtres.delete(k)) {
-            if (!k.startsWith("effet:")) {
+            if (!/^(effet|type):/.test(k)) {
                 for (const cle of etat.filtres) {
-                    if (cle.startsWith("effet:")) continue;
+                    if (/^(effet|type):/.test(cle)) continue;
                     if (cle.startsWith("niveau:") === k.startsWith("niveau:")) etat.filtres.delete(cle);
                 }
             }

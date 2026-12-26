@@ -33,7 +33,7 @@
 //  elle garde ses rôles (le deck, l'onglet DEV, la Forge) ; elle reprend sa
 //  place en combat, où le livre n'est pas là.
 // =========================================================================
-import { transmuter } from "./magie_forge.js?v=1";
+import { transmuter } from "./magie_forge.js?v=2";
 import { db } from "./firebase-config.js?v=2";
 import { doc, updateDoc, getDocs, collection } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -1303,6 +1303,8 @@ function brancherForge() {
         return r;
     };
     window.ouvrirMenuAjoutForge = function () {
+        // Dans le livre, rafraichirForge programme déjà le dessin du Codex.
+        if (forgeDansLeLivre && !majCodex.encours) return;
         const r = ajout.apply(this, arguments);
         if (forgeDansLeLivre) { aquarellerCodex(); cacherModalesForge(); const m = document.getElementById("modale-menu-arme"); if (m && !window.forgeState.armePrincipale) m.style.display = "none"; }
         return r;
@@ -1670,10 +1672,7 @@ function agir(cible) {
         // (v367) L'arme déjà choisie, touchée : le choix se rouvre (rien ne change encore).
         if (choisie && cible.dataset.arme === choisie && !majCodex.choixOuvert) { majCodex.choixOuvert = true; majCodex(); return; }
         majCodex.choixOuvert = false;
-        const choisir = () => {
-            window.selectionnerArme(cible.dataset.arme);
-            majCodex();
-        };
+        const choisir = () => window.selectionnerArme(cible.dataset.arme);
         if (choisie) choisir(); else transitionForge(choisir);
         return;
     }

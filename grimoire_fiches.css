@@ -624,3 +624,8 @@
 }
 .droite .page-forge[inert] { --centre-forge:0% 50%; }
 .sceau-forge { position:fixed; inset:0; z-index:236; pointer-events:none; }
+.annuler-sceau-forge {
+  position:fixed; z-index:237; bottom:8%; left:50%; transform:translateX(-50%);
+  padding:.55em 1.5em; border:1px solid #793416; border-radius:14px; cursor:pointer;
+  background:#efd7ad; color:#58280f; font:bold 16px Georgia,serif;
+}
