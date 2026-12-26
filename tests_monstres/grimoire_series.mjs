@@ -33,6 +33,14 @@ await testerEnPartie(async ({p, wait}) => {
         creer("Tempête de flammes XV",22);
         __docs["Grimoire_Techniques/Saut"] = {Nom:"Saut",Arme:"Arme légère CAC",Fatigue:8,Initiative:92,
             Effets_Compiles:["Poussée","Bond","Durée étalement dégâts","Persistance terrain","Initiative +","Aveuglement"].map(nom=>({nom,desc:nom==="Initiative +"?"+16 en initiative":""}))};
+        for (const [Nom,Fatigue] of [["Entaille I",6],["Entaille III",12],["Unique IV",10]]) {
+            __docs["Grimoire_Techniques/"+Nom] = {
+                Nom, Arme:"Arme lourde CAC", Fatigue, Initiative:100-Fatigue,
+                Effets_Compiles:[{nom:"Attaque lourde",desc:"Inflige 10 dégâts."},
+                    ...["Peur","Absorption","Glacé","Aveuglement","Saignement","Provocations","Étourdit"]
+                        .map(nom=>({nom,isMod:true,desc:"20% de chance"}))]
+            };
+        }
         GRIMOIRE_TECHNIQUES.ouvrir();
     },niveaux);
     const zone=p.locator("#modale-grimoire-techniques"), cartes=zone.locator(".gt-serie");
@@ -40,6 +48,24 @@ await testerEnPartie(async ({p, wait}) => {
     const capture=async nom=>{if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/'+nom+'.jpg'})};
     await cartes.first().waitFor();
     assert.equal(await cartes.count(),4);
+    const fiche=nom=>zone.locator('article.gt-technique[data-id="'+nom+'"]');
+    for (const nom of ["Brasier","Souffle de vie","Saut","Unique IV"])
+        assert(await fiche(nom).locator(".gt-effets").isVisible());
+    const ordre=["Étourdit","Provocations","Saignement","Aveuglement","Glacé","Absorption","Peur"];
+    assert.deepEqual(await fiche("Unique IV").locator(".gt-sous-effet b").allTextContents(),ordre);
+    const entaille=cartes.filter({hasText:"Entaille"});
+    assert.deepEqual(await entaille.locator(".gt-extremite").first().locator(".gt-etat b").allTextContents(),ordre);
+    const couleurs={"Saignement":"#c62828","Provocation":"#f58220","Absorption":"#1e88e5"};
+    for (const [nom,couleur] of Object.entries(couleurs)) {
+        const filtre=choix("effet:"+(nom==="Provocation"?"Provocations":nom));
+        assert.equal(await filtre.locator(".gt-orbe").evaluate(el=>el.style.getPropertyValue("--orbe")),couleur);
+        assert(await p.evaluate(({nom,couleur})=>{
+            const [point]=construireIndicateursEtatsToken([{nom,duree:2}],55);
+            const test=document.createElement("span");
+            test.style.color=couleur;
+            return point.dataset.etat===nom && point.style.background.includes(test.style.color);
+        },{nom,couleur}));
+    }
     for(const width of [1194,1024,390]){
         await p.setViewportSize({width,height:834});
         await wait(120);
@@ -71,12 +97,18 @@ await testerEnPartie(async ({p, wait}) => {
     const groupes=zone.locator(".gt-filtres-groupe");
     assert.deepEqual(await groupes.locator(".gt-filtres-titre").allTextContents(),["Arme","Magie","Type","Effet"]);
     assert.deepEqual(await groupes.nth(2).locator("button").allTextContents(),["Distance","Zone","Initiative +","Persistance terrain","Durée étalement des dégâts"]);
-    assert.deepEqual(await groupes.nth(3).locator("button").allTextContents(),["Aveuglement","Bond","Brûlé","Poussée"]);
+    assert.deepEqual(await groupes.nth(3).locator("button").allTextContents(),["Étourdit","Poussée","Provocations","Saignement","Bond","Aveuglement","Glacé","Brûlé","Absorption","Peur"]);
     assert.equal(await choix('effet:Brûlé').locator('.gt-orbe').evaluate(el=>el.style.getPropertyValue('--orbe')===COULEUR_ETAT['Brûlé']),true);
-    assert.deepEqual(await cartes.filter({hasText:"Saut"}).locator(".gt-types span").allTextContents(),["Initiative + 16","Persistance terrain","Durée étalement des dégâts"]);
+    assert.match(await fiche("Saut").innerText(),/Initiative \+ — \+16/);
+    await choix("effet:Saignement").click();
+    await zone.locator('[data-borne=fatigueMax]').fill('8');
+    assert.equal(await cartes.count(),0);
+    assert(await fiche("Entaille I").locator(".gt-effets").isVisible());
+    await zone.locator('[data-gt=effacer-filtres]').click();
     await choix("type:Initiative +").click();
     await choix("effet:Bond").click();
-    assert.equal(await cartes.count(),1);
+    assert.equal(await cartes.count(),0);
+    assert(await fiche("Saut").isVisible());
     await zone.locator('[data-gt=effacer-filtres]').click();
     const brasier=cartes.filter({hasText:"Brasier"});
     assert.deepEqual(await brasier.locator(".gt-technique-nom").allTextContents(),["Brasier II","Brasier X"]);
@@ -100,7 +132,7 @@ await testerEnPartie(async ({p, wait}) => {
     assert.equal(await zone.locator('[data-borne=fatigueMax]').inputValue(),'9');
     await zone.locator('[data-gt=effacer-filtres]').click();
     await zone.locator('[data-gt=mode]').click();
-    assert.equal(await zone.locator(".gt-technique").count(),28);
+    assert.equal(await zone.locator(".gt-technique").count(),31);
     assert.equal(await zone.locator('.gt-technique[data-id="Brasier IIa"] [data-gt=modifier]').count(),1);
     console.log("Niveaux, effets, seuils, variantes et retour vérifiés.");
 });

@@ -130,7 +130,7 @@ await testerEnPartie(async ({p, wait})=>{
     await p.evaluate(()=>{__docs['Grimoire_Techniques/Garde']={Nom:'Garde',Arme:'Arme lourde CAC',
         Composants:{actions:[{baseEffetId:'EFF_PROVOCATION',count:1}]}}})
     await p.click('.ouvrir-grimoire-codex')
-    await p.click('#modale-grimoire-techniques:not([inert]) [data-gt=serie]')
+    await p.waitForSelector('#modale-grimoire-techniques:not([inert]) article[data-id="Garde"] [data-gt=choisir]')
     await p.click('[data-gt=choisir]')
     await p.waitForSelector('.sceau-forge')
     await p.waitForSelector('.sceau-forge',{state:'detached'})

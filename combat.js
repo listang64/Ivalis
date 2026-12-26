@@ -3654,7 +3654,8 @@ window.COULEUR_ETAT = {
     "Brûlé":          "#e64a19",   // orange-rouge — la flamme
     "Glacé":          "#4fc3f7",   // bleu clair — la glace
     "Électrifié":     "#fdd835",   // jaune vif — l'éclair
-    "Provocation":    "#c62828",   // rouge sombre — la rage qu'on impose
+    "Provocation":    "#f58220",   // orange carotte
+    "Saignement":     "#c62828",   // rouge sang
     "Absorption":     "#1e88e5",   // bleu profond — le bouclier qui draine
     "Contre":         "#8d6e63",   // bronze — la garde qui rend le coup
     "Aveuglé":        "#000000",   // noir — il ne voit plus autour de lui

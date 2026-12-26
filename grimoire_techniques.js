@@ -108,6 +108,39 @@ const etatsCombat = new Map([
     ["provocations", "Provocation"], ["poison", "Empoisonnement"], ["brulure", "Brûlé"],
     ["gel", "Glacé"], ["benediction", "Béni"]
 ]);
+// Même ordre que la fiche de caractéristiques, y compris quand le nom de
+// l'action diffère de celui de l'état. Les types gardent leur propre ordre.
+const cleEffet = nom => simple(etatsCombat.get(simple(nom)) || nom);
+const rangsEffets = new Map();
+function lireOrdreEffets() {
+    rangsEffets.clear();
+    const aides = window.AIDE_CARACS || {};
+    const caracs = window.NOMS_CARACS?.map(c => c.id) || Object.keys(aides);
+    for (const id of caracs) {
+        for (const nom of aides[id]?.combat || []) rangsEffets.set(cleEffet(nom), rangsEffets.size);
+    }
+}
+function rangEffet(nom) {
+    const type = TYPES.indexOf(nomFiltre(nom));
+    return type >= 0 ? type - TYPES.length : rangsEffets.get(cleEffet(nom)) ?? Infinity;
+}
+function comparerEffets(a, b) {
+    return rangEffet(a) - rangEffet(b) || String(a).localeCompare(String(b), "fr");
+}
+
+// Trier uniquement la présentation. Chaque action garde ses propres
+// modificateurs et l'ordre d'exécution de la compétence reste intact.
+function effetsPourFiche(compiles) {
+    const blocs = [];
+    for (const e of compiles || []) {
+        if (!e) continue;
+        if (!e.isMod || !blocs.length) blocs.push({ action:e, mods:[] });
+        else blocs.at(-1).mods.push(e);
+    }
+    return blocs.sort((a,b) => comparerEffets(a.action.nom, b.action.nom))
+        .flatMap(({action, mods}) => [action, ...mods.sort((a,b) => comparerEffets(a.nom, b.nom))]);
+}
+
 function orbe(nom) {
     const couleurs = window.COULEUR_ETAT || {};
     const cle = simple(nom);
@@ -215,7 +248,7 @@ function htmlFiltres(liste) {
     const groupe = (titre, puces) => puces.length ? `<div class="gt-filtres-groupe"><span class="gt-filtres-titre">${titre}</span>${puces.join("")}</div>` : "";
     const armes = ARMES.filter(([v]) => !ARMES_TOUJOURS.includes(v)).map(([v, t]) => puce(`arme:${v}`, t));
     const magies = MAGIES.map(([cle, titre]) => puce(cle, titre));
-    const effets = [...presentes].filter(c => c.startsWith("effet:")).sort((a, b) => a.localeCompare(b, "fr"))
+    const effets = [...presentes].filter(c => c.startsWith("effet:")).sort((a, b) => comparerEffets(a.slice(6), b.slice(6)))
         .map(c => puce(c, c.slice(6)));
     const types = TYPES.map(n => puce("type:" + n, n));
     const niveaux = [...NIVEAUX, "sans"];
@@ -263,7 +296,7 @@ function htmlTechnique({ t, cout, valeurs }) {
         valeurs[cle] ? `<span title="${titre} de base">${titre} ${valeurs[cle].toLocaleString("fr-FR")}</span>` : "").join("");
     const aDistance = /distance/i.test(t.Arme || "");
     const ligne = (e, desc) => `<li${e && e.isMod ? ` class="gt-sous-effet"` : ""}><b>${orbe(e?.nom)}${echapper(e && e.nom)}</b> — ${echapper(desc)}</li>`;
-    let effets = (t.Effets_Compiles || []).map(e => ligne(e, aDistance && e && e.nom === "Distance" ? texteDistanceArme(texteSeul(e.desc)) : texteSeul(e && e.desc))).join("");
+    let effets = effetsPourFiche(t.Effets_Compiles).map(e => ligne(e, aDistance && e && e.nom === "Distance" ? texteDistanceArme(texteSeul(e.desc)) : texteSeul(e && e.desc))).join("");
     if (aDistance && !(t.Effets_Compiles || []).some(e => e && e.nom === "Distance")) effets = ligne({ nom: "Distance" }, PORTEE_ARME) + effets;
     const zones = ((t.Composants && t.Composants.actions) || []).map(a => a ? htmlZone(t, a) : "").join("");
     const els = elementsDe(t).map(e => `<span class="gt-element" title="${echapper(e.nom)}">${e.icone}</span>`).join("");
@@ -346,18 +379,20 @@ function resumeEffets(t) {
             types.get(nom).add(libelleType(nom, desc, action, effet, crans, armeDistance));
         } else {
             const chance = chanceCourte(desc, effet);
-            effets.push(`<span class="gt-etat">${orbe(nom)}<b>${echapper(nom)}</b>${chance}</span>`);
+            effets.push({ nom, chance });
         }
     }
     for (const a of actions) {
         if (a.zoneHexes?.length) types.get("Zone").add(libelleType("Zone", "", a));
     }
     if (armeDistance && !types.get("Distance").size) types.get("Distance").add("Distance " + PORTEE_ARME);
+    effets.sort((a,b) => comparerEffets(a.nom, b.nom));
     const liste = TYPES.flatMap(n => [...types.get(n)]).map(s => `<span>${echapper(s)}</span>`);
     return `<span class="gt-impact">${degats.join("")}</span>
         <span class="gt-impact gt-soins">${soins.join("")}</span>
         <span class="gt-types">${liste.join("")}</span>
-        <span class="gt-resume-effets">${effets.join("")}</span>`;
+        <span class="gt-resume-effets">${effets.map(({nom, chance}) =>
+            `<span class="gt-etat">${orbe(nom)}<b>${echapper(nom)}</b>${chance}</span>`).join("")}</span>`;
 }
 
 function extremite({t, cout}) {
@@ -373,10 +408,10 @@ const niveauActif = () => [...etat.filtres].some(cle => cle.startsWith("niveau:"
 const vueGroupee = () => etat.regrouper && !niveauActif();
 
 function htmlCarte(carte) {
-    if (!vueGroupee()) return htmlTechnique(carte);
     const fin = carte.derniere;
+    if (!fin) return htmlTechnique(carte);
     return `<button type="button" class="gt-technique gt-serie" data-gt="serie" data-id="${echapper(carte.t.id)}">
-        ${extremite(carte)}${fin ? `<span class="gt-fleche" aria-hidden="true">→</span>${extremite(fin)}` : ""}
+        ${extremite(carte)}<span class="gt-fleche" aria-hidden="true">→</span>${extremite(fin)}
     </button>`;
 }
 
@@ -385,14 +420,16 @@ function htmlCarte(carte) {
 function regrouper(liste) {
     const groupes = new Map();
     for (const carte of liste) {
-        const cle = carte.serie.cle;
+        // Une fiche sans niveau reste distincte même si le nom existe aussi en I, II…
+        const cle = carte.serie.rang < 0 ? carte : carte.serie.cle;
         if (!groupes.has(cle)) groupes.set(cle, []);
         groupes.get(cle).push(carte);
     }
-    return [...groupes.values()].map(groupe => {
+    return [...groupes.values()].flatMap(groupe => {
+        if (groupe.length === 1 || groupe.every(c => c.serie.variante)) return groupe;
         groupe.sort((a,b) => (a.valeurs.fatigue ?? Infinity) - (b.valeurs.fatigue ?? Infinity)
             || a.serie.rang - b.serie.rang || parNom(a,b));
-        return {...groupe[0], derniere: groupe.length > 1 ? groupe.at(-1) : null};
+        return {...groupe[0], derniere: groupe.at(-1)};
     });
 }
 
@@ -543,6 +580,7 @@ function dessiner(position) {
         const serie = serieDe(t.Nom);
         return { t, cout, serie, etiquettes: etiquettesDe(t, serie), valeurs: valeursDeBase(t, cout) };
     });
+    lireOrdreEffets();
     f.innerHTML = html(tous);
     if (!etat.serie && tous.length) {
         actualiserResultats(f, tous);
