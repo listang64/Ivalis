@@ -474,8 +474,12 @@ async function agir(c) {
         son();
         const fs = window.forgeState;
         if (fs && fs.actions && fs.actions.length && !c.dataset.ok) { etat.confirmer = tech.id; dessiner(); return; }
-        if (typeof window.chargerTechniqueDansLaForge === "function" && window.chargerTechniqueDansLaForge(tech)) fermer();
-        else { etat.confirmer = null; dessiner(); }
+        const appliquer = () => {
+            if (window.chargerTechniqueDansLaForge?.(tech)) fermer();
+            else { etat.confirmer = null; dessiner(); }
+        };
+        if (window.GRIMOIRE_FICHES?.transitionForge) window.GRIMOIRE_FICHES.transitionForge(appliquer);
+        else appliquer();
     }
 }
 

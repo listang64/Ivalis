@@ -33,7 +33,7 @@
 //  elle garde ses rôles (le deck, l'onglet DEV, la Forge) ; elle reprend sa
 //  place en combat, où le livre n'est pas là.
 // =========================================================================
-import { disperser } from "./voyage_sable.js?v=2";
+import { transmuter } from "./magie_forge.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, updateDoc, getDocs, collection } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
@@ -1088,11 +1088,14 @@ async function ouvrirForge() {
     // la réécriture des pages les détruirait (« Erreur ouverture Forge … null »).
     if (forgeDansLeLivre) fermerForge(false);
     const g = pagesFiche["forge-g"], d = pagesFiche["forge-d"];
-    g.innerHTML = `<div class="contenu-page page-forge defile-fiche"><div class="entete-fiche"><span class="titre-page-fiche">La Forge</span></div>
+    const fonderie = echapper(globalThis.IMAGES.url("img:v1798294478/Ivalis/Forge/ankylar-volcanisse-657.png"));
+    g.innerHTML = `<div class="contenu-page page-forge defile-fiche">
+        <div class="pli-fonderie" aria-hidden="true"><img src="${fonderie}" alt="" draggable="false"></div>
+        <div class="entete-fiche"><span class="titre-page-fiche">La Forge</span></div>
         <div class="forge-dans-livre" id="forge-livre-gauche"></div>
         <div class="apercu-forge-livre" id="forge-livre-apercu"></div></div>${FLECHE_DEFILE}`;
     d.innerHTML = `<div class="contenu-page page-forge page-codex">
-        <div class="fonderie"><img crossorigin="anonymous" draggable="false" alt="Un forgeron ankylar dans les fonderies de Volcanisse" src="${echapper(globalThis.IMAGES.url("img:v1798294478/Ivalis/Forge/ankylar-volcanisse-657.png"))}"><canvas width="1536" height="896" aria-hidden="true"></canvas></div>
+        <div class="fonderie"><img src="${fonderie}" draggable="false" alt="Un forgeron ankylar dans les fonderies de Volcanisse"></div>
         <div class="entete-fiche"><span class="titre-page-fiche">Le Codex</span>
         <span class="compte-tags" id="forge-livre-tags"></span></div>
         <div class="codex-armes" id="forge-livre-armes">
@@ -1157,53 +1160,17 @@ function disposerForge(accueil) {
         cible.before((accueil ? droite : gauche).querySelector(selecteur));
     }
     gauche.scrollTop = droite.scrollTop = 0;
-    if (!accueil && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        for (const page of [gauche, droite]) page.animate?.([{opacity:0}, {opacity:1}], {duration:350});
-    }
 }
 
-// La même érosion et les mêmes grains que lors d'un détour, sur un temps de menu.
-async function evaporerForge(suite) {
-    const accueil = pagesFiche["forge-g"].querySelector(".accueil-forge");
-    if (!accueil || matchMedia("(prefers-reduced-motion: reduce)").matches) return suite();
-    if (accueil.inert) return;
-    accueil.inert = true;
-    const scene = pagesFiche["forge-d"].querySelector(".fonderie");
-    const image = scene.querySelector("img");
-    const vent = scene.querySelector("canvas");
-    const choix = [...accueil.querySelectorAll(".codex-armes,.codex-ou,.ouvrir-grimoire-codex")];
-    let dessin;
-    try {
-        if (image.naturalWidth) {
-            const source = document.createElement("canvas");
-            source.width = 1152;
-            source.height = 680;
-            source.getContext("2d").drawImage(image, 0, 0, source.width, source.height);
-            dessin = disperser(source, vent);
-        }
-    } catch { /* Image indisponible à la lecture : fondu du parchemin. */ }
-    const debut = performance.now();
-    try {
-        while (accueil.isConnected && accueil.classList.contains("accueil-forge")) {
-            const t = (await new Promise(requestAnimationFrame) - debut) / 1100;
-            if (t >= 1) break;
-            if (dessin) {
-                dessin(t * 7.4, true);
-                image.style.opacity = "0";
-            } else image.style.opacity = String(Math.max(0, 1 - t * 1.4));
-            const front = 140 - 210 * t;
-            for (const el of choix) el.style.maskImage = `linear-gradient(105deg, black ${front-35}%, transparent ${front}%)`;
-        }
-    } finally {
-        accueil.inert = false;
-        image.style.opacity = "";
-        vent.getContext("2d")?.clearRect(0, 0, vent.width, vent.height);
-        for (const el of choix) el.style.maskImage = "";
-    }
+function transitionForge(suite) {
+    if (!forgeDansLeLivre) return suite();
     const g = G(), pf = g?.pageFlip?.();
     const index = g?.indexDe(pagesFiche["forge-g"]);
-    if (accueil.isConnected && accueil.classList.contains("accueil-forge") &&
-        pf?.getState() === "read" && [index, index + 1].includes(pf.getCurrentPageIndex())) suite();
+    const surPlace = () => forgeDansLeLivre && pf?.getState() === "read" &&
+        [index, index + 1].includes(pf.getCurrentPageIndex()) && !g.defileEnCours();
+    if (!surPlace()) return suite();
+    return transmuter(pagesFiche["forge-g"].querySelector(".page-forge"),
+        pagesFiche["forge-d"].querySelector(".page-forge"), suite, surPlace);
 }
 
 function majCodex() {
@@ -1228,7 +1195,6 @@ function majCodex() {
         });
         const invite = armes.querySelector(".fiche-attente");
         if (invite) invite.hidden = !ouvert;
-        glisserChoixArme(armes, !arme);
     }
     if (arme && typeof window.ouvrirMenuAjoutForge === "function") {
         majCodex.encours = true;
@@ -1238,24 +1204,6 @@ function majCodex() {
     const tags = document.getElementById("forge-tags-count"), ici = document.getElementById("forge-livre-tags");
     if (ici) ici.textContent = arme ? (tags ? tags.textContent : "") : "";
     cacherModalesForge();
-}
-// (v387) Nico : « quand on ouvre la Forge, avant la liste des effets, en gros et centré
-// sur la page, le choix du type d'arme. Une fois sélectionné, ça glisse à sa place en
-// haut, et la liste des effets apparaît en fondu en dessous. » La glisse : le choix
-// mesuré au centre puis en haut, et l'écart rattrapé en douceur (FLIP).
-function glisserChoixArme(armes, auCentre) {
-    const codex = armes.closest(".page-codex");
-    if (!codex || codex.classList.contains("au-centre") === auCentre) return;
-    const bouton = armes.querySelector(".arme-forge.choisie") || armes;
-    const avant = bouton.getBoundingClientRect();
-    codex.classList.toggle("au-centre", auCentre);
-    if (auCentre || typeof bouton.animate !== "function") return;
-    const apres = bouton.getBoundingClientRect();
-    const dx = avant.left + avant.width / 2 - (apres.left + apres.width / 2), dy = avant.top + avant.height / 2 - (apres.top + apres.height / 2);
-    const k = apres.width ? avant.width / apres.width : 1;
-    bouton.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: "none" }], { duration: 650, easing: "cubic-bezier(0.45, 0.05, 0.25, 1)" });
-    const liste = codex.querySelector(".codex-liste");
-    if (liste) liste.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 1100, easing: "ease-out" });
 }
 // (v387) LES AQUARELLES DE LA FORGE. Nico : « une couleur d'aquarelle différente pour
 // chaque effet relié à une carac : pour tous les effets de Dextérité, une grosse tache
@@ -1714,7 +1662,7 @@ function agir(cible) {
     if (fa === "effacer") { if (typeof window.supprimerCompetencePerso === "function") { window.ID_PERSONNAGE_DECK = h.idPersonnage; window.supprimerCompetencePerso(cible.dataset.id).then(() => majPlus(true)); } return; }
     if (fa === "forger") { son(); ouvrirForge(); return; }
     if (fa === "fermer-forge") { son(); if (typeof window.fermerForgeCompetence === "function") window.fermerForgeCompetence(); else fermerForge(true); return; }
-    if (fa === "grimoire") { son(); evaporerForge(() => window.ouvrirGrimoireForge()); return; }
+    if (fa === "grimoire") { son(); transitionForge(() => window.ouvrirGrimoireForge()); return; }
     if (fa === "dissoudre") { son(); confirmerDissolution(); return; }
     if (fa === "arme") {
         son();
@@ -1722,10 +1670,11 @@ function agir(cible) {
         // (v367) L'arme déjà choisie, touchée : le choix se rouvre (rien ne change encore).
         if (choisie && cible.dataset.arme === choisie && !majCodex.choixOuvert) { majCodex.choixOuvert = true; majCodex(); return; }
         majCodex.choixOuvert = false;
-        evaporerForge(() => {
+        const choisir = () => {
             window.selectionnerArme(cible.dataset.arme);
             majCodex();
-        });
+        };
+        if (choisie) choisir(); else transitionForge(choisir);
         return;
     }
     // Les talents ont leur double page (v315) ; un talent qu'on peut prendre
@@ -1898,7 +1847,7 @@ function veiller() {
 setTimeout(veiller, 300);
 
 window.GRIMOIRE_FICHES = { typesDeCompetence, aquarelleBanniere, corpsDeCarte,   // (v508) le combat dessine ses bannières et son post-it comme la fiche
-    agir,
+    agir, transitionForge,
     ouvrir: (id, onglet) => ouvrirHeros(id, onglet),
     // (v479) Plus de pages de clans : la page du Groupe, où est le menu « Mon héros principal ».
     allerAuxAventuriers: () => {

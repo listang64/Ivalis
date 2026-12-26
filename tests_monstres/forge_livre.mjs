@@ -30,6 +30,9 @@ await testerEnPartie(async ({p, wait})=>{
             return [!zone('#forge-nom').width,!zone('.forge-cap').width,!zone('#forge-dissoudre').width,
                 zone('.arme-forge').right < zone('.fonderie').left,
                 document.querySelector('.fonderie img').naturalWidth>0,
+                Math.abs(zone('.fonderie').width-zone('.illustration-forge').width)<1,
+                Math.abs(zone('.fonderie').height-zone('.illustration-forge').height)<1,
+                Math.abs(zone('.pli-fonderie img').left-zone('.fonderie img').left)<2,
                 !zone('.illustration-forge .entete-fiche').height,
                 zone('.codex-ou').top>zone('.arme-forge').bottom,
                 zone('.livre-codex').bottom<zone('.page-codex').bottom]
@@ -41,9 +44,14 @@ await testerEnPartie(async ({p, wait})=>{
     assert(await dissoudre.isDisabled())
     assert.equal(await p.locator('#forge-livre-apercu').innerText(),'')
     await p.click('[data-arme="Magie"]')
-    await p.waitForFunction(()=>document.querySelector('.fonderie img').style.opacity==='0')
-    await p.evaluate(()=>{const v=document.querySelector(".fonderie canvas"),i=document.querySelector(".fonderie img");if(Math.abs(v.getBoundingClientRect().width/i.getBoundingClientRect().width-4/3)>.01)throw Error("Sable décalé")})
-    if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/sable.jpg'})
+    await p.waitForSelector('.sceau-forge')
+    await p.waitForFunction(()=>[...document.querySelectorAll('.page-forge[inert]')].filter(el=>
+        getComputedStyle(el).maskImage!=='none' && el.style.opacity).length===2)
+    if(process.env.CAPTURES) {
+        await wait(160)
+        await p.screenshot({path:process.env.CAPTURES+'/sceau.jpg'})
+    }
+    await p.waitForSelector('.sceau-forge',{state:'detached'})
     await p.waitForSelector('#forge-nom')
     assert(await p.locator('.fonderie').isHidden())
     assert(await dissoudre.isEnabled())
@@ -64,7 +72,10 @@ await testerEnPartie(async ({p, wait})=>{
     await p.evaluate(()=>dissoudreCreationForge())
     await wait(300)
     assert(await dissoudre.isDisabled())
+    await p.emulateMedia({reducedMotion:'reduce'})
     await p.click('[data-arme="Arme lourde CAC"]')
+    assert.equal(await p.locator('.sceau-forge').count(),0)
+    await p.emulateMedia({reducedMotion:'no-preference'})
     await p.fill('#forge-nom','Cri du rempart')
     await wait(850)
     await p.evaluate(()=>ajouterComposantPrincipal('EFF_PROVOCATION'))
@@ -93,13 +104,21 @@ await testerEnPartie(async ({p, wait})=>{
     await wait(350)
     assert.deepEqual(await p.evaluate(()=>[document.getElementById('forge-nom').value,forgeState.armePrincipale,forgeState.actions.length,forgeState.bilan.totalPC]),['',null,0,0])
     await p.click('.ouvrir-grimoire-codex')
+    await p.waitForSelector('.sceau-forge')
     await p.waitForSelector('[data-gt=fermer]')
     await p.click('[data-gt=fermer]')
     assert(await p.locator('.accueil-forge .codex-armes').isVisible())
-    await p.evaluate(()=>chargerTechniqueDansLaForge({Nom:'Garde',Arme:'Arme lourde CAC',
-        Composants:{actions:[{baseEffetId:'EFF_PROVOCATION',count:1}]}}))
+    await p.evaluate(()=>{__docs['Grimoire_Techniques/Garde']={Nom:'Garde',Arme:'Arme lourde CAC',
+        Composants:{actions:[{baseEffetId:'EFF_PROVOCATION',count:1}]}}})
+    await p.click('.ouvrir-grimoire-codex')
+    await p.waitForSelector('#modale-grimoire-techniques:not([inert]) [data-gt=choisir]')
+    await p.click('[data-gt=choisir]')
+    await p.waitForSelector('.sceau-forge')
+    await p.waitForSelector('.sceau-forge',{state:'detached'})
+    await p.evaluate(()=>{delete __docs['Grimoire_Techniques/Garde']})
     await p.waitForSelector('#forge-nom')
     assert.equal(await p.inputValue('#forge-nom'),'Garde')
+    assert.equal(await p.locator('.page-forge[inert],#modale-grimoire-techniques[inert]').count(),0)
     await p.evaluate(()=>{
         GRIMOIRE_FICHES.rangerLaForge()
         __docs["Grimoire_Techniques/T1"]={Nom:'Tir',Arme:'Arme légère Distance',Effets_Compiles:[]}
