@@ -1652,7 +1652,13 @@ export function creerZonePure(etat, action, hexes, idLanceur) {
     // traverserZones n'arrondit qu'après la résistance. À 0 %, pas de dégâts au sol.
     const partZone = frappe && frappe.partZone !== undefined && frappe.partZone !== null
         ? Math.max(0, decimal(frappe.partZone, 100)) : 100;
-    const valeurZone = frappe ? decimal(frappe.valeurBrute) * partZone / 100 : 0;
+    // Une seule nappe pour les deux éléments d'une attaque magique liée.
+    // Les anciennes cartes gardent la première frappe comme auparavant.
+    const montant = frappe?.typesPartages
+        ? attaques.filter(a => a.typesPartages && !a.isHeal && !a.isShield && !a.estEtalement)
+            .reduce((total,a) => total + decimal(a.valeurBrute), 0)
+        : decimal(frappe?.valeurBrute);
+    const valeurZone = montant * partZone / 100;
     const degats = valeurZone > 0 ? { valeurBrute: valeurZone, typeRes: frappe.typeRes } : null;
     // PLUS DE NAPPE QUI SOIGNE (règle de Nico) : la Persistance terrain ne se
     // pose pas sur un soin. La Forge la grise ; ici, une carte qui en porterait

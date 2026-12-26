@@ -796,3 +796,15 @@
 }
 #forge-livre-apercu .carte-effets:has(> :nth-child(6)) > div { margin:0 !important; }
 #forge-livre-apercu .carte-effets .encart-montant { flex-basis:100%; }
+
+/* Un rang de commandes sous l'ensemble des sources de la compétence. */
+#forge-livre-gauche .forge-menus {
+    display:flex; flex-wrap:nowrap; margin:.6em 0 0; gap:2%; container-type:inline-size;
+}
+#forge-livre-gauche .forge-menu-bouton {
+    display:block; font-size:min(1em,3.8cqi); padding:.42em .76em; max-width:none;
+}
+#forge-livre-gauche [data-menu="Attaque / Soin"] { color:#6d351c; border-color:#97582c; }
+#forge-livre-gauche .forge-menu-bouton:disabled { opacity:.38; filter:grayscale(.7); }
+#forge-livre-gauche .forge-ligne + .forge-ligne:not(.forge-sous-effet) { margin-top:.32em; }
+.soin-sur-soi { color:#346232; font:bold italic .86em Georgia,serif; white-space:nowrap; margin-left:.36em; }

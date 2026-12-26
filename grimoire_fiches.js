@@ -1223,9 +1223,12 @@ function ouvrirChoixForge(bouton) {
     const racines = document.getElementById("forge-menu-caracs");
     const choix = panneau.querySelector(".options-livre");
     const menu = bouton.dataset.menu;
-    const principaux = menu === "Ajouter";
+    const principaux = menu === "Ajouter" || menu === "Attaque / Soin";
     bouton.setAttribute("aria-expanded","true");
-    panneau.querySelector("h3").textContent = principaux ? "Ajouter à la compétence" : menu === "Type" ? "Choisir un type" : "Choisir un effet";
+    panneau.querySelector("h3").textContent = {
+        Ajouter:"Ajouter à la compétence", Type:"Choisir un type", Effet:"Choisir un effet",
+        "Attaque / Soin":"Ajouter une attaque ou un soin"
+    }[menu];
     racines.hidden = !principaux;
     choix.hidden = principaux;
     if (!principaux) {
@@ -1391,7 +1394,13 @@ function majCodex() {
         majCodex.encours = false;
     }
     const ajouts = document.querySelector(".ajouter-forge");
-    ajouts.hidden = !arme || !document.querySelector("#forge-menu-caracs .btn-rond-plus:enabled");
+    const disponible = !!document.querySelector("#forge-menu-caracs .btn-rond-plus:enabled");
+    ajouts.hidden = !arme || !disponible || !!window.forgeState.actions.length;
+    const suite = document.querySelector('#forge-contenu-carte [data-menu="Attaque / Soin"]');
+    if (suite) {
+        suite.disabled = !disponible;
+        suite.title = disponible ? "Ajouter une attaque ou un soin compatible" : "Aucune attaque ni aucun soin compatible avec cette composition";
+    }
     if (ajouts.hidden && ajouts.getAttribute("aria-expanded") === "true") fermerChoixForge();
 
     cacherModalesForge();
@@ -1410,7 +1419,7 @@ const TEINTES_CARACS = {
     "CHARISME": { couleurs: ["#d9a93a", "#e8c25a", "#b8862a"], opacite: 0.26, nom: "charisme" },
     "AUCUN": { couleurs: ["#7d786f", "#9a958b", "#66625a"], opacite: 0.16, nom: "aucun" }
 };
-const TEINTES_SOUS_EFFETS = { "Type": "#2f5f8a", "Effet": "#9b2c2c" };
+const TEINTES_SOUS_EFFETS = { "Type": "#2f5f8a", "Effet": "#9b2c2c", "Attaque / Soin": "#ab6829" };
 const teinteDiscrete = (hex, nom) => ({ couleurs: [hex], opacite: 0.16, nom });
 function aquarellerCodex() {
     const liste = document.getElementById("forge-menu-caracs");

@@ -6567,6 +6567,9 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
             if (eff.isZone || eff.nom === "Zone") g.zone = true;
         }
     });
+    const [premiere, seconde] = dataCarte?.Composants?.typesPartages || [];
+    if (groupes[premiere] && groupes[seconde]) groupes[seconde].tours = groupes[premiere].tours;
+    const soinSurSoi = effets.some(e => e?.nom && ["physique","magique","mental"].includes(window.natureEffetEncart(e.nom, sansBalises(e.desc))));
     let toursDeLaCarte = 0;
     groupes.forEach(g => {
         const nomBase = g.base && typeof g.base === "object" ? g.base.nom : "";
@@ -6585,6 +6588,7 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
             + SYMBOLES_ENCART[nature === "brut" ? "physique" : nature]
             + `<span class="encart-chiffre">${montant}</span>`
             + mention(nature)
+            + (nature === "soin" && soinSurSoi ? '<small class="soin-sur-soi">sur soi</small>' : "")
             + (tours > 0 ? `<span class="encart-etalement">(Sur ${tours} Tours)</span>` : "")
             + `</div>`;
     };
@@ -6608,7 +6612,7 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
         const couleur = couleurs[nature] || couleurs.physique;
         const v = parseFloat(String(montant).replace(",", ".")) || 0;
         const lancement = Math.round(v * partsPersistance.lancement / 100);
-        const zone = attaqueZoneVue ? null : Math.round(v * partsPersistance.zone / 100);
+        const zone = attaqueZoneVue && seconde === undefined ? null : Math.round(v * partsPersistance.zone / 100);
         attaqueZoneVue = true;
         const retrait = estMod ? "margin-left: 18px; margin-top: 4px;" : "margin-top: 8px;";
         return `<div class="encart-montant encart-montant-persistance" data-nature="${nature}" title="${echapperAttr(nom)}" style="${retrait} color: ${couleur};">`

@@ -1854,6 +1854,8 @@ window.ouvrirMenuAjoutForge = function() {
     ORDRE_CARACS.forEach(carac => {
         const effets = window.forgeState.effetsBDD.filter(e => {
             const mod = e.Modificateur ? e.Modificateur.toUpperCase() : "AUCUN";
+            // Dans le livre, après le premier choix, ce menu sert au bouton Attaque / Soin.
+            if (dansLivre && window.forgeState.actions.length && !sourceForge(e)) return false;
             const estRacine = e.Type_Mecanique === "Action/Global" || e.Type_Mecanique_2 === "Action/Global";
             return mod === carac && estRacine;
         });
@@ -1993,7 +1995,16 @@ window.ajouterComposantPrincipal = function(effetId) {
     // `lien` : l'élément d'une Attaque Magique ({ element }). (La Distorsion
     // mentale n'a plus d'état du charisme depuis la v260 : elle frappe brut.)
     const poser = (lien) => {
-        window.forgeState.actions.push({
+        const actions = window.forgeState.actions;
+        let position = actions.length;
+        if (forgeDansLivre() && sourceForge(eff)) {
+            const indices = actions.flatMap((a,i)=>sourceForge(a.baseEffet) ? [i] : []);
+            // Une deuxième attaque suit la première, avant le soin éventuel.
+            const premiere = actions.findIndex(a=>estUneAttaqueDeBase(a.baseEffet.Nom));
+            if (estUneAttaqueDeBase(eff.Nom) && indices.length) position = premiere >= 0 ? premiere + 1 : indices[0];
+            else if (indices.length) position = indices.at(-1) + 1;
+        }
+        actions.splice(position, 0, {
             idInst: "ACT_" + Math.random().toString(36).substring(2, 9),
             baseEffet: eff,
             count: 1,
@@ -2172,6 +2183,8 @@ window.modifierActionCount = function(idInst, delta) {
     const act = window.forgeState.actions.find(a => a.idInst === idInst);
     act.count += delta;
     if (act.count <= 0) {
+        const duo = attaquesLiees(window.forgeState.actions);
+        if (duo[0] === act) transmettreTypes(act, duo[1]);
         window.forgeState.actions = window.forgeState.actions.filter(a => a.idInst !== idInst);
     } else if (act.count > getMaxStacks(act.baseEffet)) {
         act.count = getMaxStacks(act.baseEffet);
@@ -2825,7 +2838,7 @@ window.etatSousEffetForge = etatSousEffet;
 // l'action, celle qui décide de la surpuissance (v241 : « une compétence avec
 // surpuissance, il ne l'a pas prise en compte car c'est mis en DOT »). Sortie
 // de rafraichirForge pour servir aussi au combat (fatigueDeSurpuissance).
-function coutDUneAction(act, bdd, statsPerso, coutDureePlus) {
+function coutDUneAction(act, bdd, statsPerso, coutDureePlus, partage) {
     let initBonus = 0;
     // (v355) L'ORACLE, niveau 3 : « Initiative + » lui coûte 40 % de moins.
     // L'initiative qu'il rend reste la même (+8 par cran) : le remboursement
@@ -2849,9 +2862,9 @@ function coutDUneAction(act, bdd, statsPerso, coutDureePlus) {
     
     let coutMods = 0;
     // (v427) Les cases de zone (leur coût) et le % de la 1re case payante.
-    let coutZone = 0, pctZone = 0, coutPersistanceAction = 0;
-    let aDOT = false;
-    let diviseurDOT = DIVISEUR_ETALEMENT;
+    let coutZone = 0, pctZone = partage?.pctZone || 0, coutPersistanceAction = 0;
+    let aDOT = !!partage?.aDOT;
+    let diviseurDOT = partage?.diviseurDOT || DIVISEUR_ETALEMENT;
     // LA RISTOURNE DE L'ÉTALEMENT NE VAUT QUE POUR LES DÉGÂTS ET LES SOINS
     // (Nico, v237 : « être sûr qu'il se fasse uniquement sur les dégâts et
     // les soins ») — ni la Zone, ni la Distance (qui y avaient droit
@@ -2937,7 +2950,7 @@ function coutDUneAction(act, bdd, statsPerso, coutDureePlus) {
     let coutActionTotale = baseActionCost + coutDureeBase + coutMods;
     // Seule la part étalable est divisée ; le reste se paie plein pot.
     if (aDOT) coutActionTotale = (coutActionTotale - coutEtalable) + coutEtalable / diviseurDOT;
-    return { cout: coutActionTotale, plein: baseActionCost + coutDureeBase + coutMods, initBonus, coutZone, pourcentPersistance };
+    return { cout: coutActionTotale, plein: baseActionCost + coutDureeBase + coutMods, initBonus, coutZone, pourcentPersistance, pctZone, aDOT, diviseurDOT };
 }
 window.coutDUneActionForge = coutDUneAction;
 
@@ -2999,8 +3012,14 @@ function bilanDesActions(actions) {
     // La puissance de la carte : son coût sans la ristourne de l'étalement.
     let totalPCPlein = 0;
     let pourcentPersistance = 0;
+    // Une seule dépense fixe de type. Le pourcentage de zone et la
+    // réduction de l'étalement portent sur les deux montants.
+    const [premiere, seconde] = attaquesLiees(actions);
+    let partage;
     actions.forEach(act => {
-        const c = coutDUneAction(act, window.forgeState.effetsBDD, window.forgeState && window.forgeState.statsPerso, coutDureePlus);
+        const c = coutDUneAction(act, window.forgeState.effetsBDD, window.forgeState.statsPerso, coutDureePlus,
+            act === seconde ? partage : null);
+        if (act === premiere) partage = c;
         totalPC += c.cout;
         totalPCPlein += c.plein;
         initBonusNet += c.initBonus;
@@ -3049,8 +3068,32 @@ function typeDeForge(eff) {
     if (/^(zone|distance)$/.test(nom)) return nettoyerNomEffet(eff.Nom);
     return "";
 }
+const forgeDansLivre = () => !window.forgeState.modeGrimoire && document.body.classList.contains("forge-livre");
+const sourceForge = eff => estUneAttaqueDeBase(eff.Nom) || estUnSoinDeBase(eff.Nom);
+function attaquesLiees(actions) {
+    if (!forgeDansLivre()) return [];
+    const attaques = actions.filter(a => estAttaqueMagiqueForge(a.baseEffet.Nom));
+    return attaques.length === 2 ? attaques : [];
+}
+// Une seule copie éditable. Le changement d'ordre et le retrait d'une
+// attaque ne doivent pas emporter le tracé ni les tours déjà achetés.
+function transmettreTypes(de, vers) {
+    const bdd = window.forgeState.effetsBDD;
+    for (const id of Object.keys(de.mods)) {
+        const e = bdd.find(e => e.id === id);
+        if (!e || !typeDeForge(e)) continue;
+        if (!vers.mods[id]) {
+            vers.mods[id] = de.mods[id];
+            if (e.Nom === "Zone") vers.zoneHexes = de.zoneHexes || [];
+            if (de.modsDuree?.[id]) (vers.modsDuree ||= {})[id] = de.modsDuree[id];
+        }
+        delete de.mods[id];
+        if (de.modsDuree) delete de.modsDuree[id];
+        if (e.Nom === "Zone") de.zoneHexes = [];
+    }
+}
+
 function menusDuLivre(act, bilan) {
-    if (bilan.capDepasse) return "";
     const {effetsBDD, armePrincipale, actions} = window.forgeState;
     const types = [], effets = [];
     const vus = new Set([act.baseEffet, ...effetsBDD.filter(e=>act.mods[e.id])].map(e=>nettoyerNomEffet(e.Nom).toLocaleLowerCase("fr")));
@@ -3071,7 +3114,7 @@ function menusDuLivre(act, bilan) {
         if (act.mods[mod.id]) { proposerDuree(mod, mod.id); continue; }
         const type = typeDeForge(mod);
         const familles = [mod.Type_Mecanique, mod.Type_Mecanique_2];
-        if (type === "Durée +" || !familles.some(f => ["Spatial","Duree","Durée","Magique"].includes(f)
+        if (sourceForge(mod) || type === "Durée +" || !familles.some(f => ["Spatial","Duree","Durée","Magique"].includes(f)
             || (f === "Physique" && armePrincipale !== "Magie"))) continue;
         const nom = type || nettoyerNomEffet(mod.Nom), cle = nom.toLocaleLowerCase("fr");
         if (vus.has(cle) || etatSousEffet(mod, act, bilan.activeTags) !== "ok"
@@ -3083,15 +3126,48 @@ function menusDuLivre(act, bilan) {
         (type ? types : effets).push(`<button type="button" class="option-livre forge-menu-option" data-carac="${carac}"
             data-bulle-effet="${mod.id}" data-mod="${mod.id}" data-action="${act.idInst}"><span>${nom}</span><small>${cout}</small></button>`);
     }
-    const menu = (nom, items) => items.length ? `<div class="forge-menu">
-        <button type="button" class="forge-menu-bouton" aria-expanded="false" data-action="fiches" data-fa="options-forge" data-menu="${nom}">+ ${nom}</button>
-        <template>${items.join("")}</template></div>` : "";
-    return menu("Type", types) + menu("Effet", effets);
+    const menu = (nom, items) => `<div class="forge-menu">
+        <button type="button" class="forge-menu-bouton" aria-expanded="false" aria-controls="choix-forge"
+            data-action="fiches" data-fa="options-forge" data-menu="${nom}" ${!items.length || bilan.capDepasse ? "disabled" : ""}>+ ${nom}</button>
+        <template>${items.join("")}</template></div>`;
+    return menu("Type", types) + menu("Effet", effets) + menu("Attaque / Soin", []);
+
+}
+
+// Les montants sont voisins au-dessus des états et du menu commun.
+// Les compteurs, éléments et effets locaux gardent leur action d'origine.
+function regrouperSources(conteneur, actions) {
+    const blocs = [...conteneur.querySelectorAll(".forge-action")];
+    const sources = actions.flatMap((a,i) => sourceForge(a.baseEffet) ? [i] : []);
+    const principale = sources.find(i => estUneAttaqueDeBase(actions[i].baseEffet.Nom));
+    const premier = principale ?? sources[0] ?? 0;
+    const groupe = blocs[premier];
+    if (!groupe) return;
+    const menus = groupe.querySelector(".forge-menus");
+    if (principale !== undefined && sources.length > 1) {
+        // Les flèches changent l’ordre d’exécution, y compris pour un soin.
+        const lignes = sources.map(i => blocs[i].firstElementChild);
+        for (const i of sources) {
+            if (i === principale) continue;
+            const bloc = blocs[i], ligne = bloc.firstElementChild;
+            if (estUnSoinDeBase(actions[i].baseEffet.Nom)) {
+                ligne.querySelector(".forge-nom-effet").insertAdjacentHTML("afterend",'<small class="soin-sur-soi">sur soi</small>');
+            }
+            for (const mod of bloc.querySelectorAll(".forge-sous-effet")) menus.before(mod);
+            bloc.remove();
+        }
+        groupe.prepend(...lignes);
+    }
+    for (const bloc of blocs) {
+        if (bloc !== groupe) bloc.querySelector('[data-menu="Attaque / Soin"]')?.parentElement.remove();
+    }
 }
 
 window.rafraichirForge = function() {
     // La carte se redessine : la liste ouverte d'un menu d'avant n'a plus de sens.
     if (typeof window.fermerMenusSousEffets === "function") window.fermerMenusSousEffets();
+    const duo = attaquesLiees(window.forgeState.actions);
+    if (duo.length) transmettreTypes(duo[1],duo[0]);
     const bilan = bilanDesActions(window.forgeState.actions);
     const { totalPC, activeTags, coutDureePlus, maxDureeStacks, fatigueConsommee, capFatigue, initiative, fatigueSurpuissance,
             capDepasse, capErreur } = bilan;
@@ -3354,6 +3430,7 @@ window.rafraichirForge = function() {
         });
     }
 
+    if (livre) regrouperSources(conteneurCarte, window.forgeState.actions);
     const btnValider = document.getElementById("btn-valider-forge");
     const nomSaisi = document.getElementById("forge-nom").value.trim();
     actualiserDissolutionForge();
@@ -3412,6 +3489,8 @@ function actionsDeLaTechnique(tech) {
             ...(a.element ? { element: a.element } : {})
         });
     }
+    const duo = attaquesLiees(actions);
+    if (duo.length) transmettreTypes(duo[1],duo[0]);
     return actions;
 }
 
@@ -3476,6 +3555,24 @@ const LIBELLE_GRIMOIRE_FORGE = "📖 Inscrire au Grimoire";
 
 // LA TECHNIQUE EN COURS, telle qu'elle serait forgée (v316) : l'aperçu de
 // l'encart dans la Forge du livre la lit à chaque retouche. Rien n'est écrit.
+function composantsDeLaForge() {
+    const actions = window.forgeState.actions;
+    const duo = attaquesLiees(actions);
+    return {
+        ...(duo.length ? { typesPartages: duo.map(a=>actions.indexOf(a)) } : {}),
+        actions: actions.map(a => ({
+            idInst: a.idInst,
+            baseEffetId: a.baseEffet.id,
+            count: a.count,
+            mods: { ...a.mods },
+            zoneHexes: a.zoneHexes || [],
+            baseDuree: a.baseDuree || 0,
+            modsDuree: { ...(a.modsDuree || {}) },
+            ...(elementDeLAction(a) ? { element: a.element } : {})
+        }))
+    };
+}
+
 window.carteEnCoursDeForge = function() {
     const fs = window.forgeState;
     if (!fs || !Array.isArray(fs.actions) || !fs.actions.length) return null;
@@ -3488,7 +3585,7 @@ window.carteEnCoursDeForge = function() {
         ...(fs.bilan && fs.bilan.fatigueSurpuissance ? { Fatigue_Surpuissance: fs.bilan.fatigueSurpuissance } : {}),
         Initiative: parseInt(lire("forge-initiative-val")) || 0,
         Effets_Compiles: compilerEffetsTexte(),
-        Composants: { actions: fs.actions.map(a => ({ idInst: a.idInst, baseEffetId: a.baseEffet && a.baseEffet.id, count: a.count, mods: { ...a.mods }, zoneHexes: a.zoneHexes || [] })) }
+        Composants: composantsDeLaForge()
     };
 };
 
@@ -3529,18 +3626,7 @@ async function enregistrerCompetence() {
     btn.innerText = "⏳ Forge en cours…";
     btn.disabled = true;
 
-    const composantsSerialises = {
-        actions: window.forgeState.actions.map(a => ({
-            idInst: a.idInst,
-            baseEffetId: a.baseEffet.id,
-            count: a.count,
-            mods: { ...a.mods },
-            zoneHexes: a.zoneHexes || [],
-            baseDuree: a.baseDuree || 0,
-            modsDuree: { ...(a.modsDuree || {}) },
-            ...(elementDeLAction(a) ? { element: a.element } : {})
-        }))
-    };
+    const composantsSerialises = composantsDeLaForge();
 
     const dataCompetence = {
         Nom: nomCompetence,

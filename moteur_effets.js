@@ -2341,7 +2341,21 @@ window.demarrerCiblage = async function(idCarte, options) {
                 });
             }
         };
+        // Les deux attaques partagent leur visée et leur étalement, sans
+        // dupliquer les états élémentaires ni les coûts dans la sauvegarde.
+        const [iSource, iSuite] = dataCarte.Composants.typesPartages || [];
+        const source = dataCarte.Composants.actions[iSource];
         dataCarte.Composants.actions.forEach((act, idxAction) => {
+            if (source && idxAction === iSuite) {
+                const mods = {...act.mods}, modsDuree = {...act.modsDuree};
+                for (const [id,n] of Object.entries(source.mods || {})) {
+                    const nom = window.EFFETS_BDD_CACHE[id]?.Nom || "";
+                    if (!/^(Distance|Zone|DOT)$|[ée]talement/i.test(nom)) continue;
+                    mods[id] = n;
+                    if (source.modsDuree?.[id]) modsDuree[id] = source.modsDuree[id];
+                }
+                act = {...act, mods, modsDuree, zoneHexes:source.zoneHexes};
+            }
             const avantA = attaquesExtraites.length, avantAlt = alterationsExtraites.length;
             lireAction(act, idxAction);
             // (v475) La part du grimoire de chaque état, avant ce qui s'y ajoute
@@ -2363,7 +2377,11 @@ window.demarrerCiblage = async function(idCarte, options) {
                 });
             }
             const enZone = !!(act.zoneHexes && act.zoneHexes.length > 0);
-            attaquesExtraites.slice(avantA).forEach(a => { a.enZone = enZone; actionSource.set(a, idxAction); });
+            attaquesExtraites.slice(avantA).forEach(a => {
+                a.enZone = enZone;
+                if (idxAction === iSource || idxAction === iSuite) a.typesPartages = true;
+                actionSource.set(a, idxAction);
+            });
             alterationsExtraites.slice(avantAlt).forEach(a => { a.enZone = enZone; actionSource.set(a, idxAction); });
         });
         // (v429) Le Repli de la carte aussi : +5 / +8 par-dessus son max.
