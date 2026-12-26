@@ -6517,7 +6517,13 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
         ? window.multiplicateurSurpuissance(typeof window.fatigueDeSurpuissance === "function"
             ? window.fatigueDeSurpuissance(dataCarte, lanceur) : dataCarte.Fatigue)
         : 1;
-    const surpuissance = multiplicateurSurpuissance > 1;
+    const atouts = lanceur && window.atoutRace?.(lanceur);
+    const puissanceDe = nature => nature !== "soin" && atouts?.sansSurpuissanceOffensive
+        ? (atouts.magieDuSang && window.carteAMagieDuSang?.(dataCarte) ? window.MULTIPLICATEUR_MAGIE_DU_SANG : 1)
+        : multiplicateurSurpuissance;
+    const mention = nature => puissanceDe(nature) > 1
+        ? `<span class="encart-surpuissance" style="color: ${OR_SURPUISSANCE};">Surpuissance${options?.resumeForge ? " ×" + String(puissanceDe(nature)).replace(".",",") : ""}</span>`
+        : "";
     const noyau = window.moteurPur || {};
     // (v416) Son % de dégâts aléatoire compris (aleaDegats, monstres.js).
     const commeLeNoyau = { estMonstre: true, palier: lanceur && (lanceur.Palier || lanceur.palier) || "", leader: !!(lanceur && lanceur.leader),
@@ -6529,9 +6535,10 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
         && !!Number(noyau.bonusSoinMonstreDe(commeLeNoyau));
     const montantReel = (texte, nature) => {
         const estSoin = nature === "soin";
-        if (!surpuissance && !(estSoin ? soinCreature : triche)) return texte;
+        const puissance = puissanceDe(nature);
+        if (puissance <= 1 && !(estSoin ? soinCreature : triche)) return texte;
         let v = parseFloat(String(texte).replace(",", ".")) || 0;
-        if (surpuissance) v = Math.round(v * multiplicateurSurpuissance);
+        if (puissance > 1) v = Math.round(v * puissance);
         if (estSoin) { if (soinCreature) v = Number(noyau.appliquerSoinMonstre(v, commeLeNoyau)) || 0; }
         // (v416) jamais sous zéro, comme le noyau (appliquerBonusMonstre) : l'aléa peut être négatif
         else if (triche) v = Math.max(0, v * (1 + triche / 100));
@@ -6577,7 +6584,7 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
         return `<div class="encart-montant" data-nature="${nature}" title="${echapperAttr(nom)}" style="${retrait} color: ${couleur};">`
             + SYMBOLES_ENCART[nature === "brut" ? "physique" : nature]
             + `<span class="encart-chiffre">${montant}</span>`
-            + (surpuissance ? `<span class="encart-surpuissance" style="color: ${OR_SURPUISSANCE};">Surpuissance</span>` : "")
+            + mention(nature)
             + (tours > 0 ? `<span class="encart-etalement">(Sur ${tours} Tours)</span>` : "")
             + `</div>`;
     };
@@ -6607,6 +6614,7 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
         return `<div class="encart-montant encart-montant-persistance" data-nature="${nature}" title="${echapperAttr(nom)}" style="${retrait} color: ${couleur};">`
             + SYMBOLES_ENCART[nature === "brut" ? "physique" : nature]
             + `<span class="encart-chiffre">${lancement}</span><span class="encart-persistance-lancement" style="color: #f0a35e; font-size: 0.8em; margin-left: 4px;">au lancement</span>`
+            + (options?.resumeForge ? mention(nature) : "")
             + (zone !== null ? `<span style="color: #cfc6b6; margin: 0 6px;">·</span><span class="encart-chiffre">${zone}</span><span class="encart-persistance-zone" style="color: #5fd0bd; font-size: 0.8em; margin-left: 4px;">dans la zone</span>` : "")
             + `</div>`;
     };
@@ -6638,10 +6646,15 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
             if (partsPersistance && nature !== "soin") { lignes.push(ligneMontantPersistance(nature, nom, montantReel(chiffre[1], nature), !!eff.isMod)); return; }
             else lignes.push(ligneMontant(nature, nom, montantReel(chiffre[1], nature).replace(".", ","), toursPour(i), !!eff.isMod));
             // (v316) Ce que le montant porte en % (une chance, une part), écrit dessous.
-            if (avecPourcentages) {
+            if (avecPourcentages && !options?.resumeForge) {
                 const pc = sansBalises(eff.desc).split(/(?<=[.;])\s+/).filter(x => /%/.test(x)).join(" ");
                 if (pc) lignes.push(`<div class="encart-detail-pourcent" style="margin-left: ${eff.isMod ? 32 : 14}px; color: #cfc6b6; font-style: italic; font-size: 15px;">${pc}</div>`);
             }
+            return;
+        }
+        if (options?.resumeForge) {
+            const chance = sansBalises(eff.desc).match(/\d+(?:[.,]\d+)?\s*%/)?.[0];
+            lignes.push(ligneEffet(nom + (chance ? " " + chance : ""), "", !!eff.isMod));
             return;
         }
         const montreDesc = eff.desc && (avecPourcentages || !/%/.test(eff.desc));

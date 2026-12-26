@@ -12,8 +12,18 @@ await testerEnPartie(async ({p, wait})=>{
         window.EFFETS_BDD_CACHE = {
             EFF_PROVOCATION:{Nom:'Provocation', Modificateur:'AUCUN',Type_Mecanique:'Action/Global', Type_Mecanique_2:'Physique',Cout_PT:1,Pourcent_Base:10,Pourcent_Max:60,Tours:2,Description:'Provoque'},
             EFF_ATTAQUE_LOURDE:{Nom:'Attaque lourde',Modificateur:'FORCE',Type_Mecanique:'Action/Global',Cout_PT:1,Valeur:2,Description:'Inflige des dégâts'},
-            EFF_DISTANCE:{Nom:'Distance',Modificateur:'AUCUN',Type_Mecanique:'Spatial',Cout_PT:2,Valeur:1,Description:'Améliore la portée',Notes:'Portée de la cible. '.repeat(100)}
+            EFF_DISTANCE:{Nom:'Distance',Modificateur:'AUCUN',Type_Mecanique:'Spatial',Cout_PT:2,Valeur:1,Description:'Améliore la portée',Notes:'Portée de la cible.'}
         }
+        Object.assign(EFFETS_BDD_CACHE,{
+            DUREE:{Nom:'Durée +',Modificateur:'AUCUN',Type_Mecanique:'Duree',Cout_PT:1},
+            DOT:{Nom:'Durée étalement dégâts',Modificateur:'AUCUN',Type_Mecanique:'Duree',Cout_PT:'/1,3',Tours:2},
+            POUSSEE:{Nom:'Poussée',Modificateur:'FORCE',Type_Mecanique:'Physique',Type_Mecanique_2:'Magique',Cout_PT:1,Valeur:1},
+        })
+        const noms=['Bond','Contre','Saignement','Ralentissement','Esquive','Confusion','Électrocution','Brûlé','Glacé','Peur','Absorption','Purification','Illusion','Silence','Inspiration']
+        noms.forEach((Nom,i)=>{
+            EFFETS_BDD_CACHE['E'+i]={Nom,Modificateur:['FORCE','DEXTÉRITÉ','INTELLIGENCE','SAGESSE','CHARISME'][Math.floor(i/3)],
+                Type_Mecanique:'Action/Global',Type_Mecanique_2:'Magique',Cout_PT:1,Description:'Applique un état à la cible.'}
+        })
         window.outilsForge.typesArmesEquipeesPourForge=()=>null
         window.GRIMOIRE_FICHES.ouvrir('H1','onglet-competences')
     })
@@ -64,27 +74,72 @@ await testerEnPartie(async ({p, wait})=>{
     assert(await p.locator('.droite #forge-livre-apercu').isVisible())
     assert.equal(await p.locator('#forge-nom').getAttribute('placeholder'),'Nom de la compétence')
     const capture=async nom=>{if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/'+nom+'.jpg'})}
+    const tient = async s=>assert.deepEqual(await p.locator(s).evaluate(e=>
+        [e,...e.querySelectorAll('.forge-grimoire-groupe,section,button')].filter(b=>
+            b.scrollHeight>b.clientHeight+1 || b.scrollWidth>b.clientWidth+1).map(b=>
+            [b.className,b.scrollWidth,b.clientWidth,b.scrollHeight,b.clientHeight])),[],s)
     await capture('creation')
-    await p.click('.ouvrir-guide')
-    await p.waitForSelector('#guide-effets:not([inert])')
+    assert.deepEqual(await p.evaluate(()=>{
+        const avant = window.atoutRace
+        const montre = (Fatigue, nom='Attaque magique')=>ligneEffetsCarte({Fatigue,Effets_Compiles:[{nom,desc:'10 dégâts'}]}, {}, {resumeForge:true}).includes("encart-surpuissance")
+        const result = [montre(69),montre(70),montre(95)]
+        window.atoutRace=()=>({sansSurpuissanceOffensive:true})
+        result.push(montre(95),montre(95,'Soin'))
+        window.atoutRace=avant
+        return result
+    }),[false,true,true,false,true])
+    assert(await p.locator('#forge-surpuissance').isHidden())
     await p.fill('#forge-nom','Essai de magie')
+    await p.click('[data-fa=guide-effets]')
+    await p.waitForSelector('#guide-effets:not([inert])')
     await wait(350)
     await capture('guide')
-    assert.match(await p.locator('#guide-effets').innerText(),/Distance/)
-    assert(await p.locator('#guide-effets').evaluate(el=>{el.scrollTop=120;return el.scrollTop>0}))
-    await p.click('.ouvrir-guide')
+    assert(await p.locator('#forge-nom').isHidden())
+    assert.doesNotMatch((await p.locator('.guide-effets').allInnerTexts()).join(' '),/Distance|Durée \+|étalement/)
+    await p.click('[data-fa=guide-effets]')
+    await p.click('[data-fa=guide-personnalisation]')
+    await wait(350)
+    await capture('manuel')
+    await tient('#guide-effets')
+    await tient('#guide-gauche')
+    assert.match(await p.locator('#guide-gauche').innerText(),/95/)
+    assert.match(await p.locator('#guide-effets').innerText(),/Étalement des dégâts/)
+    await p.click('[data-fa=guide-personnalisation]')
     await p.click('.forge-entete .forge-arme')
     await p.click('.changer-arme [data-arme="Magie"]')
     assert.equal(await p.inputValue('#forge-nom'),'Essai de magie')
-    await p.click('.ajouter-forge summary')
+    await p.setViewportSize({width:1024,height:768})
+    await wait(550)
+    await p.tap('.ajouter-forge')
     await wait(500)
     await capture('ajouts')
+
+    await tient('#forge-menu-caracs')
     assert.equal(await p.locator('#forge-menu-caracs .desactive').count(),0)
     assert.equal(await p.locator('#forge-menu-caracs [data-bulle-effet=EFF_ATTAQUE_LOURDE]').count(),0)
-    await p.click('#forge-menu-caracs [data-bulle-effet=EFF_PROVOCATION] button')
+    await p.click('#forge-menu-caracs [data-bulle-effet=EFF_PROVOCATION]')
     await wait(300)
-    assert(await p.locator('.ajouter-forge:not([open])').count())
+    assert(await p.locator('.ajouter-forge[aria-expanded=false]').count())
     assert.equal(await p.evaluate(()=>forgeState.actions.length),1)
+    await p.click('[data-menu=Type]')
+    await wait(310)
+    await capture('type')
+    await p.click('.options-livre [data-bulle-effet=DUREE]')
+    await p.waitForSelector('.duree-active')
+    assert.equal(await p.evaluate(()=>forgeState.actions[0].baseDuree),1)
+    await p.click('.duree-active')
+    assert.equal(await p.evaluate(()=>forgeState.actions[0].baseDuree),0)
+    await p.tap('[data-menu=Effet]')
+    await wait(350)
+    await capture('effets')
+    await tient('.options-livre')
+    assert.equal(await p.locator('.options-livre [data-mod=POUSSEE]').count(),1)
+    await p.tap('.options-livre [data-mod=POUSSEE]')
+    await wait(350)
+    await capture('poussee')
+    assert.equal(await p.evaluate(()=>forgeState.actions[0].mods.POUSSEE),1)
+    assert.equal(await p.locator('.forge-action .forge-desc,.forge-action .forge-tag-mini,.forge-action .forge-compteur-duree').count(),0)
+
     await p.evaluate(()=>{
         const action = (element, Modificateur) => ({idInst:element,baseEffet:{Nom:'Attaque magique',Modificateur,Type_Mecanique:'Action/Global',Cout_PT:1,Valeur:2},count:1,mods:{},element})
         forgeState.actions=[action('Feu','INTELLIGENCE'),action('Glace','SAGESSE')]
@@ -93,6 +148,11 @@ await testerEnPartie(async ({p, wait})=>{
     await wait(350)
     if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/magie.jpg'})
     assert.match(await p.locator('.forge-entete .forge-arme').textContent(),/Magie.*🔥.*❄/)
+    assert.match(await p.locator('.forge-element-pastille').first().textContent(),/Feu.*5% BONUS/)
+    await p.locator('[data-menu=Type]').first().click()
+    await p.waitForSelector('[data-mod=DOT]')
+    assert.match(await p.locator('[data-mod=DOT]').innerText(),/Étalement des dégâts/)
+    await p.click('[data-fa=fermer-choix]')
     assert(await p.evaluate(()=>{
         const [a,b,arme] = [...document.querySelectorAll('.forge-entete .forge-tag-carac,.forge-entete .forge-arme')]
             .map(el=>el.getBoundingClientRect()).sort((a,b)=>a.left-b.left)

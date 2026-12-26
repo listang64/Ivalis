@@ -1836,7 +1836,7 @@ window.ouvrirMenuAjoutForge = function() {
     }
 
     const conteneurMenu = document.getElementById("forge-menu-caracs");
-    const dansLivre = !!conteneurMenu.closest(".ajouter-forge");
+    const dansLivre = !!conteneurMenu.closest(".choix-forge");
     conteneurMenu.innerHTML = "";
 
     const activeTags = getActiveTags();
@@ -1883,6 +1883,11 @@ window.ouvrirMenuAjoutForge = function() {
                 // Calcul de la fatigue
                 const coutFatigue = texteCoutFatigue(eff);   // (v427) « +30 % » pour une Persistance en %
 
+                if (dansLivre) {
+                    htmlLignes += `<button type="button" class="forge-grimoire-ligne btn-rond-plus" data-bulle-effet="${eff.id}"
+                        onclick="window.ajouterComposantPrincipal('${eff.id}')"><span>${nettoyerNomEffet(eff.Nom)}</span><small>⚡ ${coutFatigue}</small></button>`;
+                    return;
+                }
                 htmlLignes += `
                     <div class="forge-grimoire-ligne${isDisabled ? " desactive" : ""}" data-bulle-effet="${eff.id}">
                         <div>
@@ -3033,11 +3038,63 @@ function bilanDesActions(actions) {
              capDepasse: fatigueConsommee >= capFatigue, capErreur: fatigueConsommee > capFatigue };
 }
 
+// Le livre réunit les familles compatibles, sans changer les identifiants
+// des effets ni le calcul des coûts partagé avec la Forge développeur.
+function typeDeForge(eff) {
+    const nom = nettoyerNomEffet(eff.Nom).toLowerCase();
+    if (estUnModEtalement(nom)) return "Étalement des dégâts";
+    if (/^durée\s*\+$/.test(nom)) return "Durée +";
+    if (/^initiative/.test(nom)) return "Initiative +";
+    if (/^persistance/.test(nom)) return "Persistance terrain";
+    if (/^(zone|distance)$/.test(nom)) return nettoyerNomEffet(eff.Nom);
+    return "";
+}
+function menusDuLivre(act, bilan) {
+    if (bilan.capDepasse) return "";
+    const {effetsBDD, armePrincipale, actions} = window.forgeState;
+    const types = [], effets = [];
+    const vus = new Set([act.baseEffet, ...effetsBDD.filter(e=>act.mods[e.id])].map(e=>nettoyerNomEffet(e.Nom).toLocaleLowerCase("fr")));
+    const duree = effetsBDD.find(e => typeDeForge(e) === "Durée +");
+    const possible = variante => !bilanDesActions(actions.map(a => a === act ? variante : a)).capErreur;
+    const proposerDuree = (eff, id) => {
+        if (!duree || !(parseFrenchFloat(eff.Tours) > 0) || /immobil|poison|persistance/i.test(eff.Nom)) return;
+        const n = (id ? act.modsDuree?.[id] : act.baseDuree) || 0;
+        if (n >= bilan.maxDureeStacks || !possible(id
+            ? {...act, modsDuree:{...act.modsDuree,[id]:n+1}} : {...act, baseDuree:n+1})) return;
+        const cible = typeDeForge(eff) || nettoyerNomEffet(eff.Nom);
+        types.push(`<button type="button" class="option-livre" data-bulle-effet="${duree.id}"
+            onclick="window.modifierDuree('${act.idInst}',${id ? "'"+id+"'" : "null"},1)">
+            <span>Durée +<small>${cible}</small></span><small>⚡ ${texteCoutFatigue(duree)}</small></button>`);
+    };
+    proposerDuree(act.baseEffet, null);
+    for (const mod of effetsBDD) {
+        if (act.mods[mod.id]) { proposerDuree(mod, mod.id); continue; }
+        const type = typeDeForge(mod);
+        const familles = [mod.Type_Mecanique, mod.Type_Mecanique_2];
+        if (type === "Durée +" || !familles.some(f => ["Spatial","Duree","Durée","Magique"].includes(f)
+            || (f === "Physique" && armePrincipale !== "Magie"))) continue;
+        const nom = type || nettoyerNomEffet(mod.Nom), cle = nom.toLocaleLowerCase("fr");
+        if (vus.has(cle) || etatSousEffet(mod, act, bilan.activeTags) !== "ok"
+            || !possible({...act,mods:{...act.mods,[mod.id]:1}})) continue;
+        vus.add(cle);
+        const carac = (mod.Modificateur || "AUCUN").toUpperCase();
+        const cout = type === "Zone" ? "1ʳᵉ case offerte" : type === "Étalement des dégâts"
+            ? "÷ " + String(diviseurEtalement(mod, window.forgeState.statsPerso)).replace(".",",") : "⚡ " + texteCoutFatigue(mod);
+        (type ? types : effets).push(`<button type="button" class="option-livre forge-menu-option" data-carac="${carac}"
+            data-bulle-effet="${mod.id}" data-mod="${mod.id}" data-action="${act.idInst}"><span>${nom}</span><small>${cout}</small></button>`);
+    }
+    const menu = (nom, items) => items.length ? `<div class="forge-menu">
+        <button type="button" class="forge-menu-bouton" aria-expanded="false" data-action="fiches" data-fa="options-forge" data-menu="${nom}">+ ${nom}</button>
+        <template>${items.join("")}</template></div>` : "";
+    return menu("Type", types) + menu("Effet", effets);
+}
+
 window.rafraichirForge = function() {
     // La carte se redessine : la liste ouverte d'un menu d'avant n'a plus de sens.
     if (typeof window.fermerMenusSousEffets === "function") window.fermerMenusSousEffets();
+    const bilan = bilanDesActions(window.forgeState.actions);
     const { totalPC, activeTags, coutDureePlus, maxDureeStacks, fatigueConsommee, capFatigue, initiative, fatigueSurpuissance,
-            capDepasse, capErreur } = bilanDesActions(window.forgeState.actions);
+            capDepasse, capErreur } = bilan;
     window.forgeState.isCapReached = capDepasse;
     // Le bilan chiffré de la carte, pour qui doit le relire sans passer par
     // l'affichage.
@@ -3046,7 +3103,7 @@ window.rafraichirForge = function() {
     const armeContainer = document.getElementById("forge-weapon-tag-container");
     const arme = window.forgeState.armePrincipale;
     const elements = elementsDeLaCarte();
-    const livre = document.getElementById("forge-livre-gauche");
+    const livre = document.getElementById("forge-contenu-carte").closest?.("#forge-livre-gauche");
     if (armeContainer) {
         armeContainer.replaceChildren();
         if (arme) {
@@ -3135,7 +3192,7 @@ window.rafraichirForge = function() {
 
         modsDispos.forEach(mod => {
             const etat = etatSousEffet(mod, actionCourante, activeTags);
-            if (etat === "masque" || (livre && etat !== "ok")) return;
+            if (etat === "masque") return;
             const carac = (mod.Modificateur && mod.Modificateur !== "AUCUN") ? mod.Modificateur.toUpperCase() : "GÉNÉRAL";
             if (!groupesMods[carac]) groupesMods[carac] = [];
             // Calcul de la fatigue pour l'affichage
@@ -3153,7 +3210,7 @@ window.rafraichirForge = function() {
             if (!ORDRE_MODS.includes(carac)) options += groupe(carac);
         });
 
-        if (livre && (capDepasse || !options)) return "";
+
         // UN MENU À NOUS, PLUS UN <select> : une option native ne sait pas
         // montrer de bulle au survol, et sur iPad elle ouvre la roue d'iOS.
         // Chaque sous-effet y porte sa bulle d'explication (data-bulle-effet,
@@ -3185,13 +3242,16 @@ window.rafraichirForge = function() {
             // n'importe quel sous-effet (la ligne normale prend alors le relais).
             const elementAct = lienDeLAction(act);
             const effElement = effetDeLElement(elementAct);
+            const bonus = chanceOfferteSur(effElement, act);
+            const retirerDuree = (id, n) => livre && n ? `<button type="button" class="duree-active" aria-label="Retirer un tour"
+                onclick="window.modifierDuree('${act.idInst}',${id ? "'"+id+"'" : "null"},-1)">+${n} tr. ×</button>` : "";
             if (effElement && !act.mods[effElement.id]) {
                 const montable = !capDepasse && etatSousEffet(effElement, act, activeTags) === "ok";
                 htmlMods += `
                     <div class="forge-ligne forge-sous-effet forge-sous-effet-offert" style="--el-couleur: ${elementAct.couleur};">
                         <div class="forge-ligne-texte">
-                            <span class="forge-nom-effet" data-bulle-effet="${effElement.id}" data-action="${act.idInst}">${elementAct.icone} ${nettoyerNomEffet(effElement.Nom)}</span><span class="forge-tag-offert">OFFERT</span>
-                            <div class="forge-desc">${formatterTexteEffet(effElement, 0, act)}${texteChancePersistance(effElement, 0, act)}</div>
+                            <span class="forge-nom-effet" data-bulle-effet="${effElement.id}" data-action="${act.idInst}">${elementAct.icone} ${nettoyerNomEffet(effElement.Nom)}</span>${livre ? "" : '<span class="forge-tag-offert">OFFERT</span>'}
+                            ${livre ? "" : `<div class="forge-desc">${formatterTexteEffet(effElement, 0, act)}${texteChancePersistance(effElement, 0, act)}</div>`}
                         </div>
                         <div class="forge-controles">
                             <div class="forge-compteur">
@@ -3231,11 +3291,11 @@ window.rafraichirForge = function() {
                 htmlMods += `
                     <div class="forge-ligne forge-sous-effet">
                         <div class="forge-ligne-texte">
-                            <span class="forge-nom-effet" data-bulle-effet="${modEff.id}" data-action="${act.idInst}">${offertIci > 0 ? elementAct.icone + " " : ""}${nettoyerNomEffet(modEff.Nom)}</span>${modEff.Modificateur !== "AUCUN" ? `<span class="forge-tag-mini">${modEff.Modificateur}</span>` : ""}${offertIci > 0 ? `<span class="forge-tag-offert">+${offertIci} % OFFERTS</span>` : ""}
-                            <div class="forge-desc">${formatterTexteEffet(modEff, modCount, act)}${texteChancePersistance(modEff, modCount, act)}${currentModDuree > 0 ? `<span class="forge-duree-ajoutee">⏳ +${currentModDuree} tour(s) (+${(currentModDuree * coutDureePlus).toFixed(1).replace(/\.0$/, '')} PC)</span>` : ""}</div>
+                            <span class="forge-nom-effet" data-bulle-effet="${modEff.id}" data-action="${act.idInst}">${offertIci > 0 ? elementAct.icone + " " : ""}${livre && typeDeForge(modEff) || nettoyerNomEffet(modEff.Nom)}</span>${!livre && modEff.Modificateur !== "AUCUN" ? `<span class="forge-tag-mini">${modEff.Modificateur}</span>` : ""}${retirerDuree(modId,currentModDuree)}${!livre && offertIci > 0 ? `<span class="forge-tag-offert">+${offertIci} % OFFERTS</span>` : ""}
+                            ${livre ? "" : `<div class="forge-desc">${formatterTexteEffet(modEff, modCount, act)}${texteChancePersistance(modEff, modCount, act)}${currentModDuree > 0 ? `<span class="forge-duree-ajoutee">⏳ +${currentModDuree} tour(s) (+${(currentModDuree * coutDureePlus).toFixed(1).replace(/\.0$/, '')} PC)</span>` : ""}</div>`}
                         </div>
                         <div class="forge-controles">
-                            ${modHasDuree ? `
+                            ${!livre && modHasDuree ? `
                                 <div class="forge-compteur-duree" title="Augmenter la durée">
                                     <button class="forge-btn-moins" onclick="window.modifierDuree('${act.idInst}', '${modId}', -1)">-</button>
                                     <span>⏳ ${currentModDuree}</span>
@@ -3257,8 +3317,8 @@ window.rafraichirForge = function() {
                 <div class="forge-action">
                     <div class="forge-ligne">
                         <div class="forge-ligne-texte">
-                            <span class="forge-nom-effet" data-bulle-effet="${act.baseEffet.id}" data-action="${act.idInst}">${nettoyerNomEffet(act.baseEffet.Nom)}</span>${act.baseEffet.Modificateur !== "AUCUN" ? `<span class="forge-tag-mini">${act.baseEffet.Modificateur}</span>` : ""}${genreDuLien(act) ? `<button type="button" class="forge-element-pastille${elementAct ? "" : " manquant"}" data-genre="${genreDuLien(act)}" title="Changer d'élément" ${elementAct ? `style="--el-couleur: ${elementAct.couleur}; --el-fond: ${elementAct.fond};"` : ""} onclick="window.changerElementForge('${act.idInst}')">${elementAct ? `${elementAct.dessin ? `<span class="forge-pastille-dessin">${iconeDuLien(elementAct)}</span>` : elementAct.icone} ${elementAct.nom}` : "Choisir un élément"}</button>` : ""}
-                            <div class="forge-desc">${formatterTexteEffet(act.baseEffet, act.count, act)}${texteSansDistanceArme(act)}${texteChancePersistance(act.baseEffet, act.count, act)}${texteDegatsPersistance(act, fatigueSurpuissance)}${texteValeurSurpuissante(act, fatigueSurpuissance)}${currentBaseDuree > 0 ? `<span class="forge-duree-ajoutee">⏳ +${currentBaseDuree} tour(s) (+${(currentBaseDuree * coutDureePlus).toFixed(1).replace(/\.0$/, '')} PC)</span>` : ""}</div>
+                            <span class="forge-nom-effet" data-bulle-effet="${act.baseEffet.id}" data-action="${act.idInst}">${nettoyerNomEffet(act.baseEffet.Nom)}</span>${retirerDuree(null,currentBaseDuree)}${!livre && act.baseEffet.Modificateur !== "AUCUN" ? `<span class="forge-tag-mini">${act.baseEffet.Modificateur}</span>` : ""}${genreDuLien(act) ? `<button type="button" class="forge-element-pastille${elementAct ? "" : " manquant"}" data-genre="${genreDuLien(act)}" title="Changer d'élément" ${elementAct ? `style="--el-couleur: ${elementAct.couleur}; --el-fond: ${elementAct.fond};"` : ""} onclick="window.changerElementForge('${act.idInst}')">${elementAct ? `${elementAct.dessin ? `<span class="forge-pastille-dessin">${iconeDuLien(elementAct)}</span>` : elementAct.icone} ${elementAct.nom}${livre && bonus ? ` <small>+${bonus}% BONUS</small>` : ""}` : "Choisir un élément"}</button>` : ""}
+                            ${livre ? "" : `<div class="forge-desc">${formatterTexteEffet(act.baseEffet, act.count, act)}${texteSansDistanceArme(act)}${texteChancePersistance(act.baseEffet, act.count, act)}${texteDegatsPersistance(act, fatigueSurpuissance)}${texteValeurSurpuissante(act, fatigueSurpuissance)}${currentBaseDuree > 0 ? `<span class="forge-duree-ajoutee">⏳ +${currentBaseDuree} tour(s) (+${(currentBaseDuree * coutDureePlus).toFixed(1).replace(/\.0$/, '')} PC)</span>` : ""}</div>`}
                         </div>
                         <div class="forge-controles">
                             ${window.forgeState.actions.length > 1 ? `
@@ -3267,7 +3327,7 @@ window.rafraichirForge = function() {
                                     <button type="button" class="forge-btn-ordre" aria-label="Descendre l'effet" onclick="window.deplacerActionForge('${act.idInst}', 1)" ${rangAction === window.forgeState.actions.length - 1 ? "disabled" : ""}>▼</button>
                                 </div>
                             ` : ""}
-                            ${baseHasDuree ? `
+                            ${!livre && baseHasDuree ? `
                                 <div class="forge-compteur-duree" title="Augmenter la durée">
                                     <button class="forge-btn-moins" onclick="window.modifierDuree('${act.idInst}', null, -1)">-</button>
                                     <span>⏳ ${currentBaseDuree}</span>
@@ -3284,10 +3344,10 @@ window.rafraichirForge = function() {
                     ${htmlMods}
 
                     <div class="forge-menus">
-                        ${renderSelectMenu("Spatial", "Spatial", "#2f5f8a", act.idInst, actionContientPoussee(act), actionContientIllusion(act))}
+                        ${livre ? menusDuLivre(act,bilan) : `${renderSelectMenu("Spatial", "Spatial", "#2f5f8a", act.idInst, actionContientPoussee(act), actionContientIllusion(act))}
                         ${renderSelectMenu("Physique", "Physique", "#9b2c2c", act.idInst, actionContientPoussee(act), actionContientIllusion(act))}
                         ${renderSelectMenu("Magique", "Magique", "#6b3fa0", act.idInst, actionContientPoussee(act), actionContientIllusion(act))}
-                        ${renderSelectMenu("Duree", "Durée", "#5b2f86", act.idInst, actionContientPoussee(act), actionContientIllusion(act))}
+                        ${renderSelectMenu("Duree", "Durée", "#5b2f86", act.idInst, actionContientPoussee(act), actionContientIllusion(act))}`}
                     </div>
                 </div>
             `;
@@ -3309,7 +3369,7 @@ window.rafraichirForge = function() {
 // LES OUTILS DE LA FORGE, pour ceux qui la lisent sans la dessiner (le livre,
 // grimoire_fiches.js) : exactement les mêmes règles, jamais une copie.
 window.outilsForge = {
-    getMaxStacks, etatSousEffet, estIncompatibleAvecArme, estUneAttaqueDeBase, estUnSoinDeBase,
+    typeDeForge, texteCoutFatigue, getMaxStacks, etatSousEffet, estIncompatibleAvecArme, estUneAttaqueDeBase, estUnSoinDeBase,
     typesArmesEquipeesPourForge, purgerIncompatibilitesArme, getActiveTags, actionHasDistance,
     parseFrenchFloat, nettoyerNomEffet, formatterTexteEffet, normalizeForgeType, estDistorsion
 };

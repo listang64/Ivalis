@@ -917,7 +917,7 @@ function corpsDeCarte(data, h, graine) {
     const fatigue = typeof window.coutFatigueCarte === "function" ? window.coutFatigueCarte(data, h) : (data.Fatigue || 0);
     const arme = typeof window.libelleArmeCarte === "function" ? window.libelleArmeCarte(data.Arme) : "";
     const puissance = typeof window.fatigueDeSurpuissance === "function" ? window.fatigueDeSurpuissance(data, h) : (Number(data.Fatigue) || fatigue);
-    const surpuissance = typeof window.texteSurpuissance === "function" ? window.texteSurpuissance(puissance) : "";
+    const bonusEtat = window.surpuissanceDesEffets?.(puissance,h)?.bonus || 0;
     // LES SYMBOLES DU COMBAT (v315, Nico : « les mêmes symboles qu'en mode
     // combat, dans le visuel qui lance l'attaque ») : les montants de l'encart
     // (ligneEffetsCarte, combat.js : l'explosion, la baguette, la tête qui
@@ -928,13 +928,15 @@ function corpsDeCarte(data, h, graine) {
     const zone = typeof window.dessinZoneCarte === "function" ? window.dessinZoneCarte(data, "#7a5634", 12) : "";
     let effets = null;
     if (typeof window.ligneEffetsCarte === "function") {
-        try { effets = window.ligneEffetsCarte(data, h, { pourcentages: true }); } catch (e) { console.warn("Le livre : les effets de la carte", e); }
+        try { effets = window.ligneEffetsCarte(data, h, { pourcentages: true, resumeForge: graine === "forge-apercu" }); } catch (e) { console.warn("Le livre : les effets de la carte", e); }
     }
     const corps = effets !== null
         ? `<div class="carte-effets carte-effets-encart">${effets}</div>`
         : `<ul class="carte-effets">${lignesEffets(data, h)}</ul>`;
-    // (v474) Une technique à persistance : ses dégâts finaux (au lancement, dans la zone) disent tout, pas de note.
-    const noteSurpuissance = surpuissance && !(effets && (effets.includes("encart-surpuissance") || effets.includes("encart-montant-persistance")));
+    // Ne signaler le bonus d’état que sur les compétences qui en profitent.
+    const noteSurpuissance = bonusEtat && (data.Composants?.actions || []).some(a =>
+        [a.baseEffetId,...Object.keys(a.mods || {})].some(id =>
+            parseFloat(window.EFFETS_BDD_CACHE?.[id]?.Pourcent_Base) > 0));
     return `${lavis("gris", graine, { deborde: true })}
         ${cadre(graine, 1.2)}${cadre(graine + "-2", 2.2)}
         <div class="carte-entete">
@@ -951,7 +953,7 @@ function corpsDeCarte(data, h, graine) {
           ${zone ? `<div class="carte-zone" ${aide("Zone", "Les cases touchées autour du point visé (la case grise : le lanceur).")}>${zone}</div>` : ""}
           ${corps}
         </div>
-        ${noteSurpuissance ? `<p class="carte-note surpuissance">Surpuissance ${echapper(surpuissance)}</p>` : ""}`;
+        ${noteSurpuissance ? `<p class="carte-note surpuissance">Surpuissance · états +${bonusEtat} pts</p>` : ""}`;
 }
 function htmlCarte(h, id) {
     let data = ((window.CACHE_COMPETENCES_GLOBAL || {})[h.idPersonnage] || {})[id];
@@ -1097,7 +1099,8 @@ async function ouvrirForge() {
     g.innerHTML = `<div class="contenu-page page-forge defile-fiche">
         <div class="pli-fonderie" aria-hidden="true"><img src="${fonderie}" alt="" draggable="false"></div>
         <div class="entete-fiche"><span class="titre-page-fiche">La Forge</span></div>
-        <div class="forge-dans-livre" id="forge-livre-gauche"></div></div>${FLECHE_DEFILE}`;
+        <div class="forge-dans-livre" id="forge-livre-gauche"></div>
+        <section class="defile-fiche guide-effets" id="guide-gauche" hidden></section></div>${FLECHE_DEFILE}`;
     d.innerHTML = `<div class="contenu-page page-forge page-codex">
         <div class="fonderie"><img src="${fonderie}" draggable="false" alt="Un forgeron ankylar dans les fonderies de Volcanisse"></div>
         <div class="entete-fiche outils-enclume"></div>
@@ -1114,6 +1117,14 @@ async function ouvrirForge() {
           <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 5h18a3 3 0 0 1 3 3v3h-5M4 23V8a3 3 0 0 1 6 0v15a4 4 0 0 1-8 0h18a4 4 0 0 0 8 0h-4V8M14 11h6m-6 4h6m-6 4h4"/></svg>
           <span>Guide des effets</span>
         </button>
+        <button type="button" class="ouvrir-guide personnaliser" data-action="fiches" data-fa="guide-personnalisation" aria-expanded="false">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 8h7m6 0h9M5 16h13m6 0h3M5 24h3m6 0h13M18 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0M24 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0M14 24a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>
+          <span>Guide de personnalisation</span>
+        </button>
+        <section id="choix-forge" class="choix-forge" hidden>
+          <header><h3></h3><button type="button" data-action="fiches" data-fa="fermer-choix" aria-label="Refermer les choix">×</button></header>
+          <div class="options-livre"></div>
+        </section>
         <div id="forge-livre-codex">
           <div class="defile-fiche bilan-enclume">
             <div class="apercu-forge-livre" id="forge-livre-apercu"></div>
@@ -1141,21 +1152,9 @@ async function ouvrirForge() {
         `<button type="button" class="btn-parametres forge-valider" id="forge-dissoudre" disabled data-action="fiches" data-fa="dissoudre">DISSOUDRE</button>`);
     const menu = document.getElementById("forge-menu-caracs");
     gauche.querySelector(".forge-bandeau").insertAdjacentHTML("afterend", '<div class="page-codex changer-arme" hidden></div>');
-    gauche.insertAdjacentHTML("beforeend", `<details class="page-codex ajouter-forge" hidden>
-        <summary aria-label="Ajouter un effet" title="Ajouter un effet"><span>+</span></summary>
-        <div class="compte-ajouts" id="forge-livre-tags"></div>
-    </details>`);
-    const ajouts = gauche.querySelector(".ajouter-forge");
-    ranger(menu, ajouts);
-    menu.addEventListener("click", replierAjouts);
-    ajouts.ontoggle = () => {
-        if (ajouts.open) {
-            son();
-            const page = gauche.parentElement;
-            const delta = ajouts.getBoundingClientRect().top - page.getBoundingClientRect().top;
-            if (delta > page.clientHeight * .42) page.scrollBy({top:delta-page.clientHeight*.2,behavior:"smooth"});
-        }
-    };
+    gauche.insertAdjacentHTML("beforeend", `<button class="ajouter-forge" hidden type="button" data-action="fiches"
+        data-fa="options-forge" data-menu="Ajouter" aria-expanded="false" aria-controls="choix-forge" aria-label="Ajouter un effet"><span>+</span></button>`);
+    ranger(menu, d.querySelector(".choix-forge"));
     document.body.classList.add("forge-livre");
     // v318 — Nico : « une couleur aquarelle dans ses bulles, quelque chose de
     // léger » : un lavis sous le cap, la fatigue, et l'initiative.
@@ -1195,36 +1194,161 @@ function disposerForge(accueil) {
     for (const selecteur of [".codex-ou", ".ouvrir-grimoire-codex"]) {
         cible.before((accueil ? droite : gauche).querySelector(selecteur));
     }
-    gauche.querySelector(".ajouter-forge").open = false;
+    if (!accueil) droite.append(droite.querySelector(".ouvrir-grimoire-codex"));
+    fermerChoixForge();
     afficherGuide(false);
     gauche.scrollTop = droite.scrollTop = 0;
 }
 
-function replierAjouts(ev) {
-    if (ev.target.closest(".btn-rond-plus")) ev.currentTarget.closest("details").open = false;
+const ordreGuide = ["FORCE","DEXTÉRITÉ","INTELLIGENCE","SAGESSE","CHARISME","CONSTITUTION","AUCUN"];
+const titreCarac = c => c === "AUCUN" ? "Général" : c[0] + c.slice(1).toLowerCase();
+function colorerForge(el, carac) {
+    const teinte = TEINTES_CARACS[carac?.toUpperCase()] || TEINTES_CARACS.AUCUN;
+    el.style.setProperty("--encre",teinte.couleurs[2]);
+    el.style.setProperty("--lavis",teinte.couleurs[0]);
+}
+function fermerChoixForge() {
+    const panneau = document.getElementById("choix-forge");
+    if (!panneau || panneau.hidden) return;
+    panneau.hidden = true;
+    panneau.querySelector("#forge-menu-caracs").hidden = false;
+    panneau.querySelector(".options-livre").replaceChildren();
+    document.querySelectorAll('[data-fa="options-forge"][aria-expanded="true"]').forEach(b=>b.setAttribute("aria-expanded","false"));
+}
+function ouvrirChoixForge(bouton) {
+    const ouvert = bouton.getAttribute("aria-expanded") === "true";
+    fermerChoixForge();
+    if (ouvert) return;
+    const panneau = document.getElementById("choix-forge");
+    const racines = document.getElementById("forge-menu-caracs");
+    const choix = panneau.querySelector(".options-livre");
+    const menu = bouton.dataset.menu;
+    const principaux = menu === "Ajouter";
+    bouton.setAttribute("aria-expanded","true");
+    panneau.querySelector("h3").textContent = principaux ? "Ajouter à la compétence" : menu === "Type" ? "Choisir un type" : "Choisir un effet";
+    racines.hidden = !principaux;
+    choix.hidden = principaux;
+    if (!principaux) {
+        const contenu = bouton.nextElementSibling.content.cloneNode(true);
+        if (menu === "Type") choix.append(contenu);
+        else {
+            for (const carac of ordreGuide) {
+                const items = [...contenu.children].filter(b => (TEINTES_CARACS[b.dataset.carac] ? b.dataset.carac : "AUCUN") === carac);
+                if (!items.length) continue;
+                const groupe = document.createElement("section");
+                groupe.innerHTML = `<h4>${titreCarac(carac)}</h4>`;
+                colorerForge(groupe, carac);
+                groupe.append(...items);
+                choix.append(groupe);
+            }
+        }
+    }
+    panneau.hidden = false;
+    ajusterChoix(panneau, principaux ? racines : choix);
+}
+function ajusterChoix(panneau, liste) {
+    // Mesurer le contenu réel, y compris les noms longs et les polices de la tablette.
+    if (!liste.clientHeight) return;
+    for (let taille=100; taille>=54; taille-=3) {
+        panneau.style.setProperty("--densite", taille/100);
+        if (liste.scrollHeight <= liste.clientHeight + 1) break;
+    }
 }
 
-// Le guide lit la même base que les infobulles, même pour les effets
-// incompatibles avec la sélection. Aucun de ses boutons ne modifie la carte.
-function afficherGuide(ouvert) {
-    const guide = document.getElementById("guide-effets");
-    const bouton = document.querySelector(".ouvrir-guide");
-    bouton.setAttribute("aria-expanded", String(ouvert));
-    bouton.querySelector("span").textContent = ouvert ? "Refermer le guide" : "Guide des effets";
-    guide.inert = !ouvert;
-    guide.previousElementSibling.inert = ouvert;
-    if (!ouvert) return;
-    const sections = new Map(["Attaques et soins", "Types", "Effets"].map(t => [t, []]));
+function personnalisationForge() {
+    const {effetsBDD, statsPerso} = window.forgeState;
+    const outils = window.outilsForge;
+    const chercher = t => effetsBDD.find(e => outils.typeDeForge(e) === t);
+    const nombre = n => String(n).replace(".",",");
+    const bloc = (titre, texte) => `<article><div class="bulle-effet-titre">${titre}</div>${texte}</article>`;
+    const paliers = [...window.PALIERS_SURPUISSANCE].reverse().map(({fatigue, multiplicateur, bonusEffets},i) =>
+        bloc(`Surpuissance ${i+1} · dès ${fatigue} de fatigue`,
+            `Dégâts et soins ×${nombre(multiplicateur)}. Les chances d’état et leur plafond gagnent ${bonusEffets} points.`)).join("");
+    const gauche = `<h3>La surpuissance</h3>${paliers}
+        ${bloc("Quel palier s’applique ?", "Seul le plus élevé atteint compte. La fatigue est celle de la compétence après étalement. Les boucliers et la purification ne sont pas multipliés.")}
+        ${bloc("Le Maudit", "Ses sorts offensifs et ses chances d’état ne reçoivent pas la surpuissance classique. Dès le niveau 3, Magie du sang multiplie les dégâts des sorts offensifs par 1,2 et coûte 10 % de la fatigue en PV, arrondis au supérieur.")}`;
+    const init = outils.parseFrenchFloat(chercher("Initiative +")?.Valeur) || 8;
+    const diviseur = window.diviseurEtalement(chercher("Étalement des dégâts"),statsPerso);
+    const pers = window.reglagesPersistance(chercher("Persistance terrain"));
+    const droite = "<h3>Les types</h3>" + [
+        ["Distance","Chaque point ajoute un hexagone de portée. Pour une arme à distance, cette portée s’ajoute à celle de l’arme."],
+        ["Zone","La première case est offerte. Ajoutez une case par cran, puis utilisez Éditer pour dessiner la zone touchée."],
+        ["Initiative +",`Chaque cran ajoute ${nombre(init)} à l’initiative. Plus elle est élevée, plus tôt vous jouez dans le tour.`],
+        ["Durée +","Prolonge d’un tour l’effet choisi. Touchez sa durée pour retirer un tour. Les durées fixes restent inchangées."],
+        ["Persistance terrain",`La zone reste active. Elle inflige ${nombre(pers.lancement)} % des dégâts au lancement et ${nombre(pers.zone)} % quand un adversaire y entre ou y finit son tour.`],
+        ["Étalement des dégâts",`Répartit dégâts ou soins sur plusieurs tours et divise leur coût par ${nombre(diviseur)}. Incompatible avec la persistance.`]
+    ].map(([nom,texte])=>bloc(nom,texte)).join("");
+    return [gauche,droite];
+}
+
+function pagesGuideEffets() {
+    const groupes = new Map(ordreGuide.map(c=>[c,[]]));
     for (const eff of window.forgeState.effetsBDD) {
-        const nom = eff.Nom || "";
-        const genre = window.natureEffetEncart?.(nom, "") ? "Attaques et soins"
-            : /^(distance|zone|initiative|persistance|durée|dot)/i.test(nom) ? "Types" : "Effets";
-        const teinte = TEINTES_CARACS[eff.Modificateur?.toUpperCase()] || TEINTES_CARACS.AUCUN;
-        sections.get(genre).push(`<article style="--encre:${teinte.couleurs[0]}">${window.texteBulleEffet(eff.id)}</article>`);
+        if (window.outilsForge.typeDeForge(eff)) continue;
+        const carac = eff.Modificateur?.toUpperCase();
+        groupes.get(groupes.has(carac) ? carac : "AUCUN").push(eff);
     }
-    guide.innerHTML = [...sections].map(([titre, lignes]) => lignes.length
-        ? `<h3>${titre}</h3>${lignes.join("")}` : "").join("");
-    guide.scrollTop = 0;
+    const fiches = [];
+    for (const [carac,effets] of groupes) {
+        const encre = TEINTES_CARACS[carac].couleurs[2];
+        for (const eff of effets) {
+            const html = `<article style="--encre:${encre}">${window.texteBulleEffet(eff.id)}</article>`;
+            fiches.push({carac,html,poids: 110 + html.replace(/<[^>]*>/g,"").length});
+        }
+    }
+    let reste = fiches.reduce((s,f)=>s+f.poids,0)/2, coupure = 0;
+    while (coupure < fiches.length-1 && reste>0) reste -= fiches[coupure++].poids;
+    // Éviter de couper une famille entre les pages si sa limite est proche du milieu.
+    const limites = fiches.map((f,i)=>i && f.carac !== fiches[i-1].carac ? i : 0).filter(Boolean);
+    const proche = limites.sort((a,b)=>Math.abs(a-coupure)-Math.abs(b-coupure))[0];
+    if (proche && Math.abs(proche-coupure)<=fiches.length*.12) coupure=proche;
+    const page = liste => liste.map(({carac,html},i) =>
+        (liste[i-1]?.carac === carac ? "" : `<h3 style="color:${TEINTES_CARACS[carac].couleurs[2]}">${titreCarac(carac)}</h3>`) + html).join("");
+    return [page(fiches.slice(0,coupure)),page(fiches.slice(coupure))];
+}
+function ajusterGuide(el) {
+    // Réserver la lecture détaillée au toucher si les notes sont trop longues
+    // pour les deux pages. Tous les noms restent alors accessibles ensemble.
+    const ajuster = () => {
+        for (let taille=3.35; taille>=2.68; taille-=.1) {
+            el.style.fontSize = `calc(var(--u)*${taille.toFixed(2)})`;
+            if (el.scrollHeight <= el.clientHeight + 1) return true;
+        }
+        return false;
+    };
+    if (ajuster() || el.classList.contains("manuel")) return;
+    el.querySelectorAll("article").forEach(article => {
+        const details = document.createElement("details"), titre = document.createElement("summary");
+        titre.textContent = article.querySelector(".bulle-effet-titre").firstChild.textContent;
+        article.querySelector(".bulle-effet-titre").remove();
+        details.append(titre,...article.childNodes);
+        article.append(details);
+    });
+    ajuster();
+}
+function afficherGuide(mode) {
+    const gauche = document.getElementById("guide-gauche"), droite = document.getElementById("guide-effets");
+    const ouvert = !!mode;
+    for (const b of document.querySelectorAll(".page-forge .ouvrir-guide")) {
+        const actif = b.dataset.fa === mode;
+        b.setAttribute("aria-expanded", String(actif));
+        b.querySelector("span").textContent = actif ? "Refermer le guide" :
+            b.classList.contains("personnaliser") ? "Guide de personnalisation" : "Guide des effets";
+    }
+    gauche.hidden = !ouvert;
+    gauche.parentElement.classList.toggle("lecture-guide",ouvert);
+    droite.inert = !ouvert;
+    droite.previousElementSibling.inert = ouvert;
+    droite.closest(".page-forge").classList.toggle("lecture-guide",ouvert);
+    if (!ouvert) return;
+    const pages = mode === "guide-effets" ? pagesGuideEffets() : personnalisationForge();
+    [gauche,droite].forEach((el,i) => {
+        el.innerHTML = pages[i];
+        el.scrollTop = 0;
+        el.classList.toggle("manuel",mode !== "guide-effets");
+        ajusterGuide(el);
+    });
+    gauche.parentElement.scrollTop = 0;
 }
 
 function transitionForge(suite) {
@@ -1267,10 +1391,9 @@ function majCodex() {
         majCodex.encours = false;
     }
     const ajouts = document.querySelector(".ajouter-forge");
-    ajouts.hidden = !arme || !ajouts.querySelector(".btn-rond-plus:enabled");
-    if (ajouts.hidden) ajouts.open = false;
-    const tags = document.getElementById("forge-tags-count"), ici = document.getElementById("forge-livre-tags");
-    if (ici) ici.textContent = arme ? (tags ? tags.textContent : "") : "";
+    ajouts.hidden = !arme || !document.querySelector("#forge-menu-caracs .btn-rond-plus:enabled");
+    if (ajouts.hidden && ajouts.getAttribute("aria-expanded") === "true") fermerChoixForge();
+
     cacherModalesForge();
 }
 // (v387) LES AQUARELLES DE LA FORGE. Nico : « une couleur d'aquarelle différente pour
@@ -1287,13 +1410,15 @@ const TEINTES_CARACS = {
     "CHARISME": { couleurs: ["#d9a93a", "#e8c25a", "#b8862a"], opacite: 0.26, nom: "charisme" },
     "AUCUN": { couleurs: ["#7d786f", "#9a958b", "#66625a"], opacite: 0.16, nom: "aucun" }
 };
-const TEINTES_SOUS_EFFETS = { "Spatial": "#2f5f8a", "Physique": "#9b2c2c", "Magique": "#6b3fa0", "Durée": "#5b2f86" };
+const TEINTES_SOUS_EFFETS = { "Type": "#2f5f8a", "Effet": "#9b2c2c" };
 const teinteDiscrete = (hex, nom) => ({ couleurs: [hex], opacite: 0.16, nom });
 function aquarellerCodex() {
     const liste = document.getElementById("forge-menu-caracs");
     if (!liste) return;
     liste.querySelectorAll(".forge-grimoire-groupe[data-carac]").forEach(gr => {
         if (gr.querySelector(":scope > .lavis-carac")) return;
+        colorerForge(gr, gr.dataset.carac);
+        gr.insertAdjacentHTML("afterbegin", `<h4>${titreCarac(gr.dataset.carac)}</h4>`);
         const t = TEINTES_CARACS[gr.dataset.carac] || TEINTES_CARACS.AUCUN;
         gr.insertAdjacentHTML("afterbegin", lavis(t, "carac-" + gr.dataset.carac, { deborde: true }).replace('class="lavis ', 'class="lavis lavis-carac '));
     });
@@ -1301,6 +1426,14 @@ function aquarellerCodex() {
 function aquarellerForge() {
     const carte = document.getElementById("forge-contenu-carte");
     if (!carte || !forgeDansLeLivre) return;
+    document.querySelectorAll("#forge-active-tags .forge-tag-carac").forEach(tag => colorerForge(tag, tag.textContent));
+    const bdd = window.forgeState.effetsBDD;
+    carte.querySelectorAll(".forge-nom-effet").forEach(nom => {
+        const eff = bdd.find(e => e.id === nom.dataset.bulleEffet);
+        const ligne = nom.closest(".forge-ligne");
+        colorerForge(ligne, eff?.Modificateur);
+        if (!ligne.classList.contains("forge-sous-effet")) colorerForge(ligne.closest(".forge-action"), eff?.Modificateur);
+    });
     carte.querySelectorAll(".forge-menu-bouton").forEach(b => {
         if (b.querySelector(":scope > .lavis")) return;
         const nom = (b.textContent || "").replace("+", "").trim();
@@ -1330,7 +1463,7 @@ function fermerForge(versCompetences) {
     document.body.classList.remove("forge-livre");
     document.getElementById("confirmer-dissolution")?.close("non");
     document.getElementById("forge-dissoudre")?.remove();
-    document.getElementById("forge-menu-caracs")?.removeEventListener("click", replierAjouts);
+    fermerChoixForge();
     document.getElementById("forge-nom").placeholder = "Saisissez un nom...";
     [...ranges.keys()].filter(el => el.closest && el.closest(".page-forge")).reverse().forEach(remettre);
     preparerPagesForge();
@@ -1380,11 +1513,12 @@ function brancherForge() {
         return r;
     };
     if (typeof rafraichir === "function") window.rafraichirForge = function () {
+        if (forgeDansLeLivre) fermerChoixForge();
         try { return rafraichir.apply(this, arguments); }
         finally { if (forgeDansLeLivre) aquarellerForge(); if (forgeDansLeLivre && !majCodex.encours) setTimeout(() => { majCodex(); majApercuForge(); }, 0); }
     };
     if (typeof armeMenu === "function") window.ouvrirMenuArme = function () {
-        if (forgeDansLeLivre) { majCodex.choixOuvert = !majCodex.choixOuvert; majCodex(); const a = document.getElementById("forge-livre-armes"); if (a) { a.classList.remove("appelle"); void a.offsetWidth; a.classList.add("appelle"); } return; }
+        if (forgeDansLeLivre) { fermerChoixForge(); majCodex.choixOuvert = !majCodex.choixOuvert; majCodex(); const a = document.getElementById("forge-livre-armes"); if (a) { a.classList.remove("appelle"); void a.offsetWidth; a.classList.add("appelle"); } return; }
         return armeMenu.apply(this, arguments);
     };
 }
@@ -1734,7 +1868,11 @@ function agir(cible) {
     if (fa === "effacer") { if (typeof window.supprimerCompetencePerso === "function") { window.ID_PERSONNAGE_DECK = h.idPersonnage; window.supprimerCompetencePerso(cible.dataset.id).then(() => majPlus(true)); } return; }
     if (fa === "forger") { son(); ouvrirForge(); return; }
     if (fa === "fermer-forge") { son(); if (typeof window.fermerForgeCompetence === "function") window.fermerForgeCompetence(); else fermerForge(true); return; }
-    if (fa === "guide-effets") { son(); afficherGuide(cible.getAttribute("aria-expanded") !== "true"); return; }
+    if (fa === "options-forge") { son(); ouvrirChoixForge(cible); return; }
+    if (fa === "fermer-choix") { son(); fermerChoixForge(); return; }
+    if (fa === "guide-effets" || fa === "guide-personnalisation") {
+        son(); afficherGuide(cible.getAttribute("aria-expanded") === "true" ? false : fa); return;
+    }
     if (fa === "grimoire") { son(); afficherGuide(false); transitionForge(() => window.ouvrirGrimoireForge()); return; }
     if (fa === "dissoudre") { son(); confirmerDissolution(); return; }
     if (fa === "arme") {

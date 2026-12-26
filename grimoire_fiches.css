@@ -651,27 +651,20 @@
 .forge-dans-livre .forge-entete .forge-arme { padding-block:.26em; }
 #forge-livre-gauche { flex:none; }
 .ajouter-forge { order:2; padding-bottom:1em; }
-.ajouter-forge summary { display:flex; align-items:center; gap:4%; justify-content:center; list-style:none; cursor:pointer; padding:3px; }
-.ajouter-forge summary::-webkit-details-marker { display:none; }
-.ajouter-forge summary::before,.ajouter-forge summary::after {
+.ajouter-forge { display:flex; align-items:center; gap:4%; justify-content:center; list-style:none; cursor:pointer; padding:3px; }
+
+.ajouter-forge::before,.ajouter-forge::after {
     content:""; height:1px; width:21%; background:linear-gradient(90deg,transparent,#925524);
 }
-.ajouter-forge summary::after { transform:scaleX(-1); }
-.ajouter-forge summary span {
+.ajouter-forge::after { transform:scaleX(-1); }
+.ajouter-forge span {
     display:grid; place-items:center; width:1.38em; aspect-ratio:1; border-radius:50%;
     color:#ffe4a3; background:radial-gradient(at 45% 28%,#974935,#50180c);
     border:2px solid #e6bf77; box-shadow:0 0 0 1px #70411e,0 3px 6px #39200657,inset 0 0 0 2px #522817;
     font:calc(var(--u)*6.5)/1 Georgia,serif; transition:transform .23s;
 }
-.ajouter-forge[open] summary span { transform:rotate(45deg); }
-.compte-ajouts { text-align:center; font-style:italic; margin:.6em 0; }
-.ajouter-forge .forge-grimoire-ligne .btn-rond-plus {
-    display:grid; place-items:center; border-radius:50%; border:1px solid #935322 !important;
-    background:#fff0c76b !important; font:bold 22px/1 serif;
-}
-.ajouter-forge .forge-grimoire-ligne:hover { outline:1px solid #834e1c; }
-.ajouter-forge .forge-grimoire-desc,.forge-dans-livre .forge-menus:empty,.page-forge .outils-enclume { display:none; }
-.ajouter-forge .forge-grimoire-ligne { padding:.48em .68em; }
+.ajouter-forge[aria-expanded=true] span { transform:rotate(45deg); }
+.forge-dans-livre .forge-menus:empty,.page-forge .outils-enclume { display:none; }
 .page-forge .ouvrir-guide,.page-codex:not(.au-centre) .ouvrir-grimoire-codex {
     display:flex; justify-content:center; align-items:center; gap:.6em; padding:.52em 0;
     font-size:calc(var(--u)*3.95) !important; font-weight:bold; color:#4b260e;
@@ -707,6 +700,99 @@
 .guide-effets .bulle-effet-cout { color:#754116; font-size:.92em; }
 @media (prefers-reduced-motion:no-preference) {
     #forge-livre-codex > * { transition:opacity .22s ease, transform .3s ease, visibility .3s; }
-    .ajouter-forge[open] #forge-menu-caracs { animation:apparition-ajouts .28s ease-out; }
+    .choix-forge:not([hidden]), .page-forge.lecture-guide .guide-effets, .page-codex:not(:has(.choix-forge:not([hidden]))) .bilan-enclume { animation:apparition-ajouts .28s ease-out; }
     @keyframes apparition-ajouts { from {opacity:0; transform:translateY(-.6em)} }
 }
+
+/* Création. Une page de choix occupe la place de l'aperçu. */
+.page-forge:not(.accueil-forge) > .entete-fiche,
+.page-forge #forge-surpuissance, .page-forge .ajouter-forge[hidden],
+.page-forge.lecture-guide > :is(#forge-livre-gauche,.ouvrir-grimoire-codex),
+.page-forge.lecture-guide .ouvrir-guide[aria-expanded=false],
+.page-forge:has(> .choix-forge:not([hidden])) > :not(.choix-forge),
+#choix-forge [hidden] { display:none !important; }
+.ajouter-forge { background:none; border:none; }
+#forge-livre-gauche .forge-tag-carac {
+    color:#fff5d4; background:linear-gradient(165deg,var(--lavis),var(--encre) 65%);
+    border-color:var(--encre); text-shadow:0 1px 2px #32170491;
+}
+#forge-livre-gauche #forge-contenu-carte { gap:.6em; padding:0 1%; }
+#forge-livre-gauche .forge-action { padding:.55em .65em; border-radius:.6em; }
+#forge-livre-gauche .forge-action::before { display:none; }
+#forge-livre-gauche .forge-ligne {
+    align-items:center; gap:.3em; padding:.15em .4em;
+    border-left:3px solid var(--encre) !important;
+    background:linear-gradient(90deg,color-mix(in srgb,var(--lavis) 18%,transparent),transparent 90%);
+}
+#forge-livre-gauche .forge-nom-effet { color:var(--encre) !important; font-size:1.04em; }
+#forge-livre-gauche .forge-sous-effet { margin:.28em 0 0 .6em; border-top:0; }
+#forge-livre-gauche .forge-sous-effet .forge-nom-effet::before { content:none; }
+#forge-livre-gauche .forge-controles { gap:.15em; }
+#forge-livre-gauche .forge-compteur { padding:0 .2em; gap:0; }
+#forge-livre-gauche .forge-compteur :is(button,b) { font-size:1em; width:1.6em; min-width:1.2em; height:auto; line-height:1.7; }
+#forge-livre-gauche .forge-element-pastille { font-size:.96em; display:inline-flex; align-items:center; gap:.25em; white-space:nowrap; }
+#forge-livre-gauche .forge-element-pastille small { font-size:.82em; color:#7e4c04; }
+#forge-livre-gauche .forge-menus { margin-top:.4em; border:0; padding:0; justify-content:center; gap:.9em; }
+#forge-livre-gauche .forge-menu-bouton { font-size:1em; padding:.28em 1.15em; }
+#forge-livre-gauche .forge-menu-bouton[aria-expanded=true] { outline:2px solid #995525; }
+#forge-livre-gauche .duree-active { margin-left:.5em; border-radius:1em; padding:.2em .5em; border:1px solid #755921; background:#fff1cd66; font-size:.94em; }
+#choix-forge:not([hidden]) { display:flex; flex:1; min-height:0; flex-direction:column; font-size:calc(var(--u)*3.65*var(--densite,1)); }
+#choix-forge header { display:flex; align-items:center; justify-content:center; position:relative; margin-bottom:.55em; border-bottom:1px solid #783e2166; }
+#choix-forge header button { position:absolute; right:0; border:1px solid #73421e; border-radius:50%; width:1.45em; height:1.45em; background:#ffe5ba60; color:#572910; font:calc(var(--u)*4)/1 serif; cursor:pointer; }
+#choix-forge header h3 { margin:.38em 0; color:#422510; font-size:calc(var(--u)*4.65); }
+#choix-forge :is(#forge-menu-caracs,.options-livre) {
+    display:flex; flex-flow:column; gap:.45em; flex:1; min-height:0; margin:0 !important;
+    padding:.3em !important; overflow-y:auto !important;
+}
+#choix-forge :is(.forge-grimoire-groupe,section) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.34em; border:0;
+    padding:.18em .34em .36em; margin:0; background:color-mix(in srgb,var(--lavis) 8%,transparent);
+}
+#choix-forge h4 {
+    grid-column:1/-1; margin:0; display:flex; align-items:center; gap:.6em;
+    font:small-caps bold 1.06em Georgia,serif; color:var(--encre) !important; border:0 !important;
+}
+#choix-forge h4::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,var(--encre),transparent); opacity:.5; }
+#choix-forge :is(.forge-grimoire-ligne,.option-livre) {
+    cursor:pointer; display:flex; width:100%; min-width:0; height:auto; align-items:center;
+    justify-content:space-between; gap:.26em; padding:.44em .48em; margin:0;
+    border:1px solid #77522966 !important; border-left:3px solid var(--encre,#84643e) !important;
+    border-radius:.35em !important; background:#ffefd779 !important;
+    color:#351e0e; font:bold 1em/1.12 'Almendra',serif; text-align:left; white-space:normal;
+}
+#choix-forge :is(.forge-grimoire-ligne,.option-livre):is(:hover,:focus-visible) { background:#fff2ce !important; outline:1px solid var(--encre,#97582c); }
+#choix-forge :is(.forge-grimoire-ligne,.option-livre) small { font-size:.79em; white-space:nowrap; color:#814206 !important; }
+#choix-forge .option-livre span small { display:block; font-style:italic; margin-top:.3em; }
+#choix-forge .options-livre > button { padding:.85em; font-size:1.08em; }
+.page-forge .guide-effets { min-height:0; flex:1; line-height:1.22; touch-action:pan-y; }
+.page-forge .guide-effets h3 { font-variant:small-caps; border-block:1px solid #82532063; padding:.2em; margin:.2em 0; }
+.page-forge .guide-effets article { padding:.35em .6em; margin:.3em 0; }
+.page-forge .guide-effets .bulle-effet-carac { display:none; }
+.page-forge .manuel { --encre:#87530d; }
+.page-forge .manuel .bulle-effet-titre { color:#754315; margin-bottom:.15em; }
+.apercu-forge .encart-surpuissance,.apercu-forge .carte-note.surpuissance {
+    display:inline-block; padding:.15em .45em; color:#805005 !important; font-weight:bold;
+    background:linear-gradient(100deg,#dfaa313b,#ffea9eab,#d6a44045); border-radius:.4em;
+}
+#choix-forge :is(.forge-grimoire-groupe,section,.options-livre > button) { flex:none; }
+#choix-forge .forge-grimoire-groupe { overflow:visible; }
+.page-forge .guide-effets:not(.manuel) article { display:flow-root; line-height:1.13; }
+.page-forge .guide-effets:not(.manuel) .bulle-effet-cout { font-size:.84em; float:right; }
+.page-forge .guide-effets:not(.manuel) .bulle-effet-titre { display:inline; margin-right:.4em; }
+.page-forge .guide-effets:not(.manuel) .bulle-effet-base { display:inline; }
+.page-forge .guide-effets:not(.manuel) article:has(.bulle-effet-base) .bulle-effet-cout { float:none; display:inline; margin-left:.45em; }
+.page-forge .guide-effets article details > summary { cursor:pointer; font-weight:bold; color:var(--encre); }
+.page-forge .guide-effets article details[open] > summary { margin-bottom:.3em; }
+#forge-livre-apercu .encart-montant { flex-wrap:wrap; }
+#forge-livre-apercu .carte-note { align-self:center; }
+#choix-forge .btn-rond-plus { transition:background-color .15s; transform:none; }
+#choix-forge .forge-grimoire-groupe > .lavis-carac { inset:0 !important; width:100% !important; height:100% !important; overflow:hidden; }
+/* Garder les commandes à portée même avec plusieurs états et une zone. */
+.bilan-enclume:has(.carte-effets > :nth-child(5)) { gap:.45em; }
+#forge-livre-apercu .carte-encre:has(.carte-effets > :nth-child(5)) { padding-block:1em; gap:.3em; }
+#forge-livre-apercu .carte-effets:has(> :nth-child(6)) {
+    display:flex !important; flex-wrap:wrap; align-items:center; justify-content:center;
+    gap:.3em .7em; line-height:1.08; font-size:calc(var(--u)*2.95);
+}
+#forge-livre-apercu .carte-effets:has(> :nth-child(6)) > div { margin:0 !important; }
+#forge-livre-apercu .carte-effets .encart-montant { flex-basis:100%; }
