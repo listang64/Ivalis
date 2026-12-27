@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js?v=2";
-import { doc, setDoc, onSnapshot, updateDoc, runTransaction, deleteField, FieldPath } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { doc, getDoc, setDoc, onSnapshot, updateDoc, runTransaction, deleteField, FieldPath } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 // =========================================================================
 //  TOUTE MODIFICATION PARTAGÉE DU DOCUMENT DE PARTIE PASSE PAR ICI
@@ -447,14 +447,39 @@ window.fermerPopupRencontre = function() {
     }
 };
 
-window.validerPopupRencontre = function() {
+window.validerPopupRencontre = async function() {
     if (typeof window.combatRPActif === "function" && window.combatRPActif()) return;
     if (typeof window.jouerSonClic === "function") window.jouerSonClic();
     // 1. On ferme le popup
     window.fermerPopupRencontre();
     // 2. On lance l'interface de combat
     window.ouvrirCombat();
+
+    // Reprendre une préparation interrompue entre les repères et les pions.
+    // À l'ouverture le cache du plateau peut être encore vide. Vérifier la
+    // sauvegarde avant de placer quoi que ce soit, uniquement sur ce poste.
+    const id = window.ID_PARTIE_COURANTE;
+    if (!id || !areneVideAPreparer()) return;
+    try {
+        const snap = await getDoc(doc(db, "Combat_VTT", id));
+        if (snap.metadata?.fromCache || Object.keys(snap.data()?.Tokens || {}).length) return;
+        if (id === window.ID_PARTIE_COURANTE && areneVideAPreparer()) {
+            await window.deployerCombatApresReperes();
+        }
+    } catch (e) {
+        console.error("Reprise du déploiement de l’arène :", e);
+    }
 };
+
+function areneVideAPreparer() {
+    const p = window.PARTIE_DATA;
+    return document.getElementById("fenetre-combat")?.style.display === "block"
+        && p && (p.Phase_Combat || "Preparation") === "Preparation"
+        && !p.ID_Rencontre && !p.Nettoyage_Fin_Combat && !p.Reinitialisation_En_Cours
+        && !window.combatRPActif?.() && !window.regimeDuJeu?.()?.etatPublie?.()
+        && window.pointApparition("Allié") && window.pointApparition("Ennemi")
+        && !Object.keys(window.TOKENS_VTT_DATA || {}).length;
+}
 
 window.COMBAT_INDEX_PERSO = 0;
 
@@ -8090,7 +8115,7 @@ window.demarrerPlacementApparition = function() {
             return;
         }
         window.arreterPlacementApparition();
-        window.enregistrerPointsApparition(points.allies, points.ennemis);
+        window.enregistrerPointsApparition(points.allies, points.ennemis, true);
     };
 
     const premiere = etapeSuivante(false);
@@ -8101,7 +8126,8 @@ window.demarrerPlacementApparition = function() {
     calque.style.display = "flex";
 };
 
-window.enregistrerPointsApparition = async function(allies, ennemis) {
+window.enregistrerPointsApparition = async function(allies, ennemis, placementManuel = false) {
+    const partie = window.ID_PARTIE_COURANTE;
     if (!window.ID_PARTIE_COURANTE) return;
     // Écriture immédiate en mémoire : la génération des pions qui suit ne doit
     // pas attendre l'aller-retour réseau pour connaître les deux repères.
@@ -8119,11 +8145,11 @@ window.enregistrerPointsApparition = async function(allies, ennemis) {
         console.error("Erreur d'enregistrement des points d'apparition :", e);
     }
 
-    // Poser les repères après une réinitialisation enchaîne sur la suite
-    // logique : les héros se déploient, puis la rencontre demande son
-    // apparition. Le drapeau est consommé tout de suite, pour qu'un
-    // replacement ultérieur des repères ne relance pas tout.
-    if (window.DEPLOIEMENT_APRES_REPERES) {
+    // Le premier placement et le rechargement du jeu n'ont pas le
+    // drapeau local de réinitialisation. Seul le poste qui vient de
+    // poser le dernier repère démarre la rencontre.
+    if (partie !== window.ID_PARTIE_COURANTE || window.combatRPActif?.()) return;
+    if (window.DEPLOIEMENT_APRES_REPERES || (placementManuel && areneVideAPreparer())) {
         window.DEPLOIEMENT_APRES_REPERES = false;
         await window.deployerCombatApresReperes();
     }
