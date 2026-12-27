@@ -47,15 +47,18 @@ await testerEnPartie(async ({p,wait})=>{
     await element('Feu')
     await p.waitForSelector(suite+':enabled')
     assert(await p.locator('.ajouter-forge').isHidden())
-    const pastille = p.locator('#forge-element-affichage .forge-element-pastille')
+    // (v668) Plus de bulle du bonus à côté de Magie : l'élément se change sur son symbole, devant l'attaque.
+    const pastille = p.locator('.forge-action .signe-forge.element')
     const ligne = id => p.locator('.forge-action .forge-nom-effet[data-bulle-effet='+id+']')
-    assert.match(await pastille.textContent(),/Brûlé.*5% Bonus/)
+    assert.equal(await pastille.textContent(),'🔥')
+    assert.equal(await p.locator('#forge-element-affichage').textContent(),'')
+    assert.doesNotMatch(await p.locator('.forge-entete').innerText(),/Bonus/i)
     assert.equal(await ligne('FEU').locator('.degats').textContent(),'4 dégâts')
     assert.equal(await ligne('EFF_BRULE').locator('.chance').textContent(),'5%')
     assert.equal(await p.locator('.forge-action .forge-element-pastille').count(),0)
     await pastille.tap()
     await element('Glace')
-    assert.match(await pastille.textContent(),/Glacé.*5% Bonus/)
+    assert.equal(await pastille.textContent(),'❄️')
     await p.tap('[data-menu=Effet]')
     await p.tap('.options-livre [data-bulle-effet=EFF_BRULE]')
     assert.equal(await ligne('EFF_BRULE').locator('.signe-forge').textContent(),'🔥')
@@ -67,17 +70,25 @@ await testerEnPartie(async ({p,wait})=>{
     await pastille.tap()
     await element('Feu')
     await p.tap(suite)
-    assert.deepEqual((await p.locator('#forge-menu-caracs button').evaluateAll(bs=>bs.map(b=>b.dataset.bulleEffet))).sort(),['FEU','SOIN'])
+    assert.deepEqual((await p.locator('#forge-menu-caracs button').evaluateAll(bs=>bs.map(b=>b.dataset.bulleEffet))).sort(),['SOIN'])   // (v668) une seule attaque
     await capture('choix')
-    await choisir('FEU')
-    assert(await p.locator('#modale-choix-element [data-element=Feu]').isDisabled())
-    await element('Glace')
+    await p.tap('[data-fa=fermer-choix]')
+    // Une carte forgée avant la v668, avec ses deux attaques, reste lisible et jouable.
+    await p.evaluate(()=>{
+        forgeState.actions.push({...forgeState.actions[0],idInst:'ANCIENNE',mods:{},modsDuree:{},zoneHexes:[],element:'Glace'})
+        rafraichirForge()
+    })
     await p.waitForSelector(suite+':enabled')
     assert.equal(await p.locator('.forge-action').count(),1)
     assert.equal(await p.locator('[data-menu=Type]').count(),1)
     const type=async id=>{await p.tap('[data-menu=Type]');await p.tap('.options-livre [data-bulle-effet='+id+']')}
     await type('DIST')
     await type('ZONE')
+    // (v668) La Zone ajoutée ouvre son éditeur ; ce qu'on y coche va sur l'attaque.
+    await p.waitForSelector('#modale-editeur-zone',{state:'visible'})
+    await capture('editeur-zone')
+    await p.evaluate(()=>{clicHexagoneZone(1,0);fermerEditeurZone(true)})
+    assert.deepEqual(await p.evaluate(()=>[forgeState.actions[0].element,forgeState.actions[0].zoneHexes.length>0]),['Feu',true])
     await p.evaluate(()=>{
         const a=forgeState.actions[0]
         a.zoneHexes=[{q:0,r:0},{q:1,r:0}];a.mods.ZONE=2
@@ -117,7 +128,7 @@ await testerEnPartie(async ({p,wait})=>{
     await lignes.nth(1).locator(`[aria-label="Descendre l'effet"]`).tap()
     await p.locator('.forge-action .forge-compteur .forge-btn-moins').first().tap()
     assert.deepEqual(await p.evaluate(()=>[forgeState.actions[0].element,forgeState.actions[0].mods,forgeState.actions[0].zoneHexes.length]),['Glace',{DIST:1,ZONE:2,DOT:1},2])
-    await p.waitForSelector(suite+':enabled')
+    assert(await p.locator(suite).isDisabled())   // (v668) l'attaque restante suffit
     await p.evaluate(()=>dissoudreCreationForge())
     await p.tap('[data-arme="Arme lourde CAC"]')
     await p.tap('.ajouter-forge')

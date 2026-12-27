@@ -532,7 +532,7 @@ await section(async () => {
     { type: "narration", textes: ["Varos vous toise.", "Il crache par terre."], jets: [], cerveaux: [{ para: 1, lignes: ["Varos → Kaya : confiance −7"] }] },
     { type: "joueur", textes: ["Kaya tente de l'apaiser.", "Elle sourit."], jets: [{ de: 17, mod: "+2", total: 19, carac: "CHARISME" }] },
     { type: "illustration", image: { Url: "x" }, textes: [], jets: [] }], "Chapitre IV — Le port"));
-  const attendu = "Chapitre IV — Le port\n\nVaros vous toise.\n\nIl crache par terre.\n\n[🧠 Fils invisibles : Varos → Kaya : confiance −7]\n\n[🎲 Jet de Charisme : 17 +2 = 19] Kaya tente de l'apaiser.\n\nElle sourit.";
+  const attendu = "Chapitre IV — Le port\n\nVaros vous toise.\n\nIl crache par terre.\n\n[🧠 Relations : Varos → Kaya : confiance −7]\n\n[🎲 Jet de Charisme : 17 +2 = 19] Kaya tente de l'apaiser.\n\nElle sourit.";
   verifier("(v463) les jets de dés au début de l'action du joueur, les fils invisibles après le paragraphe qu'ils ont fait bouger", t === attendu, JSON.stringify(t));
   await G(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); window.GRIMOIRE_RECIT.rendre(); }); await p.waitForTimeout(300);
   verifier("le mode DEV éteint : plus de roue, plus de « − »", !(await G(() => document.querySelector(".roue-sommaire, .moins-sommaire, .copie-sommaire"))));

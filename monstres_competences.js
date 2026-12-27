@@ -309,11 +309,14 @@ function incompatibleAvecArme(nomEffet, arme) {
 // tiroirs Spatial / Physique / Magique / Duree.
 const SLOTS_MODS = ["Spatial", "Physique", "Magique", "Duree"];
 
+// (v668) Trois types au plus par effet.
+const typesMecaniquesMonstre = (effet) => [effet.Type_Mecanique, effet.Type_Mecanique_2, effet.Type_Mecanique_3];
+
 function estRacine(effet) {
-    return effet.Type_Mecanique === "Action/Global" || effet.Type_Mecanique_2 === "Action/Global";
+    return typesMecaniquesMonstre(effet).includes("Action/Global");
 }
 function estModificateur(effet) {
-    return SLOTS_MODS.some(s => effet.Type_Mecanique === s || effet.Type_Mecanique_2 === s);
+    return typesMecaniquesMonstre(effet).some(t => SLOTS_MODS.includes(t));
 }
 function tagDe(effet) {
     const m = effet.Modificateur;
@@ -347,7 +350,8 @@ window.paletteEffetsMonstres = function() {
             id,
             ...d,
             Type_Mecanique:   normaliserType(d.Type_Mecanique, "Action/Global"),
-            Type_Mecanique_2: d.Type_Mecanique_2 ? normaliserType(d.Type_Mecanique_2) : "Aucun"
+            Type_Mecanique_2: d.Type_Mecanique_2 ? normaliserType(d.Type_Mecanique_2) : "Aucun",
+            Type_Mecanique_3: d.Type_Mecanique_3 ? normaliserType(d.Type_Mecanique_3) : "Aucun"
         };
     });
 };
@@ -608,18 +612,9 @@ function chantierAUneAttaque(chantier) {
 // d'être posé sur la carte en cours de fabrication.
 // (v518) ⚖️ LES RÈGLES DE LA FORGE ACTUELLE (competences.js), pour les techniques des monstres.
 const estSoinDeBaseMonstre = (n) => { const x = String(n || "").toLowerCase(); return (x.includes("soin") || x.includes("guérison") || x.includes("guerison")) && !x.includes("bouclier"); };
-const estAttaqueMagiqueMonstre = (n) => typeof window.estAttaqueElementaire === "function" && window.estAttaqueElementaire(n);
 function actionADegatsMagiquesMonstre(act) {
     const n = ((act && act.baseEffet && act.baseEffet.Nom) || "").toLowerCase();
     return n.includes("attaque magique") || estDistorsionMonstre(n) || (typeof window.estSortDeClasse === "function" && window.estSortDeClasse(n));
-}
-// attaqueEncorePermise (competences.js) : deux Attaques Magiques au plus, d'éléments différents, et rien d'autre.
-function deuxiemeAttaqueMagiquePermise(chantier, nomEffet) {
-    const attaques = chantier.actions.filter(a => estAttaqueDeBase(a.baseEffet.Nom));
-    if (!attaques.length) return true;
-    if (!estAttaqueMagiqueMonstre(nomEffet) || !attaques.every(a => estAttaqueMagiqueMonstre(a.baseEffet.Nom)) || attaques.length >= 2) return false;
-    const pris = new Set(attaques.map(a => a.element).filter(Boolean));
-    return (window.ELEMENTS_MAGIQUES || []).some(el => !pris.has(el.id));
 }
 function effetAutorise(chantier, effet, commeMod) {
     const nom = (effet.Nom || "").toLowerCase();
@@ -633,9 +628,8 @@ function effetAutorise(chantier, effet, commeMod) {
     const tag = tagDe(effet);
     if (tag && !chantier.tags.has(tag) && chantier.tags.size >= 2) return false;
 
-    // Une seule attaque de base par carte — (v518) ⚖️ règle Forge : sauf une deuxième Attaque Magique, dans un autre
-    // élément (attaqueEncorePermise, competences.js).
-    if (estAttaqueDeBase(effet.Nom) && chantierAUneAttaque(chantier) && !deuxiemeAttaqueMagiquePermise(chantier, effet.Nom)) return false;
+    // ⚖️ règle Forge : une seule attaque de base par carte, Attaque Magique comprise (v668).
+    if (estAttaqueDeBase(effet.Nom) && chantierAUneAttaque(chantier)) return false;
     // (v518) ⚖️ règle Forge : un seul soin par technique (socle ou sous-effet).
     if (estSoinDeBaseMonstre(effet.Nom) && chantier.actions.some(act => estSoinDeBaseMonstre(act.baseEffet.Nom))) return false;
     // (v518) ⚖️ règle Forge : Lumière et Magie du sang veulent une action à dégâts magiques.
@@ -717,7 +711,7 @@ function effetAutorise(chantier, effet, commeMod) {
     const dejaSurLaCarte = chantier.actions.some(act =>
         act.baseEffet.Nom === effet.Nom ||
         act.modsEffets.some(m => m.effet.Nom === effet.Nom));
-    if (dejaSurLaCarte && !(estAttaqueDeBase(effet.Nom) && !commeMod && deuxiemeAttaqueMagiquePermise(chantier, effet.Nom))) {
+    if (dejaSurLaCarte) {
         // Seule exception : re-piocher le mod déjà posé sur l'action courante,
         // ce qui revient simplement à l'empiler d'un cran de plus.
         const action = chantier.actions[chantier.actions.length - 1];
@@ -802,9 +796,7 @@ function poserAction(chantier, effetBase, count) {
     // ⚖️ règle Forge : une Attaque Magique est toujours liée à un élément —
     // celui d'une créature est tiré au sort.
     if (typeof window.estAttaqueElementaire === "function" && window.estAttaqueElementaire(effetBase.Nom)) {
-        // (v518) ⚖️ règle Forge : une deuxième Attaque Magique prend un AUTRE élément que la première.
-        const pris = new Set(chantier.actions.map(a => a.element).filter(Boolean));
-        const els = (window.ELEMENTS_MAGIQUES || []).filter(el => !pris.has(el.id));
+        const els = window.ELEMENTS_MAGIQUES || [];
         if (els.length > 0) act.element = els[Math.floor(Math.random() * els.length)].id;
     }
     // (⚖️ règle Forge, v260 : la Distorsion mentale n'a plus d'état du

@@ -5007,6 +5007,8 @@ window.ajouterLigneEffetHTML = function(id, data = {}) {
         Nom: data.Nom || "", Cout_PT: data.Cout_PT || "", Modificateur: data.Modificateur || "AUCUN",
         Type_Mecanique: normalizeTypeForEditor(data.Type_Mecanique),
         Type_Mecanique_2: data.Type_Mecanique_2 ? normalizeTypeForEditor(data.Type_Mecanique_2) : "Aucun",
+        // (v668) Nico : « rajouter une colonne Type Méc. 3, pour agrandir où l'effet est visible ».
+        Type_Mecanique_3: data.Type_Mecanique_3 ? normalizeTypeForEditor(data.Type_Mecanique_3) : "Aucun",
         Cible_Etat: data.Cible_Etat || "",
         Valeur: data.Valeur || 0, Pourcent_Base: data.Pourcent_Base || 0,
         Pourcent_Max: data.Pourcent_Max || 0, Tours: data.Tours || 0,
@@ -5021,6 +5023,7 @@ window.ajouterLigneEffetHTML = function(id, data = {}) {
 
     let optionsType1 = typesDispos.map(t => `<option value="${t}" ${d.Type_Mecanique === t ? 'selected' : ''}>${t}</option>`).join("");
     let optionsType2 = typesDispos.map(t => `<option value="${t}" ${d.Type_Mecanique_2 === t ? 'selected' : (t === 'Aucun' && !d.Type_Mecanique_2 ? 'selected' : '')}>${t}</option>`).join("");
+    let optionsType3 = typesDispos.map(t => `<option value="${t}" ${d.Type_Mecanique_3 === t ? 'selected' : ''}>${t}</option>`).join("");
 
     tr.innerHTML = `
         <td><input type="text" id="nom-${id}" value="${d.Nom}"></td>
@@ -5028,6 +5031,7 @@ window.ajouterLigneEffetHTML = function(id, data = {}) {
         <td><input type="text" id="mod-${id}" value="${d.Modificateur}" style="text-align: center;"></td>
         <td><select id="type1-${id}">${optionsType1}</select></td>
         <td><select id="type2-${id}">${optionsType2}</select></td>
+        <td><select id="type3-${id}">${optionsType3}</select></td>
         <td><input type="text" id="cible-${id}" value="${d.Cible_Etat}" placeholder="ex: poison"></td>
         <td><input type="number" id="val-${id}" value="${d.Valeur}" style="text-align: center;"></td>
         <td><input type="number" id="base-${id}" value="${d.Pourcent_Base}" style="text-align: center;"></td>
@@ -5050,7 +5054,7 @@ window.ajouterLigneEffetHTML = function(id, data = {}) {
         const sousLigne = document.createElement("tr");
         sousLigne.id = `ligne-zone-${id}`;
         sousLigne.innerHTML = `
-        <td colspan="13" style="font-size: 13px;">
+        <td colspan="14" style="font-size: 13px;">
             Coût des cases de la zone (vide = le PT de la ligne) : 1re case offerte ·
             2e <input type="text" id="zone-pct2-${id}" value="${val("Zone_Pct_2")}" style="width: 45px; text-align: center;"> % du coût de la technique ·
             3e <input type="text" id="zone-fixe3-${id}" value="${val("Zone_Fixe_3")}" style="width: 45px; text-align: center;"> ·
@@ -5074,7 +5078,7 @@ window.ajouterLigneEffetHTML = function(id, data = {}) {
         const sousLigne = document.createElement("tr");
         sousLigne.id = `ligne-persistance-${id}`;
         sousLigne.innerHTML = `
-        <td colspan="13" style="background: rgba(0,0,0,0.04);">
+        <td colspan="14" style="background: rgba(0,0,0,0.04);">
             <b>Persistance</b> — coût :
             <select id="pers-mode-${id}">
                 <option value="fixe" ${enPourcent ? "" : "selected"}>Fixe (colonne PT, ×5 = fatigue)</option>
@@ -5101,7 +5105,7 @@ window.ajouterLigneEffetHTML = function(id, data = {}) {
         const sousLigne = document.createElement("tr");
         sousLigne.id = `ligne-mult-persistance-${id}`;
         sousLigne.innerHTML = `
-        <td colspan="13" style="font-size: 13px; background: rgba(0,0,0,0.03);">
+        <td colspan="14" style="font-size: 13px; background: rgba(0,0,0,0.03);">
             Avec une <b>Persistance</b> sur la carte, chance de l'état × 
             <input type="text" id="mult-pers-lancement-${id}" value="${vide(data.Persistance_Mult_Lancement)}" placeholder="1" style="width: 50px; text-align: center;"> au lancement
             &nbsp;·&nbsp; × <input type="text" id="mult-pers-zone-${id}" value="${vide(data.Persistance_Mult_Zone)}" placeholder="1" style="width: 50px; text-align: center;"> dans la zone
@@ -5121,6 +5125,7 @@ window.sauvegarderEffetLigne = async function(id) {
         Modificateur: document.getElementById(`mod-${id}`).value.trim(),
         Type_Mecanique: document.getElementById(`type1-${id}`).value,
         Type_Mecanique_2: document.getElementById(`type2-${id}`).value,
+        Type_Mecanique_3: document.getElementById(`type3-${id}`).value,
         Cible_Etat: document.getElementById(`cible-${id}`).value.trim(),
         Valeur: parseFloat(document.getElementById(`val-${id}`).value) || 0,
         Pourcent_Base: parseFloat(document.getElementById(`base-${id}`).value) || 0,
@@ -5163,6 +5168,10 @@ window.sauvegarderEffetLigne = async function(id) {
 
     try {
         await setDoc(doc(db, "Combat_Effets", id), newData, { merge: true });
+        // (v668) La Forge, les monstres et le combat lisent ce cache : l'effet y change sans recharger la page.
+        const cache = window.EFFETS_BDD_CACHE || (window.EFFETS_BDD_CACHE = {});
+        cache[id] = { ...cache[id], ...newData };
+        window.completerEffetsDeSecours(cache);
         if (btn) {
             btn.innerText = "✔️"; btn.style.backgroundColor = "#00ffff"; btn.style.color = "#000";
             setTimeout(() => { btn.innerText = "💾"; btn.style.backgroundColor = "#1b6e3a"; btn.style.color = "white"; }, 1500);

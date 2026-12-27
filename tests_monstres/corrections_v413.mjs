@@ -266,7 +266,7 @@ await section(async () => {
   t1 = await tourComplet();
   const s = narrDe(t1);
   const bloc = (s.split("LES ÂMES PRÉSENTES")[1] || "").split("PERSONNAGES PRÊTS")[0];
-  verifier("le tour va au bout ; le MJ lit « LES ÂMES PRÉSENTES »", t1.fini && /--- LES ÂMES PRÉSENTES \(les fils invisibles\) ---/.test(s));
+  verifier("le tour va au bout ; le MJ lit « LES ÂMES PRÉSENTES »", t1.fini && /--- LES ÂMES PRÉSENTES \(leurs relations\) ---/.test(s));
   verifier("Doros : son métier et son humeur (en colère, et pourquoi)", /• Doros \(Docker\) — humeur : en colère \(Thorin l'a humilié\)/.test(bloc), (bloc.match(/• Doros[^\n]*/) || [""])[0]);
   verifier("…son caractère (impulsif, très orgueilleux, pas du tout prudent), sa valeur, son objectif, sa faille, son masque",
            /Caractère : impulsif, très orgueilleux, pas du tout prudent/.test(bloc) && /Valeurs : l'honneur/.test(bloc) && /Objectif : Venger son honneur contre Thorin/.test(bloc) && /Faille : Il ne sait pas pardonner/.test(bloc) && /Masque public : Bourru/.test(bloc),

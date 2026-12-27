@@ -324,7 +324,7 @@ function montrerSocial(el) {
     try { lignes = JSON.parse(el.dataset.social || "[]"); } catch (e) {}
     let bulle = document.getElementById("bulle-social");
     if (!bulle) { bulle = document.createElement("div"); bulle.id = "bulle-social"; document.body.appendChild(bulle); }
-    bulle.innerHTML = `<div class="titre-bulle-social">Les fils invisibles</div>` + lignes.map(l => `<div class="ligne-bulle-social">${echapper(l)}</div>`).join("");
+    bulle.innerHTML = `<div class="titre-bulle-social">Relations</div>` + lignes.map(l => `<div class="ligne-bulle-social">${echapper(l)}</div>`).join("");
     const r = el.getBoundingClientRect();
     bulle.style.left = Math.max(8, Math.min(window.innerWidth - 300, r.right + 8)) + "px";
     bulle.style.top = Math.max(8, Math.min(window.innerHeight - 40 - 22 * lignes.length, r.top - 6)) + "px";
@@ -1035,7 +1035,7 @@ function texteDuChapitre(entrees, titre) {
             if (k === 0 && (e.jets || []).length)
                 p = e.jets.map(j => `[🎲 Jet de ${nomCaracJoli(j.carac) || "dé"} : ${j.de}${j.mod ? " " + j.mod : ""} = ${j.total}${j.de === 20 ? ", réussite critique" : j.de === 1 ? ", échec critique" : ""}]`).join(" ") + " " + p;
             blocs.push(p);
-            (e.cerveaux || []).filter(c => c && Number(c.para) === k).forEach(c => (c.lignes || []).forEach(l => blocs.push(`[🧠 Fils invisibles : ${l}]`)));
+            (e.cerveaux || []).filter(c => c && Number(c.para) === k).forEach(c => (c.lignes || []).forEach(l => blocs.push(`[🧠 Relations : ${l}]`)));
         });
     }
     return blocs.join("\n\n");

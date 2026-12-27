@@ -265,7 +265,7 @@ await section(async () => {
   await cliquer("#grimoire-param-deverrouiller");
   await attendreQue(() => G(() => !!document.getElementById("grimoire-param-liens")), 4000);
   const e = await G(() => { const el = document.getElementById("grimoire-param-liens"); return el ? el.textContent.trim() + " / " + el.closest(".encart-parametres").dataset.cat : ""; });
-  verifier("les Paramètres ont leur entrée, chez le Maître du Jeu", e === "Les fils invisibles / mj", e);
+  verifier("les Paramètres ont leur entrée, chez le Maître du Jeu", e === "Relations / mj", e);
   await cliquer("#grimoire-param-liens");
   verifier("le livre tourne jusqu'à leur double page (après les Aventuriers)", await attendreQue(surLaDoublePage, 8000)
            && await G(() => window.GRIMOIRE.indexDe(window.GRIMOIRE.pagesLiens()[0]) > window.GRIMOIRE.indexDe(window.GRIMOIRE.pagesFiches().slice(-1)[0] || null)));

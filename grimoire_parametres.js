@@ -43,7 +43,7 @@
               ["cles", "Clés API", () => window.ouvrirClesApi && window.ouvrirClesApi("etape-menu-parametres")],
               // (v416) Nico : « vire les fils invisibles du sommaire et mets-les dans les paramètres » :
               // l'outil de Nico et Ben pour lire et corriger les relations des PNJ (grimoire_liens.js).
-              ["liens", "Les fils invisibles", () => ouvrirLesLiens()],
+              ["liens", "Relations", () => ouvrirLesLiens()],
               // (v421) Nico : « mets un truc dans paramètres » : les types de rencontre des derniers chapitres.
               ["rencontres", "Rencontres récentes", () => ouvrirRencontres()]
           ] },
@@ -444,7 +444,7 @@
     function ouvrirLesLiens() {
         if (!window.GRIMOIRE_LIENS || !G().enPartie()) {
             const t = document.querySelector('.encart-parametres[data-cat="mj"] .texte-parametres');
-            if (t) t.textContent = "Les fils invisibles se lisent en partie : ouvre d'abord une partie.";
+            if (t) t.textContent = "Les relations se lisent en partie : ouvre d'abord une partie.";
             return;
         }
         retourDesLiens = true;

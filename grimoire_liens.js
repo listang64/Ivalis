@@ -31,7 +31,7 @@
 //  quitte (on ne l'atteint plus en tournant les pages depuis les Aventuriers).
 // =========================================================================
 
-import { ouvrirConstellation } from "./constellation.js?v=1";
+import { ouvrirConstellation } from "./constellation.js?v=2";
 
 const G = () => window.GRIMOIRE;
 const S = () => window.SOCIAL;
@@ -163,7 +163,7 @@ function htmlGauche() {
         : vue.retourGroupe ? `<button type="button" class="lien-fiche retour-liens" data-action="liens" data-cb="groupe">← Revenir au groupe</button>`
         : vue.retourGestion ? `<button type="button" class="lien-fiche retour-liens" data-action="liens" data-cb="gestion">← Revenir à la gestion du camp</button>` : "";
     if (!P || !a) return `<div class="contenu-page page-liens-gauche">
-        <div class="entete-liens">${lavis(TEINTE_LIENS, "liens-titre")}<span class="titre-page-fiche">Les fils invisibles</span></div>${FLEURON}
+        <div class="entete-liens">${lavis(TEINTE_LIENS, "liens-titre")}<span class="titre-page-fiche">Relations</span></div>${FLEURON}
         <p class="fiche-attente">${vue.charge === 1 ? "Le livre cherche les âmes de la partie…" : "Aucune âme n'est encore connue dans cette partie : elles naissent avec les personnages nommés du récit."}</p>${retour}</div>`;
     const ps = P.psycheValide(a.psyche), f = (vue.reseau.fiches || {})[a.ref || id] || {}, h = herosDe(id);
     const qui = a.type === "heros" ? [h && h.race, h && h.classe].filter(Boolean).join(", ") || "Héros"
@@ -175,7 +175,7 @@ function htmlGauche() {
     const souvenirs = (vue.souvenirs || []).slice().sort((x, y) => (Number(y.tour) || 0) - (Number(x.tour) || 0) || (Number(y.Le) || 0) - (Number(x.Le) || 0))
         .slice(0, 30).map(sv => `<li>${sv.dateJeu ? `<span class="date-liens">${echapper(sv.dateJeu)}</span> ` : ""}« ${echapper(sv.texte)} »</li>`).join("");
     return `<div class="contenu-page page-liens-gauche defile-fiche">
-        <div class="entete-liens">${lavis(TEINTE_LIENS, "liens-titre")}<span class="titre-page-fiche">Les fils invisibles</span></div>${FLEURON}${retour}
+        <div class="entete-liens">${lavis(TEINTE_LIENS, "liens-titre")}<span class="titre-page-fiche">Relations</span></div>${FLEURON}${retour}
         <div class="identite-liens">${medaillon(id, "grand")}<div>
           <div class="nom-liens">${echapper(a.nom)}${a.statut === "mort" ? ` <span class="mort-liens">† mort</span>` : ""}</div>
           <div class="qui-liens">${echapper(qui)}</div>

@@ -1262,7 +1262,7 @@ window.demarrerCiblage = async function(idCarte, options) {
     // et jamais comme un effet "Durée +" dans act.mods.
     const estEtatEtourdi = (eff) => {
         if (!eff) return false;
-        const champs = [eff.Nom, eff.Cible_Etat, eff.Type_Mecanique, eff.Type_Mecanique_2];
+        const champs = [eff.Nom, eff.Cible_Etat, eff.Type_Mecanique, eff.Type_Mecanique_2, eff.Type_Mecanique_3];
         return champs.some(v => {
             const s = (v || "").toLowerCase();
             return s.includes("étourdi") || s.includes("etourdi");
@@ -1295,7 +1295,7 @@ window.demarrerCiblage = async function(idCarte, options) {
     // Même principe que estEtatEtourdi, pour l'état Confusion.
     const estEtatConfusion = (eff) => {
         if (!eff) return false;
-        const champs = [eff.Nom, eff.Cible_Etat, eff.Type_Mecanique, eff.Type_Mecanique_2];
+        const champs = [eff.Nom, eff.Cible_Etat, eff.Type_Mecanique, eff.Type_Mecanique_2, eff.Type_Mecanique_3];
         return champs.some(v => (v || "").toLowerCase().includes("confus"));
     };
 

@@ -123,11 +123,9 @@ await section(async () => {
     const POUSSEE = e("Poussée", "FORCE"), ILLU = e("Illusion", "CHARISME"), TEN = e("Ténèbres", "INTELLIGENCE");
     const ok = (ch, eff, mod) => R.effetAutorise(ch, eff, !!mod);
     const out = {};
-    // Deux Attaques Magiques, d'éléments différents ; pas de troisième ; pas d'Attaque légère avec elles.
+    // (v668) Une seule Attaque Magique ; pas d'Attaque légère avec elle.
     let c = R.nouveauChantier("Magie", 3); const a1 = R.poserAction(c, AM, 1);
-    out.deuxiemeAM = ok(c, AM); const a2 = R.poserAction(c, AM, 1);
-    out.elementsDiff = !!a1.element && !!a2.element && a1.element !== a2.element;
-    out.troisiemeAM = ok(c, AM); out.legereApres = ok(c, AL);
+    out.element = !!a1.element; out.deuxiemeAM = ok(c, AM); out.legereApres = ok(c, AL);
     // Un seul soin.
     c = R.nouveauChantier("Magie", 3); R.poserAction(c, SOIN, 1);
     out.soin2 = ok(c, SOIN2); out.soinMod = ok(c, SOIN2, true);
@@ -149,8 +147,7 @@ await section(async () => {
     c = R.nouveauChantier("Sans arme / Arme rp", 3); out.tenebresSansArme = window.estSortDeClasse ? ok(c, TEN) : false;
     return out;
   });
-  verifier("une deuxième Attaque Magique, dans un autre élément", r.deuxiemeAM && r.elementsDiff, JSON.stringify(r));
-  verifier("…pas de troisième, ni d'Attaque légère avec elles", !r.troisiemeAM && !r.legereApres);
+  verifier("(v668) une seule Attaque Magique, liée à un élément ; ni deuxième, ni Attaque légère avec elle", r.element && !r.deuxiemeAM && !r.legereApres, JSON.stringify(r));
   verifier("un seul soin par technique (socle ou sous-effet)", !r.soin2 && !r.soinMod);
   verifier("la Distance : pas avec une arme de contact, oui avec une arme polyvalente ou sur un soin", !r.distCAC && r.distSoin && r.distPoly);
   verifier("Lumière : seulement sur des dégâts magiques ; Magie du sang aussi, à un cran", !r.lumPhys && r.lumMag && r.sangMag && r.sangMax === 1);

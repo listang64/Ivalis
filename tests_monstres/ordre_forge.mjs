@@ -71,15 +71,12 @@ await testerEnPartie(async({p,wait})=>{
     assert.equal(await p.locator('[data-menu=Type]').count(),1)
     if(process.env.CAPTURES)await p.screenshot({path:process.env.CAPTURES+'/mouvements.jpg'})
     assert(await p.locator(".bilan-enclume").evaluate(el=>el.scrollHeight<=el.clientHeight+1),"Les commandes doivent rester visibles")
-    await p.tap(suite)
-    await p.tap(bouton('FEU'))
-    for(const id of ['Foudre','Arcane','Glace'])assert(await p.locator('#modale-choix-element [data-element='+id+']').isDisabled())
-    await p.tap('#modale-choix-element [data-element=Feu]')
+    assert(await p.locator(suite).isDisabled())   // (v668) une seule attaque magique, et aucun soin à proposer
     await p.evaluate(()=>{
         forgeState.actions=[]
         ajouterComposantPrincipal('PUR')
         modifierModCount(forgeState.actions[0].idInst,'PROV',1)
     })
     assert.deepEqual(await lire(),[['PUR',[]]])
-    console.log('Menus, incompatibilités, deux éléments et isolation des mouvements vérifiés')
+    console.log('Menus, incompatibilités, attaque unique et isolation des mouvements vérifiés')
 })

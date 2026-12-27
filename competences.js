@@ -1307,13 +1307,9 @@ function estUneAttaqueDeBase(nom) {
            (typeof window.estDistorsionMentale === "function" ? window.estDistorsionMentale(n) : /distorsion|pouvoir/i.test(n));   // la Distorsion mentale, ex-Mots de pouvoir
 }
 
-// DEUX ATTAQUES MAGIQUES, DEUX ÉLÉMENTS (Nico : « qu'on puisse mettre deux
-// attaques magiques différentes sur une même compétence »). Une carte ne
-// porte qu'une attaque de base — sauf l'Attaque Magique, qui peut s'y poser
-// une deuxième fois, dans un AUTRE élément : une boule de feu suivie d'un
-// éclat de glace. Seulement entre Attaques Magiques : une Attaque légère ne
-// s'ajoute pas à un sort, ni l'inverse.
-const MAX_ATTAQUES_MAGIQUES = 2;
+// UNE SEULE ATTAQUE DE BASE PAR CARTE, l'Attaque Magique comprise. (v668) Nico :
+// « ne pas pouvoir rajouter une attaque magique lorsqu'il y en a déjà une ». Une
+// carte forgée avant avec deux éléments reste lisible et jouable.
 function estAttaqueMagiqueForge(nom) {
     return typeof window.estAttaqueElementaire === "function" && window.estAttaqueElementaire(nom);
 }
@@ -1324,18 +1320,9 @@ function elementsPrisSurLaCarte(sauf) {
         .filter(a => a !== sauf && a.element && estAttaqueMagiqueForge(a.baseEffet && a.baseEffet.Nom))
         .map(a => a.element);
 }
-// Cette attaque de base peut-elle encore se poser sur la carte ?
-function attaqueEncorePermise(nom) {
-    const attaques = ((window.forgeState && window.forgeState.actions) || [])
-        .filter(a => estUneAttaqueDeBase(a.baseEffet && a.baseEffet.Nom));
-    if (attaques.length === 0) return true;
-    if (!estAttaqueMagiqueForge(nom)) return false;
-    if (!attaques.every(a => estAttaqueMagiqueForge(a.baseEffet && a.baseEffet.Nom))) return false;
-    if (attaques.length >= MAX_ATTAQUES_MAGIQUES) return false;
-    const pris = new Set(elementsPrisSurLaCarte());
-    return (window.ELEMENTS_MAGIQUES || []).some(el => !pris.has(el.id));
-}
-window.attaqueEncorePermiseForge = attaqueEncorePermise;
+// La carte porte-t-elle déjà son attaque de base ?
+const attaqueDejaPosee = () => ((window.forgeState && window.forgeState.actions) || [])
+    .some(a => estUneAttaqueDeBase(a.baseEffet && a.baseEffet.Nom));
 
 // LA RISTOURNE DE L'ÉTALEMENT : la part étalée du coût est divisée par 1,3
 // pour tout le monde (Nico, v237 : « monte à 1,4 pour le Profanateur et 1,3
@@ -1681,10 +1668,13 @@ function effetsDeLaForge(garder) {
             id: id,
             ...data,
             Type_Mecanique: normalizeForgeType(data.Type_Mecanique, "Action/Global"),
-            Type_Mecanique_2: data.Type_Mecanique_2 ? normalizeForgeType(data.Type_Mecanique_2) : "Aucun"
+            Type_Mecanique_2: data.Type_Mecanique_2 ? normalizeForgeType(data.Type_Mecanique_2) : "Aucun",
+            Type_Mecanique_3: data.Type_Mecanique_3 ? normalizeForgeType(data.Type_Mecanique_3) : "Aucun"
         };
     });
 }
+// (v668) Les menus où un effet se range : jusqu'à trois (Paramètres, « Type Méc. » 1, 2 et 3).
+const typesMecaniques = (e) => [e.Type_Mecanique, e.Type_Mecanique_2, e.Type_Mecanique_3];
 
 // =========================================================================
 
@@ -1852,7 +1842,7 @@ window.ouvrirMenuAjoutForge = function() {
     const capAtteint = window.forgeState.isCapReached;
 
     // 🔻 On vérifie si une attaque a déjà été posée sur le parchemin
-    const aDejaUneAttaque = window.forgeState.actions.some(act => estUneAttaqueDeBase(act.baseEffet.Nom));
+    const aDejaUneAttaque = attaqueDejaPosee();
     // (v391) Nico : « quand dans la Forge on met un soin, qu'on ne puisse plus mettre un
     // autre effet de soin » : un seul soin par technique, comme une seule attaque.
     const aDejaUnSoin = window.forgeState.actions.some(act => estUnSoinDeBase(act.baseEffet.Nom));
@@ -1863,7 +1853,7 @@ window.ouvrirMenuAjoutForge = function() {
             // Dans le livre, après le premier choix, ce menu sert au bouton Attaque / Soin.
             if (typeDeForge(e) === "Initiative +") return false;
             if (dansLivre && window.forgeState.actions.length && !sourceForge(e)) return false;
-            const estRacine = mouvementForge(e) || e.Type_Mecanique === "Action/Global" || e.Type_Mecanique_2 === "Action/Global";
+            const estRacine = mouvementForge(e) || typesMecaniques(e).includes("Action/Global");
             return mod === carac && estRacine;
         });
 
@@ -1874,8 +1864,7 @@ window.ouvrirMenuAjoutForge = function() {
                 const isArmeIncompatible = estIncompatibleAvecArme(eff.Nom, window.forgeState.armePrincipale);
                 
                 // 🔻 On verrouille si c'est une attaque et qu'il y en a déjà une sur la carte
-                // (une deuxième Attaque Magique, d'un autre élément, reste permise).
-                const isAttackLocked = aDejaUneAttaque && estUneAttaqueDeBase(eff.Nom) && !attaqueEncorePermise(eff.Nom);
+                const isAttackLocked = aDejaUneAttaque && estUneAttaqueDeBase(eff.Nom);
 
                 // Empoisonnement doit toujours être lié à une source de dégât (une attaque
                 // quelque part sur la carte détermine son type de dégât) : verrouillé tant
@@ -1921,7 +1910,7 @@ window.fermerMenuAjoutForge = function() {
 };
 
 function isEffetPhysique(effet) {
-    return effet && (effet.Type_Mecanique === "Physique" || effet.Type_Mecanique_2 === "Physique");
+    return effet && typesMecaniques(effet).includes("Physique");
 }
 // Un sous-effet SEULEMENT physique : la Magie n'a pas de menu Physique, mais
 // un effet rangé aussi au menu Magique (Lumière, Confusion, Peur,
@@ -1929,7 +1918,7 @@ function isEffetPhysique(effet) {
 // d'arme.
 function estSeulementPhysique(effet) {
     if (!isEffetPhysique(effet)) return false;
-    return ![effet.Type_Mecanique, effet.Type_Mecanique_2].some(t => ["Magique", "Spatial", "Duree"].includes(t));
+    return !typesMecaniques(effet).some(t => ["Magique", "Spatial", "Duree"].includes(t));
 }
 
 // LE SOUS-EFFET DISTANCE N'EST PAS POUR TOUTES LES ARMES (règle de Nico) :
@@ -1999,7 +1988,7 @@ window.selectionnerArme = function(arme) {
 window.ajouterComposantPrincipal = function(effetId) {
     const eff = window.forgeState.effetsBDD.find(e => e.id === effetId);
     if (!eff || typeDeForge(eff)==="Initiative +" || !ajoutPossible(eff)) return;
-    if (estUneAttaqueDeBase(eff.Nom) && !attaqueEncorePermise(eff.Nom)) return;
+    if (estUneAttaqueDeBase(eff.Nom) && attaqueDejaPosee()) return;
     const poser = lien => {
         const suite = insererAction(window.forgeState.actions,eff,lien);
         if (erreurComposition(suite)) return;
@@ -2254,6 +2243,10 @@ window.attacherModificateur = function(selectElement, idInst) {
     }
     window.modifierModCount(idInst, modId, 1);
     selectElement.value = "";
+    // (v668) Nico : « quand on ajoute une zone, ça ouvre l'éditeur de zone automatiquement ».
+    // Le dessin de la carte a pu ranger la Zone sur l'attaque : on ouvre là où elle est.
+    const porteur = modEff && modEff.Nom === "Zone" && window.forgeState.actions.find(a => a.mods[modId]);
+    if (porteur) window.ouvrirEditeurZone(porteur.idInst);
 };
 
 // =========================================================================
@@ -3243,7 +3236,7 @@ function menusDuLivre(act, bilan) {
     for (const mod of groupe.length ? effetsBDD : []) {
         if (groupe.some(a=>a.mods[mod.id])) continue;
         const type = typeDeForge(mod);
-        const familles = [mod.Type_Mecanique, mod.Type_Mecanique_2];
+        const familles = typesMecaniques(mod);
         if (sourceForge(mod) || type === "Durée +" || !type && !mouvementForge(mod) && !soutienForge(mod) && !familles.some(f => ["Spatial","Duree","Durée","Magique"].includes(f)
             || (f === "Physique" && armePrincipale !== "Magie"))) continue;
         const nom = type || nettoyerNomEffet(mod.Nom), cle = nom.toLocaleLowerCase("fr");
@@ -3317,9 +3310,11 @@ function libelleLigneForge(eff, n, act, puissance) {
         const brut = parseFrenchFloat(eff.Valeur) * n;
         const m = soin ? puissance.soin : puissance.attaque;
         const total = m > 1 ? Math.round(brut * m) : brut;
-        const icone = soin ? "✚" : elementDeLAction(act)?.icone;
+        const element = soin ? null : elementDeLAction(act);
+        const signe = !element ? pictogramme(soin && "✚")
+            : `<button type="button" class="signe-forge element" title="Changer l’élément de l’attaque (${element.nom})" onclick="window.changerElementForge('${act.idInst}')">${element.icone}</button>`;
         const texte = nombreForge(total) + (soin ? " PV" : total > 1 ? " dégâts" : " dégât");
-        return pictogramme(icone) + nom + (total > 0 ? valeur(texte,
+        return signe + nom + (total > 0 ? valeur(texte,
             (soin ? "soin" : "degats") + (m > 1 ? " renforce" : ""),
             (soin ? "Soin" : "Dégâts avant réduction") + (m > 1 ? " · Surpuissance ×" + nombreForge(m) : "")) : "");
     }
@@ -3382,25 +3377,9 @@ window.rafraichirForge = function() {
     // montre tous : c'est sur eux que se partage la résistance d'une cible.
     const affichageElement = document.getElementById("forge-element-affichage");
     if (affichageElement) {
-        affichageElement.replaceChildren();
-        if (!livre) affichageElement.innerText = elements.map(el => `${el.icone} ${el.nom.toUpperCase()}`).join("  ");
-        else for (const act of window.forgeState.actions) {
-            const el = elementDeLAction(act);
-            if (!el) continue;
-            const bonus = chanceOfferteSur(effetDeLElement(el), act);
-            const bouton = document.createElement("button");
-            bouton.type = "button";
-            bouton.className = "forge-element-pastille";
-            bouton.title = `Changer l’élément de l’attaque (${el.nom})`;
-            bouton.onclick = () => window.changerElementForge(act.idInst);
-            bouton.textContent = el.icone + " " + (bonus ? el.etat : el.nom);
-            if (bonus) {
-                const mention = document.createElement("small");
-                mention.textContent = `+${nombreForge(bonus)}% Bonus`;
-                bouton.append(mention);
-            }
-            affichageElement.append(bouton);
-        }
+        // (v668) Nico : « retire la bulle du bonus dû à l'élément, à côté de la bulle Magie ». Dans le
+        // livre, l'élément se change en touchant son symbole, devant l'attaque (libelleLigneForge).
+        affichageElement.innerText = livre ? "" : elements.map(el => `${el.icone} ${el.nom.toUpperCase()}`).join("  ");
     }
 
     document.getElementById("forge-cout-pc").innerText = totalPC.toFixed(1) + " PC";
@@ -3446,7 +3425,7 @@ window.rafraichirForge = function() {
         if (type === "Physique" && window.forgeState.armePrincipale === "Magie") return "";
 
         let modsDispos = window.forgeState.effetsBDD.filter(e =>
-            (e.Type_Mecanique === type || e.Type_Mecanique_2 === type) && e.Nom !== "Durée +"
+            typesMecaniques(e).includes(type) && e.Nom !== "Durée +"
         );
         let options = "";
 

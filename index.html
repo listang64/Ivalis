@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="grimoire_carte.css?v=15">
   <link rel="stylesheet" href="grimoire_regions.css?v=23">
   <link rel="stylesheet" href="loupe_cartes.css?v=11">
-  <link rel="stylesheet" href="grimoire_fiches.css?v=35">
+  <link rel="stylesheet" href="grimoire_fiches.css?v=36">
   <link rel="stylesheet" href="grimoire_lieux.css?v=11">
   <link rel="stylesheet" href="grimoire_creation.css?v=14">
   <link rel="stylesheet" href="grimoire_combats.css?v=3">
@@ -47,7 +47,7 @@
   <link rel="stylesheet" href="grimoire_techniques.css?v=9">
   <link rel="stylesheet" href="vocal.css?v=11">
   <link rel="stylesheet" href="son_postit.css?v=8">
-  <link rel="stylesheet" href="menu_livre.css?v=9">
+  <link rel="stylesheet" href="menu_livre.css?v=10">
   <link rel="stylesheet" href="voyage_rp.css?v=3">
   <link rel="stylesheet" href="studio_marche.css?v=1">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
@@ -1527,18 +1527,19 @@
         <table class="table-effets-ivalis">
           <thead>
             <tr>
-              <th style="width: 10%;">Nom</th>
-              <th style="width: 5%;">PT</th>
+              <th style="width: 9%;">Nom</th>
+              <th style="width: 4%;">PT</th>
               <th style="width: 8%;">Mod.</th>
-              <th style="width: 9%;">Type Méc. 1</th>
-              <th style="width: 9%;">Type Méc. 2</th>
-              <th style="width: 8%;">Cible/État</th>
+              <th style="width: 8%;">Type Méc. 1</th>
+              <th style="width: 8%;">Type Méc. 2</th>
+              <th style="width: 8%;">Type Méc. 3</th>
+              <th style="width: 7%;">Cible/État</th>
               <th style="width: 4%;">Val.</th>
               <th style="width: 4%;">%Base</th>
               <th style="width: 4%;">%Max</th>
               <th style="width: 4%;">Trs</th>
-              <th style="width: 15%;">Description (Joueur)</th>
-              <th style="width: 14%;">Notes (MJ)</th>
+              <th style="width: 13%;">Description (Joueur)</th>
+              <th style="width: 13%;">Notes (MJ)</th>
               <th style="width: 6%; text-align: center;">Action</th>
             </tr>
           </thead>
@@ -2192,7 +2193,7 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=536"></script>
+<script src="trace_combat.js?v=537"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2203,7 +2204,7 @@
 <script src="police_titres.js?v=2"></script>
 <script src="sous_menu.js?v=8"></script>
 <script src="grimoire.js?v=83"></script>
-<script src="grimoire_parametres.js?v=24"></script>
+<script src="grimoire_parametres.js?v=25"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=7"></script>
 <!-- LA CARTE DES IMPORTS : LE MÊME NUMÉRO DE VERSION POUR TOUT LE MONDE.
@@ -2261,7 +2262,7 @@
 <!-- LE CHEF D'ORCHESTRE : le seul fichier qui voie toutes les pièces. -->
 <script type="module" src="regime_cerveau.js?v=59"></script>
 <!-- LES FILS INVISIBLES (v411) : les âmes des PNJ et des héros, leurs liens (social_pur.js calcule). -->
-<script type="module" src="social.js?v=26"></script>
+<script type="module" src="social.js?v=27"></script>
 <!-- LA COMPAGNIE (v418) : les PNJ qui suivent le groupe (groupe_pur.js calcule). -->
 <script type="module" src="groupe.js?v=11"></script>
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
@@ -2269,11 +2270,11 @@
 <script type="module" src="regles_regions.js?v=1"></script>
 <script type="module" src="ia_master.js?v=78"></script>
 <script type="module" src="illustrations_recit.js?v=27"></script>
-<script type="module" src="app.js?v=229"></script>
+<script type="module" src="app.js?v=230"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=7"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
-<script type="module" src="grimoire_recit.js?v=68"></script>
+<script type="module" src="grimoire_recit.js?v=69"></script>
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
 <script type="module" src="vocal.js?v=11"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
@@ -2283,7 +2284,7 @@
 <script type="module" src="grimoire_fiches.js?v=48"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->
-<script type="module" src="grimoire_membres.js?v=17"></script>
+<script type="module" src="grimoire_membres.js?v=18"></script>
 <script type="module" src="grimoire_lieux.js?v=20"></script>
 <script type="module" src="son_postit.js?v=3"></script>
 <!-- (v517) Les fiches des monstres en combat ; le style gravure des images (avatars du camp, lieux). -->
@@ -2292,7 +2293,7 @@
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
 <script type="module" src="grimoire_combats.js?v=4"></script>
 <!-- LES FILS INVISIBLES DANS LE LIVRE (v414) : la fiche et le radar des âmes de la partie. -->
-<script type="module" src="grimoire_liens.js?v=19"></script>
+<script type="module" src="grimoire_liens.js?v=20"></script>
 <!-- (v497) Les liens forts : l'amitié profonde et l'amour (post-its du joueur, marques des listes). -->
 <script type="module" src="liens_forts.js?v=2"></script>
 <script type="module" src="dictee_plume.js?v=1"></script>
@@ -2330,7 +2331,7 @@
 <!-- (v512) Gestion du camp et Expédition sur deux feuilles de parchemin, devant le camp. -->
 <script type="module" src="camp_feuilles.js?v=7"></script>
 <!-- LA GESTION DU CAMP (v481) : la double page du livre (la caisse, les provisions, le bilan, les tâches, l'intendant). -->
-<script type="module" src="grimoire_gestion.js?v=24"></script>
+<script type="module" src="grimoire_gestion.js?v=25"></script>
 <!-- LES EXPÉDITIONS (v483) : monter l'expédition, ses places et ses suiveurs, son départ et son retour, le mode arène. -->
 <script type="module" src="expedition.js?v=42"></script>
 <!-- LE RETOUR AU CAMP (v484) : les événements, les affinités, le rapport de l'intendant. -->
@@ -2363,7 +2364,7 @@
 <script src="blessures.js?v=6"></script>
 <script type="module" src="creation_personnage.js?v=34"></script>
 <script type="module" src="classes.js?v=53"></script>
-<script type="module" src="competences.js?v=100"></script>
+<script type="module" src="competences.js?v=101"></script>
 <script type="module" src="talents_ui.js?v=2"></script>
 <script type="module" src="blessures_ui.js?v=9"></script>
 <!-- Les zones procédurales : le givre (v243), le brasier (v244), le poison et la foudre (v245), au Studio puis en jeu (v246) ; les gravats (v247) et les chausse-trappes (v248), au Studio puis en jeu (v249) ; la lumière du soin (v250), au Studio. -->
@@ -2387,12 +2388,12 @@
 <!-- 🔻 NOUVEAU : Le moteur de déplacement tactique 🔻 -->
 <script type="module" src="mouvement.js?v=42"></script>
 <!-- 🔻 NOUVEAU : Le Cœur du Réacteur des Combats 🔻 -->
-<script type="module" src="moteur_effets.js?v=125"></script>
+<script type="module" src="moteur_effets.js?v=126"></script>
 <!-- LES APPARITIONS (v268) : le tableau de Nico, son tirage, sa fenêtre de
      réglage. Avant monstres.js, qui le lit dès son chargement. -->
 <script src="apparitions.js?v=4"></script>
 <script type="module" src="monstres.js?v=61"></script>
-<script type="module" src="monstres_competences.js?v=39"></script>
+<script type="module" src="monstres_competences.js?v=40"></script>
 <script type="module" src="monstres_ia.js?v=45"></script>
 <!-- 🔻 NOUVEAU : Inventaire, équipement et butin de fin de combat 🔻 -->
 <script type="module" src="objets.js?v=29"></script>

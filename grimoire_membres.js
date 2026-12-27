@@ -171,7 +171,7 @@ function imageAbsente({ target: img }) {
 }
 
 const gestes = [
-    ["liens", "Fils invisibles", "M11.9 5C11.3 1 6 2 6 5.6Q2 6 3.2 10Q.5 13 3.9 16Q3.8 20 7 19C9 23 12 21 12 18V5C13 1 18 2 18 5.6Q22 6 21 10Q24 13 20 16Q20 20 17 19C15 23 12 21 12 18M6 6Q6 9 9 9M3.3 10Q6 10 6 13M7 19Q6 15 9 14M18 6Q18 9 15 9M21 10Q18 10 18 13M17 19Q18 15 15 14"],
+    ["liens", "Relations", "M11.9 5C11.3 1 6 2 6 5.6Q2 6 3.2 10Q.5 13 3.9 16Q3.8 20 7 19C9 23 12 21 12 18V5C13 1 18 2 18 5.6Q22 6 21 10Q24 13 20 16Q20 20 17 19C15 23 12 21 12 18M6 6Q6 9 9 9M3.3 10Q6 10 6 13M7 19Q6 15 9 14M18 6Q18 9 15 9M21 10Q18 10 18 13M17 19Q18 15 15 14"],
     ["fiche", "Fiche de personnage", "M5 3 15 2.5 20 7 19 21 4 21.5ZM15 3 14.8 8 20 7M8 8 11 7.7M8 12 16 11.6M7.5 15 15 14.8M7.5 18 12 17.5"],
     ["parler", "Parler en privé", "M5 16C-1 12 2 3 12 3.5S26 18 11 18L4 21ZM7 11h.6m4-.3h.7m4 .2h.6"]
 ];
@@ -194,7 +194,7 @@ function ligne(id, camp, mien, narrateur = false) {
     </li>`;
     return `<li class="membre-clan${narrateur ? " place-narrateur-clan" : id === mien ? " mon-heros" : ""}">
         <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
-            aria-label="Fils invisibles de ${echapper(nom)}" title="Ses fils invisibles">${portrait(i.portrait, nom)}</button>
+            aria-label="Relations de ${echapper(nom)}" title="Ses relations">${portrait(i.portrait, nom)}</button>
         <button type="button" class="ligne-clan" data-action="membres" data-mb="${narrateur ? "liens" : "fiche"}" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
             ${id === mien ? 'aria-current="true" title="Mon héros"' : ""}>
             ${identite}

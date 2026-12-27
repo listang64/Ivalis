@@ -293,7 +293,7 @@ titre("3. LES PARAMÈTRES (LE MAÎTRE DU JEU) LES OUVRENT");
 await section(async () => {
   verifier("sans le mot de passe, pas d'entrée", await G(() => window.GRIMOIRE_PARAMETRES.ouvrir()) && !(await G(() => document.getElementById("grimoire-param-liens"))));
   verifier("le mot de passe : l'entrée « Les fils invisibles », dans l'encart du Maître du Jeu", await deverrouiller()
-           && (await G(() => { const el = document.getElementById("grimoire-param-liens"); return el.textContent.trim() + "/" + el.closest(".encart-parametres").dataset.cat; })) === "Les fils invisibles/mj");
+           && (await G(() => { const el = document.getElementById("grimoire-param-liens"); return el.textContent.trim() + "/" + el.closest(".encart-parametres").dataset.cat; })) === "Relations/mj");
   // L'encart du Maître du Jeu garde ses cinq entrées sur la page de gauche, et le lien pour refermer.
   const r = await G(() => { const pg = document.querySelector(".page-parametres-g").getBoundingClientRect();
     const dedans = (sel) => { const x = document.querySelector(sel).getBoundingClientRect(); return x.top >= pg.top - 1 && x.bottom <= pg.bottom + 1 && x.height > 0; };
@@ -356,7 +356,7 @@ titre("7. LE CODE");
 // =========================================================================
 await section(async () => {
   const gj = lire("grimoire.js");
-  verifier("le sommaire n'a plus de « liens » (ni entrée, ni teinte, ni geste)", !/\["liens", "Les fils invisibles"\]/.test(gj) && !/index-liens/.test(gj) && /entrees\(3, 5\)/.test(gj));
+  verifier("le sommaire n'a plus de « liens » (ni entrée, ni teinte, ni geste)", !/\["liens", "(Les fils invisibles|Relations)"\]/.test(gj) && !/index-liens/.test(gj) && /entrees\(3, 5\)/.test(gj));
   verifier("la double page ne se pose plus d'elle-même chaque seconde", !/^\s*poser\(\);\s*$/m.test(lire("grimoire_liens.js").split("setInterval(")[1] || ""));
 });
 

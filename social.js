@@ -766,7 +766,7 @@ export async function contexteDuMJ(o) {
     const sollicites = (o.sollicites || []).map(sansAccent);
     const avecAme = pnjs.filter(x => ames[x.id] && ames[x.id].statut !== "mort");
     if (!avecAme.length) return "";
-    let t = `\n--- LES ÂMES PRÉSENTES (les fils invisibles) ---\n`;
+    let t = `\n--- LES ÂMES PRÉSENTES (leurs relations) ---\n`;
     t += `Joue chaque PNJ ci-dessous fidèlement : sa voix, son caractère, son humeur et ce qu'il ressent pour chacun (chiffres de −100 à +100). Ses sentiments viennent de ce qu'il a vécu : ne les contredis pas sans raison. Il ne se souvient QUE de ce qu'il a vécu ou vu. Son masque public peut cacher ce qu'il ressent devant les autres.\n`;
     let total = 0;
     avecAme.slice(0, 8).forEach(x => {

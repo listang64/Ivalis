@@ -54,10 +54,10 @@ export async function ouvrirConstellation(ecran, options, api) {
     const voile = document.createElement("section");
     voile.className = "fi-voile";
     voile.setAttribute("role", "dialog");
-    voile.setAttribute("aria-label", "Les fils invisibles");
+    voile.setAttribute("aria-label", "Relations");
     voile.innerHTML = `
       <div class="fi-scene">
-        <h2>Les fils invisibles ${lauriers}${ligne}</h2>
+        <h2>Relations ${lauriers}${ligne}</h2>
         <div class="fi-buste" aria-hidden="true"></div>
         <div class="fi-cercles"></div>
         <canvas width="930" height="680" aria-hidden="true"></canvas>
@@ -66,7 +66,7 @@ export async function ouvrirConstellation(ecran, options, api) {
           <h3></h3>${ligne}<div class="fi-humeur"></div><div class="fi-lien"></div>
           <div class="fi-texte"></div><button class="fi-voir" hidden></button>
         </div>
-        <div class="fi-etat" role="status">Les fils se tissent…</div>
+        <div class="fi-etat" role="status">Les relations se dessinent…</div>
         <div class="fi-regard" hidden>
           <button>Ses sentiments</button><button>Le regard des autres</button>
         </div>
@@ -74,7 +74,7 @@ export async function ouvrirConstellation(ecran, options, api) {
           <button aria-label="Liens précédents">‹</button><span></span><button aria-label="Liens suivants">›</button>
         </div>
       </div>
-      <button class="fi-fermer" aria-label="Fermer les fils invisibles">×</button>`;
+      <button class="fi-fermer" aria-label="Fermer les relations">×</button>`;
     const el = s => voile.querySelector(s);
     const scene = el(".fi-scene"), carte = el(".fi-reseau"), etat = el(".fi-etat");
     const regard = el(".fi-regard"), suite = el(".fi-suite"), voir = el(".fi-voir");
@@ -166,7 +166,7 @@ export async function ouvrirConstellation(ecran, options, api) {
         if (l) {
             etiquette.style.color = l.couleur;
             etiquette.textContent = l.titre + " · " + nom(id);
-            voir.textContent = "Voir les fils de " + nom(id);
+            voir.textContent = "Voir les relations de " + nom(id);
             voir.onclick = () => centrer(id);
         }
         const texte = el(".fi-texte");
@@ -259,13 +259,13 @@ export async function ouvrirConstellation(ecran, options, api) {
         tracer();
     }
     async function lire() {
-        etat.textContent = "Les fils se tissent…";
+        etat.textContent = "Les relations se dessinent…";
         try {
             reseau = await api.lire();
             if (vie.signal.aborted || partie !== window.ID_PARTIE_COURANTE) return;
             const id = api.identifier(reseau);
             if (id) centrer(id);
-            else etat.textContent = "Aucun fil connu pour " + (options.nom || "ce personnage") + ".";
+            else etat.textContent = "Aucune relation connue pour " + (options.nom || "ce personnage") + ".";
         } catch (e) {
             if (vie.signal.aborted) return;
             console.warn("[Fils invisibles]", e);

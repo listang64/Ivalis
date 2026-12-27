@@ -287,7 +287,7 @@ await section(async () => {
 titre("5. LA GESTION : L'IMAGE OUVRE LES FILS INVISIBLES, LE NOM LA FICHE ; THÉMÈS ET TOUTES LES IMAGES REFAITES (DEV)");
 await section(async () => {
   const g = lire("grimoire_gestion.js"), li = lire("grimoire_liens.js");
-  verifier("l'image : ses fils invisibles, son âme exacte (jamais un autre PNJ au nom voisin)", /data-gc="ame" data-id="\$\{echapper\(id\)\}" title="Ses fils invisibles/.test(g) && /depuisGestion: true, exact: true/.test(g) && /else if \(o\.nom && !o\.exact\)/.test(li) && /x\.ref === o\.id/.test(li));
+  verifier("l'image : ses fils invisibles, son âme exacte (jamais un autre PNJ au nom voisin)", /data-gc="ame" data-id="\$\{echapper\(id\)\}" title="Ses relations/.test(g) && /depuisGestion: true, exact: true/.test(g) && /else if \(o\.nom && !o\.exact\)/.test(li) && /x\.ref === o\.id/.test(li));
   const r = await p.evaluate(async () => {
     const vus = []; const F = window.GRIMOIRE_FICHES.ouvrir, L = window.GRIMOIRE_LIENS && window.GRIMOIRE_LIENS.ouvrir;
     window.GRIMOIRE_FICHES.ouvrir = (id) => vus.push("fiche:" + id);

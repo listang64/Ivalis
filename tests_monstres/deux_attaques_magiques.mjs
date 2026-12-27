@@ -1,15 +1,11 @@
 // DEUX ATTAQUES MAGIQUES SUR UNE MÊME COMPÉTENCE
 //
-// Nico : « Actuellement je ne peux pas mettre deux attaques magiques
-// différentes sur une même compétence. Fais en sorte qu'on puisse mettre deux
-// attaques magiques différentes sur une même compétence. »
+// (v668) Nico : « ne pas pouvoir rajouter une attaque magique lorsqu'il y en a
+// déjà une ». La Forge n'en accepte plus qu'une ; les cartes forgées avant, à
+// deux éléments, se relisent, s'enregistrent et se jouent toujours.
 //
 // Ce que le banc vérifie, sur la vraie page :
-//   • une Attaque Magique posée, le « + » d'une deuxième reste allumé ;
-//   • la popup des éléments grise celui que la carte a déjà : deux attaques,
-//     deux éléments ;
-//   • deux au plus ; et seulement entre Attaques Magiques (un Mot de pouvoir
-//     reste seul) ;
+//   • une Attaque Magique posée, aucune autre ne s'ajoute, même forcée ;
 //   • la pastille d'une attaque ne peut pas prendre l'élément de l'autre ;
 //   • enregistrée, chaque action emporte son élément ;
 //   • au combat, chaque attaque frappe de SON élément : l'état offert de
@@ -109,34 +105,29 @@ const lirePopup = () => p.evaluate(() => {
              opacite: getComputedStyle(b).opacity })) };
 });
 
-console.log("\n1. UNE ATTAQUE MAGIQUE POSÉE : UNE DEUXIÈME RESTE POSSIBLE");
+console.log("\n1. UNE ATTAQUE MAGIQUE POSÉE : PAS DE DEUXIÈME (v668)");
 {
   await p.evaluate(() => window.ajouterComposantPrincipal("EFF_ATTAQUE_MAGIQUE"));
   await p.click('#modale-choix-element .forge-element-rond[data-element="Feu"]');
   const n = await p.evaluate(() => window.forgeState.actions.map(a => a.element));
   verifier("la première se pose, liée au Feu", JSON.stringify(n) === '["Feu"]', JSON.stringify(n));
-  verifier("le « + » de l'Attaque Magique reste allumé", await etatMenu("EFF_ATTAQUE_MAGIQUE") === true);
-  verifier("le Mot de pouvoir, lui, reste verrouillé (une attaque déjà là)", await etatMenu("EFF_MOTS_DE_POUVOIRS") === false);
+  verifier("le « + » de l'Attaque Magique s'éteint", await etatMenu("EFF_ATTAQUE_MAGIQUE") === false);
+  verifier("le Mot de pouvoir aussi (une attaque déjà là)", await etatMenu("EFF_MOTS_DE_POUVOIRS") === false);
+  // Même forcé (un appel direct), rien ne s'ajoute et la popup des éléments ne s'ouvre pas.
+  await p.evaluate(() => window.ajouterComposantPrincipal("EFF_ATTAQUE_MAGIQUE"));
+  const force = await p.evaluate(() => window.forgeState.actions.length);
+  verifier("même forcée, la deuxième ne se pose pas", force === 1 && !(await lirePopup()).visible, String(force));
+  await p.evaluate(() => { window.__feu = window.forgeState.actions; window.forgeState.actions = []; window.rafraichirForge(); });
+  verifier("on la retire : le « + » se rallume", await etatMenu("EFF_ATTAQUE_MAGIQUE") === true);
+  await p.evaluate(() => { window.forgeState.actions = window.__feu; window.rafraichirForge(); });
 }
 
-console.log("\n2. LA POPUP GRISE L'ÉLÉMENT DÉJÀ SUR LA CARTE");
+console.log("\n2. UNE CARTE FORGÉE AVANT, À DEUX ÉLÉMENTS, RESTE LISIBLE");
 {
-  await p.evaluate(() => window.ajouterComposantPrincipal("EFF_ATTAQUE_MAGIQUE"));
-  const v = await lirePopup();
-  const feu = v.ronds.find(r => r.el === "Feu"), glace = v.ronds.find(r => r.el === "Glace");
-  verifier("la popup s'ouvre", v.visible);
-  verifier("le Feu est grisé, intouchable, « déjà sur la carte »",
-           feu.pris && feu.disabled && /déjà sur la carte/.test(feu.etat) && parseFloat(feu.opacite) < 0.6, JSON.stringify(feu));
-  verifier("Glace et Foudre restent libres", !glace.pris && !glace.disabled && !v.ronds.find(r => r.el === "Foudre").pris);
-  if (process.env.CAPTURE_DIR) await p.screenshot({ path: process.env.CAPTURE_DIR + "/deux_sorts_popup.png" });
-  // Même forcé (un clic programmé), le Feu ne passe pas.
-  await p.evaluate(() => window.choisirElementForge("Feu"));
-  const encore = await p.evaluate(() => ({ n: window.forgeState.actions.length,
-    ouverte: getComputedStyle(document.getElementById("modale-choix-element")).display === "block" }));
-  verifier("même forcé, le Feu ne pose rien et la popup reste ouverte", encore.n === 1 && encore.ouverte, JSON.stringify(encore));
-  await p.click('#modale-choix-element .forge-element-rond[data-element="Glace"]');
-  const deux = await p.evaluate(() => window.forgeState.actions.map(a => a.element));
-  verifier("Glace : la deuxième Attaque Magique se pose", JSON.stringify(deux) === '["Feu","Glace"]', JSON.stringify(deux));
+  await p.evaluate(() => {
+    window.forgeState.actions.push({ ...window.forgeState.actions[0], idInst: "ANCIENNE", mods: {}, modsDuree: {}, zoneHexes: [], element: "Glace" });
+    window.rafraichirForge();
+  });
   const carte = await p.evaluate(() => ({
     pastilles: [...document.querySelectorAll("#forge-contenu-carte .forge-element-pastille")].map(x => x.textContent.trim()),
     offerts: [...document.querySelectorAll("#forge-contenu-carte .forge-sous-effet-offert")].map(x => x.textContent.replace(/\s+/g, " ").trim()),
@@ -145,47 +136,20 @@ console.log("\n2. LA POPUP GRISE L'ÉLÉMENT DÉJÀ SUR LA CARTE");
            carte.pastilles.length === 2 && /Feu/.test(carte.pastilles[0]) && /Glace/.test(carte.pastilles[1]), JSON.stringify(carte.pastilles));
   verifier("chacune son état offert : Brûlé et Glacé",
            carte.offerts.some(x => /Brûlé/.test(x)) && carte.offerts.some(x => /Glacé/.test(x)), JSON.stringify(carte.offerts));
-  verifier("l'en-tête dit les deux éléments", /FEU/.test(carte.entete) && /GLACE/.test(carte.entete), carte.entete);
+  verifier("l'en-tête (Forge développeur) dit les deux éléments", /FEU/.test(carte.entete) && /GLACE/.test(carte.entete), carte.entete);
 }
 
-console.log("\n3. DEUX AU PLUS");
-{
-  verifier("deux Attaques Magiques posées : le « + » s'éteint", await etatMenu("EFF_ATTAQUE_MAGIQUE") === false);
-  await p.evaluate(() => { window.forgeState.actions.pop(); window.rafraichirForge(); });
-  verifier("on en retire une : il se rallume", await etatMenu("EFF_ATTAQUE_MAGIQUE") === true);
-  await p.evaluate(() => window.ajouterComposantPrincipal("EFF_ATTAQUE_MAGIQUE"));
-  await p.click('#modale-choix-element .forge-element-rond[data-element="Glace"]');
-}
-
-console.log("\n4. LA PASTILLE NE PREND PAS L'ÉLÉMENT DE L'AUTRE");
+console.log("\n3. LA PASTILLE NE PREND PAS L'ÉLÉMENT DE L'AUTRE");
 {
   await p.click("#forge-contenu-carte .forge-element-pastille >> nth=0");
   const v = await lirePopup();
   const r = (el) => v.ronds.find(x => x.el === el);
   verifier("changer le Feu : la Glace (l'autre sort) est grisée", r("Glace").pris && r("Glace").disabled, JSON.stringify(r("Glace")));
   verifier("le Feu, son élément actuel, reste choisissable", !r("Feu").pris && !r("Feu").disabled);
-  await p.click('#modale-choix-element .forge-element-rond[data-element="Foudre"]');
-  const els = await p.evaluate(() => window.forgeState.actions.map(a => a.element));
-  verifier("passé à la Foudre : Foudre + Glace", JSON.stringify(els) === '["Foudre","Glace"]', JSON.stringify(els));
-  await p.click("#forge-contenu-carte .forge-element-pastille >> nth=0");
   await p.click('#modale-choix-element .forge-element-rond[data-element="Feu"]');
 }
 
-console.log("\n5. UN MOT DE POUVOIR NE S'ACCOMPAGNE PAS D'UNE ATTAQUE MAGIQUE");
-{
-  const r = await p.evaluate(() => {
-    const sauve = window.forgeState.actions;
-    window.forgeState.actions = [{ idInst: "M", baseEffet: window.forgeState.effetsBDD.find(e => e.id === "EFF_MOTS_DE_POUVOIRS"),
-                                   count: 1, mods: {}, zoneHexes: [], baseDuree: 0, modsDuree: {} }];
-    window.rafraichirForge();
-    const permis = window.attaqueEncorePermiseForge("Attaque Magique");
-    window.forgeState.actions = sauve; window.rafraichirForge();
-    return permis;
-  });
-  verifier("Mot de pouvoir sur la carte : pas d'Attaque Magique en plus", r === false);
-}
-
-console.log("\n6. ENREGISTRÉE : CHAQUE ACTION EMPORTE SON ÉLÉMENT");
+console.log("\n4. ENREGISTRÉE : CHAQUE ACTION EMPORTE SON ÉLÉMENT");
 let enregistree = null;
 {
   enregistree = await p.evaluate(async () => {
@@ -208,7 +172,7 @@ let enregistree = null;
            JSON.stringify(enregistree.effets));
 }
 
-console.log("\n7. AU COMBAT : CHAQUE ATTAQUE FRAPPE DE SON ÉLÉMENT");
+console.log("\n5. AU COMBAT : CHAQUE ATTAQUE FRAPPE DE SON ÉLÉMENT");
 let extraits = null;
 {
   extraits = await p.evaluate(async (actions) => {
@@ -248,7 +212,7 @@ let extraits = null;
            JSON.stringify(extraits.FORGEE.attaques.map(x => x.etats)) === '[["Brûlé"],["Glacé"]]', JSON.stringify(extraits.FORGEE.attaques));
 }
 
-console.log("\n8. LE NOYAU : UNE CRÉATURE INSENSIBLE AU GEL N'ENCAISSE MOINS QUE L'ÉCLAT DE GLACE");
+console.log("\n6. LE NOYAU : UNE CRÉATURE INSENSIBLE AU GEL N'ENCAISSE MOINS QUE L'ÉCLAT DE GLACE");
 {
   const w = {};
   new Function('window', fs.readFileSync('/home/user/Ivalis/experience.js', 'utf-8'))(w);

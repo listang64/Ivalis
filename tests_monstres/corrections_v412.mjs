@@ -315,7 +315,7 @@ await section(async () => {
     const b = document.getElementById("bulle-social");
     return { cerveaux: e.cerveaux.length, visible: b.classList.contains("visible"), texte: b.textContent };
   }, idMessage);
-  verifier("le livre les lit (construireEntrees) ; un toucher ouvre la bulle des liens", livre.cerveaux === 2 && livre.visible && /Les fils invisibles/.test(livre.texte) && /Doros → Thorin/.test(livre.texte), livre.texte.slice(0, 120));
+  verifier("le livre les lit (construireEntrees) ; un toucher ouvre la bulle des liens", livre.cerveaux === 2 && livre.visible && /Relations/.test(livre.texte) && /Doros → Thorin/.test(livre.texte), livre.texte.slice(0, 120));
   verifier("le dessin : un cerveau à la plume et son engrenage", /cerveau-marge-svg/.test(lire("grimoire_recit.js")) && /class="engrenage"/.test(lire("grimoire_recit.js")) && /\.cerveau-marge \{/.test(lire("grimoire_recit.css")));
 });
 

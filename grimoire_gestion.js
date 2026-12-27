@@ -284,7 +284,7 @@ function htmlMembre(id, camp, partis, bloque) {
     return `<li class="membre-gestion${parti ? " parti" : ""}" data-membre="${echapper(id)}">
         ${parti ? `<span class="tampon-expedition">En Expédition</span>` : ""}
         ${renvoyer ? `<span class="coin-membre-gestion">${renvoyer}</span>` : ""}
-        <button type="button" class="portrait-gestion${principal ? " principal" : ""}" data-action="gestion" data-gc="ame" data-id="${echapper(id)}" title="Ses fils invisibles${principal ? " — personnage principal d'un joueur" : ""}">${portrait}</button>
+        <button type="button" class="portrait-gestion${principal ? " principal" : ""}" data-action="gestion" data-gc="ame" data-id="${echapper(id)}" title="Ses relations${principal ? " — personnage principal d'un joueur" : ""}">${portrait}</button>
         <div class="corps-membre-gestion">
           <div class="ligne-nom-gestion"><button type="button" class="nom-gestion${mien ? " mien" : ""}" data-action="gestion" data-gc="fiche" data-id="${echapper(id)}" title="Sa fiche">${echapper(nomDe(id, camp))}</button>${marqueLien(id)}
             <span class="qui-gestion">${echapper(qui)} · niv. ${Number(i.niveau) || 1}</span>${camp.Intendant === id ? `<span class="badge-intendant est-intendant">intendant</span>` : ""}</div>
