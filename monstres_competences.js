@@ -1172,8 +1172,10 @@ function fabriquerCarte(monstre, affinites, patron, tranche, palette, rang, pref
         // bouton ⏳ de la Forge, et c'est ce que fait une vraie carte de joueur
         // plutôt que d'empiler un effet de plus.
         if (coutDureePlus > 0 && coutDureePlus <= budgetRestant && Math.random() < 0.35) {
-            const prolongeables = action.modsEffets.filter(m =>
-                (m.duree || 0) < maxDuree && nombreFr(m.effet.Tours) > 0);
+            // ⚖️ règle Forge (v673) : un seul effet prolongé par carte, jamais l'Étalement ni une durée fixe.
+            const porteur = chantier.actions.flatMap(a => a.modsEffets).find(m => m.duree > 0);
+            const prolongeables = action.modsEffets.filter(m => (!porteur || m === porteur)
+                && window.accepteDureePlus(m.effet.Nom) && (m.duree || 0) < maxDuree && nombreFr(m.effet.Tours) > 0);
             if (prolongeables.length > 0) {
                 const cible = prolongeables[Math.floor(Math.random() * prolongeables.length)];
                 cible.duree = (cible.duree || 0) + 1;

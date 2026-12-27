@@ -120,7 +120,7 @@ window.chargerOngletCompetences = async function(idPersonnage, competencesMax = 
             const snap = await getDocs(colRef);
             competencesObject = {};
             snap.forEach(docSnap => {
-                competencesObject[docSnap.id] = docSnap.data();
+                competencesObject[docSnap.id] = window.uneSeuleDuree(docSnap.data());
             });
             window.CACHE_COMPETENCES_GLOBAL[idPersonnage] = competencesObject;
         }
@@ -2217,16 +2217,13 @@ window.modifierDuree = function(idInst, modId, delta) {
     const effetDureePlus = window.forgeState.effetsBDD.find(e => e.Nom === "Durée +");
     const max = effetDureePlus ? getMaxStacks(effetDureePlus) : 1;
 
-    if (modId === null) {
-        act.baseDuree = (act.baseDuree || 0) + delta;
-        if (act.baseDuree < 0) act.baseDuree = 0;
-        if (act.baseDuree > max) act.baseDuree = max;
-    } else {
-        if (!act.modsDuree) act.modsDuree = {};
-        act.modsDuree[modId] = (act.modsDuree[modId] || 0) + delta;
-        if (act.modsDuree[modId] < 0) act.modsDuree[modId] = 0;
-        if (act.modsDuree[modId] > max) act.modsDuree[modId] = max;
-    }
+    // (v673) Nico : « Durée + s'applique sur un seul effet au choix ». Choisir un autre effet y porte les tours déjà pris.
+    const ici = (modId === null ? act.baseDuree : act.modsDuree?.[modId]) || 0;
+    const ailleurs = ici ? 0 : Math.max(0, ...window.forgeState.actions.flatMap(a => [a.baseDuree || 0, ...Object.values(a.modsDuree || {})]));
+    const tours = Math.min(max, Math.max(0, ici + (delta > 0 && ailleurs ? ailleurs : delta)));
+    if (delta > 0) for (const a of window.forgeState.actions) { a.baseDuree = 0; a.modsDuree = {}; }
+    if (modId === null) act.baseDuree = tours;
+    else (act.modsDuree ||= {})[modId] = tours;
     
     window.rafraichirForge();
 };
@@ -3220,19 +3217,30 @@ function menusDuLivre(act, bilan) {
     const vus = new Set(elementsDuBloc(actions.filter(a=>!mouvementForge(a.baseEffet))).map(e=>nettoyerNomEffet(e.Nom).toLocaleLowerCase("fr")));
     const duree = effetsBDD.find(e => typeDeForge(e) === "Durée +");
     const possible = (variante,origine=act) => !bilanDesActions(actions.map(a => a === origine ? variante : a)).capErreur;
+    // (v673) Un seul « Durée + » par compétence : plusieurs effets possibles, le panneau demande lequel (choisirDureeForge).
+    const cibles = [];
     const proposerDuree = (act,eff,id) => {
-        if (!duree || !(parseFrenchFloat(eff.Tours) > 0) || /immobil|poison|persistance/i.test(eff.Nom)) return;
-        const n = (id ? act.modsDuree?.[id] : act.baseDuree) || 0;
-        if (n >= bilan.maxDureeStacks || !possible(id
-            ? {...act, modsDuree:{...act.modsDuree,[id]:n+1}} : {...act, baseDuree:n+1},act)) return;
-        const cible = typeDeForge(eff) || nettoyerNomEffet(eff.Nom);
-        types.push(`<button type="button" class="option-livre" data-bulle-effet="${duree.id}"
-            onclick="window.modifierDuree('${act.idInst}',${id ? "'"+id+"'" : "null"},1)">
-            <span>Durée +<small>${cible}</small></span><small>⚡ ${texteCoutFatigue(duree)}</small></button>`);
+        if (!duree || !(parseFrenchFloat(eff.Tours) > 0) || !window.accepteDureePlus(eff.Nom)) return;
+        cibles.push({act, id, nom: typeDeForge(eff) || nettoyerNomEffet(eff.Nom), n: (id ? act.modsDuree?.[id] : act.baseDuree) || 0});
     };
     for (const a of groupe) {
         proposerDuree(a,a.baseEffet,null);
         for (const e of effetsBDD) if (a.mods[e.id]) proposerDuree(a,e,e.id);
+    }
+    const pris = cibles.find(c=>c.n), {act: porteur, id: idPorte, n: tours} = pris || cibles[0] || {};
+    const encore = porteur && tours < bilan.maxDureeStacks && possible(idPorte
+        ? {...porteur, modsDuree:{...porteur.modsDuree,[idPorte]:tours+1}} : {...porteur, baseDuree:tours+1},porteur);
+    const libres = cibles.filter(c=>pris && c !== pris || encore);
+    if (libres.length) {
+        const cout = `<small>⚡ ${texteCoutFatigue(duree)}</small>`;
+        const poser = c => `onclick="window.modifierDuree('${c.act.idInst}',${c.id ? "'"+c.id+"'" : "null"},1)"`;
+        types.push(cibles.length === 1
+            ? `<button type="button" class="option-livre" data-bulle-effet="${duree.id}" ${poser(cibles[0])}>
+                <span>Durée +<small>${cibles[0].nom}</small></span>${cout}</button>`
+            : `<button type="button" class="option-livre" data-bulle-effet="${duree.id}" onclick="window.choisirDureeForge(this)">
+                <span>Durée +<small>${pris ? "sur " + pris.nom : "un effet au choix"}</small></span>${cout}</button><template>${cibles.map(c=>
+                `<button type="button" class="option-livre" ${libres.includes(c) ? poser(c) : "disabled"}>
+                <span>${c.nom}${c.n ? `<small>+${c.n} tr.</small>` : ""}</span>${pris && c !== pris ? "<small>déplacer ici</small>" : cout}</button>`).join("")}</template>`);
     }
     for (const mod of groupe.length ? effetsBDD : []) {
         if (groupe.some(a=>a.mods[mod.id])) continue;
@@ -3512,8 +3520,7 @@ window.rafraichirForge = function() {
             // Immobilisation et Empoisonnement ont une durée fixe (2 tours chacun) :
             // le bouton ⏳ (Durée +) ne doit jamais apparaître dessus, quoi que dise Tours en base.
             const baseHasDuree = parseFrenchFloat(act.baseEffet.Tours) > 0
-                && !(act.baseEffet.Nom || "").toLowerCase().includes("immobil")
-                && !(act.baseEffet.Nom || "").toLowerCase().includes("poison");
+                && window.accepteDureePlus(act.baseEffet.Nom);
             const currentBaseDuree = act.baseDuree || 0;
             const btnPlusBaseDureeDisabled = (currentBaseDuree >= maxDureeStacks || capDepasse) ? `class="forge-btn-plus" disabled` : `class="forge-btn-plus"`;
 
@@ -3558,13 +3565,8 @@ window.rafraichirForge = function() {
 
                 // Même règle que pour la base : pas de bouton Durée + sur Immobilisation,
                 // Empoisonnement ni Persistance de terrain (durées figées par leur propre
-                // mécanique). L'Étalement, lui, l'a : chaque cran ⏳ ajoute un tour, et le
-                // montant est divisé par ce nombre de tours.
-                const nomModDuree = (modEff.Nom || "").toLowerCase().trim();
-                const modHasDuree = parseFrenchFloat(modEff.Tours) > 0
-                    && !nomModDuree.includes("immobil")
-                    && !nomModDuree.includes("poison")
-                    && !nomModDuree.includes("persistance");
+                // mécanique), ni sur l'Étalement (v673).
+                const modHasDuree = parseFrenchFloat(modEff.Tours) > 0 && window.accepteDureePlus(modEff.Nom);
                 const currentModDuree = (act.modsDuree && act.modsDuree[modId]) || 0;
                 const btnPlusModDureeDisabled = (currentModDuree >= maxDureeStacks || capDepasse) ? `class="forge-btn-plus" disabled` : `class="forge-btn-plus"`;
 
@@ -3686,6 +3688,7 @@ const CARACS_GRIMOIRE = { force: 16, dex: 16, con: 16, int: 16, sag: 16, cha: 16
 // classe que ce héros n'a pas).
 function actionsDeLaTechnique(tech) {
     const bdd = (window.forgeState && window.forgeState.effetsBDD) || [];
+    window.uneSeuleDuree(tech);
     const brutes = (tech && tech.Composants && Array.isArray(tech.Composants.actions)) ? tech.Composants.actions : [];
     if (!brutes.length) return null;
     const actions = [];

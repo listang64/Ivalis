@@ -77,7 +77,8 @@ console.log("1. CE QUE LA CARTE DIT D'ELLE-MÊME (extraction réelle)");
              lire(a, "Attaque légère").etale === true && lire(a, "Attaque légère").tours === 2, JSON.stringify(a));
 
     a = await extraire([{ baseEffetId: "ATT", mods: { ETAL: 1 }, modsDuree: { ETAL: 1 } }]);
-    verifier("un cran ⏳ sur l'étalement : 3 tours", lire(a, "Attaque légère").tours === 3, JSON.stringify(a));
+    // (v673) « Durée + » ne s'applique jamais à l'Étalement : la durée de base reste.
+    verifier("un cran ⏳ sur l'étalement ne compte pas : 2 tours", lire(a, "Attaque légère").tours === 2, JSON.stringify(a));
 
     a = await extraire([{ baseEffetId: "SOIN", mods: { ETAL: 1 } }]);
     verifier("un SOIN s'étale lui aussi", lire(a, "Soin").etale === true && lire(a, "Soin").tours === 2,

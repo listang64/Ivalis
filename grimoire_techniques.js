@@ -148,6 +148,7 @@ function effetsPourFiche(compiles) {
 function orbe(nom) {
     const couleurs = window.COULEUR_ETAT || {};
     const cle = simple(nom);
+    if (cle === "repli") return "";   // (v673) Nico : « retirer l'orbe avant le nom de l'Effet Repli »
     const etat = etatsCombat.get(cle) || Object.keys(couleurs).find(n => simple(n) === cle);
     const couleur = couleurs[etat];
     return couleur ? `<span aria-hidden="true" class="gt-orbe" style="--orbe:${echapper(couleur)}"></span>` : "";
@@ -669,7 +670,7 @@ async function charger() {
         const snap = await getDocs(collection(db, COLLECTION));
         if (numero !== lecture) return;
         const liste = [];
-        snap.forEach(d => liste.push({ id: d.id, ...d.data() }));
+        snap.forEach(d => liste.push(window.uneSeuleDuree({ id: d.id, ...d.data() })));
         etat.techniques = liste;
     } catch (e) {
         if (numero !== lecture) return;

@@ -1271,6 +1271,14 @@ function ouvrirChoixForge(bouton) {
     panneau.hidden = false;
     ajusterChoix(panneau, principaux ? racines : choix);
 }
+// (v673) « Durée + » avec plusieurs effets possibles : le même panneau demande sur lequel.
+window.choisirDureeForge = function(bouton) {
+    const panneau = document.getElementById("choix-forge"), choix = panneau.querySelector(".options-livre");
+    son();
+    panneau.querySelector("h3").textContent = "Durée + : sur quel effet ?";
+    choix.replaceChildren(bouton.nextElementSibling.content.cloneNode(true));
+    ajusterChoix(panneau, choix);
+};
 function ajusterChoix(panneau, liste) {
     // Mesurer le contenu réel, y compris les noms longs et les polices de la tablette.
     if (!liste.clientHeight) return;
@@ -1299,7 +1307,7 @@ function personnalisationForge() {
         ["Distance","Chaque point ajoute un hexagone de portée. Pour une arme à distance, cette portée s’ajoute à celle de l’arme."],
         ["Zone","La première case est offerte. Ajoutez une case par cran, puis utilisez Éditer pour dessiner la zone touchée."],
         ["Initiative +",`Chaque cran ajoute ${nombre(init)} à l’initiative. Plus elle est élevée, plus tôt vous jouez dans le tour.`],
-        ["Durée +","Prolonge d’un tour l’effet choisi. Touchez sa durée pour retirer un tour. Les durées fixes restent inchangées."],
+        ["Durée +","Prolonge d’un tour un seul effet de la compétence, au choix, jamais l’étalement des dégâts. Touchez sa durée pour retirer un tour. Les durées fixes restent inchangées."],
         ["Persistance terrain",`La zone reste active. Elle inflige ${nombre(pers.lancement)} % des dégâts au lancement et ${nombre(pers.zone)} % quand un adversaire y entre ou y finit son tour.`],
         ["Étalement des dégâts",`Répartit dégâts ou soins sur plusieurs tours et divise leur coût par ${nombre(diviseur)}. Incompatible avec la persistance.`]
     ].map(([nom,texte])=>bloc(nom,texte)).join("");

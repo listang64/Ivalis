@@ -4299,7 +4299,7 @@ function ecouterPersonnagesDeLaPartie(idPartie) {
             window.UNSUBSCRIBE_COMPETENCES[p.idPersonnage] = onSnapshot(qComp, (snapComp) => {
                 let comps = {};
                 snapComp.forEach(docComp => {
-                    comps[docComp.id] = docComp.data();
+                    comps[docComp.id] = window.uneSeuleDuree(docComp.data());
                 });
                 
                 // On stocke tout dans la RAM de l'iPad

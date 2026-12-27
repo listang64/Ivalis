@@ -11,6 +11,35 @@ const estDistorsionNom = (nom) => typeof window.estDistorsionMentale === "functi
 //  IVALIS - MOTEUR DE RÉSOLUTION DES COMBATS (CIBLAGE ET DÉGÂTS)
 // =========================================================================
 
+// (v673) Nico : « Durée + s'applique sur un seul effet au choix de la compétence », jamais sur l'Étalement des dégâts ;
+// « appliquer partout » : une carte d'avant ne garde que l'effet qui en a le plus. Les durées fixes n'en prennent pas.
+// La carte est corrigée en mémoire (composants et texte), jamais dans la base.
+window.accepteDureePlus = (nom) => !/immobil|poison|persistance|[ée]talement|^\s*dot\s*$/i.test(nom || "");
+window.uneSeuleDuree = function(carte) {
+    const actions = carte?.Composants?.actions;
+    if (!Array.isArray(actions)) return carte;
+    const nomDe = (id) => (window.EFFETS_BDD_CACHE || {})[id]?.Nom || String(id || "").replace(/_/g, " ");
+    const poses = [];
+    actions.forEach((act, rang) => {
+        if (!act) return;
+        poses.push({ act, rang, nom: nomDe(act.baseEffetId), n: Number(act.baseDuree) || 0 });
+        Object.keys(act.modsDuree || {}).forEach(id => poses.push({ act, rang, id, nom: nomDe(id), n: Number(act.modsDuree[id]) || 0 }));
+    });
+    const prolonges = poses.filter(p => p.n > 0);
+    const garde = prolonges.filter(p => window.accepteDureePlus(p.nom)).sort((a, b) => b.n - a.n)[0];
+    // Le texte de la carte : un bloc par action, l'effet de base puis ses sous-effets.
+    let rangTexte = -1;
+    const lignes = (Array.isArray(carte.Effets_Compiles) ? carte.Effets_Compiles : []).map(e => ({ e, rang: e && !e.isMod ? ++rangTexte : rangTexte }));
+    for (const p of prolonges) {
+        if (p === garde) continue;
+        if (p.id) delete p.act.modsDuree[p.id]; else p.act.baseDuree = 0;
+        const e = lignes.find(l => l.rang === p.rang && l.e && !!l.e.isMod === !!p.id && l.e.nom === p.nom)?.e;
+        if (e) e.desc = String(e.desc || "").replace(/\s*<span[^>]*>\(\+ ⏳[^<]*<\/span>/, "")
+            .replace(/(divisés par |pendant )(\d+)/g, (_, mot, tours) => mot + Math.max(2, tours - p.n));
+    }
+    return carte;
+};
+
 // Les cartes résolues par CE poste : c'est ce qui lui permet de se reconnaître
 // comme auteur en rejouant l'animation, et à l'IA de savoir quand une carte a
 // vraiment fini de s'appliquer.
@@ -1177,6 +1206,7 @@ window.demarrerCiblage = async function(idCarte, options) {
     const dataCarte = window.COMPETENCES_CACHE[idCarte]
         || ((window.CACHE_COMPETENCES_GLOBAL || {})[idPourCache] || {})[idCarte]
         || (typeof window.carteTechniqueClasse === "function" ? window.carteTechniqueClasse(idCarte) : null);
+    window.uneSeuleDuree(dataCarte);
     if (!dataCarte) {
         console.warn(`Ciblage impossible : la technique ${idCarte} de ${idPourCache} est introuvable.`);
         return;

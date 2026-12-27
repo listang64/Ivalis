@@ -13154,6 +13154,19 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v673 — « Durée + » sur un seul effet, Repli sans orbe
+
+Demande de Nico : dans la Forge, « Durée + » s'applique à un seul effet de la compétence, au choix, et jamais à
+l'Étalement des dégâts ; la règle vaut aussi pour les compétences déjà créées. **Forge** (`menusDuLivre` et
+`modifierDuree` de `competences.js`, `choisirDureeForge` de `grimoire_fiches.js`) : un seul « Durée + » dans le menu Type ;
+avec plusieurs effets possibles, le panneau demande lequel, et choisir un autre effet y porte les tours déjà pris.
+**Partout** (`uneSeuleDuree` et `accepteDureePlus` de `moteur_effets.js`) : à la lecture d'une compétence, d'une technique
+du Grimoire et en combat, seul l'effet qui en a le plus garde ses tours en plus ; l'Étalement revient à sa durée de base,
+et le texte de la carte suit. Rien n'est écrit dans la base, la fatigue d'une ancienne carte ne change pas. Les cartes des
+monstres suivent la même règle à leur création (`monstres_competences.js`). **Repli** n'a plus d'orbe, dans la Forge comme
+dans le Grimoire (`orbe` de `grimoire_techniques.js`).
+Bancs : `corrections_v673` ; `etalement_tours` suit la nouvelle règle.
+
 ## v672 — la page Personnages refaite, et l'expédition partie sans son héros
 
 Demande de Nico (liste). **Personnages** (`grimoire_membres.js`, `grimoire.css`) : un clic n'importe où dans un encart
