@@ -10,6 +10,16 @@ Pendant le développement, chaque version terminée est testée, commitée et po
 2. Ouvrir le site existant `ivalis-atelier` avec Sites. Dans son dépôt, ajouter une seule entrée à `patch-notes.json` avec `version` (nombre), `date` (AAAA-MM-JJ), `title` (titre court) et `changes` (liste de phrases simples en français, une par puce). Préserver les notes précédentes. Si le numéro existe déjà, éviter tout doublon. Le site classe les versions de la plus récente à la plus ancienne.
 3. Depuis le dépôt de l’Atelier, exécuter `node build.mjs` puis `node --test test.mjs`. Publier le site avec son audience existante et vérifier le déploiement. En cas d’échec, signaler la note manquante et reprendre la publication sans recréer de version du jeu.
 
+### Depuis une session Claude (sans outil « Sites »)
+
+Codex voit « Sites » avec le compte ChatGPT de Nico (connexion : `CLAUDE.md`, « Images : les créer avec Codex », point 1). Lui confier les étapes qui passent par « Sites », avec une consigne précise et le même public (audience) :
+
+1. `codex exec --skip-git-repo-check -s workspace-write -c sandbox_workspace_write.network_access=true '…' < /dev/null`, depuis un dossier du scratchpad. Il trouve le site `ivalis-atelier` (`sites_list_sites`), demande un accès au dépôt (`sites_create_source_repository_write_credential`, valable environ dix minutes) et le clone. Le jeton ne s'écrit dans aucun fichier et ne s'affiche jamais.
+2. Dans ce clone à jour, vérifier que le numéro n'a pas déjà sa note (une autre session a pu la publier), ajouter l'entrée, puis lancer `node build.mjs` et `node --test test.mjs`.
+3. Codex commite et pousse, enregistre la version avec l'archive construite (`sites_save_site_version`), la publie (`sites_deploy_site_version`) et vérifie le déploiement (`sites_get_deployment_status`).
+
+L'environnement doit autoriser `auth.openai.com`, `chatgpt.com`, `api.openai.com` et `git.chatgpt-team.site`. `codex plugin list` reste bloqué ici : ne pas s'en servir.
+
 ## Images du jeu
 
 Héberger les nouvelles images d’Ivalis sur Cloudinary, dans le compte du jeu. Pour l’affichage et le préchargement, utiliser les identifiants `img:` et `globalThis.IMAGES.url` ou `IMAGES.variablesCss` afin que les liens incluent `q_auto,f_auto`. Vérifier les liens optimisés et le rendu avant publication. Garder les originaux pour l’édition et réserver les copies locales au dépannage si le chargement distant échoue.
