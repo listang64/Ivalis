@@ -7,7 +7,7 @@
 //      la cible de l'attaque. Ça devrait soigner soi-même ou un allié. Fais
 //      une sélection de cible pour le soin après celle de l'attaque. »
 //      (v558 : le soin d'une carte qui frappe revient au lanceur, et à lui
-//      seul ; seul un bouclier garde la seconde sélection.)
+//      seul ; les protections suivent la même règle.)
 //   2. « Une compétence avec bond puis une zone : la sélection de zone s'est
 //      faite sur mon emplacement d'avant le bond. »
 //
@@ -17,18 +17,18 @@ import fs from 'fs';
 import { jouerCreature } from '../cerveau_combat.js';
 import { construireEtatCombat } from '../combat_etat.js';
 
-const SRC = fs.readFileSync('/home/user/Ivalis/moteur_effets.js', 'utf-8')
+const SRC = fs.readFileSync(new URL('../moteur_effets.js', import.meta.url), 'utf-8')
   .replace(/^import[\s\S]*?from\s+"[^"]+";/gm, '');
 
 let echecs = 0;
 const verifier = (l, c, d = "") => { if (!c) echecs++; console.log(`  ${l.padEnd(66)} ${c ? "OK" : "ÉCHEC"} ${d}`); };
 
-const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
-const b = await chromium.launch();
+const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
+const b = await chromium.launch({executablePath:process.env.CHROMIUM});
 const p = await b.newPage({ viewport: { width: 1000, height: 800 } });
 await p.route('**', r => r.request().url().startsWith('file:') ? r.continue() : r.abort());
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
-await p.goto('file:///home/user/Ivalis/index.html');
+await p.setContent(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').replace(/<script[\s\S]*?<\/script>/gi,''));
 await p.waitForTimeout(300);
 
 // Le décor : un lanceur J1, un allié J2, deux ennemis. Le plateau est un
@@ -52,6 +52,7 @@ await p.evaluate((src) => {
   window.bonusEquip = () => 0;
   window.bonusPorteeMagique = () => 0;
   window.estUneCreature = (p) => !!(p && p.estMonstre);
+  window.IMAGES = {url:id=>id};
   window.critiqueCombattant = () => 0;
   window.jouerSonClic = () => {};
   window.afficherMessageFlottantHex = (q, r, texte) => { window.__messages.push(texte); };
@@ -128,7 +129,7 @@ console.log("1. ATTAQUE PUIS SOIN : LE SOIN REVIENT AU LANCEUR, D'UN SEUL GESTE"
            && JSON.stringify(r.envoyee.soin) === '["J1"]', JSON.stringify(r.envoyee));
   verifier("aucun message de ciblage du soin", r.messageAbsent);
 
-  // Un bouclier n'est pas un soin : il garde sa seconde phase (lanceur ou allié).
+  // Sur une attaque, le bouclier revient au lanceur.
   const b = await p.evaluate(async () => {
     window.__poser({ J1: { q: 0, r: 0 }, J2: { q: 0, r: 1 }, M1: { q: 1, r: 0 }, M2: { q: 6, r: 0 } });
     window.EFFETS_BDD_CACHE.BOUC = { id: "BOUC", Nom: "Bouclier", Valeur: 5 };
@@ -138,14 +139,12 @@ console.log("1. ATTAQUE PUIS SOIN : LE SOIN REVIENT AU LANCEUR, D'UN SEUL GESTE"
     window.ajouterCibleCiblage("M1");
     await window.declencherResolutionAvecBondEventuel();
     const phase = st.phaseCiblage, envois = window.__envoyees.length;
-    window.ajouterCibleCiblage("J2");
-    await window.declencherResolutionAvecBondEventuel();
     const e = window.__envoyees[0] || {};
     return { deuxTemps: st.soutienDiffere, phase, envois, bouclier: window.__cibles(e, "Bouclier") };
   });
-  verifier("un bouclier sur une carte qui frappe garde sa seconde phase",
-           b.deuxTemps === true && b.phase === "soutien" && b.envois === 0, JSON.stringify(b));
-  verifier("et peut protéger un allié", JSON.stringify(b.bouclier) === '["J2"]', JSON.stringify(b.bouclier));
+  verifier("la frappe avec bouclier part en une phase",
+           !b.deuxTemps && b.envois === 1, JSON.stringify(b));
+  verifier("et protège le lanceur", JSON.stringify(b.bouclier) === '["J1"]', JSON.stringify(b.bouclier));
 }
 
 // =========================================================================
@@ -280,6 +279,32 @@ console.log("\n5. BOND PUIS ZONE : LA ZONE PART DE LA CASE D'ARRIVÉE");
 }
 
 verifier("aucune erreur JavaScript", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));
+const ordre = await p.evaluate(async ()=>{
+  window.__poser({J1:{q:0,r:0},J2:{q:0,r:1},M1:{q:3,r:0},M2:{q:6,r:0}});
+  const pas = [];
+  window.resoudreBondInteractif = async (_,portee,opt)=>{
+    pas.push(["bond",opt?.depart?.q ?? 0,portee]);return {q:pas.length===1 ? 2 : 1,r:0};
+  };
+  window.choisirCaseRepli = async (_,portee,depart)=>{
+    pas.push(["repli",depart.q,portee]);return {q:-1,r:0};
+  };
+  window.EFFETS_BDD_CACHE.REPLI = {Nom:"Repli",Valeur:2};
+  window.EFFETS_BDD_CACHE.PUR = {Nom:"Purification",Valeur:1};
+  window.EFFETS_BDD_CACHE.ABS = {Nom:"Absorption",Valeur:1};
+  const id=window.__carte(["BOND","ATT","PUR","ABS","BOND","REPLI"].map(baseEffetId=>({baseEffetId,count:1,mods:{}})));
+  window.COMPETENCES_CACHE[id].Composants.bloc=[1,2,3];
+  await window.demarrerCiblage(id,{idLanceur:"J1"});
+  const origine=window.ETAT_CIBLAGE.origineLanceur.q;
+  window.ajouterCibleCiblage("M1");
+  await window.declencherResolutionAvecBondEventuel();
+  const c=window.__envoyees[0];
+  return {origine,pas,trajet:c.trajet.map(t=>[t.type,!!t.apres]),pur:window.__cibles(c,"Purification"),
+    abs:c.alterations.find(e=>e.nom==="Absorption")?.cibles};
+});
+verifier("Bond, attaque, Bond, Repli dans le bon ordre",ordre.origine===2 &&
+  JSON.stringify(ordre.pas)===JSON.stringify([["bond",0,2],["bond",2,2],["repli",1,2]]) &&
+  JSON.stringify(ordre.trajet)===JSON.stringify([["bond",false],["bond",true],["repli",true]]),JSON.stringify(ordre));
+verifier("Purification et Absorption sur soi",JSON.stringify([ordre.pur,ordre.abs])==='[["J1"],["J1"]]');
 await b.close();
 
 // =========================================================================

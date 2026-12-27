@@ -6569,6 +6569,10 @@ window.ligneEffetsCarte = function(dataCarte, lanceur, options) {
     });
     const [premiere, seconde] = dataCarte?.Composants?.typesPartages || [];
     if (groupes[premiere] && groupes[seconde]) groupes[seconde].tours = groupes[premiere].tours;
+    const bloc = dataCarte?.Composants?.bloc;
+    if (bloc?.length && groupes[bloc[0]]?.tours) {
+        for (const i of bloc) if (groupes[i]) groupes[i].tours = groupes[bloc[0]].tours;
+    }
     const soinSurSoi = effets.some(e => e?.nom && ["physique","magique","mental"].includes(window.natureEffetEncart(e.nom, sansBalises(e.desc))));
     let toursDeLaCarte = 0;
     groupes.forEach(g => {
@@ -7336,6 +7340,7 @@ window.validerCarteCombat = async function(idCarte, idLanceur, options) {
             alterations: [],
             coutFatigue: (typeof window.coutFatigueCarte === "function" ? window.coutFatigueCarte(dataCarte, persoActuel) : (parseInt(dataCarte && dataCarte.Fatigue) || 0)),
             // Une carte qui ne fait que se replier emporte sa case.
+            trajet: options?.trajet || [],
             repli: (options && options.repli) || null
         });
     }

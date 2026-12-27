@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="grimoire_carte.css?v=15">
   <link rel="stylesheet" href="grimoire_regions.css?v=23">
   <link rel="stylesheet" href="loupe_cartes.css?v=11">
-  <link rel="stylesheet" href="grimoire_fiches.css?v=34">
+  <link rel="stylesheet" href="grimoire_fiches.css?v=35">
   <link rel="stylesheet" href="grimoire_lieux.css?v=11">
   <link rel="stylesheet" href="grimoire_creation.css?v=14">
   <link rel="stylesheet" href="grimoire_combats.css?v=3">
@@ -2192,7 +2192,7 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=533"></script>
+<script src="trace_combat.js?v=534"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2202,7 +2202,7 @@
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
 <script src="sous_menu.js?v=8"></script>
-<script src="grimoire.js?v=82"></script>
+<script src="grimoire.js?v=83"></script>
 <script src="grimoire_parametres.js?v=24"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=7"></script>
@@ -2219,10 +2219,10 @@
 <script type="importmap">
 { "imports": {
     "./combat_etat.js": "./combat_etat.js?v=66",
-    "./moteur_pur.js": "./moteur_pur.js?v=97",
+    "./moteur_pur.js": "./moteur_pur.js?v=98",
     "./mouvement_pur.js": "./mouvement_pur.js?v=30",
     "./ia_pure.js": "./ia_pure.js?v=16",
-    "./cerveau_combat.js": "./cerveau_combat.js?v=83",
+    "./cerveau_combat.js": "./cerveau_combat.js?v=84",
     "./spectateur_combat.js": "./spectateur_combat.js?v=9",
     "./depot_firestore.js": "./depot_firestore.js?v=11",
     "./pont_combat.js": "./pont_combat.js?v=62",
@@ -2244,11 +2244,11 @@
 <script type="module" src="combat_etat.js?v=66"></script>
 <!-- LE MOTEUR PUR : la chaîne de dégâts et le mouvement, extraits des 5 000
      lignes du moteur actuel et testables sans réseau ni navigateur. -->
-<script type="module" src="moteur_pur.js?v=97"></script>
+<script type="module" src="moteur_pur.js?v=98"></script>
 <script type="module" src="mouvement_pur.js?v=30"></script>
 <script type="module" src="ia_pure.js?v=16"></script>
 <!-- LE CERVEAU : un seul poste écrit, les autres lisent et animent. -->
-<script type="module" src="cerveau_combat.js?v=83"></script>
+<script type="module" src="cerveau_combat.js?v=84"></script>
 <!-- LE SPECTATEUR : la boucle de rejeu. Elle lit le journal du cerveau, ouvre
      la fenêtre de tour, anime PUIS applique, et ne saute jamais un numéro. -->
 <script type="module" src="spectateur_combat.js?v=9"></script>
@@ -2259,7 +2259,7 @@
      vers les animations existantes — il ne recalcule jamais rien. -->
 <script type="module" src="pont_combat.js?v=62"></script>
 <!-- LE CHEF D'ORCHESTRE : le seul fichier qui voie toutes les pièces. -->
-<script type="module" src="regime_cerveau.js?v=58"></script>
+<script type="module" src="regime_cerveau.js?v=59"></script>
 <!-- LES FILS INVISIBLES (v411) : les âmes des PNJ et des héros, leurs liens (social_pur.js calcule). -->
 <script type="module" src="social.js?v=26"></script>
 <!-- LA COMPAGNIE (v418) : les PNJ qui suivent le groupe (groupe_pur.js calcule). -->
@@ -2363,7 +2363,7 @@
 <script src="blessures.js?v=6"></script>
 <script type="module" src="creation_personnage.js?v=34"></script>
 <script type="module" src="classes.js?v=53"></script>
-<script type="module" src="competences.js?v=99"></script>
+<script type="module" src="competences.js?v=100"></script>
 <script type="module" src="talents_ui.js?v=2"></script>
 <script type="module" src="blessures_ui.js?v=9"></script>
 <!-- Les zones procédurales : le givre (v243), le brasier (v244), le poison et la foudre (v245), au Studio puis en jeu (v246) ; les gravats (v247) et les chausse-trappes (v248), au Studio puis en jeu (v249) ; la lumière du soin (v250), au Studio. -->
@@ -2383,11 +2383,11 @@
 <script src="murs_terre.js?v=10"></script>
 <!-- (v368) Les totems du Chaman : la fenêtre des effets, la pose, le pion. -->
 <script type="module" src="totems.js?v=2"></script>
-<script type="module" src="combat.js?v=203"></script>
+<script type="module" src="combat.js?v=204"></script>
 <!-- 🔻 NOUVEAU : Le moteur de déplacement tactique 🔻 -->
 <script type="module" src="mouvement.js?v=42"></script>
 <!-- 🔻 NOUVEAU : Le Cœur du Réacteur des Combats 🔻 -->
-<script type="module" src="moteur_effets.js?v=124"></script>
+<script type="module" src="moteur_effets.js?v=125"></script>
 <!-- LES APPARITIONS (v268) : le tableau de Nico, son tirage, sa fenêtre de
      réglage. Avant monstres.js, qui le lit dès son chargement. -->
 <script src="apparitions.js?v=4"></script>

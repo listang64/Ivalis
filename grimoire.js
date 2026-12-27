@@ -658,6 +658,9 @@
             const a = appui;
             appui = null;
             if (!a || cibleDe(ev.target) !== a.c || Date.now() - a.t > 900 || Math.hypot(ev.clientX - a.x, ev.clientY - a.y) > 14) return;
+            // Fermer au clic : sur écran tactile, masquer le panneau dès
+            // pointerup envoyerait le clic au guide situé juste dessous.
+            if (a.c.dataset.fa === "fermer-choix") { dernier = null; return; }
             dernier = { c: a.c, t: Date.now() };
             declencher(a.c);
         }, true);

@@ -630,11 +630,13 @@ export function frappeEtSoigne(action) {
 export function ciblesSurSoi(action, idLanceur) {
     if (!idLanceur || !action) return action;
     const alterations = action.alterations || [];
+    const frappe = (action.attaques || []).some(a=>a && !a.isHeal && !a.isShield);
+    const personnel = alt => estSurSoiSeulement(alt) || (frappe && alt?.nom === "Absorption");
     let resultat = action;
-    if (alterations.some(estSurSoiSeulement))
-        resultat = { ...resultat, alterations: alterations.map(alt => estSurSoiSeulement(alt) ? { ...alt, cibles: [idLanceur] } : alt) };
-    if (frappeEtSoigne(resultat))
-        resultat = { ...resultat, attaques: resultat.attaques.map(a => estSoinPur(a) ? { ...a, cibles: [idLanceur] } : a) };
+    if (alterations.some(personnel))
+        resultat = { ...resultat, alterations: alterations.map(alt => personnel(alt) ? { ...alt, cibles: [idLanceur] } : alt) };
+    if (frappe && action.attaques.some(a=>a.isHeal || a.isShield))
+        resultat = { ...resultat, attaques: action.attaques.map(a => a.isHeal || a.isShield ? { ...a, cibles: [idLanceur] } : a) };
     return resultat;
 }
 

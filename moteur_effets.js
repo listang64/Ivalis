@@ -85,11 +85,9 @@ const estEffetDeSoutien = (e) => !!(e && e.isHeal);
 // LE CONTRE NE SE POSE QUE SUR SOI (Nico, v255) : il ne se vise pas — ni
 // seconde phase de soutien, ni cible à choisir ; il part sur le lanceur.
 const surSoiSeulement = (e) => !!(e && e.soiSeulement);
-// (v558) Nico : « technique dégâts + soin : le soin doit se faire automatiquement sur le lanceur et uniquement sur le
-// lanceur ». Sur une carte qui frappe, un soin (ni bouclier ni purification) ne se vise plus : ni seconde phase, ni la
-// cible de l'attaque, ni la zone ; il part sur le lanceur (ici à l'envoi, et dans le moteur : moteur_pur.js, ciblesSurSoi).
-const carteQuiFrappe = (state) => ((state && state.attaques) || []).some(a => a && !a.isHeal && !a.isShield);
-const soinAuLanceur = (state, e) => !!(e && e.isHeal && !e.isShield && !((Number(e.purifChance) || 0) > 0)) && carteQuiFrappe(state);
+// En présence d'une frappe, les soins et protections reviennent au lanceur.
+const carteQuiFrappe = state => (state?.attaques || []).some(a => a && !a.isHeal && !a.isShield);
+const soinAuLanceur = (state,e) => !!(e?.isHeal || e?.isShield) && carteQuiFrappe(state);
 window.soinAuLanceur = soinAuLanceur;
 const effetDeLaPhaseSoutien = (state, e) =>
     estEffetDeSoutien(e) && !surSoiSeulement(e) && !soinAuLanceur(state, e) && !(state.isZone && e.enZone);
@@ -731,7 +729,7 @@ window.resoudreBondInteractif = function(idPerso, portee, options) {
             return resolve(false);
         }
 
-        const hexDepart = { q: tkDepart.q, r: tkDepart.r };
+        const hexDepart = options?.depart || { q: tkDepart.q, r: tkDepart.r };
 
         // 1. Cases d'arrivée valides : à portée, ni mur, ni case supprimée, ni occupée,
         //    et joignables sans franchir un mur (les autres obstacles se survolent).
@@ -1132,6 +1130,22 @@ window.VTT_CIBLAGE_TOUCHMOVE = function(e) {
 // « renonçait » — aucune animation, aucun dégât, exactement ce qu'on voyait à la
 // table. Réécrire l'extracteur en pur aurait été le dupliquer, donc le laisser
 // dériver ; on lui ouvre une porte au lieu d'en faire une copie.
+// Le choix reste local jusqu’à l’envoi de la carte. Chaque déplacement
+// prend comme origine la destination du précédent, même avant l’animation.
+async function choisirTrajetCarte(id, liste, depart) {
+    const trajet = [];
+    for (const pas of liste) {
+        const vers = pas.type === "bond"
+            ? await window.resoudreBondInteractif(id,pas.portee,{choisirSeulement:true,depart})
+            : await window.choisirCaseRepli(id,pas.portee,depart);
+        if (vers && vers.q !== undefined) {
+            depart = {q:vers.q,r:vers.r};
+            trajet.push({...pas,vers:depart});
+        }
+    }
+    return trajet;
+}
+
 window.demarrerCiblage = async function(idCarte, options) {
     const extraireSeulement = !!(options && options.extraire);
     if (!extraireSeulement && typeof window.jouerSonClic === "function") window.jouerSonClic();
@@ -1193,6 +1207,9 @@ window.demarrerCiblage = async function(idCarte, options) {
     // qui dessine la zone — d'où « un soin à distance 3 avec persistance
     // terrain, mais je ne peux poser la zone qu'au corps-à-corps ».
     let porteeDeLaCarte = 0;
+    const bloc = Array.isArray(dataCarte.Composants?.bloc) ? dataCarte.Composants.bloc : null;
+    const avant = [], apres = [];
+    const enregistrerPas = (i,pas) => (bloc.length && i > Math.min(...bloc) ? apres : avant).push(pas);
     let isBond = false;
     let porteeBond = 2;
     // LE REPLI : une marche de quelques cases APRÈS l'attaque. Il ne frappe ni
@@ -1423,14 +1440,18 @@ window.demarrerCiblage = async function(idCarte, options) {
             });
             if (nomLower.trim() === "repli") {
                 lireRepli(effBase, act.count);
+                if (bloc) {
+                    enregistrerPas(idxAction,{type:"repli",...repliCarte});
+                    repliCarte = null;
+                }
                 return;
             }
 
             // Bond : pas une attaque/alteration, traité à part avant tout le reste de la carte.
             if (nomLower.includes("bond")) {
-                isBond = true;
-                indexBond = idxAction;
                 porteeBond = Math.round(parseFrFloat(effBase.Valeur) * (act.count || 1)) || 2;
+                if (bloc) enregistrerPas(idxAction,{type:"bond",portee:porteeBond});
+                else { isBond = true; indexBond = idxAction; }
                 return;
             }
 
@@ -2344,9 +2365,10 @@ window.demarrerCiblage = async function(idCarte, options) {
         // Les deux attaques partagent leur visée et leur étalement, sans
         // dupliquer les états élémentaires ni les coûts dans la sauvegarde.
         const [iSource, iSuite] = dataCarte.Composants.typesPartages || [];
-        const source = dataCarte.Composants.actions[iSource];
+        const indices = bloc || dataCarte.Composants.typesPartages || [];
+        const source = dataCarte.Composants.actions[indices[0]];
         dataCarte.Composants.actions.forEach((act, idxAction) => {
-            if (source && idxAction === iSuite) {
+            if (source && indices.includes(idxAction) && idxAction !== indices[0]) {
                 const mods = {...act.mods}, modsDuree = {...act.modsDuree};
                 for (const [id,n] of Object.entries(source.mods || {})) {
                     const nom = window.EFFETS_BDD_CACHE[id]?.Nom || "";
@@ -2357,7 +2379,17 @@ window.demarrerCiblage = async function(idCarte, options) {
                 act = {...act, mods, modsDuree, zoneHexes:source.zoneHexes};
             }
             const avantA = attaquesExtraites.length, avantAlt = alterationsExtraites.length;
-            lireAction(act, idxAction);
+            // Une purification en modificateur sur une ancienne attaque ne
+            // doit jamais transformer la frappe entière en soutien.
+            const restants = {...act.mods};
+            const protections = [];
+            for (const [id,count] of Object.entries(restants)) {
+                if (!/^(purification|bouclier(?: magique)?)$/i.test(window.EFFETS_BDD_CACHE[id]?.Nom || "")) continue;
+                protections.push({...act,baseEffetId:id,count,mods:{},element:null});
+                delete restants[id];
+            }
+            lireAction({...act,mods:restants}, idxAction);
+            for (const protection of protections) lireAction(protection,idxAction);
             // (v475) La part du grimoire de chaque état, avant ce qui s'y ajoute
             // (élément, surpuissance…) : c'est elle que multiplie la persistance.
             alterationsExtraites.slice(avantAlt).forEach(alt => {
@@ -2496,6 +2528,16 @@ window.demarrerCiblage = async function(idCarte, options) {
         });
     }
 
+    if (carteQuiFrappe({attaques:attaquesExtraites})) {
+        for (const alt of alterationsExtraites) {
+            if (alt.nom === "Absorption" || alt.nom === "Contre") alt.soiSeulement = true;
+        }
+    }
+    if (bloc?.length) {
+        const cibles = [...attaquesExtraites,...alterationsExtraites].filter(e=>!e.soiSeulement);
+        const portee = Math.max(1,...cibles.map(e=>Number(e.rangeMax)||1));
+        for (const e of cibles) { e.rangeMax=portee; if (portee>1) e.isRanged=true; }
+    }
     const idLanceurBond = (persoLanceur || {}).idPersonnage;
     const bondEnPremier = isBond && (indexPremierAutreEffet === -1 || indexBond < indexPremierAutreEffet);
     const bondApresLeReste = isBond && !bondEnPremier;
@@ -2512,7 +2554,8 @@ window.demarrerCiblage = async function(idCarte, options) {
     // Bond en tête de carte est un cas parmi d'autres, comme une Paralysie ou
     // une technique sans effet : « pas de carte jouable ce tour-ci », pas un
     // blocage pour tout le monde.
-    let arriveeBond = null;
+    const trajet = extraireSeulement ? [] : await choisirTrajetCarte(idLanceurBond,avant,null);
+    let arriveeBond = trajet.at(-1)?.vers || null;
     if (bondEnPremier) {
         if (extraireSeulement) return null;
         const saut = await window.resoudreBondInteractif(idLanceurBond, porteeBond);
@@ -2527,7 +2570,8 @@ window.demarrerCiblage = async function(idCarte, options) {
             const vers = await window.choisirCaseRepli(idLanceurBond, repliCarte.portee, arriveeBond);
             if (vers) repliSeul = { ...repliCarte, vers };
         }
-        window.validerCarteCombat(idCarte, undefined, repliSeul ? { repli: repliSeul } : undefined);
+        if (apres.length) trajet.push(...await choisirTrajetCarte(idLanceurBond,apres,arriveeBond));
+        window.validerCarteCombat(idCarte, undefined, trajet.length ? {trajet} : repliSeul ? { repli: repliSeul } : undefined);
         return;
     }
 
@@ -2626,6 +2670,7 @@ window.demarrerCiblage = async function(idCarte, options) {
         // La case d'où part le sort quand un Bond vient de la changer
         // (null sinon : on lit alors le pion). Voir positionCiblage.
         origineLanceur: arriveeBond,
+        trajet, apres,
         attaques: attaquesExtraites,
         alterations: alterationsExtraites,
         cibleUnique: null,
@@ -4132,6 +4177,7 @@ window.declencherResolution = async function() {
                 // l'écran (animations_jeu.js), qu'elle laisse une nappe ou non.
                 zoneVisee: (state.isZone && Array.isArray(state.zoneHexesFinaux))
                     ? state.zoneHexesFinaux.map(h => ({ q: h.q, r: h.r })) : [],
+                trajet: state.trajet,
                 repli: (state.repli && state.repliChoisi)
                     ? { ...state.repli, vers: state.repliChoisi } : null,
                 bond: (state.bondApresAttaque && state.bondChoisi)
@@ -4181,6 +4227,11 @@ window.declencherResolutionAvecBondEventuel = async function() {
     // de X », refusé, et le saut n'avait jamais lieu. La case se choisit
     // maintenant avant l'envoi et part avec la carte.
     const etatRepli = window.ETAT_CIBLAGE;
+    if (etatRepli?.apres?.length) {
+        const suite = await choisirTrajetCarte(etatRepli.idLanceur,etatRepli.apres,etatRepli.origineLanceur);
+        etatRepli.trajet.push(...suite.map(pas=>({...pas,apres:true})));
+        etatRepli.apres = [];
+    }
     if (etatRepli && bondEnAttente && !etatRepli.bondChoisi) {
         const saut = await window.resoudreBondInteractif(bondEnAttente.idLanceur, bondEnAttente.portee,
                                                          { choisirSeulement: true });

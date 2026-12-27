@@ -1238,6 +1238,22 @@ function parseFrenchFloat(val) {
     return isNaN(parsed) ? 0 : parsed;
 }
 
+const nombreForge = valeur => String(Math.round(valeur * 100) / 100).replace(".", ",");
+
+// Part du grimoire plafonnée, puis bonus du héros et de l’élément.
+// La ligne de création et la description lisent la même chance, même
+// quand le texte de la BDD ne contient aucun nombre à remplacer.
+function pourcentagesForge(effet, stacks, action) {
+    const base = parseFrenchFloat(effet.Pourcent_Base);
+    const max = parseFrenchFloat(effet.Pourcent_Max);
+    const offert = window.chanceOfferteForge?.(effet, action) || 0;
+    const grimoire = max > 0 ? Math.min(max, base * stacks) : base * stacks;
+    const bonus = offert + (action && max > 0 && (stacks > 0 || offert > 0)
+        ? window.augmentationsMaxForge?.(effet, action) || 0 : 0);
+    return { grimoire, bonus, calcP: max > 0 ? Math.min(100, grimoire + bonus) : grimoire + bonus,
+        maxAffiche: max > 0 ? Math.min(100, max + bonus) : 0, augMax: max > 0 ? bonus : 0 };
+}
+
 // (v427) Nico : « coût en fatigue de l'effet Persistance : une valeur ou un % ».
 // Ce que les menus de la Forge écrivent après ⚡ : la fatigue par cran, ou
 // « +30 % » (de la carte) quand la Persistance est réglée en pourcentage.
@@ -1396,21 +1412,7 @@ function formatterTexteEffet(effet, stacks, action) {
 
     // 1. Remplacement du % de base et du Max
     if (pBase > 0) {
-        // Les 5 % qu'offre l'élément d'une Attaque Magique s'y ajoutent.
-        // (une fonction du même fichier, lue par window : les bancs qui
-        // n'extraient que formatterTexteEffet s'en passent.)
-        const offert = typeof window.chanceOfferteForge === "function" ? window.chanceOfferteForge(effet, action) : 0;
-        // (v474) Nico : « les 5 % d'un élément, avec une attaque magique, c'est une augmentation max » : les crans
-        // restent bornés au max du grimoire, l'élément s'ajoute par-dessus (et le max monte d'autant).
-        let calcP = pMax > 0 ? Math.min(pMax, pBase * stacks) : pBase * stacks + offert;
-        // (v431) LES AUGMENTATIONS MAX du personnage (pas celles des armes) : Nico, « tu ajoutes
-        // chaque max à la limite et tu mets sur l'effet l'augmentation : Peur avec 5 % d'augmentation
-        // max, au premier niveau 15 % (10 + 5), avec à côté (max 65 %) ». Sur un sort en
-        // construction seulement (`action`), et sur un effet qu'il porte.
-        const augMax = (action && pMax > 0 && (stacks > 0 || offert > 0) && typeof window.augmentationsMaxForge === "function"
-            ? window.augmentationsMaxForge(effet, action) : 0) + (pMax > 0 ? offert : 0);
-        const maxAffiche = pMax > 0 ? Math.min(100, pMax + augMax) : pMax;
-        if (augMax > 0) calcP = Math.min(100, Math.min(pMax, calcP) + augMax);
+        const { calcP, maxAffiche, augMax } = pourcentagesForge(effet, stacks, action);
         const ecrireP = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
         if (/\d+(?:[.,]\d+)?\s*%/.test(texte)) {
             texte = texte.replace(/\d+(?:[.,]\d+)?\s*%/, (augMax > 0 ? ecrireP(calcP) : calcP) + "%");
@@ -1550,22 +1552,26 @@ window.partsPersistanceForge = partsPersistance;
 // grimoire porte un multiplicateur : la part du grimoire (crans plafonnés au max) multipliée, puis ce
 // qui s'y ajoute (élément offert, surpuissance, classe, talents) — comme au combat
 // (chancesEtatAvecPersistance, moteur_effets.js). La zone ne se dit que pour un état qui y reste.
-function texteChancePersistance(effet, stacks, action) {
-    if (!effet || !action || typeof window.multiplicateursPersistanceEtat !== "function" || typeof window.chancesEtatAvecPersistance !== "function") return "";
-    const pBase = parseFrenchFloat(effet.Pourcent_Base), pMax = parseFrenchFloat(effet.Pourcent_Max);
-    if (!(pBase > 0) || (effet.Nom || "").toLowerCase().includes("persistance")) return "";
+function chancePersistanteForge(effet, stacks, action) {
+    if (!effet || !action || typeof window.multiplicateursPersistanceEtat !== "function" || typeof window.chancesEtatAvecPersistance !== "function") return null;
+    const pBase = parseFrenchFloat(effet.Pourcent_Base);
+    if (!(pBase > 0) || (effet.Nom || "").toLowerCase().includes("persistance")) return null;
     const actions = (window.forgeState && window.forgeState.actions) || [];
     const bdd = (window.forgeState && window.forgeState.effetsBDD) || [];
     const aPersistance = actions.some(a => [a.baseEffet, ...Object.keys(a.mods || {}).map(id => bdd.find(e => e.id === id))]
         .some(e => e && (e.Nom || "").toLowerCase().includes("persistance")));
-    if (!aPersistance) return "";
+    if (!aPersistance) return null;
     const mult = window.multiplicateursPersistanceEtat(effet);
-    if (mult.lancement === 1 && mult.zone === 1) return "";
-    const offert = typeof window.chanceOfferteForge === "function" ? window.chanceOfferteForge(effet, action) : 0;
-    const grimoire = pMax > 0 ? Math.min(pMax, pBase * stacks) : pBase * stacks;
-    const augMax = pMax > 0 && (stacks > 0 || offert > 0) && typeof window.augmentationsMaxForge === "function" ? window.augmentationsMaxForge(effet, action) : 0;
-    const c = window.chancesEtatAvecPersistance(grimoire, augMax + offert, mult);
+    if (mult.lancement === 1 && mult.zone === 1) return null;
+    const { grimoire, bonus } = pourcentagesForge(effet, stacks, action);
+    const c = window.chancesEtatAvecPersistance(grimoire, bonus, mult);
     const resteEnZone = Object.keys(window.TYPES_ZONES_PERSISTANTES || {}).includes(effet.Nom);
+    return { ...c, resteEnZone };
+}
+function texteChancePersistance(effet, stacks, action) {
+    const c = chancePersistanteForge(effet, stacks, action);
+    if (!c) return "";
+    const {resteEnZone} = c;
     return ` <b class="forge-chance-persistance">${c.lancement} % avec persistance au lancement</b>`
         + (resteEnZone ? ` · <b class="forge-chance-persistance">${c.zone} % dans la zone</b>` : "");
 }
@@ -1855,8 +1861,9 @@ window.ouvrirMenuAjoutForge = function() {
         const effets = window.forgeState.effetsBDD.filter(e => {
             const mod = e.Modificateur ? e.Modificateur.toUpperCase() : "AUCUN";
             // Dans le livre, après le premier choix, ce menu sert au bouton Attaque / Soin.
+            if (typeDeForge(e) === "Initiative +") return false;
             if (dansLivre && window.forgeState.actions.length && !sourceForge(e)) return false;
-            const estRacine = e.Type_Mecanique === "Action/Global" || e.Type_Mecanique_2 === "Action/Global";
+            const estRacine = mouvementForge(e) || e.Type_Mecanique === "Action/Global" || e.Type_Mecanique_2 === "Action/Global";
             return mod === carac && estRacine;
         });
 
@@ -1879,8 +1886,7 @@ window.ouvrirMenuAjoutForge = function() {
 
                 const isDisabled = isLocked || capAtteint || isArmeIncompatible || isAttackLocked || isPoisonLocked || isSoinLocked;
                 
-                if (dansLivre && (isDisabled || bilanDesActions([...window.forgeState.actions,
-                    {baseEffet:eff, count:1, mods:{}, modsDuree:{}, zoneHexes:[], baseDuree:0}]).capErreur)) return;
+                if ((isDisabled && dansLivre) || !ajoutPossible(eff)) return;
 
                 // Calcul de la fatigue
                 const coutFatigue = texteCoutFatigue(eff);   // (v427) « +30 % » pour une Persistance en %
@@ -1992,29 +1998,12 @@ window.selectionnerArme = function(arme) {
 
 window.ajouterComposantPrincipal = function(effetId) {
     const eff = window.forgeState.effetsBDD.find(e => e.id === effetId);
-    // `lien` : l'élément d'une Attaque Magique ({ element }). (La Distorsion
-    // mentale n'a plus d'état du charisme depuis la v260 : elle frappe brut.)
-    const poser = (lien) => {
-        const actions = window.forgeState.actions;
-        let position = actions.length;
-        if (forgeDansLivre() && sourceForge(eff)) {
-            const indices = actions.flatMap((a,i)=>sourceForge(a.baseEffet) ? [i] : []);
-            // Une deuxième attaque suit la première, avant le soin éventuel.
-            const premiere = actions.findIndex(a=>estUneAttaqueDeBase(a.baseEffet.Nom));
-            if (estUneAttaqueDeBase(eff.Nom) && indices.length) position = premiere >= 0 ? premiere + 1 : indices[0];
-            else if (indices.length) position = indices.at(-1) + 1;
-        }
-        actions.splice(position, 0, {
-            idInst: "ACT_" + Math.random().toString(36).substring(2, 9),
-            baseEffet: eff,
-            count: 1,
-            mods: {},
-            zoneHexes: [],
-            baseDuree: 0,
-            modsDuree: {},
-            ...(lien || {})
-        });
-        if (degatsLourds(eff) && window.forgeState.armePrincipale === "Arme lourde CAC") purgerDistancesInterdites();
+    if (!eff || typeDeForge(eff)==="Initiative +" || !ajoutPossible(eff)) return;
+    if (estUneAttaqueDeBase(eff.Nom) && !attaqueEncorePermise(eff.Nom)) return;
+    const poser = lien => {
+        const suite = insererAction(window.forgeState.actions,eff,lien);
+        if (erreurComposition(suite)) return;
+        window.forgeState.actions = suite;
         window.rafraichirForge();
     };
 
@@ -2022,7 +2011,7 @@ window.ajouterComposantPrincipal = function(effetId) {
     // UNE ATTAQUE MAGIQUE EST TOUJOURS LIÉE À UN ÉLÉMENT (Nico) : on le
     // choisit avant qu'elle ne se pose. Annuler, c'est ne rien poser.
     if (typeof window.estAttaqueElementaire === "function" && window.estAttaqueElementaire(eff && eff.Nom)) {
-        window.ouvrirChoixElement((element) => poser({ element }), null, elementsPrisSurLaCarte());
+        window.ouvrirChoixElement((element) => poser({ element }), null, elementsInterdits());
         return;
     }
     poser(null);
@@ -2111,7 +2100,7 @@ window.fermerChoixElement = function() {
 window.changerElementForge = function(idInst) {
     const act = window.forgeState.actions.find(a => a.idInst === idInst);
     if (!act) return;
-    window.ouvrirChoixElement((id) => { act.element = id; window.rafraichirForge(); }, act.element, elementsPrisSurLaCarte(act));
+    window.ouvrirChoixElement((id) => { act.element = id; window.rafraichirForge(); }, act.element, elementsInterdits(act));
 };
 
 // L'élément d'une action de la Forge, et l'effet du grimoire qui porte son état.
@@ -2174,7 +2163,17 @@ window.deplacerActionForge = function(idInst, delta) {
     const i = actions.findIndex(a => a.idInst === idInst);
     const j = i + delta;
     if (i < 0 || j < 0 || j >= actions.length) return;
-    [actions[i], actions[j]] = [actions[j], actions[i]];
+    const suite = [...actions];
+    if (mouvementForge(actions[i].baseEffet) !== mouvementForge(actions[j].baseEffet)) {
+        // Les mouvements franchissent le bloc entier, jamais la moitié d'un sort.
+        const m = mouvementForge(actions[i].baseEffet) ? i : j;
+        const [pas] = suite.splice(m,1);
+        const bloc = suite.filter(a=>!mouvementForge(a.baseEffet));
+        const avancer = (m === i ? delta : -delta) > 0;
+        suite.splice(avancer ? suite.indexOf(bloc.at(-1))+1 : suite.indexOf(bloc[0]),0,pas);
+    } else [suite[i],suite[j]] = [suite[j],suite[i]];
+    if (erreurComposition(suite)) return;
+    window.forgeState.actions = suite;
     if (typeof window.jouerSonClic === "function") window.jouerSonClic();
     window.rafraichirForge();
 };
@@ -2183,8 +2182,8 @@ window.modifierActionCount = function(idInst, delta) {
     const act = window.forgeState.actions.find(a => a.idInst === idInst);
     act.count += delta;
     if (act.count <= 0) {
-        const duo = attaquesLiees(window.forgeState.actions);
-        if (duo[0] === act) transmettreTypes(act, duo[1]);
+        const [porteur,suivant] = blocForge(window.forgeState.actions);
+        if (porteur === act && suivant) transmettreTypes(act, suivant);
         window.forgeState.actions = window.forgeState.actions.filter(a => a.idInst !== idInst);
     } else if (act.count > getMaxStacks(act.baseEffet)) {
         act.count = getMaxStacks(act.baseEffet);
@@ -2196,6 +2195,13 @@ window.modifierModCount = function(idInst, modId, delta) {
     const act = window.forgeState.actions.find(a => a.idInst === idInst);
     const modEffet = window.forgeState.effetsBDD.find(e => e.id === modId);
     if (!act || !modEffet) return;
+    if (delta > 0 && !act.mods[modId]) {
+        if (etatSousEffet(modEffet,act) !== "ok") return;
+        if (mouvementForge(modEffet) || soutienForge(modEffet)) {
+            window.ajouterComposantPrincipal(modId);
+            return;
+        }
+    }
     if (delta > 0 && modEffet.Nom === "Distance"
         && !distancePermiseSurAction(act, window.forgeState.armePrincipale)) return;
     act.mods[modId] = (act.mods[modId] || 0) + delta;
@@ -2449,10 +2455,31 @@ function getActiveTags(actions = window.forgeState.actions) {
     return tags;
 }
 
-function compilerEffetsTexte() {
+function chanceVisibleForge(eff, n, act) {
+    if (typeDeForge(eff) || sourceForge(eff) || /^(contre|absorption)$/i.test(eff.Nom)) return "";
+    if (!parseFrenchFloat(eff.Pourcent_Base) && !chanceOfferteSur(eff,act)) return "";
+    const p = chancePersistanteForge(eff, n, act);
+    const taux = p ? p.lancement : Math.min(100, pourcentagesForge(eff,n,act).calcP);
+    const zone = p?.resteEnZone && p.zone !== taux ? " / " + nombreForge(p.zone) + "%" : "";
+    return nombreForge(taux) + "%" + zone;
+}
+
+function compilerEffetsTexte(apercu = false) {
+    // Une description sans pourcentage peut se terminer par « max 55% ».
+    // Ne jamais lire ce plafond comme la chance du résumé de la Forge.
+    const description = (eff, n, act) => {
+        if (apercu) {
+            if (sourceForge(eff) && parseFrenchFloat(eff.Valeur) > 0) {
+                return nombreForge(parseFrenchFloat(eff.Valeur) * n) + (estUnSoinDeBase(eff.Nom) ? " PV" : " dégâts");
+            }
+            const chance = chanceVisibleForge(eff, n, act);
+            if (chance) return chance;
+        }
+        return formatterTexteEffet(eff, n, act);
+    };
     let descriptions = [];
     window.forgeState.actions.forEach(act => {
-        let descBase = formatterTexteEffet(act.baseEffet, act.count, act);
+        let descBase = description(act.baseEffet, act.count, act);
         if (act.baseDuree > 0) descBase += ` <span style="color:#9333ea;">(+ ⏳ ${act.baseDuree} Trs)</span>`;
         
         // On sauvegarde un objet propre au lieu d'une simple phrase
@@ -2466,7 +2493,7 @@ function compilerEffetsTexte() {
         // Son état offert, quand on n'y a mis aucun cran.
         const effElement = effetDeLElement(elementAct);
         if (effElement && !act.mods[effElement.id]) {
-            descriptions.push({ nom: effElement.Nom, desc: formatterTexteEffet(effElement, 0, act) + " (offert)", isMod: true });
+            descriptions.push({ nom: effElement.Nom, desc: description(effElement, 0, act) + " (offert)", isMod: true });
         }
 
         Object.keys(act.mods).forEach(modId => {
@@ -2481,7 +2508,7 @@ function compilerEffetsTexte() {
                         isZone: true
                     });
                 } else {
-                    let descMod = formatterTexteEffet(modEff, act.mods[modId], act);
+                    let descMod = description(modEff, act.mods[modId], act);
                     if (act.modsDuree && act.modsDuree[modId] > 0) descMod += ` <span style="color:#9333ea;">(+ ⏳ ${act.modsDuree[modId]} Trs)</span>`;
                     descriptions.push({
                         nom: modEff.Nom,
@@ -2759,6 +2786,14 @@ const actionAccepteEtalement = (act) => {
 function etatSousEffet(mod, actionCourante, activeTags) {
     if (!mod) return "masque";
     const tags = activeTags || getActiveTags();
+    const liste = window.forgeState.actions;
+    if (mouvementForge(actionCourante?.baseEffet)) return "masque";
+    if (mouvementForge(mod)) return ajoutPossible(mod) ? "ok" : "masque";
+    if (actionCourante && !actionCourante.mods[mod.id]) {
+        if (soutienForge(mod) && !ajoutPossible(mod)) return "masque";
+        if (!soutienForge(mod) && erreurComposition(liste.map(a=>a===actionCourante ?
+            {...a,mods:{...a.mods,[mod.id]:1}} : a))) return "incompatible";
+    }
     // 🔻 Sécurité pour bloquer les attaques dans les menus déroulants
     const aDejaUneAttaque = window.forgeState.actions.some(act => estUneAttaqueDeBase(act.baseEffet.Nom));
     // Un soin sur la carte, c'est aussi un montant qu'on peut étaler.
@@ -2817,7 +2852,7 @@ function etatSousEffet(mod, actionCourante, activeTags) {
     const actionPorteCA = !!actionCourante && (estContreOuAbsorption(actionCourante.baseEffet && actionCourante.baseEffet.Nom)
         || Object.keys(actionCourante.mods || {}).some(id => estContreOuAbsorption(nomDuMod(id))));
     const actionPorteZone = !!actionCourante && Object.keys(actionCourante.mods || {}).some(id => nomDuMod(id) === "Zone");
-    const estIncompatibleZoneCA = (mod.Nom === "Zone" && actionPorteCA) || (estContreOuAbsorption(mod.Nom) && actionPorteZone);
+    const estIncompatibleZoneCA = !aDejaUneAttaque && ((mod.Nom === "Zone" && actionPorteCA) || (estContreOuAbsorption(mod.Nom) && actionPorteZone));
     // LUMIÈRE (Chasseur de mages) : elle fait passer un sort outre la
     // défense magique — il lui faut donc une action à dégâts magiques.
     const estIncompatibleLumiere = (nomModLower.startsWith("lumi") || nomModLower === "magie du sang")
@@ -3014,11 +3049,12 @@ function bilanDesActions(actions) {
     let pourcentPersistance = 0;
     // Une seule dépense fixe de type. Le pourcentage de zone et la
     // réduction de l'étalement portent sur les deux montants.
-    const [premiere, seconde] = attaquesLiees(actions);
+    const [premiere, ...autres] = blocForge(actions);
     let partage;
-    actions.forEach(act => {
+    const ordre = premiere ? [premiere,...actions.filter(a=>a!==premiere)] : actions;
+    ordre.forEach(act => {
         const c = coutDUneAction(act, window.forgeState.effetsBDD, window.forgeState.statsPerso, coutDureePlus,
-            act === seconde ? partage : null);
+            autres.includes(act) ? partage : null);
         if (act === premiere) partage = c;
         totalPC += c.cout;
         totalPCPlein += c.plein;
@@ -3068,12 +3104,101 @@ function typeDeForge(eff) {
     if (/^(zone|distance)$/.test(nom)) return nettoyerNomEffet(eff.Nom);
     return "";
 }
-const forgeDansLivre = () => !window.forgeState.modeGrimoire && document.body.classList.contains("forge-livre");
 const sourceForge = eff => estUneAttaqueDeBase(eff.Nom) || estUnSoinDeBase(eff.Nom);
-function attaquesLiees(actions) {
-    if (!forgeDansLivre()) return [];
-    const attaques = actions.filter(a => estAttaqueMagiqueForge(a.baseEffet.Nom));
-    return attaques.length === 2 ? attaques : [];
+const mouvementForge = e => /^(bond|repli)$/i.test(e?.Nom?.trim());
+const soutienForge = e => /^(purification|absorption|contre|bouclier(?: magique)?)$/i.test(e.Nom.trim());
+const attaqueForge = a => estUneAttaqueDeBase(a.baseEffet.Nom);
+const elementsDuBloc = actions => {
+    const bdd = window.forgeState.effetsBDD;
+    return actions.flatMap(a => [a.baseEffet, ...Object.keys(a.mods).map(id => bdd.find(e=>e.id===id)).filter(Boolean)]);
+};
+function blocForge(actions) {
+    const bloc = actions.filter(a=>!mouvementForge(a.baseEffet));
+    // Le porteur des types est prioritairement l'attaque, quel que soit l'ordre d'exécution.
+    const porteur = bloc.find(attaqueForge) || bloc.find(a=>sourceForge(a.baseEffet)) || bloc[0];
+    return porteur ? [porteur,...bloc.filter(a=>a!==porteur)] : [];
+}
+function partagerTypes(actions) {
+    const [porteur,...autres] = blocForge(actions);
+    for (const a of autres) transmettreTypes(a,porteur);
+    // Si l'élément du deuxième sort était déjà un état acheté, conserver
+    // les crans sur la ligne qui porte aussi le bonus élémentaire.
+    for (const a of [porteur,...autres]) {
+        if (!a?.element) continue;
+        const id = effetDeLElement(elementDeLAction(a))?.id;
+        if (!id || a.mods[id]) continue;
+        const ancien = actions.find(b=>b.mods[id]);
+        if (!ancien) continue;
+        a.mods[id] = ancien.mods[id];
+        delete ancien.mods[id];
+        if (ancien.modsDuree?.[id]) {
+            (a.modsDuree ||= {})[id] = ancien.modsDuree[id];
+            delete ancien.modsDuree[id];
+        }
+    }
+}
+function elementsPresents(actions, sauf) {
+    const noms = elementsDuBloc(actions).map(e=>window.etatDeLEffet?.(e.Nom) || e.Nom);
+    return new Set([...actions.filter(a=>a!==sauf).map(a=>a.element).filter(Boolean),
+        ...(window.ELEMENTS_MAGIQUES||[]).filter(el=>el.etat && noms.includes(el.etat)).map(el=>el.id)]);
+}
+function elementsInterdits(sauf) {
+    const pris = new Set(elementsPrisSurLaCarte(sauf));
+    const presents = elementsPresents(window.forgeState.actions,sauf);
+    if (presents.size >= 2) for (const el of window.ELEMENTS_MAGIQUES || []) {
+        if (!presents.has(el.id)) pris.add(el.id);
+    }
+    return [...pris];
+}
+function erreurComposition(actions, arme = window.forgeState.armePrincipale) {
+    const bloc = actions.filter(a=>!mouvementForge(a.baseEffet));
+    const effets = elementsDuBloc(bloc);
+    const attaque = bloc.some(attaqueForge);
+    if (effets.some(e=>e.Nom==="Distance") && !window.armePermetDistance(arme)
+        && effets.some(e=>/attaque (l[ée]g[èe]re|lourde)|mains? nues?|dégâts physiques/i.test(e.Nom)))
+        return "Retire la distance pour utiliser une attaque de corps à corps.";
+    if (elementsPresents(bloc).size > 2) return "Deux éléments magiques au maximum.";
+    if (!attaque && effets.some(soutienForge) && effets.some(e=>!soutienForge(e) && !typeDeForge(e)
+        && !estUnSoinDeBase(e.Nom) && !mouvementForge(e) && !/bénédiction|inspiration|esquive|protection|rempart/i.test(e.Nom)))
+        return "Ajoute une attaque pour combiner cet effet offensif avec une protection.";
+    if (!attaque && effets.some(e=>/bouclier|absorption|^contre$/i.test(e.Nom)) && effets.some(e=>e.Nom==="Zone"))
+        return "La protection seule ne peut pas cibler une zone.";
+    const bonds = actions.filter(a=>/^bond$/i.test(a.baseEffet.Nom));
+    if (actions.filter(a=>/^repli$/i.test(a.baseEffet.Nom)).length > 1) return "Un seul Repli par compétence.";
+    if (bonds.length > 2 || (bonds.length === 2 && (!bloc.length || actions.indexOf(bonds[0]) > actions.indexOf(bloc[0])
+        || actions.indexOf(bonds[1]) < actions.indexOf(bloc.at(-1)))))
+        return "Place un Bond avant et un Bond après la compétence.";
+    return "";
+}
+const nouvelleAction = (eff, lien) => ({
+    idInst:"ACT_" + Math.random().toString(36).substring(2,9), baseEffet:eff,
+    count:1, mods:{}, zoneHexes:[], baseDuree:0, modsDuree:{}, ...lien
+});
+function insererAction(actions, eff, lien) {
+    const ajout = nouvelleAction(eff,lien);
+    let pos = actions.length;
+    const bloc = actions.filter(a=>!mouvementForge(a.baseEffet));
+    if (!mouvementForge(eff) && bloc.length) {
+        const dernier = bloc.filter(a=>sourceForge(a.baseEffet)).at(-1);
+        pos = actions.indexOf(dernier || bloc.at(-1)) + 1;
+        if (estUneAttaqueDeBase(eff.Nom)) {
+            const autre = bloc.find(attaqueForge);
+            pos = autre ? actions.indexOf(autre)+1 : actions.indexOf(bloc[0]);
+        }
+    }
+    const suite = [...actions];
+    suite.splice(pos,0,ajout);
+    return suite;
+}
+function ajoutPossible(eff) {
+    const {actions} = window.forgeState;
+    if (estAttaqueMagiqueForge(eff.Nom) && !(window.ELEMENTS_MAGIQUES||[]).some(el=>!elementsInterdits().includes(el.id))) return false;
+    const suite = insererAction(actions,eff);
+    if (erreurComposition(suite) || getActiveTags(suite).size > 2) return false;
+    // Le calcul d'essai ne doit pas déplacer les modificateurs du brouillon.
+    const copie = suite.map(a=>({...a,mods:{...a.mods},modsDuree:{...a.modsDuree}}));
+    partagerTypes(copie);
+    return !bilanDesActions(copie).capErreur;
 }
 // Une seule copie éditable. Le changement d'ordre et le retrait d'une
 // attaque ne doivent pas emporter le tracé ni les tours déjà achetés.
@@ -3095,30 +3220,35 @@ function transmettreTypes(de, vers) {
 
 function menusDuLivre(act, bilan) {
     const {effetsBDD, armePrincipale, actions} = window.forgeState;
+    const groupe = blocForge(actions);
+    if (act !== (groupe[0] || actions[0])) return "";
     const types = [], effets = [];
-    const vus = new Set([act.baseEffet, ...effetsBDD.filter(e=>act.mods[e.id])].map(e=>nettoyerNomEffet(e.Nom).toLocaleLowerCase("fr")));
+    const vus = new Set(elementsDuBloc(actions.filter(a=>!mouvementForge(a.baseEffet))).map(e=>nettoyerNomEffet(e.Nom).toLocaleLowerCase("fr")));
     const duree = effetsBDD.find(e => typeDeForge(e) === "Durée +");
-    const possible = variante => !bilanDesActions(actions.map(a => a === act ? variante : a)).capErreur;
-    const proposerDuree = (eff, id) => {
+    const possible = (variante,origine=act) => !bilanDesActions(actions.map(a => a === origine ? variante : a)).capErreur;
+    const proposerDuree = (act,eff,id) => {
         if (!duree || !(parseFrenchFloat(eff.Tours) > 0) || /immobil|poison|persistance/i.test(eff.Nom)) return;
         const n = (id ? act.modsDuree?.[id] : act.baseDuree) || 0;
         if (n >= bilan.maxDureeStacks || !possible(id
-            ? {...act, modsDuree:{...act.modsDuree,[id]:n+1}} : {...act, baseDuree:n+1})) return;
+            ? {...act, modsDuree:{...act.modsDuree,[id]:n+1}} : {...act, baseDuree:n+1},act)) return;
         const cible = typeDeForge(eff) || nettoyerNomEffet(eff.Nom);
         types.push(`<button type="button" class="option-livre" data-bulle-effet="${duree.id}"
             onclick="window.modifierDuree('${act.idInst}',${id ? "'"+id+"'" : "null"},1)">
             <span>Durée +<small>${cible}</small></span><small>⚡ ${texteCoutFatigue(duree)}</small></button>`);
     };
-    proposerDuree(act.baseEffet, null);
-    for (const mod of effetsBDD) {
-        if (act.mods[mod.id]) { proposerDuree(mod, mod.id); continue; }
+    for (const a of groupe) {
+        proposerDuree(a,a.baseEffet,null);
+        for (const e of effetsBDD) if (a.mods[e.id]) proposerDuree(a,e,e.id);
+    }
+    for (const mod of groupe.length ? effetsBDD : []) {
+        if (groupe.some(a=>a.mods[mod.id])) continue;
         const type = typeDeForge(mod);
         const familles = [mod.Type_Mecanique, mod.Type_Mecanique_2];
-        if (sourceForge(mod) || type === "Durée +" || !familles.some(f => ["Spatial","Duree","Durée","Magique"].includes(f)
+        if (sourceForge(mod) || type === "Durée +" || !type && !mouvementForge(mod) && !soutienForge(mod) && !familles.some(f => ["Spatial","Duree","Durée","Magique"].includes(f)
             || (f === "Physique" && armePrincipale !== "Magie"))) continue;
         const nom = type || nettoyerNomEffet(mod.Nom), cle = nom.toLocaleLowerCase("fr");
         if (vus.has(cle) || etatSousEffet(mod, act, bilan.activeTags) !== "ok"
-            || !possible({...act,mods:{...act.mods,[mod.id]:1}})) continue;
+            || (!mouvementForge(mod) && !soutienForge(mod) && !possible({...act,mods:{...act.mods,[mod.id]:1}}))) continue;
         vus.add(cle);
         const carac = (mod.Modificateur || "AUCUN").toUpperCase();
         const cout = type === "Zone" ? "1ʳᵉ case offerte" : type === "Étalement des dégâts"
@@ -3130,7 +3260,7 @@ function menusDuLivre(act, bilan) {
         <button type="button" class="forge-menu-bouton" aria-expanded="false" aria-controls="choix-forge"
             data-action="fiches" data-fa="options-forge" data-menu="${nom}" ${!items.length || bilan.capDepasse ? "disabled" : ""}>+ ${nom}</button>
         <template>${items.join("")}</template></div>`;
-    return menu("Type", types) + menu("Effet", effets) + menu("Attaque / Soin", []);
+    return (mouvementForge(act.baseEffet) ? "" : menu("Type", types) + menu("Effet", effets)) + menu("Attaque / Soin", []);
 
 }
 
@@ -3138,19 +3268,26 @@ function menusDuLivre(act, bilan) {
 // Les compteurs, éléments et effets locaux gardent leur action d'origine.
 function regrouperSources(conteneur, actions) {
     const blocs = [...conteneur.querySelectorAll(".forge-action")];
-    const sources = actions.flatMap((a,i) => sourceForge(a.baseEffet) ? [i] : []);
-    const principale = sources.find(i => estUneAttaqueDeBase(actions[i].baseEffet.Nom));
-    const premier = principale ?? sources[0] ?? 0;
+    const premierEffet = actions.findIndex(a=>!mouvementForge(a.baseEffet));
+    actions.forEach((a,i)=>{
+        if (!mouvementForge(a.baseEffet) || premierEffet < 0) return;
+        blocs[i].classList.add("forge-pas");
+        const place = i < premierEffet ? "Avant" : "Après";
+        blocs[i].querySelector(".forge-nom-effet").insertAdjacentHTML("afterend",`<small class="ordre-pas">${place}</small>`);
+    });
+    const sources = actions.flatMap((a,i) => !mouvementForge(a.baseEffet) ? [i] : []);
+    const principale = sources.find(i => attaqueForge(actions[i]));
+    const premier = sources.length ? actions.indexOf(blocForge(actions)[0]) : 0;
     const groupe = blocs[premier];
     if (!groupe) return;
     const menus = groupe.querySelector(".forge-menus");
-    if (principale !== undefined && sources.length > 1) {
+    if (sources.length > 1) {
         // Les flèches changent l’ordre d’exécution, y compris pour un soin.
         const lignes = sources.map(i => blocs[i].firstElementChild);
         for (const i of sources) {
-            if (i === principale) continue;
+            if (i === premier) continue;
             const bloc = blocs[i], ligne = bloc.firstElementChild;
-            if (estUnSoinDeBase(actions[i].baseEffet.Nom)) {
+            if (principale !== undefined && (estUnSoinDeBase(actions[i].baseEffet.Nom) || soutienForge(actions[i].baseEffet))) {
                 ligne.querySelector(".forge-nom-effet").insertAdjacentHTML("afterend",'<small class="soin-sur-soi">sur soi</small>');
             }
             for (const mod of bloc.querySelectorAll(".forge-sous-effet")) menus.before(mod);
@@ -3159,15 +3296,49 @@ function regrouperSources(conteneur, actions) {
         groupe.prepend(...lignes);
     }
     for (const bloc of blocs) {
-        if (bloc !== groupe) bloc.querySelector('[data-menu="Attaque / Soin"]')?.parentElement.remove();
+        if (bloc !== groupe) bloc.querySelector(".forge-menus")?.remove();
     }
+}
+
+const symbolesForge = {
+    "Bond":"➶", "Poussée":"➠", "Traction":"⤶", "Bouclier":"🛡️", "Purification":"✨",
+    "Ralentissement":"⏳", "Esquive":"🪽", "Illusion":"👁️", "Silence":"🔇", "Inspiration":"🎵",
+    "Électrocution":"⚡", "Étourdissement":"💫", "Aveuglement":"🌫️", "Charme":"💘", "Bénédiction":"✨"
+};
+
+function libelleLigneForge(eff, n, act, puissance) {
+    const nom = nettoyerNomEffet(eff.Nom);
+    const type = typeDeForge(eff);
+    if (type) return type;
+    const pictogramme = icone => icone ? `<span aria-hidden="true" class="signe-forge">${icone}</span>` : "";
+    const valeur = (texte, genre, titre) => `<b class="valeur-forge ${genre}" title="${titre}">${texte}</b>`;
+    if (sourceForge(eff)) {
+        const soin = estUnSoinDeBase(nom);
+        const brut = parseFrenchFloat(eff.Valeur) * n;
+        const m = soin ? puissance.soin : puissance.attaque;
+        const total = m > 1 ? Math.round(brut * m) : brut;
+        const icone = soin ? "✚" : elementDeLAction(act)?.icone;
+        const texte = nombreForge(total) + (soin ? " PV" : total > 1 ? " dégâts" : " dégât");
+        return pictogramme(icone) + nom + (total > 0 ? valeur(texte,
+            (soin ? "soin" : "degats") + (m > 1 ? " renforce" : ""),
+            (soin ? "Soin" : "Dégâts avant réduction") + (m > 1 ? " · Surpuissance ×" + nombreForge(m) : "")) : "");
+    }
+    const etat = window.etatDeLEffet?.(nom) || nom;
+    const icone = window.SYMBOLES_ETATS?.[etat] || symbolesForge[nom] || "✦";
+    let mesure = "";
+    if (/^(contre|absorption)$/i.test(nom)) {
+        mesure = valeur(n > 1 ? "40%" : "25%", "part", "Part des dégâts subis");
+    } else {
+        const chance = chanceVisibleForge(eff, n, act);
+        if (chance) mesure = valeur(chance, "chance", chance.includes("/") ? "Au lancement / dans la zone" : "Chance d’application avant résistances");
+    }
+    return pictogramme(icone) + nom + mesure;
 }
 
 window.rafraichirForge = function() {
     // La carte se redessine : la liste ouverte d'un menu d'avant n'a plus de sens.
     if (typeof window.fermerMenusSousEffets === "function") window.fermerMenusSousEffets();
-    const duo = attaquesLiees(window.forgeState.actions);
-    if (duo.length) transmettreTypes(duo[1],duo[0]);
+    partagerTypes(window.forgeState.actions);
     const bilan = bilanDesActions(window.forgeState.actions);
     const { totalPC, activeTags, coutDureePlus, maxDureeStacks, fatigueConsommee, capFatigue, initiative, fatigueSurpuissance,
             capDepasse, capErreur } = bilan;
@@ -3211,7 +3382,25 @@ window.rafraichirForge = function() {
     // montre tous : c'est sur eux que se partage la résistance d'une cible.
     const affichageElement = document.getElementById("forge-element-affichage");
     if (affichageElement) {
-        affichageElement.innerText = livre ? "" : elements.map(el => `${el.icone} ${el.nom.toUpperCase()}`).join("  ");
+        affichageElement.replaceChildren();
+        if (!livre) affichageElement.innerText = elements.map(el => `${el.icone} ${el.nom.toUpperCase()}`).join("  ");
+        else for (const act of window.forgeState.actions) {
+            const el = elementDeLAction(act);
+            if (!el) continue;
+            const bonus = chanceOfferteSur(effetDeLElement(el), act);
+            const bouton = document.createElement("button");
+            bouton.type = "button";
+            bouton.className = "forge-element-pastille";
+            bouton.title = `Changer l’élément de l’attaque (${el.nom})`;
+            bouton.onclick = () => window.changerElementForge(act.idInst);
+            bouton.textContent = el.icone + " " + (bonus ? el.etat : el.nom);
+            if (bonus) {
+                const mention = document.createElement("small");
+                mention.textContent = `+${nombreForge(bonus)}% Bonus`;
+                bouton.append(mention);
+            }
+            affichageElement.append(bouton);
+        }
     }
 
     document.getElementById("forge-cout-pc").innerText = totalPC.toFixed(1) + " PC";
@@ -3298,6 +3487,11 @@ window.rafraichirForge = function() {
                 </div>`;
     };
 
+    const multiplicateur = window.multiplicateurSurpuissance?.(fatigueSurpuissance) || 1;
+    const puissance = { soin: multiplicateur, attaque: atoutsForgeMaudit.sansSurpuissanceOffensive
+        ? (sangDansLaForge && atoutsForgeMaudit.magieDuSang ? window.MULTIPLICATEUR_MAGIE_DU_SANG : 1)
+        : multiplicateur };
+
     if (window.forgeState.actions.length > 0) {
         window.forgeState.actions.forEach((act, rangAction) => {
 
@@ -3318,7 +3512,6 @@ window.rafraichirForge = function() {
             // n'importe quel sous-effet (la ligne normale prend alors le relais).
             const elementAct = lienDeLAction(act);
             const effElement = effetDeLElement(elementAct);
-            const bonus = chanceOfferteSur(effElement, act);
             const retirerDuree = (id, n) => livre && n ? `<button type="button" class="duree-active" aria-label="Retirer un tour"
                 onclick="window.modifierDuree('${act.idInst}',${id ? "'"+id+"'" : "null"},-1)">+${n} tr. ×</button>` : "";
             if (effElement && !act.mods[effElement.id]) {
@@ -3326,7 +3519,7 @@ window.rafraichirForge = function() {
                 htmlMods += `
                     <div class="forge-ligne forge-sous-effet forge-sous-effet-offert" style="--el-couleur: ${elementAct.couleur};">
                         <div class="forge-ligne-texte">
-                            <span class="forge-nom-effet" data-bulle-effet="${effElement.id}" data-action="${act.idInst}">${elementAct.icone} ${nettoyerNomEffet(effElement.Nom)}</span>${livre ? "" : '<span class="forge-tag-offert">OFFERT</span>'}
+                            <span class="forge-nom-effet" data-bulle-effet="${effElement.id}" data-action="${act.idInst}">${livre ? libelleLigneForge(effElement, 0, act, puissance) : elementAct.icone + " " + nettoyerNomEffet(effElement.Nom)}</span>${livre ? "" : '<span class="forge-tag-offert">OFFERT</span>'}
                             ${livre ? "" : `<div class="forge-desc">${formatterTexteEffet(effElement, 0, act)}${texteChancePersistance(effElement, 0, act)}</div>`}
                         </div>
                         <div class="forge-controles">
@@ -3367,7 +3560,7 @@ window.rafraichirForge = function() {
                 htmlMods += `
                     <div class="forge-ligne forge-sous-effet">
                         <div class="forge-ligne-texte">
-                            <span class="forge-nom-effet" data-bulle-effet="${modEff.id}" data-action="${act.idInst}">${offertIci > 0 ? elementAct.icone + " " : ""}${livre && typeDeForge(modEff) || nettoyerNomEffet(modEff.Nom)}</span>${!livre && modEff.Modificateur !== "AUCUN" ? `<span class="forge-tag-mini">${modEff.Modificateur}</span>` : ""}${retirerDuree(modId,currentModDuree)}${!livre && offertIci > 0 ? `<span class="forge-tag-offert">+${offertIci} % OFFERTS</span>` : ""}
+                            <span class="forge-nom-effet" data-bulle-effet="${modEff.id}" data-action="${act.idInst}">${livre ? libelleLigneForge(modEff, modCount, act, puissance) : (offertIci > 0 ? elementAct.icone + " " : "") + nettoyerNomEffet(modEff.Nom)}</span>${!livre && modEff.Modificateur !== "AUCUN" ? `<span class="forge-tag-mini">${modEff.Modificateur}</span>` : ""}${retirerDuree(modId,currentModDuree)}${!livre && offertIci > 0 ? `<span class="forge-tag-offert">+${offertIci} % OFFERTS</span>` : ""}
                             ${livre ? "" : `<div class="forge-desc">${formatterTexteEffet(modEff, modCount, act)}${texteChancePersistance(modEff, modCount, act)}${currentModDuree > 0 ? `<span class="forge-duree-ajoutee">⏳ +${currentModDuree} tour(s) (+${(currentModDuree * coutDureePlus).toFixed(1).replace(/\.0$/, '')} PC)</span>` : ""}</div>`}
                         </div>
                         <div class="forge-controles">
@@ -3393,7 +3586,7 @@ window.rafraichirForge = function() {
                 <div class="forge-action">
                     <div class="forge-ligne">
                         <div class="forge-ligne-texte">
-                            <span class="forge-nom-effet" data-bulle-effet="${act.baseEffet.id}" data-action="${act.idInst}">${nettoyerNomEffet(act.baseEffet.Nom)}</span>${retirerDuree(null,currentBaseDuree)}${!livre && act.baseEffet.Modificateur !== "AUCUN" ? `<span class="forge-tag-mini">${act.baseEffet.Modificateur}</span>` : ""}${genreDuLien(act) ? `<button type="button" class="forge-element-pastille${elementAct ? "" : " manquant"}" data-genre="${genreDuLien(act)}" title="Changer d'élément" ${elementAct ? `style="--el-couleur: ${elementAct.couleur}; --el-fond: ${elementAct.fond};"` : ""} onclick="window.changerElementForge('${act.idInst}')">${elementAct ? `${elementAct.dessin ? `<span class="forge-pastille-dessin">${iconeDuLien(elementAct)}</span>` : elementAct.icone} ${elementAct.nom}${livre && bonus ? ` <small>+${bonus}% BONUS</small>` : ""}` : "Choisir un élément"}</button>` : ""}
+                            <span class="forge-nom-effet" data-bulle-effet="${act.baseEffet.id}" data-action="${act.idInst}">${livre ? libelleLigneForge(act.baseEffet, act.count, act, puissance) : nettoyerNomEffet(act.baseEffet.Nom)}</span>${retirerDuree(null,currentBaseDuree)}${!livre && act.baseEffet.Modificateur !== "AUCUN" ? `<span class="forge-tag-mini">${act.baseEffet.Modificateur}</span>` : ""}${genreDuLien(act) && (!livre || !elementAct) ? `<button type="button" class="forge-element-pastille${elementAct ? "" : " manquant"}" data-genre="${genreDuLien(act)}" title="Changer d'élément" ${elementAct ? `style="--el-couleur: ${elementAct.couleur}; --el-fond: ${elementAct.fond};"` : ""} onclick="window.changerElementForge('${act.idInst}')">${elementAct ? `${elementAct.dessin ? `<span class="forge-pastille-dessin">${iconeDuLien(elementAct)}</span>` : elementAct.icone} ${elementAct.nom}` : "Choisir un élément"}</button>` : ""}
                             ${livre ? "" : `<div class="forge-desc">${formatterTexteEffet(act.baseEffet, act.count, act)}${texteSansDistanceArme(act)}${texteChancePersistance(act.baseEffet, act.count, act)}${texteDegatsPersistance(act, fatigueSurpuissance)}${texteValeurSurpuissante(act, fatigueSurpuissance)}${currentBaseDuree > 0 ? `<span class="forge-duree-ajoutee">⏳ +${currentBaseDuree} tour(s) (+${(currentBaseDuree * coutDureePlus).toFixed(1).replace(/\.0$/, '')} PC)</span>` : ""}</div>`}
                         </div>
                         <div class="forge-controles">
@@ -3440,7 +3633,15 @@ window.rafraichirForge = function() {
     // Une Attaque Magique sans élément, une Distorsion mentale sans état : la
     // carte n'est pas finie.
     const sansElement = window.forgeState.actions.some(a => genreDuLien(a) && !lienDeLAction(a));
-    btnValider.disabled = capErreur || fatigueConsommee === 0 || nomSaisi === "" || !window.forgeState.armePrincipale || sansElement;
+    const erreur = erreurComposition(window.forgeState.actions);
+    btnValider.title = erreur;
+    if (livre && erreur) {
+        const avis = document.createElement("small");
+        avis.className = "forge-erreur-bloc";
+        avis.textContent = erreur;
+        conteneurCarte.append(avis);
+    }
+    btnValider.disabled = !!erreur || capErreur || fatigueConsommee === 0 || nomSaisi === "" || !window.forgeState.armePrincipale || sansElement;
 };
 
 // LES OUTILS DE LA FORGE, pour ceux qui la lisent sans la dessiner (le livre,
@@ -3489,8 +3690,7 @@ function actionsDeLaTechnique(tech) {
             ...(a.element ? { element: a.element } : {})
         });
     }
-    const duo = attaquesLiees(actions);
-    if (duo.length) transmettreTypes(duo[1],duo[0]);
+    partagerTypes(actions);
     return actions;
 }
 
@@ -3499,6 +3699,7 @@ function actionsDeLaTechnique(tech) {
 window.techniquePourLaForge = function(tech) {
     const actions = actionsDeLaTechnique(tech);
     if (!actions) return { ok: false, raison: "effet" };
+    if (erreurComposition(actions,tech.Arme)) return {ok:false,raison:"effet"};
     const b = bilanDesActions(actions);
     return { ok: !b.capErreur, raison: b.capErreur ? "cap" : "", fatigue: b.fatigueConsommee, cap: b.capFatigue, initiative: b.initiative };
 };
@@ -3557,9 +3758,10 @@ const LIBELLE_GRIMOIRE_FORGE = "📖 Inscrire au Grimoire";
 // l'encart dans la Forge du livre la lit à chaque retouche. Rien n'est écrit.
 function composantsDeLaForge() {
     const actions = window.forgeState.actions;
-    const duo = attaquesLiees(actions);
+    const duo = actions.filter(attaqueForge);
     return {
-        ...(duo.length ? { typesPartages: duo.map(a=>actions.indexOf(a)) } : {}),
+        bloc: blocForge(actions).map(a=>actions.indexOf(a)),
+        ...(duo.length === 2 ? { typesPartages: duo.map(a=>actions.indexOf(a)) } : {}),
         actions: actions.map(a => ({
             idInst: a.idInst,
             baseEffetId: a.baseEffet.id,
@@ -3584,7 +3786,7 @@ window.carteEnCoursDeForge = function() {
         Fatigue: parseInt(lire("forge-fatigue-val")) || 0,
         ...(fs.bilan && fs.bilan.fatigueSurpuissance ? { Fatigue_Surpuissance: fs.bilan.fatigueSurpuissance } : {}),
         Initiative: parseInt(lire("forge-initiative-val")) || 0,
-        Effets_Compiles: compilerEffetsTexte(),
+        Effets_Compiles: compilerEffetsTexte(true),
         Composants: composantsDeLaForge()
     };
 };
@@ -3611,6 +3813,7 @@ window.sauvegarderCompetence = async function() {
 };
 
 async function enregistrerCompetence() {
+    if (erreurComposition(window.forgeState.actions)) return;
     const nomCompetence = document.getElementById("forge-nom").value.trim();
     const arme = window.forgeState.armePrincipale || "Non spécifié";
 

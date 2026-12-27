@@ -1210,6 +1210,30 @@ export const ETAT_BOUCLIER_SAGES = "Bouclier des Sages";
 //  5. EXÉCUTER UNE INTENTION
 // =========================================================================
 
+// Un déplacement de chaque côté de la frappe pour le Bond, un seul
+// Repli au total. Le plateau et les réactions sont relus à chaque étape.
+function jouerTrajetCarte(etat, intention, apres, des, plateau) {
+    const etapes = [];
+    let bond = false, repli = false;
+    for (const pas of intention.trajet || []) {
+        if (!pas?.vers) continue;
+        const id = intention.acteur;
+        const acteur = combattant(etat,id);
+        if (!acteur || acteur.aTerre) break;
+        const portee = Math.max(1,Math.min(6,nombre(pas.portee,1)));
+        if (pas.type === "repli" && !repli) {
+            repli = true;
+            if (!!pas.apres === apres) etapes.push(...resoudreRepli(etat,id,pas.vers,des,plateau,{portee}));
+        } else if (pas.type === "bond" && !!pas.apres === apres && !bond) {
+            bond = true;
+            const r = resoudreBond(etat,{idLanceur:id,vers:pas.vers,portee},des,plateau);
+            Object.assign(etat,r.etat);
+            etapes.push(...r.etapes);
+        }
+    }
+    return etapes;
+}
+
 export function appliquerIntention(etat, intention, plateau) {
     const des = creerDes(etat.graine);
     // (v368) Les zones et les déplacements des totems ont besoin des murs.
@@ -1409,6 +1433,17 @@ export function appliquerIntention(etat, intention, plateau) {
     }
 
     if (intention.type === "carte") {
+        const origine = etat;
+        const avant = [];
+        if (intention.trajet?.length) {
+            etat = clonerEtat(etat);
+            avant.push(...jouerTrajetCarte(etat,intention,false,des,plateau));
+            if (combattant(etat,intention.acteur)?.aTerre) {
+                const clot = cloturerTour(etat,des);
+                if (clot) avant.push(...clot.etapes);
+                return fabriquerPas(origine,etat,avant,intention.id,intention.acteur,des);
+            }
+        }
         // Les dés se tirent ICI, chez le cerveau, une fois pour tout le monde.
         // Un client n'envoie jamais de résultat : il ne pourrait pas être cru.
         // Une carte dont tous les dégâts et soins sont étalés ne critique pas
@@ -1456,7 +1491,7 @@ export function appliquerIntention(etat, intention, plateau) {
         // file, donc une seconde carte est refusée d'elle-même (« c'est au tour
         // de X »). Il n'y a pas de compteur à tenir, juste une règle à dire.
         const suivant = clonerEtat(r.etat);
-        const etapes = [...r.etapes];
+        const etapes = [...avant,...r.etapes];
         if (!annulee && Object.keys(coupsSurMurs).length > 0 && !(action.jets && action.jets.attaqueRatee)) {
             etapes.push(...frapperMurs(suivant, coupsSurMurs, intention.acteur, critique));
         }
@@ -1508,12 +1543,13 @@ export function appliquerIntention(etat, intention, plateau) {
             if (zone) etapes.push(...poserZone(suivant, zone));
         }
 
+        if (intention.trajet?.length && !annulee) etapes.push(...jouerTrajetCarte(suivant,intention,true,des,plateau));
         // LE BOND PLACÉ APRÈS L'ATTAQUE. Même raison que le repli juste en
         // dessous : demandé après la carte, il arrivait sur un tour clos et
         // était refusé. Il part donc avec elle et se joue ici, après
         // l'attaque ; la géométrie (portée, murs, cases libres) reste celle
         // de resoudreBond.
-        if (intention.bond && intention.bond.vers && !annulee) {
+        if (!intention.trajet?.length && intention.bond && intention.bond.vers && !annulee) {
             const lanceurBond = combattant(suivant, intention.acteur);
             if (lanceurBond && !lanceurBond.aTerre) {
                 const rb = resoudreBond(suivant, {
@@ -1530,7 +1566,7 @@ export function appliquerIntention(etat, intention, plateau) {
         // carte clôt le tour juste en dessous. Le chemin est recalculé depuis
         // la position du lanceur une fois l'attaque jouée, et les dés
         // d'esquive sont ceux du cerveau.
-        if (intention.repli && intention.repli.vers && !annulee) {
+        if (!intention.trajet?.length && intention.repli && intention.repli.vers && !annulee) {
             etapes.push(...resoudreRepli(suivant, intention.acteur, intention.repli.vers, des, plateau, {
                 portee: Math.min(6, Math.max(0, nombre(intention.repli.portee, 3))),
                 chance: Math.min(100, Math.max(0, nombre(intention.repli.chance, 60)))
@@ -1549,7 +1585,7 @@ export function appliquerIntention(etat, intention, plateau) {
         const clot = cloturerTour(suivant, des);
         if (clot) etapes.push(...clot.etapes);
 
-        return fabriquerPas(etat, suivant, etapes, intention.id, intention.acteur, des);
+        return fabriquerPas(origine, suivant, etapes, intention.id, intention.acteur, des);
     }
 
     return null;

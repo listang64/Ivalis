@@ -69,11 +69,11 @@ console.log("\n2. CE QUI NE CHANGE PAS");
     verifier("un soin seul garde sa cible (l'allié)", soinSeul.H2 === 58 && soinSeul.H1 === 50, JSON.stringify(soinSeul));
 
     const bouclier = MP.ciblesSurSoi({ attaques: [COUP, { valeurBrute: 8, isHeal: true, isShield: true, cibles: ["H2"] }] }, "H1");
-    verifier("un bouclier sur une carte qui frappe garde sa cible", JSON.stringify(bouclier.attaques[1].cibles) === '["H2"]',
+    verifier("un bouclier sur une carte qui frappe revient au lanceur", JSON.stringify(bouclier.attaques[1].cibles) === '["H1"]',
              JSON.stringify(bouclier.attaques[1].cibles));
 
     const purif = MP.ciblesSurSoi({ attaques: [COUP, { valeurBrute: 0, isHeal: true, purifChance: 100, cibles: ["H2"] }] }, "H1");
-    verifier("une purification aussi", JSON.stringify(purif.attaques[1].cibles) === '["H2"]', JSON.stringify(purif.attaques[1].cibles));
+    verifier("une purification aussi", JSON.stringify(purif.attaques[1].cibles) === '["H1"]', JSON.stringify(purif.attaques[1].cibles));
 
     const contre = MP.ciblesSurSoi({ attaques: [], alterations: [{ nom: "Soin", cibles: ["H2"] }, { nom: "Contre", cibles: ["H2"] }] }, "H1");
     verifier("Soin + Contre (v255) : le soin garde son allié, le Contre au lanceur",

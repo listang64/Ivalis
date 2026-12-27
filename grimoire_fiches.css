@@ -791,7 +791,7 @@
 .bilan-enclume:has(.carte-effets > :nth-child(5)) { gap:.45em; }
 #forge-livre-apercu .carte-encre:has(.carte-effets > :nth-child(5)) { padding-block:1em; gap:.3em; }
 #forge-livre-apercu .carte-effets:has(> :nth-child(6)) {
-    display:flex !important; flex-wrap:wrap; align-items:center; justify-content:center;
+    display:flex !important; flex-flow:row wrap; align-items:center; justify-content:center;
     gap:.3em .7em; line-height:1.08; font-size:calc(var(--u)*2.95);
 }
 #forge-livre-apercu .carte-effets:has(> :nth-child(6)) > div { margin:0 !important; }
@@ -808,3 +808,48 @@
 #forge-livre-gauche .forge-menu-bouton:disabled { opacity:.38; filter:grayscale(.7); }
 #forge-livre-gauche .forge-ligne + .forge-ligne:not(.forge-sous-effet) { margin-top:.32em; }
 .soin-sur-soi { color:#346232; font:bold italic .86em Georgia,serif; white-space:nowrap; margin-left:.36em; }
+
+/* Le bonus reste attaché à son élément. Deux éléments ont leur propre rang. */
+#forge-livre-gauche .forge-entete { flex-wrap:wrap; row-gap:.28em; }
+#forge-livre-gauche #forge-element-affichage {
+    display:flex; order:2; justify-content:center; gap:1.6%; margin:0;
+}
+#forge-livre-gauche #forge-element-affichage:has(button + button) { flex-basis:100%; }
+#forge-livre-gauche #forge-element-affichage .forge-element-pastille {
+    margin:0; padding:.38em .49em; gap:.3em; font:bold min(15px,3cqi)/1.15 Georgia,serif;
+    border:1px solid #9a6b27aa; letter-spacing:0; background:linear-gradient(#fff1c8b3,#daab5f4a);
+    box-shadow:inset 0 1px #fff3; color:#553017; text-shadow:none;
+}
+#forge-livre-gauche #forge-element-affichage small { font-size:.94em; color:#834700; }
+#forge-livre-gauche #forge-element-affichage button:is(:hover,:focus-visible) { background:#ffedbc; }
+#forge-livre-gauche .forge-ligne-texte {
+    display:flex; align-items:center; gap:.3em; container-type:inline-size;
+}
+#forge-livre-gauche .forge-nom-effet {
+    display:inline-flex; align-items:center; gap:.32em; line-height:1.2;
+    font-size:min(1.05em,6.1cqi); white-space:nowrap;
+}
+#forge-livre-gauche .forge-nom-effet:has(.signe-forge) { font-size:min(1.04em,5.55cqi); }
+#forge-livre-gauche .signe-forge { line-height:1; }
+#forge-livre-gauche .forge-nom-effet:has(.soin) .signe-forge { color:#226037; }
+#forge-livre-gauche .valeur-forge {
+    display:inline-block; padding:.14em .46em; font:bold .98em/1.14 Georgia,serif;
+    font-variant-numeric:tabular-nums; color:var(--encre); border:1px solid color-mix(in srgb,currentColor 38%,transparent);
+    border-radius:.9em; background:linear-gradient(#fff8e4ba,#ffedc35c);
+}
+#forge-livre-gauche .valeur-forge.degats { color:#8b2e1a; }
+#forge-livre-gauche .valeur-forge.soin { color:#285728; }
+#forge-livre-gauche .valeur-forge.renforce { color:#703600; border-color:#ae7015; background:linear-gradient(#ffeda5,#e6b764); }
+#forge-livre-gauche .duree-active, #forge-livre-gauche .soin-sur-soi { margin-left:0; white-space:nowrap; }
+#forge-livre-gauche .forge-action:has(> .forge-ligne:nth-child(7)) .forge-ligne {
+    margin-top:.12em; padding-block:0;
+}
+#forge-livre-gauche .forge-ligne-texte:has(.duree-active) .forge-nom-effet { font-size:min(1em,5cqi); }
+#forge-livre-gauche .forge-pas { padding:.12em .65em; border-style:dashed; }
+#forge-livre-gauche .ordre-pas { margin-left:auto; color:#7a4918; font:italic .95em Georgia,serif; }
+#forge-livre-gauche .forge-erreur-bloc { color:#831e10; font-size:1em; }
+#forge-livre-gauche #forge-contenu-carte:has(.forge-pas) { gap:.28em; }
+#forge-livre-gauche .forge-actions:has(.forge-pas) .forge-ligne { padding-block:0; margin-top:.08em; }
+#forge-livre-gauche .forge-actions:has(.forge-pas) .forge-ordre { flex-direction:row; gap:0; }
+#forge-livre-gauche .forge-actions:has(.forge-pas) .forge-btn-ordre { width:1.75em; height:2.1em; }
+#forge-livre-apercu .carte-effets:has(> :nth-child(6)) > div:not(.encart-montant) { width:auto !important; flex:0 1 auto; }

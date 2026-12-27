@@ -673,6 +673,10 @@ export function creerRegime(contexte) {
                    // flamboient) : rien n'en dépend dans les règles.
                    ...(Array.isArray(carte.zoneVisee) && carte.zoneVisee.length
                        ? { zoneVisee: carte.zoneVisee.map(h => ({ q: nombre(h.q), r: nombre(h.r) })) } : {}),
+                   ...(carte.trajet?.length ? {trajet:carte.trajet.map(pas=>({
+                       type:pas.type, apres:!!pas.apres, portee:nombre(pas.portee),
+                       vers:{q:nombre(pas.vers.q),r:nombre(pas.vers.r)}
+                   }))} : {}),
                    // La case de repli, choisie à l'écran avant l'envoi : la
                    // carte clôt le tour, une demande envoyée après serait
                    // refusée. Absente, la carte ne se replie pas.
