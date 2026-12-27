@@ -83,11 +83,11 @@ await testerEnPartie(async ({p, wait}) => {
     const niveauxUI=zone.locator('.gt-niveaux summary');
     assert.equal(await zone.locator('.gt-niveau-actuel').innerText(),"");
     await niveauxUI.click();
-    assert.deepEqual(await zone.locator(".gt-choix-niveau button").allTextContents(),[...niveaux,"⊘"]);
+    assert.deepEqual(await zone.locator(".gt-choix-niveau [data-cle]").allTextContents(),[...niveaux,"⊘"]);
     await choix('niveau:sans').click();
     assert.equal(await cartes.count(),0);
     assert.equal(await zone.locator(".gt-technique .gt-effets").count(),3);
-    assert(await zone.locator(".gt-mode").isHidden());
+    assert.equal(await zone.locator(".gt-mode").getAttribute("aria-pressed"),"false");
     await niveauxUI.click();
     await choix('niveau:XV').click();
     assert.equal(await cartes.count(),0);
@@ -137,6 +137,7 @@ await testerEnPartie(async ({p, wait}) => {
     await zone.locator('[data-gt=retour]').click();
     assert.equal(await zone.locator('[data-borne=fatigueMax]').inputValue(),'9');
     await zone.locator('[data-gt=effacer-filtres]').click();
+    await niveauxUI.click();   // (v669) le classement par nom est dans le choix du niveau
     await zone.locator('[data-gt=mode]').click();
     assert.equal(await zone.locator(".gt-technique").count(),31);
     assert.equal(await zone.locator('.gt-technique[data-id="Brasier IIa"] [data-gt=modifier]').count(),1);
@@ -170,6 +171,7 @@ await testerEnPartie(async ({p, wait}) => {
     await choix('niveau:II').click();
     assert.equal(await zone.locator(".gt-technique-nom").filter({hasText:"Brasier"}).count(),1);
     await zone.locator('[data-gt=effacer-filtres]').click();
+    await niveauxUI.click();   // (v669) le classement par nom est dans le choix du niveau
     await zone.locator('[data-gt=mode]').click();
     assert.equal(await zone.locator(".gt-technique").count(),27);
     assert.equal(await fiche("Brasier IIa").count(),0);

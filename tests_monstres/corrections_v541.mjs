@@ -121,7 +121,7 @@ const fenetre = () => p.evaluate(() => {
       sous: [...s.querySelectorAll(".gt-sous-section")].map(ss => ({ titre: ss.querySelector("h5").childNodes[0].textContent.trim(), noms: noms(ss) })), noms: noms(s) })),
     noms: noms(f),
     filtres: [...f.querySelectorAll(".gt-filtre")].map(x => ({ cle: x.dataset.cle, actif: x.classList.contains("actif") })),
-    total: (f.querySelector(".gt-total") || {}).textContent || "",
+    total: (f.querySelector(".gt-erreur") || {}).textContent || "",
     vide: (f.querySelector(".gt-vide") || {}).textContent || "",
     nouvelle: !!f.querySelector('[data-gt="nouvelle"]'),
     texte: f.textContent
@@ -187,18 +187,17 @@ await section(async () => {
   const attaques = await noms();
   verifier("tri des dégâts, effets sans dégâts conservés en fin de liste",
     attaques.length === 13 && attaques[0] === "Mixte" && attaques[7] === "Double" && attaques[8] === "Tempête de feu");
-  await borne("degatsMin", 10);
+  await borne("puissanceMin", 10);   // (v669) Dégâts & Soins : une seule plage, deux chiffres
   verifier("deux attaques cumulées, puis une attaque à six crans", (await noms()).join() === "Double,Tempête de feu");
   await clic('.gt-filtre[data-cle="element:Feu"]');
   verifier("les puces se combinent avec les plages", (await noms()).join() === "Tempête de feu");
   await clic('[data-gt="effacer-filtres"]');
   await trier("soins");
   verifier("tri des soins, puis fatigue à montants égaux", (await noms()).slice(0, 3).join() === "Mixte,Remède,Main douce");
-  await borne("soinsMax", "1,5");
-  verifier("soin décimal seul, sans les cartes qui ne soignent pas", (await noms()).join() === "Mixte");
-  await borne("degatsMin", 5);
+  await borne("puissanceMax", 2);
+  verifier("soin décimal seul, sans les effets qui ne font ni dégâts ni soin", (await noms()).join() === "Mixte");
   await borne("fatigueMax", 2);
-  verifier("les trois plages ensemble, sans perdre le focus", (await noms()).join() === "Mixte"
+  verifier("les deux plages ensemble, sans perdre le focus", (await noms()).join() === "Mixte"
       && await p.evaluate(() => document.activeElement.dataset.borne === "fatigueMax"));
   await trier("puissance");
   verifier("changer de tri conserve les bornes", (await noms()).join() === "Mixte");
@@ -414,11 +413,11 @@ await section(async () => {
   await borne("fatigueMin", attendu);
   await borne("fatigueMax", attendu);
   verifier("la plage utilise le coût de la Forge, pas celui de l'atelier", (await fenetre()).noms.join() === "Brasier durable");
-  await borne("degatsMax", 5);
+  await borne("puissanceMax", 5);
   verifier("la Forge cumule élément, fatigue et dégâts", (await fenetre()).noms.join() === "Brasier durable");
-  await borne("soinsMin", 1);
-  verifier("la Forge écarte une attaque sans soin", !(await fenetre()).noms.length);
-  await borne("soinsMin", "");
+  await borne("puissanceMax", 1);
+  verifier("la Forge écarte une attaque au-dessus de la plage", !(await fenetre()).noms.length);
+  await borne("puissanceMax", "");
 
   // Choisir : la Forge se remplit, recalculée pour lui.
   await clic('.gt-technique[data-id="T_BRASIER"] [data-gt="choisir"]'); await attendre(300);

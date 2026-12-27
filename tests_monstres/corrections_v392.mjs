@@ -190,24 +190,7 @@ await section(async () => {
   verifier("une attaque au contact : la case du lanceur reste grise et figée", c.lanceur === "fige" && d === 0, JSON.stringify([c, d]));
 });
 
-// =========================================================================
-titre("2. L'ENCART DE LA FORGE : LES CHIFFRES ET LEURS SYMBOLES CENTRÉS");
-// =========================================================================
-await section(async () => {
-  await p.evaluate(() => { window.forgeState.armePrincipale = "Arme légère Distance"; window.outilsForge.typesArmesEquipeesPourForge = () => new Set(["Arme légère Distance"]); window.forgeState.actions = []; window.rafraichirForge();
-    window.ajouterComposantPrincipal("A1"); const a = window.forgeState.actions[0]; a.count = 3; a.mods.D = 2; a.mods.P = 1; window.ajouterComposantPrincipal("S1"); document.getElementById("forge-nom").value = "Tir précis"; window.rafraichirForge(); });
-  await p.waitForTimeout(1200);
-  await p.evaluate(() => { const z = document.querySelector("#grimoire-fiches-forge-g .defile-fiche"); z.scrollTop = document.getElementById("forge-livre-apercu").offsetTop - 40; }); await p.waitForTimeout(400);
-  const r = await p.evaluate(() => {
-    const carte = document.querySelector("#forge-livre-apercu .apercu-forge"), corps = carte.querySelector(".carte-effets-encart").getBoundingClientRect();
-    return [...carte.querySelectorAll(".encart-montant")].map(m => { const s = m.querySelector(".encart-symbole, svg"), c = m.querySelector(".encart-chiffre");
-      const rs = s.getBoundingClientRect(), rc = c.getBoundingClientRect(), gauche = Math.min(rs.left, rc.left), droite = Math.max(rs.right, rc.right);
-      return { centre: Math.abs((gauche + droite) / 2 - (corps.left + corps.right) / 2), milieu: Math.abs((rs.top + rs.bottom) / 2 - (rc.top + rc.bottom) / 2), haut: rs.height }; });
-  });
-  verifier("chaque montant (symbole + chiffre) est centré dans l'encart", r.length === 2 && r.every(x => x.centre < 3), JSON.stringify(r));
-  verifier("… et le chiffre est calé au milieu de son symbole", r.every(x => x.milieu < Math.max(2, x.haut * 0.12)), JSON.stringify(r));
-  await cap("v392_encart");
-});
+// 2. L'encart de la Forge : retiré en v669 (« Détails des Effets », corrections_v669).
 
 // =========================================================================
 titre("3. L'ARÈNE : LE MODE DE CHAQUE APPARITION");

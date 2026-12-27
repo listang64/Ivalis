@@ -12,7 +12,7 @@ Depuis le 27 décembre 2026, l’Atelier est sur GitHub Pages (dépôt public `l
 2. Écrire une seule note : `version` (nombre), `date` (AAAA-MM-JJ), `title` (titre court) et `changes` (liste de phrases simples en français, une par puce).
 3. La publier par le MCP de l’Atelier (`https://ivalis-atelier-mcp.listang8864.workers.dev/api/mcp`) : lire `list_patch_notes` pour éviter un doublon, publier, puis relire pour vérifier. La clé reste dans les secrets de l’environnement, jamais dans le chat ni dans un dépôt. En cas d’échec, signaler la note manquante et reprendre la publication sans recréer de version du jeu.
 
-**État au 27 décembre 2026** : le MCP ne sait que lire les notes (`list_patch_notes`) et les règles Firestore du dépôt de l’Atelier n’autorisent aucune écriture dans `patch_notes`. Tant que l’outil de publication n’existe pas, donner la note complète à Nico à la fin de la livraison et dire qu’elle reste à publier. Ne jamais la mettre dans le `patch-notes.json` du dépôt de l’Atelier : c’est un exemple de test, que le site n’affiche pas.
+L’outil de publication est `publish_patch_note` ; une note publiée ne peut plus être modifiée ni supprimée : la relire avant. La clé est un secret réseau de l’environnement : le proxy l’ajoute tout seul aux requêtes. Ne jamais mettre une note dans le `patch-notes.json` du dépôt de l’Atelier : c’est un exemple de test, que le site n’affiche pas.
 
 ## Images du jeu
 

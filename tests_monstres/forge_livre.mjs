@@ -159,7 +159,7 @@ await testerEnPartie(async ({p, wait})=>{
             .map(el=>el.getBoundingClientRect()).sort((a,b)=>a.left-b.left)
         return a.right < b.left && b.right < arme.left && Math.abs(a.top-arme.top)<3
     }))
-    assert.equal(await p.locator('.titre-apercu-forge').textContent(),'Votre Compétence')
+    assert.equal(await p.locator('.titre-apercu-forge').textContent(),'Détails des Effets')
     await p.evaluate(()=>dissoudreCreationForge())
     await wait(300)
     assert(await dissoudre.isDisabled())

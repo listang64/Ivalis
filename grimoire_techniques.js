@@ -38,6 +38,10 @@ const ARMES = [
 ];
 // Magie et Sans arme se forgent toujours, quelle que soit l'arme en main (la Forge).
 const ARMES_TOUJOURS = ["Magie", "Sans arme / Arme rp"];
+const iconeArme = (arme) => ARMES.find(([id]) => id === arme)?.[1].split(" ")[0] || "";
+// (v669) Les bulles des armes : Nico, « la bulle arme légère, mets-la après arme polyvalente ». Chacune avec la
+// caractéristique de son attaque (une arme polyvalente frappe en Attaque lourde).
+const FILTRES_ARMES = [["Arme lourde CAC", "FORCE"], ["Arme polyvalente", "FORCE"], ["Arme légère CAC", "DEXTÉRITÉ"], ["Arme légère Distance", "DEXTÉRITÉ"]];
 
 const TRI_INITIAL = "arme";
 const etat = { mode: "atelier", onglet: "joueurs", techniques: null, erreur: "", filtres: new Set(), bornes: {}, tri: TRI_INITIAL, confirmer: null, serie: null, regrouper: true, defilement: 0 };
@@ -106,7 +110,7 @@ const nomFiltre = nom => nomsFiltres.get(simple(nom)) || nom;
 const etatsCombat = new Map([
     ["aveuglement", "Aveuglé"], ["etourdit", "Étourdi"], ["etourdissement", "Étourdi"],
     ["provocations", "Provocation"], ["poison", "Empoisonnement"], ["brulure", "Brûlé"],
-    ["gel", "Glacé"], ["benediction", "Béni"]
+    ["gel", "Glacé"], ["benediction", "Béni"], ["etalement des degats", "Étalement"]
 ]);
 // Même ordre que la fiche de caractéristiques, y compris quand le nom de
 // l'action diffère de celui de l'état. Les types gardent leur propre ordre.
@@ -141,18 +145,30 @@ function effetsPourFiche(compiles) {
         .flatMap(({action, mods}) => [action, ...mods.sort((a,b) => comparerEffets(a.nom, b.nom))]);
 }
 
-function orbe(nom) {
+// `defaut` : la couleur d'un effet qui n'a pas la sienne (la Forge) ; sans elle, pas d'orbe.
+function orbe(nom, defaut) {
     const couleurs = window.COULEUR_ETAT || {};
     const cle = simple(nom);
     const etat = etatsCombat.get(cle) || Object.keys(couleurs).find(n => simple(n) === cle);
-    const couleur = couleurs[etat];
+    const couleur = couleurs[etat] || defaut;
     return couleur ? `<span aria-hidden="true" class="gt-orbe" style="--orbe:${echapper(couleur)}"></span>` : "";
 }
 const MAGIES = [
-    ["arme:Magie", "Tous"], ["element:Feu", "Feu"], ["element:Glace", "Glace"],
-    ["element:Foudre", "Électrique"], ["element:Arcane", "Arcane"],
-    ["magie:distorsion", "Distorsion mentale"], ["magie:soin", "Soin"]
+    ["arme:Magie", "Tous", "INTELLIGENCE"], ["element:Feu", "Feu", "INTELLIGENCE"], ["element:Glace", "Glace", "INTELLIGENCE"],
+    ["element:Foudre", "Électrique", "INTELLIGENCE"], ["element:Arcane", "Arcane", "INTELLIGENCE"],
+    ["magie:distorsion", "Distorsion mentale", "CHARISME"], ["magie:soin", "Soin", "SAGESSE"]
 ];
+// (v669) Nico : « pour les filtres de type de magie, mets à leur gauche l'émoticône associé ».
+function iconeMagie(cle) {
+    const symboles = window.SYMBOLES_ENCART || {};
+    if (cle === "magie:distorsion") return `<span class="gt-mental">${symboles.mental || "🧠"}</span>`;
+    if (cle === "magie:soin") return `<span class="gt-croix">${symboles.soin || "✚"}</span>`;
+    return elementsMagiques().find(e => cle === "element:" + e.id)?.icone || iconeArme("Magie");
+}
+// L'émoticône d'une attaque dans la Forge : celui de l'arme choisie, ou de la Distorsion mentale.
+const iconeAttaque = (nom, arme) => window.estDistorsionMentale?.(nom) ? iconeMagie("magie:distorsion") : iconeArme(arme);
+// La caractéristique d'un effet, au grimoire des effets de combat.
+const caracEffet = nom => Object.values(window.EFFETS_BDD_CACHE || {}).find(e => e?.Nom && nomFiltre(e.Nom.trim()) === nom)?.Modificateur;
 function etiquettesDe(t, serie = serieDe(t.Nom)) {
     const tags = new Set([`arme:${t.Arme || ""}`, `niveau:${serie.niveau}`]);
     for (const e of elementsDe(t)) tags.add(`element:${e.id}`);
@@ -193,7 +209,10 @@ function visibles() {
     }).filter(Boolean);
 }
 
-const PLAGES = [["fatigue", "Fatigue"], ["degats", "Dégâts"], ["soins", "Soins"]];
+// (v669) Nico : « pour dégâts et soins, on va regrouper en : Dégâts & Soins ». Une technique y répond par
+// ses dégâts ou par ses soins.
+const PLAGES = [["fatigue", "Fatigue", ["fatigue"]], ["puissance", "Dégâts & Soins", ["degats", "soins"]]];
+const PUISSANCES = [["degats", "Dégâts"], ["soins", "Soins"]];
 
 const TRIS = [
     ["arme", "Par arme et éléments"],
@@ -229,41 +248,59 @@ function valeursDeBase(t, cout) {
     return valeurs;
 }
 
+// Un seul champ arrondi par plage : le minimum et le maximum de part et d'autre d'un tiret, deux chiffres chacun.
 function htmlPlages() {
     return PLAGES.map(([cle, titre]) => {
         const champ = (borne, label) => {
             const id = cle + borne;
-            return `<input type="text" inputmode="decimal" autocomplete="off" data-borne="${id}" placeholder="${borne}"
+            return `<input type="text" inputmode="numeric" maxlength="2" autocomplete="off" data-borne="${id}" placeholder="${borne}"
                 aria-label="${titre} · ${label}" value="${echapper(etat.bornes[id])}">`;
         };
         return `<div class="gt-plage" role="group" aria-label="${titre}"><span class="gt-filtres-titre">${titre}</span>
-            ${champ("Min", "minimum")}<span>à</span>${champ("Max", "maximum")}</div>`;
+            <span class="gt-bornes">${champ("Min", "minimum")}<span aria-hidden="true">–</span>${champ("Max", "maximum")}</span></div>`;
     }).join("");
 }
 
+const ICONE_GROUPES = `<svg class="gt-icone-groupes" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h12v13M5.5 6H17v13M3 9h11v12H3zM5.5 13h6m-6 3.5h6"/></svg>`;
+
 function htmlFiltres(liste) {
-    const presentes = new Set(["effet:Poussée", "effet:Bond"]);
+    const presentes = new Set();
     liste.forEach(({ etiquettes }) => etiquettes.forEach(e => presentes.add(e)));
     // Un filtre coché reste visible, même s'il ne correspond plus à rien.
     etat.filtres.forEach(f => presentes.add(f));
-    const puce = (cle, texte) => `<button type="button" class="gt-filtre${etat.filtres.has(cle) ? " actif" : ""}" data-gt="filtre"${cle === "niveau:sans" ? ' aria-label="Sans niveau" title="Sans niveau"' : ""} data-cle="${echapper(cle)}" aria-pressed="${etat.filtres.has(cle)}">${cle.startsWith("effet:") ? orbe(texte) : ""}${echapper(texte)}</button>`;
+    // (v669) Nico : « ne pas afficher les filtres si le personnage n'a aucune compétence dedans ». Sans personnage
+    // (l'atelier des Paramètres), ils restent tous là.
+    const utile = cle => etat.mode !== "forge" || presentes.has(cle);
+    if (etat.mode !== "forge") ["effet:Poussée", "effet:Bond"].forEach(e => presentes.add(e));
+    // « Les bulles de filtre, mets-leur en fond la couleur associée à leur caractéristique. »
+    const teintes = window.GRIMOIRE_FICHES?.teintesCaracs || {};
+    const puce = (cle, texte, carac, icone = "") => {
+        const t = (teintes[String(carac).toUpperCase()] || teintes.AUCUN)?.couleurs;
+        return `<button type="button" class="gt-filtre${carac && t ? " gt-carac" : ""}${etat.filtres.has(cle) ? " actif" : ""}" data-gt="filtre"${cle === "niveau:sans" ? ' aria-label="Sans niveau" title="Sans niveau"' : ""}
+            data-cle="${echapper(cle)}" aria-pressed="${etat.filtres.has(cle)}"${carac && t ? ` style="--lavis:${t[0]};--encre:${t[2]}"` : ""}>${icone}${echapper(texte)}</button>`;
+    };
     const groupe = (titre, puces) => puces.length ? `<div class="gt-filtres-groupe"><span class="gt-filtres-titre">${titre}</span>${puces.join("")}</div>` : "";
-    const armes = ARMES.filter(([v]) => !ARMES_TOUJOURS.includes(v)).map(([v, t]) => puce(`arme:${v}`, t));
-    const magies = MAGIES.map(([cle, titre]) => puce(cle, titre));
-    const effets = [...presentes].filter(c => c.startsWith("effet:")).sort((a, b) => comparerEffets(a.slice(6), b.slice(6)))
-        .map(c => puce(c, c.slice(6)));
-    const types = TYPES.map(n => puce("type:" + n, n));
-    const niveaux = [...NIVEAUX, "sans"];
+    const armes = FILTRES_ARMES.filter(([v]) => utile("arme:" + v)).map(([v, carac]) => puce("arme:" + v, ARMES.find(([id]) => id === v)[1], carac));
+    const magies = MAGIES.filter(([cle]) => utile(cle)).map(([cle, titre, carac]) => puce(cle, titre, carac, iconeMagie(cle) + " "));
+    const effets = [...presentes].filter(c => c.startsWith("effet:")).map(c => c.slice(6)).sort(comparerEffets)
+        .map(nom => puce("effet:" + nom, nom, caracEffet(nom) || "AUCUN", orbe(nom)));
+    const types = TYPES.filter(n => utile("type:" + n)).map(n => puce("type:" + n, n, "AUCUN"));
+    const niveaux = [...NIVEAUX, "sans"].filter(n => utile("niveau:" + n));
     const selection = niveaux.find(n => etat.filtres.has("niveau:" + n));
     const libelle = n => n === "sans" ? "⊘" : n || "";
     const tout = groupe("Arme", armes) + groupe("Magie", magies) + groupe("Type", types) + groupe("Effet", effets);
+    // (v669) Le classement par nom se choisit avec les niveaux : retouché, il montre toutes les fiches une à une.
     return `<div class="gt-filtres"><div class="gt-plages">${htmlPlages()}
         <details class="gt-niveaux">
             <summary><span class="gt-filtres-titre">Niveau de compétence</span>
-                <span class="gt-niveau-actuel">${libelle(selection)}</span></summary>
-            <div class="gt-choix-niveau">${niveaux.map(n => puce("niveau:" + n, libelle(n))).join("")}</div>
-        </details></div>${tout}
-        <button type="button" class="gt-lien" data-gt="effacer-filtres" hidden>Effacer les filtres</button></div>`;
+                <span class="gt-niveau-actuel">${vueGroupee() ? ICONE_GROUPES : libelle(selection)}</span></summary>
+            <div class="gt-choix-niveau"><button type="button" class="gt-filtre gt-mode${vueGroupee() ? " actif" : ""}" data-gt="mode" aria-pressed="${vueGroupee()}">${ICONE_GROUPES}Regrouper par nom</button>
+                ${niveaux.map(n => puce("niveau:" + n, libelle(n))).join("")}</div>
+        </details>
+        <label class="gt-tri"><select aria-label="Trier les techniques">${TRIS.map(([cle, texte]) =>
+            `<option value="${cle}"${cle === etat.tri ? " selected" : ""}>${texte}</option>`).join("")}</select></label>
+        <button type="button" class="gt-tout-effacer" data-gt="effacer-filtres" aria-label="Effacer les filtres" title="Effacer les filtres" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>${tout}</div>`;
 }
 
 // (v542) Le dessin de la zone d'une action, sous ses effets, légendé du nom de l'action.
@@ -306,15 +343,14 @@ function impactInitial(t, nom, desc, action) {
     }
     if (nature === "soin") return `<span class="gt-croix" title="Soin">${symboles.soin || "✚"}</span> ${echapper(desc)}`;
     if (nature === "physique") {
-        const arme = ARMES.find(([id]) => id === t.Arme)?.[1].split(" ")[0] || "⚔️";
-        return `${arme} ${echapper(desc.replace(/^inflige\s+(?=\d)/i, ""))}`;
+        return `${iconeArme(t.Arme) || "⚔️"} ${echapper(desc.replace(/^inflige\s+(?=\d)/i, ""))}`;
     }
     return null;
 }
 
 function htmlTechnique({ t, cout, valeurs }, initial = false) {
     const arme = etat.tri === "arme" || !t.Arme ? "" : `<span class="gt-arme">${echapper(t.Arme)}</span>`;
-    const puissance = PLAGES.slice(1).map(([cle, titre]) =>
+    const puissance = PUISSANCES.map(([cle, titre]) =>
         valeurs[cle] ? `<span title="${titre} de base">${titre} ${valeurs[cle].toLocaleString("fr-FR")}</span>` : "").join("");
     const aDistance = /distance/i.test(t.Arme || "");
     const ligne = (e, desc) => {
@@ -445,7 +481,7 @@ function htmlCarte(carte) {
     const fin = carte.derniere;
     if (!fin) return htmlTechnique(carte, vueGroupee());
     return `<button type="button" class="gt-technique gt-serie" data-gt="serie" data-id="${echapper(carte.t.id)}">
-        ${extremite(carte)}<span class="gt-fleche" aria-hidden="true">→</span>${extremite(fin)}
+        ${extremite(carte)}<span class="gt-fleche" aria-hidden="true"><svg viewBox="0 0 48 36"><path d="M2 12h24V2l20 16-20 16V24H2z"/></svg></span>${extremite(fin)}
     </button>`;
 }
 
@@ -521,31 +557,24 @@ function htmlParArme(liste) {
     return sections + reste;
 }
 
-// Seuls le compteur et les résultats changent pendant la saisie, pour garder
+// Seuls les résultats changent pendant la saisie, pour garder
 // le curseur et le clavier tactile dans le champ actif.
 function actualiserResultats(f, tous) {
     const filtres = [...etat.filtres];
     const plages = [];
     let erreur = "";
-    for (const [cle, titre] of PLAGES) {
+    for (const [cle, titre, valeurs] of PLAGES) {
         const bas = etat.bornes[cle + "Min"], haut = etat.bornes[cle + "Max"];
-        const invalide = [bas, haut].some(v => v && !/^\d+(?:[.,]\d*)?$/.test(v));
-        const min = bas ? Number(bas.replace(",", ".")) : 0;
-        const max = haut ? Number(haut.replace(",", ".")) : Infinity;
-        const message = invalide ? "Saisis un nombre positif ou nul."
-            : min > max ? "Le minimum dépasse le maximum." : "";
-        if (message && !erreur) erreur = titre + " · " + message;
-        for (const champ of f.querySelectorAll(`[data-borne^="${cle}"]`)) champ.setAttribute("aria-invalid", String(!!message));
-        if (bas || haut) plages.push({ cle, min, max });
+        const min = bas ? Number(bas) : 0, max = haut ? Number(haut) : Infinity;
+        if (min > max && !erreur) erreur = titre + " · Le minimum dépasse le maximum.";
+        for (const champ of f.querySelectorAll(`[data-borne^="${cle}"]`)) champ.setAttribute("aria-invalid", String(min > max));
+        if (bas || haut) plages.push({ cles: valeurs, min, max });
     }
-    const actif = filtres.length || plages.length;
-    f.querySelector('[data-gt="effacer-filtres"]').hidden = !actif;
+    f.querySelector('[data-gt="effacer-filtres"]').hidden = !(filtres.length || plages.length);
     const liste = erreur ? [] : tous.filter(({ etiquettes, valeurs }) =>
         filtres.every(cle => etiquettes.has(cle)) &&
-        plages.every(({ cle, min, max }) => valeurs[cle] >= min && valeurs[cle] <= max));
-    const total = f.querySelector(".gt-total");
-    total.classList.toggle("gt-alerte", !!erreur);
-    total.textContent = erreur || `${liste.length} compétence${liste.length > 1 ? "s" : ""}${actif ? ` sur ${tous.length}` : ""}`;
+        plages.every(({ cles, min, max }) => cles.some(cle => valeurs[cle] >= min && valeurs[cle] <= max)));
+    f.querySelector(".gt-erreur").textContent = erreur;
     f.querySelector(".gt-liste").innerHTML = erreur ? "" : liste.length ? htmlListe(liste)
         : `<p class="gt-vide">Aucune technique ne contient tous ces filtres.</p>`;
 }
@@ -553,8 +582,7 @@ function actualiserResultats(f, tous) {
 function html(tous) {
     const onglets = etat.mode === "forge" ? "" : `<div class="gt-onglets" role="tablist">${ONGLETS.map(([id, titre]) =>
         `<button type="button" role="tab" class="gt-onglet${etat.onglet === id ? " actif" : ""}" data-gt="onglet" data-onglet="${id}" aria-selected="${etat.onglet === id}">${titre}</button>`).join("")}</div>`;
-    const intro = etat.mode === "forge"
-        ? `<p class="gt-intro">Les techniques du Grimoire que ce héros peut porter (son arme, le cap de ses caractéristiques). « Choisir » la pose dans la Forge : tu pourras encore la retoucher.</p>`
+    const intro = etat.mode === "forge" ? ""
         : `<p class="gt-intro">Les variantes avec une lettre après le niveau sont réservées au Grimoire développeur.</p>`;
     const nouvelle = etat.mode === "forge" ? "" : `<button type="button" class="btn-parametres gt-nouvelle" data-gt="nouvelle">＋ Nouvelle technique</button>`;
     let corps;
@@ -570,10 +598,7 @@ function html(tous) {
     if (etat.serie) return entete + htmlSerie(tous);
     return entete + `<div class="gt-corps">${intro}${nouvelle}
           ${etat.techniques && tous.length ? htmlFiltres(tous) : ""}
-          ${tous.length ? `<div class="gt-resultats"><div class="gt-total" role="status"></div>
-            <button type="button" class="gt-filtre gt-mode" ${niveauActif() ? "hidden" : ""} data-gt="mode">${etat.regrouper ? "Fiches individuelles" : "Regrouper par nom"}</button>
-            <label class="gt-tri">Trier par <select>${TRIS.map(([cle, texte]) =>
-                `<option value="${cle}"${cle === etat.tri ? " selected" : ""}>${texte}</option>`).join("")}</select></label></div>` : ""}
+          <div class="gt-erreur gt-alerte" role="status"></div>
           <div class="gt-liste">${corps}</div></div>`;
 }
 
@@ -623,7 +648,9 @@ function dessiner(position) {
             actualiserResultats(f, tous);
         });
         f.querySelector(".gt-plages").addEventListener("input", ({ target }) => {
-            etat.bornes[target.dataset.borne] = target.value.trim();
+            if (!target.dataset.borne) return;   // le tri
+            target.value = target.value.replace(/\D/g, "").slice(0, 2);
+            etat.bornes[target.dataset.borne] = target.value;
             etat.confirmer = null;
             actualiserResultats(f, tous);
         });
@@ -688,7 +715,10 @@ async function agir(c) {
     }
     if (a === "retour" || a === "mode") {
         son();
-        if (a === "mode") etat.regrouper = !etat.regrouper;
+        if (a === "mode") {
+            etat.regrouper = !vueGroupee();
+            for (const cle of etat.filtres) if (cle.startsWith("niveau:")) etat.filtres.delete(cle);
+        }
         etat.serie = null;
         etat.confirmer = null;
         dessiner(a === "retour" ? etat.defilement : 0);
@@ -755,6 +785,7 @@ function inscrite(tech) {
 }
 
 window.GRIMOIRE_TECHNIQUES = { ouvrir, fermer, inscrite, recharger: charger,
+                               orbe, iconeAttaque,   // (v669) la Forge dessine ses effets comme le Grimoire
                                // pour les bancs
                                etiquettesDe, typeDeMagie, COLLECTION };
 // Le bouton Grimoire de la Forge.

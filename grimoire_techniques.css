@@ -31,31 +31,42 @@
   background: rgba(246,234,208,0.7); border: 1px solid rgba(168,132,31,0.6); border-radius: 10px; }
 .gt-filtres-groupe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .gt-filtres-titre { min-width: 72px; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: #6b5236; }
-.gt-plages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 20px; padding-bottom: 8px; margin-bottom: 2px;
+/* (v669) Le bandeau : Fatigue, Dégâts & Soins, le niveau et le tri, répartis sur toute la largeur. */
+.gt-plages { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 14px; padding-bottom: 9px; margin-bottom: 2px;
   border-bottom: 1px solid rgba(168,132,31,0.4); }
-.gt-plage { display: flex; align-items: center; gap: 6px; color: #6b5236; font-size: 14px; }
-.gt-plage input { box-sizing: border-box; width: 68px; min-width: 0; height: 34px; margin: 0; padding: 3px 4px;
-  color: #382417; font: inherit; font-size: 16px; text-align: center; font-variant-numeric: tabular-nums;
-  background: #fff7e2; border: 1px solid #aa8b62; border-radius: 6px; box-shadow: inset 0 1px 3px #60361420; }
-.gt-plage input::placeholder { color: #816442; font-size: 14px; }
-.gt-plage input:not(:placeholder-shown) { border-color: #78501b; background: #ffe6a9; }
-.gt-plage input:focus { outline: 2px solid #926318; outline-offset: 1px; }
-.gt-plage input[aria-invalid="true"] { border-color: #9b2c2c; background: #ffdfcd; }
-.gt-plage .gt-filtres-titre { width: 72px; }
-.gt-resultats, .gt-tri { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.gt-resultats { justify-content: space-between; }
-.gt-tri { color: #5c3a21; font-size: 14px; font-weight: bold; }
-.gt-tri select { width: auto; max-width: 100%; padding: 6px 9px; margin: 0; border-radius: 6px;
-  background: #fff7e2; border: 1px solid #aa8b62; font: inherit; color: #382417; cursor: pointer; }
+.gt-plages .gt-filtres-titre { min-width: 0; width: auto; white-space: nowrap; }
+.gt-plage { display: flex; align-items: center; gap: 7px; color: #6b5236; font-size: 14px; }
+/* Un seul champ, bien arrondi : le minimum, un tiret, le maximum. */
+.gt-bornes { display: inline-flex; align-items: center; height: 34px; box-sizing: border-box; padding: 0 6px; border: 1px solid #aa8b62; border-radius: 999px;
+  background: #fff7e2; box-shadow: inset 0 1px 3px #60361420; color: #816442; }
+.gt-bornes input { box-sizing: border-box; width: 34px; height: 100%; margin: 0; padding: 0; border: 0; background: none; outline: none;
+  color: #382417; font: inherit; font-size: 16px; font-weight: bold; text-align: center; font-variant-numeric: tabular-nums; }
+.gt-bornes input::placeholder { color: #816442; font-size: 13px; font-weight: normal; }
+.gt-bornes:has(input:not(:placeholder-shown)) { border-color: #78501b; background: #ffe6a9; }
+.gt-bornes:focus-within { outline: 2px solid #926318; outline-offset: 1px; }
+.gt-bornes:has([aria-invalid="true"]) { border-color: #9b2c2c; background: #ffdfcd; }
+.gt-tri select { width: auto; max-width: 100%; height: 34px; padding: 0 12px; margin: 0; border-radius: 999px;
+  background: #fff7e2; border: 1px solid #aa8b62; font: inherit; font-size: 14px; font-weight: bold; color: #382417; cursor: pointer; }
+/* Effacer les filtres : un gros bouton rond et rouge, au bout du bandeau. */
+.gt-tout-effacer { flex: none; box-sizing: border-box; width: 44px; height: 44px; margin: -5px 0; padding: 0; border: 2px solid #5c1414; border-radius: 50%; cursor: pointer;
+  background: radial-gradient(circle at 35% 28%, #d9534a, #9b2222 70%); box-shadow: 0 2px 5px #42140c66; color: #fff; }
+.gt-tout-effacer svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+.gt-tout-effacer:is(:hover, :focus-visible) { filter: brightness(1.15); }
+.gt-filtre .encart-symbole { height: 1.15em; vertical-align: -.22em; }
 .gt-arme { color: #6b5236; font-size: 13px; }
 .gt-filtre {
   font-family: inherit; font-size: 13px; color: #4a2e1b; cursor: pointer; padding: 4px 10px; border-radius: 999px;
   background: #f6ead0; border: 1px solid rgba(92,58,33,0.45);
 }
 .gt-filtre.actif { background: #5c3a21; color: #f3dfa6; border-color: #2c1e16; }
+/* (v669) Chaque bulle à la couleur de sa caractéristique : légère au repos, pleine une fois cochée. */
+.gt-filtre.gt-carac { color: #2f1c0d; border-color: var(--encre); background: color-mix(in srgb, var(--lavis) 42%, #fbf1da); }
+.gt-filtre.gt-carac.actif { color: #fff8e4; font-weight: bold; text-shadow: 0 1px 2px #1e0e0499; border-color: #2c1e16;
+  background: linear-gradient(165deg, var(--lavis), var(--encre) 60%); box-shadow: 0 0 0 2px #f6ead0, 0 0 0 3px var(--encre); }
+.gt-filtre.gt-carac.actif :is(.gt-mental, .gt-croix) { color: inherit; }
 .gt-lien { font-family: inherit; font-size: 13px; color: #5c3a21; background: none; border: none; text-decoration: underline; cursor: pointer; padding: 4px 6px; align-self: flex-start; }
 .gt-lien.gt-rouge { color: #9b2c2c; }
-.gt-total { margin: 4px 0 8px; font-size: 13px; font-style: italic; color: #6b5236; }
+.gt-erreur { font-size: 14px; }
 /* (v567) Le compteur des techniques créées, en haut, dans l'en-tête (entre le titre et Fermer). */
 .gt-compteur { margin: 0 auto 0 14px; padding: 2px 10px; border: 1px solid rgba(243, 223, 166, 0.5); border-radius: 999px;
   font-size: 14px; letter-spacing: 0.5px; color: #f3dfa6; white-space: nowrap; }
@@ -101,32 +112,19 @@
 
 /* Le rang et les bornes restent sur une ligne quand la largeur le permet. */
 .gt-niveaux { position:relative; margin:0; }
-.gt-niveaux .gt-filtres-titre { margin-right: 5px; }
 .gt-niveaux .gt-filtre {
   min-width: 33px; height: 34px; padding: 0 6px; border-radius: 6px;
   font: 700 14px 'Cinzel', serif;
 }
 .gt-niveaux [data-cle="niveau:sans"] { font: 21px/1 serif; }
 .gt-filtres .gt-filtre:is(:hover, :focus-visible) { border-color: #784b18; box-shadow: inset 0 0 0 1px #b99251; }
-@media (min-width: 1300px) {
-  .gt-plages { gap: 8px 14px; }
-  .gt-plage .gt-filtres-titre { width: auto; min-width: 0; }
-  .gt-plage input { width: 56px; }
-}
-@media (min-width: 940px) and (max-width: 1299px) {
-  .gt-plages { gap: 8px; }
-  .gt-plages .gt-filtres-titre { font-size: 11px; letter-spacing: .5px; }
-  .gt-plage .gt-filtres-titre { width: auto; min-width: 0; }
-  .gt-plage input { width: 52px; }
-  .gt-niveaux .gt-filtre { min-width: 30px; padding: 0 4px; }
-}
 
 /* Le rang se choisit sur un ruban qui se déplie sous le champ. */
 .gt-niveaux summary { display:flex; align-items:center; gap:5px; cursor:pointer; list-style:none; }
 .gt-niveaux summary::-webkit-details-marker { display:none; }
 .gt-niveau-actuel {
   display:flex; align-items:center; justify-content:space-between; box-sizing:border-box;
-  width:78px; height:34px; padding:0 10px; border:1px solid #aa8b62; border-radius:6px;
+  width:78px; height:34px; padding:0 14px; border:1px solid #aa8b62; border-radius:999px;
   background:#fff7e2; color:#512808; font-size:16px; font-weight:bold;
 }
 .gt-niveau-actuel::after { content:""; margin-left:auto; border:solid currentColor; border-width:0 2px 2px 0;
@@ -148,9 +146,10 @@
   background:radial-gradient(circle at 30% 24%,white,transparent 34%),var(--orbe);
   box-shadow:inset -1px -2px 3px #24120447,0 0 0 1px #ffefbd80;
 }
-.gt-mode { margin-left:auto; }
+.gt-icone-groupes { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
+.gt-choix-niveau .gt-mode { grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:8px; }
 .gt-retour { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:19px; color:#512808; }
-.gt-retour .gt-filtre,.gt-mode { padding:7px 12px; font-size:14px; }
+.gt-retour .gt-filtre { padding:7px 12px; font-size:14px; }
 .gt-serie {
   display:grid; grid-template-columns:minmax(0,1fr); align-content:start;
   align-self:stretch; column-gap:7px; text-align:left;
@@ -163,7 +162,8 @@
   display:grid; grid-row:span 5; grid-template-rows:subgrid;
 }
 .gt-fleche { grid-row:span 5; }
-.gt-fleche { flex:none; align-self:center; font:22px/1 Georgia,serif; color:#92570e; }
+.gt-fleche { flex:none; align-self:center; }
+.gt-fleche svg { display:block; width:52px; height:39px; fill:#a8590c; stroke:#5c2f08; stroke-width:1.6; stroke-linejoin:round; filter:drop-shadow(0 1px 1px #4a240455); }
 .gt-ligne-nom { display:flex; align-items:baseline; gap:5px; border-bottom:1px solid #aa8b626e; padding-bottom:5px; }
 .gt-serie .gt-technique-nom { font-size:clamp(12px,6cqi,16px); line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .gt-serie .gt-couts { font-size:clamp(12px,5.6cqi,14px); flex:none; flex-wrap:nowrap; gap:5px; width:auto; margin-left:auto; white-space:nowrap; }

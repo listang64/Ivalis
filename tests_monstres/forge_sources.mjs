@@ -61,10 +61,11 @@ await testerEnPartie(async ({p,wait})=>{
     assert.equal(await pastille.textContent(),'❄️')
     await p.tap('[data-menu=Effet]')
     await p.tap('.options-livre [data-bulle-effet=EFF_BRULE]')
-    assert.equal(await ligne('EFF_BRULE').locator('.signe-forge').textContent(),'🔥')
+    assert.equal(await ligne('EFF_BRULE').locator('.signe-forge .gt-orbe').count(),1)   // (v669) l'orbe du Grimoire
     assert.equal(await ligne('EFF_BRULE').locator('.chance').textContent(),'10%')
     assert.equal(await ligne('EFF_GLACE').locator('.chance').textContent(),'5%')
-    assert.match(await p.locator('#forge-livre-apercu').innerText(),/Brûlé 10%/)
+    // (v669) « Détails des Effets » : les deux états, l'offert compris.
+    assert.deepEqual((await p.locator('.detail-effet:not(.absent) button').allInnerTexts()).sort(),['Brûlé','Glacé'])
     await capture('croise')
     await ligne('EFF_BRULE').locator('../..').locator('.forge-btn-moins').tap()
     await pastille.tap()
@@ -148,8 +149,8 @@ await testerEnPartie(async ({p,wait})=>{
         }
         rafraichirForge()
     })
-    for (const [id,icone] of [['Empoisonnement','☠️'],['Provocation','😤'],['Saignement','🩸']]) {
-        assert.equal(await ligne(id).locator('.signe-forge').textContent(),icone)
+    for (const id of ['Empoisonnement','Provocation','Saignement']) {
+        assert.equal(await ligne(id).locator('.signe-forge .gt-orbe').count(),1)
         assert.equal(await ligne(id).locator('.chance').textContent(),'20%')
     }
     assert.equal(await ligne('SOIN').locator('.soin').textContent(),'6 PV')
@@ -162,8 +163,7 @@ await testerEnPartie(async ({p,wait})=>{
     await p.evaluate(()=>{forgeState.actions[0].count=6;rafraichirForge()})
     assert.equal(await ligne('LOURDE').locator('.degats.renforce').textContent(),'8 dégâts')
     assert.equal(await ligne('SOIN').locator('.soin.renforce').textContent(),'8 PV')
-    assert.equal(await ligne('Saignement').locator('.chance').textContent(),'25%')
-    await p.waitForFunction(()=>document.querySelector('#forge-livre-apercu .encart-chiffre')?.textContent==='8')
+    assert.equal(await ligne('Saignement').locator('.chance.renforce').textContent(),'25%')
     await verifierLignes()
     console.log("Valeurs, symboles, sources, coûts, relecture, ciblage et retrait vérifiés")
 })

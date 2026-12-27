@@ -362,13 +362,12 @@
 .retour-fiche { margin-top: auto; }
 
 /* =========================================================================
-   v316 — L'APERÇU DE L'ENCART DANS LA FORGE, et le détail des pourcentages
+   v316 — LE BILAN DE LA FORGE (page de droite), et le détail des pourcentages
    (sous un montant, en italique) dans la carte du livre.
    ========================================================================= */
 .apercu-forge-livre { margin-top: calc(var(--u) * 3); display: flex; flex-direction: column; gap: calc(var(--u) * 1); }
 .titre-apercu-forge { font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive !important; font-weight: var(--poids-titres, 400) !important;
   font-size: calc(var(--u) * 4.4 * var(--echelle-titres, 1)); color: #3a2210; border-bottom: 1px solid rgba(43, 26, 14, 0.35); }
-.apercu-forge { padding: calc(var(--u) * 3) calc(var(--u) * 3.4) calc(var(--u) * 2.6); font-size: 0.92em; }
 .carte-effets-encart .encart-detail-pourcent { color: #4a2e1b !important; font-size: 0.86em !important; font-style: italic; margin-top: calc(var(--u) * 0.2) !important; }
 /* (Dans le livre, le bandeau de la Forge — cap, fatigue, initiative — ne colle
    plus en haut de la page qui défile : sans fond, il recouvrait les effets.) */
@@ -417,22 +416,6 @@
 .fleche-defile.visible { opacity: 0.85; }
 .fleche-defile svg { width: 100%; height: 100%; overflow: visible; }
 .fleche-defile path { fill: none; stroke: #1b1009; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-/* =========================================================================
-   v392 — L'ENCART DE LA FORGE : LES CHIFFRES ET LEURS SYMBOLES CENTRÉS
-   Nico : « dans l'aperçu des compétences, mets les chiffres et symboles centrés
-   dans leur encart ». Les montants (le symbole et son chiffre) et leurs
-   sous-effets se centrent dans la carte (à côté de la zone, s'il y en a une) ;
-   le chiffre se cale au milieu de son symbole, quelle que soit la police
-   (line-height 1), comme celui du cercle d'initiative et ceux du coin.
-   ========================================================================= */
-.apercu-forge .carte-corps { align-items: center; }
-.apercu-forge .carte-effets-encart { text-align: center; }
-.apercu-forge .carte-effets-encart .encart-montant { justify-content: center; }
-.apercu-forge .carte-effets-encart > div > div + div { margin-left: 0 !important; }
-.apercu-forge .carte-effets-encart > div[style*="margin-left"] { margin-left: 0 !important; }
-.apercu-forge .encart-chiffre, .apercu-forge .carte-init, .apercu-forge .carte-fatigue, .apercu-forge .carte-distance b { line-height: 1; }
-.apercu-forge .carte-init { display: flex; align-items: center; justify-content: center; }
-.apercu-forge .carte-fatigue, .apercu-forge .carte-distance { display: inline-flex; align-items: center; gap: 0.25em; }
 /* (v497) Les liens chers (amitiés profondes, amours). */
 .encart-liens-chers .liste-liens-chers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.6); font-size: calc(var(--u) * 2.9); }
 .encart-liens-chers .lien-cher.amour b { color: #8e0f15; }
@@ -769,10 +752,6 @@
 .page-forge .guide-effets .bulle-effet-carac { display:none; }
 .page-forge .manuel { --encre:#87530d; }
 .page-forge .manuel .bulle-effet-titre { color:#754315; margin-bottom:.15em; }
-.apercu-forge .encart-surpuissance,.apercu-forge .carte-note.surpuissance {
-    display:inline-block; padding:.15em .45em; color:#805005 !important; font-weight:bold;
-    background:linear-gradient(100deg,#dfaa313b,#ffea9eab,#d6a44045); border-radius:.4em;
-}
 #choix-forge :is(.forge-grimoire-groupe,section,.options-livre > button) { flex:none; }
 #choix-forge .forge-grimoire-groupe { overflow:visible; }
 .page-forge .guide-effets:not(.manuel) article { display:flow-root; line-height:1.13; }
@@ -782,19 +761,8 @@
 .page-forge .guide-effets:not(.manuel) article:has(.bulle-effet-base) .bulle-effet-cout { float:none; display:inline; margin-left:.45em; }
 .page-forge .guide-effets article details > summary { cursor:pointer; font-weight:bold; color:var(--encre); }
 .page-forge .guide-effets article details[open] > summary { margin-bottom:.3em; }
-#forge-livre-apercu .encart-montant { flex-wrap:wrap; }
-#forge-livre-apercu .carte-note { align-self:center; }
 #choix-forge .btn-rond-plus { transition:background-color .15s; transform:none; }
 #choix-forge .forge-grimoire-groupe > .lavis-carac { inset:0 !important; width:100% !important; height:100% !important; overflow:hidden; }
-/* Garder les commandes à portée même avec plusieurs états et une zone. */
-.bilan-enclume:has(.carte-effets > :nth-child(5)) { gap:.45em; }
-#forge-livre-apercu .carte-encre:has(.carte-effets > :nth-child(5)) { padding-block:1em; gap:.3em; }
-#forge-livre-apercu .carte-effets:has(> :nth-child(6)) {
-    display:flex !important; flex-flow:row wrap; align-items:center; justify-content:center;
-    gap:.3em .7em; line-height:1.08; font-size:calc(var(--u)*2.95);
-}
-#forge-livre-apercu .carte-effets:has(> :nth-child(6)) > div { margin:0 !important; }
-#forge-livre-apercu .carte-effets .encart-montant { flex-basis:100%; }
 
 /* Un rang de commandes sous l'ensemble des sources de la compétence. */
 #forge-livre-gauche .forge-menus {
@@ -843,4 +811,40 @@
 #forge-livre-gauche .forge-actions:has(.forge-pas) .forge-ligne { padding-block:0; margin-top:.08em; }
 #forge-livre-gauche .forge-actions:has(.forge-pas) .forge-ordre { flex-direction:row; gap:0; }
 #forge-livre-gauche .forge-actions:has(.forge-pas) .forge-btn-ordre { width:1.75em; height:2.1em; }
-#forge-livre-apercu .carte-effets:has(> :nth-child(6)) > div:not(.encart-montant) { width:auto !important; flex:0 1 auto; }
+
+/* (v669) La bulle de la surpuissance, à droite de celle de l'arme. */
+.forge-dans-livre .forge-arme-conteneur { display:flex; align-items:center; gap:.35em; }
+.forge-dans-livre .forge-entete .forge-bulle-surpuissance {
+    padding:.46em .78em; border-radius:2em; white-space:nowrap;
+    font:bold min(15px,3.2cqi)/1.15 Georgia,serif; letter-spacing:.02em; color:#5b2c00;
+    background:linear-gradient(#ffeda5,#e0a93f); border:1px solid #ae7015; box-shadow:0 2px 4px #44200645;
+}
+.forge-dans-livre .forge-entete:has(.forge-bulle-surpuissance) :is(.forge-arme,.forge-tag-carac,.forge-bulle-surpuissance) {
+    font-size:min(14px,2.72cqi); padding-inline:.55em; letter-spacing:0;
+}
+
+/* (v669) « Détails des Effets » : une ligne par effet, à sa couleur, qui se déplie au toucher. */
+.liste-details { font-size:calc(var(--u)*3.5); }
+.detail-effet { display:grid; grid-template-rows:1fr; margin-top:.4em; }
+.detail-effet > div { min-height:0; overflow:hidden; border-left:3px solid var(--encre);
+    background:linear-gradient(90deg,color-mix(in srgb,var(--lavis) 22%,transparent),transparent 92%); }
+.detail-effet button {
+    display:flex; align-items:center; width:100%; padding:.4em .6em; cursor:pointer; text-align:left;
+    border:0; background:none; color:var(--encre); font:bold 1.06em/1.2 'Almendra',serif;
+}
+.detail-effet button:is(:hover,:focus-visible) { background:#ffedc873; }
+.detail-effet button::after {
+    content:""; width:.42em; height:.42em; margin:-.2em .3em 0 auto; border:solid currentColor; border-width:0 .14em .14em 0; transform:rotate(45deg);
+}
+.detail-effet button[aria-expanded=true]::after { margin-top:.2em; transform:rotate(225deg); }
+.texte-detail { display:grid; grid-template-rows:0fr; opacity:0; visibility:hidden; line-height:1.25; }
+.texte-detail > div { min-height:0; overflow:hidden; padding:0 .7em; }
+.texte-detail > div > :last-child { margin-bottom:.55em; }
+.texte-detail .bulle-effet-titre { display:none; }
+.texte-detail .bulle-effet-notes { margin:.2em 0; font-style:italic; }
+.texte-detail .bulle-effet-cout { color:#754116; font-size:.92em; }
+button[aria-expanded=true] + .texte-detail { grid-template-rows:1fr; opacity:1; visibility:visible; }
+.detail-effet.absent { grid-template-rows:0fr; margin-top:0; opacity:0; }
+@media (prefers-reduced-motion:no-preference) {
+    .detail-effet, .texte-detail { transition:grid-template-rows .4s ease, margin .4s ease, opacity .4s ease, visibility .4s; }
+}

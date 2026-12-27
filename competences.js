@@ -2260,14 +2260,15 @@ window.attacherModificateur = function(selectElement, idInst) {
 //  posés sur la carte, ceux du grimoire d'ajout. Le détail vient du grimoire
 //  lui-même — son texte, et ses Notes (ce que fait l'état).
 window.DELAI_APPUI_LONG_BULLE = 2000;
-window.texteBulleEffet = function(idEffet, idAction) {
+// `crans` : le nombre de crans à décrire (v669, la page « Détails des Effets ») ; sinon ceux de l'action.
+window.texteBulleEffet = function(idEffet, idAction, crans) {
     const eff = ((window.forgeState || {}).effetsBDD || []).find(e => e.id === idEffet)
         || (window.EFFETS_BDD_CACHE || {})[idEffet];
     if (!eff) return "";
     const echapper = (t) => String(t || "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
     const act = idAction ? ((window.forgeState || {}).actions || []).find(a => a.idInst === idAction) : null;
     let base = "";
-    try { base = formatterTexteEffet(eff, (act && act.mods && act.mods[idEffet]) || 1, act || undefined); } catch (e) { base = eff.Effet_Base || ""; }
+    try { base = formatterTexteEffet(eff, crans ?? ((act && act.mods && act.mods[idEffet]) || 1), act || undefined); } catch (e) { base = eff.Effet_Base || ""; }
     const carac = eff.Modificateur && eff.Modificateur !== "AUCUN" ? eff.Modificateur : "";
     const cout = texteCoutFatigue(eff);
     const notes = String(eff.Notes || "").replace(/^\s*EFFET\s+[ÉE]TAT\s+[^=]*=\s*/i, "").trim();
@@ -3293,10 +3294,26 @@ function regrouperSources(conteneur, actions) {
     }
 }
 
-const symbolesForge = {
-    "Bond":"➶", "Poussée":"➠", "Traction":"⤶", "Bouclier":"🛡️", "Purification":"✨",
-    "Ralentissement":"⏳", "Esquive":"🪽", "Illusion":"👁️", "Silence":"🔇", "Inspiration":"🎵",
-    "Électrocution":"⚡", "Étourdissement":"💫", "Aveuglement":"🌫️", "Charme":"💘", "Bénédiction":"✨"
+// (v669) Nico : « plutôt que mettre un émoticône devant les effets, mets plutôt l'orbe de couleur associé, comme
+// dans le Grimoire ». Un effet sans état sur le pion prend la couleur de sa caractéristique.
+const orbeForge = nom => window.GRIMOIRE_TECHNIQUES?.orbe(nom, "var(--encre)") || "";
+
+// (v669) LES EFFETS POSÉS SUR LA COMPÉTENCE, pour la page « Détails des Effets » du livre : ni attaques, ni soins,
+// ni types — l'étalement des dégâts excepté. L'état offert par l'élément en est, même sans cran (0).
+window.effetsPosesForge = function() {
+    const {actions, effetsBDD} = window.forgeState;
+    const poses = new Map();
+    for (const act of actions) {
+        const offert = effetDeLElement(lienDeLAction(act));
+        for (const [eff, crans] of [[act.baseEffet, act.count], ...(offert && !act.mods[offert.id] ? [[offert, 0]] : []),
+            ...Object.entries(act.mods).map(([id, n]) => [effetsBDD.find(e => e.id === id), n])]) {
+            if (!eff || poses.has(eff.id) || sourceForge(eff)) continue;
+            const type = typeDeForge(eff), nom = type || nettoyerNomEffet(eff.Nom);
+            if (type && type !== "Étalement des dégâts") continue;
+            poses.set(eff.id, { id: eff.id, nom, orbe: orbeForge(nom), carac: eff.Modificateur, detail: window.texteBulleEffet(eff.id, act.idInst, crans) });
+        }
+    }
+    return [...poses.values()];
 };
 
 function libelleLigneForge(eff, n, act, puissance) {
@@ -3311,23 +3328,27 @@ function libelleLigneForge(eff, n, act, puissance) {
         const m = soin ? puissance.soin : puissance.attaque;
         const total = m > 1 ? Math.round(brut * m) : brut;
         const element = soin ? null : elementDeLAction(act);
-        const signe = !element ? pictogramme(soin && "✚")
+        // (v669) Nico : « pour l'attaque lourde, légère et distorsion mentale, rajoute l'émoticône de l'arme qui
+        // apparaît dans les filtres du Grimoire ».
+        const signe = !element ? pictogramme(soin ? "✚" : window.GRIMOIRE_TECHNIQUES?.iconeAttaque(nom, window.forgeState.armePrincipale))
             : `<button type="button" class="signe-forge element" title="Changer l’élément de l’attaque (${element.nom})" onclick="window.changerElementForge('${act.idInst}')">${element.icone}</button>`;
         const texte = nombreForge(total) + (soin ? " PV" : total > 1 ? " dégâts" : " dégât");
         return signe + nom + (total > 0 ? valeur(texte,
             (soin ? "soin" : "degats") + (m > 1 ? " renforce" : ""),
             (soin ? "Soin" : "Dégâts avant réduction") + (m > 1 ? " · Surpuissance ×" + nombreForge(m) : "")) : "");
     }
-    const etat = window.etatDeLEffet?.(nom) || nom;
-    const icone = window.SYMBOLES_ETATS?.[etat] || symbolesForge[nom] || "✦";
     let mesure = "";
     if (/^(contre|absorption)$/i.test(nom)) {
         mesure = valeur(n > 1 ? "40%" : "25%", "part", "Part des dégâts subis");
     } else {
         const chance = chanceVisibleForge(eff, n, act);
-        if (chance) mesure = valeur(chance, "chance", chance.includes("/") ? "Au lancement / dans la zone" : "Chance d’application avant résistances");
+        // (v669) Nico : « les effets associés [en doré], car ils bénéficient aussi d'un bonus lié à la surpuissance ».
+        const bonus = parseFrenchFloat(eff.Pourcent_Max) > 0
+            ? window.surpuissanceDesEffets?.(window.forgeState.bilan.fatigueSurpuissance, window.forgeState.statsPerso).bonus : 0;
+        if (chance) mesure = valeur(chance, "chance" + (bonus ? " renforce" : ""),
+            (chance.includes("/") ? "Au lancement / dans la zone" : "Chance d’application avant résistances") + (bonus ? ` · Surpuissance +${bonus} %` : ""));
     }
-    return pictogramme(icone) + nom + mesure;
+    return pictogramme(orbeForge(nom)) + nom + mesure;
 }
 
 window.rafraichirForge = function() {
@@ -3470,6 +3491,17 @@ window.rafraichirForge = function() {
     const puissance = { soin: multiplicateur, attaque: atoutsForgeMaudit.sansSurpuissanceOffensive
         ? (sangDansLaForge && atoutsForgeMaudit.magieDuSang ? window.MULTIPLICATEUR_MAGIE_DU_SANG : 1)
         : multiplicateur };
+
+    // (v669) Nico : « une bulle à droite de l'arme sélectionnée quand il y a surpuissance ». Le Maudit : sa Magie du sang.
+    const soigne = window.forgeState.actions.some(a => estUnSoinDeBase(a.baseEffet.Nom));
+    if (livre && armeContainer && (puissance.attaque > 1 || (soigne && puissance.soin > 1))) {
+        const bulle = document.createElement("span");
+        bulle.className = "forge-bulle-surpuissance";
+        bulle.textContent = atoutsForgeMaudit.sansSurpuissanceOffensive && puissance.attaque > 1
+            ? "🩸 Magie du sang ×" + nombreForge(puissance.attaque) : "💥 Surpuissance ×" + nombreForge(multiplicateur);
+        bulle.title = surpuissance?.textContent || "";
+        armeContainer.append(bulle);
+    }
 
     if (window.forgeState.actions.length > 0) {
         window.forgeState.actions.forEach((act, rangAction) => {

@@ -199,12 +199,12 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("2. LA FORGE : L'APERÇU DE L'ENCART, AVEC SES POURCENTAGES");
+titre("2. LA FORGE : LES DÉTAILS DES EFFETS, AVEC LEURS POURCENTAGES (v669)");
 // =========================================================================
 await section(async () => {
   await cliquer("#grimoire-fiches-comp-g .bouton-forger"); await p.waitForTimeout(2600); await pose();
   const vide = await p.evaluate(() => { const a = document.getElementById("forge-livre-apercu"); return a ? a.closest(".page-grimoire").id + " | " + a.textContent.trim() : ""; });
-  verifier("dans la Forge, une place pour l'encart (vide tant qu'il n'y a pas d'effet)", /grimoire-fiches-forge-g/.test(vide) && /s'écrira ici/.test(vide), vide);
+  verifier("dans la Forge, une place pour les détails (vide tant qu'il n'y a pas d'arme)", /^grimoire-fiches-forge-[gd] \| $/.test(vide), vide);
   // Une technique en cours : une attaque magique, et du Brûlé en sous-effet.
   await p.evaluate(() => {
     const att = { id: "E1", Nom: "Attaque magique", Modificateur: "AUCUN", Effet_Base: "Inflige 6 dégâts magiques à la cible.", Valeur: "6", Pourcent_Base: "0" };
@@ -216,15 +216,12 @@ await section(async () => {
     window.rafraichirForge();
   });
   await p.waitForTimeout(600);
-  const a = await p.evaluate(() => { const c = document.querySelector("#forge-livre-apercu .carte-encre");
-    return c ? { titre: c.querySelector(".carte-titre").textContent, texte: c.querySelector(".carte-effets-encart").textContent.replace(/\s+/g, " "),
-                 symbole: !!c.querySelector('.encart-montant[data-nature="magique"] svg.encart-symbole'), chiffre: (c.querySelector(".encart-chiffre") || {}).textContent } : null; });
-  verifier("la technique en cours s'écrit en encart, comme dans la fiche (le symbole, le chiffre)", !!a && a.titre === "Brasier" && a.symbole && a.chiffre === "12", JSON.stringify(a));
-  verifier("… avec le détail des pourcentages (20 % de chance de brûler, max 40 %)", !!a && /20\s?% de chance de brûler la cible \(max 40 %\)/.test(a.texte), a ? a.texte.slice(0, 200) : "");
-  // Une retouche : l'aperçu suit.
-  await p.evaluate(() => { window.forgeState.actions[0].count = 3; window.rafraichirForge(); }); await p.waitForTimeout(500);
-  const suit = await p.evaluate(() => (document.querySelector("#forge-livre-apercu .encart-chiffre") || {}).textContent);
-  verifier("une retouche dans la Forge : l'encart suit (3 crans : 18)", suit === "18", suit);
+  const lire = () => p.evaluate(() => [...document.querySelectorAll("#forge-livre-apercu .detail-effet")].map(e => e.textContent.replace(/\s+/g, " ")).join(" | "));
+  const a = await lire();
+  verifier("l'effet posé et le détail de ses pourcentages (20 % de chance de brûler, max 40 %)", /Brûlé/.test(a) && !/Attaque magique/.test(a) && /20\s?% de chance de brûler la cible \(max 40 %\)/.test(a), a);
+  await p.evaluate(() => { window.forgeState.actions[0].mods.E2 = 3; window.rafraichirForge(); }); await p.waitForTimeout(500);
+  const suit = await lire();
+  verifier("une retouche dans la Forge : le détail suit (3 crans : 30 %)", /30\s?% de chance/.test(suit), suit);
   await p.evaluate(() => { const pg = document.querySelector("#grimoire-fiches-forge-g .page-forge"); pg.scrollTop = pg.scrollHeight; }); await p.waitForTimeout(300);
   await cap("v316_forge");
   await cliquer("#forge-marque-refermer"); await p.waitForTimeout(2200); await pose();   // (v387) le marque-page « Refermer » remplace le bouton

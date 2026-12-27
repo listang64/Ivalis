@@ -970,26 +970,47 @@ function htmlCarte(h, id) {
         ${bloquee ? `<p class="carte-note bloquee">${echapper(bloquee)}</p>` : ""}
       </div>`;
 }
-// L'APERÇU DANS LA FORGE (v316) : la technique en cours, écrite comme sa carte
-// le sera dans la fiche — symboles, zone et pourcentages —, sous l'enclume, à
-// chaque retouche.
-function majApercuForge() {
+// (v669) LES DÉTAILS DES EFFETS, sous l'enclume. Nico : « enlève le visuel de la compétence page de droite ; en
+// dessous [de « Détails des Effets »], le listing, avec les codes couleurs comme à gauche, de tous les effets mis sur
+// la compétence ; quand on clique sur un effet, ça ouvre le détail comme dans le guide des effets ; fais que les effets
+// apparaissent et disparaissent en fondu fluide ». Chaque effet garde sa ligne d'une retouche à l'autre.
+function majDetailsForge() {
     if (!forgeDansLeLivre) return;
     const ici = document.getElementById("forge-livre-apercu");
     if (!ici) return;
-    const h = herosParId(heros);
-    let data = null;
-    try { data = typeof window.carteEnCoursDeForge === "function" ? window.carteEnCoursDeForge() : null; } catch (e) { console.warn("Le livre : l'aperçu de la Forge", e); }
-    if (!data || !h) {
-        majApercuForge.sig = "";
-        ici.innerHTML = window.forgeState?.armePrincipale
-            ? '<div class="titre-apercu-forge">Votre Compétence</div><p class="fiche-attente">Ajoutez un effet avec le + pour voir votre compétence se dessiner ici.</p>' : "";
-        return;
+    if (!window.forgeState?.armePrincipale) { ici.replaceChildren(); return; }
+    if (!ici.firstChild) ici.innerHTML = `<div class="titre-apercu-forge">Détails des Effets</div>
+        <p class="fiche-attente">Les effets ajoutés à la compétence apparaîtront ici.</p><div class="liste-details"></div>`;
+    const liste = ici.querySelector(".liste-details");
+    const partis = new Map([...liste.children].map(el => [el.dataset.effet, el]));
+    const poses = window.effetsPosesForge();
+    ici.querySelector(".fiche-attente").hidden = poses.length > 0;
+    for (const { id, nom, orbe, carac, detail } of poses) {
+        let el = partis.get(id);
+        partis.delete(id);
+        if (!el) {
+            el = document.createElement("article");
+            el.className = "detail-effet absent";
+            el.dataset.effet = id;
+            el.innerHTML = `<div><button type="button" data-action="fiches" data-fa="detail-effet" aria-expanded="false">${orbe}<span>${echapper(nom)}</span></button>
+                <div class="texte-detail"><div></div></div></div>`;
+            colorerForge(el, carac);
+            liste.append(el);
+            void el.offsetWidth;   // partir de l'invisible
+        }
+        el.classList.remove("absent");
+        const texte = el.querySelector(".texte-detail > div");
+        if (el.detail !== detail) { el.detail = detail; texte.innerHTML = detail; }
     }
-    const sig = JSON.stringify(data);
-    if (sig === majApercuForge.sig && ici.querySelector(".carte-encre")) return;
-    majApercuForge.sig = sig;
-    ici.innerHTML = `<div class="titre-apercu-forge">Votre Compétence</div><div class="carte-encre deja-ecrite apercu-forge">${corpsDeCarte(data, h, "forge-apercu")}</div>`;
+    for (const el of partis.values()) {
+        el.classList.add("absent");
+        setTimeout(() => { if (el.classList.contains("absent")) el.remove(); }, 450);
+    }
+}
+// Un seul détail ouvert à la fois : les boutons de la Forge restent à portée.
+function basculerDetailForge(bouton) {
+    const ouvrir = bouton.getAttribute("aria-expanded") !== "true";
+    bouton.closest(".liste-details").querySelectorAll("button").forEach(b => b.setAttribute("aria-expanded", String(ouvrir && b === bouton)));
 }
 function htmlCompetencesDroite(h) {
     const carte = carteOuverte ? htmlCarte(h, carteOuverte) : "";
@@ -1168,7 +1189,7 @@ async function ouvrirForge() {
     try { await window.ouvrirCreationCompetence(); } catch (err) { console.error("Le livre : la Forge", err); }
     cacherModalesForge();
     majCodex();
-    majApercuForge();
+    majDetailsForge();
 }
 function cacherModalesForge() {
     ["modale-creation-competence", "modale-menu-ajout", "overlay-jeu-modale"].forEach(id => {
@@ -1466,7 +1487,6 @@ function majSousMenuForge() {
 }
 function fermerForge(versCompetences) {
     if (!forgeDansLeLivre) return;
-    majApercuForge.sig = "";
     forgeDansLeLivre = false;
     majSousMenuForge();
     document.body.classList.remove("forge-livre");
@@ -1524,7 +1544,7 @@ function brancherForge() {
     if (typeof rafraichir === "function") window.rafraichirForge = function () {
         if (forgeDansLeLivre) fermerChoixForge();
         try { return rafraichir.apply(this, arguments); }
-        finally { if (forgeDansLeLivre) aquarellerForge(); if (forgeDansLeLivre && !majCodex.encours) setTimeout(() => { majCodex(); majApercuForge(); }, 0); }
+        finally { if (forgeDansLeLivre) aquarellerForge(); if (forgeDansLeLivre && !majCodex.encours) setTimeout(() => { majCodex(); majDetailsForge(); }, 0); }
     };
     if (typeof armeMenu === "function") window.ouvrirMenuArme = function () {
         if (forgeDansLeLivre) { fermerChoixForge(); majCodex.choixOuvert = !majCodex.choixOuvert; majCodex(); const a = document.getElementById("forge-livre-armes"); if (a) { a.classList.remove("appelle"); void a.offsetWidth; a.classList.add("appelle"); } return; }
@@ -1879,6 +1899,7 @@ function agir(cible) {
     if (fa === "fermer-forge") { son(); if (typeof window.fermerForgeCompetence === "function") window.fermerForgeCompetence(); else fermerForge(true); return; }
     if (fa === "options-forge") { son(); ouvrirChoixForge(cible); return; }
     if (fa === "fermer-choix") { son(); fermerChoixForge(); return; }
+    if (fa === "detail-effet") { son(); basculerDetailForge(cible); return; }
     if (fa === "guide-effets" || fa === "guide-personnalisation") {
         son(); afficherGuide(cible.getAttribute("aria-expanded") === "true" ? false : fa); return;
     }
@@ -2063,7 +2084,7 @@ function veiller() {
 }
 setTimeout(veiller, 300);
 
-window.GRIMOIRE_FICHES = { typesDeCompetence, aquarelleBanniere, corpsDeCarte,   // (v508) le combat dessine ses bannières et son post-it comme la fiche
+window.GRIMOIRE_FICHES = { typesDeCompetence, aquarelleBanniere, teintesCaracs: TEINTES_CARACS, corpsDeCarte,   // (v508) le combat dessine ses bannières et son post-it comme la fiche
     agir, transitionForge,
     ouvrir: (id, onglet) => ouvrirHeros(id, onglet),
     // (v479) Plus de pages de clans : la page du Groupe, où est le menu « Mon héros principal ».

@@ -13154,6 +13154,20 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v669 — la Forge : « Détails des Effets » ; le Grimoire du joueur : filtres utiles et bandeau
+
+Demande de Nico (liste de retouches). **Forge, page de droite** : la carte « Votre compétence » laisse la place aux
+« Détails des Effets » (`effetsPosesForge` de `competences.js`, `majDetailsForge` de `grimoire_fiches.js`) : les effets
+posés, sans attaque, soin ni type (sauf l'étalement des dégâts), aux couleurs de la page de gauche ; un toucher déplie
+le texte du guide (un seul à la fois) ; ils apparaissent et s'effacent en fondu. **Page de gauche** : une bulle dorée
+« Surpuissance ×… » à droite de l'arme (« Magie du sang » pour le Maudit), les chances des effets en doré quand la
+surpuissance les augmente, l'orbe de couleur devant les effets, le symbole de l'arme devant l'attaque lourde ou légère,
+celui de la distorsion mentale. **Grimoire** (`grimoire_techniques.js`) : au joueur, seulement les filtres qui servent ;
+bulles à la couleur de leur caractéristique, magies avec leur symbole, arme légère après la polyvalente ; bandeau pleine
+largeur : Fatigue, Dégâts & Soins (l'un OU l'autre dans la plage), niveau (avec « Regrouper par nom »), tri, bouton rouge
+pour tout effacer ; deux chiffres par borne ; grande flèche entre les deux niveaux ; plus d'introduction ni de compteur.
+Bancs : `corrections_v669` ; `forge_sources`, `forge_livre`, `grimoire_series` et les anciens du Grimoire suivent.
+
 ## v668 — « Relations », le bandeau qui descend, la Forge et un troisième type d'effet
 
 Nico : « renomme partout les fils invisibles par : Relations ; quand le bandeau menu apparaît, fais-le apparaître en glissant du haut ; dans la Forge, quand on ajoute une zone, ça ouvre l'éditeur de zone automatiquement ; ne pas pouvoir rajouter une attaque magique lorsqu'il y en a déjà une ; dans Paramètres > effets de combat, une colonne Type Méc. 3 […] que tout soit bien raccordé ; retire l'encart qui indique le bonus dû à l'élément magique, à côté de la bulle Magie ».
