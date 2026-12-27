@@ -1,6 +1,6 @@
 # Livraison d’Ivalis
 
-Pendant le développement, à chaque version terminée, lancer les tests concernés, puis commiter et pousser automatiquement la même révision sur `dev` et `main`, sans nouvelle confirmation. Vérifier les deux branches distantes. Ne jamais forcer une mise à jour. Cette consigne reste en vigueur jusqu’à ce que le propriétaire la change.
+Pendant le développement, chaque version terminée est testée, commitée et poussée automatiquement sur `dev` et `main`, sans nouvelle confirmation et sans jamais forcer. La marche à suivre (version, journal, tests, envoi) est dans `CLAUDE.md`, sections « Livraison » et « Tests » : la lire avant de livrer. Cette consigne reste en vigueur jusqu’à ce que le propriétaire la change.
 
 ## Patch note dans Ivalis Atelier
 

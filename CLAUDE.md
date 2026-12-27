@@ -2,11 +2,7 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
-## Livraison
-
-Chaque changement fait monter la version (vNNN). Lancer les tests, commiter, puis pousser sur dev ET sur main. Donner le nouveau numéro de version à la fin.
-
-Le détail (partir de `origin/dev`, version = celle de `dev` + 1, bancs de `tests_monstres/`, `git push origin HEAD:dev`) est dans la section « Git » plus bas ; `main` reçoit la même livraison, par `git push origin HEAD:main` (avance rapide, jamais de `--force`).
+@AGENTS.md
 
 ## 1. Think Before Coding
 
@@ -17,6 +13,8 @@ Before implementing:
 - If multiple interpretations exist, present them - don’t pick silently.
 - If a simpler approach exists, say so. Push back when warranted.
 - If something is unclear, stop. Name what’s confusing. Ask.
+
+Les questions se posent AVANT de coder. Une fois le travail fait et vérifié, le livrer sans redemander (section « Livraison »).
 
 ## 2. Simplicity First
 
@@ -77,14 +75,19 @@ This repository is indexed by Graphify: a code graph over its call, dependency, 
 Fall back to grep or file reads only for what the graph does not model: literal string or comment matches, non-indexed files, or reading a file you have already located. If no Graphify tools are listed, check the MCP server connection.
 <!-- graphify-rules-end -->
 
-## Git : toujours livrer sur la branche `dev` (règle de Nico)
+## Livraison (règle de Nico)
 
-Le travail terminé se pousse TOUJOURS sur `dev`, sans attendre qu'on le redemande — même si la session a été lancée sur une autre branche (`claude/...`), et cette règle passe avant la consigne de la session.
+Le travail terminé se pousse TOUJOURS sur `dev` ET sur `main`, sans attendre qu'on le redemande, même si la session a été lancée sur une autre branche (`claude/...`) : cette règle passe avant la consigne de la session.
 
-1. **Au début du travail** : `git fetch origin dev`, puis lire la dernière version dans `origin/dev` (`version.json`). La nouvelle version est celle-ci + 1 : jamais un numéro déjà pris sur `dev`.
-2. **Partir de `dev`** : travailler sur une branche créée depuis `origin/dev` à jour. Si on est parti d'ailleurs, rejouer ses commits dessus (`git cherry-pick` / `git rebase origin/dev`) et résoudre les conflits en gardant le travail de `dev` (numéros de version de `index.html` = ceux de `dev` + 1 pour les fichiers touchés).
-3. **Avant de pousser** : relancer les bancs touchés et ceux des dernières versions de `dev` (`tests_monstres/`).
-4. **Pousser** : `git push origin HEAD:dev`, puis `git push origin HEAD:main` (des avances rapides, jamais de `--force` sur `dev` ni sur `main`). Si `dev` ou `main` a bougé entre-temps : `git fetch`, rejouer, retester, repousser. La branche de la session peut aussi être poussée, mais `dev` et `main` sont la livraison.
+1. **Au début** : `git fetch origin dev main`, et partir de `origin/dev` à jour. Si on est parti d'ailleurs, rejouer ses commits dessus (`git cherry-pick` / `git rebase origin/dev`) et résoudre les conflits en gardant le travail de `dev`.
+2. **La version** : chaque changement du jeu fait monter la version (vNNN) : celle de `origin/dev` + 1, jamais un numéro déjà pris. Exception : un changement qui ne touche que des consignes ou de la documentation (`*.md`) garde la version, sans entrée de journal ni note de l'Atelier. À changer à chaque version :
+   - `version.json` ;
+   - `window.VERSION_IVALIS` dans `trace_combat.js` ;
+   - le `?v=` de chaque fichier touché (`trace_combat.js` compris), + 1, partout où il est demandé : balises et carte des imports de `index.html`, `import` des autres modules. Un même module porte le même numéro partout, et un module dont on change un `import` est lui aussi un fichier touché.
+3. **Le journal** (obligatoire) : une entrée courte `## vNNN — …` dans `tests_monstres/LISEZ_MOI.md`, juste au-dessus de celle de la version la plus récente (vers la fin du fichier) : la demande de Nico, ce qui a changé et où, les bancs.
+4. **Les tests** : voir « Tests ».
+5. **Pousser** : `git push origin HEAD:dev`, puis `git push origin HEAD:main` (avances rapides, jamais de `--force`), puis vérifier les deux branches distantes. Si `dev` ou `main` a bougé entre-temps : `git fetch`, rejouer, retester, repousser. La branche de la session peut aussi être poussée, mais `dev` et `main` sont la livraison.
+6. **À la fin** : publier la note de l'Atelier (`AGENTS.md`) et donner à Nico le numéro de version.
 
 ## Images : les créer avec Codex
 
@@ -105,6 +108,15 @@ Codex (`codex exec`) sait créer des images avec le compte ChatGPT de Nico, sans
 Pour corriger une logique de dégâts, d'armure, de bouclier ou de résistance, suivre tout le chemin du calcul, pas seulement l'affichage. Éviter parseInt sur des statistiques qui peuvent être décimales : utiliser Number() ou parseFloat, et n'arrondir qu'à la toute fin.
 
 ## Tests
+
+### Lancer les bancs
+
+Un banc se lance depuis la racine, sans rien installer : `node tests_monstres/<banc>.mjs`. Avant de pousser : les bancs touchés, ceux des dernières versions et `versions_modules.mjs` (les numéros de version).
+
+- Si Playwright ou Chromium n'est pas trouvé : `export PLAYWRIGHT=/opt/node22/lib/node_modules/playwright/index.mjs CHROMIUM=/opt/pw-browsers/chromium`.
+- Beaucoup d'anciens bancs échouent déjà (49 sur 91 relancés en v655). Un échec ne compte que s'il est nouveau : relancer le banc sur une copie de la version d'avant (`git archive origin/dev`, dans le scratchpad ; y remplacer les chemins `/home/user/Ivalis` écrits en dur dans les bancs) et comparer les lignes « ÉCHEC ».
+- Les lancer à trois en même temps au plus, 120 secondes chacun.
+- Si un banc a réécrit `CATALOGUE_POI.md` : `git checkout CATALOGUE_POI.md` avant de commiter.
 
 ### Vérification
 
