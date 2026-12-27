@@ -148,8 +148,8 @@ await section(async () => {
   verifier("le fond de l'ancien sommaire sur la double page", r.fondG && r.fondD);
   verifier("plus de cadre dessiné, de séparations, de bloc du son, ni de « Journal d'un aventurier »", !r.cadre && !r.fleurons && !r.son && !r.journal, JSON.stringify(r).slice(0, 200));
   verifier("« Ivalis » plus gros (21 unités de page)", Math.abs(r.titre - 21 * r.u) < 1, `${r.titre} px`);
-  verifier("les cinq boutons : la police du sommaire, une aquarelle, ni soulignage ni numéro",
-    r.entrees.join("|") === "Nouvelle partie|Charger partie|Paramètres|Compte|Quitter" && r.lavis && !r.souligne && !/^Almendra/.test(r.police) && r.police === r.policeTitres, JSON.stringify(r.entrees) + " " + r.police);
+  verifier("les trois boutons (v670) : la police du sommaire, une aquarelle, ni soulignage ni numéro",
+    r.entrees.join("|") === "Nouvelle partie|Charger partie|Quitter" && r.lavis && !r.souligne && !/^Almendra/.test(r.police) && r.police === r.policeTitres, JSON.stringify(r.entrees) + " " + r.police);
   verifier("Le numéro de la version courante est seul en bas de la page gauche", await p.evaluate(() => {
     const v = document.querySelector("#grimoire-page-1 .version-livre");
     const page = v.parentElement.getBoundingClientRect(), r = v.getBoundingClientRect();
@@ -170,16 +170,7 @@ await section(async () => {
   await p.mouse.click(600, 700); await p.waitForTimeout(600);
   verifier("un toucher ailleurs le fait remonter", !(await p.evaluate(() => document.getElementById("bandeau-son").classList.contains("ouvert"))));
   await p.evaluate(() => document.getElementById("grimoire-btn-quitter").click()); await p.waitForTimeout(600);
-  /* (v532) Les deux choix, tous deux proposés, en blanc gras avec un effet magique (corrections_v532). */
-  const q = await p.evaluate(() => { const t = document.getElementById("grimoire-papier-quitter"), b = t.querySelector("#grimoire-quitter-jeu"), cs = getComputedStyle(b); return { sorti: t.classList.contains("sorti"), texte: [...t.querySelectorAll(".choix-quitter")].map(x => x.textContent.trim()).join("|"), couleur: cs.color, poids: cs.fontWeight, op: getComputedStyle(t).opacity }; });
-  verifier("Quitter : « Quitter le jeu » en grand texte blanc, en gras, au milieu du livre", q.sorti && q.texte === "Quitter la partie|Quitter le jeu" && q.couleur === "rgb(255, 255, 255)" && Number(q.poids) >= 700, JSON.stringify(q));
-  await cap("3-quitter");
-  await p.mouse.click(300, 760); await p.waitForTimeout(700);
-  const q2 = await p.evaluate(() => ({ sorti: document.getElementById("grimoire-papier-quitter").classList.contains("sorti"), quitter: window.__quitter }));
-  verifier("…un clic ailleurs l'efface, sans quitter", !q2.sorti && q2.quitter === 0, JSON.stringify(q2));
-  await p.evaluate(() => document.getElementById("grimoire-btn-quitter").click()); await p.waitForTimeout(500);
-  await p.evaluate(() => document.getElementById("grimoire-quitter-jeu").click()); await p.waitForTimeout(300);
-  verifier("…le texte touché quitte le jeu", (await p.evaluate(() => window.__quitter)) === 1);
+  verifier("Quitter, sur le sommaire : quitte le jeu, sans choix (v670)", await p.evaluate(() => { const n = window.__quitter; window.__quitter = 0; return n === 1 && !document.getElementById("grimoire-papier-quitter").classList.contains("sorti"); }));
 });
 
 titre("3. EN PARTIE : LA PREMIÈRE PAGE, LA CARTE DU MONDE, LE GLOBE");
@@ -192,13 +183,24 @@ await section(async () => {
   const r = await p.evaluate(() => ({ etat: window.grimoireEtat(), carte: window.GRIMOIRE.PAGE_CARTE, sommaire: document.querySelectorAll(".entree-index, .entete-index").length,
     entrees: [...document.querySelectorAll("#grimoire-page-2 .entree-accueil")].map(x => x.textContent.trim()), nom: (document.getElementById("grimoire-nom-partie") || {}).textContent }));
   verifier("le livre chargé s'ouvre sur la carte du monde ; plus de sommaire", r.etat.enPartie && [r.carte, r.carte + 1].includes(r.etat.page) && r.sommaire === 0, JSON.stringify(r));
-  verifier("la première page : Paramètres, Compte, Quitter, sous le nom de la partie", r.entrees.join("|") === "Paramètres|Compte|Quitter" && r.nom === "Les Lames d'Héra", JSON.stringify(r));
+  verifier("la première page : Quitter (v670), sous le nom de la partie", r.entrees.join("|") === "Quitter" && r.nom === "Les Lames d'Héra", JSON.stringify(r));
   await p.evaluate(() => window.grimoireAllerIndex && (window.GRIMOIRE.allerALaPage(1))); await p.waitForTimeout(1800);
   await cap("4-accueil-partie");
   const globe = await p.evaluate(() => { const m = document.getElementById("grimoire-marque-page"); return m ? { dessin: !!m.querySelector(".dessin-globe"), titre: m.title } : null; });   // (v546 : l'onglet « Carte » du bandeau)
   await p.evaluate(() => (document.getElementById("grimoire-marque-page") || document.querySelector('.onglet-livre[data-onglet="carte"]')).click()); await p.waitForTimeout(2200);
   const ici = await p.evaluate(() => window.grimoireEtat().page);
   verifier("le marque-page au globe (v546 : l'onglet « Carte ») mène à la carte du monde", (!globe || (globe.dessin && /carte du monde/.test(globe.titre))) && [5, 6].includes(ici), JSON.stringify(globe) + " page " + ici);
+  await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="quitter"]').click()); await p.waitForTimeout(600);
+  /* (v532) Les deux choix, tous deux proposés, en blanc gras avec un effet magique (corrections_v532). */
+  const q = await p.evaluate(() => { const t = document.getElementById("grimoire-papier-quitter"), b = t.querySelector("#grimoire-quitter-jeu"), cs = getComputedStyle(b); return { sorti: t.classList.contains("sorti"), texte: [...t.querySelectorAll(".choix-quitter")].map(x => x.textContent.trim()).join("|"), couleur: cs.color, poids: cs.fontWeight, op: getComputedStyle(t).opacity }; });
+  verifier("Quitter : « Quitter le jeu » en grand texte blanc, en gras, au milieu du livre", q.sorti && q.texte === "Quitter la partie|Quitter le jeu" && q.couleur === "rgb(255, 255, 255)" && Number(q.poids) >= 700, JSON.stringify(q));
+  await cap("3-quitter");
+  await p.mouse.click(300, 760); await p.waitForTimeout(700);
+  const q2 = await p.evaluate(() => ({ sorti: document.getElementById("grimoire-papier-quitter").classList.contains("sorti"), quitter: window.__quitter }));
+  verifier("…un clic ailleurs l'efface, sans quitter", !q2.sorti && q2.quitter === 0, JSON.stringify(q2));
+  await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="quitter"]').click()); await p.waitForTimeout(500);
+  await p.evaluate(() => document.getElementById("grimoire-quitter-jeu").click()); await p.waitForTimeout(300);
+  verifier("…le texte touché quitte le jeu", (await p.evaluate(() => window.__quitter)) === 1);
   await p.evaluate(() => document.getElementById("grimoire-btn-quitter").click()); await p.waitForTimeout(400);
   verifier("en partie, Quitter propose « Quitter la partie » (allumé) et « Quitter le jeu »", (await p.evaluate(() => { const b = document.getElementById("grimoire-quitter-partie"); return !b.disabled && document.getElementById("grimoire-papier-quitter").textContent.includes("Quitter le jeu"); })));
   await p.mouse.click(300, 760); await p.waitForTimeout(500);

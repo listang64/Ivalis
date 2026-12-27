@@ -459,9 +459,18 @@ body > #conteneur-parametres { z-index: 95; }
 .entree-accueil > span { position: relative; }
 .entree-accueil:hover, .entree-accueil:focus-visible { transform: scale(1.05); outline: none; }
 .entree-accueil:active { transform: scale(0.97); }
-/* (v567) Paramètres grisé tant qu'aucune partie n'est chargée (grimoire.js, pageJournal). */
-.entree-accueil.eteinte { cursor: default; opacity: 0.45; filter: grayscale(1); }
-.entree-accueil.eteinte:hover, .entree-accueil.eteinte:focus-visible, .entree-accueil.eteinte:active { transform: none; }
+/* (v670) Les Paramètres : une toute petite roue grise, en bas à droite de la page ; autour, de quoi poser le doigt. */
+.roue-parametres { position: absolute; right: calc(var(--u) * 4); bottom: calc(var(--u) * 3.5); width: 44px; height: 44px; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.roue-parametres svg { width: 20px; height: 20px; fill: #77706a; fill-rule: evenodd; transition: transform 0.4s ease, fill 0.25s; }
+.roue-parametres:is(:hover, :focus-visible) svg { fill: #4b4540; transform: rotate(45deg); }
+/* (v670) L'adresse du compte, en blanc, en haut de la fenêtre : le livre ouvert, hors d'une partie. */
+.compte-accueil { position: absolute; z-index: 62; top: calc(var(--marge-haute, 0px) + 14px); left: 50%; transform: translateX(-50%); max-width: 90vw; min-height: 40px;
+  box-sizing: border-box; padding: 6px 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+  color: #fff; background: rgba(12, 9, 7, 0.42); border: 1px solid rgba(255, 255, 255, 0.72); border-radius: 999px;
+  font: 16px/1.3 Georgia, serif; text-shadow: 0 1px 2px #000; transition: opacity 0.5s ease, visibility 0.5s, background 0.25s; }
+.compte-accueil:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.2); }
+.grimoire-scene.ferme ~ .compte-accueil, #ecran-grimoire.en-partie .compte-accueil { opacity: 0; visibility: hidden; }
 .nom-partie-accueil { font-size: calc(var(--u) * 8.4 * var(--echelle-titres, 1)) !important; color: #6b3e1c; text-align: center; line-height: 1.15; }
 /* (v520) Une partie chargée : le nom du groupe en haut de la page, détaché des boutons, souligné, un fleuron dessous. */
 .page-journal.en-partie { padding-top: calc(var(--u) * 8); }
@@ -486,7 +495,6 @@ body > #conteneur-parametres { z-index: 95; }
 .texte-quitter.sorti .choix-quitter span { animation: quitter-nait 0.9s ease-out both, quitter-reflet 3.2s linear 0.6s infinite, quitter-halo 2.6s ease-in-out 0.9s infinite; }
 .texte-quitter.sorti #grimoire-quitter-jeu span { animation-delay: 0.15s, 1.4s, 1.7s; }
 .choix-quitter:hover span, .choix-quitter:focus-visible span { filter: drop-shadow(0 0 calc(var(--u) * 0.8) rgba(0, 0, 0, 0.9)) drop-shadow(0 0 calc(var(--u) * 3.4) rgba(255, 236, 190, 0.8)); }
-.choix-quitter.eteint { cursor: default; pointer-events: none; opacity: 0.38; }
 @keyframes quitter-nait { from { opacity: 0; letter-spacing: 0.35em; filter: blur(calc(var(--u) * 1.4)) drop-shadow(0 0 0 rgba(0, 0, 0, 0)); } to { opacity: 1; letter-spacing: 0; } }
 @keyframes quitter-reflet { from { background-position: 100% 0; } to { background-position: -160% 0; } }
 @keyframes quitter-halo { 0%, 100% { filter: drop-shadow(0 0 calc(var(--u) * 0.8) rgba(0, 0, 0, 0.9)) drop-shadow(0 0 calc(var(--u) * 1.6) rgba(255, 236, 190, 0.25)); }

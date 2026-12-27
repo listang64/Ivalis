@@ -247,7 +247,7 @@ titre("4. LE REGISTRE DES LIEUX CONNUS (decouvertes.js) ET L'ONGLET « LIEUX »"
 // =========================================================================
 await section(async () => {
   const onglets = await p.evaluate(() => [...document.querySelectorAll(".onglet-livre")].map(b => b.textContent.trim()).join("|"));
-  verifier("le bandeau : Sommaire | Carte | Lieux | Récit | …", /^Sommaire\|Carte\|Lieux\|Récit\|/.test(onglets), onglets);
+  verifier("le bandeau : Quitter (v670) | Carte | Lieux | Récit | …", /^Quitter\|Carte\|Lieux\|Récit\|/.test(onglets), onglets);
   verifier("plus de marque-page de la marche dans le livre", await p.evaluate(() => !document.getElementById("grimoire-marque-marche")));
   // Le registre : Kesh visité (avec son bâtiment), Orsa localisé, une rumeur (la Tour Noire) entendue.
   await p.evaluate(async () => {

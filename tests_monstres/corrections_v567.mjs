@@ -137,22 +137,20 @@ await p.evaluate(() => window.ouvrirGrimoire());
 await p.waitForTimeout(1500);
 
 // =========================================================================
-titre("1. LA PAGE PRINCIPALE : PARAMÈTRES GRISÉ TANT QU'AUCUNE PARTIE N'EST CHARGÉE");
-// Nico : « dans la page principale, faire griser le bouton Paramètres tant qu'une partie n'est pas chargée ».
+titre("1. LA PAGE PRINCIPALE : LES PARAMÈTRES (v670 : une petite roue, qui sert aussi sans partie)");
+// (v670) Nico : « enlève le bouton et mets en bas à droite de la page une toute petite roue crantée grise » (corrections_v670).
 await section(async () => {
   const r = await p.evaluate(async () => {
     const b = document.querySelector("#grimoire-btn-parametres");
     let ouvert = 0; const avant = window.GRIMOIRE_PARAMETRES && window.GRIMOIRE_PARAMETRES.ouvrir;
     if (window.GRIMOIRE_PARAMETRES) window.GRIMOIRE_PARAMETRES.ouvrir = () => { ouvert++; };
-    b && b.click(); b && b.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    b && b.click();
     await new Promise(r => setTimeout(r, 200));
     if (window.GRIMOIRE_PARAMETRES) window.GRIMOIRE_PARAMETRES.ouvrir = avant;
-    const st = b ? getComputedStyle(b) : {};
-    return { existe: !!b, desactive: !!(b && b.disabled), eteinte: !!(b && b.classList.contains("eteinte")), opacite: Number(st.opacity), filtre: st.filter, ouvert,
+    return { existe: !!b, desactive: !!(b && b.disabled), ouvert,
              autres: ["nouvelle", "charger", "compte", "quitter"].map(a => { const x = document.querySelector("#grimoire-btn-" + a); return x ? !x.disabled : null; }) };
   });
-  verifier("sans partie : Paramètres désactivé et grisé (opacité, niveaux de gris)", r.existe && r.desactive && r.eteinte && r.opacite < 0.6 && /grayscale/.test(r.filtre), JSON.stringify(r));
-  verifier("…le toucher n'ouvre pas les Paramètres", r.ouvert === 0, String(r.ouvert));
+  verifier("sans partie : la roue des Paramètres est active, le toucher les ouvre", r.existe && !r.desactive && r.ouvert === 1, JSON.stringify(r));
   verifier("…les autres entrées restent actives (Nouvelle partie, Charger, Compte, Quitter)", r.autres.every(x => x === true), JSON.stringify(r.autres));
 });
 
@@ -180,8 +178,8 @@ await p.evaluate(() => {
 
 await p.waitForTimeout(400);
 await section(async () => {
-  const r = await p.evaluate(() => { const b = document.querySelector("#grimoire-btn-parametres"); return b ? { desactive: b.disabled, eteinte: b.classList.contains("eteinte") } : null; });
-  verifier("une partie chargée : Paramètres redevient actif", !!r && !r.desactive && !r.eteinte, JSON.stringify(r));
+  const r = await p.evaluate(() => { const b = document.querySelector("#grimoire-btn-parametres"); return b ? { desactive: b.disabled } : null; });
+  verifier("une partie chargée : la roue des Paramètres reste active", !!r && !r.desactive, JSON.stringify(r));
 });
 
 // =========================================================================

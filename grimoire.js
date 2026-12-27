@@ -180,22 +180,29 @@
     // Charger ni de Nouvelle partie ; Paramètres, Compte, Quitter recentrés, le nom de la partie au-dessus. »
     // (v520) Nico : « le nom du groupe plus haut, détaché du reste et souligné, avec un petit dessin de séparation dessous ».
     const FLEURON_ACCUEIL = `<svg class="fleuron fleuron-accueil" viewBox="0 0 200 24" aria-hidden="true"><path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/><circle cx="100" cy="12" r="2.2"/></svg>`;
-    const TEINTE_ACCUEIL = { nouvelle: "groupe", charger: "carte", parametres: "camp", compte: "recit", quitter: "combats" };
-    // (v567) Nico : « dans la page principale, grise le bouton Paramètres tant qu'une partie n'est pas chargée ».
-    const entreeAccueil = (action, texte, eteinte) => `<button type="button" class="entree-accueil${eteinte ? " eteinte" : ""}" id="grimoire-btn-${action}" data-action="${action}"${eteinte ? " disabled aria-disabled=\"true\"" : ""}>${lavisIndex(TEINTE_ACCUEIL[action])}<span>${texte}</span></button>`;
+    const TEINTE_ACCUEIL = { nouvelle: "groupe", charger: "carte", quitter: "recit" };   // (v670) Nico : « Quitter en violet »
+    // (v670) Nico : « l'onglet Paramètres, enlève le bouton et mets en bas à droite de la page une toute petite roue
+    // crantée grise ». Elle sert aussi hors d'une partie : en partie, le bandeau ne mène plus au sommaire.
+    const ROUE_PARAMETRES = `<button type="button" class="roue-parametres" id="grimoire-btn-parametres" data-action="parametres" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6c.7.2 1.3.5 1.9.9l2.3-1.3 2.4 2.4-1.3 2.3c.4.6.7 1.2.9 1.9l2.6.5v3.4l-2.6.5c-.2.7-.5 1.3-.9 1.9l1.3 2.3-2.4 2.4-2.3-1.3c-.6.4-1.2.7-1.9.9l-.5 2.6h-3.4l-.5-2.6c-.7-.2-1.3-.5-1.9-.9l-2.3 1.3-2.4-2.4 1.3-2.3c-.4-.6-.7-1.2-.9-1.9L2 13.7v-3.4l2.6-.5c.2-.7.5-1.3.9-1.9L4.2 5.6l2.4-2.4 2.3 1.3c.6-.4 1.2-.7 1.9-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>`;
+    const entreeAccueil = (action, texte) => `<button type="button" class="entree-accueil" id="grimoire-btn-${action}" data-action="${action}">${lavisIndex(TEINTE_ACCUEIL[action])}<span>${texte}</span></button>`;
     function pageJournal() {
         const nom = enPartie ? nomDeLaPartie() : "";
         return `${fondSommaire("droite")}<div class="contenu-page page-journal${enPartie ? " en-partie" : ""}">
             ${enPartie ? `<div class="entete-partie-accueil"><div class="nom-partie-accueil" id="grimoire-nom-partie">${echapper(nom)}</div>${FLEURON_ACCUEIL}</div>` : ""}
             <div class="journal-entrees">
               ${enPartie ? "" : entreeAccueil("nouvelle", "Nouvelle partie") + entreeAccueil("charger", "Charger partie")}
-              ${entreeAccueil("parametres", "Paramètres", !enPartie)}
-              ${entreeAccueil("compte", "Compte")}
               ${entreeAccueil("quitter", "Quitter")}
             </div>
+            ${ROUE_PARAMETRES}
           </div>`;
     }
-    function majAccueil() { if (pages[2]) pages[2].innerHTML = pageJournal(); }
+    function majAccueil() {
+        if (pages[2]) pages[2].innerHTML = pageJournal();
+        // (v670) Nico : « vire le bouton Compte et mets en blanc, en haut de la fenêtre, un encart avec l'adresse mail ; un
+        // clic dessus ouvre les pages du compte ; il disparaît quand une partie est chargée ».
+        const compte = document.getElementById("grimoire-btn-compte");
+        if (compte) compte.textContent = (window.COMPTE_JOUEUR && window.COMPTE_JOUEUR.email) || "Mon compte";
+    }
 
     // (v395) Nico : « dans le sommaire, mets des couleurs aquarelle sous les titres et sous
     // le titre de la page » : un lavis (grimoire_fiches.js) sous chaque entrée, une couleur
@@ -376,7 +383,8 @@
     // haut-parleur pour ouvrir les réglages du son et du chat ; vire les boutons dorés du camp et du son des coins ».
     // Chaque onglet reprend le geste du marque-page (ou du bouton) qu'il remplace (agir).
     const ONGLETS_MENU = [
-        ["sommaire", "Sommaire", "marque-menu"],        // la page principale (l'ancien marque-page ≡)
+        // (v670) Nico : « une fois la partie chargée, enlève le bouton Sommaire et mets à la place, dans le même style : Quitter ».
+        ["quitter", "Quitter", "quitter"],
         ["carte", "Carte", "marque-page"],              // la carte du monde (l'ancien marque-page au globe)
         // (v563) Nico : « plus de marque-page pour le grimoire : tu vas rajouter dans le bandeau menu haut un bouton Lieux ».
         ["lieux", "Lieux", "marque-lieux"],             // les lieux découverts (grimoire_lieux.js)
@@ -430,6 +438,8 @@
         </linearGradient></defs>
         <path d="M4 15h6l10-8v26l-10-8H4Z"/>
         <path class="onde" d="M25 14q5 6 0 12"/><path class="onde" d="M30 9q10 11 0 22"/></svg>`;
+    // Une porte dorée, dans le ton des insignes du bandeau.
+    const PORTE_MENU = `<svg viewBox="0 0 40 40"><path d="M5 37V14Q5 3 16 3T27 14V16H23V14Q23 7 16 7T9 14V33H23V28H27V37Z"/><path d="M15 19.5H28V14L38 22L28 30V24.5H15Z"/></svg>`;
     function htmlMenuLivre() {
         return `<nav class="menu-livre" id="menu-livre" aria-label="Le menu du livre">
             <span class="menu-livre-coin" aria-hidden="true">${GLOBE_AMBRE}</span>
@@ -438,7 +448,7 @@
                 <span class="menu-livre-curseur" id="menu-livre-curseur" aria-hidden="true"></span>
                 ${ONGLETS_MENU.map(([cle, nom, action]) =>
                     `<button type="button" class="onglet-livre" data-onglet="${cle}" data-action="${action}">
-                      <span class="insigne-livre" aria-hidden="true"></span><span class="libelle-livre">${nom}</span>
+                      <span class="insigne-livre" aria-hidden="true">${cle === "quitter" ? PORTE_MENU : ""}</span><span class="libelle-livre">${nom}</span>
                       <span class="reflet-livre" aria-hidden="true"></span>
                     </button>`).join("")}
               </div>
@@ -454,7 +464,7 @@
         const avecCamp = enPartie && !!(window.CAMP && window.CAMP.lire && window.CAMP.lire());
         menu.querySelectorAll(".onglet-livre").forEach(b => {
             const cle = b.dataset.onglet;
-            const eteint = cle === "camp" ? !avecCamp : (cle !== "sommaire" && cle !== "glossaire" && !enPartie);
+            const eteint = cle === "camp" ? !avecCamp : (cle !== "quitter" && cle !== "glossaire" && !enPartie);
             b.disabled = eteint;
             b.classList.toggle("eteint", eteint);
         });
@@ -490,8 +500,7 @@
             const i = pageFlip.getCurrentPageIndex(), g = i % 2 === 1 ? i : i - 1;
             const ici = [listeActuelle[g], listeActuelle[g + 1]];
             const dans = (l) => ici.some(el => el && l.includes(el));
-            if (dans([pages[1], pages[2]])) actif = "sommaire";
-            else if (dans(pagesCarte) || dans(pagesRegions)) actif = "carte";
+            if (dans(pagesCarte) || dans(pagesRegions)) actif = "carte";
             else if (dans(pagesLieux)) actif = "lieux";
             else if (dans(pagesMission)) actif = "taches";
             else if (dans(pagesMembres) || dans(pagesFiches) || dans(pagesLiens)) actif = "personnages";
@@ -578,6 +587,7 @@
             <button type="button" class="grimoire-attrape" id="grimoire-attrape" aria-label="Ouvrir le grimoire"></button>
           </div>
           <p class="grimoire-invite" id="grimoire-invite">Touchez le grimoire pour l'ouvrir</p>
+          <button type="button" class="compte-accueil" id="grimoire-btn-compte" data-action="compte" title="Mon compte"></button>
           ${htmlMenuLivre()}
           <nav id="sous-menu-livre" aria-hidden="true" inert>
             <div class="frise-livre">
@@ -1272,18 +1282,15 @@
         const el = document.getElementById("grimoire-papier-quitter");
         papierQuitter.sorti = !!sortir;
         if (!el) return;
-        // (v532) Nico : « je veux que les deux choix soient tous les deux mis et proposés ». Hors d'une partie, il n'y a
-        // pas de partie à quitter : son choix est là, mais éteint.
-        const partie = document.getElementById("grimoire-quitter-partie");
-        if (partie) { partie.disabled = !enPartie; partie.classList.toggle("eteint", !enPartie); }
+        // (v532) Nico : « je veux que les deux choix soient tous les deux mis et proposés ».
         el.classList.toggle("sorti", !!sortir);
         el.setAttribute("aria-hidden", sortir ? "false" : "true");
-        el.querySelectorAll(".choix-quitter").forEach(b => { b.tabIndex = sortir && !b.disabled ? 0 : -1; });
+        el.querySelectorAll(".choix-quitter").forEach(b => { b.tabIndex = sortir ? 0 : -1; });
     }
     papierQuitter.sorti = false;
     document.addEventListener("pointerdown", (ev) => {
         if (!papierQuitter.sorti || !ev.target || !ev.target.closest) return;
-        if (ev.target.closest("#grimoire-papier-quitter, #grimoire-btn-quitter")) return;
+        if (ev.target.closest('#grimoire-papier-quitter, [data-action="quitter"]')) return;
         papierQuitter(false);
     }, true);
     function agir(cible) {
@@ -1305,7 +1312,7 @@
     // L'onglet déjà choisi peut tourner les pages pendant le fondu. Les nouveaux clics restent bloqués dans agir().
     function executerAction(cible) {
         const action = cible.dataset.action;
-        if (cible.classList.contains("onglet-livre")) choisirOnglet(cible.dataset.onglet);   // (v548) l'onglet touché reste allumé
+        if (cible.classList.contains("onglet-livre") && action !== "quitter") choisirOnglet(cible.dataset.onglet);   // (v548) l'onglet touché reste allumé
         // (v313) Les pages des Aventuriers ont leurs propres gestes (grimoire_fiches.js).
         if (action === "fiches") { if (window.GRIMOIRE_FICHES) window.GRIMOIRE_FICHES.agir(cible); return; }
         if (action === "creation") { if (window.GRIMOIRE_CREATION) window.GRIMOIRE_CREATION.agir(cible); return; }
@@ -1326,18 +1333,10 @@
         // (v546) Le glossaire n'est rattaché à rien pour l'instant ; le haut-parleur ouvre (ou range) le bandeau du son et du vocal.
         if (action === "glossaire") return;
         if (action === "son-livre") { if (window.SON_POSTIT) window.SON_POSTIT.basculer(); return; }
-        // (v312) Le marque-page du menu : la page principale (le journal), en partie ou non.
-        if (action === "marque-menu") {
-            if (!ouvert) return ouvrirLivre();
-            const ici = pageFlip.getCurrentPageIndex();
-            if (ici !== 1 && ici !== 2) allerALaPage(1);
-            return;
-        }
         // (v312) Le menu principal : les Paramètres ; quitter la partie (en partie) ou le jeu.
         // (v395) Nico : « tout le reste des paramètres, mets-le dans des pages du livre » :
         // un chapitre du livre (grimoire_parametres.js), ses gestes `param-…`.
         if (action === "parametres") {
-            if (!enPartie) return;   // (v567) grisé tant qu'aucune partie n'est chargée
             son();
             papierQuitter(false);
             if (window.GRIMOIRE_PARAMETRES) { window.GRIMOIRE_PARAMETRES.ouvrir(); return; }
@@ -1350,8 +1349,10 @@
         // (v395) Nico : « le bouton quitter la partie, enlève la popup et fais un papier qui
         // sort à droite du livre demandant si on veut quitter ». Oui : on quitte la partie
         // (en partie) ou le jeu ; Non (ou un autre geste) : le papier rentre.
-        if (action === "quitter") { son(); papierQuitter(!papierQuitter.sorti); return; }
-        if (action === "quitter-partie" || action === "quitter-jeu" || action === "quitter-oui") {
+        // (v670) Nico : « si on fait Quitter sur le sommaire, ça quitte le jeu, plus de choix possible ici » : le choix
+        // ne se propose qu'en partie.
+        if (action === "quitter" && enPartie) { son(); papierQuitter(!papierQuitter.sorti); return; }
+        if (action === "quitter" || action === "quitter-partie" || action === "quitter-jeu" || action === "quitter-oui") {
             son();
             papierQuitter(false);
             const versLeMenu = action === "quitter-partie" || (action === "quitter-oui" && enPartie);

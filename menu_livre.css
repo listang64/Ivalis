@@ -99,6 +99,8 @@
   filter: saturate(.72) drop-shadow(0 2px 1px #000);
   transition: transform .36s cubic-bezier(.2,.8,.25,1), filter .28s;
 }
+[data-onglet="quitter"] .insigne-livre { background: none; }
+.insigne-livre svg { display: block; width: 86%; height: 86%; margin: 7%; fill: url(#or-menu-livre); stroke: #5f3410; stroke-width: .8; stroke-linejoin: round; }
 [data-onglet="carte"] .insigne-livre { background-position: 33.333% 0; }
 [data-onglet="lieux"] .insigne-livre { background-position: 66.667% 0; }
 [data-onglet="recit"] .insigne-livre { background-position: 100% 0; }

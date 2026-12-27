@@ -92,7 +92,8 @@ await p.evaluate(() => window.ouvrirGrimoire());
 await p.waitForTimeout(1500);
 
 // (v563) Nico : « tu vas rajouter dans le bandeau menu haut un bouton Lieux » (corrections_v563).
-const ONGLETS = "Sommaire|Carte|Lieux|Récit|Camp|Tâches|Personnages|Glossaire";
+// (v670) « enlève le bouton Sommaire et mets à la place : Quitter » (corrections_v670).
+const ONGLETS = "Quitter|Carte|Lieux|Récit|Camp|Tâches|Personnages|Glossaire";
 const etat = () => p.evaluate(() => {
   const menu = document.getElementById("menu-livre"), r = menu && menu.getBoundingClientRect();
   const onglets = menu ? [...menu.querySelectorAll(".onglet-livre")] : [];
@@ -113,7 +114,7 @@ await section(async () => {
   verifier("le bandeau est là, collé en haut, sur toute la largeur", r.menu && Math.abs(r.haut) < 1 && Math.abs(r.gauche) < 1 && Math.abs(r.droite - r.vw) < 1, JSON.stringify(r).slice(0, 160));
   verifier("les onglets, dans l'ordre : " + ONGLETS, r.noms === ONGLETS, r.noms);
   verifier("chacun ouvre sa double page (sommaire, carte, récit, camp, mission, membres ; le glossaire rien)",
-    r.actions === "marque-menu|marque-page|marque-lieux|marque-recit|camp-livre|marque-mission|marque-heros|glossaire", r.actions);
+    r.actions === "quitter|marque-page|marque-lieux|marque-recit|camp-livre|marque-mission|marque-heros|glossaire", r.actions);
   const hp = await p.evaluate(() => {
     const b = document.getElementById("menu-livre-son");
     return b && { action: b.dataset.action, svg: !!b.querySelector("svg"), dernier: b === b.parentNode.lastElementChild };
@@ -160,15 +161,8 @@ await section(async () => {
 titre("3. HORS PARTIE : SEULS LE SOMMAIRE ET LE GLOSSAIRE SONT ALLUMÉS ; L'ONGLET DE LA PAGE OUVERTE LUIT");
 await section(async () => {
   const r = await etat();
-  verifier("allumés : sommaire, glossaire", r.allumes === "sommaire|glossaire", r.allumes);
-  verifier("sur le journal (pages 1-2), « Sommaire » est l'onglet ouvert", [1, 2].includes(r.page) && r.actif === "sommaire", `page ${r.page}, actif ${r.actif}`);
-  const s = await p.evaluate(() => {
-    const b = document.querySelector('.onglet-livre[data-onglet="sommaire"]'), c = document.getElementById("menu-livre-curseur");
-    const rb = b.getBoundingClientRect(), rc = c.getBoundingClientRect();
-    return { cadre: getComputedStyle(c).backgroundImage, ombre: getComputedStyle(c).filter, visible: c.classList.contains("visible"),
-      centre: Math.abs((rc.left + rc.right - rb.left - rb.right) / 2) < 2, courant: b.getAttribute("aria-current") };
-  });
-  verifier("le cartouche est centré sur l'onglet courant", /cartouche(?:-\d+)?\.webp/.test(s.cadre) && s.ombre !== "none" && s.visible && s.centre && s.courant === "page", JSON.stringify(s));
+  verifier("allumés : quitter, glossaire", r.allumes === "quitter|glossaire", r.allumes);
+  verifier("sur le journal (pages 1-2), aucun onglet ouvert (v670)", [1, 2].includes(r.page) && r.actif === "", `page ${r.page}, actif ${r.actif}`);
   await p.click('[data-onglet="glossaire"] .insigne-livre'); await p.waitForTimeout(700);
   const g = await etat();
   verifier("le glossaire, pour l'instant, ne mène nulle part (le livre ne bouge pas)", g.page === r.page, `${r.page} → ${g.page}`);
@@ -197,18 +191,22 @@ await section(async () => {
   await p.evaluate(() => document.querySelector("#grimoire-valider-partie").click());
   await p.waitForTimeout(3500);
   const r = await etat();
-  verifier("allumés : tous sauf le camp (pas de camp dans cette partie)", r.allumes === "sommaire|carte|lieux|recit|taches|personnages|glossaire", r.allumes);
+  verifier("allumés : tous sauf le camp (pas de camp dans cette partie)", r.allumes === "quitter|carte|lieux|recit|taches|personnages|glossaire", r.allumes);
   const camp = await p.evaluate(() => { window.CAMP = Object.assign(window.CAMP || {}, { lire: () => ({ nom: "Le camp" }) }); return true; });
   await p.waitForTimeout(1700);   // (majBoutonCamp passe toutes les 1,5 s)
   const c = await etat();
   verifier("…le camp s'allume dès que la partie a son camp", camp && c.allumes.split("|").includes("camp"), c.allumes);
-  await p.evaluate(() => document.querySelector('.onglet-livre[data-onglet="sommaire"]').click()); await p.waitForTimeout(2500);
-  const s = await etat();
-  verifier("« Sommaire » : les pages 1-2, l'onglet luit", [1, 2].includes(s.page) && s.actif === "sommaire", `page ${s.page}, actif ${s.actif}`);
   await p.click('[data-onglet="carte"] .libelle-livre'); await p.waitForTimeout(3500);
   const k = await p.evaluate(() => ({ page: window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), carte: window.GRIMOIRE.indexDe(window.GRIMOIRE.pagesCarte()[0]),
     actif: [...document.querySelectorAll(".onglet-livre.actif")].map(b => b.dataset.onglet).join("|") }));
   verifier("« Carte » : la carte du monde, l'onglet luit", Math.abs(k.page - k.carte) <= 1 && k.actif === "carte", JSON.stringify(k));
+  const s = await p.evaluate(() => {
+    const b = document.querySelector('.onglet-livre[data-onglet="carte"]'), c = document.getElementById("menu-livre-curseur");
+    const rb = b.getBoundingClientRect(), rc = c.getBoundingClientRect();
+    return { cadre: getComputedStyle(c).backgroundImage, ombre: getComputedStyle(c).filter, visible: c.classList.contains("visible"),
+      centre: Math.abs((rc.left + rc.right - rb.left - rb.right) / 2) < 2, courant: b.getAttribute("aria-current") };
+  });
+  verifier("le cartouche est centré sur l'onglet courant", /cartouche(?:-\d+)?\.webp/.test(s.cadre) && s.ombre !== "none" && s.visible && s.centre && s.courant === "page", JSON.stringify(s));
   await cap("3-carte");
 });
 
