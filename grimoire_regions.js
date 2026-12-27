@@ -424,9 +424,7 @@
         return pos && pointDuGroupe(pos.Region, pos.x == null ? NaN : Number(pos.x), pos.y == null ? NaN : Number(pos.y));
     }
     function emplacementCamp(groupe) {
-        const camp = window.CAMP?.lire?.();
-        // Lors d'un déménagement, le convoi avance avec le groupe entre les étapes.
-        const lieu = camp?.Deplacement?.En_Cours && groupe ? groupe : positionSurLeMonde(camp?.Position);
+        const lieu = positionSurLeMonde(window.CAMP?.lire?.()?.Position);
         if (!lieu || !groupe || Math.hypot(lieu.x - groupe.x, lieu.y - groupe.y) >= 15) return lieu;
         // Le groupe est au camp : décaler seulement le dessin pour garder les deux signes lisibles.
         return { x: groupe.x, y: groupe.y + (groupe.y < 24 ? 17 : -17) };

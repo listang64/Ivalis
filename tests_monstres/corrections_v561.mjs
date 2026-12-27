@@ -104,15 +104,11 @@ const FAUX_FIRESTORE = `
 const CP = await import(path.join(RACINE, 'camp_pur.js'));
 
 // =========================================================================
-titre("1. LES RÈGLES : PLUS DE SOLDE, L'ENTRETIEN DU CAMP, LA BOURSE DU JOUEUR (camp_pur.js)");
+titre("1. LES RÈGLES : PLUS DE SOLDE, LA BOURSE DU JOUEUR (camp_pur.js)");
 // =========================================================================
 await section(async () => {
   const src = lire("camp_pur.js");
-  verifier("plus de solde nulle part (ni la journée du camp, ni le déplacement)", !/SOLDE_MERCENAIRE|Jours_Sans_Solde|sansSolde/.test(src) && CP.SOLDE_MERCENAIRE === undefined && CP.MORAL_JOUR.sansSolde === undefined);
-  const camp = { Caisse: 10, Provisions: 20, Membres: { PNJ_THEMES_P1: { Narrateur: true }, M1: { Type: "mercenaire", Nom: "Brutus", Moral: 40 }, P1: { Type: "pnj", Moral: 60 }, H1: { Type: "heros", Joueur: "J1" } } };
-  verifier("le mercenaire est entretenu par le camp, comme un PNJ (pas Thémès, pas les héros)", JSON.stringify(CP.pnjEntretenus(camp, {}, []).sort()) === '["M1","P1"]', JSON.stringify(CP.pnjEntretenus(camp, {}, [])));
-  const avecMerc = CP.coutEntretien(camp, {}, []), sans = CP.coutEntretien({ ...camp, Membres: Object.fromEntries(Object.entries(camp.Membres).filter(([k]) => k !== "M1")) }, {}, []);
-  verifier("…il compte dans le coût de l'entretien", avecMerc.pnj === 2 && avecMerc.total > sans.total, `${avecMerc.total} / ${sans.total}`);
+  verifier("plus de solde nulle part (ni la journée du camp, ni le déplacement)", !/SOLDE_MERCENAIRE|Jours_Sans_Solde|sansSolde/.test(src) && CP.SOLDE_MERCENAIRE === undefined);
   verifier("le prix se paie de la bourse du joueur (pas de la caisse)", CP.peutPayerMercenaire({ J1: 30 }, "J1", 30) === "" && /Il faut 30 drachmes dans ta bourse \(tu en as 12\)/.test(CP.peutPayerMercenaire({ J1: 12 }, "J1", 30)) && CP.peutEngager === undefined);
 });
 
@@ -223,7 +219,7 @@ await section(async () => {
   await p.waitForTimeout(600);
   const d = await partie(), m = await p.evaluate(() => window.__docs["Messages_Chat/PAIE1"]);
   verifier("« Payer » : 30 drachmes sortent de sa bourse (100 → 70), pas de la caisse (50)", d.Bourses_Joueurs.J1 === 70 && d.Camp.Caisse === 50 && d.Bourses_Joueurs.J2 === 50, JSON.stringify(d.Bourses_Joueurs));
-  verifier("…Brutus rejoint le camp en mercenaire (moral 40), sans solde", d.Camp.Membres.PNJ_BRUTUS && d.Camp.Membres.PNJ_BRUTUS.Type === "mercenaire" && d.Camp.Membres.PNJ_BRUTUS.Moral === 40 && !("Jours_Sans_Solde" in d.Camp.Membres.PNJ_BRUTUS), JSON.stringify(d.Camp.Membres.PNJ_BRUTUS));
+  verifier("…Brutus rejoint le camp en mercenaire, sans solde", d.Camp.Membres.PNJ_BRUTUS && d.Camp.Membres.PNJ_BRUTUS.Type === "mercenaire" && !("Jours_Sans_Solde" in d.Camp.Membres.PNJ_BRUTUS), JSON.stringify(d.Camp.Membres.PNJ_BRUTUS));
   verifier("…la réponse s'écrit sur le message de l'Arbitre (payé)", m.Paiement_Reponse === "paye", m.Paiement_Reponse);
   await relayer([NARRATION, ACTION, { ...ARB, Paiement_Reponse: "paye" }, ARB2]);
   await p.waitForTimeout(1100);
@@ -261,16 +257,6 @@ await section(async () => {
   // Une réponse déjà donnée ne se rejoue pas (un second clic ne repaie pas).
   const deux = await p.evaluate(async () => window.RECRUTEMENT.repondreMercenaire("PAIE1", true));
   verifier("un post-it déjà tranché ne repaie pas", deux === "" && (await partie()).Bourses_Joueurs.J1 === 70);
-});
-
-// =========================================================================
-titre("5. LA JOURNÉE DU CAMP : BRUTUS N'A PAS DE SOLDE, IL EST ENTRETENU");
-// =========================================================================
-await section(async () => {
-  const d = await partie();
-  const r = CP.journeeDuCamp({ camp: JSON.parse(JSON.stringify(d.Camp)), infos: { H1: { heros: true }, H2: { heros: true } }, partis: [] }, () => 0.5);
-  verifier("la journée ne prend rien à la caisse pour lui, et il ne part pas", r.camp.Membres.PNJ_BRUTUS && !r.departs.some(x => x.id === "PNJ_BRUTUS") && !/solde/i.test(r.journal.join(" ")), r.journal.join(" | ").slice(0, 200));
-  verifier("…il est compté dans l'entretien du camp", CP.pnjEntretenus(d.Camp, { H1: { heros: true }, H2: { heros: true } }, []).includes("PNJ_BRUTUS"));
 });
 
 titre("6. SANS ERREUR");

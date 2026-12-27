@@ -1,4 +1,4 @@
-import { CITES, imageCite } from "./cites_monde.js?v=5";
+import { CITES, imageCite } from "./cites_monde.js?v=6";
 import { exporterCarte } from "./export_carte.js?v=1";
 
 const CLE = "ivalis_brouillon_cites_616";

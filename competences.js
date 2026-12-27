@@ -3295,8 +3295,8 @@ function regrouperSources(conteneur, actions) {
 }
 
 // (v669) Nico : « plutôt que mettre un émoticône devant les effets, mets plutôt l'orbe de couleur associé, comme
-// dans le Grimoire ». Un effet sans état sur le pion prend la couleur de sa caractéristique.
-const orbeForge = nom => window.GRIMOIRE_TECHNIQUES?.orbe(nom, "var(--encre)") || "";
+// dans le Grimoire ». (v671) « Fais disparaître toutes les sphères qui n'apparaissent pas dans le Grimoire. »
+const orbeForge = nom => window.GRIMOIRE_TECHNIQUES?.orbe(nom) || "";
 
 // (v669) LES EFFETS POSÉS SUR LA COMPÉTENCE, pour la page « Détails des Effets » du livre : ni attaques, ni soins,
 // ni types — l'étalement des dégâts excepté. L'état offert par l'élément en est, même sans cran (0).

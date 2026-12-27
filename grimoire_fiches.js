@@ -1058,7 +1058,7 @@ const ARMES_FORGE = [
 // Silhouettes en encre, dans le même ordre que les types de la Forge.
 const INSIGNES_ARMES = {
     "Arme légère CAC": "M8 22l13-17 6-1-2 6-15 14M5 19l8 8m-4-4-5 5m-2-2 4 4",
-    "Arme lourde CAC": "M4 28 24 4l3 2L7 30ZM14 4q6 5 15 10l-2 10q-8-6-10-12Q10 10 5 9Z",
+    "Arme lourde CAC": "M30.5 11.5L26.2 13.9L27.6 18.6L22.9 17.2L20.5 21.5L18.1 17.2L13.4 18.6L14.8 13.9L10.5 11.5L14.8 9.1L13.4 4.4L18.1 5.8L20.5 1.5L22.9 5.8L27.6 4.4L26.2 9.1ZM3 26.5 13 16.5M5.5 29 15.5 19M2 25.5l4.5 4.5M18.5 9.5a2.5 2.5 0 0 1 2.5-2",
     "Arme polyvalente": "M7 25 26 6m-2 9 2-9-9 2M4 20l8 8m-4-4-5 5m17-9 9 9m-9-2 7-7M12 14 5 8 4 4l5 2 5 6",
     "Arme légère Distance": "M4 5q20 2 22 22L4 5Zm1 22L28 4l-7 1m7-1-1 7M4 22l1 5 5 1",
     "Magie": "m16 2 3 10 10 4-10 3-3 11-3-11-10-3 10-4ZM5 4l4 4m15 16 3 3M5 27l4-4m14-14 4-4",
@@ -1212,10 +1212,11 @@ function disposerForge(accueil) {
     const cible = accueil ? corps : droite.querySelector(".ouvrir-guide");
     if (accueil) cible.before(armes);
     else corps.querySelector(".changer-arme").append(armes);
-    for (const selecteur of [".codex-ou", ".ouvrir-grimoire-codex"]) {
-        cible.before((accueil ? droite : gauche).querySelector(selecteur));
-    }
-    if (!accueil) droite.append(droite.querySelector(".ouvrir-grimoire-codex"));
+    cible.before((accueil ? droite : gauche).querySelector(".codex-ou"));
+    // (v671) Nico : « mets l'encart Chercher dans le Grimoire en bas de la page de gauche ».
+    const grimoire = (gauche.querySelector(".ouvrir-grimoire-codex") || droite.querySelector(".ouvrir-grimoire-codex"));
+    if (accueil) cible.before(grimoire);
+    else gauche.append(grimoire);
     fermerChoixForge();
     afficherGuide(false);
     gauche.scrollTop = droite.scrollTop = 0;

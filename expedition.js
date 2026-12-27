@@ -7,20 +7,20 @@
 //      « Monter l'expédition ». En cliquant sur un emplacement, le joueur
 //      ouvre la liste des personnages qu'il peut jouer. Sous chaque personnage,
 //      le nom du joueur en petit. Thémès part automatiquement, et on peut
-//      emmener des suiveurs » (0 à 2 : ils quittent leur tâche, mangent, et
-//      donnent leur bonus à tout le groupe).
+//      emmener des suiveurs » (ils donnent leur bonus à tout le groupe).
 //    · « L'expédition commence dès que le groupe quitte la case du camp ; elle
 //      se termine dès qu'il y revient » : la veille ci-dessous, une seule fois
-//      par une transaction. (v514) L'expédition n'emporte ni ne mange de
-//      provisions ; au retour, les achats du commerce rentrent au camp, les emplacements se vident, et le récit est rangé dans le
-//      livre sous la forme « Expédition N ».
+//      par une transaction. Au retour, les emplacements se vident et le
+//      récit est rangé dans le livre sous la forme « Expédition N » ; (v671)
+//      Nico : « au retour au camp plus de RP, juste reset du récit et la phrase
+//      Vous êtes au camp. »
 //    · « Mode arène (test) : avant chaque combat, choisir le personnage de chaque
 //      joueur, indépendamment du personnage actif de l'histoire » (Arene_Choix).
 //  Les règles : camp_pur.js.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
-import { doc, getDoc, runTransaction, updateDoc, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=39";
+import { doc, getDoc, runTransaction, updateDoc, deleteField, writeBatch, addDoc, collection } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import * as CP from "./camp_pur.js?v=40";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -139,7 +139,7 @@ export async function prendrePlace(i, perso) {
             const pl = (d.Expedition.Emplacements || [null, null, null]).slice(0, CP.PLACES_EXPEDITION);
             while (pl.length < CP.PLACES_EXPEDITION) pl.push(null);
             pl[i] = { Perso: perso, Joueur: j, Pnj: true, Nom_Joueur: (window.COMPTE_JOUEUR && window.COMPTE_JOUEUR.nom) || "" };
-            return { maj: { "Expedition.Emplacements": pl, ...CP.sansRolePourExpedition(d.Camp, perso) } };
+            return { maj: { "Expedition.Emplacements": pl } };
         });
     }
     return modifier((d) => {
@@ -148,7 +148,7 @@ export async function prendrePlace(i, perso) {
         const pl = (d.Expedition.Emplacements || [null, null, null]).slice(0, CP.PLACES_EXPEDITION);
         while (pl.length < CP.PLACES_EXPEDITION) pl.push(null);
         pl[i] = { Perso: perso, Joueur: j, Nom_Joueur: (window.COMPTE_JOUEUR && window.COMPTE_JOUEUR.nom) || "" };
-        return { maj: { "Expedition.Emplacements": pl, ...CP.sansRolePourExpedition(d.Camp, perso) } };
+        return { maj: { "Expedition.Emplacements": pl } };
     });
 }
 // Le héros principal du joueur connecté prend sa place tout seul (une tentative toutes les 5 s au plus).
@@ -197,57 +197,12 @@ export const quitterPlace = (i) => modifier((d) => {
 });
 export const emmener = (id) => modifier((d) => {
     const r = CP.peutEmmener(d.Expedition, d.Camp, id);
-    return r ? { refus: r } : { maj: { "Expedition.Suiveurs": [...(d.Expedition.Suiveurs || []), id], ...CP.sansRolePourExpedition(d.Camp, id) } };
+    return r ? { refus: r } : { maj: { "Expedition.Suiveurs": [...(d.Expedition.Suiveurs || []), id] } };
 });
 export const laisser = (id) => modifier((d) => {
     const e = d.Expedition;
     if (!e || e.En_Cours) return { refus: e ? "L'expédition est déjà partie." : "Aucune expédition n'est montée." };
     return { maj: { "Expedition.Suiveurs": (e.Suiveurs || []).filter(x => x !== id) } };
-});
-// (v538) LE CHARIOT : Nico : « sur la page expédition, à droite, la possibilité de prendre un chariot pour transporter
-// les ressources (ou une partie) du camp, pour ensuite pouvoir aller les vendre ». Chargé avant le départ (jamais plus
-// que le camp n'en a) ; retiré du camp au départ (camp_pur.js, departExpedition).
-export const charger = (n) => modifier((d) => {
-    const e = d.Expedition;
-    if (!e || !e.Montee) return { refus: "Aucune expédition n'est montée." };
-    if (e.En_Cours) return { refus: "L'expédition est déjà partie avec son chariot." };
-    const max = Math.max(0, Math.floor(Number((d.Camp || {}).Provisions) || 0));
-    return { maj: { "Expedition.Chariot": Math.max(0, Math.min(max, Math.floor(Number(n) || 0))) } };
-});
-// LA VENTE RACONTÉE : après chaque réponse du Narrateur (ia_master.js), si l'expédition a un chariot et que la scène
-// parle de vendre, l'IA dit si une vente a été conclue ; le chariot s'allège, la caisse du camp s'emplit. Une seule
-// fois par message du Narrateur.
-export async function detecterVente(texteMJ, texteJoueurs, idMessage) {
-    const e = expedition(), n = Math.floor(Number(e && e.Chariot) || 0);
-    if (!e || !e.En_Cours || n <= 0 || !CP.PEUT_ETRE_VENTE.test(`${texteMJ || ""} ${texteJoueurs || ""}`)) return null;
-    if (typeof window.fetchMistral !== "function" || !window.cleMistral || !window.cleMistral("missions")) return null;
-    const corps = JSON.stringify({ contents: [{ role: "user", parts: [{ text: CP.promptVenteChariot(texteMJ, texteJoueurs, n) }] }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } });
-    let v = null;
-    try { const rep = await window.fetchMistral("missions", corps); const j = await rep.json(); v = CP.lireVente(JSON.parse(j.candidates[0].content.parts[0].text), n); }
-    catch (err) { console.warn("[Chariot] La vente :", err); return null; }
-    if (!v) return null;
-    const refus = await modifier((d) => {
-        const x = d.Expedition, c = d.Camp;
-        if (!x || !x.En_Cours || !c || (idMessage && (x.Ventes_Vues || []).includes(idMessage))) return { refus: "déjà" };
-        const q = Math.min(v.quantite, Math.floor(Number(x.Chariot) || 0));
-        if (!q) return { refus: "vide" };
-        const gain = q === v.quantite ? v.drachmes : Math.round(v.drachmes * q / v.quantite);
-        return { maj: { "Expedition.Chariot": (Number(x.Chariot) || 0) - q, "Expedition.Chariot_Vendu": (Number(x.Chariot_Vendu) || 0) + q,
-                        "Expedition.Chariot_Gain": (Number(x.Chariot_Gain) || 0) + gain, "Camp.Caisse": (Number(c.Caisse) || 0) + gain,
-                        "Expedition.Ventes_Vues": [...(x.Ventes_Vues || []), idMessage || String(Date.now())].slice(-30) } };
-    });
-    if (refus) return null;
-    console.log(`💰 [Chariot] ${v.quantite} ressource(s) vendue(s) pour ${v.drachmes} drachmes (caisse du camp).`);
-    return v;
-}
-// (v538) LA DÉFAITE : la part du chariot perdue (combat_rp.js) : l'algorithme (les adversaires encore debout) et la
-// gravité lue par l'IA. Rend { perte, reste }.
-export const perdreDuChariot = (perte) => modifier((d) => {
-    const x = d.Expedition;
-    if (!x || !x.En_Cours) return { refus: "Pas d'expédition en route." };
-    const p = Math.max(0, Math.min(Math.floor(Number(perte) || 0), Math.floor(Number(x.Chariot) || 0)));
-    if (!p) return { refus: "Rien à perdre." };
-    return { maj: { "Expedition.Chariot": (Number(x.Chariot) || 0) - p, "Expedition.Chariot_Perdu": (Number(x.Chariot_Perdu) || 0) + p } };
 });
 // Partir du camp sans expédition montée : refusé (voyage_groupe.js, proposerVoyageGroupe).
 export function refusDepart() {
@@ -296,16 +251,16 @@ async function partir() {
             const s = await tx.get(refPartie());
             const m = CP.departExpedition(s.exists() ? s.data() : {}, { caracsDe, maintenant: Date.now(), dateJeu });
             if (!m) return null;
-            tx.update(refPartie(), { Camp: m.Camp, Expedition: m.Expedition });
-            return m.Expedition;
+            tx.update(refPartie(), { Expedition: m });
+            return m;
         });
         if (r) console.log(`🧭 [Expédition] L'expédition ${r.Numero} quitte le camp : ${r.Membres.length} membres.`);
         return r ? { depart: r } : null;
     } catch (e) { console.error("[Expédition] Le départ :", e); return null; }
     finally { occupe = false; }
 }
-// Le raccourci DEV saute la marche. La clôture, le rangement du récit et le
-// rapport de l'intendant restent ceux du retour normal, une fois pour le groupe.
+// Le raccourci DEV saute la marche. La clôture et le rangement du récit restent
+// ceux du retour normal, une fois pour le groupe.
 export async function forcerRetourCampDev() {
     if (!window.CAMP?.estDev?.() || !idPartie()) return { refus: "Mode DEV requis." };
     if (occupe) return { refus: "Une opération est déjà en cours." };
@@ -329,7 +284,7 @@ async function revenir(force = null) {
                 if (window.combatRPActif?.(d)) return { refus: "Termine d’abord le combat." };
                 if (d.IA_En_Cours) return { refus: "Le narrateur est en train d’écrire." };
                 const p = d.Camp?.Position;
-                if (!p || !(Number(p.Region) > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y) || d.Camp.Deplacement?.En_Cours)
+                if (!p || !(Number(p.Region) > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y))
                     return { refus: "Le camp n’est pas installé." };
                 Object.assign(maj, {
                     Position_Groupe: { Region: Number(p.Region), x: p.x, y: p.y },
@@ -347,47 +302,22 @@ async function revenir(force = null) {
         if (r?.refus) return r;
         if (!r) return null;
         console.log(`⛺ [Expédition] L'expédition ${r.Numero} rentre au camp après ${r.Jours} jour(s).`);
-        // Ce poste-ci a clos l'expédition : son récit se range dans le livre (« Expédition N »).
-        const archive = typeof window.nettoyerChatVoyage === "function"
-            ? Promise.resolve(window.nettoyerChatVoyage({ expedition: r.Numero, cimetiere: true })).catch(e => console.error("[Expédition] L'archive du récit :", e))
-            : Promise.resolve();
-        // Le retour au camp (retour_camp.js) attend que le récit soit rangé : le rapport de l'intendant ouvre la page suivante.
-        try { window.dispatchEvent(new CustomEvent("ivalis-retour-expedition", { detail: { ...r, archive } })); } catch (e) {}
+        // Ce poste-ci a clos l'expédition : son récit se range dans le livre (« Expédition N »), puis la page repart de zéro.
+        Promise.resolve(window.nettoyerChatVoyage?.({ expedition: r.Numero, cimetiere: true }))
+            .catch(e => console.error("[Expédition] L'archive du récit :", e))
+            .then(() => ecrireVousEtesAuCamp(id)).catch(e => console.error("[Expédition] Le récit au camp :", e));
         return { retour: r };
     } catch (e) { console.error("[Expédition] Le retour :", e); return null; }
     finally { occupe = false; }
 }
 
-// (v502) LE RETOUR, CHEZ CHAQUE JOUEUR. Nico : « quoi qu'il arrive, il faut montrer le rapport de l'intendant en notre
-// absence dans le RP avant ; une fois qu'on va au camp, alors le conseil extraordinaire se met » ; « quand une expédition
-// revient au camp, ça ouvre tout seul la fenêtre du camp ». Le récit de l'expédition est rangé, le rapport ouvre le
-// chapitre suivant ; le temps de le lire, puis le camp s'ouvre (le conseil extraordinaire attend le camp, conseil.js).
-export const LECTURE_RAPPORT = { parSigne: 55, min: 9000, max: 28000, sansRapport: 4000, attenteMax: 120000 };
-export const delaiLecture = (texte) => Math.max(LECTURE_RAPPORT.min, Math.min(LECTURE_RAPPORT.max, LECTURE_RAPPORT.parSigne * String(texte || "").length));
-let etaitEnCours = null, retour = null;
-function ouvrirLeCampApresLeRetour() {
-    if (!retour || retour.ouvert) return;
-    retour.ouvert = true; clearTimeout(retour.minuteur);
-    if (window.CAMP_SCENE && window.CAMP_SCENE.ouvert && !window.CAMP_SCENE.ouvert()) Promise.resolve(window.CAMP_SCENE.ouvrir()).catch(() => {});
+async function ecrireVousEtesAuCamp(p) {
+    const date = window.DATE_EN_JEU_ACTUELLE || {};
+    await addDoc(collection(db, "Messages_Chat"), {
+        ID_Partie: p, Auteur_ID: "MJ", Auteur_Nom: "MJ", Auteur_Couleur: "#ffffff", Texte: "Vous êtes au camp.", Est_Narration_IA: true,
+        Chapitre_Remis: true, Date_Jour: date.jour || "", Date_An: date.annee || "", Timestamp: Date.now()
+    });
 }
-export function suivreRetour(data) {
-    const e = data && data.Expedition, c = data && data.Camp, enCours = !!(e && e.En_Cours);
-    if (etaitEnCours === true && !enCours && c && c.Dernier_Retour) {
-        const r = c.Dernier_Retour, partis = new Set(r.Membres || []);
-        const restes = Object.keys(c.Membres || {}).filter(id => !partis.has(id) && !CP.estThemes(id, c.Membres[id]));
-        retour = { numero: Number(r.Numero) || 0, le: Date.now(), ouvert: false, minuteur: null };
-        // Personne au camp : pas de rapport, le camp s'ouvre une fois le récit rangé ; sinon, au plus tard après attenteMax.
-        retour.minuteur = setTimeout(ouvrirLeCampApresLeRetour, restes.length ? LECTURE_RAPPORT.attenteMax : LECTURE_RAPPORT.sansRapport);
-    }
-    etaitEnCours = enCours;
-    if (!retour || retour.ouvert || retour.lu || !c) return;
-    const rap = c.Dernier_Rapport;
-    if (rap && Number(rap.Expedition) === retour.numero) {
-        retour.lu = true; clearTimeout(retour.minuteur);
-        retour.minuteur = setTimeout(ouvrirLeCampApresLeRetour, delaiLecture(rap.Texte));
-    }
-}
-export const retourEnCours = () => (retour && !retour.ouvert ? { ...retour } : null);
 // (v502) Nico : « parti en expédition seul, le RP me comptait comme si mes deux frères et leurs personnages étaient là ».
 // Pendant une expédition, le récit ne compte que ses membres : les autres héros sont restés au camp.
 export function herosEnJeu(liste) {
@@ -461,8 +391,7 @@ export function contexteExpeditionMJ() {
     const avecPlaces = (e.Emplacements || []).some(x => x && x.Pnj && (e.Membres || []).includes(x.Perso));
     // (v532) Personne ne les joue dans le récit : ils vivent par le Narrateur, et répondent quand les joueurs leur parlent.
     const consignePlaces = avecPlaces ? `\nLES COMPAGNONS DES PLACES (les PNJ du clan qui tiennent la place d'un joueur absent) sont des membres à part entière, au même rang que les héros, mais AUCUN JOUEUR NE LES JOUE : c'est toi qui les fais vivre. À chaque réponse, fais-les parler ou agir au moins une fois, avec leur caractère et leur façon de parler, de leur propre initiative ; quand un héros s'adresse à eux, ils répondent et réagissent.` : "";
-    const chariot = CP.contexteChariotMJ(e);
-    return `--- L'EXPÉDITION ${Number(e.Numero) || ""} ---\n${chariot ? chariot + "\n" : ""}SEULS font partie de l'expédition : ${membres.join(", ") || "personne"}.\nLE GROUPE DE L'EXPÉDITION (ils sont TOUS là, ensemble : appuie-toi sur eux dans chaque scène, fais-les parler, agir et réagir comme un vrai groupe, les suiveurs aussi ; un héros dont le joueur est absent suit le groupe et réagit, sans rien décider d'important) :\n${groupe}${consignePlaces}${restes.length ? `\nRestés au camp (ILS NE SONT PAS LÀ : ne les fais ni parler, ni agir, ni apparaître) : ${restes.join(", ")}.` : ""}`;
+    return `--- L'EXPÉDITION ${Number(e.Numero) || ""} ---\nSEULS font partie de l'expédition : ${membres.join(", ") || "personne"}.\nLE GROUPE DE L'EXPÉDITION (ils sont TOUS là, ensemble : appuie-toi sur eux dans chaque scène, fais-les parler, agir et réagir comme un vrai groupe, les suiveurs aussi ; un héros dont le joueur est absent suit le groupe et réagit, sans rien décider d'important) :\n${groupe}${consignePlaces}${restes.length ? `\nRestés au camp (ILS NE SONT PAS LÀ : ne les fais ni parler, ni agir, ni apparaître) : ${restes.join(", ")}.` : ""}`;
 }
 // LE BONUS AUX TESTS DES SUIVEURS (Constitution, Intelligence, Sagesse, Charisme) : un atout de plus pour les héros
 // de l'expédition en cours (app.js, atoutRace).
@@ -494,5 +423,5 @@ export async function choisirPourArene(perso, coche = true) {
     });
 }
 
-window.EXPEDITION = { forcerRetourCampDev, placesSansAbsents, libererLesAbsents, charger, detecterVente, perdreDuChariot, estPnjDePlace, estSeul, relireSeul, placePourUnPnj, relirePlacePnj, pnjsPourUnePlace, placerSonHeros, principalDe, suivreRetour, retourEnCours, delaiLecture, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
+window.EXPEDITION = { forcerRetourCampDev, placesSansAbsents, libererLesAbsents, estPnjDePlace, estSeul, relireSeul, placePourUnPnj, relirePlacePnj, pnjsPourUnePlace, placerSonHeros, principalDe, herosEnJeu, contexteExpeditionMJ, expedition, jouables, incarner, monter, annuler, prendrePlace, quitterPlace, emmener, laisser, refusDepart, veiller,
                       choixArene, areneActive, choisirPourArene, regles: CP };

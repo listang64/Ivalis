@@ -127,9 +127,6 @@ test("Un POI produit uniquement son illustration, y compris en régénération",
     await ctx.regenererImagesLieuActuel();
     assert.equal(images.length, 2);
     assert.equal(docs["Monde_Lieux/" + lieu.id].URL_Icone_Carte, undefined);
-    const repere = await ctx.creerLieuPoi({ region: 2, x: .2, y: .2, sansImages: true });
-    await repere.images;
-    assert.equal(images.length, 2);
     assert.equal(calques, 0);
 });
 

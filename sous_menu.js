@@ -1,8 +1,8 @@
-// Une seule frise pour le livre et le camp. Une mise à jour des autres pages
+// Une seule frise pour tout le livre. Une mise à jour des autres pages
 // ne doit ni déplacer le défilement ni dérober le focus au joueur.
 (() => {
     const groupes = new Map();
-    const titres = { forge: "Forge de compétences", voyage: "Détour du groupe", camp: "Actions du camp", races: "Peuples", classes: "Classes", carte: "Emplacement du groupe", recit: "Actions du récit" };
+    const titres = { forge: "Forge de compétences", voyage: "Détour du groupe", races: "Peuples", classes: "Classes", carte: "Emplacement du groupe", recit: "Actions du récit", expedition: "Expédition", personnages: "Personnages" };
     const icones = {
         plume: "M3 21 15 9M6 17Q7 6 22 2L19 9 14 11H18Q15 17 6 17ZM11 21H21",
         narrateur: "M12 6Q7 2 2 5v14q5-3 10 0 5-3 10 0V5q-5-3-10 1v13M5 9l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1",
@@ -15,7 +15,8 @@
         compagnons: "M8 4a3.5 3.5 0 1 1-1 7 3.5 3.5 0 0 1 1-7ZM1 20q0-7 7-7t7 7ZM14 5q6-2 6 3.5 0 4-5 3M17 14q5 1 6 6h-5",
         entrainement: "M12 2 21 5v6q0 7-9 11Q3 18 3 11V5l9-3Zm0 5 3 5-3 5-3-5Z",
         expedition: "M12 2 14 10 22 12 14 14 12 22 10 14 2 12 10 10ZM5 8a8 8 0 0 1 3-3m8 0a8 8 0 0 1 3 3m0 8a8 8 0 0 1-3 3m-8 0a8 8 0 0 1-3-3",
-        deplacer: "M2 6 8 3l8 3 6-3v15l-6 3-8-3-6 3ZM8 3v15m8-12v15M4 13l7-3 3 3 6-3",
+        etendard: "M2 21 9 11l4 5 3-3 6 8ZM9 11V2l8 3-8 3",
+        quetes: "M7 3h12a2 2 0 0 1 2 2v3h-4M7 3a2 2 0 0 0-2 2v13a3 3 0 0 0 3 3h9a2 2 0 0 0 2-2V5M5 18H2a3 3 0 0 0 3 3h3M9 8h6m-6 4h6m-6 4h4",
         de: "M12 2 21 7v10l-9 5-9-5V7ZM3 7l9-1 9 1-4 9-5 6-5-6ZM7 16h10L12 6Z",
         combat: "M5 22V2m1 2c5-5 7 4 15 0l-3 5 3 4c-8 4-10-5-15 0"
     };
@@ -51,8 +52,7 @@
     let remontee;
     function rendre() {
         if (!nav) return;
-        const source = !window.CAMP_SCENE?.enTransition?.() &&
-            ["voyage", "camp", "races", "classes", "forge", "carte", "recit"].find(k => groupes.has(k));
+        const source = ["voyage", "races", "classes", "forge", "carte", "recit", "expedition", "personnages"].find(k => groupes.has(k));
         if (!source || nav.dataset.section !== source) {
             nav.classList.remove("sorti");
             nav.setAttribute("aria-hidden", "true");
@@ -88,8 +88,7 @@
                 const b = document.createElement("button");
                 b.type = "button";
                 b.dataset.sousOnglet = i;
-                if (source === "camp") b.dataset.camp = id;
-                else b.dataset.cle = id;
+                b.dataset.cle = id;
                 if (aide) { b.title = aide; if (nom.length <= 1) b.setAttribute("aria-label", aide); }
                 b.disabled = !!inactif;
                 if (icones[icone]) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icones[icone]}"/></svg>`;

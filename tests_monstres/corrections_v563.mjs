@@ -40,38 +40,6 @@ await section(async () => {
   const i = EX.lireIntention('```json\n{"action":"chercher","nom":"Tour Noire","region":3,"autresActions":true}\n```');
   verifier("l'intention de MIA_VOYAGE se lit (chercher, nom, région, autres actions) ; un charabia : aucun", i.action === "chercher" && i.nom === "Tour Noire" && i.region === 3 && i.autresActions && EX.lireIntention("n'importe quoi").action === "aucun");
   verifier("chercher : 3 jours au plus ; 35 %, +15 % par indice, 80 % au plus", EX.JOURS_RECHERCHE_MAX === 3 && EX.chanceRecherche(0) === 0.35 && Math.abs(EX.chanceRecherche(2) - 0.65) < 1e-9 && EX.chanceRecherche(9) === 0.8);
-  verifier("l'éclaireur : sa chance divisée par 1 + n/2 à chaque trouvaille ; plus loin (0,10 → 0,42 au plus)",
-    EX.chanceEclaireurLoin(0.4, 0) === 0.4 && Math.abs(EX.chanceEclaireurLoin(0.4, 1) - 0.4 / 1.5) < 1e-9 && EX.chanceEclaireurLoin(0.4, 2) === 0.2
-    && EX.distanceEclaireur(0) === 0.1 && EX.distanceEclaireur(2) === 0.2 && EX.distanceEclaireur(50) === 0.42);
-  const camp = { Region: 3, x: 0.5, y: 0.5 };
-  const lieux = [{ id: "A", numero: 3, x: 0.5, y: 0.52 }, { id: "B", numero: 3, x: 0.62, y: 0.5 }, { id: "C", numero: 3, x: 0.5, y: 0.7 }, { id: "D", numero: 4, x: 0.6, y: 0.5 }];
-  verifier("le repère devient un lieu du monde inconnu du groupe, le plus près de sa distance (pas sur le camp, pas ailleurs)",
-    (EX.lieuPourRepere(lieux, camp, 0.1) || {}).id === "B" && (EX.lieuPourRepere(lieux, camp, 0.2) || {}).id === "C" && (EX.lieuPourRepere(lieux, camp, 0.15, (id) => (id === "B" ? 2 : 0)) || {}).id === "C" && EX.lieuPourRepere([lieux[0], lieux[3]], camp, 0.1) === null);
-  const pl = EX.placeAuLoin(camp, 0.2, suite([0.25, 0.5]));
-  verifier("…sinon une place neuve à environ cette distance du camp", pl && pl.Region === 3 && Math.abs(Math.hypot(pl.x - 0.5, pl.y - 0.5) - 0.2) < 0.01, JSON.stringify(pl));
-});
-
-// =========================================================================
-titre("2. L'ÉCLAIREUR DU CAMP : MAX UNE DÉCOUVERTE PAR JOUR, PLUS LOIN À CHAQUE TROUVAILLE (camp_pur.js)");
-// =========================================================================
-await section(async () => {
-  const campDe = (membres, plus = {}) => ({ Provisions: 28, Caisse: 40, Ressources: { Jauge: 90 }, Membres: membres, Position: { Region: 3, x: 0.5, y: 0.5 }, ...plus });
-  const infos = { E1: { caracs: { con: 12 } }, E2: { caracs: { con: 12 } } };    // m +1 : 30 %
-  let r = CP.journeeDuCamp({ camp: campDe({ E1: { Tache: "eclaireur", Moral: 60 } }), infos, partis: [], jour: 4 }, suite([0.29]));
-  const rep = (r.camp.Lieux_Reperes || [])[0] || {};
-  verifier("30 % le premier jour : un repère à résoudre, tout près (0,10), et une trouvaille comptée ici", r.evenements.lieuRepere && rep.Id === "LR4" && rep.Par === "E1" && rep.Distance === 0.1 && rep.Statut === "a_resoudre" && r.camp.Eclaireur_Trouvailles.N === 1, JSON.stringify(rep));
-  verifier("…le journal le dit (il en parlera au prochain conseil)", /près du camp : il en parlera au prochain conseil/.test(r.journal.join(" ")));
-  const r2 = CP.journeeDuCamp({ camp: r.camp, infos, partis: [], jour: 5 }, suite([0.21]));
-  verifier("le lendemain, au même camp : 20 % seulement (0,21 : rien)", !r2.evenements.lieuRepere && r2.camp.Lieux_Reperes.length === 1);
-  const r3 = CP.journeeDuCamp({ camp: r2.camp, infos, partis: [], jour: 6 }, suite([0.19]));
-  verifier("…0,19 : un second repère, plus loin (0,15) ; « plus loin du camp »", r3.evenements.lieuRepere && r3.camp.Lieux_Reperes[1].Distance === 0.15 && r3.camp.Eclaireur_Trouvailles.N === 2 && /plus loin du camp/.test(r3.journal.join(" ")));
-  const bilan = CP.bilanDuJour(r3.camp, infos, []);
-  verifier("la gestion montre la chance du jour, plus faible (30 % → 15 %)", bilan.parTache.eclaireur.production === 15, String(bilan.parTache.eclaireur.production));
-  const ailleurs = CP.journeeDuCamp({ camp: { ...r3.camp, Position: { Region: 4, x: 0.3, y: 0.3 } }, infos, partis: [], jour: 7 }, suite([0.29]));
-  verifier("le camp déplacé : il repart de près (30 %, 0,10)", ailleurs.evenements.lieuRepere && ailleurs.camp.Lieux_Reperes[2].Distance === 0.1 && ailleurs.camp.Eclaireur_Trouvailles.N === 1);
-  const deux = CP.journeeDuCamp({ camp: campDe({ E1: { Tache: "eclaireur", Moral: 60 }, E2: { Tache: "eclaireur", Moral: 60 } }), infos, partis: [], jour: 8 }, suite([0]));
-  verifier("deux éclaireurs, deux réussites : une seule découverte ce jour-là", deux.camp.Lieux_Reperes.length === 1);
-  verifier("l'aide de la gestion le dit (une par jour, plus loin, plus de jours)", /une découverte par jour au plus/.test(CP.TACHES.eclaireur.aide) && /plus loin/.test(CP.TACHES.eclaireur.aide));
 });
 
 // =========================================================================
@@ -86,7 +54,6 @@ await section(async () => {
   verifier("le narrateur : le détecteur avant lui, les lieux connus dans son contexte, les lieux cités après", /VOYAGE_RP\.avantLeMJ/.test(ia) && /DECOUVERTES\.contexteMJ\(\)/.test(ia) && /VOYAGE_RP\.apresLeMJ\(\{ texteMJ: reponseTexte \}\)/.test(ia));
   const gl = lire("grimoire_lieux.js");
   verifier("la page des lieux ne lit jamais la fiche du narrateur (Accroche_MJ, Graine_POI)", !/Accroche_MJ|Graine_POI|Secret_/.test(gl));
-  verifier("le convoi du camp passe par le choix d'une région (voyage RP)", /VOYAGE_RP\.choisirRegionDuCamp\(\)/.test(lire("deplacement_camp.js")));
 });
 
 // =========================================================================
@@ -433,7 +400,7 @@ await section(async () => {
   await pose();
   await p.evaluate(() => { window.VOYAGE_RP.proposer = window.__vraiProposer; });
   // La notification : un clic ouvre la fiche.
-  await p.evaluate(async () => { document.querySelectorAll(".note-lieu").forEach(n => n.remove()); await window.DECOUVERTES.localiser("L_LOIN", { source: "eclaireur" }); });
+  await p.evaluate(async () => { document.querySelectorAll(".note-lieu").forEach(n => n.remove()); await window.DECOUVERTES.localiser("L_LOIN", { source: "voyage" }); });
   await p.waitForTimeout(100);
   await p.evaluate(() => document.querySelector("#notes-lieux .note-lieu").click());
   await p.waitForTimeout(300);
@@ -557,40 +524,6 @@ await section(async () => {
   verifier("…la même phrase n'est pas relue (déjà consommée)", r2.n === 0, JSON.stringify(r2));
   await p.evaluate(async () => { const d = JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"])); delete d.Voyage_Groupe; d.Position_Groupe = { Region: 3, x: 0.5, y: 0.5 }; window.__docs["Systeme_Parties/P1"] = d; window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d))); });
   await p.waitForTimeout(400);
-});
-
-// =========================================================================
-titre("8. L'ÉCLAIREUR : SON REPÈRE DEVIENT UN VRAI LIEU, LOCALISÉ (decouvertes.js)");
-// =========================================================================
-await section(async () => {
-  await p.evaluate(() => {
-    const d = JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]));
-    d.Camp.Lieux_Reperes = [{ Id: "LR9", Par: "E1", Jour: 9, Distance: 0.25, Statut: "a_resoudre" }];
-    window.__docs["Systeme_Parties/P1"] = d; window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d)));
-    window.peutCreerPoi = () => false;
-  });
-  await p.waitForTimeout(200);
-  const id = await p.evaluate(() => window.DECOUVERTES.resoudreReperes());
-  const d = await partie();
-  const r = d.Camp.Lieux_Reperes[0];
-  verifier("un lieu du monde que le groupe ne situait pas, à cette distance du camp (la Grotte d'Écho, 0,25 ; pas Thalassa, déjà localisé)", id === "L_ECHO" && r.Statut === "resolu" && r.Lieu_Id === "L_ECHO" && r.Nom === "Grotte d'Écho", JSON.stringify(r));
-  const e = await p.evaluate(() => window.DECOUVERTES.entree("L_ECHO"));
-  verifier("…au registre : localisé, « repéré par Ilos, l'éclaireur du camp »", e && e.Etat === "localise" && (e.Indices || []).some(i => /Repéré par Ilos, l'éclaireur du camp/.test(i.Texte)));
-  // Rien à trouver, pas de clés : le repère attend.
-  await p.evaluate(() => { const d = JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"])); d.Camp.Lieux_Reperes = [{ Id: "LR10", Par: "E1", Distance: 0.4, Statut: "a_resoudre" }]; window.__docs["Systeme_Parties/P1"] = d; window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d))); });
-  await p.waitForTimeout(200);
-  const rien = await p.evaluate(() => window.DECOUVERTES.resoudreReperes());
-  verifier("sans lieu à cette distance ni clés pour en créer un : le repère attend", rien === null && (await partie()).Camp.Lieux_Reperes[0].Statut === "a_resoudre");
-  // Avec les clés : un lieu neuf, sans images, né de l'éclaireur.
-  const neuf = await p.evaluate(async () => {
-    window.peutCreerPoi = () => true; window.__poi = null;
-    window.creerLieuPoi = async (o) => { window.__poi = o; const id = "L_NEUF"; window.appliquerLieuLocal(id, { Nom_Du_Lieu: "Sanctuaire d'Eos", Carte_Regionale: o.region, Position_Region: { x: o.x, y: o.y, taille: 0.05 }, Type_Lieu: "Sanctuaire", Origine: o.origine }); return { id, nom: "Sanctuaire d'Eos", type: "Sanctuaire" }; };
-    const id = await window.DECOUVERTES.resoudreReperes();
-    return { id, o: window.__poi };
-  });
-  const r2 = (await partie()).Camp.Lieux_Reperes[0];
-  verifier("avec les clés : un lieu neuf à cette distance, sans images, d'origine « Eclaireur »", neuf.id === "L_NEUF" && neuf.o && neuf.o.sansImages && neuf.o.origine === "Eclaireur" && Math.abs(Math.hypot(neuf.o.x - 0.5, neuf.o.y - 0.5) - 0.4) < 0.07 && r2.Statut === "resolu" && r2.Lieu_Id === "L_NEUF", JSON.stringify(neuf.o));
-  verifier("le conseil en parle par son nom ; la tâche votée y mène", /Aller voir \$\{lieu\.Nom\}/.test(lire("conseil.js")) && /o\.lieu = \{ Id: v\.id, Nom: v\.nom/.test(lire("tache_en_cours.js")));
 });
 
 // =========================================================================

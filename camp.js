@@ -3,18 +3,20 @@
 // =========================================================================
 //  Le document « Ivalis — Le clan nomade » (CLAN_NOMADE.md, étape 2) :
 //    · le camp sur le document de la partie (position, caisse du groupe,
-//      provisions, membres et leur tâche, intendant, tâche
-//      en cours, numéro de la prochaine expédition, réputation par région) et la
+//      membres, quête en cours, numéro de la prochaine expédition, réputation par région) et la
 //      bourse de chaque joueur (vide pour l'instant) — leurs règles : camp_pur.js ;
 //    · « un bouton DEV provisoire, à côté de l'autre : crée Thémès et fait
 //      apparaître l'icône du camp dans la carte régionale de la Forêt des Murmures » ;
-//    · (v557 : la jauge des ressources naturelles alentour, MIA_RESSOURCES, est retirée) ;
+//    · (v671) Nico : « supprime du code toute la gestion du camp » : ni tâches, ni entretien, ni intendant ; « à chaque
+//      fois que le groupe se déplace dans une autre région, le camp se place aléatoirement dans un rayon de 2 jours de
+//      marche autour du centre de la région » (placeDuCamp, écrit par voyage_groupe.js) ;
 //    · « le camp est un lieu de la carte, représenté par le logo qu'on utilise sur
 //      la carte globale » : ce logo, sur la carte régionale et sur la carte du monde.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
-import { doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, collection, deleteField, runTransaction, increment, addDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=39";
+import { doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, collection, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import * as CP from "./camp_pur.js?v=40";
+import { DISTANCE_JOUR, distanceMarche, positionLivre } from "./distances_carte.js?v=2";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -33,24 +35,13 @@ let areneAvant = "", recitAvant = "";
 window.appliquerCampDeLaPartie = function(data) {
     const avant = JSON.stringify(camp && camp.Position);
     camp = (data && data.Camp) || null;
-    const deplace = JSON.stringify(camp && camp.Position) !== avant;
-    if (deplace) redessiner();
+    if (JSON.stringify(camp && camp.Position) !== avant) redessiner();
     // (v490) La partie vient de naître : son camp se pose tout seul.
     if (!camp && data && data.Camp_A_Creer) setTimeout(() => creerCampAuto(), 0);
-    // (v502) Le retour d'une expédition, chez chaque joueur : le rapport de l'intendant, puis le camp (expedition.js).
-    try { if (window.EXPEDITION && window.EXPEDITION.suivreRetour) window.EXPEDITION.suivreRetour(data); } catch (e) {}
-    // En jeu, attendre la fin du chargement initial. Au camp, changer le décor dès l’arrivée.
-    if (camp && deplace) {
-        const scene = window.CAMP_SCENE;
-        if (scene?.ouvert() || scene?.enTransition()) scene.prechargerEnFond();
-        else setTimeout(() => window.CAMP_SCENE?.prechargerEnFond(), 4000);
-    }
     // (v483) L'expédition part quand le groupe quitte la case du camp, finit quand il y revient (expedition.js).
     if (camp && data && data.Expedition) setTimeout(() => { try { if (window.EXPEDITION) window.EXPEDITION.veiller(); } catch (e) {} }, 0);
-    // (v487) Le déplacement du camp : le voyage du clan part, puis s'achève (deplacement_camp.js).
-    if (camp && camp.Deplacement && camp.Deplacement.En_Cours) setTimeout(() => { try { if (window.DEPLACEMENT_CAMP) window.DEPLACEMENT_CAMP.veiller(); } catch (e) {} }, 0);
-    // (v485) Le conseil : l'extraordinaire qui s'ouvre tout seul, la page qui suit, le vote final (conseil.js).
-    if (camp && data && (data.Conseil || camp.Conseil_Extraordinaire)) setTimeout(() => { try { if (window.CONSEIL) window.CONSEIL.veiller(); } catch (e) {} }, 0);
+    // (v485) Le conseil : la page qui suit, le vote final (conseil.js).
+    if (camp && data && data.Conseil) setTimeout(() => { try { if (window.CONSEIL) window.CONSEIL.veiller(); } catch (e) {} }, 0);
     // (v483) Le mode arène (test) : les combattants suivent le choix de chacun (monstres.js, recomposerCombattants).
     // (v489) La réputation par région : les jauges des pages de région suivent.
     setTimeout(() => { try { window.majReputationRegions(); } catch (e) {} }, 0);
@@ -105,13 +96,22 @@ window.placerCampMonde = function(centreMonde, taille) {
 // ---------------------------------------------------------------------
 //  LE BOUTON DEV : THÉMÈS ET LE CAMP, EN FORÊT DES MURMURES
 // ---------------------------------------------------------------------
-// Une place au hasard dans la région, sur un terrain où l'on peut marcher.
-function placeAuHasard(region, alea = Math.random) {
-    for (let essai = 0; essai < 200; essai++) {
-        const x = 0.12 + alea() * 0.76, y = 0.12 + alea() * 0.76;
-        if (typeof window.placePoiValable !== "function" || window.placePoiValable(region, x, y)) return { Region: region, x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5 };
+// (v671) LA PLACE DU CAMP : au hasard, à deux jours de marche au plus du centre de la région, sur un terrain où l'on peut
+// marcher ; jamais sur le groupe ni sur sa destination (`eviter` : sinon l'expédition se croirait rentrée).
+export const JOURS_AUTOUR_DU_CENTRE = 2;
+export function placeDuCamp(region, eviter = [], alea = Math.random) {
+    const n = Number(region), rayon = JOURS_AUTOUR_DU_CENTRE * DISTANCE_JOUR, centre = positionLivre(n, {});
+    const pres = p => {
+        const ici = centre && positionLivre(n, p);
+        return (ici ? distanceMarche(ici, centre) : Math.hypot(p.x - 0.5, p.y - 0.5)) <= rayon;
+    };
+    const arrondi = v => Math.round(v * 1e5) / 1e5;
+    for (let essai = 0; essai < 600; essai++) {
+        const p = { Region: n, x: arrondi(0.06 + alea() * 0.88), y: arrondi(0.06 + alea() * 0.88) };
+        if (!pres(p) || eviter.some(q => q && !CP.horsDuCamp({ Position: p }, q.Region, q.x, q.y))) continue;
+        if (typeof window.placePoiValable !== "function" || window.placePoiValable(n, p.x, p.y)) return p;
     }
-    return { Region: region, x: 0.5, y: 0.5 };
+    return { Region: n, x: 0.5, y: 0.5 };
 }
 // Les héros des joueurs de la partie : les membres du clan avec Thémès.
 function herosDeLaPartie() {
@@ -130,10 +130,10 @@ export async function creerCampDev(options) {
     const region = o.region || CP.regionNommee(window.CARTES_REGIONALES_DEFAUT || {}, REGION_DEPART)
         || CP.regionNommee(window.CARTES_REGIONALES || {}, REGION_DEPART);
     if (!region) { avertir(`La région « ${REGION_DEPART} » est introuvable : le camp n'a pas été créé.`, o.silencieux); return null; }
-    const position = o.position || placeAuHasard(region);
+    const position = o.position || placeDuCamp(region);
     const heros = herosDeLaPartie();
     const maintenant = Date.now();
-    const nouveau = CP.campInitial({ partie: p, position, membres: heros, maintenant });   // (v557) plus de jauge des ressources naturelles
+    const nouveau = CP.campInitial({ partie: p, position, membres: heros, maintenant });
     const idT = CP.idThemes(p);
     const lot = writeBatch(db);
     lot.set(doc(db, "Monde_PNJ", idT), {
@@ -166,8 +166,7 @@ function avertir(texte, silencieux) {
 }
 
 // ---------------------------------------------------------------------
-//  (v480) LA PRÉSENCE DES JOUEURS : « sauf sur le personnage d'un autre joueur si ce joueur est
-//  connecté » (la page du camp), « tous les joueurs connectés et présents » (le conseil). Chaque poste
+//  (v480) LA PRÉSENCE DES JOUEURS : « tous les joueurs connectés et présents » (le conseil). Chaque poste
 //  donne signe de vie chaque minute (Systeme_Parties/{partie}/Presence/{joueur}) ; on lit à la demande.
 // ---------------------------------------------------------------------
 const moi = () => { try { return localStorage.getItem("ID_JOUEUR_COURANT") || ""; } catch (e) { return ""; } };
@@ -193,7 +192,7 @@ export async function joueursConnectes() {
 // LES HÉROS NÉS APRÈS LE CAMP rejoignent ses membres (« tout personnage de joueur qui n'est pas utilisé en
 // expédition est traité comme un PNJ : il vit au camp comme les autres ») : un poste les ajoute.
 // (v490) LE CAMP DE LA CRÉATION DE LA PARTIE : « automatique à la création d'une partie (camp à un endroit aléatoire,
-// 100 drachmes, 28 provisions, Thémès) ». La partie naît avec Camp_A_Creer (app.js, creerNouvellePartie) ; le premier
+// 100 drachmes, Thémès) ». La partie naît avec Camp_A_Creer (app.js, creerNouvellePartie) ; le premier
 // poste qui l'ouvre, ses cartes chargées, prend la main (une transaction) et pose le camp dans une région au hasard.
 let campEnCreation = false;
 async function creerCampAuto() {
@@ -222,7 +221,7 @@ async function creerCampAuto() {
 }
 const moiJoueur = () => { try { return localStorage.getItem("ID_JOUEUR_COURANT") || ""; } catch (e) { return ""; } };
 // (v512) Nico : « j'ai un personnage mort, seulement il apparaît encore dans les membres du clan ». Un mort (héros ou PNJ
-// du camp) quitte le clan : son poste, l'intendance, l'expédition (dont il ne fait plus partie ; elle continue).
+// du camp) quitte le clan et l'expédition (dont il ne fait plus partie ; elle continue).
 function mortsDuClan() {
     const persos = window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
     return Object.keys((camp && camp.Membres) || {}).filter(id => !CP.estThemes(id, camp.Membres[id])
@@ -233,19 +232,15 @@ async function rattraperMembres() {
     if (!p || !camp || !camp.Membres || document.hidden) return;
     const manquants = herosDeLaPartie().filter(h => !camp.Membres[h.id]);
     const morts = mortsDuClan();
-    // (v538) Les tâches retirées (la cueillette rejoint la chasse ; la forge et le commerce n'existent plus).
-    const migrees = CP.tachesMigrees(camp);
-    if (!manquants.length && !morts.length && !Object.keys(migrees).length) return;
+    if (!manquants.length && !morts.length) return;
     const maj = {}, lot = writeBatch(db), maintenant = Date.now(), idT = CP.idThemesDuCamp(camp);
-    Object.keys(migrees).forEach(id => { if (!morts.includes(id)) { maj["Camp.Membres." + id + ".Tache"] = migrees[id]; maj["Camp.Membres." + id + ".Commerce"] = deleteField(); } });
     if (morts.length) {
         const exp = (window.PARTIE_DATA || {}).Expedition || {};
         morts.forEach(id => { maj["Camp.Membres." + id] = deleteField(); });
-        if (morts.includes(camp.Intendant)) maj["Camp.Intendant"] = null;
         ["Membres", "Suiveurs"].forEach(k => { if (Array.isArray(exp[k]) && exp[k].some(x => morts.includes(x))) maj["Expedition." + k] = exp[k].filter(x => !morts.includes(x)); });
         console.log(`🪦 [Camp] ${morts.length} mort(s) quitte(nt) le clan.`);
     }
-    // (v488) Un personnage acheté (moral 100, à son joueur) ou une recrue du clan (pour tous) arrive comme tel.
+    // (v488) Un personnage acheté (à son joueur) ou une recrue du clan (pour tous) arrive comme tel.
     manquants.forEach(h => {
         const a = CP.arriveeDuHeros(camp, h, maintenant);
         maj["Camp.Membres." + h.id] = a.membre;
@@ -300,29 +295,23 @@ export function habitantsDuCamp() {
     if (!camp) return "";
     if (!Object.keys(dernieresInfos).length) infosMembres().catch(() => {});   // la prochaine fois, avec leurs métiers
     const ici = CP.presentsAuCampSeulement(camp, partisPourDeBon());
-    const t = window.CAMP && window.CAMP.regles && window.CAMP.regles.TACHES ? window.CAMP.regles.TACHES : CP.TACHES;
     const lignes = ici.map(id => {
         const mb = camp.Membres[id] || {}, i = dernieresInfos[id] || {}, f = i.fiche || {};
         const nom = i.nom || nomConnu(id) || mb.Nom || "";
         if (!nom) return "";
         const quoi = CP.estThemes(id, mb) ? "le narrateur du clan" : i.heros ? `héros${i.classe ? `, ${i.classe}` : ""}` : [i.occupation || f.Occupation, f.Race].filter(Boolean).join(", ");
-        const tache = mb.Tache && t[mb.Tache] ? ` — en ce moment : ${t[mb.Tache].nom.toLowerCase()}` : "";
-        return `- ${nom}${quoi ? ` (${quoi})` : ""}${tache}`;
+        return `- ${nom}${quoi ? ` (${quoi})` : ""}`;
     }).filter(Boolean);
     return lignes.length ? `\nLES MEMBRES DU CLAN AU CAMP (ce sont les SEULS habitants du camp : n'invente ni artisans, ni gardes, ni marchands, ni autres membres) :\n${lignes.join("\n")}` : "";
 }
 
 // ---------------------------------------------------------------------
-//  (v481) LA GESTION DU CAMP : les tâches, l'intendant, le moral
+//  LES MEMBRES DU CAMP
 // ---------------------------------------------------------------------
-// Ceux qui sont partis en expédition (étape 6) ; les autres restent au camp.
-export const partis = () => (((window.PARTIE_DATA || {}).Expedition || {}).Membres || []).slice();
 // (v532) Nico : « si l'expédition est montée mais pas partie (donc toujours au camp), les personnages peuvent encore
 // apparaître dans le camp ». Ceux qui ont VRAIMENT quitté le camp : les membres d'une expédition en route seulement.
 export const partisPourDeBon = () => { const e = (window.PARTIE_DATA || {}).Expedition; return e && e.En_Cours ? (e.Membres || []).slice() : []; };
-// « Pendant qu'une expédition est en cours, hors du camp, on ne peut ni lancer de conseil, ni changer les postes. »
-export const postesBloques = () => !!camp && !auCamp();
-// Ce qu'il faut savoir des membres pour leurs tâches : leurs caracs (les héros : Caracteristiques ; les PNJ :
+// Ce qu'il faut savoir des membres : leurs caracs (les héros : Caracteristiques ; les PNJ :
 // leur fiche, Caracs, 10 partout sinon), leur niveau, leur nom, leur portrait.
 const cacheInfos = new Map();
 async function lireDoc(col, id) {
@@ -369,180 +358,40 @@ async function infosMembresLues(avecCaracs = true, source = camp) {
     }));
     return out;
 }
-// Donner une tâche (null : le repos). Rend "" ou la raison du refus.
-export async function assignerTache(id, tache, o = {}) {
-    const p = idPartie();
-    if (!p || !camp) return "Pas de camp.";
-    const infos = await infosMembres();
-    const refus = CP.peutAssigner(camp, id, tache || null, { bloque: postesBloques(), infos, recrue: o.recrue });
-    if (refus) return refus;
-    const base = "Camp.Membres." + id + ".";
-    const maj = { [base + "Tache"]: tache || null, [base + "Recrue"]: tache === "entrainer" ? o.recrue : deleteField(), [base + "Commerce"]: deleteField() };
-    try { await updateDoc(refPartie(p), maj); } catch (e) { console.error("[Camp] La tâche :", e); return "La base n'a pas répondu."; }
-    return "";
-}
-// (v538) L'ENTRETIEN : le cran du curseur (1 à 5), choisi dans la gestion du camp.
-export async function choisirEntretien(cran) {
-    const p = idPartie(), c = Math.round(Number(cran));
-    if (!p || !camp) return "Pas de camp.";
-    if (!(c >= 1 && c <= 5)) return "Un cran de 1 à 5.";
-    try { await updateDoc(refPartie(p), { "Camp.Entretien": c }); } catch (e) { return "La base n'a pas répondu."; }
-    camp.Entretien = c;
-    return "";
-}
-export async function nommerIntendant(id) {
-    const p = idPartie();
-    if (!p || !camp) return "Pas de camp.";
-    if (postesBloques()) return CP.peutAssigner(camp, id, null, { bloque: true });
-    const refus = id ? CP.peutEtreIntendant(camp, id, partis()) : "";
-    if (refus) return refus;
-    try { await updateDoc(refPartie(p), { "Camp.Intendant": id || null }); } catch (e) { return "La base n'a pas répondu."; }
-    return "";
-}
-// LE MORAL qui change : [{ id, delta, raison, dateJeu }]. Inscrit dans le camp (Moral, Moral_Historique), et dans
-// les fils invisibles : un souvenir et une humeur (joyeux, triste) pour une variation de 5 points ou plus.
-export async function changerMoral(changes) {
-    const p = idPartie();
-    if (!p || !camp || !Array.isArray(changes) || !changes.length) return [];
-    const faits = await runTransaction(db, async tx => {
-        const c = (await tx.get(refPartie(p))).data()?.Camp;
-        if (!c) return [];
-        const maj = {}, faits = [];
-        changes.forEach(c => {
-            const mb = (c.Membres || {})[c.id];
-            const delta = Math.round(Number(c.delta) || 0);
-            if (!mb || !delta) return;
-            const avant = Number.isFinite(Number(mb.Moral)) ? Number(mb.Moral) : 60, apres = CP.moralBorne(avant + delta);
-            const histo = (Array.isArray(mb.Moral_Historique) ? mb.Moral_Historique : []).concat([{ Delta: apres - avant, Raison: String(c.raison || ""), Date_Jeu: c.dateJeu || "", Le: Date.now() }]).slice(-CP.MORAL_HISTORIQUE);
-            maj["Camp.Membres." + c.id + ".Moral"] = apres;
-            maj["Camp.Membres." + c.id + ".Moral_Historique"] = histo;
-            mb.Moral = apres; mb.Moral_Historique = histo;
-            faits.push({ id: c.id, avant, apres, delta: apres - avant, raison: c.raison || "", dateJeu: c.dateJeu || "" });
-        });
-        if (faits.length) tx.update(refPartie(p), maj);
-        return faits;
-    });
-    await inscrireMoraux(p, faits);
-    return faits;
-}
-// Les fils invisibles : pour une variation de 5 points ou plus, un souvenir et une humeur.
-async function inscrireMoraux(p, faits) {
-    if (!faits.some(f => CP.humeurDuMoral(f.delta))) return;
-    let tour = 0;
-    try { const e = await getDoc(doc(db, PARTIES, p, "Social", "etat")); tour = Number(((e.exists() && e.data()) || {}).tour) || 0; } catch (e) {}
-    for (const f of faits) {
-        const h = CP.humeurDuMoral(f.delta);
-        if (!h) continue;
-        const texte = `${f.delta > 0 ? "Mon moral remonte" : "Mon moral baisse"} (${f.delta > 0 ? "+" : "−"}${Math.abs(f.delta)}) : ${f.raison || "la vie du camp"}.`;
-        try { if (window.SOCIAL && window.SOCIAL.noterSouvenir) await window.SOCIAL.noterSouvenir(p, f.id, texte, { cle: "moral", importance: h.intensite >= 2 ? 2 : 1, dateJeu: f.dateJeu }); } catch (e) {}
-        try { await setDoc(doc(db, PARTIES, p, "Ames", f.id), { humeur: { emotion: h.emotion, intensite: h.intensite, cause: f.raison || "le moral", jusquA: tour + 1 + 3 } }, { merge: true }); } catch (e) {}
-    }
-}
-
 // ---------------------------------------------------------------------
-//  (v482) LA JOURNÉE DU CAMP : « à chaque jour de voyage (seul le voyage fait avancer le temps) » —
-//  appelée par le poste qui a fait passer le jour (voyage_groupe.js). Les règles : camp_pur.js.
+//  LES JOURS QUI PASSENT (seul le voyage fait avancer le temps) : appelé par le poste qui a fait passer
+//  le jour (voyage_groupe.js) ou par le calendrier DEV (app.js), sur l'état lu par leur transaction.
+//  (v671) Plus de journée du camp : les jours comptés, l'expédition qui part, la guérison des héros.
 // ---------------------------------------------------------------------
-async function lireDateJeu() {
-    try { const s = await getDoc(doc(db, "Date_En_Jeu", "actuelle")); const d = s.exists() ? s.data() : {}; return d.Jour ? `Jour ${d.Jour} de l'an ${d.Annee || "?"}` : ""; }
-    catch (e) { return ""; }
-}
-// Calcul sur l’état lu par la transaction de voyage ou de calendrier. Ne déclencher
-// les effets annexes (XP, soins, souvenirs) qu’après validation de cette transaction.
 async function simulerJours(d, jours, depart = "") {
-    if (!d.Camp) return null;
-    const p = idPartie();
-    const infos = await infosMembresLues(true, d.Camp);
+    const nouveaux = d.Camp ? jours.filter(o => !o.cle || o.cle !== d.Camp.Derniere_Journee) : [];
+    if (!nouveaux.length) return null;
+    const infos = await infosMembresLues(true, d.Camp), n = nouveaux.length;
+    let exp = d.Expedition;
+    if (depart) exp = CP.departExpedition(d, { maintenant: Date.now(), dateJeu: depart,
+        caracsDe: id => infos[id]?.caracs || window.CARACS_PARTIE?.[id] || {} }) || exp;
+    const enRoute = !!exp?.En_Cours, partis = enRoute ? exp.Membres || [] : [];
+    const ecoules = (Number(d.Camp.Jours_Ecoules) || 0) + n;
+    const maj = { "Camp.Jours_Ecoules": ecoules, "Camp.Derniere_Journee": nouveaux.at(-1).cle || "jour_" + ecoules };
+    if (enRoute) maj.Expedition = { ...exp, Jours: (Number(exp.Jours) || 0) + n };
+    // Les soins, seulement une fois la transaction validée (le calendrier DEV fait les siens, blessures_ui.js).
+    return { maj, apres: async () => { if (!jours[0].calendrier) await guerirLesHeros(CP.guerisonDuJour(d.Camp, infos, partis), n); } };
+}
+// La guérison des héros : leurs blessures « jours ». (v496) Au camp seulement pour les blessures « de repos au camp » ;
+// loin du camp, les autres (soinsHorsCamp).
+async function guerirLesHeros({ soinsHeros, soinsHorsCamp }, jours) {
     const persos = window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
-    persos.forEach(h => {
-        if (!h || !infos[h.idPersonnage] || typeof window.blessuresDuPerso !== "function") return;
-        infos[h.idPersonnage].convalescence = Math.max(0, ...window.blessuresDuPerso(h).map(b => Number(b.jours) || 0));
-    });
-    if (depart && d.Expedition?.Montee && !d.Expedition.En_Cours) {
-        const partie = CP.departExpedition(d, { maintenant: Date.now(), dateJeu: depart,
-            caracsDe: id => infos[id]?.caracs || window.CARACS_PARTIE?.[id] || {} });
-        if (partie) d = { ...d, ...partie };
-    }
-    const resultats = [], maj = {};
-    const choix = d.Heros_Principaux || {};
-    const principaux = [...new Set(persos.map(h => h && h.idJoueur).filter(Boolean))]
-        .map(j => CP.herosPrincipal(j, persos, choix)).filter(Boolean);
-    for (const o of jours) {
-        if (o.cle && d.Camp.Derniere_Journee === o.cle) continue;
-        const dateJeu = o.dateJeu;
-        const partis = ((d.Expedition || {}).Membres || []).slice();
-        const choisis = d.Expedition && !d.Expedition.En_Cours ? CP.enExpedition(d.Expedition, d.Camp) : [];
-        const jour = o.jour || (Number(d.Camp.Jours_Ecoules) || 0) + 1;
-        // (v487) Le camp en route : la journée du déplacement (le camp suit le clan sur la carte).
-        const r = d.Camp.Deplacement && d.Camp.Deplacement.En_Cours
-            ? CP.journeeDuDeplacement({ camp: d.Camp, infos, principaux, jour, dateJeu, position: d.Position_Groupe })
-            : CP.journeeDuCamp({ camp: d.Camp, infos, partis, choisis, expedition: d.Expedition && d.Expedition.En_Cours ? d.Expedition : null, principaux, jour, dateJeu });
-        r.camp.Derniere_Journee = o.cle || ("jour_" + r.camp.Jours_Ecoules);
-        maj.Camp = r.camp;
-        if (r.expedition) maj.Expedition = r.expedition;
-        d = { ...d, ...maj };
-        // Seul le dernier résultat a besoin de garder le journal complet du camp.
-        const precedent = resultats.at(-1)?.r;
-        if (precedent) { delete precedent.camp; delete precedent.expedition; }
-        resultats.push({ r, dateJeu });
-    }
-    if (!resultats.length) return null;
-    return { maj, apres: async () => {
-        for (const { r, dateJeu } of resultats) {
-            try { await effetsJournee(p, persos, r, dateJeu, !jours[0].calendrier); }
-            catch (e) { console.warn("[Camp] Suite de la journée :", e); }
-        }
-        return resultats.at(-1).r;
-    } };
-}
-
-export async function journeeDuCamp(o = {}) {
-    const p = idPartie();
-    if (!p || !camp) return null;
-    const dateJeu = o.dateJeu || await lireDateJeu();
-    const simulation = await runTransaction(db, async tx => {
-        const d = (await tx.get(refPartie(p))).data() || {};
-        const sim = await simulerJours(d, [{ ...o, dateJeu }]);
-        if (sim) tx.update(refPartie(p), sim.maj);
-        return sim;
-    });
-    return simulation?.apres() ?? null;
-}
-
-async function effetsJournee(p, persos, res, dateJeu, soins) {
-    console.log(`⛺ [Camp] ${dateJeu || "Un jour"} : ${res.journal.join(" ")}`);
-    // L'entraînement : l'expérience des recrues.
-    for (const x of res.xp) {
-        const h = persos.find(y => y && y.idPersonnage === x.id);
-        try { await updateDoc(doc(db, h ? "Personnages" : "Monde_PNJ", x.id), { XP: increment(x.xp) }); } catch (e) { console.warn("[Camp] L'XP de l'entraînement :", e); }
-    }
-    // La guérison des héros (le temps, le repos, le soigneur) : leurs blessures « jours ». (v496) Au camp seulement
-    // pour les blessures « de repos au camp » ; loin du camp, les autres (soinsHorsCamp).
     const guerir = async (id, n, horsCamp) => {
         const h = persos.find(y => y && y.idPersonnage === id);
-        if (!h || !n || typeof window.blessuresApresJours !== "function" || typeof window.blessuresDuPerso !== "function") return;
+        if (!h || typeof window.blessuresApresJours !== "function" || typeof window.blessuresDuPerso !== "function") return;
         const avant = window.blessuresDuPerso(h);
         if (!avant.some(b => (Number(b.jours) || 0) > 0)) return;
         const apres = window.blessuresApresJours(avant, n, { horsCamp });
         if (JSON.stringify(apres) === JSON.stringify(avant)) return;
         try { await updateDoc(doc(db, "Personnages", id), { Blessures: apres }); } catch (e) { console.warn("[Camp] Les blessures :", e); }
     };
-    if (soins) {
-        for (const id of Object.keys(res.soinsHeros)) await guerir(id, res.soinsHeros[id], false);
-        for (const id of Object.keys(res.soinsHorsCamp || {})) await guerir(id, res.soinsHorsCamp[id], true);
-    }
-    await inscrireMoraux(p, res.moraux.map(m => ({ ...m, dateJeu })));
-    // (v487) La route : l'événement se joue en RP (le Destin l'écrit dans le récit) ; à zéro, le camp s'arrête là.
-    if (res.evenements.evenementRoute) {
-        try { await addDoc(collection(db, "Messages_Chat"), { ID_Partie: p, Auteur_ID: "DESTIN", Auteur_Nom: "Destin", Auteur_Couleur: "#c2a878", Texte: res.evenements.evenementRoute.texte, Timestamp: Date.now() }); }
-        catch (e) { console.warn("[Camp] L'événement de la route :", e); }
-    }
-    // (v563) L'éclaireur a repéré un lieu : il devient un vrai lieu, au registre des lieux connus (decouvertes.js).
-    if (res.evenements.lieuRepere && window.DECOUVERTES && typeof window.DECOUVERTES.resoudreReperes === "function") window.DECOUVERTES.resoudreReperes();
-    if (res.evenements.arret && window.DEPLACEMENT_CAMP && window.DEPLACEMENT_CAMP.terminer) {
-        try { await window.DEPLACEMENT_CAMP.terminer({ arret: true }); } catch (e) { console.warn("[Camp] L'arrêt du camp :", e); }
-    }
-    return res;
+    for (const id of Object.keys(soinsHeros)) await guerir(id, soinsHeros[id] * jours, false);
+    for (const id of Object.keys(soinsHorsCamp)) await guerir(id, soinsHorsCamp[id] * jours, true);
 }
 
 // ---------------------------------------------------------------------
@@ -599,7 +448,7 @@ export const regleClanLoyal = () => {
 };
 export const consignesThemes = () => (camp ? `${CP.CONSIGNES_THEMES}\n- ${regleClanLoyal()}` : "");
 
-// (v500) LES OUTILS DEV de la gestion : des provisions, des drachmes dans la caisse ; renvoyer un membre du camp.
+// (v500) LES OUTILS DEV : des drachmes dans la caisse.
 export async function ajouterAuCampDev(o = {}) {
     const p = idPartie();
     if (!p || !camp || !estDev()) return "Pas de camp (ou pas en mode DEV).";
@@ -607,30 +456,10 @@ export async function ajouterAuCampDev(o = {}) {
         return await runTransaction(db, async (tx) => {
             const s = await tx.get(refPartie(p)), c = (s.exists() ? s.data() : {}).Camp;
             if (!c) return "Pas de camp.";
-            const maj = {};
-            if (o.provisions) maj["Camp.Provisions"] = Math.max(0, (Number(c.Provisions) || 0) + Number(o.provisions));
-            if (o.caisse) maj["Camp.Caisse"] = Math.max(0, (Number(c.Caisse) || 0) + Number(o.caisse));
-            tx.update(refPartie(p), maj);
+            tx.update(refPartie(p), { "Camp.Caisse": Math.max(0, (Number(c.Caisse) || 0) + (Number(o.caisse) || 0)) });
             return "";
         });
     } catch (e) { return "La base n'a pas répondu."; }
 }
-export async function renvoyerDuCampDev(id) {
-    const p = idPartie();
-    if (!p || !estDev()) return "Pas en mode DEV.";
-    try {
-        return await runTransaction(db, async (tx) => {
-            const s = await tx.get(refPartie(p)), c = JSON.parse(JSON.stringify((s.exists() ? s.data() : {}).Camp || {}));
-            if (!c.Membres || !c.Membres[id]) return "Il n'est pas au camp.";
-            if (CP.estThemes(id, c.Membres[id])) return "Thémès ne quitte jamais le clan.";
-            delete c.Membres[id];
-            if (c.Intendant === id) c.Intendant = null;
-            Object.values(c.Membres).forEach(m => { if (m.Recrue === id) delete m.Recrue; });
-            tx.update(refPartie(p), { Camp: c });
-            return "";
-        });
-    } catch (e) { console.error("[Camp] Renvoyer :", e); return "La base n'a pas répondu."; }
-}
-window.CAMP = { nomsDuClan, pnjsDuRecit, infoConnue, habitantsDuCamp, nomConnu, regleClanLoyal, ajouterAuCampDev, renvoyerDuCampDev, consignesThemes, echoReputation, contexteReputationMJ, lire: lireCamp, creerCampDev, creerCampAuto, rattraperMembres, REGION_DEPART, regles: CP, estDev, joueursConnectes, auCamp, contexteMJ,
-                partis, partisPourDeBon, postesBloques, infosMembres, infosRegistre, assignerTache, choisirEntretien, nommerIntendant, changerMoral, journeeDuCamp, simulerJours };
-window.journeeDuCamp = journeeDuCamp;
+window.CAMP = { nomsDuClan, pnjsDuRecit, infoConnue, habitantsDuCamp, nomConnu, regleClanLoyal, ajouterAuCampDev, consignesThemes, echoReputation, contexteReputationMJ, lire: lireCamp, creerCampDev, creerCampAuto, rattraperMembres, REGION_DEPART, regles: CP, estDev, joueursConnectes, auCamp, contexteMJ,
+                partisPourDeBon, placeDuCamp, infosMembres, infosRegistre, simulerJours };

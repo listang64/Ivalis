@@ -257,8 +257,8 @@ await section(async () => {
   const d = apres["Systeme_Parties/P1"];
   verifier("le groupe au camp : position du camp, plus de lieu, de mission ni de voyage", d.Lieu_Actuel === "" && d.Situation === "Dans la nature" && JSON.stringify(d.Position_Groupe) === JSON.stringify({ Region: 3, x: 0.5, y: 0.5 })
            && !("Mission_En_Cours" in d) && !("Voyage_Groupe" in d) && !("Analyse_Terrain" in d), JSON.stringify(d.Position_Groupe));
-  verifier("l'expédition rentre (le chariot avec elle : 10 + 4 + 2 ressources) ; plus de repère ni de compte de l'éclaireur", !("Expedition" in d) && d.Camp.Provisions === 16 && d.Camp.Dernier_Retour && d.Camp.Dernier_Retour.Numero === 3
-           && !("Lieux_Reperes" in d.Camp) && !("Eclaireur_Trouvailles" in d.Camp), String(d.Camp.Provisions));
+  verifier("l'expédition rentre ; plus de repère ni de compte de l'éclaireur", !("Expedition" in d) && d.Camp.Expeditions_Passees.at(-1).Numero === 3
+           && !("Lieux_Reperes" in d.Camp) && !("Eclaireur_Trouvailles" in d.Camp));
   verifier("le camp garde ses membres et sa caisse ; seule Ilia suit encore ; le mot de passe est intact", JSON.stringify(Object.keys(d.Camp.Membres).sort()) === JSON.stringify(["H1", "PNJ_DOROS", "PNJ_ILIA", "PNJ_THEMES_P1"])
            && d.Camp.Caisse === 50 && JSON.stringify(d.Suiveurs) === JSON.stringify([{ id: "PNJ_ILIA" }]) && d.Mot_De_Passe === "MDP_SECRET_42");
   const inchanges = ["Systeme_Parties/P2", "Personnages/H1", "Carte_Livre/Zones", "Cartes_Regionales/3", "Monde_PNJ/PNJ_AUTRE", "Monde_PNJ/PNJ_THEMES_P2", "Monde_PNJ/PNJ_DOROS"];

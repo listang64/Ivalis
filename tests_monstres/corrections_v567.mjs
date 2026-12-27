@@ -243,7 +243,6 @@ await section(async () => {
   const ruban = (rc.match(/\.ruban-image \{[\s\S]*?\}/) || [""])[0];
   verifier("le marque-page : une seconde ombre portée, légère, vers la droite (sur la page)", (ruban.match(/drop-shadow\(/g) || []).length === 2 && /drop-shadow\(calc\(var\(--u\) \* 0\.9\) calc\(var\(--u\) \* 0\.15\) calc\(var\(--u\) \* 0\.9\) rgba\(40, 20, 5, 0\.38\)\)/.test(ruban), ruban.slice(-200));
   verifier("les deux flèches du bas plus écartées (1,4 → 4)", /\.fleches-recit \{[^}]*gap: calc\(var\(--u\) \* 4\)/.test(rc));
-  verifier("Le menu reste visible au camp et remplace le bouton de retour au livre", cs.includes(".camp-ouvert :is(.menu-livre, .bandeau-son.ouvert)") && !lire("camp_scene.js").includes("retour-livre-camp"));
   verifier("Personnages : le haut du portrait reste visible", /\.visage-clan img \{[^}]*object-position: center top;/.test(gc));
   verifier("…le titre des héros centré", /\.registre-clan h2 \{[^}]*justify-content: center;/.test(gc));
   // Dans la page : le style calculé des boutons du camp et des avatars du clan.
@@ -322,8 +321,8 @@ await section(async () => {
   const ix = lire("index.html");
   verifier("version 567", JSON.parse(lire("version.json")).version >= 567 && +(lire("trace_combat.js").match(/VERSION_IVALIS = (\d+)/) || [])[1] >= 567);
   verifier("les fichiers touchés ont monté de version", [["grimoire.js", 62], ["grimoire.css", 45], ["social.js", 25], ["blessures.js", 6], ["grimoire_techniques.js", 5], ["grimoire_techniques.css", 4],
-    ["camp_scene.css", 16], ["grimoire_recit.css", 37], ["grimoire_parametres.js", 15]].every(([f, v]) => +(ix.match(new RegExp(f.replace(".", "\\.") + "\\?v=(\\d+)")) || [])[1] >= v));
-  const importeurs = ["conseil", "recrutement", "retour_camp", "camp_avatars", "camp", "camp_scene", "tache_en_cours", "deplacement_camp", "remise_monde", "expedition"];
+    ["grimoire_recit.css", 37], ["grimoire_parametres.js", 15]].every(([f, v]) => +(ix.match(new RegExp(f.replace(".", "\\.") + "\\?v=(\\d+)")) || [])[1] >= v));
+  const importeurs = ["conseil", "recrutement", "camp", "tache_en_cours", "remise_monde", "expedition"];
   verifier("camp_pur.js?v=35 chez tous ses importeurs", importeurs.every(f => /camp_pur\.js\?v=(\d+)/.test(lire(f + ".js")) && +lire(f + ".js").match(/camp_pur\.js\?v=(\d+)/)[1] >= 35));
 });
 verifier("aucune erreur JavaScript", !erreurs.length, erreurs.slice(0, 3).join(" | "));

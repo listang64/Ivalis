@@ -127,15 +127,13 @@ await section(async () => {
   c.Avis_PNJ = { A: "S3", C: "S1" };
   const tires = new Set(); for (let k = 0; k < 30; k++) tires.add(CP.resultatVote(c, ["J1", "J2"]).sujet.Id);
   verifier("…si l'égalité persiste, on tire au sort", tires.size === 2 && CP.resultatVote(c, ["J1", "J2"], () => 0).tirage === true);
-  const m = CP.moralApresConseil({ A: "S3", B: "S1", C: null }, "S3");
-  verifier("+5 de moral aux PNJ dont l'avis est suivi, −3 aux ignorés, rien sans avis", m.length === 2 && m.find(x => x.id === "A").delta === 5 && m.find(x => x.id === "B").delta === -3);
-  const pr = CP.promptConseil({ extraordinaire: true, raison: "plus de provisions", pnjs: [{ nom: "Ara", caractere: "sociable", moral: 70 }], heros: ["Thorin"], sujets: c.Sujets, memoire: "- Expédition 1 : 4 jours" });
+  const pr = CP.promptConseil({ pnjs: [{ nom: "Ara", caractere: "sociable" }], heros: ["Thorin"], sujets: c.Sujets, memoire: "- Expédition 1 : 4 jours" });
   verifier("la consigne : Thémès anime ; uniquement des paroles ; répliques courtes ; les sujets avec leur id ; la mémoire ; le JSON",
-    /Tu es Thémès/.test(pr) && /UNIQUEMENT DE PAROLES/.test(pr) && /conseil extraordinaire \(plus de provisions\)/.test(pr) && /\[S1\] Une fête/.test(pr) && /Expédition 1 : 4 jours/.test(pr) && /"repliques"/.test(pr) && /"postit"/.test(pr) && /"avis"/.test(pr));
+    /Tu es Thémès/.test(pr) && /UNIQUEMENT DE PAROLES/.test(pr) && /\[S1\] Une fête/.test(pr) && /Expédition 1 : 4 jours/.test(pr) && /"repliques"/.test(pr) && /"postit"/.test(pr) && /"avis"/.test(pr));
   const pnjs = [{ id: "PNJ_ARA", nom: "Ara" }, { id: "PNJ_BORS", nom: "Bors" }];
   const lu = CP.lireReponseConseil('```json\n{"repliques":[{"qui":"Ara","texte":"Une fête !"},{"qui":"Inconnu","texte":"?"},{"qui":"Thémès","texte":"Écoutons-la."}],"postit":{"titre":"Chasser au loin","resume":"…","type":"vivres","par":"Bors"},"avis":{"Ara":"S1","Bors":"S9","Zed":"S1"}}\n```', c, pnjs);
   verifier("la réponse de l'IA relue : les répliques des PNJ présents et de Thémès seulement ; le post-it et son auteur ; les avis valides",
-    lu.repliques.map(x => x.id).join() === "PNJ_ARA,THEMES" && lu.postit.par === "PNJ_BORS" && lu.postit.type === "vivres" && lu.avis.PNJ_ARA === "S1" && lu.avis.PNJ_BORS === null && !("Zed" in lu.avis), JSON.stringify(lu));
+    lu.repliques.map(x => x.id).join() === "PNJ_ARA,THEMES" && lu.postit.par === "PNJ_BORS" && lu.postit.type === "autre" && lu.avis.PNJ_ARA === "S1" && lu.avis.PNJ_BORS === null && !("Zed" in lu.avis), JSON.stringify(lu));
   verifier("…une réponse illisible : rien", CP.lireReponseConseil("pas du json", c, pnjs).repliques.length === 0);
 });
 
@@ -182,7 +180,6 @@ await section(async () => {
   await p.waitForTimeout(700);
   const d = await partie(), m = await msgs();
   verifier("« Former le conseil » : le conseil se réunit (une fois), sa page s'ouvre en fondu", refus === "" && d.Conseil && d.Conseil.Ouvert && await p.evaluate(() => document.getElementById("ecran-conseil").classList.contains("affiche") && window.CONSEIL.ouverte()), refus);
-  verifier("l'éclaireur annonce vite le lieu repéré : un premier post-it", d.Conseil.Sujets.length === 1 && d.Conseil.Sujets[0].Type === "lieu" && d.Conseil.Sujets[0].Par.id === "PNJ_VIF" && m.some(x => x.Auteur_ID === "PNJ_VIF" && /éclaireur/.test(x.Texte)), JSON.stringify(d.Conseil.Sujets));
   verifier("…Thémès ouvre le conseil (un récit à part : ses propres messages)", m[0].Type === "themes" && m[0].Auteur_Nom === "Thémès" && m.every(x => x.Conseil === d.Conseil.Id));
   await p.evaluate(async () => { await window.CONSEIL.ouvrir(); });
   verifier("…le rouvrir ne crée pas de second conseil", (await partie()).Conseil.Id === d.Conseil.Id && (await msgs()).length === m.length);
@@ -190,6 +187,8 @@ await section(async () => {
 
 titre("3. PARLER ET PROPOSER : LE CHAT, LES POST-ITS");
 await section(async () => {
+  // (v671) Plus d'éclaireur : le premier post-it est celui d'un PNJ.
+  await p.evaluate(() => { window.__docs["Systeme_Parties/P1"].Conseil.Sujets = [{ Id: "S1", Titre: "Longer la rivière", Resume: "", Type: "autre", Par: { id: "PNJ_VIF", nom: "Vif", type: "pnj" }, Le: 1 }]; });
   await p.evaluate(async () => { await window.CONSEIL.proposer("Organiser une fête", "Le clan a besoin de souffler.", "fete"); });
   await p.evaluate(() => window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))));
   const deux = await p.evaluate(async () => window.CONSEIL.proposer("Encore un", "", "autre"));
@@ -198,8 +197,8 @@ await section(async () => {
   const m = await msgs();
   verifier("ce que le joueur écrit : une réplique au nom de son héros", m.slice(-1)[0].Type === "joueur" && m.slice(-1)[0].Auteur_Nom === "Thorin" && /une fête/.test(m.slice(-1)[0].Texte));
   const r = await p.evaluate(async () => {
-    window.cleGemini = () => "cle"; window.__appels = [];
-    window.fetchGemini = async (usage, corps, o) => { window.__appels.push({ usage, corps: JSON.parse(corps), modele: o && o.modele });
+    window.__appels = [];
+    window.fetchMistral = async (usage, corps, o) => { window.__appels.push({ usage, corps: JSON.parse(corps), modele: o && o.modele });
       return { json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ repliques: [{ qui: "Ara", texte: "Une fête ? Avec quoi, des racines ?" }, { qui: "Bors", texte: "Moi, je dis qu'on va chasser plus loin." }],
         postit: { titre: "Chasser plus loin", resume: "Une grande chasse au-delà de la crête.", type: "vivres", par: "Bors" }, avis: { Ara: "S1", Bors: "S3", Cleo: "S2" } }) }] } }] }) }; };
     const rep = await window.CONSEIL.repondre();
@@ -208,7 +207,7 @@ await section(async () => {
   await p.evaluate(() => window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))));
   const d = await partie(), m2 = await msgs(), sys = r.appel.corps.systemInstruction.parts[0].text;
   // (v501) Nico : « la même IA que pour les dialogues privés » (plus rapide que le réglage du narrateur).
-  verifier("l'IA répond (celle des discussions privées, v501), en JSON", r.appel.usage === "discussion" && r.appel.modele === "gemini-3.8-flash" && r.appel.corps.generationConfig.responseMimeType === "application/json");
+  verifier("l'IA répond (celle des discussions privées, v501), en JSON", r.appel.usage === "discussion" && /^mistral/.test(r.appel.modele) && r.appel.corps.generationConfig.responseMimeType === "application/json");
   verifier("…elle sait les PNJ présents (pas les partis), les sujets, la mémoire des 5 dernières expéditions", /- Ara/.test(sys) && /- Vif/.test(sys) && /\[S2\] Organiser une fête/.test(sys) && /Les loups de la crête/.test(sys), sys.slice(0, 160).replace(/\n/g, " "));
   verifier("les répliques des PNJ (ils se répondent entre eux)", m2.slice(-2).map(x => x.Auteur_Nom).join() === "Ara,Bors" && m2.slice(-2).every(x => x.Type === "pnj"));
   verifier("le post-it proposé par un PNJ (après celui d'un joueur), et la bulle de chaque PNJ sur le sujet qu'il préfère",
@@ -233,31 +232,9 @@ await section(async () => {
   verifier("1 voix partout : l'avis des PNJ départage (la fête : Cleo et Vif) — le vote est clos", !d.Conseil.Ouvert && d.Conseil.Resultat.Sujet.Id === "S2" && d.Conseil.Resultat.Egalite && !d.Conseil.Resultat.Tirage, JSON.stringify(d.Conseil.Resultat));
   verifier("le choix gagnant devient la tâche du groupe (elle remplacera la tâche en cours)", d.Camp.Tache_Votee && d.Camp.Tache_Votee.Type === "fete" && t.length === 1 && t[0].Titre === "Organiser une fête");
   verifier("…Thémès l'annonce", /Le conseil a décidé/.test(m.slice(-1)[0].Texte) && m.slice(-1)[0].Type === "themes");
-  verifier("+5 de moral aux PNJ suivis (Cleo, Vif), −3 aux ignorés (Ara, Bors)", d.Camp.Membres.PNJ_CLEO.Moral === 65 && d.Camp.Membres.PNJ_VIF.Moral === 65 && d.Camp.Membres.PNJ_ARA.Moral === 57 && d.Camp.Membres.PNJ_BORS.Moral === 57,
-    ["PNJ_CLEO", "PNJ_VIF", "PNJ_ARA", "PNJ_BORS"].map(i => d.Camp.Membres[i].Moral).join());
-  verifier("…le lieu repéré, non retenu, reste à voir ; le conseil est gardé dans l'histoire du camp", d.Camp.Lieux_Reperes.length === 1 && d.Camp.Conseils_Passes.slice(-1)[0].Resultat === "Organiser une fête");
+  verifier("…le conseil est gardé dans l'histoire du camp", d.Camp.Conseils_Passes.slice(-1)[0].Resultat === "Organiser une fête");
   const code = lire("conseil.js");
-  verifier("déplacer le camp ou recruter, votés : le bouton et le recrutement s'ouvrent (étapes 11 et 12)", /Deplacement_Vote = \{ Conseil: c\.Id/.test(code) && /Recrutement_Vote = \{ Conseil: c\.Id/.test(code));
-});
-
-titre("5. LE CONSEIL EXTRAORDINAIRE");
-await section(async () => {
-  // (v502) Le conseil extraordinaire se réunit une fois que le joueur est dans la page du camp.
-  await p.evaluate(() => { window.CAMP_SCENE.ouvert = () => true; });
-  await p.evaluate(() => { window.CONSEIL.fermerVue(); const d = window.__docs["Systeme_Parties/P1"]; d.Camp.Conseil_Extraordinaire = { Raison: "La caisse ne peut plus payer l'entretien du clan." }; d.Camp.Caisse = 0;   // (v538) l'entretien impayé
-    window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d))); });
-  await p.waitForTimeout(1200);
-  await p.evaluate(() => window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))));
-  await p.waitForTimeout(800);
-  const d = await partie();
-  const ouverte = await p.evaluate(() => window.CONSEIL.ouverte());
-  verifier("(v538) la caisse ne paie plus l'entretien : un conseil extraordinaire s'ouvre tout seul, sa page aussi", d.Conseil.Ouvert && d.Conseil.Extraordinaire && d.Conseil.Sujets[0].Titre === "Le camp dans la gêne" && /entretien/.test(d.Conseil.Sujets[0].Resume) && ouverte, JSON.stringify(d.Conseil.Sujets.map(s => s.Titre)));
-  await p.evaluate(() => document.querySelector('[data-cs="quitter"]').click());
-  await p.evaluate(() => window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))));
-  await p.waitForTimeout(600);
-  verifier("« ‹ Le camp » : la page se ferme (et ne se rouvre pas d'elle-même)", !(await p.evaluate(() => window.CONSEIL.ouverte())));
-  const scene = lire("camp_scene.js");
-  verifier("le bouton « Former le conseil » de la page du camp l'ouvre", /window\.CONSEIL\.peutOuvrir/.test(scene) && /return window\.CONSEIL\.ouvrir\(\)/.test(scene));
+  verifier("recruter, voté : le recrutement s'ouvre (étape 12)", /Recrutement_Vote = \{ Conseil: c\.Id/.test(code));
 });
 
 titre("6. LES VERSIONS");

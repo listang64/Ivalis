@@ -123,18 +123,8 @@ await section(async () => {
     P.evolutionLienFort({ de: "A", vers: "B", axes: { attachement: 10 }, fort: { type: "amour" } }, ames).action === "rompre"
     && JSON.stringify(P.evolutionLienFort({ de: "A", vers: "B", axes: { ...proche, attirance: 5 }, fort: { type: "amour" } }, ames)) === '{"action":"eteindre","type":"amitie"}');
   verifier("un lien déclaré entre deux héros ne se défait jamais tout seul", P.evolutionLienFort({ de: "H", vers: "J", axes: {}, fort: { type: "amour" }, declare: true }, {}).action === null);
-  // Le camp : une paire qui a son alchimie, qui travaille ensemble et s'accorde, se découvre une attirance (jamais avec Thémès).
-  let paire = null;
-  for (let i = 0; i < 200 && !paire; i++) if (P.alchimie("X" + i, "Y")) paire = ["X" + i, "Y"];
-  const tendre = { traits: { empathie: 90, sociabilite: 90, orgueil: 10 } };
-  const ev = CP.evolutionAffinites({ presents: paire, jours: 12, taches: { [paire[0]]: "chasser", Y: "chasser" }, psyches: { [paire[0]]: tendre, Y: tendre }, moraux: {} });
-  const sansAlchimie = (() => { for (let i = 0; i < 200; i++) if (!P.alchimie("Z" + i, "Y")) return "Z" + i; })();
-  const ev2 = CP.evolutionAffinites({ presents: [sansAlchimie, "Y"], jours: 12, taches: { [sansAlchimie]: "chasser", Y: "chasser" }, psyches: { [sansAlchimie]: tendre, Y: tendre }, moraux: {} });
-  const ev3 = CP.evolutionAffinites({ presents: ["PNJ_THEMES_P1", paire[0]], jours: 12, taches: {}, psyches: {}, moraux: {}, membres: { PNJ_THEMES_P1: { Narrateur: true } } });
-  verifier("au camp, une paire qui a son alchimie se découvre une attirance (une paire sur quatre, jamais avec Thémès)",
-    ev.every(x => x.axes.attirance > 0) && ev2.every(x => !x.axes.attirance) && ev3.every(x => !x.axes.attirance), JSON.stringify(ev[0] && ev[0].axes));
   let n = 0; for (let i = 0; i < 400; i++) if (P.alchimie("Q" + i, "R" + i)) n++;
-  verifier("…une sur quatre environ", Math.abs(n / 400 - 0.25) < 0.06, `${n}/400`);
+  verifier("l'alchimie : une paire sur quatre environ", Math.abs(n / 400 - 0.25) < 0.06, `${n}/400`);
 });
 
 const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -229,11 +219,11 @@ await section(async () => {
     return pts.map(q => [q.id, q.couleur, q.pointilles, q.epaisseur]);
   });
   verifier("le réseau : un fil rouge pour l'amour (en pointillé s'il n'est pas réciproque), doré pour l'amitié profonde", JSON.stringify(r) === JSON.stringify([["A", "#b3121b", true, 3.6], ["B", "#b8862a", false, 3.6]]), JSON.stringify(r));
-  const gl = lire("grimoire_liens.js"), gf = lire("grimoire_fiches.js"), gg = lire("grimoire_gestion.js"), dp = lire("discussion_privee.js");
+  const gl = lire("grimoire_liens.js"), gf = lire("grimoire_fiches.js"), dp = lire("discussion_privee.js");
   verifier("l'encart d'un lien : son lien fort (réciproque ou non), sinon le palier d'affection", /function htmlCoeur\(l, choix\)/.test(gl) && /Affection : \$\{echapper\(P\.NOMS_PALIERS\[pal\]\)\}/.test(gl));
   // (v504) Nico : plus d'encart pour déclarer depuis la fiche d'un autre joueur ; défaire reste.
   verifier("la fiche : « Liens chers », défaire (v504 : plus de déclaration depuis la fiche)", /<div class="titre-encart">Liens chers<\/div>/.test(gf) && !/data-fa="declarer-lien"/.test(gf) && /data-fa="defaire-lien"/.test(gf));
-  verifier("la gestion du camp : ❤ ou ✦ à côté du nom ; la discussion privée : le PNJ le sait (avec pudeur)", /\$\{marqueLien\(id\)\}/.test(gg) && /TU L'AIMES/.test(dp));
+  verifier("la discussion privée : le PNJ le sait (avec pudeur)", /TU L'AIMES/.test(dp));
   verifier("aucun effet en combat (rien dans le moteur)", !/fort\.type|liensForts|LIENS_FORTS/.test(lire("cerveau_combat.js") + lire("moteur_pur.js") + lire("combat_etat.js")));
   const ix = lire("index.html");
   verifier("index.html charge le module et son style", /src="liens_forts\.js\?v=\d+"/.test(ix) && /href="liens_forts\.css\?v=\d+"/.test(ix));

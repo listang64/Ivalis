@@ -104,9 +104,6 @@ export function boutonsEtape(v, moi) {
             },
         ];
     }
-    if (v.Etat === "marche" && v.RP.Mode === "camp") {
-        return [{ action: "arreter", nom: "Arrêter le convoi ici", x: 550, w: 312 }];
-    }
     return [];
 }
 

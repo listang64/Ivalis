@@ -1385,7 +1385,7 @@ function forcerLecturePourTous() {
 // Lieu_Actuel contient l'identifiant du bâtiment lorsqu'on y entre.
 function destinationRecit() {
     if (window.CAMP?.auCamp?.()) {
-        return { id: "position", nom: "Camp", icone: "gestion", agir: () => window.CAMP_SCENE.ouvrir() };
+        return { id: "position", nom: "Camp", icone: "gestion", agir: () => window.GRIMOIRE_GROUPE?.ouvrir() };
     }
     const ici = window.PARTIE_DATA?.Lieu_Actuel;
     const registre = window.DECOUVERTES;

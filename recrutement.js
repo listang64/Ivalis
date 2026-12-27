@@ -4,17 +4,16 @@
 //  Le document « Ivalis — Le clan nomade » (CLAN_NOMADE.md, étape 12) :
 //    · « On reprend le système de recrutement actuel, mais au lieu de devenir
 //      des suiveurs du groupe, les PNJ qui acceptent rejoignent directement le
-//      camp » (invités en RP : moral 60).
+//      camp » (invités en RP).
 //    · « Les mercenaires, et tous ceux qui demandent de l'argent en RP, doivent
-//      être payés, puis rejoignent le camp » (30 drachmes à l'embauche, moral 40).
+//      être payés, puis rejoignent le camp » (30 drachmes à l'embauche).
 //      (v561) Nico : « pas de soldes : un paiement unique avec l'argent du joueur
-//      qui s'engage, validé par un post-it qui sort du livre comme pour les dés ;
-//      ensuite il est payé via l'entretien du camp ».
+//      qui s'engage, validé par un post-it qui sort du livre comme pour les dés ».
 //    · « Une recrue arrive au niveau 1, avec des caracs aléatoires, cohérentes
 //      avec son background, qui suivent les mêmes règles que les autres
 //      personnages ; la classe est donnée par les joueurs. »
 //    · « Un personnage créé de toutes pièces coûte 300 drachmes : acheté par un
-//      joueur avec sa bourse (moral 100, à lui seul), ou recruté pour le groupe
+//      joueur avec sa bourse (à lui seul), ou recruté pour le groupe
 //      par une tâche votée au conseil, avec la caisse (créé par le premier joueur
 //      qui clique sur « Créer », jouable par tous). »
 //    · « Dans les fils invisibles d'un PNJ, un bouton DEV rouge pour forcer son
@@ -23,7 +22,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, runTransaction, deleteField, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=39";
+import * as CP from "./camp_pur.js?v=40";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -303,14 +302,4 @@ export async function remplirBourseDev() {
     return "";
 }
 
-// (v494) DEV : les PNJ de la partie qui ne sont pas (encore) au camp, vivants, par nom.
-export async function pnjsHorsDuCamp() {
-    if (!avecCamp()) return [];
-    const membres = camp().Membres || {};
-    const s = await getDocs(query(collection(db, "Monde_PNJ"), where("ID_Partie", "==", idPartie())));
-    const out = [];
-    s.forEach(d => { const f = d.data() || {}; if (!membres[d.id] && f.Statut !== "Mort" && f.Nom_PNJ && !f.Narrateur) out.push({ id: d.id, nom: f.Nom_PNJ }); });
-    return out.sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
-}
-
-window.RECRUTEMENT = { recruterPnjDev, assurerFilsRecrue, equiperRecrue, assurerFiche, pnjsHorsDuCamp, avecCamp, rejoindreLeCamp, engager, repondreMercenaire, acheterPersonnage, recruterPourLeGroupe, choisirClasse, remplirBourseDev, regles: CP };
+window.RECRUTEMENT = { recruterPnjDev, assurerFilsRecrue, equiperRecrue, assurerFiche, avecCamp, rejoindreLeCamp, engager, repondreMercenaire, acheterPersonnage, recruterPourLeGroupe, choisirClasse, remplirBourseDev, regles: CP };

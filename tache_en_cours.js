@@ -8,19 +8,15 @@
 //      Une seule tâche est active à la fois. Une tâche votée au conseil
 //      remplace la tâche en cours. Son détail reste caché aux joueurs. »
 //    · « Les récompenses sont déterminées à la création (elles vont dans la
-//      caisse du groupe) : normale 40–80 drachmes et 10–20 provisions,
-//      difficile 100–200 et 20–40. Les événements du camp (une fête) : de l'XP
-//      et +10 de moral. »
-//    · « Lieu repéré par l'éclaireur : si le conseil vote pour aller voir, créer
-//      la tâche avec le lieu sur la carte. »
-//    · « Quand l'expédition revient au camp, on a la possibilité d'annuler la
-//      tâche en cours. »
+//      caisse du groupe) : normale 40–80 drachmes, difficile 100–200. Les
+//      événements du camp (une fête) : de l'XP. »
+//    · (v671) Nico : « Tâches, que tu vas renommer Quêtes » (à l'écran).
 //  La mission elle-même (sa fiche, son plan caché, son suivi par le narrateur,
 //  sa fin) reste celle de missions_guilde.js. Les règles : camp_pur.js.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, runTransaction, updateDoc, deleteField, increment } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=39";
+import * as CP from "./camp_pur.js?v=40";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -62,31 +58,22 @@ export async function creer(o = {}) {
 export async function depuisConseil(sujet) {
     if (!sujet) return null;
     const c = camp();
-    // Déplacer le camp, recruter : la tâche passe par son bouton (étapes 11 et 12) ; elle remplace la tâche en cours.
+    // Recruter : la tâche passe par son bouton (étape 12) ; elle remplace la tâche en cours.
     if (CP.TACHES_A_BOUTON[sujet.Type]) { await laisserLaTacheEnCours("Le conseil a choisi une autre tâche."); return { bouton: sujet.Type }; }
     const ici = c && c.Position ? { Region: Number(c.Position.Region), x: Number(c.Position.x), y: Number(c.Position.y) } : null;
     const o = { titre: sujet.Titre, resume: sujet.Resume, type: sujet.Type, garderTitre: true, commanditaire: "Le conseil du clan", raison: "Le conseil a choisi une autre tâche.",
                 sujet: `« ${sujet.Titre} » : ${sujet.Resume || ""} Commanditaire : le conseil du clan.` };
     if (sujet.Type === "lieu") {
-        // (v563) Le lieu repéré est un vrai lieu (decouvertes.js, resoudreReperes) : la tâche y mène.
-        const L = sujet.Lieu || {}, v = L.Lieu_Id ? (window.VILLAGES_REGIONAUX || {})[L.Lieu_Id] : null;
-        if (v) {
-            o.position = { Region: Number(v.numero), x: Number(v.x), y: Number(v.y) };
-            o.lieu = { Id: v.id, Nom: v.nom, Type: v.type || "" };
-            o.sujet += ` Il faut aller voir ${v.nom}, un lieu repéré par l'éclaireur du camp : il faut s'y rendre.`;
-        } else {
-            o.position = CP.placePresDuCamp(c, Math.random, typeof window.placePoiValable === "function" ? window.placePoiValable : () => true);
-            o.sujet += " Il faut aller voir un lieu intéressant repéré par l'éclaireur, dans les environs du camp mais hors du camp : il faut s'y rendre.";
-        }
+        o.position = CP.placePresDuCamp(c, Math.random, typeof window.placePoiValable === "function" ? window.placePoiValable : () => true);
+        o.sujet += " Il faut aller voir un lieu intéressant dans les environs du camp mais hors du camp : il faut s'y rendre.";
     } else if (CP.TACHES_AU_CAMP.includes(sujet.Type)) {
-        // Au camp : la fête (écrite par le créateur, en étapes) ; partager les vivres (une tâche simple).
+        // La fête, au camp même : écrite par le créateur, en étapes.
         // (v513) Une autre décision passe par le créateur : hors du camp, sauf s'il la dit au camp même.
         if (ici) o.position = ici;
         o.lieu = { Id: null, Nom: "Le camp du clan", Type: "camp" };
-        o.simple = sujet.Type !== "fete";
-        if (sujet.Type === "fete") o.sujet += " C'est une fête au camp du clan, qui se prépare en plusieurs étapes en RP (de quoi décorer, des vivres pour le banquet, un musicien, un prêtre…), puis se célèbre au camp.";
+        o.sujet += " C'est une fête au camp du clan, qui se prépare en plusieurs étapes en RP (de quoi décorer, des vivres pour le banquet, un musicien, un prêtre…), puis se célèbre au camp.";
     }
-    // Trouver des vivres, accepter une mission : le créateur choisit le lieu.
+    // Accepter une mission, le reste : le créateur choisit le lieu.
     return creer(o);
 }
 // DANS LE RP : « parce que les joueurs l'ont acceptée dans le RP » (MIA_TACHE, après chaque page du narrateur, tant
@@ -106,7 +93,7 @@ export async function detecter(texteMJ, messages) {
                    sujet: `« ${t.titre} » : ${t.resume} Commanditaire : ${t.commanditaire}. Objectif : ${t.objectif}.` });
 }
 
-// LES RÉCOMPENSES : la tâche réussie verse les siennes (la caisse du groupe, les provisions ; l'XP et le moral d'une fête).
+// LES RÉCOMPENSES : la tâche réussie verse les siennes (la caisse du groupe ; l'XP d'une fête).
 export async function verserRecompense(mission) {
     const r = mission && mission.Recompense;
     if (!idPartie() || !r || !camp()) return null;
@@ -114,7 +101,7 @@ export async function verserRecompense(mission) {
         const s = await tx.get(refPartie());
         const c = (s.exists() ? s.data() : {}).Camp;
         if (!c || (c.Recompenses_Versees || []).includes(mission.Id)) return false;
-        tx.update(refPartie(), { "Camp.Caisse": (Number(c.Caisse) || 0) + (Number(r.Drachmes) || 0), "Camp.Provisions": (Number(c.Provisions) || 0) + (Number(r.Provisions) || 0),
+        tx.update(refPartie(), { "Camp.Caisse": (Number(c.Caisse) || 0) + (Number(r.Drachmes) || 0),
                                  "Camp.Recompenses_Versees": [...(c.Recompenses_Versees || []), mission.Id].slice(-50) });
         return true;
     });
@@ -123,10 +110,6 @@ export async function verserRecompense(mission) {
         const heros = (window.PERSOS_JOUEURS_PARTIE || []).filter(h => h && h.actif !== false && !h.estIllusion && !h.estMonstre);
         for (const h of heros) { try { await updateDoc(doc(db, "Personnages", h.idPersonnage), { XP: increment(Number(r.Xp)) }); } catch (e) {} }
     }
-    if (r.Moral && window.CAMP && window.CAMP.changerMoral) {
-        const c = camp();
-        try { await window.CAMP.changerMoral(Object.keys(c.Membres || {}).map(id => ({ id, delta: Number(r.Moral), raison: mission.Type_Tache === "fete" ? "la fête du clan" : "la tâche accomplie" }))); } catch (e) {}
-    }
     console.log(`💰 [Tâche] « ${mission.Titre} » : ${CP.texteRecompense(r).join(", ")}.`);
     return r;
 }
@@ -134,15 +117,5 @@ window.addEventListener("ivalis-tache-terminee", (ev) => {
     const d = ev.detail || {};
     if (d.statut === "reussie") Promise.resolve(verserRecompense(d.mission)).catch(e => console.error("[Tâche] Les récompenses :", e));
 });
-// AU RETOUR D'UNE EXPÉDITION : la tâche en cours peut être annulée (la gestion du camp le propose).
-window.addEventListener("ivalis-retour-expedition", async () => {
-    const d = window.PARTIE_DATA || {};
-    if (!idPartie() || !camp() || !(d.Mission_En_Cours && d.Mission_En_Cours.Id)) return;
-    try { await updateDoc(refPartie(), { "Camp.Annulation_Tache": { Mission: d.Mission_En_Cours.Id, Le: Date.now() } }); } catch (e) {}
-});
-export async function annulerTache() {
-    if (!M() || typeof M().voterAbandon !== "function") return null;
-    return M().voterAbandon("oui");
-}
 
-window.TACHE_EN_COURS = { creer, depuisConseil, detecter, verserRecompense, annulerTache, regles: CP };
+window.TACHE_EN_COURS = { creer, depuisConseil, detecter, verserRecompense, regles: CP };

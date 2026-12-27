@@ -145,12 +145,11 @@ function effetsPourFiche(compiles) {
         .flatMap(({action, mods}) => [action, ...mods.sort((a,b) => comparerEffets(a.nom, b.nom))]);
 }
 
-// `defaut` : la couleur d'un effet qui n'a pas la sienne (la Forge) ; sans elle, pas d'orbe.
-function orbe(nom, defaut) {
+function orbe(nom) {
     const couleurs = window.COULEUR_ETAT || {};
     const cle = simple(nom);
     const etat = etatsCombat.get(cle) || Object.keys(couleurs).find(n => simple(n) === cle);
-    const couleur = couleurs[etat] || defaut;
+    const couleur = couleurs[etat];
     return couleur ? `<span aria-hidden="true" class="gt-orbe" style="--orbe:${echapper(couleur)}"></span>` : "";
 }
 const MAGIES = [
@@ -181,13 +180,16 @@ function etiquettesDe(t, serie = serieDe(t.Nom)) {
     }
     return tags;
 }
-// Le type de magie d'un sort : son élément, sinon sa première action (Soin, Distorsion mentale…).
+// Le type de magie d'un sort : son élément, sinon Soin ou Distorsion mentale, sinon sa première action.
+// (v671) Nico : « dans le grimoire, le titre Soins n'a pas son en-tête comme les autres, ni son symbole de croix verte ».
+const TITRES_MAGIE = { "Soin": "magie:soin", "Distorsion mentale": "magie:distorsion" };
 function typeDeMagie(t) {
     const el = elementsDe(t)[0];
     if (el) return `${el.icone} ${el.nom}`;
-    const a = ((t.Composants && t.Composants.actions) || [])[0];
-    const n = a ? nomEffet(a.baseEffetId) : "";
-    return n || "Autres sorts";
+    const noms = ((t.Composants && t.Composants.actions) || []).map(a => a ? nomEffet(a.baseEffetId) : "").filter(Boolean);
+    if (noms.some(n => window.outilsForge?.estUnSoinDeBase(n))) return "Soin";
+    if (noms.some(n => window.estDistorsionMentale?.(n))) return "Distorsion mentale";
+    return noms[0] || "Autres sorts";
 }
 
 // -------------------------------------------------------------------------
@@ -299,8 +301,7 @@ function htmlFiltres(liste) {
         </details>
         <label class="gt-tri"><select aria-label="Trier les techniques">${TRIS.map(([cle, texte]) =>
             `<option value="${cle}"${cle === etat.tri ? " selected" : ""}>${texte}</option>`).join("")}</select></label>
-        <button type="button" class="gt-tout-effacer" data-gt="effacer-filtres" aria-label="Effacer les filtres" title="Effacer les filtres" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>${tout}</div>`;
+        <button type="button" class="gt-tout-effacer" data-gt="effacer-filtres" hidden>Effacer les filtres</button></div>${tout}</div>`;
 }
 
 // (v542) Le dessin de la zone d'une action, sous ses effets, légendé du nom de l'action.
@@ -545,12 +546,12 @@ function htmlParArme(liste) {
         const ici = liste.filter(x => x.t.Arme === v);
         if (!ici.length) return "";
         if (v !== "Magie") return `<section class="gt-section"><h4>${titre} <span class="gt-compte">${ici.length}</span></h4>${ici.sort(parNom).map(htmlCarte).join("")}</section>`;
-        // Les éléments d'abord (Feu, Foudre, Glace, Arcane), puis les autres sorts par nom.
-        const rang = (ty) => { const i = elementsMagiques().findIndex(e => ty === `${e.icone} ${e.nom}`); return i < 0 ? 100 : i; };
+        // Les éléments d'abord (Feu, Foudre, Glace, Arcane), Soin et Distorsion mentale, puis les autres sorts par nom.
+        const rang = (ty) => { const i = elementsMagiques().findIndex(e => ty === `${e.icone} ${e.nom}`); return i >= 0 ? i : TITRES_MAGIE[ty] ? 99 : 100; };
         const types = [...new Set(ici.map(x => typeDeMagie(x.t)))].sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, "fr"));
         return `<section class="gt-section"><h4>${titre} <span class="gt-compte">${ici.length}</span></h4>${types.map(ty => {
             const ceux = ici.filter(x => typeDeMagie(x.t) === ty).sort(parNom);
-            return `<div class="gt-sous-section"><h5>${echapper(ty)} <span class="gt-compte">${ceux.length}</span></h5>${ceux.map(htmlCarte).join("")}</div>`;
+            return `<div class="gt-sous-section"><h5>${TITRES_MAGIE[ty] ? iconeMagie(TITRES_MAGIE[ty]) + " " : ""}${echapper(ty)} <span class="gt-compte">${ceux.length}</span></h5>${ceux.map(htmlCarte).join("")}</div>`;
         }).join("")}</section>`;
     }).join("");
     const reste = autres.length ? `<section class="gt-section"><h4>Autres <span class="gt-compte">${autres.length}</span></h4>${autres.sort(parNom).map(htmlCarte).join("")}</section>` : "";

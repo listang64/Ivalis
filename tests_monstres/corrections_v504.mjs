@@ -159,22 +159,6 @@ await section(async () => {
   verifier("la blessure la plus longue : 9 jours restants sur 18, guérie à moitié", r.plaie && r.plaie.jours === 9 && r.plaie.total === 18 && Math.abs(r.plaie.pct - 0.5) < 1e-9, JSON.stringify(r.plaie));
 });
 
-titre("2. LA GESTION : LE RÉTABLISSEMENT SOUS LE MORAL");
-await section(async () => {
-  await p.evaluate(() => { window.PERSOS_JOUEURS_PARTIE.find(h => h.idPersonnage === "H1").blessures = [{ id: "BLE_PLAIE_OUVERTE", jours: 9 }]; });
-  await p.evaluate(() => window.CAMP_SCENE.ouvrir()); await p.waitForTimeout(2600);
-  await p.evaluate(() => document.querySelector('[data-camp="gestion"]').click()); await p.waitForTimeout(3500);
-  await p.evaluate(() => window.GESTION_CAMP.lireInfos(true)); await p.waitForTimeout(600);
-  const g = await p.evaluate(() => {
-    const li = document.querySelector('.membre-gestion[data-membre="H1"]'), r = li && li.querySelector(".retablissement-gestion");
-    const apres = r && r.previousElementSibling;
-    return { la: !!r, texte: r ? r.textContent.replace(/\s+/g, " ").trim() : "", largeur: r ? r.querySelector(".barre-retablissement-gestion i").style.width : "", sousMoral: !!(apres && apres.classList.contains("moral-gestion")),
-             autre: !!document.querySelector('.membre-gestion[data-membre="PNJ_ARA"] .retablissement-gestion') };
-  });
-  verifier("Thorin blessé : « Rétablissement », la jauge à 50 %, 9 jours, juste sous son moral", g.la && /Rétablissement/.test(g.texte) && /9 j/.test(g.texte) && g.largeur === "50%" && g.sousMoral, JSON.stringify(g));
-  verifier("…pas de jauge pour un personnage sans blessure", !g.autre);
-});
-
 titre("3. LA FICHE : PLUS DE DÉCLARATION, LES BANNIÈRES");
 await section(async () => {
   const t = await p.evaluate(() => {

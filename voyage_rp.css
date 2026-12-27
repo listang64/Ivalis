@@ -1,7 +1,7 @@
 /* =========================================================================
    IVALIS — LA FENÊTRE DU VOYAGE RP (v563, voyage_rp.js)
    Nico : « fais apparaître une pop-up, l'écran qui se noircit derrière, et les jours qui défilent jusqu'au prochain
-   événement ou l'arrivée ». Aussi : le choix de la région du camp, le bouton « Reprendre la route ».
+   événement ou l'arrivée ».
    ========================================================================= */
 .voile-voyage-rp {
   position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center;
@@ -19,36 +19,11 @@
   transform: translateY(14px) scale(0.98); transition: transform 0.6s ease;
 }
 .voile-voyage-rp.visible .vrp-carte { transform: none; }
-.vrp-tete { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
-.vrp-icone { font-size: 22px; }
-.vrp-titre { font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive; font-weight: var(--poids-titres, 400); font-size: 22px; line-height: 1.2; }
-.vrp-titre b { color: #7a1d12; font-weight: inherit; }
-.vrp-texte { font-style: italic; line-height: 1.4; margin: 6px 0; color: #3a2210; }
-.vrp-votants { list-style: none; margin: 6px 0; padding: 0; }
-.vrp-votants li { display: flex; justify-content: space-between; padding: 3px 2px; border-bottom: 1px dashed rgba(43, 26, 14, 0.4); }
-.vrp-votants li.oui b { color: #2f6b1e; } .vrp-votants li.non b { color: #a3141b; }
-.vrp-boutons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
-.vrp-bouton, .vrp-region {
-  font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive; font-size: 16px; color: #1d1209; cursor: pointer;
-  padding: 8px 16px; min-height: 40px;
-  background: radial-gradient(ellipse 62% 58% at 46% 54%, rgba(196, 88, 40, 0.42), rgba(217, 138, 58, 0.22) 62%, transparent 100%);
-  border: 2px solid #2b1a0e; border-radius: 18px 4px 16px 5px / 5px 15px 4px 17px;
-}
-.vrp-bouton.secondaire { background: radial-gradient(ellipse 62% 58% at 54% 48%, rgba(150, 120, 80, 0.2), transparent 100%); border-width: 1.5px; }
-.vrp-bouton.dev { font-family: 'Almendra', serif; font-size: 13px; color: #8b1a10; background: none; border: 1px dashed #b02a1a; }
-.vrp-bouton:disabled, .vrp-region:disabled { opacity: 0.5; cursor: default; }
-.vrp-actions { text-align: center; }
-.vrp-actions > .vrp-bouton { margin-top: 10px; }
 /* Le post-it des événements (voyage_groupe.js) dans la fenêtre : sans son cadre de post-it. */
 .vrp-evenement .boite-voyage { position: static !important; width: auto !important; transform: none !important; margin: 8px 0 0; padding: 10px 0 0 !important;
   background: transparent !important; border: none !important; border-top: 1px dashed rgba(43, 26, 14, 0.45) !important; border-radius: 0 !important; box-shadow: none !important; color: inherit !important; }
-.vrp-evenement .boite-voyage.etat-marche, .vrp-evenement .boite-voyage.etat-arret, .vrp-evenement .boite-voyage.etat-retour { display: none !important; }
-/* Le choix de la région du camp. */
-.vrp-regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 10px; }
-.vrp-region { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
-.vrp-region.ici { border-style: dashed; }
-.vrp-region-jours { font-family: 'IM Fell English', 'Almendra', serif; font-size: 13px; font-style: italic; color: #4a2c12; }
-@media (max-width: 480px) { .vrp-carte { padding: 18px 16px 16px; } .vrp-titre { font-size: 19px; } }
+.vrp-evenement .boite-voyage.etat-marche, .vrp-evenement .boite-voyage.etat-retour { display: none !important; }
+@media (max-width: 480px) { .vrp-carte { padding: 18px 16px 16px; } }
 @media (prefers-reduced-motion: reduce) {
   .voile-voyage-rp, .vrp-carte, .vrp-frise { transition: none; }
 }

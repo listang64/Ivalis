@@ -196,27 +196,26 @@ await section(async () => {
     /Tous ses totems sont déjà sur le terrain/.test(c) && /à relancer quand un totem tombe/.test(c) && /Totems déjà sur le terrain/.test(comp));
 });
 
-titre("2. UN PERSONNAGE SUPPRIMÉ (DEV) : RETIRÉ DU CLAN, ET RETOUR À LA GESTION DU CAMP");
+titre("2. UN PERSONNAGE SUPPRIMÉ (DEV) : RETIRÉ DU CLAN, ET RETOUR AUX PERSONNAGES");
 await section(async () => {
   const r = await p1.evaluate(async () => {
     window.__docs = window.__docs || {};
-    window.__docs["Systeme_Parties/P1"] = { Camp: { Membres: { H1: { Nom: "Thorin", Tache: "chasser" }, H2: { Nom: "Lyra", Recrue: "H1" }, PNJ_A: { Nom: "Myrto" } }, Intendant: "H1" },
+    window.__docs["Systeme_Parties/P1"] = { Camp: { Membres: { H1: { Nom: "Thorin" }, H2: { Nom: "Lyra" }, PNJ_A: { Nom: "Myrto" } } },
       Expedition: { En_Cours: true, Membres: ["H1", "H2"], Suiveurs: ["H1"] } };
     window.__docs["Personnages/H1"] = { ID_Partie: "P1", Prenom_Personnage: "Thorin" };
     window.__majs = [];
     let gestion = 0;
-    const avant = window.GESTION_CAMP;
-    window.GESTION_CAMP = Object.assign({}, avant || {}, { ouvrir: () => { gestion++; return true; } });
+    const avant = window.GRIMOIRE_MEMBRES;
+    window.GRIMOIRE_MEMBRES = Object.assign({}, avant || {}, { ouvrir: () => { gestion++; return true; } });
     document.getElementById("champ-id-personnage").value = "H1";
     await window.validerSuppressionPerso();
-    window.GESTION_CAMP = avant;
+    window.GRIMOIRE_MEMBRES = avant;
     const m = window.__majs.find(x => x.chemin === "Systeme_Parties/P1" && Object.keys(x.data).some(k => /^Camp\.Membres\.H1$/.test(k)));
     return { gestion, cles: m ? Object.keys(m.data) : null, data: m ? m.data : null };
   });
   verifier("retiré des membres du clan (Camp.Membres.H1)", r.cles && r.cles.includes("Camp.Membres.H1"), JSON.stringify(r.cles));
-  verifier("…l'intendance libérée, la recrue qu'il amenait oubliée", r.cles && r.cles.includes("Camp.Intendant") && r.data["Camp.Intendant"] === null && r.cles.includes("Camp.Membres.H2.Recrue"));
   verifier("…et retiré de l'expédition en cours (membres, suiveurs)", r.data && JSON.stringify(r.data["Expedition.Membres"]) === '["H2"]' && JSON.stringify(r.data["Expedition.Suiveurs"]) === "[]");
-  verifier("une fois fait : la page de la Gestion du camp", r.gestion === 1);
+  verifier("une fois fait : la page Personnages", r.gestion === 1);
 });
 
 titre("3. LE MARQUE-PAGE VIOLET : TOUT AU BOUT DROIT DU LIVRE, PENCHÉ À DROITE, UNE SILHOUETTE");

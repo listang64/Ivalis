@@ -105,12 +105,6 @@ const CP = await import(path.join(RACINE, 'camp_pur.js'));
 
 titre("1. LES RÈGLES (camp_pur.js)");
 await section(async () => {
-  const pr = CP.promptRapportIntendant({ numero: 2, jours: 5, intendant: "Ara", heros: ["Thorin"], journal: ["La chasse rapporte 4 provisions."], evenements: [], caisse: 0, provisions: 3, jauge: 35,
-    moraux: [`Bors est ${CP.motMoral(75)}`], scenes: 1, presents: ["Ara", "Bors"] });
-  verifier("le rapport de l'intendant : des mots (« de bonne humeur », « la caisse est vide »), aucun chiffre de jeu", /Bors est de bonne humeur/.test(pr) && /la caisse est vide/.test(pr) && !/alentours/.test(pr) /* (v557) plus de ressources alentour */ && /AUCUN CHIFFRE/.test(pr)
-    && !/75|\/100|drachmes dans la caisse|0 drachmes|3 provisions/.test(pr), pr.slice(pr.indexOf("L'état"), pr.indexOf("L'état") + 140));
-  verifier("…les mots du moral, des vivres, de la caisse, des alentours", CP.motMoral(85) === "le cœur léger, joyeux" && CP.motMoral(5) === "au plus bas, à bout" && CP.motProvisions(0, 3) === "il ne reste plus aucune ressource au camp" /* (v538) */
-    && CP.motProvisions(100, 3) === "des réserves abondantes" && CP.motCaisse(500) === "la caisse est bien garnie" && !("motAlentours" in CP) /* (v557) */);
   const r = CP.REGLE_CLAN_LOYAL(["Ara", "Thalia"]);
   verifier("le clan est du côté des héros : jamais un traître, un complice, un menteur (ni le conseil du clan)", /Ara, Thalia/.test(r) && /traître, un complice, un menteur/.test(r) && /ni du conseil du clan/.test(r) && /Les antagonistes viennent d'ailleurs/.test(r));
 });
@@ -226,35 +220,6 @@ await section(async () => {
   verifier("le narrateur (Thémès) : le clan est du côté des héros, ses PNJ nommés", /LE CLAN EST DU CÔTÉ DES HÉROS/.test(ct) && /Vif/.test(ct) && /Ara/.test(ct) && !/Thorin/.test(ct.slice(ct.indexOf("LE CLAN"))), ct.slice(ct.indexOf("LE CLAN"), ct.indexOf("LE CLAN") + 160));
   const mg = lire("missions_guilde.js");
   verifier("les missions et leur plan aussi (plus d'intrigue où un PNJ du clan est mauvais)", /Rien d'anachronique, rien de farfelu ; pas de technologie moderne\.\$\{regleClan\(\)\}/.test(mg) && /avec ses secrets\.\$\{regleClan\(\)\}/.test(mg));
-});
-
-titre("4. LE RETOUR : LE RAPPORT D'ABORD, PUIS LE CAMP, PUIS LE CONSEIL EXTRAORDINAIRE");
-await section(async () => {
-  const r = await p.evaluate(async () => {
-    let ouvert = false, ouvertures = 0;
-    window.CAMP_SCENE.ouvert = () => ouvert;
-    window.CAMP_SCENE.ouvrir = async () => { ouvertures++; ouvert = true; setTimeout(() => window.CONSEIL.veiller(), 0); return true; };
-    const d = window.__docs["Systeme_Parties/P1"];
-    window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d)));          // l'expédition en cours, vue par ce poste
-    delete d.Expedition;
-    d.Camp.Dernier_Retour = { Numero: 1, Jours: 4, Membres: ["H1", "PNJ_THEMES_P1", "PNJ_DEX"] };
-    d.Camp.Conseil_Extraordinaire = { Raison: "Plus de vivres", Le: Date.now() };
-    d.Camp.Provisions = 0;
-    window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d)));          // le retour
-    await new Promise(r => setTimeout(r, 600));
-    const avantRapport = { ouvertures, conseil: !!window.__docs["Systeme_Parties/P1"].Conseil, vue: window.CONSEIL.ouverte() };
-    d.Camp.Dernier_Rapport = { Expedition: 1, Intendant: "PNJ_ARA", Texte: "De retour au camp, Ara nous fait son rapport : « On a mangé maigre. »", Le: Date.now() };
-    window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(d)));          // le rapport, dans le récit
-    await new Promise(r => setTimeout(r, 3000));
-    const pendantLecture = { ouvertures, conseil: !!window.__docs["Systeme_Parties/P1"].Conseil };
-    return { avantRapport, pendantLecture, delai: window.EXPEDITION.delaiLecture(d.Camp.Dernier_Rapport.Texte) };
-  });
-  verifier("le groupe revient : ni camp, ni conseil extraordinaire tant que le rapport n'est pas là", r.avantRapport.ouvertures === 0 && !r.avantRapport.conseil && !r.avantRapport.vue, JSON.stringify(r.avantRapport));
-  verifier("…le rapport dans le récit : le temps de le lire (9 s au moins), rien ne s'ouvre", r.pendantLecture.ouvertures === 0 && !r.pendantLecture.conseil && r.delai >= 9000, JSON.stringify(r));
-  await p.waitForTimeout(Math.max(0, r.delai - 3000) + 1500);
-  const f = await p.evaluate(() => ({ conseil: window.__docs["Systeme_Parties/P1"].Conseil || null, vue: window.CONSEIL.ouverte() }));
-  verifier("…puis le camp s'ouvre tout seul, et le conseil extraordinaire s'y réunit", f.conseil && f.conseil.Extraordinaire && f.vue, JSON.stringify({ c: f.conseil && f.conseil.Extraordinaire, vue: f.vue }));
-  await p.evaluate(() => window.CONSEIL.fermerVue());
 });
 
 titre("5. LA TÂCHE : ANNULER EN FORÇANT LE VOTE (DEV)");

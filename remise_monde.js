@@ -8,15 +8,15 @@
 //  Depuis v330 / v563 / v564, tout ce qui naît en jeu porte sa partie (ID_Partie) : seules les vieilles fiches ne la
 //  portent pas. Une seule partie de test tourne : on efface au lieu de migrer.
 //
-//    · GARDÉS : les héros (Personnages, jamais touchés), le camp (ressources, tâches, réputation par région), Thémès
+//    · GARDÉS : les héros (Personnages, jamais touchés), le camp (sa place, sa caisse, la réputation par région), Thémès
 //      et les PNJ membres du camp — ceux de cette partie et ceux des autres camps —, les boîtes des régions et leurs
 //      descriptions (Carte_Livre, Cartes_Regionales).
 //    · EFFACÉS : tous les lieux (Monde_Lieux), tous les bâtiments (Monde_Batiment), les autres PNJ (Monde_PNJ) ; dans
 //      la partie, le registre des lieux connus, les âmes et liens des PNJ effacés, les souvenirs, les discussions et
 //      RP privés, le conseil, la mission et ses archives, le récit (Messages_Chat, Recits_Chapitres, Recits_Textes) ;
 //      les images de tout cela sur Cloudinary (jamais une image encore portée par une fiche gardée).
-//    · LA PARTIE : le groupe revient au camp (une expédition en route rentre, son chariot avec elle), plus de lieu
-//      actuel, de voyage, de mission, ni de repère de l'éclaireur ; le livre repart de « Vous êtes au camp. ».
+//    · LA PARTIE : le groupe revient au camp (une expédition en route rentre), plus de lieu
+//      actuel, de voyage, de mission, ni de repère de l'ancien éclaireur ; le livre repart de « Vous êtes au camp. ».
 //
 //  D'abord un APERÇU (lecture seule) ; puis, sur confirmation, une SAUVEGARDE téléchargée (tout ce qui va partir, en
 //  JSON) avant le moindre effacement. `planRemise` est pur : le banc le nourrit directement (corrections_v565.mjs).
@@ -25,7 +25,7 @@ import { db } from "./firebase-config.js?v=2";
 import {
     doc, collection, getDoc, getDocs, query, where, writeBatch, updateDoc, addDoc, deleteField
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=39";
+import * as CP from "./camp_pur.js?v=40";
 import "./images_service.js";
 import "./images_cloudinary.js";
 

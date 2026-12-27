@@ -19,7 +19,7 @@ await testerEnPartie(async ({ p, wait }) => {
     const sorti = () => papier.evaluate(el => el.classList.contains('sorti'))
 
     // EN PARTIE : « Quitter » prend la place de « Sommaire » dans le bandeau ; l'adresse a disparu.
-    assert.deepEqual(await p.locator('.onglet-livre .libelle-livre').allTextContents(), ['Quitter', 'Carte', 'Lieux', 'Récit', 'Camp', 'Tâches', 'Personnages', 'Glossaire'])
+    assert.deepEqual(await p.locator('.onglet-livre .libelle-livre').allTextContents(), ['Quitter', 'Carte', 'Lieux', 'Récit', 'Expédition', 'Personnages', 'Glossaire'])
     assert(await compte.isHidden())
     assert.equal(await quitter.locator('.insigne-livre svg').count(), 1)
     const styles = await p.evaluate(() => ['quitter', 'lieux'].map(o => { const c = getComputedStyle(document.querySelector('[data-onglet=' + o + '] .libelle-livre')); return [c.fontFamily, c.fontSize, c.color, c.fontWeight].join() }))
@@ -38,14 +38,9 @@ await testerEnPartie(async ({ p, wait }) => {
     await p.touchscreen.tap(1000, 780)
     assert(!await sorti(), 'un toucher ailleurs referme')
     assert.deepEqual(await p.evaluate(() => __appels), [])
-    // Depuis le camp aussi.
-    await p.evaluate(() => CAMP_SCENE.ouvrir())
-    await p.waitForFunction(() => CAMP_SCENE.ouvert())
-    await wait(200)
     await quitter.tap()
-    await p.waitForFunction(() => !CAMP_SCENE.ouvert() && !CAMP_SCENE.enTransition())
-    assert(await sorti(), 'le choix s’affiche une fois revenu au livre')
     await wait(600)
+    assert(await sorti())
     // « Quitter la partie » : retour au sommaire, sans bandeau, l'adresse en haut.
     await p.tap('#grimoire-quitter-partie')
     await wait(1600)
@@ -65,7 +60,7 @@ await testerEnPartie(async ({ p, wait }) => {
         const r = await p.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect().toJSON()
             return { c: b('#grimoire-btn-compte'), page: b('#grimoire-page-2'), roue: b('#grimoire-btn-parametres svg'), q: b('#grimoire-btn-quitter') } })
         assert(r.c.top >= 0 && r.c.top < 40 && r.c.left >= 0 && r.c.right <= width, 'l’adresse, en haut de la fenêtre à ' + width)
-        assert(r.roue.width <= 22 && r.roue.right > r.page.right - r.page.width * .16 && r.roue.right < r.page.right && r.roue.bottom > r.page.bottom - r.page.height * .12 && r.roue.bottom < r.page.bottom, 'la roue, petite, en bas à droite de la page à ' + width + JSON.stringify(r))
+        assert(r.roue.width <= 22 && r.roue.left < 20 && r.roue.bottom > height - 30 && r.roue.bottom <= height, 'la roue, petite, en bas à gauche de la fenêtre (v671) de la page à ' + width + JSON.stringify(r))
         assert(await p.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.closest('button'), { x: r.page.right - (width > 500 ? 20 : 8), y: r.page.bottom - (width > 500 ? 30 : 8) }), 'le coin de la page reste libre à ' + width)
         assert(r.q.bottom < r.roue.top || r.q.right < r.roue.left, 'elle ne touche pas Quitter')
         await capture('v670-sommaire-' + width)

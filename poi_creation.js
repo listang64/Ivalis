@@ -188,8 +188,6 @@ window.creerLieuPoi = async function(options) {
     // Garder les coordonnées pour les trajets et le registre.
     if (window.VILLAGES_REGIONAUX && typeof window.appliquerLieuLocal === "function") window.appliquerLieuLocal(id, fiche);
     console.log(`[MIA_POI] 🏛️ « ${lieu.nom} » (${lieu.type}) est né : ${fiche.Batiments_Prevus.length} bâtiment(s) prévu(s), créé(s) quand le groupe y entrera.`);
-    // L'éclaireur laisse la première visite déclencher l'illustration (decouvertes.js).
-    if (o.sansImages) return { id, nom: lieu.nom, type: lieu.type, fiche, graine, batiments, images: Promise.resolve({}) };
     const images = (async () => {
         const maj = {};
         try {

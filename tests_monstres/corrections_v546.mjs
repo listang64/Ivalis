@@ -93,7 +93,7 @@ await p.waitForTimeout(1500);
 
 // (v563) Nico : « tu vas rajouter dans le bandeau menu haut un bouton Lieux » (corrections_v563).
 // (v670) « enlève le bouton Sommaire et mets à la place : Quitter » (corrections_v670).
-const ONGLETS = "Quitter|Carte|Lieux|Récit|Camp|Tâches|Personnages|Glossaire";
+const ONGLETS = "Quitter|Carte|Lieux|Récit|Expédition|Personnages|Glossaire";
 const etat = () => p.evaluate(() => {
   const menu = document.getElementById("menu-livre"), r = menu && menu.getBoundingClientRect();
   const onglets = menu ? [...menu.querySelectorAll(".onglet-livre")] : [];
@@ -114,7 +114,7 @@ await section(async () => {
   verifier("le bandeau est là, collé en haut, sur toute la largeur", r.menu && Math.abs(r.haut) < 1 && Math.abs(r.gauche) < 1 && Math.abs(r.droite - r.vw) < 1, JSON.stringify(r).slice(0, 160));
   verifier("les onglets, dans l'ordre : " + ONGLETS, r.noms === ONGLETS, r.noms);
   verifier("chacun ouvre sa double page (sommaire, carte, récit, camp, mission, membres ; le glossaire rien)",
-    r.actions === "quitter|marque-page|marque-lieux|marque-recit|camp-livre|marque-mission|marque-heros|glossaire", r.actions);
+    r.actions === "quitter|marque-page|marque-lieux|marque-recit|marque-expedition|marque-heros|glossaire", r.actions);
   const hp = await p.evaluate(() => {
     const b = document.getElementById("menu-livre-son");
     return b && { action: b.dataset.action, svg: !!b.querySelector("svg"), dernier: b === b.parentNode.lastElementChild };
@@ -141,7 +141,7 @@ await section(async () => {
       && vagues.length === 2 && vagues[0].animationDirection !== vagues[1].animationDirection
       && vagues.every(v => v.animationName === "vague-ambre" && parseFloat(v.animationDuration) >= 8);
   }));
-  verifier("un insigne différent pour chacun des huit onglets (v670 : la porte de « Quitter » est un dessin)", deco.distincts === 7 && await p.evaluate(() => !!document.querySelector('[data-onglet="quitter"] .insigne-livre svg')), deco.distincts);
+  verifier("un insigne différent pour chacun des sept onglets (v671 : « Quitter » et « Expédition » sont des dessins)", deco.distincts === 5 && await p.evaluate(() => !!document.querySelector('[data-onglet="quitter"] .insigne-livre svg')), deco.distincts);
   verifier("le livre est posé sous le bandeau", r.hautLivre >= r.bas - 1, `livre ${Math.round(r.hautLivre)} / bandeau ${Math.round(r.bas)}`);
   await cap("1-hors-partie");
 });
@@ -191,11 +191,8 @@ await section(async () => {
   await p.evaluate(() => document.querySelector("#grimoire-valider-partie").click());
   await p.waitForTimeout(3500);
   const r = await etat();
-  verifier("allumés : tous sauf le camp (pas de camp dans cette partie)", r.allumes === "quitter|carte|lieux|recit|taches|personnages|glossaire", r.allumes);
-  const camp = await p.evaluate(() => { window.CAMP = Object.assign(window.CAMP || {}, { lire: () => ({ nom: "Le camp" }) }); return true; });
-  await p.waitForTimeout(1700);   // (majBoutonCamp passe toutes les 1,5 s)
-  const c = await etat();
-  verifier("…le camp s'allume dès que la partie a son camp", camp && c.allumes.split("|").includes("camp"), c.allumes);
+  verifier("allumés : tous", r.allumes === "quitter|carte|lieux|recit|expedition|personnages|glossaire", r.allumes);
+  await p.evaluate(() => { window.CAMP = Object.assign(window.CAMP || {}, { lire: () => ({ nom: "Le camp" }) }); });
   await p.click('[data-onglet="carte"] .libelle-livre'); await p.waitForTimeout(3500);
   const k = await p.evaluate(() => ({ page: window.GRIMOIRE_PAGEFLIP.getCurrentPageIndex(), carte: window.GRIMOIRE.indexDe(window.GRIMOIRE.pagesCarte()[0]),
     actif: [...document.querySelectorAll(".onglet-livre.actif")].map(b => b.dataset.onglet).join("|") }));
@@ -266,12 +263,11 @@ await section(async () => {
   });
   const boutons = frise.locator(".piste-frise button");
   const sectionActive = section => p.waitForSelector('#sous-menu-livre.sorti[data-section="' + section + '"]', {timeout: 10000});
-  await p.click('[data-onglet="camp"]');
-  await sectionActive("camp");
+  await p.click('[data-onglet="personnages"]');
+  await sectionActive("personnages");
   await p.waitForTimeout(600);
-  verifier("les cinq actions du camp restent sous le menu", await boutons.count() === 5 && await p.isVisible("#menu-livre"));
+  verifier("les deux pages de Personnages, sous le menu", await boutons.count() === 2 && await p.isVisible("#menu-livre"));
   await p.click('[data-onglet="recit"]');
-  await p.waitForFunction(() => !window.CAMP_SCENE.ouvert() && !window.CAMP_SCENE.enTransition());
   await p.evaluate(() => {
     window.PERSOS_JOUEURS_PARTIE = [{prenom:"Hector", idPersonnage:"H1", idJoueur:"J1"}, {prenom:"Etha", idPersonnage:"H2", idJoueur:"J2"}];
     window.__jets = [];
@@ -314,13 +310,12 @@ await section(async () => {
   await p.evaluate(() => { window.CAMP.auCamp = () => true; });
   await p.click('[data-onglet="recit"]');
   await sectionActive("recit");
-  verifier("Au camp seul le raccourci Camp reste", await boutons.count() === 1 && await position.textContent() === "Camp");
+  verifier("Au camp seul le raccourci Camp reste", await boutons.count() === 1 && await position.textContent() === "Camp", await boutons.count() + " " + (await boutons.allTextContents()).join("|"));
   await position.click();
-  await sectionActive("camp");
-  verifier("Le raccourci ouvre le camp", await p.evaluate(() => window.CAMP_SCENE.ouvert()));
+  await sectionActive("expedition");
+  verifier("Le raccourci ouvre l'expédition", await p.evaluate(() => window.GRIMOIRE_GROUPE.ouverte()));
   await p.evaluate(() => { window.CAMP.auCamp = () => false; window.PARTIE_DATA.Lieu_Actuel = ""; window.livreRecitPartie(window.PARTIE_DATA); });
   await p.click('[data-onglet="recit"]');
-  await p.waitForFunction(() => !window.CAMP_SCENE.ouvert() && !window.CAMP_SCENE.enTransition());
   await frise.waitFor({state:"hidden", timeout:8000});
   verifier("En pleine nature sans action, le sous-bandeau se range", await frise.getAttribute("aria-hidden") === "true");
   await p.evaluate(() => { window.CLASSES_CACHE = window.CLASSES_PAR_DEFAUT; window.GRIMOIRE_CREATION.commencer(); });
@@ -343,7 +338,7 @@ await section(async () => {
   await frise.waitFor({state:"hidden", timeout:3000});
   const mouvements = await p.evaluate(() => window.glissements);
   verifier("Chaque sous-bandeau descend puis remonte, y compris au passage des peuples aux classes",
-    ["camp","recit","races","classes"].every(s => mouvements.includes(s + "↓") && mouvements.includes(s + "↑"))
+    ["personnages","recit","races","classes"].every(s => mouvements.includes(s + "↓") && mouvements.includes(s + "↑"))
       && mouvements.join(",").includes("races↑,classes↓"), mouvements.join(","));
 });
 

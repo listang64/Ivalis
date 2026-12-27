@@ -6,10 +6,8 @@ import * as CP from "../camp_pur.js";
 
 function simulation() {
     const partie = {
-        Camp: { Caisse: 300, Entretien: 4, Membres: {
-            H: { Type: "heros", Moral: 40 }, P: { Type: "pnj", Moral: 50 },
-            C: { Type: "pnj", Moral: 32, Tache: "chasser", Blessure_Chasse: { Jours: 3, Interdit: "tout" } }
-        }},
+        Camp: { Caisse: 300, Membres: { H: { Type: "heros" }, P: { Type: "pnj" }, C: { Type: "pnj" } } },
+        Position_Groupe: { Region: 7, x: .2, y: .5 },
         Expedition: { Numero: 1, Montee: true, Emplacements: [{ Perso: "H" }, { Perso: "P" }] }
     };
     const docs = { "Systeme_Parties/P": partie, "Date_En_Jeu/actuelle": { Jour: "355", Annee: "1" } };
@@ -55,7 +53,7 @@ function simulation() {
     return { route, partie, docs, ctx };
 }
 
-test("25 jours aller et retour, changement d’année, deux écrans, aucun double débit", async () => {
+test("25 jours aller et retour, changement d’année, deux écrans : chaque jour compte une fois", async () => {
     const { route, partie, docs } = simulation();
     await route("aller", 12);
     assert.equal(partie.Expedition.Jours,12);
@@ -63,34 +61,13 @@ test("25 jours aller et retour, changement d’année, deux écrans, aucun doubl
     const { Camp, resume } = CP.retourExpedition(partie);
     assert.deepEqual(docs["Date_En_Jeu/actuelle"], { Jour:"15", Annee:"2" });
     assert.equal(resume.Jours,25);
-    assert.equal(Camp.Jours_Ecoules,25);
-    assert.deepEqual(resume.Entretien, { Jours:25, Depense:75, Impayes:0 });
-    assert.equal(Camp.Membres.C.Moral,82);
-    assert.equal(Camp.Membres.P.Moral,50);
-    assert.equal(Camp.Membres.H.Moral,40);
-    assert.equal(Camp.Membres.C.Blessure_Chasse,undefined);
-    assert.match(CP.rapportDuCamp(resume).lignes.join(" "),/25 jours : 75 drachmes/);
-    assert.equal(CP.rapportDuCamp(resume).lignes.filter(l=>/entretien/i.test(l)).length,1);
+    assert.equal(Camp.Caisse,300);      // (v671) plus d'entretien
 });
 
-test("Trajet d’un jour et saut du calendrier, les impayés baissent le moral", async () => {
+test("Le saut du calendrier compte chaque jour une fois", async () => {
     const { partie, route, ctx } = simulation();
-    partie.Camp.Caisse = 0;
-    partie.Camp.Membres.C.Tache = null;
     await route("court",1);
     assert.equal(partie.Expedition.Jours,1);
-    assert.equal(partie.Camp.Membres.C.Moral,29);
-    const sim = await ctx.CAMP.simulerJours(partie,[{cle:"j2"},{cle:"j3"},{cle:"j3"}]);
-    assert.equal(sim.maj.Camp.Membres.C.Moral,23);
-    assert.equal(sim.maj.Expedition.Entretien.Impayes,3);
-    assert.equal(sim.maj.Expedition.Entretien.Depense,0);
-});
-
-test("Même au pire tirage, la chasse ne blesse plus et le bilan sépare cuisine et ventes", () => {
-    const camp = { Entretien:4, Caisse:10, Membres:{ C:{Tache:"chasser"}, A:{Tache:"cuisiner"} } };
-    const r = CP.journeeDuCamp({camp, expedition:{En_Cours:true}},()=>0);
-    assert.equal(r.camp.Membres.C.Blessure_Chasse,undefined);
-    assert.equal(r.camp.Caisse,8);
-    assert.equal(r.expedition.Entretien.Depense,5);
-    assert.equal(CP.bilanEntretien({Jours:10}),"");
+    const sim = await ctx.CAMP.simulerJours(partie,[{cle:"j2"},{cle:"j3"}]);
+    assert.equal(sim.maj["Expedition.Jours"] ?? sim.maj.Expedition.Jours,3);
 });

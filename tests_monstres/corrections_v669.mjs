@@ -81,7 +81,7 @@ await testerEnPartie(async ({ p, wait }) => {
     // LES SIGNES DE LA PAGE DE GAUCHE.
     const ligne = id => p.locator('.forge-action .forge-nom-effet[data-bulle-effet=' + id + ']')
     assert.equal(await ligne('LOURDE').locator('.signe-forge').textContent(), '🪓')
-    assert.equal(await ligne('EFF_PEUR').locator('.signe-forge .gt-orbe').count(), 1)
+    assert.equal(await ligne('EFF_PEUR').locator('.signe-forge .gt-orbe').count(), 0, 'pas de sphère au Grimoire : pas de sphère ici (v671)')
     // LA SURPUISSANCE : une bulle dorée à droite de l'arme, et les chances en doré.
     const bulle = p.locator('.forge-bulle-surpuissance'), chance = ligne('EFF_PEUR').locator('.chance')
     assert.equal(await bulle.count(), 0)
@@ -168,8 +168,7 @@ await testerEnPartie(async ({ p, wait }) => {
     assert.match(await g.locator('.gt-erreur').textContent(), /minimum dépasse/)
     const effacer = g.locator('[data-gt=effacer-filtres]')
     assert(await effacer.isVisible())
-    const [be, bp] = await Promise.all([effacer.boundingBox(), g.locator('.gt-plages').boundingBox()])
-    assert(Math.abs(be.width - be.height) < 1 && be.width >= 40 && be.y >= bp.y - 6 && be.y + be.height <= bp.y + bp.height + 6, 'rond, gros, sur la ligne du haut')
+    assert.equal((await effacer.innerText()).trim(), 'Effacer les filtres')      // (v671) plus de croix
     await capture('grimoire-effacer')
     await effacer.click()
     assert(await effacer.isHidden())

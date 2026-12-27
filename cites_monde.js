@@ -1,7 +1,7 @@
 // Deux lieux communs à tous les mondes, avec une découverte propre à chaque groupe.
 import { db } from "./firebase-config.js?v=2";
 import { doc, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import { fusionnerDecouverte, rangEtat } from "./exploration_pur.js?v=1";
+import { fusionnerDecouverte, rangEtat } from "./exploration_pur.js?v=2";
 
 export const CITES = [
     {

@@ -372,9 +372,9 @@ window.placePoiValable = placePoiValable;
 // une halte sur la route (Poi_Prevu.Dialogue) : la discussion de la route (discussion_privee.js).
 const CHANCE_DIALOGUE = 0.3;
 const aDesSuiveurs = () => (Array.isArray(partie.Suiveurs) ? partie.Suiveurs : []).some(x => x && x.id && (x.etat || "avec") === "avec");
-// (v563) Le voyage RP (voyage_rp.js) : pas de POI en cherchant un lieu (la trouvaille, c'est lui), en rentrant au camp,
-// ni pour le convoi du camp. `o.toujours` : la place d'une trouvaille, au point `o.f` de la route.
-const MODES_SANS_POI = ["chercher", "retour_camp", "camp"];
+// (v563) Le voyage RP (voyage_rp.js) : pas de POI en cherchant un lieu (la trouvaille, c'est lui) ni en rentrant au camp.
+// `o.toujours` : la place d'une trouvaille, au point `o.f` de la route.
+const MODES_SANS_POI = ["chercher", "retour_camp"];
 function planifierPoi(v, k, o = {}) {
     if (!v || v.Type !== "region") return null;
     if (!o.toujours && v.RP && MODES_SANS_POI.includes(v.RP.Mode)) return null;
@@ -504,17 +504,12 @@ async function transactionUneFois(fn, options, peutReessayer) {
                 if (r.maj.Voyage_Groupe) Object.assign(r.maj.Voyage_Groupe, datesDuJour(date));
                 else Object.assign(r.maj, champsVoyage(datesDuJour(date)));
             }
+            const campDeplace = campQuiSuit(data, r.maj?.Position_Groupe);
+            if (campDeplace) r.maj["Camp.Position"] = campDeplace;
             let simulation;
             if (r.date && data.Camp && window.CAMP?.simulerJours) {
-                const d = { ...data, Position_Groupe: r.maj.Position_Groupe || data.Position_Groupe };
-                if (r.maj["Camp.Deplacement"]) {
-                    d.Camp = { ...data.Camp, Deplacement: r.maj["Camp.Deplacement"] };
-                    delete d.Camp.Deplacement_Vote;
-                    delete r.maj["Camp.Deplacement"];
-                    delete r.maj["Camp.Deplacement_Vote"];
-                }
                 const jour = { cle: `date:${r.date.Annee}:${r.date.Jour}`, dateJeu: texteDate(r.date) };
-                simulation = await window.CAMP.simulerJours(d, [jour], depart ? texteDate(datesDuJour(date).Date_Avant) : "");
+                simulation = await window.CAMP.simulerJours(data, [jour], depart ? texteDate(datesDuJour(date).Date_Avant) : "");
                 if (simulation) Object.assign(r.maj, simulation.maj);
             }
             if (r.maj && Object.keys(r.maj).length) tx.update(refPartie(), r.maj);
@@ -531,6 +526,14 @@ async function transactionUneFois(fn, options, peutReessayer) {
     }
 }
 window.transactionVoyageGroupe = transaction;
+// (v671) Nico : « à chaque fois que le groupe se déplace dans une autre région, le camp se place aléatoirement dans un rayon
+// de 2 jours de marche autour du centre de la région nouvellement visitée » (camp.js, placeDuCamp). Sauf en y rentrant :
+// le camp n'a pas à fuir le groupe qui revient d'une autre région.
+function campQuiSuit(data, position) {
+    const region = Number(position?.Region), v = data.Voyage_Groupe;
+    if (!data.Camp || !region || region === Number(data.Position_Groupe?.Region) || v?.RP?.Mode === "retour_camp") return null;
+    return window.CAMP?.placeDuCamp?.(region, [position, v?.Arrivee, v?.Suite?.Arrivee]) || null;
+}
 // (v475) La date de la veille et celle du jour, gardées sur le voyage : chaque
 // poste fait rouler la date en haut du livre (afficherDateVoyage).
 function datesDuJour(date) {
@@ -565,21 +568,12 @@ function champsDepart(data, v, votes) {
             ...champsVoyage(lancerJournee(v, 1, undefined, data)),
             Voyages_Effectues: numero,
             Lieu_Actuel: "", Situation: SITUATION_NATURE,
-            ...champsConvoi(data, v), Voyage_A_Reprendre: deleteField()
+            Voyage_A_Reprendre: deleteField()
         },
         resultat: { demarre: true, lieuQuitte: data.Lieu_Actuel || "", numero }
     };
 }
 
-// (v563) LE CONVOI DU CAMP (voyage_rp.js, mode « camp ») : au départ, le clan entier se met en route
-// (deplacement_camp.js veille sur lui : chaque jour de route, puis le camp qui se pose à l'arrivée ou à l'arrêt).
-function champsConvoi(data, v) {
-    if (!(v && v.RP && v.RP.Mode === "camp") || !data.Camp || (data.Camp.Deplacement && data.Camp.Deplacement.En_Cours)) return {};
-    const d = window.DATE_EN_JEU_ACTUELLE || {};
-    return { "Camp.Deplacement": { En_Cours: true, Jours: 0, Depart: data.Camp.Position || null, Voyage: v.Id,
-                                   Debut: { Le: Date.now(), Date_Jeu: d.jour ? `Jour ${d.jour} de l'an ${d.annee || "?"}` : "" } },
-             "Camp.Deplacement_Vote": deleteField() };
-}
 // (v563) Les jours d'un voyage RP en deux étapes (deux régions) : ceux d'avant, ceux-ci, ceux de la suite.
 const joursTotal = (v) => (Number(v && v.RP && v.RP.Jours_Avant) || 0) + (Number(v && v.Jours) || 0) + (Number(v && v.Suite && v.Suite.Jours) || 0);
 window.joursTotalVoyage = (v) => joursTotal(v || voyage);
@@ -608,11 +602,9 @@ window.proposerVoyageGroupe = async function(proposition) {
     if (!prop) return null;
     if (bloqueParCombat()) { quitterChoix(); return { combat: true }; }
     // (v483) Le clan nomade : on ne quitte pas le camp sans expédition montée (expedition.js).
-    // (v563) Le convoi du camp (le clan entier part, voyage_rp.js) n'a pas d'expédition à monter.
-    const convoi = !!(prop.rp && prop.rp.Mode === "camp");
-    const refusCamp = !convoi && window.EXPEDITION && typeof window.EXPEDITION.refusDepart === "function" ? window.EXPEDITION.refusDepart() : "";
+    const refusCamp = window.EXPEDITION && typeof window.EXPEDITION.refusDepart === "function" ? window.EXPEDITION.refusDepart() : "";
     // (v516) Nico : « si on se déplace sur la map sans expédition lancée, ça ouvre la page Expédition » (celle du
-    // livre, la même que les feuilles du camp) : on y monte l'expédition, on y prend place, on y nomme l'intendant.
+    // livre) : on y monte l'expédition, on y prend place.
     if (refusCamp) {
         quitterChoix();
         if (window.LOUPE_CARTES && window.LOUPE_CARTES.etat() !== "repos") window.LOUPE_CARTES.fermerVite();
@@ -638,7 +630,6 @@ window.proposerVoyageGroupe = async function(proposition) {
     const r = await transaction((data) => {
         const actuel = data.Voyage_Groupe;
         if (actuel && actuel.Etat) return { resultat: { occupe: true } };
-        if (convoi && data.Camp && data.Camp.Deplacement && data.Camp.Deplacement.En_Cours) return { resultat: { occupe: true } };
         const accord = data.Depart_Recit;
         if (prop.accord) {
             if (accord?.Id !== prop.accord || !accord.Analyse || accord.Expire <= Date.now() || data.IA_En_Cours ||
@@ -652,7 +643,7 @@ window.proposerVoyageGroupe = async function(proposition) {
             const depart = { ...v, ...lancerJournee(v, 1, undefined, data) };
             Object.keys(depart).forEach(k => { if (depart[k] === null) delete depart[k]; });
             return { maj: { ...maj, Voyage_Groupe: depart, Voyages_Effectues: numero, Lieu_Actuel: "", Situation: SITUATION_NATURE,
-                            ...champsConvoi(data, v), Voyage_A_Reprendre: deleteField() },
+                            Voyage_A_Reprendre: deleteField() },
                      resultat: { demarre: true, lieuQuitte: data.Lieu_Actuel || "", numero } };
         }
         return { maj, resultat: { vote: true } };
@@ -693,7 +684,6 @@ window.forcerVoyageGroupe = async function() {
     if (voyage.Etat === "nuit") return window.choisirNuitVoyageGroupe("repartir", { forcer: true });
     if (voyage.Etat === "poi") return window.voterPoiGroupe("oui", { forcer: true });
     if (voyage.Etat === "halte") return window.choisirHalteGroupe("reprendre", { forcer: true });
-    if (voyage.Etat === "arret") return window.voterArretVoyageGroupe("oui", { forcer: true });
     const r = await transaction((data) => {
         const v = data.Voyage_Groupe;
         if (!memeVoyage(v, id) || v.Etat !== "vote") return null;
@@ -882,64 +872,13 @@ async function reprendreApresDialogue(id) {
 }
 window.reprendreApresDialogueVoyage = reprendreApresDialogue;
 
-// (v563) LE CONVOI DU CAMP S'ARRÊTE. Nico : « les joueurs peuvent choisir d'arrêter eux-mêmes le convoi ». Un joueur le
-// demande : la marche se fige là où elle en est (Etat « arret ») ; tous d'accord, le voyage s'achève ici et le camp s'y
-// pose (deplacement_camp.js) ; un seul « non », la marche reprend jusqu'au bout de la journée.
-function partEnCours(v, maintenant) {
-    const t = troncon(v), duree = Number(v.Duree_Marche_Ms) || 0, delai = Number(v.Delai_Depart_Ms) || 0;
-    const x = duree > delai ? (maintenant - (Number(v.Debut_Marche) || 0) - delai) / (duree - delai) : 1;
-    return arrondi(t.de + (t.a - t.de) * adoucir(x));
-}
+// Une rencontre imposée par la région : le voyage s'achève là où elle survient.
 function arretAccepte(v, f) {
     const ici = pointDuVoyage(v, f), n = Number(v.Arrivee.Region);
-    return { maj: { Voyage_Groupe: deleteField(), Voyage_Termine: { Id: v.Id, Le: Date.now(), Arret: true },
+    return { maj: { Voyage_Groupe: deleteField(), Voyage_Termine: { Id: v.Id, Le: Date.now() },
                     Position_Groupe: { Region: n, x: arrondi(ici.x), y: arrondi(ici.y) }, Lieu_Actuel: "", Situation: SITUATION_NATURE },
-             resultat: { arrivee: true, arret: true, region: n, lieu: "", rp: v.RP || null, jours: (Number(v.RP && v.RP.Jours_Avant) || 0) + (Number(v.Jour) || 1) } };
+             resultat: { arrivee: true, region: n, lieu: "", rp: v.RP || null, jours: (Number(v.RP && v.RP.Jours_Avant) || 0) + (Number(v.Jour) || 1) } };
 }
-const convoiEnMarche = (v) => !!(v && v.Etat === "marche" && v.RP && v.RP.Mode === "camp");
-window.demanderArretVoyageGroupe = async function() {
-    const id = voyage && voyage.Id;
-    if (!id || !convoiEnMarche(voyage)) return null;
-    const moi = idJoueur();
-    const r = await transaction((data) => {
-        const v = data.Voyage_Groupe;
-        if (!memeVoyage(v, id) || !convoiEnMarche(v) || !votantsDe(v).some(x => x.id === moi)) return null;
-        const f = partEnCours(v, Date.now()), votes = { [moi]: "oui" };
-        if (votantsDe(v).every(x => votes[x.id] === "oui")) return arretAccepte(v, f);
-        return { maj: champsVoyage({ Etat: "arret", Arret: { f, Par: nomDe(v, moi), Votes: votes, Le: Date.now() } }), resultat: { vote: true } };
-    });
-    clic();
-    if (r && r.arret) annoncerArrivee(r, analyserLeTerrain());
-    return r;
-};
-window.voterArretVoyageGroupe = async function(reponse, options) {
-    const id = voyage && voyage.Id;
-    if (!id) return null;
-    const moi = idJoueur();
-    const forcer = !!(options && options.forcer) && estDev();
-    const r = await transaction((data) => {
-        const v = data.Voyage_Groupe;
-        if (!memeVoyage(v, id) || v.Etat !== "arret" || !v.Arret) return null;
-        const votants = votantsDe(v);
-        if (!forcer && !votants.some(x => x.id === moi)) return null;
-        const votes = { ...(v.Arret.Votes || {}) };
-        if (forcer) votants.forEach(x => { votes[x.id] = "oui"; }); else votes[moi] = reponse === "non" ? "non" : "oui";
-        const f = Number(v.Arret.f) || 0;
-        if (!forcer && votes[moi] === "non") {
-            const k = Number(v.Jour) || 1, fin = journee(v, k).a;
-            const vv = { ...v, Segment: { de: f, a: fin }, Poi_Prevu: null };
-            const { delai, duree } = dureeMarche(vv, f, fin, 300);
-            return { maj: champsVoyage({ Etat: "marche", Arret: null, Segment: { de: f, a: fin }, Debut_Marche: Date.now(), Duree_Marche_Ms: duree, Delai_Depart_Ms: delai,
-                                         Arret_Refuse: { Par: nomDe(v, moi), Le: Date.now() } }),
-                     resultat: { reprise: true } };
-        }
-        if (!votants.every(x => votes[x.id] === "oui")) return { maj: { "Voyage_Groupe.Arret.Votes": votes }, resultat: { vote: true } };
-        return arretAccepte(v, f);
-    });
-    clic();
-    if (r && r.arret) annoncerArrivee(r, analyserLeTerrain());
-    return r;
-};
 setInterval(() => {
     if (document.hidden || !voyage || voyage.Etat !== "dialogue" || partie.Discussion_Route) return;
     if (Date.now() - (Number(voyage.Dialogue && voyage.Dialogue.Le) || 0) > 60000) reprendreApresDialogue(voyage.Id);
@@ -953,7 +892,7 @@ setInterval(() => {
 // le lui donne, avec le lieu, ses bâtiments et ses habitants).
 async function annoncerArrivee(r, terrain) {
     if (!window.ID_PARTIE_COURANTE) return;
-    // (v563) De retour au camp : le retour de l'expédition fait le récit (le rapport de l'intendant, retour_camp.js).
+    // De retour au camp : la fin de l'expédition remet le récit à zéro (expedition.js, revenir).
     if (r.rp && r.rp.Mode === "retour_camp") return;
     let nom = "", image = "";
     if (r.lieu) {
@@ -969,16 +908,13 @@ async function annoncerArrivee(r, terrain) {
     const date = window.DATE_EN_JEU_ACTUELLE || {};
     const ou = nom ? `arrive à destination : ${nom}` : "arrive à destination, en pleine nature";
     let texte = `*Le groupe ${ou}.* (Narrateur, décris de manière immersive leur arrivée, l'atmosphère et ce qu'ils voient en premier, d'après ce que tu sais du lieu et de ses environs ; le récit tourne autour de ce lieu.)`;
-    // (v563) Le voyage RP : la recherche bredouille, le camp qui s'installe.
+    // (v563) Le voyage RP : la recherche bredouille.
     const rp = r.rp || null, j = Math.max(1, Number(r.jours) || 1), region = nomRegion(r.region);
     if (r.rencontre) {
         const sujet = [r.rencontre.nom,r.rencontre.variante].filter(Boolean).join(" — ");
         texte = `*Le groupe suspend sa marche en ${region}.* (Narrateur, joue maintenant cette rencontre imposée : ${sujet}. Respecte le type et la variante, la culture et le terrain. Laisse les héros réagir. Aucun nouveau lieu, aucun second événement, la destination reste à atteindre.)`;
     }
     if (rp && rp.Mode === "chercher") texte = `*Après ${j} jour${j > 1 ? "s" : ""} de route et de recherches, le groupe n'a trouvé aucune trace de ${rp.Nom || "ce qu'il cherchait"}.* (Narrateur, décris ce retour bredouille : la fatigue, les fausses pistes, le doute ; il leur faudra d'autres indices — une rumeur, un guide, une carte — avant de chercher encore. Ne leur fais pas trouver le lieu.)`;
-    if (rp && rp.Mode === "camp") texte = r.arret
-        ? `*Le clan décide de s'arrêter ici, en ${region}, et y installe son camp.* (Narrateur, décris l'installation du camp en ce lieu : les tentes qu'on dresse, le feu, les premiers regards sur les environs.)`
-        : `*Après ${j} jour${j > 1 ? "s" : ""} de route, le clan arrive en ${region} et y installe son camp.* (Narrateur, décris l'arrivée du convoi et l'installation du camp : les tentes qu'on dresse, le feu, les premiers regards sur les environs.)`;
     try {
         await addDoc(collection(db, "Messages_Chat"), {
             ID_Partie: window.ID_PARTIE_COURANTE, ...AUTEUR_DESTIN,
@@ -1252,6 +1188,7 @@ async function teleporter(cible) {
     if (!window.ID_PARTIE_COURANTE || !estDev()) return false;
     const pos = { Region: Number(cible.Region), x: arrondi(cible.x), y: arrondi(cible.y) };
     const maj = { Position_Groupe: pos, Lieu_Actuel: cible.Lieu || "", Situation: situationDe(cible.Lieu), Voyage_Groupe: deleteField() };
+    const campDeplace = campQuiSuit(partie, pos);
     // Tout de suite à l'écran ; la base suit.
     partie = { ...partie, Position_Groupe: pos, Lieu_Actuel: cible.Lieu || "", Situation: situationDe(cible.Lieu) };
     delete partie.Voyage_Groupe;
@@ -1259,6 +1196,7 @@ async function teleporter(cible) {
     arreterAnimation();
     quitterChoix();
     dessinerTout();
+    if (campDeplace) maj["Camp.Position"] = campDeplace;
     try { await updateDoc(refPartie(), maj); analyserLeTerrain(); return true; }
     catch (e) { console.error("Téléport du groupe :", e); annoncer("Le téléport n'a pas pu s'écrire (connexion ?)."); return false; }
 }
@@ -2131,7 +2069,6 @@ function actualiserBoite() {
         const m = voyage.RP && voyage.RP.Mode;
         const quoi = m === "chercher" ? `propose de partir à la recherche de <b>${vers}</b> (${duree} au plus, dont 3 jours de recherche)`
                    : m === "retour_camp" ? `propose de rentrer au camp (${duree})`
-                   : m === "camp" ? `propose de mener le clan vers <b>${vers}</b> pour y installer le camp (${duree})`
                    : `propose de partir vers <b>${vers}</b> (${duree})`;
         const lignes = votants.map(x => {
             const r = (voyage.Votes || {})[x.id];
@@ -2435,11 +2372,6 @@ window.appliquerVoyageDeLaPartie = function(data) {
     if (v && v.Poi_Ignore && v.Poi_Ignore.Id && !annulationsVues.has(v.Poi_Ignore.Id) && avant && avant.Poi && avant.Poi.Id === v.Poi_Ignore.Id) {
         annulationsVues.add(v.Poi_Ignore.Id);
         annoncer(`${v.Poi_Ignore.Par || "Quelqu'un"} préfère passer son chemin.`);
-    }
-    // (v563) L'arrêt du convoi refusé : chacun sait qui veut continuer.
-    if (v && v.Arret_Refuse && v.Arret_Refuse.Le && !annulationsVues.has("arret:" + v.Arret_Refuse.Le) && avant && avant.Etat === "arret") {
-        annulationsVues.add("arret:" + v.Arret_Refuse.Le);
-        annoncer(`${v.Arret_Refuse.Par || "Quelqu'un"} préfère continuer la route.`);
     }
     dessinerTout();
     try { window.dispatchEvent(new CustomEvent("voyage-groupe-maj")); } catch (e) {}

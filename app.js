@@ -14,7 +14,7 @@
 //  du navigateur, puis lues au moment de generer un portrait.
 // =========================================================================
 
-import { installerCites } from "./cites_monde.js?v=5";
+import { installerCites } from "./cites_monde.js?v=6";
 import { db } from "./firebase-config.js?v=2";
 import { THEME_PRINCIPAL, MUSIQUES_COMBAT, MUSIQUES_AMBIANCE } from "./playlist.js";
 import {
@@ -2669,7 +2669,7 @@ async function supprimerPersonnageBDD(idPersonnage) {
       }
 
       // 1 bis. (v511) Nico : « quand en mode dev on supprime un personnage, il faut le retirer de la liste des membres du
-      //    clan ». Son poste au camp, l'intendance, une recrue qu'il amenait, sa place dans l'expédition en cours.
+      //    clan ». Sa place au camp, sa place dans l'expédition en cours.
       try {
           const partieRef = doc(db, COL.PARTIES, idPartie);
           const snap = await getDoc(partieRef);
@@ -2677,8 +2677,6 @@ async function supprimerPersonnageBDD(idPersonnage) {
           const camp = dp.Camp || {}, exp = dp.Expedition || {};
           const maj = {};
           if (camp.Membres && camp.Membres[idPersonnage]) maj["Camp.Membres." + idPersonnage] = deleteField();
-          if (camp.Intendant === idPersonnage) maj["Camp.Intendant"] = null;
-          Object.entries(camp.Membres || {}).forEach(([id, m]) => { if (m && m.Recrue === idPersonnage) maj["Camp.Membres." + id + ".Recrue"] = deleteField(); });
           ["Membres", "Suiveurs"].forEach(k => {
               if (Array.isArray(exp[k]) && exp[k].includes(idPersonnage)) maj["Expedition." + k] = exp[k].filter(x => x !== idPersonnage);
           });
@@ -5615,9 +5613,9 @@ async function validerSuppressionPerso() {
 
   fermerFichePerso();
   // La liste se met à jour automatiquement via onSnapshot (temps réel).
-  // (v511) Nico : « une fois fait, retourner sur la page Gestion du clan » (grimoire_gestion.js) : sa fiche n'existe plus.
-  if (window.GESTION_CAMP && typeof window.GESTION_CAMP.ouvrir === "function") {
-      try { window.GESTION_CAMP.ouvrir(); } catch (e) { console.error("Retour à la gestion du camp :", e); }
+  // (v511) Nico : « une fois fait, retourner sur la page » du clan (grimoire_membres.js) : sa fiche n'existe plus.
+  if (window.GRIMOIRE_MEMBRES) {
+      try { window.GRIMOIRE_MEMBRES.ouvrir(); } catch (e) { console.error("Retour aux personnages :", e); }
   }
 }
 

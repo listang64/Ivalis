@@ -218,7 +218,6 @@ await section(async () => {
     window.PERSOS_JOUEURS_PARTIE = [{ idPersonnage: "H1", idJoueur: "J1", prenom: "Thorin", statut: "Vivant", niveau: 3, classe: "Guerrier", urlCloudinary: "https://img/h1.png" },
                                     { idPersonnage: "H2", idJoueur: "J2", prenom: "Lyra", statut: "Vivant", niveau: 2, classe: "Rôdeur" }];
     ["ZOE", "ARA", "THEMES_P1"].forEach(n => { window.__docs["Monde_PNJ/PNJ_" + n] = { Nom_PNJ: n === "THEMES_P1" ? "Thémès" : n[0] + n.slice(1).toLowerCase(), Statut: "Vivant", Classe: n === "ARA" ? "Druide" : "", Niveau: 1 }; });
-    window.__campOuvert = 0; window.CAMP_SCENE = { ...(window.CAMP_SCENE || {}), ouvrir: () => { window.__campOuvert++; } };
   });
   await p.waitForTimeout(1800);
   const r = await p.evaluate(() => ({
@@ -228,9 +227,7 @@ await section(async () => {
   }));
   verifier("Le vocal est dans le bandeau du son", r.vocal);
   verifier("Le voyage se décide dans le récit depuis la v563", !r.marche);
-  verifier("Le camp est accessible dans le menu", r.camp);
-  await p.evaluate(() => (document.getElementById("grimoire-bouton-camp") || document.querySelector('.onglet-livre[data-onglet="camp"]')).click()); await p.waitForTimeout(300);   // (v546 : l'onglet « Camp »)
-  verifier("…il ouvre le camp", (await p.evaluate(() => window.__campOuvert)) === 1);
+  verifier("Plus de bouton Camp dans le menu (v671)", !r.camp);
   await cap("5-partie-carte");
   await p.evaluate(() => (document.getElementById("grimoire-marque-heros") || document.querySelector('.onglet-livre[data-onglet="personnages"]')).click()); await p.waitForTimeout(2600);
   const m = await p.evaluate(() => {

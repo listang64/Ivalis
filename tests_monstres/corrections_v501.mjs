@@ -135,7 +135,7 @@ const msgs = () => p.evaluate(() => Object.entries(window.__docs).filter(([k]) =
 await p.evaluate(() => { window.__docs["Monde_PNJ/PNJ_THEMES_P1"].URL_Cloudinary = "https://res.cloudinary.com/x/image/upload/themes.png"; window.CONSEIL.planifierIA(3600000); });
 const reponseIA = (o) => p.evaluate((o) => {
   window.__appels = window.__appels || [];
-  window.fetchGemini = async (usage, corps, opt) => { window.__appels.push({ usage, corps: JSON.parse(corps), modele: opt && opt.modele });
+  window.fetchMistral = async (usage, corps, opt) => { window.__appels.push({ usage, corps: JSON.parse(corps), modele: opt && opt.modele });
     return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(o) }] } }] }) }; };
 }, o);
 
@@ -150,12 +150,14 @@ await section(async () => {
 titre("2. L'IA DES DISCUSSIONS PRIVÉES, UNE RÉPLIQUE APRÈS L'AUTRE, LES AVIS QUI BOUGENT");
 await section(async () => {
   await p.evaluate(async () => { await window.CONSEIL.ouvrir(); }); await p.waitForTimeout(500);
+  // (v671) Plus d'éclaireur : le premier post-it est celui d'un PNJ.
+  await p.evaluate(() => { window.__docs["Systeme_Parties/P1"].Conseil.Sujets = [{ Id: "S1", Titre: "Longer la rivière", Resume: "", Type: "autre", Par: { id: "PNJ_VIF", nom: "Vif", type: "pnj" }, Le: 1 }]; });
   await p.evaluate(async () => { await window.CONSEIL.proposer("Organiser une fête", "Le clan a besoin de souffler.", "fete"); window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))); });
   await p.evaluate(async () => { window.CONSEIL.planifierIA(3600000); await window.CONSEIL.envoyer("Une fête, voilà ce qu'il nous faut."); window.CONSEIL.planifierIA(3600000); });
   await reponseIA({ repliques: [{ qui: "Ara", texte: "Une fête ? Avec quoi, des racines ?" }, { qui: "Bors", texte: "Moi, je dis qu'on va chasser plus loin." }, { qui: "Thémès", texte: "Écoutons chacun." }], avis: { Ara: "S1", Bors: "S1" } });
   const r = await p.evaluate(async () => { const t0 = Date.now(); await window.CONSEIL.repondre(); window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))); return { duree: Date.now() - t0, appel: window.__appels.slice(-1)[0] }; });
   const m = await msgs(), trois = m.slice(-3);
-  verifier("l'IA des discussions privées (gemini-3.8-flash, peu de réflexion), en JSON", r.appel.usage === "discussion" && r.appel.modele === "gemini-3.8-flash" && r.appel.corps.generationConfig.thinkingConfig.thinkingLevel === "low" && r.appel.corps.generationConfig.responseMimeType === "application/json", JSON.stringify({ u: r.appel.usage, m: r.appel.modele }));
+  verifier("l'IA des discussions privées (peu de réflexion), en JSON", r.appel.usage === "discussion" && /^mistral/.test(r.appel.modele) && r.appel.corps.generationConfig.thinkingConfig.thinkingLevel === "low" && r.appel.corps.generationConfig.responseMimeType === "application/json", JSON.stringify({ u: r.appel.usage, m: r.appel.modele }));
   const ecarts = [trois[1].Timestamp - trois[0].Timestamp, trois[2].Timestamp - trois[1].Timestamp];
   verifier("trois répliques : l'une après l'autre (plus de trois bulles d'un coup)", trois.map(x => x.Auteur_Nom).join() === "Ara,Bors,Thémès" && ecarts.every(e => e >= 1400) && r.duree >= 2800, ecarts.join(" / ") + " ms");
   const sys = r.appel.corps.systemInstruction.parts[0].text;
@@ -166,7 +168,7 @@ await section(async () => {
   await p.evaluate(async () => { await window.CONSEIL.repondre(); window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))); });
   const d = await partie();
   const sys2 = await p.evaluate(() => window.__appels.slice(-1)[0].corps.systemInstruction.parts[0].text);
-  verifier("le RP fait changer un PNJ d'avis (Ara : du lieu repéré à la fête) ; Bors garde le sien", d.Conseil.Avis_PNJ.PNJ_ARA === "S2" && d.Conseil.Avis_PNJ.PNJ_BORS === "S1" && /- Ara : Aller voir le lieu repéré/.test(sys2), JSON.stringify(d.Conseil.Avis_PNJ));
+  verifier("le RP fait changer un PNJ d'avis (Ara : du lieu repéré à la fête) ; Bors garde le sien", d.Conseil.Avis_PNJ.PNJ_ARA === "S2" && d.Conseil.Avis_PNJ.PNJ_BORS === "S1" && /- Ara : Longer la rivière/.test(sys2), JSON.stringify(d.Conseil.Avis_PNJ));
 });
 
 titre("3. LE SILENCE : UN PNJ RELANCE (DEUX FOIS AU PLUS)");
@@ -175,7 +177,7 @@ await section(async () => {
     const vieux = () => Object.entries(window.__docs).filter(([k]) => k.startsWith("Systeme_Parties/P1/Conseil_Messages/")).forEach(([, v]) => { v.Timestamp -= 60000; });
     const tot = await window.CONSEIL.repondre({ relance: true });   // le dernier message est récent : rien
     vieux();
-    window.fetchGemini = async (u, corps) => { window.__dernierPrompt = JSON.parse(corps).systemInstruction.parts[0].text; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ repliques: [{ qui: "Cleo", texte: "Thorin, tu ne dis plus rien ?" }, { qui: "Bors", texte: "…" }], avis: {} }) }] } }] }) }; };
+    window.fetchMistral = async (u, corps) => { window.__dernierPrompt = JSON.parse(corps).systemInstruction.parts[0].text; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ repliques: [{ qui: "Cleo", texte: "Thorin, tu ne dis plus rien ?" }, { qui: "Bors", texte: "…" }], avis: {} }) }] } }] }) }; };
     const r1 = await window.CONSEIL.relancer ? null : await window.CONSEIL.repondre({ relance: true });
     const prompt1 = window.__dernierPrompt;
     vieux();

@@ -14,12 +14,11 @@
 //    (Decouvert_Par), le lieu de la mission en cours (localisé) ;
 //  · chaque arrivée dans un lieu le rend « visité » ; (v564) ses bâtiments s'y ajoutent quand le groupe y entre en RP ;
 //  · une notification discrète à chaque nouveauté (« Nouvelle connaissance », « Lieu localisé », « Lieu visité ») ;
-//  · les repères de l'éclaireur du camp deviennent de vrais lieux, « localisés » (resoudreReperes).
 // =========================================================================
-import { CITES, decouverteCite } from "./cites_monde.js?v=5";
+import { CITES, decouverteCite } from "./cites_monde.js?v=6";
 import { db } from "./firebase-config.js?v=2";
 import { doc, collection, onSnapshot, runTransaction, getDocs, getDoc, updateDoc, query, where } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as EX from "./exploration_pur.js?v=1";
+import * as EX from "./exploration_pur.js?v=2";
 
 const PARTIES = "Systeme_Parties";
 const idPartie = () => window.ID_PARTIE_COURANTE || "";
@@ -150,7 +149,7 @@ export async function fusionnerRumeur(idRumeurAvant, idReel) {
     return noter(idRumeurAvant, { Fusionne_Vers: idReel });
 }
 
-// (cahier § 09 : l'image différée) Un lieu repéré sans image (l'éclaireur) : elle se fait à la première visite, sur un
+// (cahier § 09 : l'image différée) Un lieu sans image : elle se fait à la première visite, sur un
 // poste qui a les clés.
 const illustrationsEnCours = new Set();
 async function illustrerSiBesoin(id) {
@@ -166,63 +165,6 @@ async function illustrerSiBesoin(id) {
         await updateDoc(doc(db, "Monde_Lieux", id), url ? { URL_Cloudinary: url, Image_En_Cours: 0 } : { Image_En_Cours: 0 });
         if (url && typeof window.appliquerLieuLocal === "function") window.appliquerLieuLocal(id, { ...f, URL_Cloudinary: url });
     } catch (e) { console.warn("[Lieux] L'image du lieu :", e); }
-}
-
-// --- L'ÉCLAIREUR : ses repères deviennent de vrais lieux -------------------------------------------------------
-// Nico : « réponse b, et max une découverte » ; « l'éclaireur va plus loin ». La journée du camp (camp_pur.js) note un
-// repère à résoudre (sa distance du camp) ; un poste le résout : un lieu du monde que le groupe ne sait pas encore
-// situer, à cette distance du camp ; sinon (un poste qui a les clés) un lieu neuf, sans images (elles viendront à la
-// première visite). Le registre le note « localisé » ; le conseil en parlera par son nom (conseil.js).
-// Un seul poste à la fois (le repère est « pris » en transaction ; repris s'il reste bloqué dix minutes).
-const REPERE_BLOQUE_MS = 10 * 60 * 1000;
-let resolution = null;
-export function resoudreReperes() {
-    if (!resolution) resolution = resoudreUnRepere().catch(e => { console.warn("[Lieux] Le repère de l'éclaireur :", e); return null; }).finally(() => { resolution = null; });
-    return resolution;
-}
-function changerRepere(p, idR, avant, champs) {
-    return runTransaction(db, async (tx) => {
-        const s = await tx.get(doc(db, PARTIES, p));
-        const c = (s.exists() ? s.data() : {}).Camp;
-        const l = ((c && c.Lieux_Reperes) || []).slice();
-        const i = l.findIndex(r => r && r.Id === idR);
-        if (i < 0 || !avant(l[i])) return null;
-        l[i] = { ...l[i], ...champs };
-        tx.update(doc(db, PARTIES, p), { "Camp.Lieux_Reperes": l });
-        return l[i];
-    });
-}
-async function resoudreUnRepere() {
-    const p = idPartie(), camp = window.CAMP && typeof window.CAMP.lire === "function" ? window.CAMP.lire() : null;
-    if (!p || !camp || !camp.Position || !Object.keys(lieuxDuMonde()).length) return null;
-    const maintenant = Date.now();
-    const libre = (r) => !!r && !!r.Id && (r.Statut === "a_resoudre" || (r.Statut === "en_cours" && maintenant - (Number(r.Pris_Le) || 0) > REPERE_BLOQUE_MS));
-    const r = (camp.Lieux_Reperes || []).find(libre);
-    if (!r) return null;
-    let choisi = EX.lieuPourRepere(Object.values(lieuxDuMonde()), camp.Position, r.Distance, (id) => EX.rangEtat((registre[id] || {}).Etat));
-    const peutCreer = typeof window.creerLieuPoi === "function" && typeof window.peutCreerPoi === "function" && window.peutCreerPoi();
-    if (!choisi && !peutCreer) return null;
-    if (!(await changerRepere(p, r.Id, libre, { Statut: "en_cours", Pris_Le: maintenant }))) return null;
-    try {
-        if (!choisi) {
-            const valable = typeof window.placePoiValable === "function" ? window.placePoiValable : () => true;
-            const pos = EX.placeAuLoin(camp.Position, r.Distance, Math.random, valable) || EX.placeAuLoin(camp.Position, r.Distance);
-            if (!pos) throw new Error("aucune place autour du camp");
-            const l = await window.creerLieuPoi({ region: pos.Region, x: pos.x, y: pos.y, sansImages: true, origine: "Eclaireur" });
-            choisi = lieuxDuMonde()[l.id] || { id: l.id, nom: l.nom, type: l.type || "", numero: pos.Region, x: pos.x, y: pos.y };
-        }
-    } catch (e) {
-        console.warn("[Lieux] Le lieu de l'éclaireur :", e);
-        try { await changerRepere(p, r.Id, (x) => x.Statut === "en_cours", { Statut: "a_resoudre", Pris_Le: 0 }); } catch (er) {}
-        return null;
-    }
-    const position = { Region: Number(choisi.numero), x: Number(choisi.x), y: Number(choisi.y) };
-    try { await changerRepere(p, r.Id, (x) => x.Statut !== "resolu", { Statut: "resolu", Lieu_Id: choisi.id, Nom: choisi.nom || "", Type: choisi.type || "", Position: position }); }
-    catch (e) { console.warn("[Lieux] Le repère de l'éclaireur :", e); }
-    const eclaireur = ((camp.Membres || {})[r.Par] || {}).Nom || "l'éclaireur";
-    await localiser(choisi.id, { source: "eclaireur", position, indice: `Repéré par ${eclaireur}, l'éclaireur du camp.` });
-    console.log(`🧭 [Lieux] L'éclaireur a repéré « ${choisi.nom} ».`);
-    return choisi.id;
 }
 
 // --- L'AMORCE : ce que le groupe a déjà vu avant le registre (une fois par partie) ------------------------------
@@ -277,12 +219,6 @@ export function veiller(d = window.PARTIE_DATA || {}) {
         derniereMission = m;
         if (EX.rangEtat((registre[m] || {}).Etat) < 2) localiser(m, { source: "mission", indice: "Le lieu de la mission en cours." });
     }
-    // (v563) Un repère de l'éclaireur qui attend d'être résolu (au plus une tentative toutes les 30 s).
-    const camp = window.CAMP && typeof window.CAMP.lire === "function" ? window.CAMP.lire() : null;
-    if (camp && (camp.Lieux_Reperes || []).some(r => r && r.Id && r.Statut && r.Statut !== "resolu") && Date.now() - derniereResolution > 30000) {
-        derniereResolution = Date.now();
-        resoudreReperes();
-    }
 }
 // L'ouverture d'un monde déjà créé ne dépend pas de son ancienne amorce.
 window.addEventListener("partie-courante-maj", () => {
@@ -290,7 +226,6 @@ window.addEventListener("partie-courante-maj", () => {
     if (!p) return;
     ecouterRegistre(p);
 });
-let derniereResolution = 0;
 setInterval(() => { if (!document.hidden) { try { veiller(); } catch (e) {} } }, 3000);
 
 // --- LA NOTIFICATION DISCRÈTE -------------------------------------------------------------------------------
@@ -319,4 +254,4 @@ export function contexteMJ() {
     return `--- LES LIEUX QUE LE GROUPE CONNAÎT ---\n${lignes.join("\n")}\n(« mentionné » : ils en ont entendu parler sans savoir où c'est ; « localisé » : ils savent à peu près où c'est ; « visité » : ils y sont allés.)`;
 }
 
-window.DECOUVERTES = { entree, liste, connaissance, lieuxConnus, appliquer, noter, mentionner, localiser, visiter, entrerBatiment, fusionnerRumeur, resoudreReperes, amorcer, veiller, contexteMJ, nomRegion, regles: EX };
+window.DECOUVERTES = { entree, liste, connaissance, lieuxConnus, appliquer, noter, mentionner, localiser, visiter, entrerBatiment, fusionnerRumeur, amorcer, veiller, contexteMJ, nomRegion, regles: EX };

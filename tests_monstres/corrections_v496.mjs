@@ -47,12 +47,11 @@ const liste = [{ uid: "a", id: "BLE_PLAIE_OUVERTE", jours: 18 }, { uid: "b", id:
 const loin = window.blessuresApresJours(liste, 1, { horsCamp: true }), camp = window.blessuresApresJours(liste, 2);
 verifier("loin du camp : la plaie ouverte attend, la lèvre fendue guérit d'un jour", loin[0].jours === 18 && loin[1].jours === 2, JSON.stringify(loin));
 verifier("au camp : les deux guérissent", camp[0].jours === 16 && camp[1].jours === 1, JSON.stringify(camp));
-const r = CP.journeeDuCamp({ camp: { Provisions: 20, Membres: { H1: { Type: "heros", Joueur: "J1", Tache: null, Moral: 60 }, H2: { Type: "heros", Joueur: "J2", Tache: null, Moral: 60 } } },
-  infos: { H1: { heros: true, caracs: {} }, H2: { heros: true, caracs: {} } }, partis: ["H2"] }, () => 0.99);
+const r = CP.guerisonDuJour({ Membres: { H1: { Type: "heros", Joueur: "J1" }, H2: { Type: "heros", Joueur: "J2" } } }, { H1: { heros: true }, H2: { heros: true } }, ["H2"]);
 verifier("la journée du camp : le héros au camp guérit (repos : 2 jours) ; celui parti en expédition, seulement hors camp", r.soinsHeros.H1 === 2 && !("H2" in r.soinsHeros) && r.soinsHorsCamp.H2 === 1, JSON.stringify({ s: r.soinsHeros, h: r.soinsHorsCamp }));
 const ui = lire("blessures_ui.js"), cj = lire("camp.js");
 verifier("le MJ avance le temps : un héros en expédition ne guérit que hors camp (blessures_ui.js) ; la journée l'applique (camp.js)",
-  /blessuresApresJours\(avant, n, \{ horsCamp: auLoin\.has\(p\.idPersonnage\) \}\)/.test(ui) && /res\.soinsHorsCamp/.test(cj) && /blessuresApresJours\(avant, n, \{ horsCamp \}\)/.test(cj));
+  /blessuresApresJours\(avant, n, \{ horsCamp: auLoin\.has\(p\.idPersonnage\) \}\)/.test(ui) && /soinsHorsCamp/.test(cj) && /blessuresApresJours\(avant, n, \{ horsCamp \}\)/.test(cj));
 
 console.log("\n3. EN COMBAT : LA PLAIE OUVERTE SAIGNE");
 const etat = (chance, etats = [], aTerre = false) => ({ ordre: ["A"], combattants: { A: { id: "A", atouts: { plaieOuverte: chance }, etats, aTerre } } });

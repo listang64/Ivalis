@@ -31,24 +31,7 @@ let pages = null;                 // { g, d }
 let donnees = { suiveurs: [], compagnons: [], lieu: null }, lu = 0, enLecture = null;
 const sig = { g: "", d: "" };
 
-// (v512) LES FEUILLES DU CAMP (camp_feuilles.js) : ces pages s'écrivent aussi sur deux feuilles de parchemin, hors du
-// livre ; le temps qu'elles sont sorties, `pages` les désigne, et les pages du livre attendent (pagesLivre).
-let pagesLivre = null;
-function surFeuilles(g, d) {
-    creer();
-    if (!pagesLivre) pagesLivre = pages;
-    pages = { g, d };
-    sig.g = ""; sig.d = "";
-    maj(true);
-}
-function auLivre() {
-    if (!pagesLivre) return;
-    pages = pagesLivre; pagesLivre = null;
-    sig.g = ""; sig.d = "";
-    maj(true);
-}
 function creer() {
-    if (pagesLivre) return pagesLivre;
     if (pages) return pages;
     const page = (cote) => { const el = document.createElement("div"); el.className = `page-grimoire page-papier ${cote} page-fiches page-groupe`; el.id = "grimoire-groupe-" + cote[0]; return el; };
     pages = { g: page("gauche"), d: page("droite") };
@@ -297,42 +280,20 @@ function htmlGaucheExpedition() {
         <p class="note-expedition${noteExp.texte && Date.now() - noteExp.le < 4000 ? " visible" : ""}" aria-live="polite">${echapper(noteExp.texte)}</p>
       </div>`;
 }
-// (v514) Nico : « enlève la sélection de l'intendant de la gestion et mets-la dans les pages de l'expédition ; par défaut,
-// l'ancien intendant ». Il reste au camp : ni Thémès, ni ceux qui partent. Une expédition partie : seulement son nom.
-function htmlIntendant(camp, e) {
-    const P = EXP_().regles, partent = P.membresExpedition(e, camp);
-    const actuel = camp.Intendant && !partent.includes(camp.Intendant) ? camp.Intendant : "";
-    if (e.En_Cours) return `<div class="sous-titre-groupe">L'intendant</div><p class="ligne-expedition">${actuel ? `<b>${echapper(nomMembre(actuel))}</b> veille sur le camp.` : "Personne ne veille sur le camp."}</p>`;
-    const candidats = Object.keys(camp.Membres || {}).filter(id => !P.peutEtreIntendant(camp, id, partent));
-    return `<div class="sous-titre-groupe">L'intendant</div>
-        <p class="ligne-expedition petite">Il reste au camp et raconte au retour ce qui s'y est passé (en plus de sa tâche).</p>
-        <select class="select-gestion intendant-expedition" data-gp-change="intendant">
-          <option value="">— personne —</option>${candidats.map(id => `<option value="${echapper(id)}"${id === actuel ? " selected" : ""}>${echapper(nomMembre(id))}</option>`).join("")}
-        </select>
-        ${P.intendantManquant(camp, partent) ? `<p class="avis-gestion">Il faut un intendant dès qu'un personnage reste au camp.</p>` : ""}`;
-}
-// (v538) LE CHARIOT : Nico : « rajouter à droite la possibilité de prendre un chariot pour transporter les ressources (ou
-// une partie) du camp, pour ensuite pouvoir aller les vendre ». Avant le départ : combien on charge ; partie : ce qu'il
-// porte encore, ce qui a été vendu et perdu.
-function htmlChariot(camp, e) {
-    const P = EXP_().regles, V = P.VALEUR_RESSOURCE || { min: 2, max: 4 };
-    const n = Math.max(0, Math.floor(Number(e.Chariot) || 0)), stock = Math.max(0, Math.floor(Number(camp.Provisions) || 0));
-    const pl = (x, mot) => `${x} ${mot}${x > 1 ? "s" : ""}`;
-    if (e.En_Cours) {
-        const vendu = Math.floor(Number(e.Chariot_Vendu) || 0), gain = Math.floor(Number(e.Chariot_Gain) || 0), perdu = Math.floor(Number(e.Chariot_Perdu) || 0);
-        if (!n && !vendu && !perdu) return "";
-        return `<div class="sous-titre-groupe">Le chariot</div>
-          <p class="ligne-expedition">Il porte <b data-chariot="porte">${pl(n, "ressource")}</b>${vendu ? ` ; ${pl(vendu, "vendue")} pour ${gain} drachmes` : ""}${perdu ? ` ; ${pl(perdu, "perdue")} au combat` : ""}.</p>`;
-    }
-    const bouton = (gp, val, texte, off) => `<button type="button" class="lien-fiche bouton-chariot" data-action="groupe" data-gp="chariot" data-n="${val}"${off ? " disabled" : ""}>${texte}</button>`;
-    return `<div class="sous-titre-groupe">Le chariot</div>
-        <p class="ligne-expedition petite">Emporter des ressources du camp pour les vendre en route (de ${V.min} à ${V.max} drachmes chacune, pour la caisse du camp). Ce qui reste rentre au camp au retour ; une défaite peut en faire perdre.</p>
-        <div class="chariot-expedition">
-          ${bouton("chariot", Math.max(0, n - 5), "−5", n <= 0)}${bouton("chariot", Math.max(0, n - 1), "−1", n <= 0)}
-          <b class="charge-chariot" data-chariot="charge">${n}</b><span class="sur-chariot">/ ${stock}</span>
-          ${bouton("chariot", Math.min(stock, n + 1), "+1", n >= stock)}${bouton("chariot", Math.min(stock, n + 5), "+5", n >= stock)}
-          ${bouton("chariot", stock, "Tout", n >= stock)}
-        </div>`;
+// (v671) La gestion du camp est supprimée : les drachmes (la bourse du joueur, la caisse du groupe) et la recrue votée au
+// conseil se lisent ici ; en DEV, de quoi essayer.
+const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
+const maBourse = () => Number(((window.PARTIE_DATA || {}).Bourses_Joueurs || {})[idJoueurCourantGroupe()]) || 0;
+function htmlDrachmes(camp, e) {
+    const P = EXP_().regles;
+    return `<div class="sous-titre-groupe">Les drachmes</div>
+        <p class="ligne-expedition">Ta bourse : <b data-exp="bourse">${maBourse()}</b> · La caisse du groupe : <b data-exp="caisse">${Number(camp.Caisse) || 0}</b></p>
+        ${camp.Recrutement_Vote ? `<button type="button" class="lien-fiche" data-action="groupe" data-gp="recruter-groupe"${P.peutRecruterPourLeGroupe(camp) ? " disabled" : ""}>Créer la recrue votée au conseil (${P.PRIX_PERSONNAGE} drachmes)</button>` : ""}
+        ${camp.Recrutement_En_Cours ? `<p class="ligne-expedition petite">Une recrue du clan est en train d'être créée.</p>` : ""}
+        ${estDev() ? `<div class="outils-dev-expedition">
+          <button type="button" class="lien-dev" data-action="groupe" data-gp="caisse-dev">+100 drachmes dans la caisse (DEV)</button>
+          <button type="button" class="lien-dev" data-action="groupe" data-gp="bourse-dev">+${P.PRIX_PERSONNAGE} drachmes dans ma bourse (DEV)</button>
+          ${e && e.En_Cours ? `<button type="button" class="lien-dev" data-action="groupe" data-gp="retour-dev">Forcer le retour au camp (DEV)</button>` : ""}</div>` : ""}`;
 }
 function htmlDroiteExpedition() {
     const camp = CAMP_(), e = EXP_().expedition(), P = EXP_().regles;
@@ -353,15 +314,14 @@ function htmlDroiteExpedition() {
           <div class="sous-titre-groupe">Le narrateur</div>
           <ul class="liste-expedition">${idT ? `<li class="suiveur-expedition"><b>${echapper(nomMembre(idT))}</b> <span class="bonus-suiveur">part toujours ; il écrit l'histoire et ne combat jamais</span></li>` : ""}</ul>
           <div class="sous-titre-groupe">Les suiveurs <small>(PNJ de l'expédition : ${P.pnjEnExpedition(e)} sur ${P.PNJ_MAX_EXPEDITION})</small></div>
-          ${suiveurs.length ? `<ul class="liste-expedition">${suiveurs.map(id => ligneSuiveur(id, !e.En_Cours)).join("")}</ul>` : `<p class="fiche-attente petite">Aucun suiveur. Au plus trois PNJ partent, suiveurs et places comprises : ils quittent leur tâche et donnent leur bonus au groupe.</p>`}
+          ${suiveurs.length ? `<ul class="liste-expedition">${suiveurs.map(id => ligneSuiveur(id, !e.En_Cours)).join("")}</ul>` : `<p class="fiche-attente petite">Aucun suiveur. Au plus trois PNJ partent, suiveurs et places comprises : ils donnent leur bonus au groupe.</p>`}
           ${!e.En_Cours && P.pnjEnExpedition(e) < P.PNJ_MAX_EXPEDITION ? `<button type="button" class="lien-fiche" data-action="groupe" data-gp="ouvrir-suiveurs">+ Emmener un suiveur</button>` : ""}
-          ${bonus.length ? `<p class="ligne-expedition"><b>Le bonus du groupe :</b> ${bonus.map(echapper).join(" ; ")}</p>` : ""}
-          ${htmlChariot(camp, e)}
-          ${htmlIntendant(camp, e)}`;
+          ${bonus.length ? `<p class="ligne-expedition"><b>Le bonus du groupe :</b> ${bonus.map(echapper).join(" ; ")}</p>` : ""}`;
     }
     return `<div class="contenu-page page-groupe-droite page-expedition-droite defile-fiche">
         <div class="entete-groupe">${lavis(TEINTE_SUIVEURS, "partent-titre")}<span class="titre-page-fiche">Ceux qui partent aussi</span></div>
         ${FLEURON}${corps}
+        ${htmlDrachmes(camp, e)}
       </div>${(window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.FLECHE_DEFILE) || ""}`;
 }
 // (v502) Nico : « quand on clique pour prendre une place, plutôt qu'un encart, une animation avec les bulles des avatars
@@ -430,7 +390,7 @@ function maj(force) {
     if (avecCamp()) {
         const actif = document.activeElement;
         if (!force && actif && pages.d.contains(actif) && actif.matches("input")) return;
-        const base = JSON.stringify([CAMP_(), EXP_().expedition(), infosCamp, choixPlace, choixSuiveur, donnees.lieu, (EXP_() && EXP_().estSeul ? EXP_().estSeul() : false), (EXP_() && EXP_().placePourUnPnj ? EXP_().placePourUnPnj() : false), (window.PERSOS_JOUEURS_PARTIE || []).map(h => [h.idPersonnage, h.prenom, h.urlCloudinary])]);
+        const base = JSON.stringify([CAMP_(), EXP_().expedition(), maBourse(), estDev(), infosCamp, choixPlace, choixSuiveur, donnees.lieu, (EXP_() && EXP_().estSeul ? EXP_().estSeul() : false), (EXP_() && EXP_().placePourUnPnj ? EXP_().placePourUnPnj() : false), (window.PERSOS_JOUEURS_PARTIE || []).map(h => [h.idPersonnage, h.prenom, h.urlCloudinary])]);
         const sg = base + noteExp.texte + (Date.now() - noteExp.le < 4000);
         if (force || sg !== sig.g) { sig.g = sg; pages.g.innerHTML = htmlGaucheExpedition(); }
         if (force || base !== sig.d) { sig.d = base; pages.d.innerHTML = htmlDroiteExpedition(); }
@@ -463,9 +423,18 @@ async function agir(cible) {
         if (gp === "fermer-suiveurs") { son(); choixSuiveur = false; return maj(true); }
         if (gp === "emmener") { son(); choixSuiveur = false; return faire(X.emmener(id), `${nomMembre(id)} suivra l'expédition.`); }
         if (gp === "laisser") { son(); return faire(X.laisser(id), `${nomMembre(id)} reste au camp.`); }
-        if (gp === "chariot") { son(); const n = Number(cible.dataset.n) || 0; return faire(X.charger(n), n ? `Le chariot emportera ${n} ressource${n > 1 ? "s" : ""}.` : "Le chariot reste vide."); }
+        if (gp === "recruter-groupe") { son(); return faire(window.RECRUTEMENT.recruterPourLeGroupe(), "La recrue du clan t'attend : crée-la (elle sera jouable par tous)."); }
+        if (gp === "caisse-dev") { son(); return faire(window.CAMP.ajouterAuCampDev({ caisse: 100 }), "+100 drachmes dans la caisse (DEV)."); }
+        if (gp === "bourse-dev") { son(); return faire(window.RECRUTEMENT.remplirBourseDev(), "Ta bourse est remplie (DEV)."); }
+        if (gp === "retour-dev") {
+            son();
+            if (!confirm("Téléporter le groupe au camp et terminer l’expédition en cours ? Le récit sera archivé.")) return;
+            cible.disabled = true;
+            const r = await X.forcerRetourCampDev();
+            if (!r?.retour) return noterExp(r?.refus || "Impossible de terminer l’expédition.");
+            return window.GRIMOIRE_RECIT?.allerAuRecit();
+        }
     }
-    if (gp === "camp") { son(); if (window.CAMP_SCENE) window.CAMP_SCENE.ouvrir(); return; }
     if (gp === "heros") { son(); if (window.GRIMOIRE_FICHES) window.GRIMOIRE_FICHES.ouvrir(cible.dataset.id); return; }
     if (gp === "revenir") { son(); ouvrir(); return; }
     if (gp === "ame") { son(); if (window.GRIMOIRE_LIENS) window.GRIMOIRE_LIENS.ouvrir({ id: cible.dataset.id, nom: cible.dataset.nom, depuisGroupe: true }); return; }
@@ -488,16 +457,7 @@ async function agir(cible) {
 // ---------------------------------------------------------------------
 //  ALLER AU GROUPE
 // ---------------------------------------------------------------------
-document.addEventListener("change", (ev) => {
-    const el = ev.target && ev.target.closest && ev.target.closest(".page-groupe [data-gp-change=\"intendant\"]");
-    if (!el || !avecCamp() || !window.CAMP || !window.CAMP.nommerIntendant) return;
-    son();
-    window.CAMP.nommerIntendant(el.value || null).then(refus => noterExp(refus || (el.value ? `${nomMembre(el.value)} est l'intendant du camp.` : "Le camp n'a plus d'intendant.")));
-});
 function ouvrir() {
-    // (v512) Le livre reprend ses pages si elles étaient sur les feuilles du camp.
-    if (window.CAMP_FEUILLES && window.CAMP_FEUILLES.ouvertes()) window.CAMP_FEUILLES.fermer(true);
-    if (pagesLivre) auLivre();
     const g = G();
     if (!g || !g.enPartie || !g.enPartie() || typeof g.definirGroupe !== "function") return false;
     poser();
@@ -512,6 +472,15 @@ function ouvrir() {
     };
     aller(0);
     return true;
+}
+// (v671) « Former le conseil » (le sous-onglet d'Expédition) : le conseil s'ouvre en pleine page ; refusé (l'expédition est
+// loin du camp…), la raison s'écrit sur la page de l'expédition.
+async function formerLeConseil() {
+    son();
+    const refus = window.CONSEIL ? await window.CONSEIL.ouvrir() : "Le conseil n'est pas prêt.";
+    if (!refus) return;
+    if (!ouverte()) ouvrir();
+    noterExp(refus);
 }
 function ouverte() {
     const g = G(), pf = g && g.pageFlip && g.pageFlip();
@@ -532,4 +501,4 @@ setInterval(() => {
     } catch (e) { console.warn("Le livre : le groupe", e); }
 }, 1000);
 
-window.GRIMOIRE_GROUPE = { ouvrir, ouverte, agir, surFeuilles, auLivre, classesPages: () => creer().g.className, maj: () => maj(true), lire, pages: () => (pages ? [pages.g, pages.d] : []), donnees: () => donnees };
+window.GRIMOIRE_GROUPE = { ouvrir, ouverte, agir, formerLeConseil, maj: () => maj(true), lire, pages: () => (pages ? [pages.g, pages.d] : []), donnees: () => donnees };

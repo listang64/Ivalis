@@ -2,24 +2,23 @@
 //  IVALIS — LE CONSEIL AUTOUR DU FEU (v485)
 // =========================================================================
 //  Le document « Ivalis — Le clan nomade » (CLAN_NOMADE.md, étape 9) :
-//    · « Former le conseil » (la page du camp) ouvre en fondu la page du
-//      conseil ; jamais pendant une expédition hors du camp ; un conseil
-//      extraordinaire s'ouvre tout seul quand le camp n'a plus de provisions.
+//    · « Former le conseil » (le menu Expédition) ouvre en fondu la page du
+//      conseil, jamais pendant une expédition hors du camp. (v671) Nico : « en
+//      fond, par-dessus le livre, l'image du camp de la région où il est ».
 //    · Un récit à part, uniquement des paroles ; Thémès raconte (le réglage
 //      d'IA du narrateur), en répliques courtes ; l'IA répond quand un joueur
 //      écrit, en JSON (répliques, post-it, avis des PNJ), et laisse aux joueurs
 //      le temps de parler ; les PNJ peuvent se répondre.
 //    · Les post-its : 3 sujets au plus (les trois premiers), un par joueur, les
-//      PNJ sans enchaîner ; l'éclaireur annonce vite un lieu repéré.
+//      PNJ sans enchaîner.
 //    · Le vote : les joueurs seuls, modifiable ; le vote final dès que tous les
 //      joueurs connectés ont voté ; les bulles des PNJ ; l'égalité départagée
-//      par les PNJ, puis au sort. Le résultat devient la tâche votée ; +5 de
-//      moral aux PNJ suivis, −3 aux ignorés (les fils invisibles).
+//      par les PNJ, puis au sort. Le résultat devient la quête du groupe.
 //  Les règles : camp_pur.js. Les messages : Systeme_Parties/{p}/Conseil_Messages.
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, addDoc, collection, query, where, onSnapshot, runTransaction, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as CP from "./camp_pur.js?v=39";
+import * as CP from "./camp_pur.js?v=40";
 
 const PARTIES = "Systeme_Parties";
 export const ATTENTE_IA_MS = 6000;
@@ -72,7 +71,7 @@ async function pnjsDuConseil() {
 // ---------------------------------------------------------------------
 export function peutOuvrir() {
     if (!idPartie() || !camp()) return "Le clan n'a pas de camp.";
-    if (window.CAMP && window.CAMP.postesBloques && window.CAMP.postesBloques()) return "Une expédition est en cours hors du camp : le conseil attendra son retour.";
+    if (window.CAMP && window.CAMP.auCamp && !window.CAMP.auCamp()) return "Une expédition est en cours hors du camp : le conseil attendra son retour.";
     return "";
 }
 async function lireDateJeu() {
@@ -83,15 +82,8 @@ async function ecrire(m) {
     return addDoc(colMessages(), { Conseil: m.conseil || c.Id || "", Type: m.type, Auteur_ID: m.id || "", Auteur_Nom: m.nom || "", Texte: String(m.texte || ""), Timestamp: Date.now() + (m.decalage || 0),
                                    ...(m.relance ? { Relance: true } : {}) });
 }
-// (v563) « à environ N jours de marche » d'un lieu repéré par l'éclaireur (voyage_rp.js, estimerJours).
-function distanceDuRepere(lieu) {
-    const j = lieu && lieu.Lieu_Id && window.VOYAGE_RP && typeof window.VOYAGE_RP.estimerJours === "function" ? window.VOYAGE_RP.estimerJours({ cibleId: lieu.Lieu_Id }) : 0;
-    return j ? `, à environ ${j} jour${j > 1 ? "s" : ""} de marche du camp` : "";
-}
-// Crée le conseil (une fois, par une transaction) avec ses sujets déjà connus : le manque de vivres (extraordinaire),
-// le lieu repéré par l'éclaireur, les sujets laissés par le retour au camp (un voyageur…). Rend le conseil, et
-// `nouveau` si c'est ce poste qui l'a créé.
-export async function creerConseil(o = {}) {
+// Crée le conseil (une fois, par une transaction). Rend le conseil, et `nouveau` si c'est ce poste qui l'a créé.
+export async function creerConseil() {
     await lireInfos();
     const dateJeu = await lireDateJeu();
     const res = await runTransaction(db, async (tx) => {
@@ -99,28 +91,13 @@ export async function creerConseil(o = {}) {
         const d = s.exists() ? s.data() : {};
         if (!d.Camp) return null;
         if (d.Conseil && d.Conseil.Ouvert) return { conseil: d.Conseil, nouveau: false };
-        const extra = !!(o.extraordinaire || d.Camp.Conseil_Extraordinaire);
-        const c = CP.conseilVide("C" + Date.now().toString(36), { extraordinaire: extra, raison: extra ? ((d.Camp.Conseil_Extraordinaire || {}).Raison || o.raison || "") : "", maintenant: Date.now(), dateJeu });
-        const idT = CP.idThemesDuCamp(d.Camp);
-        const ajouter = (sujet) => { if (!CP.peutProposer(c, { ...sujet.par, force: true })) c.Sujets.push(CP.nouveauSujet(c, { ...sujet, le: Date.now() })); };
-        if (extra) ajouter({ titre: "Le camp dans la gêne", resume: `${(d.Camp.Conseil_Extraordinaire || {}).Raison || "Le camp est dans la gêne."} Que faire ?`, type: "vivres", par: { id: idT || "THEMES", nom: "Thémès", type: "pnj" } });
-        const lieu = (d.Camp.Lieux_Reperes || [])[0];
-        // (v563) Le lieu repéré a un nom (decouvertes.js, resoudreReperes) : l'éclaireur le dit.
-        if (lieu) ajouter({ titre: lieu.Nom ? `Aller voir ${lieu.Nom}`.slice(0, 80) : "Aller voir le lieu repéré", resume: lieu.Nom
-            ? `${nomMembre(lieu.Par)} a repéré ${lieu.Nom}${lieu.Type ? ` (${String(lieu.Type).toLowerCase()})` : ""}${distanceDuRepere(lieu)}.`
-            : `${nomMembre(lieu.Par)} a repéré un lieu intéressant près du camp.`, type: "lieu", par: { id: lieu.Par, nom: nomMembre(lieu.Par), type: "pnj" }, lieu });
-        (d.Camp.Sujets_Conseil || []).forEach(x => ajouter({ titre: x.Type === "voyageur" ? "Accueillir le voyageur" : "Une affaire du camp", resume: x.Texte || "", type: "autre", par: { id: idT || "THEMES", nom: "Thémès", type: "pnj" } }));
+        const c = CP.conseilVide("C" + Date.now().toString(36), { maintenant: Date.now(), dateJeu });
         tx.update(refPartie(), { Conseil: c });
-        return { conseil: c, nouveau: true, lieu };
+        return { conseil: c, nouveau: true };
     });
     if (res && res.nouveau) {
-        const c = res.conseil;
-        await ecrire({ conseil: c.Id, type: "themes", id: "THEMES", nom: "Thémès", texte: c.Extraordinaire
-            ? "Asseyez-vous, tous. Le camp n'a plus de vivres : ce soir, nous ne nous lèverons pas sans avoir décidé comment nourrir le clan."
-            : "Le feu est allumé, le clan est réuni. Que chacun dise ce qu'il a sur le cœur : qui veut parler le premier ?" });
-        if (res.lieu) await ecrire({ conseil: c.Id, type: "pnj", id: res.lieu.Par, nom: nomMembre(res.lieu.Par), decalage: 1,
-            texte: res.lieu.Nom ? `Avant tout : en éclaireur, j'ai repéré ${res.lieu.Nom}${distanceDuRepere(res.lieu)}. Ça mérite qu'on aille y voir.`
-                                : "Avant tout : en éclaireur, j'ai repéré un endroit pas loin du camp. Ça mérite qu'on aille y voir." });
+        await ecrire({ conseil: res.conseil.Id, type: "themes", id: "THEMES", nom: "Thémès",
+            texte: "Le feu est allumé, le clan est réuni. Que chacun dise ce qu'il a sur le cœur : qui veut parler le premier ?" });
     }
     return res;
 }
@@ -187,14 +164,10 @@ export async function verifierVote(alea = Math.random) {
             if (!r) return null;
             const resultat = { Sujet: r.sujet, Egalite: r.egalite, Tirage: r.tirage, Le: Date.now() };
             const camp2 = JSON.parse(JSON.stringify(d.Camp));
-            if (c.Extraordinaire) delete camp2.Conseil_Extraordinaire;
-            if (r.sujet.Lieu) camp2.Lieux_Reperes = (camp2.Lieux_Reperes || []).slice(1);
-            camp2.Sujets_Conseil = [];
             // « Le choix gagnant devient la priorité du groupe : on crée la tâche correspondante » (la tâche en cours).
-            camp2.Tache_Votee = { Type: r.sujet.Type, Titre: r.sujet.Titre, Resume: r.sujet.Resume, ...(r.sujet.Lieu ? { Lieu: r.sujet.Lieu } : {}), Conseil: c.Id, Le: Date.now() };
-            if (r.sujet.Type === "deplacer") camp2.Deplacement_Vote = { Conseil: c.Id, Le: Date.now() };
+            camp2.Tache_Votee = { Type: r.sujet.Type, Titre: r.sujet.Titre, Resume: r.sujet.Resume, Conseil: c.Id, Le: Date.now() };
             if (r.sujet.Type === "recruter") camp2.Recrutement_Vote = { Conseil: c.Id, Le: Date.now() };
-            camp2.Conseils_Passes = (camp2.Conseils_Passes || []).concat([{ Id: c.Id, Extraordinaire: !!c.Extraordinaire, Sujets: (c.Sujets || []).map(x => x.Titre), Resultat: r.sujet.Titre, Le: Date.now() }]).slice(-20);
+            camp2.Conseils_Passes = (camp2.Conseils_Passes || []).concat([{ Id: c.Id, Sujets: (c.Sujets || []).map(x => x.Titre), Resultat: r.sujet.Titre, Le: Date.now() }]).slice(-20);
             tx.update(refPartie(), { Camp: camp2, "Conseil.Ouvert": false, "Conseil.Resultat": resultat });
             return { conseil: c, resultat };
         });
@@ -206,9 +179,7 @@ export async function verifierVote(alea = Math.random) {
 async function apresLeVote(c, resultat) {
     const s = resultat.Sujet;
     await ecrire({ conseil: c.Id, type: "themes", id: "THEMES", nom: "Thémès",
-        texte: `Le conseil a décidé${resultat.Tirage ? ", et le sort a tranché" : resultat.Egalite ? ", et l'avis du clan a départagé les voix" : ""} : ${s.Titre.charAt(0).toLowerCase() + s.Titre.slice(1)}. C'est désormais notre tâche.` });
-    const moraux = CP.moralApresConseil(c.Avis_PNJ, s.Id);
-    if (moraux.length && window.CAMP && window.CAMP.changerMoral) { try { await window.CAMP.changerMoral(moraux); } catch (e) { console.warn("[Conseil] Le moral :", e); } }
+        texte: `Le conseil a décidé${resultat.Tirage ? ", et le sort a tranché" : resultat.Egalite ? ", et l'avis du clan a départagé les voix" : ""} : ${s.Titre.charAt(0).toLowerCase() + s.Titre.slice(1)}. C'est désormais notre quête.` });
     // La tâche votée remplace la tâche en cours (tache_en_cours.js, étape 10).
     if (window.TACHE_EN_COURS && typeof window.TACHE_EN_COURS.depuisConseil === "function") {
         Promise.resolve(window.TACHE_EN_COURS.depuisConseil(s)).catch(e => console.error("[Conseil] La tâche votée :", e));
@@ -229,8 +200,7 @@ export async function terminer() {
         await runTransaction(db, async (tx) => {
             const s = await tx.get(refPartie());
             const d = s.exists() ? s.data() : {};
-            // (le conseil extraordinaire aussi : sinon il se rouvrirait aussitôt)
-            if (d.Conseil && d.Conseil.Id === c.Id) tx.update(refPartie(), { Conseil: deleteField(), ...(d.Camp && d.Camp.Conseil_Extraordinaire ? { "Camp.Conseil_Extraordinaire": deleteField() } : {}) });
+            if (d.Conseil && d.Conseil.Id === c.Id) tx.update(refPartie(), { Conseil: deleteField() });
         });
     } catch (e) { console.error("[Conseil] Mettre fin au conseil :", e); return "La base n'a pas répondu."; }
     messages = [];
@@ -262,8 +232,7 @@ async function memoire() {
         const snap = await getDocs(query(collection(db, "Recits_Chapitres"), where("ID_Partie", "==", idPartie())));
         snap.forEach(d => { const x = d.data(); if (x.Expedition) titres[x.Expedition] = x.Titre; });
     } catch (e) {}
-    return exps.map(e => `- ${titres[e.Numero] || `Expédition ${e.Numero}`} : ${e.Jours} jour${e.Jours > 1 ? "s" : ""}, avec ${(e.Membres || []).map(nomMembre).join(", ")}`).join("\n")
-        + (c.Dernier_Rapport && c.Dernier_Rapport.Texte ? `\n- Le dernier rapport de l'intendant : ${String(c.Dernier_Rapport.Texte).slice(0, 600)}` : "");
+    return exps.map(e => `- ${titres[e.Numero] || `Expédition ${e.Numero}`} : ${e.Jours} jour${e.Jours > 1 ? "s" : ""}, avec ${(e.Membres || []).map(nomMembre).join(", ")}`).join("\n");
 }
 // (v501) L'IA des discussions privées (discussion_privee.js) : rapide, peu de réflexion.
 async function appelIA(prompt, historique) {
@@ -302,15 +271,12 @@ export async function repondre(o = {}) {
         const ames = {};
         const pnjs = await pnjsDuConseil();
         await Promise.all(pnjs.map(async (p) => { try { const s = await getDoc(doc(db, PARTIES, idPartie(), "Ames", p.id)); if (s.exists()) ames[p.id] = s.data(); } catch (e) {} }));
-        const cmp = camp() || {};
         const prompt = CP.promptConseil({
-            extraordinaire: c.Extraordinaire, raison: c.Raison,
             // (v510) Le héros d'un joueur absent, que l'IA fait parler : le caractère et la psychologie que son joueur lui a donnés.
-            pnjs: pnjs.map(p => ({ nom: p.nom, caractere: caractereAuConseil(p.id, ames[p.id]), moral: (cmp.Membres[p.id] || {}).Moral,
-                                  tache: CP.TACHES[(cmp.Membres[p.id] || {}).Tache] ? CP.TACHES[(cmp.Membres[p.id] || {}).Tache].nom.toLowerCase() : "" })),
+            pnjs: pnjs.map(p => ({ nom: p.nom, caractere: caractereAuConseil(p.id, ames[p.id]) })),
             heros: [...new Set(msgs.filter(m => m.Type === "joueur").map(m => m.Auteur_Nom))], sujets: c.Sujets, memoire: await memoire(), relance: !!o.relance,
             avis: pnjs.map(p => ({ nom: p.nom, sujet: ((c.Sujets || []).find(s => s.Id === (c.Avis_PNJ || {})[p.id]) || {}).Titre || "" })),
-            camp: `${Number(cmp.Provisions) || 0} ressources, ${Number(cmp.Caisse) || 0} drachmes dans la caisse`
+            camp: `${Number((camp() || {}).Caisse) || 0} drachmes dans la caisse`
         });
         const historique = msgs.slice(-30).map(m => `${m.Auteur_Nom || "?"} : ${m.Texte}`).join("\n");
         let texte = "";
@@ -349,7 +315,7 @@ export async function repondre(o = {}) {
 //  LA PAGE DU CONSEIL
 // ---------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
-let ouverte = false, messages = [], desabonner = null, fermes = new Set(), proposition = false;
+let ouverte = false, messages = [], desabonner = null, proposition = false;
 function construire() {
     let e = $("ecran-conseil");
     if (e) return e;
@@ -357,8 +323,9 @@ function construire() {
     e.id = "ecran-conseil";
     e.className = "ecran-conseil";
     e.innerHTML = `
+      <div class="fond-conseil" id="fond-conseil" aria-hidden="true"></div>
       <div class="cadre-conseil">
-        <div class="tete-conseil"><button type="button" class="retour-conseil" data-cs="quitter">‹ Le camp</button>
+        <div class="tete-conseil"><button type="button" class="retour-conseil" data-cs="quitter">‹ Le livre</button>
           <h2 class="titre-conseil">Le conseil du clan</h2><span class="raison-conseil" id="raison-conseil"></span>
           <button type="button" class="finir-conseil" data-cs="finir" title="Clore le conseil et effacer son historique">Mettre fin au conseil</button></div>
         <div class="corps-conseil">
@@ -437,10 +404,33 @@ function arreterDictee() {
     try { window.dispatchEvent(new CustomEvent("ivalis-dictee", { detail: { active: false } })); } catch (e) {}
 }
 function noter(t) { const n = $("note-conseil"); if (!n) return; n.textContent = t || ""; n.classList.toggle("visible", !!t); clearTimeout(noter.m); noter.m = setTimeout(() => n.classList.remove("visible"), 4000); }
+// (v671) LE FOND : le bivouac de la région du camp (le second nombre : son foyer horizontal, en %). Il n'est demandé qu'à
+// l'ouverture du conseil. En portrait, quatre régions ont leur propre composition.
+const PANORAMAS = {
+    1: ["murmures", 24], 2: ["soufre", 57], 3: ["pletia", 38], 4: ["soufre", 57], 5: ["etheria", 66], 6: ["enclave", 78], 7: ["marches", 27],
+    8: ["atrium", 50], 9: ["sentinelle", 28], 10: ["sentinelle", 28], 11: ["aurelya", 79], 12: ["pendu", 22], 13: ["maudits", 79], 14: ["givrees", 22]
+};
+const EN_PORTRAIT = new Set(["soufre", "sentinelle", "pendu", "maudits"]);
+const portrait = window.matchMedia("(orientation: portrait)");
+portrait.addEventListener("change", () => { if (ouverte) poserFond(); });
+function poserFond() {
+    const f = $("fond-conseil");
+    let [nom, foyer] = PANORAMAS[Number(((camp() || {}).Position || {}).Region)] || PANORAMAS[1];
+    if (portrait.matches && EN_PORTRAIT.has(nom)) { nom += "-portrait"; foyer = 50; }
+    if (f.dataset.nom === nom) return;
+    const image = new Image();
+    image.alt = "";
+    image.style.objectPosition = foyer + "% 47%";
+    image.onload = () => image.classList.add("prete");
+    image.src = globalThis.IMAGES.url(`img:Ivalis/Camps/bivouac-${nom}-645.png`);
+    f.dataset.nom = nom;
+    f.replaceChildren(image);
+}
 export function ouvrirVue() {
     const e = construire(), c = conseil();
     if (!c) return false;
     ouverte = true; proposition = false;
+    poserFond();
     e.classList.add("affiche");
     requestAnimationFrame(() => e.classList.add("visible"));
     lireInfos().then(() => rendre());
@@ -450,8 +440,7 @@ export function ouvrirVue() {
     return true;
 }
 export function fermerVue() {
-    const e = $("ecran-conseil"), c = conseil();
-    if (c) fermes.add(c.Id);
+    const e = $("ecran-conseil");
     ouverte = false;
     if (dictee.voulue) arreterDictee();
     clearTimeout(fermeture.minuteur); fermeture.id = null;
@@ -478,7 +467,7 @@ export function rendre() {
     const c = conseil();
     if (!c) return;
     const r = $("raison-conseil");
-    if (r) r.textContent = c.Extraordinaire ? `Conseil extraordinaire${c.Raison ? " — " + c.Raison : ""}` : (c.Ouvert ? "" : "Le conseil a décidé.");
+    if (r) r.textContent = c.Ouvert ? "" : "Le conseil a décidé.";
     const chat = $("chat-conseil");
     if (chat) {
         const enBas = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
@@ -517,7 +506,7 @@ export function rendre() {
     }
     const saisie = $("saisie-conseil");
     if (saisie) saisie.classList.toggle("eteinte", !c.Ouvert);
-    // (v501) Le vote fini : 10 secondes, puis le conseil se lève et l'on revient au camp.
+    // (v501) Le vote fini : 10 secondes, puis le conseil se lève et l'on revient au livre.
     if (!c.Ouvert && c.Resultat && fermeture.id !== c.Id) {
         fermeture.id = c.Id; fermeture.fin = Date.now() + FERMETURE_APRES_VOTE_MS;
         clearTimeout(fermeture.minuteur);
@@ -559,17 +548,9 @@ async function surClic(ev) {
 //  LA VEILLE (chaque nouvelle de la partie, camp.js)
 // ---------------------------------------------------------------------
 export async function veiller() {
-    const c = camp(), d = window.PARTIE_DATA || {};
-    if (!idPartie() || !c) return;
-    // (v502) Nico : « le rapport de l'intendant dans le RP avant ; une fois qu'on va au camp, le conseil extraordinaire
-    // se met » : rien ne s'ouvre ni ne se réunit tout seul tant que ce joueur n'est pas dans la page du camp.
-    const dansLeCamp = !!(window.CAMP_SCENE && window.CAMP_SCENE.ouvert && window.CAMP_SCENE.ouvert());
-    if (!dansLeCamp && !ouverte) return;
-    // « Un conseil extraordinaire s'ouvre automatiquement quand le camp n'a plus de provisions » — une fois le clan au camp.
-    if (c.Conseil_Extraordinaire && !(d.Conseil && d.Conseil.Ouvert) && !peutOuvrir() && dansLeCamp) { await creerConseil({ extraordinaire: true }); return; }
-    const cs = d.Conseil;
-    if (cs && cs.Ouvert && cs.Extraordinaire && !ouverte && !fermes.has(cs.Id)) ouvrirVue();
-    if (ouverte) rendre();
+    if (!idPartie() || !ouverte) return;
+    rendre();
+    const cs = conseil();
     if (cs && cs.Ouvert && Object.keys(cs.Votes || {}).length) verifierVote();
 }
 

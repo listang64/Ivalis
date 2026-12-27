@@ -111,9 +111,9 @@ titre("1. LES RÈGLES DU RECRUTEMENT (camp_pur.js)");
 // =========================================================================
 await section(async () => {
   verifier("un mercenaire : 30 drachmes à l'embauche ; un personnage créé de toutes pièces : 300", CP.PRIX_MERCENAIRE === 30 && CP.PRIX_PERSONNAGE === 300);
-  verifier("le moral d'arrivée : invité 60, mercenaire 40, acheté 100 ; la recrue du clan, libre pour tous",
-    CP.membreRecrue("invite", "A").Moral === 60 && CP.membreRecrue("mercenaire", "B").Moral === 40 && CP.membreRecrue("achete", "C").Moral === 100 && CP.membreRecrue("recrue_clan", "D", { libre: true }).Libre === true
-    && CP.membreRecrue("invite", "A").Tache === null && CP.membreRecrue("bizarre", "E").Type === "invite");
+  verifier("les types d'arrivée (v671 : plus de moral ni de tâche) ; la recrue du clan, libre pour tous",
+    CP.membreRecrue("mercenaire", "B").Type === "mercenaire" && CP.membreRecrue("recrue_clan", "D", { libre: true }).Libre === true
+    && !("Tache" in CP.membreRecrue("invite", "A")) && !("Moral" in CP.membreRecrue("invite", "A")) && CP.membreRecrue("bizarre", "E").Type === "invite");
   let ok = true, haut = 0;
   for (let k = 0; k < 200; k++) {
     const c = CP.caracsDeRecrue(["dex", "sag"]);
@@ -130,8 +130,8 @@ await section(async () => {
     && CP.peutRecruterPourLeGroupe({ Caisse: 300, Recrutement_Vote: {} }) === "" && /déjà en train/.test(CP.peutRecruterPourLeGroupe({ Caisse: 300, Recrutement_Vote: {}, Recrutement_En_Cours: {} })));
   const camp = { Achats_En_Attente: { J1: {} }, Recrutement_En_Cours: { Par: "J2" } };
   const a = CP.arriveeDuHeros(camp, { id: "H9", nom: "Neuf", joueur: "J1" }), r = CP.arriveeDuHeros(camp, { id: "H8", nom: "Huit", joueur: "J2" }), n = CP.arriveeDuHeros(camp, { id: "H7", nom: "Sept", joueur: "J3" });
-  verifier("un héros né après le camp : acheté (moral 100, à son joueur), recrue du clan (pour tous) ou héros (moral 60)",
-    a.membre.Type === "achete" && a.membre.Moral === 100 && a.efface === "achat" && r.membre.Type === "recrue_clan" && r.membre.Libre && r.efface === "recrutement" && n.membre.Type === "heros" && n.membre.Moral === 60);
+  verifier("un héros né après le camp : acheté (à son joueur), recrue du clan (pour tous) ou héros",
+    a.membre.Type === "achete" && a.efface === "achat" && r.membre.Type === "recrue_clan" && r.membre.Libre && r.efface === "recrutement" && n.membre.Type === "heros");
 });
 
 // =========================================================================
@@ -172,7 +172,7 @@ await section(async () => {
   const refus = await p.evaluate(async () => window.RECRUTEMENT.rejoindreLeCamp("PNJ_ARA", { type: "invite", par: "Thorin" }));
   const d = await partie(), f = await p.evaluate(() => window.__docs["Monde_PNJ/PNJ_ARA"]);
   const souvenir = await p.evaluate(() => Object.entries(window.__docs).filter(([k]) => k.startsWith("Systeme_Parties/P1/Souvenirs/")).map(([, v]) => v).find(s => s.ame === "PNJ_ARA"));
-  verifier("il entre dans le camp (moral 60, sans tâche) — pas dans la compagnie", refus === "" && d.Camp.Membres.PNJ_ARA && d.Camp.Membres.PNJ_ARA.Type === "invite" && d.Camp.Membres.PNJ_ARA.Moral === 60, refus);
+  verifier("il entre dans le camp — pas dans la compagnie", refus === "" && d.Camp.Membres.PNJ_ARA && d.Camp.Membres.PNJ_ARA.Type === "invite", refus);
   /* (v529) Nico : une recrue n'a plus de caracs tirées d'office : les joueurs les répartissent (corrections_v529). */
   verifier("…au niveau 1, sans caracs tirées d'office (v529 : les joueurs les répartissent)", f.Membre_Du_Clan && f.Niveau === 1 && !f.Caracs, JSON.stringify(f.Caracs));
   verifier("…il sait qu'il vit au camp (un souvenir)", souvenir && /rejoint le clan nomade/.test(souvenir.texte));
@@ -216,7 +216,7 @@ await section(async () => {
   await p.evaluate(() => { window.PERSOS_JOUEURS_PARTIE.push({ idPersonnage: "H9", idJoueur: "J1", prenom: "Neuf", actif: false, creeLe: 9 }); window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))); });
   await p.waitForTimeout(16000);
   d = await partie();
-  verifier("…le personnage créé rejoint le camp : acheté, moral 100, à son joueur", d.Camp.Membres.H9 && d.Camp.Membres.H9.Type === "achete" && d.Camp.Membres.H9.Moral === 100 && d.Camp.Membres.H9.Joueur === "J1" && !(d.Camp.Achats_En_Attente || {}).J1, JSON.stringify(d.Camp.Membres.H9));
+  verifier("…le personnage créé rejoint le camp : acheté, à son joueur", d.Camp.Membres.H9 && d.Camp.Membres.H9.Type === "achete" && d.Camp.Membres.H9.Joueur === "J1" && !(d.Camp.Achats_En_Attente || {}).J1, JSON.stringify(d.Camp.Membres.H9));
   await p.evaluate(() => { const c = window.__docs["Systeme_Parties/P1"].Camp; c.Caisse = 320; c.Recrutement_Vote = { Conseil: "C1" }; window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))); });
   const g = await p.evaluate(async () => { const x = await window.RECRUTEMENT.recruterPourLeGroupe(); const y = await window.RECRUTEMENT.recruterPourLeGroupe(); return { x, y }; });
   d = await partie();
@@ -227,13 +227,13 @@ titre("5. LA CLASSE D'UNE RECRUE ; LE BOUTON DEV DES FILS INVISIBLES");
 await section(async () => {
   const r = await p.evaluate(async () => window.RECRUTEMENT.choisirClasse("PNJ_ARA", "Prêtre de lumière"));
   verifier("la classe d'une recrue, donnée par n'importe quel joueur", r === "" && (await p.evaluate(() => window.__docs["Monde_PNJ/PNJ_ARA"].Classe)) === "Prêtre de lumière");
-  const g = lire("grimoire_gestion.js"), l = lire("grimoire_liens.js");
+  const g = lire("grimoire_groupe.js"), l = lire("grimoire_liens.js");
   // (v524) Nico : « vire Recruter un mercenaire » (l'achat d'un personnage) : la classe des recrues et la recrue votée restent.
-  verifier("la gestion du camp : classe en lecture seule, recrue votée ; (v524) plus d'achat", !/data-gc="choisir-classe"/.test(g) && !/data-gc="acheter"/.test(g) && /Créer la recrue votée au conseil/.test(g));
+  verifier("la page Expédition : recrue votée ; (v524) plus d'achat", !/acheter/.test(g) && /Créer la recrue votée au conseil/.test(g));
   verifier("les fils invisibles d'un PNJ : un bouton DEV rouge pour forcer son recrutement", /Forcer son recrutement dans le camp/.test(l) && /cb === "recruter-dev"/.test(l) && /modeDev\(\)/.test(l));
   const dev = await p.evaluate(async () => window.RECRUTEMENT.rejoindreLeCamp("PNJ_KORE", { type: "invite", par: "le mode DEV" }));
   const d = await partie();
-  verifier("…le PNJ entre dans l'effectif comme s'il avait été recruté (moral 60, niveau 1, ses caracs)", dev === "" && d.Camp.Membres.PNJ_KORE.Moral === 60 && (await p.evaluate(() => window.__docs["Monde_PNJ/PNJ_KORE"].Niveau)) === 1);
+  verifier("…le PNJ entre dans l'effectif comme s'il avait été recruté (niveau 1, ses caracs)", dev === "" && !!d.Camp.Membres.PNJ_KORE && (await p.evaluate(() => window.__docs["Monde_PNJ/PNJ_KORE"].Niveau)) === 1);
 });
 
 titre("6. LES VERSIONS");

@@ -13154,6 +13154,26 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v671 — la gestion du camp supprimée, le menu Expédition, et des retouches de la Forge et du Grimoire
+
+Demande de Nico (liste). **Forge** (`competences.js`, `grimoire_fiches.js`) : une sphère seulement devant les effets qui en
+ont une dans le Grimoire ; une masse pour l'arme lourde ; « Chercher dans le Grimoire » en bas de la page de gauche.
+**Grimoire** (`grimoire_techniques.js`) : grande flèche au milieu de chaque encart ; le titre « Soin » a son en-tête et sa
+croix verte ; « Effacer les filtres » en toutes lettres. **Sommaire** : la petite roue en bas à gauche de la fenêtre.
+**Menu** (`grimoire.js`, `sous_menu.js`) : plus de bouton Camp ; « Tâches » devient « Expédition » (un étendard), qui ouvre
+la double page d'expédition, avec « Former le conseil » et « Quêtes » en sous-onglets ; « Entraînement » sous « Personnages ».
+**Camp** : plus de scène, de compagnons, de tâches, d'entretien, d'intendant, de ressources, de chariot, d'éclaireur, de
+moral ni de déplacement (`camp_scene`, `camp_feuilles`, `grimoire_gestion`, `retour_camp`, `deplacement_camp` et
+`images/camps` effacés ; les anciens champs de la base sont ignorés). Quand le groupe change de région, le camp le suit :
+un point au hasard à 2 jours de marche au plus du centre (`placeDuCamp` de `camp.js`, `campQuiSuit` de `voyage_groupe.js`),
+sauf s'il est en train d'y rentrer. Au retour : le récit archivé et remis à zéro, puis « Vous êtes au camp. », sans le
+narrateur. On y guérit deux jours par jour, un seul ailleurs. Les drachmes (bourse, caisse), la recrue votée et les outils
+DEV sont sur la page Expédition. **Conseil** : toujours en pleine page, sur l'image du camp de la région, chargée à
+l'ouverture seulement.
+Bancs : `corrections_v671` et `corrections_v671_camp` ; `camp_journees`, `retour_camp_dev`, `decors_recit` et les
+`corrections_` v485, v488, v496, v497, v501, v502, v504, v511, v515, v546, v550, v560, v561, v563, v565, v567, v669 et
+v670 suivent. Effacés, ils ne testaient que l'ancien camp : `camp_panoramas`, v480 à v482, v484, v487, v498, v538, v557.
+
 ## v670 — le sommaire allégé et « Quitter » dans le bandeau
 
 Demande de Nico. **Sommaire** (`pageJournal` et `majAccueil` de `grimoire.js`, `grimoire.css`) : plus de bouton Paramètres

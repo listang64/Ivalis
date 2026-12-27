@@ -8,10 +8,10 @@
 //  connectés) ; jamais un téléport (sauf l'outil DEV).
 // =========================================================================
 import { peindre } from "./lavis_lieux.js?v=1";
-import { citeDe, imageCite } from "./cites_monde.js?v=5";
+import { citeDe, imageCite } from "./cites_monde.js?v=6";
 import { db } from "./firebase-config.js?v=2";
 import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as EX from "./exploration_pur.js?v=1";
+import * as EX from "./exploration_pur.js?v=2";
 
 const G = () => window.GRIMOIRE;
 const DEC = () => window.DECOUVERTES || null;
@@ -83,8 +83,8 @@ function poser() {
 const ID_CAMP = "camp-du-clan";
 const GRAVURE_CAMP = "img:v1797755377/Ivalis/Lieux/camp-gravure-640.png";
 function entreeCamp() {
-    const camp = window.CAMP?.lire?.(), p = camp?.Position;
-    if (!p || camp.Deplacement?.En_Cours || !(Number(p.Region) > 0) ||
+    const p = window.CAMP?.lire?.()?.Position;
+    if (!p || !(Number(p.Region) > 0) ||
         !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
     return { id: ID_CAMP, Region: p.Region, Position: p, Etat: "visite", Nom_Connu: "Camp",
         Description_Connue: "Les tentes du clan et le foyer de vos compagnons.",
@@ -577,7 +577,7 @@ export async function agir(cible) {
         return;
     }
     if (li === "camp") {
-        if (entreeCamp()) return window.CAMP_SCENE?.ouvrir();
+        if (entreeCamp()) return window.GRIMOIRE_GROUPE?.ouvrir();
         return;
     }
     if (li === "fiche") {

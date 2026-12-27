@@ -112,35 +112,6 @@ export const JOURS_RECHERCHE_MAX = 3;
 export const CHANCE_RECHERCHE = { base: 0.35, parIndice: 0.15, max: 0.8 };
 export const chanceRecherche = (nbIndices) => Math.min(CHANCE_RECHERCHE.max, CHANCE_RECHERCHE.base + CHANCE_RECHERCHE.parIndice * Math.max(0, Number(nbIndices) || 0));
 
-// L'ÉCLAIREUR QUI VA PLUS LOIN : sa chance du jour (20 à 40 %, camp_pur.js) divisée par 1 + n/2, n le nombre de lieux
-// qu'il a déjà trouvés autour de cet emplacement du camp ; et il les trouve de plus en plus loin.
-export const chanceEclaireurLoin = (chance, n) => (Number(chance) || 0) / (1 + 0.5 * Math.max(0, Number(n) || 0));
-export const distanceEclaireur = (n) => Math.round(Math.min(0.42, 0.1 + 0.05 * Math.max(0, Number(n) || 0)) * 1000) / 1000;   // en hauteurs de carte régionale
-export const cleEmplacement = (pos) => pos ? `${Number(pos.Region) || 0}:${Math.round((Number(pos.x) || 0) * 50)}:${Math.round((Number(pos.y) || 0) * 50)}` : "";
-// Le repère de l'éclaireur devient un vrai lieu : parmi les lieux du monde de la région du camp, celui que le groupe ne
-// sait pas encore situer (inconnu ou seulement entendu), le plus près de la distance du repère (entre la moitié et 1,6
-// fois cette distance, jamais sur le camp) ; aucun : null (un lieu neuf naîtra à cette distance, placeAuLoin).
-export function lieuPourRepere(lieux, campPos, distance, rangConnu = () => 0) {
-    if (!campPos) return null;
-    const d = Number(distance) || 0.1, R = Number(campPos.Region);
-    const l = (lieux || []).filter(v => v && v.id && Number(v.numero) === R && rangConnu(v.id) < 2)
-        .map(v => ({ v, e: Math.hypot(Number(v.x) - Number(campPos.x), Number(v.y) - Number(campPos.y)) }))
-        .filter(x => Number.isFinite(x.e) && x.e >= Math.max(0.06, d * 0.5) && x.e <= d * 1.6)
-        .sort((a, b) => (Math.abs(a.e - d) - Math.abs(b.e - d)) || String(a.v.id).localeCompare(String(b.v.id)));
-    return l.length ? l[0].v : null;
-}
-// Une place à environ cette distance du camp, dans une direction tirée au sort, sur un terrain valable ; aucune : null.
-export function placeAuLoin(campPos, distance, alea = Math.random, valable = () => true) {
-    if (!campPos) return null;
-    const d = Number(distance) || 0.1, R = Number(campPos.Region);
-    for (let k = 0; k < 60; k++) {
-        const a = alea() * Math.PI * 2, dd = d * (0.85 + alea() * 0.3);
-        const x = Number(campPos.x) + Math.cos(a) * dd, y = Number(campPos.y) + Math.sin(a) * dd;
-        if (x >= 0.06 && x <= 0.94 && y >= 0.06 && y <= 0.94 && valable(R, x, y)) return { Region: R, x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5 };
-    }
-    return null;
-}
-
 // LA DIRECTION d'un point vu d'un autre (y vers le bas sur les cartes) : « au nord », « au sud-est »…
 export function direction(de, vers) {
     if (!de || !vers) return "";

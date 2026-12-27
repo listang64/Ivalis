@@ -7,31 +7,23 @@
 //
 //  LA BASE (Systeme_Parties/{partie}) :
 //    · Camp — { Position: { Region, x, y }, Caisse (les drachmes de la caisse du
-//      groupe), Provisions,
-//      Membres: { [id]: { Type: "pnj" | "heros", Nom, Joueur?, Tache, Moral, Narrateur? } },
-//      Intendant, Prochaine_Expedition, Reputation_Regions: { [région]: score }, Cree_Le } ;
+//      groupe),
+//      Membres: { [id]: { Type: "pnj" | "heros", Nom, Joueur?, Narrateur? } },
+//      Prochaine_Expedition, Reputation_Regions: { [région]: score }, Cree_Le } ;
 //    · Bourses_Joueurs — { [idJoueur]: drachmes } : la bourse de chaque joueur (vide
 //      pour l'instant) ;
 //    · la tâche en cours reste Mission_En_Cours (missions_guilde.js), celle des missions.
 // =========================================================================
 
-import { chanceEclaireurLoin, distanceEclaireur, cleEmplacement } from "./exploration_pur.js?v=1";
-import "./images_service.js";
-import "./images_cloudinary.js";
-
-// « Au début d'une partie, le camp apparaît à un endroit aléatoire de la carte,
-// avec 100 drachmes dans la caisse du groupe et 28 provisions. »
-export const CAMP_DEPART = { caisse: 100, provisions: 28 };
-
-// « Le moral en chiffres » : PNJ de départ, invité en RP ou héros principal 60 ;
-// recruté avec des drachmes 40 ; personnage acheté 100.
-export const MORAL_DEPART = { pnj: 60, invite: 60, heros: 60, mercenaire: 40, achete: 100 };
-export const MORAL_MAX = 100;
+// « Au début d'une partie, le camp apparaît à un endroit aléatoire de la carte, avec 100 drachmes dans la caisse. »
+// (v671) Nico : « supprime du code toute la gestion du camp, les tâches associées aux personnages, les entretiens, plus
+// d'intendant » : plus de provisions, de moral, de tâches, de chariot, ni de journée du camp (seule la guérison reste).
+export const CAMP_DEPART = { caisse: 100 };
 
 // THÉMÈS : « un vieil homme humain, sage et bienveillant, premier PNJ du clan ; il
 // apparaît avec une affection au maximum pour les personnages des joueurs ; il part
 // automatiquement en expédition ; ne se bat jamais ; ne peut être ni blessé ni tué ;
-// il reste à vie ; il ne peut jamais être l'intendant. »
+// il reste à vie. »
 export const THEMES = {
     nom: "Thémès",
     race: "Humain",
@@ -45,7 +37,7 @@ export const THEMES = {
         objectifs: ["Écrire l'histoire de l'ordre d'Ivalis dans son manuscrit", "Veiller sur le clan"],
         faille: "", masque: "", style: "La voix posée d'un vieux conteur, sage et bienveillant."
     },
-    narrateur: true, combat: false, immortel: true, intendantPossible: false, partEnExpedition: true, resteAVie: true
+    narrateur: true, combat: false, immortel: true, partEnExpedition: true, resteAVie: true
 };
 // L'identifiant de Thémès dans une partie (Monde_PNJ, ses fils invisibles).
 export const idThemes = (partie) => `PNJ_THEMES_${String(partie || "").replace(/[^A-Za-z0-9_]/g, "_")}`;
@@ -66,15 +58,15 @@ const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "
 // joueur }) ; Thémès en est toujours, en premier.
 export function campInitial({ partie, position, membres, maintenant = 0 }) {
     const idT = idThemes(partie);
-    const m = { [idT]: { Type: "pnj", Nom: THEMES.nom, Tache: null, Moral: MORAL_DEPART.pnj, Narrateur: true } };
+    const m = { [idT]: { Type: "pnj", Nom: THEMES.nom, Narrateur: true } };
     (membres || []).forEach(h => {
         if (!h || !h.id || m[h.id]) return;
-        m[h.id] = { Type: "heros", Nom: String(h.nom || ""), Joueur: String(h.joueur || ""), Tache: null, Moral: MORAL_DEPART.heros };
+        m[h.id] = { Type: "heros", Nom: String(h.nom || ""), Joueur: String(h.joueur || "") };
     });
     return {
         Position: { Region: Number(position.Region), x: Number(position.x), y: Number(position.y) },
-        Caisse: CAMP_DEPART.caisse, Provisions: CAMP_DEPART.provisions,
-        Membres: m, Intendant: null, Prochaine_Expedition: 1, Reputation_Regions: {}, Cree_Le: maintenant
+        Caisse: CAMP_DEPART.caisse,
+        Membres: m, Prochaine_Expedition: 1, Reputation_Regions: {}, Cree_Le: maintenant
     };
 }
 
@@ -126,7 +118,6 @@ export const estConnecte = (le, maintenant) => Number.isFinite(Number(le)) && ma
 // ou s'il n'a pas encore de place.
 export function groupeAuCamp(camp, position, expedition, rayon = 0.06) {
     if (expedition && expedition.En_Cours) return false;
-    if (camp && camp.Deplacement && camp.Deplacement.En_Cours) return false;   // (v487) le camp est sur la route
     return pionSurLeCamp(camp, position, rayon);
 }
 // (v483) « La case du camp » : le pion du groupe sur l'icône du camp (ou pas encore placé).
@@ -138,424 +129,23 @@ export function pionSurLeCamp(camp, position, rayon = 0.06) {
 }
 
 // =========================================================================
-//  (v481) LA GESTION DU CAMP (étape 4) : LES TÂCHES, LE BILAN, LE MORAL
+//  LES MEMBRES DU CAMP, LA GUÉRISON
 // =========================================================================
-// « m = modificateur de la caractéristique, calculé comme dans le jeu : (carac − 10) ÷ 2, arrondi vers
-// le bas. Pour une tâche à deux caracs, on prend la meilleure. » Les caracs : { force, dex, con, int, sag, cha }.
-// (v490) Les blessures d'une fiche d'aventurier (un héros, ou un personnage du camp qu'un joueur a incarné) guérissent au camp.
-const soigneCommeHeros = (i) => !!(i && (i.heros || i.incarne));
 export const modificateur = (v) => Math.floor(((Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : 10) - 10) / 2);
-// (v538) Nico : « on va changer un peu la mécanique des provisions » : les provisions deviennent les RESSOURCES du camp
-// (le même stock, Camp.Provisions) ; le camp ne les mange plus : il paie l'ENTRETIEN de ses PNJ en drachmes (cinq crans,
-// le moral suit) ; les ressources se rapportent, se transportent en chariot pour être vendues, et paient le déplacement.
-// « Cuisinier (2 max) : baisse le coût de l'entretien et augmente un tout petit peu le moral. Chasser : rapporte des
-// ressources, plus des provisions ; renommé Chasseur / Cueilleur, en Dextérité et Force. Forger, réparer : retiré.
-// Commercer : retiré. Entraîner : en Charisme seulement. Éclaireur : en Constitution à la place de la Dextérité. »
-export const TACHES = {
-    cuisiner: { nom: "Cuisiner", caracs: ["int"], max: 2, resume: "rend l'entretien du camp moins cher et remonte un peu le moral", aide: "Chaque cuisinier fait économiser (1 + m) drachmes d'entretien par jour (l'entretien ne descend jamais sous 0) ; ses repas : +1 de moral par jour à tous." },
-    chasser: { nom: "Chasseur / Cueilleur", caracs: ["dex", "force"], max: null, resume: "rapporte des ressources et parfois une peau", aide: "+(3 + m) ressources par jour (1 au moins). Une chance sur quatre de trouver une peau, vendue 3 drachmes." },
-    soigner: { nom: "Soigner", caracs: ["sag"], max: 1, resume: "fait guérir les blessés plus vite", aide: "Si m vaut 1 ou plus : m blessés guérissent deux fois plus vite." },
-    eclaireur: { nom: "Éclaireur", caracs: ["con"], max: 1, resume: "repère parfois un lieu intéressant autour du camp", aide: "Chaque jour, une chance (20 % à 40 %) de repérer un vrai lieu autour du camp, à raconter au conseil (une découverte par jour au plus). À chaque trouvaille depuis le même camp, il va plus loin et il lui faut plus de jours ; le camp déplacé, il repart de près." },
-    entrainer: { nom: "Entraîner", caracs: ["cha"], max: 2, resume: "fait gagner de l'XP chaque jour à une recrue de niveau inférieur", aide: "+(20 + 10 × m) XP par jour (10 au moins) à une recrue de niveau inférieur." }
-};
-export const PLURIEL_TACHES = { cuisiner: "cuisiniers", soigner: "soigneur", eclaireur: "éclaireur", entrainer: "entraîneurs" };
-// (v538) Les anciennes tâches : la cueillette rejoint la chasse ; la forge et le commerce n'existent plus.
-export const ANCIENNES_TACHES = { cueillir: "chasser", forger: null, commercer: null };
-export function tachesMigrees(camp) {
-    const maj = {};
-    Object.keys((camp && camp.Membres) || {}).forEach(id => { const t = camp.Membres[id] && camp.Membres[id].Tache; if (t && Object.prototype.hasOwnProperty.call(ANCIENNES_TACHES, t)) maj[id] = ANCIENNES_TACHES[t]; });
-    return maj;
-}
-
-// (v538) L'ENTRETIEN : « un curseur à 5 étapes : 1, grosse baisse de moral ; 2, légère baisse par jour ; 3, pas de baisse ;
-// 4, légère augmentation par jour ; 5, augmentation élevée par jour. Le narrateur ne compte pas dans les PNJ, ni les
-// personnages des joueurs, ni ceux partis en expédition. » Le coût, par PNJ et par jour, croît avec le cran.
-export const ENTRETIEN = {
-    1: { cout: 0, moral: -6, texte: "grosse baisse de moral" },
-    2: { cout: 1, moral: -2, texte: "légère baisse de moral par jour" },
-    3: { cout: 2, moral: 0, texte: "pas de baisse de moral" },
-    4: { cout: 3, moral: 2, texte: "légère augmentation du moral par jour" },
-    5: { cout: 5, moral: 5, texte: "augmentation élevée du moral par jour" }
-};
-export const ENTRETIEN_DEFAUT = 3;
-export const cranEntretien = (camp) => { const c = Math.round(Number(camp && camp.Entretien)); return c >= 1 && c <= 5 ? c : ENTRETIEN_DEFAUT; };
-// Les PNJ entretenus : au camp (pas en expédition), ni Thémès, ni les héros des joueurs.
-// (v561) Nico : « les mercenaires, pas de solde : un paiement unique, puis ils sont payés via l'entretien du camp » :
-// ils sont entretenus comme les autres.
-export const pnjEntretenus = (camp, infos, partis) => presentsAuCampSeulementBrut(camp, partis).filter(id => !estThemes(id, camp.Membres[id]) && !((infos || {})[id] || {}).heros
-    && (camp.Membres[id] || {}).Type !== "heros");
-// Le coût du jour : { pnj, parPnj, brut, economie (les cuisiniers), total }. `m` : le m de chaque cuisinier au travail.
-export function coutEntretien(camp, infos, partis, cran = cranEntretien(camp), mCuisiniers = []) {
-    const pnj = pnjEntretenus(camp, infos, partis).length, parPnj = ENTRETIEN[cran].cout, brut = pnj * parPnj;
-    const economie = Math.min(brut, mCuisiniers.reduce((t, m) => t + Math.max(0, 1 + m), 0));
-    return { pnj, parPnj, brut, economie, total: brut - economie, cran, moral: ENTRETIEN[cran].moral };
-}
-// (v538) LES RESSOURCES : ce que vaut une ressource quand on la vend (le narrateur le sait), et ce qu'on perd du chariot
-// à la défaite : une part qui grandit avec les ennemis encore debout, modulée par la gravité de la scène (0,5 à 1,5).
-export const VALEUR_RESSOURCE = { min: 2, max: 4 };
-// Le chariot, dit au Narrateur : ce qu'il emporte, ce que vaut une ressource, comment raconter une vente.
-export function contexteChariotMJ(exp) {
-    const n = Math.max(0, Math.floor(Number(exp && exp.Chariot) || 0));
-    if (!n) return "";
-    return `LE CHARIOT DE L'EXPÉDITION : il emporte ${n} ressource${n > 1 ? "s" : ""} du camp (gibier séché, peaux, bois, herbes, cuir…) à vendre. UNE RESSOURCE SE VEND ENTRE ${VALEUR_RESSOURCE.min} ET ${VALEUR_RESSOURCE.max} DRACHMES selon l'acheteur, le marchandage et le lieu (un village, une ville, un marchand ou une caravane ; personne n'achète en pleine nature). Quand les héros vendent, dis clairement combien de ressources partent et pour combien de drachmes en tout (jamais plus que le chariot n'en porte) ; l'argent revient à la caisse du camp.`;
-}
-// La vente racontée : un premier tri par les mots, puis l'IA lit la scène et rend { vente, quantite, drachmes }.
-export const PEUT_ETRE_VENTE = /vend|achet|marchand|n[ée]goci|troc|drachme|commer[cç]|acheteu|prix|chariot/i;
-export function promptVenteChariot(texteMJ, texteJoueurs, chariot) {
-    return `Tu lis une scène d'un jeu de rôle. Le groupe a un chariot de ${chariot} ressource(s) à vendre (une ressource vaut ${VALEUR_RESSOURCE.min} à ${VALEUR_RESSOURCE.max} drachmes).
-Dans CETTE scène seulement, le groupe a-t-il CONCLU la vente de ressources du chariot (le marché est fait, l'argent est remis) ? Une simple proposition, un marchandage pas encore conclu, ou un achat fait par le groupe ne comptent pas.
-Ce qu'ont écrit les joueurs :
-${String(texteJoueurs || "").slice(0, 2500)}
-La réponse du narrateur :
-${String(texteMJ || "").slice(0, 5000)}
-Réponds en JSON : {"vente": true|false, "quantite": nombre de ressources vendues, "drachmes": total reçu en drachmes}.`;
-}
-// Rend { quantite, drachmes } ou null ; la quantité ne dépasse jamais le chariot, le prix reste dans la fourchette.
-export function lireVente(j, chariot) {
-    const c = Math.max(0, Math.floor(Number(chariot) || 0));
-    if (!j || j.vente !== true || !c) return null;
-    const q = Math.max(0, Math.min(c, Math.floor(Number(j.quantite) || 0)));
-    if (!q) return null;
-    const d = Math.round(Number(j.drachmes));
-    const drachmes = Number.isFinite(d) && d > 0 ? Math.max(q * VALEUR_RESSOURCE.min, Math.min(q * VALEUR_RESSOURCE.max, d)) : q * Math.round((VALEUR_RESSOURCE.min + VALEUR_RESSOURCE.max) / 2);
-    return { quantite: q, drachmes };
-}
-// (v538) LA DÉFAITE : « selon la situation et le RP, une IA et un algorithme : en fonction du nombre de monstres vivants
-// et du RP, on perd plus ou moins de ressources du chariot ». L'IA rend la gravité de la scène (0,5 : des bêtes qui
-// renversent le chariot et s'en vont ; 1,5 : des pillards qui le vident), l'algorithme fait le compte (perteDuChariot).
-export function promptGraviteDefaite(resume, chariot, vivants) {
-    return `Les héros d'un jeu de rôle viennent de PERDRE un combat ; leur chariot porte ${chariot} ressource(s) (vivres séchés, peaux, bois, herbes) destinées à la vente. ${vivants} adversaire(s) sont encore debout.
-Le combat et sa situation :
-${String(resume || "").slice(0, 4000)}
-D'après la nature des adversaires et la scène, à quel point le chariot est-il pillé ou détruit ? Des bêtes sauvages bousculent le chariot puis s'en vont (gravité faible, 0.5) ; des brigands, des pillards ou une armée le vident (gravité forte, 1.5) ; entre les deux, 1.
-Réponds en JSON : {"gravite": nombre entre 0.5 et 1.5, "pourquoi": "une phrase courte, ce qui arrive au chariot"}.`;
-}
-export function lireGravite(j) {
-    const g = Number(j && j.gravite);
-    return { gravite: Number.isFinite(g) ? Math.max(0.5, Math.min(1.5, g)) : 1, pourquoi: String((j && j.pourquoi) || "").replace(/\s+/g, " ").trim().slice(0, 240) };
-}
-export const lignePerteChariotMJ = (perte, reste, pourquoi) => perte
-    ? `- LE CHARIOT DE L'EXPÉDITION : ${perte} ressource${perte > 1 ? "s" : ""} perdue${perte > 1 ? "s" : ""} dans la défaite (pillées, gâchées ou renversées)${pourquoi ? ` — ${pourquoi}` : ""} ; il en reste ${reste}. Raconte-le, sans chiffre.`
-    : "";
-export function perteDuChariot(chariot, monstresVivants, gravite = 1) {
-    const c = Math.max(0, Math.floor(Number(chariot) || 0));
-    if (!c) return 0;
-    const g = Math.max(0.5, Math.min(1.5, Number(gravite) || 1));
-    const part = Math.min(1, (0.2 + 0.15 * Math.max(0, Math.floor(Number(monstresVivants) || 0))) * g);
-    return Math.max(1, Math.min(c, Math.round(c * part)));
-}
-export const mDeTache = (tache, caracs) => {
-    const t = TACHES[tache];
-    if (!t) return 0;
-    return Math.max(...t.caracs.map(c => modificateur((caracs || {})[c])));
-};
-// Le moral : « 80 ou plus : +1 au m de sa tâche ; 10 à 29 : −1 ; moins de 10 : ne travaille plus » (null).
-export function mAvecMoral(m, moral) {
-    const v = Number.isFinite(Number(moral)) ? Number(moral) : 60;
-    if (v < 10) return null;
-    if (v < 30) return m - 1;
-    if (v >= 80) return m + 1;
-    return m;
-}
-const presentsAuCampSeulementBrut = (camp, partis) => Object.keys((camp && camp.Membres) || {}).filter(id => !(partis || []).includes(id));
 export const estThemes = (id, membre) => !!((membre && membre.Narrateur) || String(id || "").startsWith("PNJ_THEMES_"));
 // Les membres restés au camp (pas en expédition).
 export const presentsAuCampSeulement = (camp, partis) => Object.keys((camp && camp.Membres) || {}).filter(id => !(partis || []).includes(id));
 
-// LE BILAN DU JOUR : production − consommation, au camp (l'expédition mange sur ses propres provisions).
-// `infos` : { id: { caracs, indisponible: { chasser: true… } } }. « Rester au camp : 1 provision par membre et
-// par jour » ; les cuisiniers la font baisser, jamais sous 1. La production : chasse + cueillette.
-// (v557) Nico : « retire la mécanique des ressources naturelles alentour » : plus de jauge ni de rendement.
-// (v538) Nico : « le bilan du jour (bilan par jour) : on vire tout, on met combien de personnes dans chaque corps de tâches,
-// et la production que ça va générer ». Rend { presents, ouvriers, parTache: { tache: { n, production } },
-// ressources (par jour), peaux (drachmes espérées), entretien (le coût du jour), moral (le cran, plus les repas), … }.
-export function bilanDuJour(camp, infos, partis) {
-    const ici = presentsAuCampSeulement(camp, partis);
-    const parTache = {}, mCuisiniers = [];
-    let chasse = 0, ouvriers = 0, repos = 0;
-    ici.forEach(id => {
-        const mb = camp.Membres[id] || {}, t = mb.Tache, i = (infos || {})[id] || {};
-        if (estThemes(id, mb)) return;
-        if (!t || !TACHES[t] || (i.indisponible && i.indisponible[t])) { repos++; return; }
-        const m = mAvecMoral(mDeTache(t, i.caracs), mb.Moral);
-        const p = parTache[t] = parTache[t] || { n: 0, production: 0, m: [] };
-        p.n++;
-        if (m === null) return;
-        ouvriers++;
-        p.m.push(m);
-        if (t === "chasser") chasse += Math.max(1, 3 + m);
-        if (t === "cuisiner") mCuisiniers.push(m);
+// (v671) CE QUE GUÉRIT UN JOUR QUI PASSE : au camp, le temps et le repos (2 jours) ; en expédition, un jour, et seulement
+// pour les blessures qui guérissent n'importe où (v496). Les fiches d'aventurier seules : les héros et les PNJ incarnés.
+export function guerisonDuJour(camp, infos, partis) {
+    const soinsHeros = {}, soinsHorsCamp = {};
+    Object.keys((camp && camp.Membres) || {}).forEach(id => {
+        const i = (infos || {})[id];
+        if (!i || !(i.heros || i.incarne)) return;
+        if ((partis || []).includes(id)) soinsHorsCamp[id] = 1; else soinsHeros[id] = 2;
     });
-    const ressources = chasse;
-    if (parTache.chasser) parTache.chasser.production = ressources;
-    const nChasse = (parTache.chasser || { m: [] }).m.length;
-    const ent = coutEntretien(camp, infos, partis, cranEntretien(camp), mCuisiniers);
-    if (parTache.cuisiner) parTache.cuisiner.production = ent.economie;
-    const soigneur = (parTache.soigner || { m: [] }).m[0];
-    if (parTache.soigner) parTache.soigner.production = soigneur >= 1 ? soigneur : 0;
-    const eclaireur = (parTache.eclaireur || { m: [] }).m[0];
-    // (v563) La chance du jour, plus faible à chaque trouvaille depuis le même emplacement (journeeDuCamp).
-    const trouvailles = (camp.Eclaireur_Trouvailles && camp.Eclaireur_Trouvailles.Cle === cleEmplacement(camp.Position)) ? Number(camp.Eclaireur_Trouvailles.N) || 0 : 0;
-    if (parTache.eclaireur) parTache.eclaireur.production = eclaireur === undefined ? 0 : Math.round(chanceEclaireurLoin(chanceEclaireur(eclaireur), trouvailles) * 100);
-    if (parTache.entrainer) parTache.entrainer.production = parTache.entrainer.m.reduce((t, m) => t + Math.max(10, 20 + 10 * m), 0);
-    return { presents: ici.length, ouvriers, repos, parTache, ressources, chasse, peaux: Math.round(nChasse * CHANCE_PEAU * PRIX_PEAU * 10) / 10,
-             entretien: ent, repas: mCuisiniers.length ? MORAL_JOUR.repas : 0, production: ressources, net: ressources };
-}
-
-// LE COMMERCE : « achat d'1 provision : 3 drachmes, vente : 1 drachme ; ±10 % par point de m, appliqué au total
-// de la transaction puis arrondi à la drachme la plus proche ; jusqu'à (5 + 2 × m) provisions échangées (3 au moins). »
-export const maxCommerce = (m) => Math.max(3, 5 + 2 * m);
-export function prixCommerce(sens, quantite, m) {
-    const q = Math.max(0, Math.floor(Number(quantite) || 0));
-    return sens === "vente" ? Math.round(q * 1 * (1 + 0.1 * m)) : Math.round(q * 3 * (1 - 0.1 * m));
-}
-
-// PEUT-ON DONNER CETTE TÂCHE ? Rend "" ou la raison du refus. `o` : { bloque (une expédition est en cours hors du
-// camp), infos ({ id: { caracs, niveau } }), recrue, commerce: { sens, quantite } }.
-export function peutAssigner(camp, id, tache, o = {}) {
-    if (o.bloque) return "Une expédition est en cours : les postes du camp ne changent pas avant son retour.";
-    const membres = (camp && camp.Membres) || {};
-    if (!membres[id]) return "Ce personnage n'est pas au camp.";
-    if (!tache) return "";
-    if (!TACHES[tache]) return "Tâche inconnue.";
-    if (estThemes(id, membres[id])) return "Thémès ne prend pas de tâche : il part avec chaque expédition.";
-    const t = TACHES[tache];
-    if (t.max && Object.keys(membres).filter(x => x !== id && membres[x] && membres[x].Tache === tache).length >= t.max)
-        return `Pas plus de ${t.max === 1 ? "un" : t.max} ${PLURIEL_TACHES[tache] || t.nom.toLowerCase()} au camp.`;
-    const infos = o.infos || {};
-    if (tache === "entrainer") {
-        const r = o.recrue;
-        if (!r || !membres[r] || r === id) return "Choisis la recrue qu'il entraîne.";
-        if (estThemes(r, membres[r])) return "Thémès n'a pas besoin d'entraînement.";
-        const nE = Number((infos[id] || {}).niveau) || 1, nR = Number((infos[r] || {}).niveau) || 1;
-        if (nR >= nE) return "La recrue doit être d'un niveau inférieur à celui de l'entraîneur.";
-    }
-    return "";
-}
-// L'INTENDANT : « en plus d'un autre rôle ; obligatoire dès qu'au moins un personnage reste au camp » ; jamais Thémès.
-export function peutEtreIntendant(camp, id, partis) {
-    const mb = ((camp && camp.Membres) || {})[id];
-    if (!mb) return "Ce personnage n'est pas au camp.";
-    if (estThemes(id, mb)) return "Thémès ne peut pas être intendant.";
-    if ((partis || []).includes(id)) return "Il est parti en expédition.";
-    return "";
-}
-export function intendantManquant(camp, partis) {
-    const restent = presentsAuCampSeulement(camp, partis).filter(id => !estThemes(id, camp.Membres[id]));
-    if (!restent.length) return false;
-    return !camp.Intendant || !restent.includes(camp.Intendant);
-}
-
-// LE MORAL : borné entre 0 et 100 ; « chaque variation est inscrite dans son fil invisible et pèse sur son
-// humeur » : une hausse le rend joyeux, une baisse triste (5 points au moins pour toucher l'humeur).
-export const MORAL_HISTORIQUE = 12;
-export const moralBorne = (v) => Math.max(0, Math.min(MORAL_MAX, Math.round(Number(v) || 0)));
-export function humeurDuMoral(delta) {
-    const d = Number(delta) || 0;
-    if (Math.abs(d) < 5) return null;
-    return { emotion: d > 0 ? "joie" : "tristesse", intensite: Math.abs(d) >= 15 ? 3 : Math.abs(d) >= 10 ? 2 : 1 };
-}
-export function effetDuMoral(moral) {
-    const v = Number(moral);
-    return v >= 80 ? "+1 au m de sa tâche" : v >= 30 ? "normal" : v >= 10 ? "−1 au m de sa tâche" : "ne travaille plus";
-}
-
-// =========================================================================
-//  (v482) LA JOURNÉE DU CAMP (étape 5) : à chaque jour de voyage, dans l'ordre du document
-// =========================================================================
-// L'éclaireur : 20 % (m −1), 25 % (m 0), 30 % (m +1), 35 % (m +2), 40 % (m +3).
-export const chanceEclaireur = (m) => [20, 25, 30, 35, 40][Math.max(-1, Math.min(3, Math.round(Number(m) || 0))) + 1] / 100;
-export const JOURS_MORAL_ZERO_MAX = 8, PRIX_PEAU = 3, CHANCE_PEAU = 0.25, JOURNAL_JOURS = 60;
-export const MORAL_JOUR = { repos: 3, repas: 1, repasMauvais: 1, faim: -10 };   // (v538) les repas : +1 (un tout petit peu)
-
-// « Quand il n'y a pas assez de provisions pour tout le monde, on les distribue dans cet ordre de priorité (au
-// hasard à l'intérieur d'un même rang) : Thémès > PNJ > mercenaires > personnages achetés par les joueurs >
-// héros principaux des joueurs. » Un héros qui n'est le héros principal de personne est « traité comme un PNJ ».
-export function rangProvisions(id, mb, principaux) {
-    if (estThemes(id, mb)) return 0;
-    if ((principaux || []).includes(id)) return 4;
-    if (mb && mb.Type === "achete") return 3;
-    if (mb && mb.Type === "mercenaire") return 2;
-    return 1;
-}
-export function distribuer(ids, parts, rang, alea = Math.random) {
-    const groupes = {};
-    (ids || []).forEach(id => { const r = rang(id); (groupes[r] = groupes[r] || []).push(id); });
-    const ordre = Object.keys(groupes).map(Number).sort((a, b) => a - b).flatMap(r => melanger(groupes[r], alea));
-    const n = Math.max(0, Math.min(ordre.length, Math.floor(Number(parts) || 0)));
-    return { mangent: ordre.slice(0, n), affames: ordre.slice(n) };
-}
-
-// LA JOURNÉE. `e` : { camp, infos ({ id: { nom, caracs, niveau, heros, convalescence } }), partis (les membres de
-// l'expédition), expedition ({ Provisions, Economie_Provisions } ou null), principaux (les héros principaux),
-// jour, dateJeu }. Rend { camp, expedition, journal, moraux, xp, soinsHeros, departs, evenements } ; ne touche pas
-// à ses arguments.
-export function journeeDuCamp(e, alea = Math.random) {
-    const copie = (v) => (v === undefined || v === null ? v : JSON.parse(JSON.stringify(v)));
-    const camp = copie(e.camp) || {};
-    const membres = camp.Membres = camp.Membres || {};
-    const infos = e.infos || {}, principaux = e.principaux || [];
-    const partis = (e.partis || []).slice();
-    const exp = copie(e.expedition) || null;
-    const journal = [], deltas = {}, xp = [], soinsHeros = {}, soinsHorsCamp = {}, departs = [];
-    const ev = { production: 0, peaux: 0, lieuRepere: false, conseilExtraordinaire: false, arret: false, commerce: [], affames: [] };
-    const nom = (id) => (infos[id] && infos[id].nom) || (membres[id] && membres[id].Nom) || id;
-    const liste = (ids) => ids.map(nom).join(", ");
-    const bouger = (id, delta, raison) => { if (delta && membres[id]) (deltas[id] = deltas[id] || []).push({ delta, raison }); };
-    camp.Provisions = Math.max(0, Number(camp.Provisions) || 0);
-    camp.Caisse = Math.max(0, Number(camp.Caisse) || 0);
-    const provisionsAvant = camp.Provisions;
-    const ici = presentsAuCampSeulement(camp, partis);
-
-    // Qui travaille aujourd'hui, et à quel m (le moral compris).
-    const travail = {};
-    ici.forEach(id => {
-        const mb = membres[id], t = mb.Tache;
-        if (!t || !TACHES[t] || estThemes(id, mb)) return;
-        const m = mAvecMoral(mDeTache(t, (infos[id] || {}).caracs), mb.Moral);
-        if (m === null) return;
-        travail[id] = { tache: t, m };
-    });
-    const qui = (t) => Object.keys(travail).filter(id => travail[id].tache === t);
-    // (v500) Choisi pour l'expédition qui se monte : il a quitté son poste, sans être au repos pour autant.
-    const choisis = new Set(e.choisis || []);
-    const auRepos = id => !choisis.has(id) && !TACHES[membres[id].Tache];
-
-    // 1. LA PRODUCTION DES TÂCHES : les chasseurs et cueilleurs rapportent des ressources.
-    let chasse = 0;
-    qui("chasser").forEach(id => { chasse += Math.max(1, 3 + travail[id].m); });
-    ev.production = chasse;   // (v557) Nico : « retire la mécanique des ressources naturelles alentour »
-    camp.Provisions += ev.production;
-    if (ev.production) journal.push(`Les chasseurs et cueilleurs rapportent ${ev.production} ressource${ev.production > 1 ? "s" : ""}.`);
-    const cuisiniers = qui("cuisiner");
-
-    // 2. (v538) L'ENTRETIEN : le camp ne mange plus ses ressources ; il paie ses PNJ en drachmes, selon le cran choisi
-    // (les cuisiniers en font économiser) ; leur moral suit le cran. Une caisse qui ne peut pas payer : personne n'est
-    // payé, le moral chute comme au premier cran.
-    const affames = new Set();
-    const ent = coutEntretien(camp, infos, partis, cranEntretien(camp), cuisiniers.map(id => travail[id].m));
-    ev.entretien = { ...ent, paye: true };
-    const entretenus = pnjEntretenus(camp, infos, partis);
-    if (entretenus.length) {
-        let moral = ent.moral;
-        if (ent.total > camp.Caisse) {
-            ev.entretien.paye = false;
-            moral = ENTRETIEN[1].moral;
-            journal.push(`La caisse ne peut pas payer l'entretien du clan (${ent.total} drachmes) : personne n'est payé aujourd'hui.`);
-        } else if (ent.total > 0) {
-            camp.Caisse -= ent.total;
-            journal.push(`L'entretien du clan : −${ent.total} drachmes (${ent.pnj} PNJ × ${ent.parPnj}${ent.economie ? `, la cuisine en épargne ${ent.economie}` : ""}).`);
-        }
-        if (moral) entretenus.forEach(id => bouger(id, moral, ev.entretien.paye ? `l'entretien (${ENTRETIEN[ent.cran].texte})` : "l'entretien impayé"));
-    }
-    // Le journal est tronqué et dédoublonné au retour. Cumuler ici les vrais débits,
-    // indépendamment des ventes, des changements de tarif et des recettes du camp.
-    if (exp) {
-        exp.Jours = (Number(exp.Jours) || 0) + 1;
-        const bilan = exp.Entretien ??= { Jours: 0, Depense: 0, Impayes: 0 };
-        bilan.Jours++;
-        if (ev.entretien.paye) bilan.Depense += ent.total;
-        else bilan.Impayes++;
-    }
-    ev.affames = [...affames];
-
-    // 3. (v557) Plus d'usure de la jauge des ressources naturelles : la mécanique est retirée.
-
-    // 4. (v561) Plus de solde des mercenaires : payés une fois à l'embauche, puis entretenus avec les autres.
-
-    // 5. LE MORAL : repos, repas cuisiné (pour ceux qui ont mangé), faim (« sans autre pénalité chiffrée que le moral »).
-    ici.forEach(id => { if (auRepos(id)) bouger(id, MORAL_JOUR.repos, "le repos"); });
-    if (cuisiniers.length) {
-        const gain = cuisiniers.length === 1 && travail[cuisiniers[0]].m === -1 ? MORAL_JOUR.repasMauvais : MORAL_JOUR.repas;
-        ici.forEach(id => { if (!affames.has(id)) bouger(id, gain, "un repas cuisiné"); });
-    }
-    affames.forEach(id => bouger(id, MORAL_JOUR.faim, "la faim"));
-    const moraux = [];
-    Object.keys(deltas).forEach(id => {
-        const mb = membres[id], avant = Number.isFinite(Number(mb.Moral)) ? Number(mb.Moral) : 60;
-        const total = deltas[id].reduce((s, d) => s + d.delta, 0), apres = moralBorne(avant + total);
-        const raison = deltas[id].map(d => d.raison).join(", ");
-        mb.Moral = apres;
-        if (apres !== avant) {
-            mb.Moral_Historique = (Array.isArray(mb.Moral_Historique) ? mb.Moral_Historique : []).concat([{ Delta: apres - avant, Raison: raison, Date_Jeu: e.dateJeu || "", Jour: e.jour || 0 }]).slice(-MORAL_HISTORIQUE);
-            moraux.push({ id, avant, apres, delta: apres - avant, raison });
-        }
-    });
-    Object.keys(membres).forEach(id => {
-        const mb = membres[id];
-        mb.Jours_Moral_Zero = Number(mb.Moral) === 0 ? (Number(mb.Jours_Moral_Zero) || 0) + 1 : 0;
-        if (mb.Jours_Moral_Zero >= JOURS_MORAL_ZERO_MAX && !estThemes(id, mb) && !(infos[id] || {}).heros && !departs.some(d => d.id === id))
-            departs.push({ id, raison: `son moral est à zéro depuis ${JOURS_MORAL_ZERO_MAX} jours` });
-    });
-
-    // 6. Les peaux, les découvertes et l’entraînement.
-    qui("chasser").forEach(id => {
-        if (alea() < CHANCE_PEAU) { camp.Caisse += PRIX_PEAU; ev.peaux++; }
-    });
-    if (ev.peaux) journal.push(`${ev.peaux === 1 ? "Une peau vendue" : ev.peaux + " peaux vendues"} : +${ev.peaux * PRIX_PEAU} drachmes.`);
-    // (v563) Nico : « max une découverte » par jour ; « l'éclaireur va plus loin : fais un système où il lui faut plus de
-    // jours pour trouver des trucs ». Depuis le même emplacement du camp, chaque trouvaille divise sa chance du jour
-    // (20 % à 40 %, puis ÷ 1,5, ÷ 2, ÷ 2,5…) et l'envoie plus loin (exploration_pur.js) ; le camp déplacé, il repart de
-    // près. Le repère attend d'être résolu en vrai lieu (decouvertes.js, resoudreReperes) : un lieu du monde que le
-    // groupe ne connaît pas, à cette distance du camp, ou un lieu neuf.
-    qui("eclaireur").forEach(id => {
-        if (ev.lieuRepere) return;
-        const cle = cleEmplacement(camp.Position), t = camp.Eclaireur_Trouvailles || {};
-        const n = cle && t.Cle === cle ? Math.max(0, Number(t.N) || 0) : 0;
-        if (alea() >= chanceEclaireurLoin(chanceEclaireur(travail[id].m), n)) return;
-        ev.lieuRepere = true;
-        camp.Eclaireur_Trouvailles = { Cle: cle, N: n + 1 };
-        camp.Lieux_Reperes = (camp.Lieux_Reperes || []).concat([{ Id: "LR" + (e.jour || 0), Par: id, Jour: e.jour || 0, Date_Jeu: e.dateJeu || "",
-                                                                Distance: distanceEclaireur(n), Statut: "a_resoudre" }]);
-        journal.push(`${nom(id)} a repéré un lieu intéressant ${n ? "plus loin du camp" : "près du camp"} : il en parlera au prochain conseil.`);
-    });
-    qui("entrainer").forEach(id => {
-        const r = membres[id].Recrue;
-        if (!r || !membres[r] || partis.includes(r) || (Number((infos[r] || {}).niveau) || 1) >= (Number((infos[id] || {}).niveau) || 1)) return;
-        const g = Math.max(10, 20 + 10 * travail[id].m);
-        xp.push({ id: r, xp: g, par: id });
-        journal.push(`${nom(id)} entraîne ${nom(r)} : +${g} XP.`);
-    });
-
-    // 7. LA GUÉRISON : le temps (1 jour), le repos (1 de plus), le soigneur (1 de plus pour m patients, ceux qui
-    // ont le plus de jours de convalescence d'abord ; rien si son m vaut 0 ou moins).
-    const convalescence = id => Number(infos[id]?.convalescence) || 0;
-    const soignes = new Set();
-    const soigneur = qui("soigner")[0];
-    if (soigneur && travail[soigneur].m >= 1) {
-        ici.filter(id => id !== soigneur && convalescence(id) > 0).sort((a, b) => convalescence(b) - convalescence(a))
-            .slice(0, travail[soigneur].m).forEach(id => soignes.add(id));
-        if (soignes.size) journal.push(`${nom(soigneur)} soigne ${liste([...soignes])}.`);
-    }
-    Object.keys(membres).forEach(id => {
-        const present = ici.includes(id);
-        const jours = 1 + (present && auRepos(id) ? 1 : 0) + (soignes.has(id) ? 1 : 0);
-        delete membres[id].Blessure_Chasse; // Anciennes sauvegardes.
-        // (v496) « X jours de repos au camp » : les blessures d'une fiche guérissent au camp ; loin de lui (en
-        // expédition), seules celles qui guérissent n'importe où passent un jour (soinsHorsCamp).
-        if (soigneCommeHeros(infos[id])) { if (present) soinsHeros[id] = jours; else soinsHorsCamp[id] = 1; }
-    });
-
-    // Ceux qui quittent le clan.
-    departs.forEach(d => {
-        if (!membres[d.id]) return;
-        journal.push(`${nom(d.id)} quitte le clan : ${d.raison}.`);
-        delete membres[d.id];
-        if (camp.Intendant === d.id) camp.Intendant = null;
-    });
-
-    // 8. (v538) LA CAISSE VIDE : l'entretien impayé réunit un conseil extraordinaire.
-    if (entretenus.length && !ev.entretien.paye && !camp.Conseil_Extraordinaire) {
-        camp.Conseil_Extraordinaire = { Raison: "La caisse ne peut plus payer l'entretien du clan.", Jour: e.jour || 0, Date_Jeu: e.dateJeu || "" };
-        ev.conseilExtraordinaire = true;
-        journal.push("La caisse ne peut plus payer l'entretien du clan : un conseil extraordinaire doit se réunir.");
-    }
-
-    // 9. LE JOURNAL de la journée (le rapport de l'intendant, les petits récits).
-    if (!journal.length) journal.push(provisionsAvant === camp.Provisions ? "Une journée calme au camp." : "Une journée ordinaire au camp.");
-    camp.Journal = (Array.isArray(camp.Journal) ? camp.Journal : []).concat([{ Jour: e.jour || 0, Date_Jeu: e.dateJeu || "", Lignes: journal.slice() }]).slice(-JOURNAL_JOURS);
-    camp.Jours_Ecoules = (Number(camp.Jours_Ecoules) || 0) + 1;
-    return { camp, expedition: exp, journal, moraux, xp, soinsHeros, soinsHorsCamp, departs, evenements: ev };
+    return { soinsHeros, soinsHorsCamp };
 }
 
 // =========================================================================
@@ -563,8 +153,7 @@ export function journeeDuCamp(e, alea = Math.random) {
 // =========================================================================
 // « La page Expédition montre trois emplacements de personnages actifs (3 joueurs maximum par expédition). »
 // « On peut emmener un ou deux suiveurs. » L'expédition sur la partie : { Numero, Montee, En_Cours,
-// Emplacements: [{ Perso, Joueur } | null ×3], Suiveurs: [id], Provisions_Prevues, puis au départ Membres,
-// Provisions, Economie_Provisions, Bonus, Debut, Jours }.
+// Emplacements: [{ Perso, Joueur } | null ×3], Suiveurs: [id], puis au départ Membres, Bonus, Debut, Jours }.
 export const PLACES_EXPEDITION = 3, SUIVEURS_MAX = 3;
 // (v524) Nico : « on ne peut jouer en RP que son héros principal ; on ne peut pas prendre un PNJ en expédition… sauf un
 // joueur seul connecté, qui doit remplir les trois places principales (le petit + y met un PNJ de son camp) ; au plus 3 PNJ
@@ -601,20 +190,7 @@ export function membresExpedition(exp, camp) {
     const t = idThemesDuCamp(camp);
     return [...new Set([...(exp.Emplacements || []).filter(Boolean).map(x => x.Perso), ...(t ? [t] : []), ...(exp.Suiveurs || [])])];
 }
-// (v500) Nico : « les personnages choisis dans l'expédition en cours perdent leur rôle dans le camp » : dès leur place
-// prise (ou leur suiveur emmené), pas seulement au départ. Rend les écritures de la partie (chemins pointés), ou {}.
-export function sansRolePourExpedition(camp, id) {
-    const mb = ((camp || {}).Membres || {})[id];
-    if (!mb || estThemes(id, mb)) return {};
-    const base = "Camp.Membres." + id + ".", maj = {};
-    if (mb.Tache) maj[base + "Tache"] = null;
-    if (mb.Recrue) maj[base + "Recrue"] = null;
-    if (mb.Commerce && !mb.Commerce.Paye) maj[base + "Commerce"] = null;
-    if (camp.Intendant === id) maj["Camp.Intendant"] = null;
-    Object.keys(camp.Membres || {}).forEach(x => { if (x !== id && camp.Membres[x].Recrue === id) maj["Camp.Membres." + x + ".Recrue"] = null; });
-    return maj;
-}
-// (v500) Ceux de l'expédition, montée ou partie : la gestion les montre « En Expédition ».
+// (v500) Ceux de l'expédition, montée ou partie.
 export const enExpedition = (exp, camp) => (exp && (exp.Montee || exp.En_Cours) ? (exp.En_Cours ? (exp.Membres || []) : membresExpedition(exp, camp)) : [])
     .filter(id => !estThemes(id, ((camp || {}).Membres || {})[id]));
 
@@ -667,109 +243,45 @@ export function placeAutoDuHeros(exp, joueur, principal) {
     for (let i = 0; i < PLACES_EXPEDITION; i++) if (!pl[i]) return i;
     return -1;
 }
-// Partir du camp : il faut une expédition montée, quelqu'un dedans, et un intendant si quelqu'un reste.
+// Partir du camp : il faut une expédition montée et quelqu'un dedans.
 export function refusDepartDuCamp(d, rayon = 0.06, o = {}) {
     if (!d || !d.Camp) return "";
-    if (d.Camp.Deplacement && d.Camp.Deplacement.En_Cours) return "";   // (v487) le clan entier se déplace
     const exp = d.Expedition;
     if (exp && exp.En_Cours) return "";
     if (!pionSurLeCamp(d.Camp, d.Position_Groupe, rayon)) return "";
-    if (!exp || !exp.Montee) return "Montez d'abord l'expédition (page Expédition) : qui part, les suiveurs, l'intendant.";
+    if (!exp || !exp.Montee) return "Montez d'abord l'expédition (page Expédition) : qui part, les suiveurs.";
     if (!(exp.Emplacements || []).some(Boolean)) return "Personne n'a encore pris place dans l'expédition.";
     // (v524) Un joueur seul connecté : les trois places principales remplies (son héros et des PNJ du camp).
     if (o.seul && (exp.Emplacements || []).filter(Boolean).length < PLACES_EXPEDITION) return "Tu pars seul : remplis les trois places de l'expédition (le + y met un PNJ du camp) avant de partir.";
-    if (intendantManquant(d.Camp, membresExpedition(exp, d.Camp))) return "Il faut nommer un intendant au camp avant de partir (page Expédition).";
     return "";
 }
-// LE DÉPART : « dès que le groupe quitte la case du camp ». Ceux qui partent quittent leur tâche ; (v514) l'expédition
-// n'emporte plus de provisions. L'état du camp au départ est noté, pour le rapport du camp. Rend { Camp, Expedition } ou null.
+// LE DÉPART : « dès que le groupe quitte la case du camp ». Rend l'expédition partie, ou null.
 export function departExpedition(d, o = {}) {
     const exp = d && d.Expedition, camp = d && d.Camp;
     if (!exp || !exp.Montee || exp.En_Cours || !camp || !(exp.Emplacements || []).some(Boolean)) return null;
-    const c2 = JSON.parse(JSON.stringify(camp));
-    const membres = membresExpedition(exp, c2);
-    membres.forEach(id => {
-        const mb = (c2.Membres || {})[id];
-        if (!mb) return;
-        mb.Tache = null; delete mb.Recrue;
-        if (mb.Commerce && !mb.Commerce.Paye) delete mb.Commerce;
-    });
-    if (c2.Intendant && membres.includes(c2.Intendant)) c2.Intendant = null;
-    const b = bonusExpedition(exp.Suiveurs, o.caracsDe);
-    const auDepart = { Provisions: Number(c2.Provisions) || 0, Caisse: Number(c2.Caisse) || 0 };
-    // (v538) Le chariot : la part des ressources du camp chargée pour être vendue en route (jamais plus que le camp n'en a).
-    const chariot = Math.max(0, Math.min(Math.floor(Number(exp.Chariot) || 0), Number(c2.Provisions) || 0));
-    c2.Provisions = (Number(c2.Provisions) || 0) - chariot;
-    const e2 = { ...JSON.parse(JSON.stringify(exp)), En_Cours: true, Membres: membres, Bonus: b, Camp_Au_Depart: auDepart, Chariot: chariot, Chariot_Depart: chariot,
-                 Debut: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" }, Jours: 0 };
-    return { Camp: c2, Expedition: e2 };
+    return { ...JSON.parse(JSON.stringify(exp)), En_Cours: true, Membres: membresExpedition(exp, camp), Bonus: bonusExpedition(exp.Suiveurs, o.caracsDe),
+             Debut: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" }, Jours: 0 };
 }
-// LE RETOUR : « dès que le groupe revient sur la case du camp ». Les provisions qui restent et les achats du
-// commerce rejoignent la réserve ; les emplacements se vident (l'expédition s'efface) ; elle est gardée dans
-// l'historique du camp. Rend { Camp, resume } ou null.
+// LE RETOUR : « dès que le groupe revient sur la case du camp ». Les emplacements se vident (l'expédition s'efface) ; elle
+// est gardée dans l'historique du camp. Rend { Camp, resume } ou null.
 export function retourExpedition(d, o = {}) {
     const exp = d && d.Expedition, camp = d && d.Camp;
     if (!exp || !exp.En_Cours || !camp) return null;
     const c2 = JSON.parse(JSON.stringify(camp));
-    // (v538) Les ressources qui restent dans le chariot rentrent au camp.
-    const rendues = Math.max(0, Math.floor(Number(exp.Provisions) || 0)) + Math.max(0, Math.floor(Number(exp.Chariot) || 0));
-    c2.Provisions = (Number(c2.Provisions) || 0) + rendues;
-    const livrees = [];
-    Object.keys(c2.Membres || {}).forEach(id => {
-        const c = c2.Membres[id].Commerce;
-        if (c && c.A_Livrer) { c2.Provisions += Number(c.A_Livrer) || 0; livrees.push({ id, quantite: Number(c.A_Livrer) || 0 }); delete c.A_Livrer; }
-    });
-    // (v514) Le rapport du camp : l'état du camp au départ et au retour, et ce qui s'est passé au camp pendant l'absence
-    // (les lignes de son journal, jour par jour).
-    const jours = Number(exp.Jours) || 0;
-    const faits = !jours ? [] : [...new Set((Array.isArray(c2.Journal) ? c2.Journal : []).slice(-jours).flatMap(j => j.Lignes || []))]
-        .filter(l => !/^Une journée (calme|ordinaire) au camp\.$/.test(l)).slice(-12);
-    const resume = { Numero: Number(exp.Numero) || 1, Jours: jours, Entretien: exp.Entretien || null, Membres: (exp.Membres || []).slice(), Provisions_Rendues: rendues, Livraisons: livrees,
-                     Chariot: { Depart: Math.floor(Number(exp.Chariot_Depart) || 0), Rendu: Math.floor(Number(exp.Chariot) || 0), Vendu: Math.floor(Number(exp.Chariot_Vendu) || 0), Gain: Math.floor(Number(exp.Chariot_Gain) || 0), Perdu: Math.floor(Number(exp.Chariot_Perdu) || 0) },
-                     Debut: exp.Debut || null, Retour: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" },
-                     Avant: exp.Camp_Au_Depart || null, Apres: { Provisions: Number(c2.Provisions) || 0, Caisse: Number(c2.Caisse) || 0 }, Faits: faits };
+    const resume = { Numero: Number(exp.Numero) || 1, Jours: Number(exp.Jours) || 0, Membres: (exp.Membres || []).slice(),
+                     Debut: exp.Debut || null, Retour: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" } };
     c2.Expeditions_Passees = (Array.isArray(c2.Expeditions_Passees) ? c2.Expeditions_Passees : []).concat([resume]).slice(-50);
     c2.Prochaine_Expedition = Math.max(Number(c2.Prochaine_Expedition) || 1, resume.Numero + 1);
-    c2.Dernier_Retour = resume;
     return { Camp: c2, resume };
 }
 
-// (v514) Nico : « Les derniers jours » devient « Rapport du camp » : un résumé factuel de la dernière expédition
-// (provisions gagnées, perdues…), avec la date en haut. Rend { date, lignes } ou null.
-export function bilanEntretien(r) {
-    const e = r?.Entretien;
-    if (!e?.Jours) return "";
-    const periode = e.Jours === r.Jours ? "sur" : "sur les derniers jours suivis, soit";
-    const impayes = e.Impayes ? `, dont ${e.Impayes} jour${e.Impayes > 1 ? "s" : ""} sans paiement` : "";
-    return `Entretien du camp ${periode} ${e.Jours} jour${e.Jours > 1 ? "s" : ""}${impayes} : ${e.Depense} drachme${e.Depense > 1 ? "s" : ""} versée${e.Depense > 1 ? "s" : ""}.`;
-}
-
-export function rapportDuCamp(r) {
-    if (!r) return null;
-    const ecart = (a, b, mot) => { const d = b - a; return `${mot} : ${a} → ${b} (${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)})`; };
-    const lignes = [`Expédition ${Number(r.Numero) || 1} : ${Number(r.Jours) || 0} jour${(Number(r.Jours) || 0) > 1 ? "s" : ""} hors du camp${(r.Membres || []).length ? `, ${(r.Membres || []).length} partis` : ""}.`];
-    const entretien = bilanEntretien(r);
-    if (entretien) lignes.push(entretien);
-    if (r.Avant && r.Apres) {
-        lignes.push(ecart(Number(r.Avant.Provisions) || 0, Number(r.Apres.Provisions) || 0, "Ressources du camp"));
-        lignes.push(ecart(Number(r.Avant.Caisse) || 0, Number(r.Apres.Caisse) || 0, "Drachmes du camp"));
-    }
-    const livre = (r.Livraisons || []).reduce((t, l) => t + (Number(l.quantite) || 0), 0);
-    if (livre) lignes.push(`Le commerce a livré ${livre} provision${livre > 1 ? "s" : ""} au retour.`);
-    // (v538) Le chariot : ce qui a été vendu, perdu, et ce qui est rentré.
-    const ch = r.Chariot || {};
-    if (ch.Depart) lignes.push(`Le chariot : ${ch.Depart} ressources chargées${ch.Vendu ? `, ${ch.Vendu} vendues pour ${ch.Gain || 0} drachmes` : ""}${ch.Perdu ? `, ${ch.Perdu} perdues au combat` : ""}${ch.Rendu ? `, ${ch.Rendu} rentrées au camp` : ""}.`);
-    (r.Faits || []).filter(f => !r.Entretien || !/^(L.entretien du clan|La caisse ne peut pas payer)/.test(f)).forEach(f => lignes.push(f));
-    return { date: (r.Retour && r.Retour.Date_Jeu) || "", lignes };
-}
-
 // =========================================================================
-//  (v484) THÉMÈS DANS LE RÉCIT (étape 7) ET LE RETOUR AU CAMP (étape 8)
+//  (v484) THÉMÈS DANS LE RÉCIT (étape 7)
 // =========================================================================
 // Ce que le narrateur reçoit quand le clan a un camp : il est Thémès (le document, « Thémès, le narrateur »).
 // (v502) Nico : « qu'il n'y ait pas d'intrigue qui démontre qu'un de mes PNJ du clan est mauvais : on est censés être
 // les héros de notre histoire ». Pour le narrateur, les missions et leur plan.
-export const REGLE_CLAN_LOYAL = (noms) => `LE CLAN EST DU CÔTÉ DES HÉROS : les membres du clan nomade${(noms || []).length ? ` (${noms.join(", ")})` : ""}, Thémès, l'intendant et le conseil du clan sont loyaux et bienveillants. Aucune intrigue, aucun secret, aucune vérité cachée, aucun rebondissement ne fait de l'un d'eux (ni du conseil du clan) un traître, un complice, un menteur ou un méchant, ni ne leur fait cacher quelque chose aux héros. Les héros sont les héros de leur histoire ; le clan est leur famille. Les antagonistes viennent d'ailleurs.`;
+export const REGLE_CLAN_LOYAL = (noms) => `LE CLAN EST DU CÔTÉ DES HÉROS : les membres du clan nomade${(noms || []).length ? ` (${noms.join(", ")})` : ""}, Thémès et le conseil du clan sont loyaux et bienveillants. Aucune intrigue, aucun secret, aucune vérité cachée, aucun rebondissement ne fait de l'un d'eux (ni du conseil du clan) un traître, un complice, un menteur ou un méchant, ni ne leur fait cacher quelque chose aux héros. Les héros sont les héros de leur histoire ; le clan est leur famille. Les antagonistes viennent d'ailleurs.`;
 export const CONSIGNES_THEMES = `TU ES THÉMÈS (cette consigne passe devant « qui tu es reste volontairement flou ») :
 - Tu t'appelles Thémès : un vieil homme humain, sage et bienveillant, le premier membre du clan nomade. Tu pars toujours avec l'expédition, et c'est toi qui écris l'histoire de l'ordre d'Ivalis dans ton manuscrit : le livre que lisent les joueurs.
 - Tu fais partie du récit : tu parles, tu interagis avec le groupe et avec ce qui l'entoure (tu conseilles, tu plaisantes, tu interroges un PNJ, tu remarques un détail) ; les PNJ te voient et peuvent te répondre. Tu ne décides jamais à la place d'un héros.
@@ -777,147 +289,21 @@ export const CONSIGNES_THEMES = `TU ES THÉMÈS (cette consigne passe devant « 
 - Tu ne te bats jamais : quand les armes sortent, tu te mets à l'abri pour observer et écrire. Tu ne peux être ni blessé ni tué.
 - Si le groupe a perdu un combat, tu es resté caché pendant la bataille et tu continues d'écrire : raconte la suite depuis ta cachette, puis comment tu rejoins les héros.`;
 
-// LES AFFINITÉS AU RETOUR : « deux personnages qui partagent une tâche ou un repas se rapprochent ou s'éloignent
-// selon leur psyché (empathie, tempérament, valeurs) et leur moral ». `e` : { presents (ceux restés au camp),
-// taches ({ id: tâche }), jours, psyches ({ id: { traits } }), moraux ({ id: moral }) }. Rend [{ de, vers, axes }].
-export function compatibilite(psA, psB, moralA = 60, moralB = 60) {
-    const ta = ((psA || {}).traits) || {}, tb = ((psB || {}).traits) || {};
-    const v = (t, k) => (Number.isFinite(Number(t[k])) ? Number(t[k]) : 50);
-    const ressemblance = 1 - (Math.abs(v(ta, "empathie") - v(tb, "empathie")) + Math.abs(v(ta, "sociabilite") - v(tb, "sociabilite"))) / 200;
-    let c = ressemblance - 0.5;
-    c += (v(ta, "empathie") + v(tb, "empathie") - 100) / 200;          // deux âmes tendres s'accordent mieux
-    if (v(ta, "orgueil") >= 70 && v(tb, "orgueil") >= 70) c -= 0.6;    // deux orgueils se heurtent
-    if (v(ta, "impulsivite") >= 70 || v(tb, "impulsivite") >= 70) c -= 0.15;
-    const m = ((Number(moralA) || 0) + (Number(moralB) || 0)) / 2;
-    if (m >= 60) c += 0.2; else if (m < 30) c -= 0.3;
-    return Math.max(-1, Math.min(1, c));
-}
-// La même alchimie que social_pur.js (alchimie) : une paire sur quatre, toujours la même.
-function alchimieCamp(idA, idB) {
-    const [a, b] = [String(idA), String(idB)].sort();
-    let h = 2166136261;
-    for (const ch of `alchimie:${a}~${b}`) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
-    return (h >>> 0) / 4294967296 < 0.25;
-}
-// (v498) Nico : « l'attirance doit pouvoir monter aussi : avec le temps, plus les personnages se rapprochent ». Le
-// temps passé au camp fait naître ou grandir l'attirance d'autant plus vite que le lien est proche (l'affection de
-// social_pur.js : 0,5 × attachement + 0,3 × confiance + 0,2 × familiarité) ; rien sous la sympathie (20). Plus vite
-// avec l'alchimie de la paire, deux fois moins vite sans tâche partagée. `jours` : déjà borné (15 au plus).
-export const ATTIRANCE_DU_TEMPS = { seuil: 20, plage: 45, parJour: 0.8, sansAlchimie: 0.35, chacunSonPoste: 0.5 };
-export function attiranceDuTemps(axes, jours, o = {}) {
-    const a = axes || {}, n = (v) => Number.isFinite(Number(v)) ? Number(v) : 0, R = ATTIRANCE_DU_TEMPS;
-    const proche = 0.5 * n(a.attachement) + 0.3 * n(a.confiance) + 0.2 * n(a.familiarite);
-    if (proche <= R.seuil || !(jours > 0)) return 0;
-    return Math.round(Math.min(1, (proche - R.seuil) / R.plage) * jours * R.parJour * (o.alchimie ? 1 : R.sansAlchimie) * (o.ensemble ? 1 : R.chacunSonPoste));
-}
-export function evolutionAffinites(e) {
-    const ids = (e.presents || []).filter(Boolean), jours = Math.max(0, Number(e.jours) || 0), out = [];
-    if (!jours) return out;
-    const j = Math.min(jours, 15);
-    for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
-        const A = ids[a], B = ids[b], ta = (e.taches || {})[A], tb = (e.taches || {})[B];
-        const ensemble = !!ta && ta === tb;
-        const c = compatibilite((e.psyches || {})[A], (e.psyches || {})[B], (e.moraux || {})[A], (e.moraux || {})[B]);
-        const axes = { familiarite: ensemble ? j : Math.round(j / 2), attachement: Math.round(c * j / (ensemble ? 3 : 6)) };
-        if (ensemble) axes.confiance = Math.round(c * j / 6);
-        // (v497) Une attirance qui se découvre : deux âmes qui travaillent ensemble et s'accordent, quand la paire a son
-        // alchimie (une sur quatre, social_pur.js, alchimie) ; jamais avec Thémès.
-        const alch = alchimieCamp(A, B), themes = estThemes(A, (e.membres || {})[A]) || estThemes(B, (e.membres || {})[B]);
-        if (ensemble && c > 0.2 && alch && !themes) axes.attirance = Math.max(1, Math.round(c * j / 6));
-        // (v498) Et, de chaque côté, l'attirance que le temps fait grandir entre deux êtres déjà proches (`e.liens` :
-        // { "A~B": { axes } }, les fils invisibles avant l'expédition).
-        const sens = [[A, B], [B, A]].map(([de, vers]) => {
-            const ax = { ...axes };
-            const plus = themes ? 0 : attiranceDuTemps(((e.liens || {})[`${de}~${vers}`] || {}).axes, j, { alchimie: alch, ensemble });
-            if (plus) ax.attirance = (ax.attirance || 0) + plus;
-            Object.keys(ax).forEach(k => { if (!ax[k]) delete ax[k]; });
-            return { de, vers, axes: ax, ensemble };
-        }).filter(x => Object.keys(x.axes).length);
-        out.push(...sens);
-    }
-    return out;
-}
-// « Tous les 3 jours passés, une ou deux scènes courtes. »
-export function nombreDeScenes(jours, alea = Math.random) {
-    let n = 0;
-    for (let k = 0; k < Math.floor((Number(jours) || 0) / 3); k++) n += alea() < 0.5 ? 1 : 2;
-    return n;
-}
-// « Des événements — un voyageur se présente, une bête rôde, une maladie touche le camp, une tempête gâche les
-// provisions. Certains attendent la décision du conseil. » « Le camp n'est jamais attaqué en l'absence des joueurs. »
-// Par tranche de 3 jours, une chance sur trois. Rend [{ type, texte, provisions, moral: [{ id, delta, raison }], conseil }].
-export const CHANCE_EVENEMENT = 1 / 3;
-export function evenementsDuCamp(jours, presents, alea = Math.random, noms = {}) {
-    const ids = (presents || []).filter(Boolean), out = [];
-    if (!ids.length) return out;
-    const un = () => ids[Math.floor(alea() * ids.length) % ids.length];
-    const nom = (id) => noms[id] || id;
-    for (let k = 0; k < Math.floor((Number(jours) || 0) / 3); k++) {
-        if (alea() >= CHANCE_EVENEMENT) continue;
-        const t = Math.floor(alea() * 4) % 4;
-        if (t === 0) { const perte = 2 + Math.floor(alea() * 4); out.push({ type: "tempete", texte: `Une tempête a gâché ${perte} ressources.`, provisions: -perte, moral: [] }); }
-        else if (t === 1) { const id = un(); out.push({ type: "maladie", texte: `Une fièvre a cloué ${nom(id)} au lit quelques jours.`, provisions: 0, moral: [{ id, delta: -5, raison: "une fièvre" }] }); }
-        else if (t === 2) out.push({ type: "bete", texte: "Une bête a rôdé autour du camp plusieurs nuits, sans oser approcher.", provisions: 0, moral: ids.map(id => ({ id, delta: -2, raison: "une bête qui rôde" })) });
-        else out.push({ type: "voyageur", texte: "Un voyageur s'est présenté au camp et demande à rejoindre le clan : le conseil en décidera.", provisions: 0, moral: [], conseil: true });
-    }
-    return out;
-}
-// LE RAPPORT DE L'INTENDANT : « au retour, l'intendant raconte en RP ce qui s'est passé au camp depuis le départ :
-// les ressources, le moral et les scènes marquantes. Un seul compte rendu. »
-// (v502) Nico : « le rapport de l'intendant parle de notre moral tombé à 75 et d'autres données chiffrées qui n'ont rien
-// à voir dans le RP » : des mots, plus de chiffres.
-export function motMoral(v) {
-    const n = Number.isFinite(Number(v)) ? Number(v) : 60;
-    return n >= 80 ? "le cœur léger, joyeux" : n >= 60 ? "de bonne humeur" : n >= 40 ? "partagé, un peu las" : n >= 20 ? "abattu" : "au plus bas, à bout";
-}
-export function motProvisions(provisions, bouches) {
-    const p = Math.max(0, Number(provisions) || 0), j = p / Math.max(1, Number(bouches) || 1);
-    return !p ? "il ne reste plus aucune ressource au camp" : j < 3 ? "les réserves du camp sont presque vides" : j < 8 ? "quelques réserves au camp" : j < 20 ? "des réserves correctes" : "des réserves abondantes";
-}
-export function motCaisse(caisse) {
-    const c = Math.max(0, Number(caisse) || 0);
-    return !c ? "la caisse est vide" : c < 50 ? "la caisse est maigre" : c < 200 ? "la caisse tient" : "la caisse est bien garnie";
-}
 // (v506) La magie est courante à Ivalis (lore_ivalis.js, chargé par le jeu ; rien hors du navigateur).
 const regleMagie = () => (typeof window !== "undefined" && window.REGLE_MAGIE_IVALIS) || "";
-// (v512) Nico : « l'intendant du camp évoque des personnages qui ne sont plus là, et des personnages partis en expédition
-// comme s'ils étaient restés au camp ». Les lignes du journal qui parlent d'un absent (parti en expédition, mort, renvoyé)
-// ne vont pas au rapport ; le rapport reçoit la liste de qui était là, et de qui n'y était pas.
-export function lignesDesPresents(lignes, presents, absents) {
-    const ici = new Set((presents || []).map(n => String(n || "").trim()).filter(Boolean));
-    const loin = (absents || []).map(n => String(n || "").trim()).filter(n => n && !ici.has(n));
-    const nomme = (l, n) => new RegExp(`(^|[^\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "u").test(l);
-    return (lignes || []).filter(l => !loin.some(n => nomme(String(l || ""), n)));
-}
-export function promptRapportIntendant(o) {
-    return [
-        `Tu écris une page du livre d'Ivalis (Antiquité fantastique), de la main de Thémès, le vieux narrateur du clan nomade. L'expédition ${o.numero || ""} rentre au camp après ${o.jours} jour${o.jours > 1 ? "s" : ""}.`,
-        `${o.intendant}, l'intendant resté au camp, fait son rapport aux héros (${(o.heros || []).join(", ") || "les aventuriers"}) : c'est lui qui parle, entre guillemets « », avec sa façon d'être (${o.caractere || "à sa manière"}). Thémès écrit la scène autour, à la première personne.`,
-        o.entretien && `Comptes vérifiés : ${o.entretien} Le détail chiffré sera ajouté séparément. Ne donne aucun montant.`,
-        `Ce que le camp a vécu (le journal, jour après jour) :\n${(o.journal || []).map(l => "- " + l).join("\n") || "- rien de notable"}`,
-        o.evenements && o.evenements.length ? `Les événements :\n${o.evenements.map(x => "- " + x).join("\n")}` : "",
-        `L'état du camp : ${[motCaisse(o.caisse), motProvisions(o.provisions, (o.presents || []).length)].filter(Boolean).join(" ; ")}.`,
-        o.moraux && o.moraux.length ? `Le moral : ${o.moraux.join(" ; ")}.` : "",
-        `QUI ÉTAIT AU CAMP : seuls ${(o.presents || []).join(", ") || "personne"} y sont restés pendant l'expédition. ${(o.partis || []).length ? `Partis en expédition (ils n'étaient PAS au camp : ne les fais ni parler, ni agir au camp, ne raconte rien d'eux pendant ces jours) : ${o.partis.join(", ")}. ` : ""}Ne parle d'aucun autre membre du clan : ceux qui ne sont pas nommés ici ne font plus partie du camp.`,
-        o.scenes ? `Glisse ${o.scenes} petite${o.scenes > 1 ? "s" : ""} scène${o.scenes > 1 ? "s" : ""} de la vie du camp racontée${o.scenes > 1 ? "s" : ""} par l'intendant (une dispute en cuisine, une amitié née à la chasse, une confidence au coin du feu…), avec les membres restés au camp : ${(o.presents || []).join(", ")}.` : "",
-        regleMagie(),
-        "Pas de combat : le camp n'a pas été attaqué. AUCUN CHIFFRE de jeu : ni moral, ni nombre de ressources, ni drachmes, ni pourcentages, ni « sur 100 » ; dis-le avec des mots, comme un homme du camp le dirait (« on a mangé maigre », « la caisse sonne creux », « Ara a retrouvé le sourire »). 3 à 6 paragraphes, en prose, au présent, sans titre ni liste ni mise en forme."
-    ].filter(Boolean).join("\n\n");
-}
 
 // =========================================================================
 //  (v485) LE CONSEIL AUTOUR DU FEU (étape 9)
 // =========================================================================
-// Le conseil sur la partie : { Id, Ouvert, Extraordinaire, Raison, Sujets: [{ Id, Titre, Resume, Type, Par: { id, nom,
-// type: "joueur"|"pnj" }, Lieu? }], Votes: { joueur: idSujet }, Avis_PNJ: { idPnj: idSujet }, Resultat }.
+// Le conseil sur la partie : { Id, Ouvert, Sujets: [{ Id, Titre, Resume, Type, Par: { id, nom,
+// type: "joueur"|"pnj" } }], Votes: { joueur: idSujet }, Avis_PNJ: { idPnj: idSujet }, Resultat }.
 // (v505) Nico : « on va élargir les quotas : 3 propositions pour les PNJ (pas toutes en même temps, et selon le RP) et 2
 // places pour les joueurs ».
 export const SUJETS_PNJ_MAX = 3, SUJETS_JOUEURS_MAX = 2, SUJETS_MAX = SUJETS_PNJ_MAX + SUJETS_JOUEURS_MAX;
 export const sujetsDe = (conseil, type) => ((conseil && conseil.Sujets) || []).filter(x => (x.Par || {}).type === type);
-export const TYPES_SUJET = { fete: "Organiser une fête", deplacer: "Déplacer le camp", recruter: "Recruter un personnage", partager: "Partager les vivres",
-                             lieu: "Aller voir un lieu repéré", mission: "Accepter une mission", vivres: "Trouver des vivres", autre: "Une autre décision" };
-export const MORAL_CONSEIL = { suivi: 5, ignore: -3 };
-export const conseilVide = (id, o = {}) => ({ Id: id, Ouvert: true, Extraordinaire: !!o.extraordinaire, Raison: o.raison || "", Sujets: [], Votes: {}, Avis_PNJ: {}, Debut: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" } });
+export const TYPES_SUJET = { fete: "Organiser une fête", recruter: "Recruter un personnage",
+                             lieu: "Aller voir un lieu", mission: "Accepter une mission", autre: "Une autre décision" };
+export const conseilVide = (id, o = {}) => ({ Id: id, Ouvert: true, Sujets: [], Votes: {}, Avis_PNJ: {}, Debut: { Le: o.maintenant || 0, Date_Jeu: o.dateJeu || "" } });
 // « 3 sujets au maximum : les trois premiers proposés. Chaque joueur peut proposer un sujet. Les PNJ peuvent aussi en
 // proposer, mais pas à la suite. »
 export function peutProposer(conseil, par) {
@@ -937,7 +323,7 @@ export function peutProposer(conseil, par) {
 export function nouveauSujet(conseil, s) {
     const n = (conseil.Sujets || []).length + 1;
     return { Id: "S" + n, Titre: String(s.titre || "").slice(0, 80) || "Un sujet", Resume: String(s.resume || "").slice(0, 300), Type: TYPES_SUJET[s.type] ? s.type : "autre",
-             Par: { id: s.par.id, nom: s.par.nom || "", type: s.par.type }, ...(s.lieu ? { Lieu: s.lieu } : {}), Le: s.le || 0 };
+             Par: { id: s.par.id, nom: s.par.nom || "", type: s.par.type }, Le: s.le || 0 };
 }
 // « Le vote final a lieu dès que tous les joueurs connectés et présents ont voté. En cas d'égalité entre joueurs, le
 // sujet sur lequel le plus de PNJ sont placés l'emporte ; si l'égalité persiste, on tire au sort. » Rend null tant que
@@ -958,20 +344,14 @@ export function resultatVote(conseil, connectes, alea = Math.random) {
     const tirage = tete.length > 1;
     return { sujet: tete[Math.floor(alea() * tete.length) % tete.length], egalite, tirage };
 }
-// « Les PNJ dont l'avis est suivi gagnent en confiance (+5 moral), ceux dont l'avis est ignoré perdent en loyauté (−3). »
-export function moralApresConseil(avis, gagnant) {
-    return Object.keys(avis || {}).filter(id => avis[id]).map(id => avis[id] === gagnant
-        ? { id, delta: MORAL_CONSEIL.suivi, raison: "son avis a été suivi au conseil" }
-        : { id, delta: MORAL_CONSEIL.ignore, raison: "son avis a été ignoré au conseil" });
-}
 // LA CONSIGNE DU CONSEIL : Thémès raconte ; uniquement des paroles ; une réponse en JSON.
 export function promptConseil(o) {
     return [
-        `Tu es Thémès, le vieux narrateur du clan nomade d'Ivalis (Antiquité fantastique), et tu animes le conseil du clan, réuni autour du feu${o.extraordinaire ? ` en conseil extraordinaire (${o.raison || "une urgence"})` : ""}.`,
+        `Tu es Thémès, le vieux narrateur du clan nomade d'Ivalis (Antiquité fantastique), et tu animes le conseil du clan, réuni autour du feu.`,
         regleMagie(),
-        "C'est un récit à part, fait UNIQUEMENT DE PAROLES : jamais de narration d'action, jamais de gestes décrits. Chacun parle à son tour, en répliques courtes (1 à 3 phrases), comme un vrai échange. Les PNJ parlent selon leur caractère, leurs liens et leur moral ; ils peuvent se répondre entre eux. Ne parle jamais à la place d'un joueur (les héros des joueurs).",
+        "C'est un récit à part, fait UNIQUEMENT DE PAROLES : jamais de narration d'action, jamais de gestes décrits. Chacun parle à son tour, en répliques courtes (1 à 3 phrases), comme un vrai échange. Les PNJ parlent selon leur caractère et leurs liens ; ils peuvent se répondre entre eux. Ne parle jamais à la place d'un joueur (les héros des joueurs).",
         "Le conseil doit rester vivant mais laisser la parole aux joueurs : 1 à 3 répliques à la fois, et la dernière invite souvent un joueur à répondre.",
-        `Les membres du clan présents (PNJ) :\n${(o.pnjs || []).map(p => `- ${p.nom}${p.caractere ? ` (${p.caractere})` : ""}${p.moral != null ? `, moral ${p.moral}/100` : ""}${p.tache ? `, ${p.tache}` : ""}`).join("\n") || "- personne"}`,
+        `Les membres du clan présents (PNJ) :\n${(o.pnjs || []).map(p => `- ${p.nom}${p.caractere ? ` (${p.caractere})` : ""}`).join("\n") || "- personne"}`,
         `Les héros des joueurs : ${(o.heros || []).join(", ") || "aucun"}.`,
         `Les sujets sur la table (post-its : ${SUJETS_PNJ_MAX} places pour les PNJ, ${SUJETS_JOUEURS_MAX} pour les joueurs ; ${sujetsDe({ Sujets: o.sujets }, "pnj").length} prises par les PNJ) :\n${(o.sujets || []).map(s => `- [${s.Id}] ${s.Titre} — ${s.Resume} (proposé par ${(s.Par || {}).nom || "?"})`).join("\n") || "- aucun pour l'instant"}`,
         // (v501) Nico : « en fonction du RP, les PNJ peuvent changer leurs votes ».
@@ -1010,32 +390,30 @@ export function lireReponseConseil(texte, conseil, pnjs) {
 }
 
 // =========================================================================
-//  (v486) LA TÂCHE EN COURS (étape 10, les anciennes missions)
+//  (v486) LA QUÊTE EN COURS (étape 10, les anciennes missions)
 // =========================================================================
-// « Ordre d'idée des récompenses (elles vont dans la caisse du groupe) : une tâche normale rapporte 40 à 80 drachmes
-// et 10 à 20 provisions ; une tâche difficile, 100 à 200 drachmes et 20 à 40 provisions. » Une fête (un événement du
-// camp) : « de l'XP et +10 moral pour le groupe ».
-export const RECOMPENSES = { normale: { drachmes: [40, 80], provisions: [10, 20] }, difficile: { drachmes: [100, 200], provisions: [20, 40] } };
-export const RECOMPENSE_FETE = { Drachmes: 0, Provisions: 0, Xp: 100, Moral: 10 };
+// « Ordre d'idée des récompenses (elles vont dans la caisse du groupe) : une tâche normale rapporte 40 à 80 drachmes ; une
+// tâche difficile, 100 à 200 drachmes. » Une fête (un événement du camp) : de l'XP pour le groupe.
+export const RECOMPENSES = { normale: { drachmes: [40, 80] }, difficile: { drachmes: [100, 200] } };
+export const RECOMPENSE_FETE = { Drachmes: 0, Xp: 100 };
 const entre = ([a, b], alea) => a + Math.floor(alea() * (b - a + 1));
 export function recompenseTache(difficulte, type, alea = Math.random) {
     if (type === "fete") return { ...RECOMPENSE_FETE };
     const r = RECOMPENSES[difficulte === "difficile" ? "difficile" : "normale"];
-    return { Drachmes: entre(r.drachmes, alea), Provisions: entre(r.provisions, alea), Xp: 0, Moral: 0 };
+    return { Drachmes: entre(r.drachmes, alea), Xp: 0 };
 }
 export function texteRecompense(r) {
     if (!r) return [];
-    return [r.Drachmes ? `${r.Drachmes} drachmes pour la caisse du groupe` : "", r.Provisions ? `${r.Provisions} ressources pour le camp` : "",
-            r.Xp ? `${r.Xp} XP pour chaque héros` : "", r.Moral ? `+${r.Moral} de moral pour tout le clan` : ""].filter(Boolean);
+    return [r.Drachmes ? `${r.Drachmes} drachmes pour la caisse du groupe` : "", r.Xp ? `${r.Xp} XP pour chaque héros` : ""].filter(Boolean);
 }
 // Les décisions du conseil qui ne deviennent pas une tâche à jouer en RP : elles passent par leur bouton.
-export const TACHES_A_BOUTON = { deplacer: "le bouton « Déplacer le camp » de la page du camp", recruter: "le recrutement (« Recruter un personnage »)" };
+export const TACHES_A_BOUTON = { recruter: "le bouton « Créer la recrue votée au conseil » de la page Expédition" };
 // Une tâche tirée d'un sujet du conseil (sans IA, ou en attendant son texte) : { Titre, Resume, Objectif, Details… }.
 export function tacheDuSujet(sujet, o = {}) {
     const fete = sujet.Type === "fete";
     return {
         Id: `T_${(o.maintenant || 0).toString(36)}_${Math.floor((o.alea || Math.random)() * 1e6).toString(36)}`,
-        Difficulte: "normale", Titre: String(sujet.Titre || "Une tâche du clan").slice(0, 80), Resume: String(sujet.Resume || "").slice(0, 200),
+        Difficulte: "normale", Titre: String(sujet.Titre || "Une quête du clan").slice(0, 80), Resume: String(sujet.Resume || "").slice(0, 200),
         Region: o.region || 1, Region_Nom: o.regionNom || "", Commanditaire: "Le conseil du clan",
         Objectif: fete ? "Réunir tout ce qu'il faut pour la fête (de quoi décorer, des vivres pour le banquet, un musicien, un prêtre…), puis la célébrer au camp."
                        : (sujet.Resume || sujet.Titre || ""),
@@ -1061,7 +439,7 @@ export function lireDetectionTache(texte) {
     return { titre: String(j.titre).slice(0, 80), resume: String(j.resume || "").slice(0, 200), commanditaire: String(j.commanditaire || "").slice(0, 120),
              objectif: String(j.objectif || "").slice(0, 300), difficulte: j.difficulte === "difficile" ? "difficile" : "normale" };
 }
-// Une place près du camp pour un lieu repéré par l'éclaireur (dans sa région, à 0,08–0,2 de lui).
+// Une place près du camp, pour le lieu d'une quête (dans sa région, à 0,08–0,2 de lui).
 export function placePresDuCamp(camp, alea = Math.random, valable = () => true) {
     const c = (camp && camp.Position) || { Region: 1, x: 0.5, y: 0.5 };
     const place = (a, d) => ({ x: Math.max(0.06, Math.min(0.94, Number(c.x) + Math.cos(a) * d)), y: Math.max(0.06, Math.min(0.94, Number(c.y) + Math.sin(a) * d)) });
@@ -1075,8 +453,8 @@ export function placePresDuCamp(camp, alea = Math.random, valable = () => true) 
 }
 // (v513) Nico : « Quand une tâche se crée, à moins qu'elle ne soit expressément au camp en lui-même, elle doit être
 // toujours en dehors, même si c'est les environs. Donc les joueurs doivent se déplacer sur la map. »
-// Au camp : la fête et le partage des vivres ; une autre décision, seulement si le créateur la dit au camp même.
-export const TACHES_AU_CAMP = ["fete", "partager"];
+// Au camp : la fête ; une autre décision, seulement si le créateur la dit au camp même.
+export const TACHES_AU_CAMP = ["fete"];
 export const ECART_DU_CAMP = 0.08;
 export function horsDuCamp(camp, region, x, y, ecart = ECART_DU_CAMP) {
     const c = camp && camp.Position;
@@ -1085,108 +463,15 @@ export function horsDuCamp(camp, region, x, y, ecart = ECART_DU_CAMP) {
 }
 
 // =========================================================================
-//  (v487) LE DÉPLACEMENT DU CAMP (étape 11)
-// =========================================================================
-// « Le camp entier, par jour de marche : 2 provisions par membre du clan, plus un risque d'événement en route
-// (embuscade, orage, blessé), joué en RP. » Le forgeron : « le déplacement du camp coûte (10 % + 5 % × m) de moins
-// (5 % au moins) » ; l'éclaireur : « le risque d'événement baisse de (5 + 2 × m) points » ; le risque : 20 % par jour.
-export const COUT_DEPLACEMENT = 2, RISQUE_ROUTE = 0.20;
-export const reductionForgeron = (m) => (m === null || m === undefined ? 0 : Math.max(0.05, 0.10 + 0.05 * m));
-export const reductionEclaireur = (m) => (m === null || m === undefined ? 0 : Math.max(0, (5 + 2 * m) / 100));
-// Le m de celui qui tient ce poste (le moral compris), ou null s'il n'y a personne.
-export function mDuPoste(camp, infos, tache) {
-    const id = Object.keys((camp && camp.Membres) || {}).find(x => (camp.Membres[x] || {}).Tache === tache);
-    if (!id) return null;
-    return mAvecMoral(mDeTache(tache, ((infos || {})[id] || {}).caracs), camp.Membres[id].Moral);
-}
-// (v538) Nico : « pour déplacer le camp, ça coûtera maintenant des ressources » : 2 ressources par membre et par jour de
-// marche (la forge n'existe plus).
-export const coutDuDeplacement = (camp) => {
-    const n = Object.keys((camp && camp.Membres) || {}).length;
-    return n ? COUT_DEPLACEMENT * n : 0;
-};
-export const risqueDeLaRoute = (camp, infos) => Math.max(0, RISQUE_ROUTE - reductionEclaireur(mDuPoste(camp, infos, "eclaireur")));
-export const EVENEMENTS_ROUTE = [
-    { type: "embuscade", texte: "Des silhouettes armées surgissent sur la route du clan : c'est une embuscade !" },
-    { type: "orage", texte: "Un orage violent s'abat sur la colonne : les chariots s'embourbent, les bêtes renâclent, tout le monde est trempé." },
-    { type: "blesse", texte: "Un membre du clan fait une mauvaise chute sur le chemin : il faut s'arrêter pour le soigner." }
-];
-export function peutDeplacer(camp, d) {
-    if (!camp) return "Le clan n'a pas de camp.";
-    if (camp.Deplacement && camp.Deplacement.En_Cours) return "Le camp est déjà en route.";
-    if (d && d.Expedition && d.Expedition.En_Cours) return "Une expédition est partie : le camp ne bouge pas avant son retour.";
-    if (!camp.Deplacement_Vote) return "Le conseil doit d'abord voter le déplacement du camp.";
-    return "";
-}
-// UN JOUR DE ROUTE : tout le clan marche (pas de chasse ni de cueillette) ; il mange ses 2 provisions par tête ; un
-// événement peut survenir ; à zéro, il s'arrête là où il est et un conseil extraordinaire s'ouvre.
-export function journeeDuDeplacement(e, alea = Math.random) {
-    const camp = JSON.parse(JSON.stringify(e.camp || {}));
-    const membres = camp.Membres = camp.Membres || {}, infos = e.infos || {};
-    const ids = Object.keys(membres), journal = [], moraux = [], soinsHeros = {};
-    const ev = { evenementRoute: null, arret: false, conseilExtraordinaire: false, affames: [], cout: 0 };
-    const nom = (id) => (infos[id] && infos[id].nom) || (membres[id] && membres[id].Nom) || id;
-    camp.Provisions = Math.max(0, Number(camp.Provisions) || 0);
-    camp.Caisse = Math.max(0, Number(camp.Caisse) || 0);
-    camp.Deplacement = { ...(camp.Deplacement || {}), En_Cours: true, Jours: (Number((camp.Deplacement || {}).Jours) || 0) + 1 };
-    ev.cout = coutDuDeplacement(camp, infos);
-    if (camp.Provisions >= ev.cout) camp.Provisions -= ev.cout;
-    else {
-        const manque = ev.cout - camp.Provisions;
-        camp.Provisions = 0;
-        const r = distribuer(ids, ids.length - Math.ceil(manque / COUT_DEPLACEMENT), (id) => rangProvisions(id, membres[id], e.principaux || []), alea);
-        ev.affames = r.affames;
-        if (r.affames.length) journal.push(`Il n'y a plus assez de ressources pour la route : ${r.affames.map(nom).join(", ")} ${r.affames.length > 1 ? "souffrent" : "souffre"} de la marche.`);
-    }
-    journal.unshift(`Le clan marche (jour ${camp.Deplacement.Jours} du déplacement) : ${ev.cout} ressources dépensées.`);
-    ev.affames.forEach(id => moraux.push({ id, delta: MORAL_JOUR.faim, raison: "la faim sur la route" }));
-    moraux.forEach(m => {
-        const mb = membres[m.id], avant = Number.isFinite(Number(mb.Moral)) ? Number(mb.Moral) : 60, apres = moralBorne(avant + m.delta);
-        mb.Moral = apres; m.avant = avant; m.apres = apres; m.delta = apres - avant;
-        mb.Moral_Historique = (Array.isArray(mb.Moral_Historique) ? mb.Moral_Historique : []).concat([{ Delta: m.delta, Raison: m.raison, Date_Jeu: e.dateJeu || "", Jour: e.jour || 0 }]).slice(-MORAL_HISTORIQUE);
-    });
-    // L'événement de la route (joué en RP).
-    if (alea() < risqueDeLaRoute(camp, infos)) {
-        ev.evenementRoute = EVENEMENTS_ROUTE[Math.floor(alea() * EVENEMENTS_ROUTE.length) % EVENEMENTS_ROUTE.length];
-        journal.push(ev.evenementRoute.texte);
-    }
-    // Le temps qui passe guérit un peu.
-    ids.forEach(id => {
-        delete membres[id].Blessure_Chasse;
-        if (soigneCommeHeros(infos[id])) soinsHeros[id] = 1;
-    });
-    if (camp.Provisions === 0) {
-        ev.arret = true;
-        journal.push("Le camp n'a plus de ressources : il s'arrête là où il est.");
-        if (!camp.Conseil_Extraordinaire) { camp.Conseil_Extraordinaire = { Raison: "Le camp n'a plus de ressources pour marcher.", Jour: e.jour || 0, Date_Jeu: e.dateJeu || "" }; ev.conseilExtraordinaire = true; }
-    }
-    camp.Journal = (Array.isArray(camp.Journal) ? camp.Journal : []).concat([{ Jour: e.jour || 0, Date_Jeu: e.dateJeu || "", Lignes: journal.slice() }]).slice(-JOURNAL_JOURS);
-    camp.Jours_Ecoules = (Number(camp.Jours_Ecoules) || 0) + 1;
-    if (e.position && e.position.x != null) camp.Position = { Region: Number(e.position.Region), x: Number(e.position.x), y: Number(e.position.y) };
-    return { camp, expedition: null, journal, moraux: moraux.filter(m => m.delta), xp: [], soinsHeros, departs: [], evenements: ev };
-}
-// L'ARRIVÉE (ou l'arrêt) : le camp se pose là où est le clan ; on gardera ce déplacement.
-export function finDuDeplacement(camp, position, o = {}) {
-    const c = JSON.parse(JSON.stringify(camp || {}));
-    const dep = c.Deplacement || {};
-    if (position && position.x != null) c.Position = { Region: Number(position.Region), x: Number(position.x), y: Number(position.y) };
-    c.Deplacements_Passes = (Array.isArray(c.Deplacements_Passes) ? c.Deplacements_Passes : []).concat([{ Jours: Number(dep.Jours) || 0, Depart: dep.Depart || null, Arrivee: c.Position || null, Arret: !!o.arret, Le: o.maintenant || 0 }]).slice(-20);
-    delete c.Deplacement;
-    if (c.Tache_Votee && c.Tache_Votee.Type === "deplacer") delete c.Tache_Votee;
-    return c;
-}
-
-// =========================================================================
 //  (v488) LE RECRUTEMENT (étape 12)
 // =========================================================================
 // « Mercenaires : 30 drachmes à l'embauche ; un personnage créé de toutes pièces coûte 300 drachmes (acheté par un joueur
 // avec sa bourse, ou recruté pour le groupe avec la caisse). » (v561) Nico : « ya pas de soldes à payer aux mercenaires :
-// un paiement unique avec l'argent du joueur qui s'engage, puis il est payé via l'entretien du camp ».
+// un paiement unique avec l'argent du joueur qui s'engage ».
 export const PRIX_MERCENAIRE = 30, PRIX_PERSONNAGE = 300;
 export const TYPES_RECRUE = { invite: "Invité", mercenaire: "Mercenaire", achete: "Acheté", recrue_clan: "Recrue du clan" };
-// L'arrivée d'une recrue dans le camp : son moral de départ selon la façon dont elle est venue.
-export const membreRecrue = (type, nom, o = {}) => ({ Type: TYPES_RECRUE[type] ? type : "invite", Nom: nom || "", Tache: null,
-    Moral: MORAL_DEPART[type] !== undefined ? MORAL_DEPART[type] : MORAL_DEPART.invite, Arrive_Le: o.maintenant || 0, ...(o.par ? { Par: o.par } : {}), ...(o.libre ? { Libre: true } : {}) });
+// L'arrivée d'une recrue dans le camp.
+export const membreRecrue = (type, nom, o = {}) => ({ Type: TYPES_RECRUE[type] ? type : "invite", Nom: nom || "", Arrive_Le: o.maintenant || 0, ...(o.par ? { Par: o.par } : {}), ...(o.libre ? { Libre: true } : {}) });
 // « Les caractéristiques d'une recrue : niveau 1, des caracs aléatoires, cohérentes avec son background, qui suivent les
 // mêmes règles que celles des autres personnages » : l'achat de points du jeu (22 points, de 8 à 16, le coût de app.js).
 // `ordre` : les caracs de la plus à la moins marquée (l'IA les range d'après le personnage) ; sinon au hasard.
@@ -1226,14 +511,14 @@ export function peutRecruterPourLeGroupe(camp) {
     if ((Number(camp.Caisse) || 0) < PRIX_PERSONNAGE) return `La caisse du groupe n'a pas ${PRIX_PERSONNAGE} drachmes.`;
     return "";
 }
-// Un héros né après le camp : il le rejoint comme héros (moral 60), comme personnage acheté (moral 100, à son joueur)
-// ou comme recrue du clan (moral 60, pour tous). Rend { membre, maj } (ce qui s'efface des attentes).
+// Un héros né après le camp : il le rejoint comme héros, comme personnage acheté (à son joueur) ou comme recrue du clan
+// (pour tous). Rend { membre, maj } (ce qui s'efface des attentes).
 export function arriveeDuHeros(camp, h, maintenant = 0) {
     const achat = ((camp && camp.Achats_En_Attente) || {})[h.joueur];
     if (achat) return { membre: { ...membreRecrue("achete", h.nom, { maintenant }), Joueur: h.joueur }, efface: "achat" };
     const rec = camp && camp.Recrutement_En_Cours;
     if (rec && rec.Par === h.joueur) return { membre: { ...membreRecrue("recrue_clan", h.nom, { maintenant, libre: true }), Joueur: h.joueur }, efface: "recrutement" };
-    return { membre: { Type: "heros", Nom: h.nom, Joueur: h.joueur, Tache: null, Moral: MORAL_DEPART.heros }, efface: "" };
+    return { membre: { Type: "heros", Nom: h.nom, Joueur: h.joueur }, efface: "" };
 }
 
 // =========================================================================
@@ -1299,8 +584,7 @@ export function ficheIncarnee(id, f, o = {}) {
         Libre_Pour_Tous: true, PNJ_Source: id, Equipement_A_Choisir: true
     };
 }
-// « À terme : automatique à la création d'une partie (camp à un endroit aléatoire, 100 drachmes, 28 provisions,
-// Thémès) » : une région au hasard parmi celles qui ont leur carte (et leurs terrains, quand on sait les lire).
+// « À terme : automatique à la création d'une partie (camp à un endroit aléatoire, 100 drachmes, Thémès) » : une région au hasard parmi celles qui ont leur carte (et leurs terrains, quand on sait les lire).
 export function regionAuHasard(cartes, jouable = () => true, alea = Math.random) {
     const n = Object.keys(cartes || {}).map(Number).filter(k => k > 0 && cartes[k] && cartes[k].image && jouable(k));
     return n.length ? n[Math.min(n.length - 1, Math.floor(alea() * n.length))] : 0;
@@ -1343,12 +627,6 @@ export function combattantsArene(arene, persos) {
     if (!ids.length) return null;
     return persosArene(persos).filter(h => ids.includes(h.idPersonnage));
 }
-
-// (v494) LA CARAC DÉTERMINANTE D'UNE TÂCHE (la Gestion du camp l'écrit à la place du modificateur).
-export const NOMS_CARACS_CAMP = { force: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", sag: "Sagesse", cha: "Charisme" };
-export const caracsDeTache = (t) => ((TACHES[t] || {}).caracs || []).map(c => NOMS_CARACS_CAMP[c] || c).join(" ou ");
-// (v514) Nico : « dans la liste des rôles, après la carac courte, un résumé de ce que fait le rôle ».
-export const detailDeTache = (t) => [caracsDeTache(t), (TACHES[t] || {}).resume || ""].filter(Boolean).join(" — ");
 
 // (v495) THÉMÈS N'EST JAMAIS UN PERSONNAGE JOUÉ (« il ne se bat jamais ; il part automatiquement en expédition ») : ni sa
 // fiche de PNJ, ni une fiche d'aventurier créée à son nom.

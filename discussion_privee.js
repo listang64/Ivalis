@@ -243,8 +243,8 @@ export async function ouvrir(s) {
     afficherPnj("Oui ?", false);
     return true;
 }
-// (v503) Au camp (la page du camp ouverte, ou le clan au camp) : on peut inviter le PNJ à part.
-const auCampIci = () => !!(window.RP_PRIVE && ((window.CAMP_SCENE && window.CAMP_SCENE.ouvert && window.CAMP_SCENE.ouvert()) || (window.CAMP && window.CAMP.auCamp && window.CAMP.auCamp() && window.CAMP.lire && window.CAMP.lire() && (window.CAMP.lire().Membres || {})[(d || {}).idPnj])));
+// (v503) Le clan au camp : on peut inviter le PNJ à part.
+const auCampIci = () => !!(window.RP_PRIVE && window.CAMP && window.CAMP.auCamp && window.CAMP.auCamp() && window.CAMP.lire && window.CAMP.lire() && (window.CAMP.lire().Membres || {})[(d || {}).idPnj]);
 function construire() {
     fenetre = document.createElement("div");
     fenetre.id = "discussion-privee";

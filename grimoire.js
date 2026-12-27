@@ -101,10 +101,9 @@
     let pagesGroupe = [];
     let pagesMission = [];      // (v444) la double page « Mission en cours » (grimoire_mission.js), le temps qu'on la lit
     let pagesPrive = [];        // (v503) la double page d'un moment à part avec un PNJ du camp (rp_prive.js), chez ce joueur seulement
-    let pagesGestion = [];      // (v481) la double page « Gestion du camp » (grimoire_gestion.js), quand le clan a un camp
     let pagesMembres = [];      // (v515) la double page « Les membres du clan » (grimoire_membres.js), quand le clan a un camp
     let pagesLieux = [];        // (v563) la double page « Lieux découverts » (grimoire_lieux.js), en partie
-    const premiereDeLaSuite = () => PAGE_CARTE + 2 + (enPartie ? pagesRegions.length + pagesLieux.length + pagesGroupe.length + pagesGestion.length + pagesMembres.length + pagesFiches.length + pagesLiens.length + pagesCombats.length + pagesMission.length + pagesPrive.length : 0);
+    const premiereDeLaSuite = () => PAGE_CARTE + 2 + (enPartie ? pagesRegions.length + pagesLieux.length + pagesGroupe.length + pagesMembres.length + pagesFiches.length + pagesLiens.length + pagesCombats.length + pagesMission.length + pagesPrive.length : 0);
     // LA CARTE DU MONDE (v302) : sa double page vient juste après l'index (5-6),
     // en partie seulement ; la suite (le récit) commence alors à la page 7.
     const PAGE_CARTE = 5;
@@ -193,7 +192,6 @@
               ${enPartie ? "" : entreeAccueil("nouvelle", "Nouvelle partie") + entreeAccueil("charger", "Charger partie")}
               ${entreeAccueil("quitter", "Quitter")}
             </div>
-            ${ROUE_PARAMETRES}
           </div>`;
     }
     function majAccueil() {
@@ -211,7 +209,6 @@
         fiches: { couleurs: ["#b3261e", "#c8402f", "#8f1d15"], opacite: 0.3, nom: "index-fiches" },
         groupe: { couleurs: ["#b3261e", "#c8402f", "#8f1d15"], opacite: 0.3, nom: "index-groupe" },
         carte: { couleurs: ["#5f86b0", "#7fa2c4", "#4a6f98"], opacite: 0.3, nom: "index-carte" },
-        camp: { couleurs: ["#6fa64f", "#8dbb6a", "#567f3c"], opacite: 0.3, nom: "index-camp" },
         combats: { couleurs: ["#9b2c22", "#7a1d14", "#c0503a"], opacite: 0.32, nom: "index-combats" },
         recit: { couleurs: ["#8a5fb0", "#a37cc4", "#6d4890"], opacite: 0.26, nom: "index-recit" },
         titre: { couleurs: ["#d9a93a", "#e8c25a", "#b8862a"], opacite: 0.46, nom: "index-titre" }
@@ -389,8 +386,8 @@
         // (v563) Nico : « plus de marque-page pour le grimoire : tu vas rajouter dans le bandeau menu haut un bouton Lieux ».
         ["lieux", "Lieux", "marque-lieux"],             // les lieux découverts (grimoire_lieux.js)
         ["recit", "Récit", "marque-recit"],             // le récit ; une 2e fois, ses chapitres (l'ancienne plume)
-        ["camp", "Camp", "camp-livre"],                 // la page du camp (l'ancien bouton doré)
-        ["taches", "Tâches", "marque-mission"],         // la tâche en cours (l'ancien rouleau)
+        // (v671) Nico : « enlève le bouton Camp ; Tâches, on va le renommer Expédition, et ça ouvre la double page d'expédition ».
+        ["expedition", "Expédition", "marque-expedition"],
         ["personnages", "Personnages", "marque-heros"], // les membres du clan (l'ancien ruban violet)
         ["glossaire", "Glossaire", "glossaire"]         // rattaché à rien pour l'instant
     ];
@@ -440,6 +437,8 @@
         <path class="onde" d="M25 14q5 6 0 12"/><path class="onde" d="M30 9q10 11 0 22"/></svg>`;
     // Une porte dorée, dans le ton des insignes du bandeau.
     const PORTE_MENU = `<svg viewBox="0 0 40 40"><path d="M5 37V14Q5 3 16 3T27 14V16H23V14Q23 7 16 7T9 14V33H23V28H27V37Z"/><path d="M15 19.5H28V14L38 22L28 30V24.5H15Z"/></svg>`;
+    // (v671) L'Expédition : un étendard planté sur la montagne (la boussole est déjà la Carte).
+    const ETENDARD_MENU = `<svg viewBox="0 0 40 40"><path d="M13 2h2.6L30 7.5 15.6 13v4.5L21 25l4.5-6L39 38H1L13 17.5Z"/></svg>`;
     function htmlMenuLivre() {
         return `<nav class="menu-livre" id="menu-livre" aria-label="Le menu du livre">
             <span class="menu-livre-coin" aria-hidden="true">${GLOBE_AMBRE}</span>
@@ -448,7 +447,7 @@
                 <span class="menu-livre-curseur" id="menu-livre-curseur" aria-hidden="true"></span>
                 ${ONGLETS_MENU.map(([cle, nom, action]) =>
                     `<button type="button" class="onglet-livre" data-onglet="${cle}" data-action="${action}">
-                      <span class="insigne-livre" aria-hidden="true">${cle === "quitter" ? PORTE_MENU : ""}</span><span class="libelle-livre">${nom}</span>
+                      <span class="insigne-livre" aria-hidden="true">${{ quitter: PORTE_MENU, expedition: ETENDARD_MENU }[cle] || ""}</span><span class="libelle-livre">${nom}</span>
                       <span class="reflet-livre" aria-hidden="true"></span>
                     </button>`).join("")}
               </div>
@@ -457,14 +456,13 @@
                     aria-label="Le son et le vocal" title="Le son et le vocal" aria-expanded="false">${HAUT_PARLEUR_MENU}</button>
           </nav>`;
     }
-    // Les onglets qui ne servent qu'en partie s'éteignent dehors ; le camp, seulement quand le clan en a un.
+    // Les onglets qui ne servent qu'en partie s'éteignent dehors.
     function majMenuLivre() {
         const menu = document.getElementById("menu-livre");
         if (!menu) return;
-        const avecCamp = enPartie && !!(window.CAMP && window.CAMP.lire && window.CAMP.lire());
         menu.querySelectorAll(".onglet-livre").forEach(b => {
             const cle = b.dataset.onglet;
-            const eteint = cle === "camp" ? !avecCamp : (cle !== "quitter" && cle !== "glossaire" && !enPartie);
+            const eteint = cle !== "quitter" && cle !== "glossaire" && !enPartie;
             b.disabled = eteint;
             b.classList.toggle("eteint", eteint);
         });
@@ -491,20 +489,44 @@
         };
         setTimeout(guetter, 80);
     }
+    // La double page sous les yeux est-elle l'une de celles-ci ?
+    function pageDans() {
+        if (!pageFlip || !ouvert || defileEnCours) return () => false;
+        const i = pageFlip.getCurrentPageIndex(), g = i % 2 === 1 ? i : i - 1;
+        const ici = [listeActuelle[g], listeActuelle[g + 1]];
+        return (l) => ici.some(el => el && l.includes(el));
+    }
+    // (v671) Nico : « en sous-onglet d'Expédition, mets Former le conseil et Tâches, que tu vas renommer Quêtes » ; « dans
+    // Personnages, en sous-onglet, Entraînement ».
+    const SOUS_ONGLETS = {
+        expedition: [
+            { id: "expedition", nom: "Expédition", icone: "etendard", agir: () => { son(); window.GRIMOIRE_GROUPE?.ouvrir(); } },
+            { id: "conseil", nom: "Former le conseil", icone: "conseil", agir: () => window.GRIMOIRE_GROUPE?.formerLeConseil() },
+            { id: "quetes", nom: "Quêtes", icone: "quetes", agir: () => { son(); window.GRIMOIRE_MISSION?.ouvrir(); } }
+        ],
+        personnages: [
+            { id: "personnages", nom: "Personnages", icone: "compagnons", agir: () => { son(); window.GRIMOIRE_MEMBRES?.ouvrir(); } },
+            { id: "entrainement", nom: "Entraînement", icone: "entrainement", agir: () => { son(); window.GRIMOIRE_COMBATS?.ouvrir(); } }
+        ]
+    };
+    function majSousOnglets(dans) {
+        if (defileEnCours) return;      // les pages défilent : la frise attend la page d'arrivée
+        const poser = (source, actif) => window.SOUS_MENU.afficher(source, actif ? SOUS_ONGLETS[source] : [], actif);
+        poser("expedition", dans(pagesGroupe) ? "expedition" : dans(pagesMission) ? "quetes" : "");
+        poser("personnages", dans(pagesMembres) ? "personnages" : dans(pagesCombats) ? "entrainement" : "");
+    }
     function majOngletActif() {
-        if (window.CAMP_SCENE?.ouvert?.()) return allumerOnglet("camp");
+        document.getElementById("ecran-grimoire")?.classList.toggle("au-sommaire", !!pageFlip && ouvert && pageFlip.getCurrentPageIndex() <= 2);
+        const dans = pageDans();
+        majSousOnglets(dans);
         if (ongletChoisi) { allumerOnglet(ongletChoisi.cle); return; }
         if (defileEnCours) return;
         let actif = "";
         if (pageFlip && ouvert) {
-            const i = pageFlip.getCurrentPageIndex(), g = i % 2 === 1 ? i : i - 1;
-            const ici = [listeActuelle[g], listeActuelle[g + 1]];
-            const dans = (l) => ici.some(el => el && l.includes(el));
             if (dans(pagesCarte) || dans(pagesRegions)) actif = "carte";
             else if (dans(pagesLieux)) actif = "lieux";
-            else if (dans(pagesMission)) actif = "taches";
-            else if (dans(pagesMembres) || dans(pagesFiches) || dans(pagesLiens)) actif = "personnages";
-            else if (dans(pagesGestion)) actif = "camp";
+            else if (dans(pagesGroupe) || dans(pagesMission)) actif = "expedition";
+            else if (dans(pagesMembres) || dans(pagesFiches) || dans(pagesLiens) || dans(pagesCombats)) actif = "personnages";
             else if (dans(suite)) actif = "recit";
         }
         allumerOnglet(actif);
@@ -588,6 +610,7 @@
           </div>
           <p class="grimoire-invite" id="grimoire-invite">Touchez le grimoire pour l'ouvrir</p>
           <button type="button" class="compte-accueil" id="grimoire-btn-compte" data-action="compte" title="Mon compte"></button>
+          ${ROUE_PARAMETRES}
           ${htmlMenuLivre()}
           <nav id="sous-menu-livre" aria-hidden="true" inert>
             <div class="frise-livre">
@@ -1107,7 +1130,7 @@
     function definirSuite(elements) {
         suite = (elements || []).slice();
         if (!pageFlip) return;
-        const liste = [pages[0], pages[1], pages[2], pages[3], pages[4], ...(enPartie ? [...pagesCarte, ...pagesRegions, ...pagesLieux, ...pagesGroupe, ...pagesGestion, ...pagesMembres, ...pagesFiches, ...pagesLiens, ...pagesCombats, ...pagesMission, ...pagesPrive] : []), ...suite, ...vierges, dos];
+        const liste = [pages[0], pages[1], pages[2], pages[3], pages[4], ...(enPartie ? [...pagesCarte, ...pagesRegions, ...pagesLieux, ...pagesGroupe, ...pagesMembres, ...pagesFiches, ...pagesLiens, ...pagesCombats, ...pagesMission, ...pagesPrive] : []), ...suite, ...vierges, dos];
         const generation = ++definirSuite.generation;      // seule la dernière demande s'applique
         suiteEnAttente = true;
         const appliquer = () => {
@@ -1296,22 +1319,6 @@
     function agir(cible) {
         if (!cible || cible.disabled) return;
         const action = cible.dataset.action;
-        if (cible.classList.contains("onglet-livre") && window.CAMP_SCENE?.enTransition?.()) return;
-        if (cible.classList.contains("onglet-livre") && window.CAMP_SCENE?.ouvert?.()) {
-            if (action === "camp-livre" || action === "glossaire") return;
-            return window.CAMP_SCENE.fermer(() => {
-                if (action === "marque-recit") {
-                    choisirOnglet("recit");
-                    window.GRIMOIRE_RECIT.allerAuRecit();
-                } else executerAction(cible);
-            });
-        }
-        return executerAction(cible);
-    }
-
-    // L'onglet déjà choisi peut tourner les pages pendant le fondu. Les nouveaux clics restent bloqués dans agir().
-    function executerAction(cible) {
-        const action = cible.dataset.action;
         if (cible.classList.contains("onglet-livre") && action !== "quitter") choisirOnglet(cible.dataset.onglet);   // (v548) l'onglet touché reste allumé
         // (v313) Les pages des Aventuriers ont leurs propres gestes (grimoire_fiches.js).
         if (action === "fiches") { if (window.GRIMOIRE_FICHES) window.GRIMOIRE_FICHES.agir(cible); return; }
@@ -1319,17 +1326,14 @@
         if (action === "combats") { if (window.GRIMOIRE_COMBATS) window.GRIMOIRE_COMBATS.agir(cible); return; }
         if (action === "liens") { if (window.GRIMOIRE_LIENS) window.GRIMOIRE_LIENS.agir(cible); return; }
         if (action === "groupe") { if (window.GRIMOIRE_GROUPE) window.GRIMOIRE_GROUPE.agir(cible); return; }
-        if (action === "gestion") { if (window.GESTION_CAMP) window.GESTION_CAMP.agir(cible); return; }
-        // (v444) Le marque-page de la mission : la double page « Mission en cours ».
-        if (action === "marque-mission") { if (window.GRIMOIRE_MISSION) window.GRIMOIRE_MISSION.ouvrir(); return; }
+        // (v671) L'onglet Expédition : sa double page.
+        if (action === "marque-expedition") { window.GRIMOIRE_GROUPE?.ouvrir(); return; }
         // (v511) Le marque-page violet ; (v515) Nico : « plus de bulles : la double page Les membres du clan ».
         if (action === "marque-heros") { if (window.GRIMOIRE_MEMBRES) window.GRIMOIRE_MEMBRES.ouvrir(); return; }
         if (action === "membres") { if (window.GRIMOIRE_MEMBRES) window.GRIMOIRE_MEMBRES.agir(cible); return; }
         // (v563) L'onglet Lieux : la double page des lieux découverts (le registre, même depuis la fiche d'un lieu).
         if (action === "marque-lieux") { if (window.GRIMOIRE_LIEUX) window.GRIMOIRE_LIEUX.ouvrir(); return; }
         if (action === "lieux") { if (window.GRIMOIRE_LIEUX) window.GRIMOIRE_LIEUX.agir(cible); return; }
-        // (v515) Le bouton du camp, en haut à droite : la page du camp. (v546 : l'onglet Camp du bandeau.)
-        if (action === "camp-livre") { son(); if (window.CAMP_SCENE) window.CAMP_SCENE.ouvrir(); return; }
         // (v546) Le glossaire n'est rattaché à rien pour l'instant ; le haut-parleur ouvre (ou range) le bandeau du son et du vocal.
         if (action === "glossaire") return;
         if (action === "son-livre") { if (window.SON_POSTIT) window.SON_POSTIT.basculer(); return; }
@@ -1470,14 +1474,11 @@
         pagesMission: () => pagesMission.slice(),
         definirPrive: (els) => { pagesPrive = (els || []).slice(); if (enPartie) definirSuite(suite); },
         pagesPrive: () => pagesPrive.slice(),
-        // (v481) la double page « Gestion du camp »
-        definirGestion: (els) => { pagesGestion = (els || []).slice(); if (enPartie) definirSuite(suite); },
         definirMembres: (els) => { pagesMembres = (els || []).slice(); if (enPartie) definirSuite(suite); },
         pagesMembres: () => pagesMembres.slice(),
         // (v563) la double page des lieux découverts
         definirLieux: (els) => { pagesLieux = (els || []).slice(); if (enPartie) definirSuite(suite); },
         pagesLieux: () => pagesLieux.slice(),
-        pagesGestion: () => pagesGestion.slice(),
         // (v395) les Paramètres du livre (grimoire_parametres.js) : le chapitre des pages 3-4
         chapitre: () => chapitre, remplirChapitre, pageChapitre: (i) => pages[i],
         ouvrirChapitre: (nom) => { remplirChapitre(nom); partieChoisie = null; if (pageFlip) allerALaPage(3); },

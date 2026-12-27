@@ -570,17 +570,17 @@
 .codex-ou { display:flex; align-items:center; gap:.6em; margin:0 5%; font:bold calc(var(--u)*6) 'Almendra',Georgia,serif; color:#683716; }
 .codex-ou::before, .codex-ou::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,transparent,#74401c); }
 .codex-ou::after { transform:scaleX(-1); }
-.page-codex .ouvrir-grimoire-codex {
+.page-forge .ouvrir-grimoire-codex {
     display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:.55em;
 }
-.page-codex .codex-armes .fiche-attente, .page-codex .ouvrir-grimoire-codex {
+.page-codex .codex-armes .fiche-attente, .page-forge .ouvrir-grimoire-codex {
     color:#512808; font:bold calc(var(--u)*4.5)/1.15 'Almendra',Georgia,serif !important;
 }
 .livre-codex { width:39%; filter:drop-shadow(0 3px 2px #54280c40); transition:transform .24s ease; }
 .ouvrir-grimoire-codex:hover .livre-codex { transform:translateY(-3%) rotate(-3deg); }
 .page-codex:not(.au-centre) .codex-ou { display:none; }
-.page-codex:not(.au-centre) .ouvrir-grimoire-codex { flex:none; flex-direction:row; font-size:calc(var(--u)*3.4) !important; }
-.page-codex:not(.au-centre) .livre-codex { width:9%; }
+.contenu-page.page-forge:not(.accueil-forge) .ouvrir-grimoire-codex { flex:none; flex-direction:row; margin-top:auto; font-size:calc(var(--u)*3.4) !important; }
+.contenu-page.page-forge:not(.accueil-forge) .livre-codex { width:9%; }
 
 /* Une seule illustration à cheval sur le dos. Chaque feuille conserve
    sa propre découpe et sa propre ombre pendant le mouvement du livre. */
@@ -648,7 +648,7 @@
 }
 .ajouter-forge[aria-expanded=true] span { transform:rotate(45deg); }
 .forge-dans-livre .forge-menus:empty,.page-forge .outils-enclume { display:none; }
-.page-forge .ouvrir-guide,.page-codex:not(.au-centre) .ouvrir-grimoire-codex {
+.page-forge .ouvrir-guide,.contenu-page.page-forge:not(.accueil-forge) .ouvrir-grimoire-codex {
     display:flex; justify-content:center; align-items:center; gap:.6em; padding:.52em 0;
     font-size:calc(var(--u)*3.95) !important; font-weight:bold; color:#4b260e;
     background:linear-gradient(90deg,transparent,#c7995233,transparent);

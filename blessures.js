@@ -16,7 +16,7 @@
 //  (v496) LE TABLEAU DE NICO, ACCORDÉ AU SOIN DU CAMP : presque toutes les
 //  blessures temporaires se comptent désormais en « jours de repos au camp »
 //  (`campSeulement`) — elles ne guérissent que les jours où le héros est au
-//  camp (camp_pur.js, journeeDuCamp ; le repos et le soigneur accélèrent) ;
+//  camp (camp_pur.js, guerisonDuJour : deux jours par jour passé au camp) ;
 //  loin du camp, seules les autres (une lèvre fendue, un coup au visage, une
 //  coupure fine) passent un jour. Les plaies ouvertes (2-5 ; 17-19 et 26-27,
 //  faces partagées) font saigner en combat (cerveau_combat.js).

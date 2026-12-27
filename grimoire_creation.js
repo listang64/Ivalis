@@ -562,7 +562,7 @@ function agir(cible) {
                 .then(() => {
                     // (v522) Choisie depuis la feuille d'une recrue (sa fiche) : retour à sa fiche.
                     if (x.retour === "fiche" && window.GRIMOIRE_FICHES) { window.GRIMOIRE_FICHES.ouvrir(x.id); return; }
-                    if (window.GESTION_CAMP) { window.GESTION_CAMP.ouvrir(); window.GESTION_CAMP.lireInfos(true); }
+                    window.GRIMOIRE_MEMBRES?.ouvrir();
                 });
             return;
         }

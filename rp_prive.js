@@ -9,7 +9,7 @@
 //    · la scène : Systeme_Parties/{p}/RP_Prives/{id} (Joueur, Heros, Pnj, Ouvert…) et ses Messages (« pj », « mj ») ;
 //    · le MJ (l'IA des discussions privées) raconte et joue le PNJ (sa fiche, son âme, ses liens, ses souvenirs :
 //      discussion_privee.js, connaissances) ; jamais de combat ; jamais à la place du héros ;
-//    · « Revenir au camp » : la scène est close, MIA_SOCIAL la lit (les fils invisibles), la page du camp revient.
+//    · « Revenir aux personnages » : la scène est close, MIA_SOCIAL la lit (les fils invisibles), la page Personnages revient.
 //    · (v563) Nico : « les RP privés ne se font qu'au camp ; quitter le camp lors d'un RP privé fait quitter le dialogue
 //      privé » : refusé hors du camp ; le groupe parti (un voyage, une expédition, le camp en route), la scène se clôt.
 // =========================================================================
@@ -122,9 +122,7 @@ export async function commencer(o) {
     scene = { id, p, idPnj: o.idPnj, portrait: o.portrait, nomPnj: o.nomPnj, fiche: o.fiche || {}, heros: o.heros, messages, attente: false, avant: (o.lignes || []).slice(-6), analyseJusqua, violences: 0, fini: false };
     clorePerdues(p, j, id);   // (v537) les autres scènes de ce joueur restées ouvertes : lues et closes
     scene.k = window.DISCUSSION && window.DISCUSSION.connaissances ? window.DISCUSSION.connaissances({ p, idPnj: o.idPnj, heros: o.heros }).catch(() => ({})) : Promise.resolve({});
-    // Le livre : la page du camp se ferme, la double page s'ouvre.
-    const montrer = () => ouvrirPages();
-    if (window.CAMP_SCENE && window.CAMP_SCENE.ouvert && window.CAMP_SCENE.ouvert()) window.CAMP_SCENE.fermer(montrer); else montrer();
+    ouvrirPages();
     if (!messages.length) {
         const s = scene;
         s.attente = true; maj();
@@ -164,7 +162,7 @@ export async function envoyer(texte) {
 }
 // (v537) Nico : « à la fin d'un moment à part, veille bien à faire évoluer les fils invisibles et les souvenirs du PNJ ».
 // MIA_SOCIAL lit la scène par morceaux, pendant (toutes les 6 répliques du héros) et à la fin (le reste) : rien ne se
-// perd si la page est quittée sans « Revenir au camp » ; une scène restée ouverte est lue et close à la prochaine.
+// perd si la page est quittée sans « Revenir aux personnages » ; une scène restée ouverte est lue et close à la prochaine.
 const PAS_ANALYSE = 6;
 function analyserMorceau(s, jusqua) {
     const debut = s.analyseJusqua || 0, morceau = s.messages.slice(debut, jusqua);
@@ -191,7 +189,7 @@ async function clorePerdues(p, j, sauf) {
         }
     } catch (e) { console.warn("[Moment à part] Les scènes restées ouvertes :", e); }
 }
-// (v563) `o.horsCamp` : le groupe a quitté le camp (la page du camp ne revient pas).
+// (v563) `o.horsCamp` : le groupe a quitté le camp (la page Personnages ne revient pas).
 export async function finir(o = {}) {
     const s = scene;
     if (!s) return;
@@ -204,7 +202,7 @@ export async function finir(o = {}) {
     if (g && g.definirPrive) g.definirPrive([]);
     pages = null;
     if (o.horsCamp) { console.log("[Moment à part] Le groupe a quitté le camp : le moment à part se termine."); return; }
-    if (window.CAMP_SCENE && window.CAMP_SCENE.ouvrir) window.CAMP_SCENE.ouvrir();
+    window.GRIMOIRE_MEMBRES?.ouvrir();
 }
 // (v563) Au camp ? (camp.js : le groupe sur le camp, sans expédition en cours ni camp sur la route.)
 const estAuCamp = () => !(window.CAMP && typeof window.CAMP.auCamp === "function") || !!window.CAMP.auCamp();
@@ -253,7 +251,7 @@ function maj(force) {
         <div class="nom-prive">${echapper(s.nomPnj)}</div>
         <p class="avec-prive">avec ${echapper(nomHeros(s.heros))}, à l'écart du camp</p>
         <p class="discret-prive">Ce moment n'appartient qu'à toi : les autres joueurs ne le voient pas.</p>
-        <button type="button" class="bouton-aquarelle-camp" data-prive="camp">${lavis(TEINTE_CAMP, "prive-camp")}${cadre("prive-camp", 1.4)}<span>⛺ Revenir au camp</span></button>
+        <button type="button" class="bouton-aquarelle-camp" data-prive="camp">${lavis(TEINTE_CAMP, "prive-camp")}${cadre("prive-camp", 1.4)}<span>‹ Revenir aux personnages</span></button>
       </div>`;
     const actif = document.activeElement, enCours = actif && actif.classList && actif.classList.contains("texte-prive") ? actif.value : null;
     chargerPortraitPrive(pages.g.querySelector(".portrait-prive"), s);

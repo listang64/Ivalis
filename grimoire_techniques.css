@@ -47,10 +47,9 @@
 .gt-bornes:has([aria-invalid="true"]) { border-color: #9b2c2c; background: #ffdfcd; }
 .gt-tri select { width: auto; max-width: 100%; height: 34px; padding: 0 12px; margin: 0; border-radius: 999px;
   background: #fff7e2; border: 1px solid #aa8b62; font: inherit; font-size: 14px; font-weight: bold; color: #382417; cursor: pointer; }
-/* Effacer les filtres : un gros bouton rond et rouge, au bout du bandeau. */
-.gt-tout-effacer { flex: none; box-sizing: border-box; width: 44px; height: 44px; margin: -5px 0; padding: 0; border: 2px solid #5c1414; border-radius: 50%; cursor: pointer;
-  background: radial-gradient(circle at 35% 28%, #d9534a, #9b2222 70%); box-shadow: 0 2px 5px #42140c66; color: #fff; }
-.gt-tout-effacer svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+/* (v671) Effacer les filtres : en toutes lettres, dans un bouton rouge, au bout du bandeau. */
+.gt-tout-effacer { flex: none; box-sizing: border-box; min-height: 38px; margin: -2px 0; padding: 0 16px; border: 2px solid #5c1414; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(#c5423a, #9b2222 75%); box-shadow: 0 2px 5px #42140c66; color: #fff; font: bold 14px/1 inherit; font-family: inherit; white-space: nowrap; }
 .gt-tout-effacer:is(:hover, :focus-visible) { filter: brightness(1.15); }
 .gt-filtre .encart-symbole { height: 1.15em; vertical-align: -.22em; }
 .gt-arme { color: #6b5236; font-size: 13px; }
@@ -161,9 +160,10 @@
   container-type:inline-size; min-width:0; overflow-wrap:anywhere;
   display:grid; grid-row:span 5; grid-template-rows:subgrid;
 }
-.gt-fleche { grid-row:span 5; }
-.gt-fleche { flex:none; align-self:center; }
-.gt-fleche svg { display:block; width:52px; height:39px; fill:#a8590c; stroke:#5c2f08; stroke-width:1.6; stroke-linejoin:round; filter:drop-shadow(0 1px 1px #4a240455); }
+/* (v671) Toujours au milieu de la hauteur de l'encart, quelles que soient les lignes remplies. */
+.gt-serie { position:relative; }
+.gt-fleche { grid-row:span 5; width:52px; }
+.gt-fleche svg { display:block; position:absolute; inset-block:0; margin-block:auto; width:52px; height:39px; fill:#a8590c; stroke:#5c2f08; stroke-width:1.6; stroke-linejoin:round; filter:drop-shadow(0 1px 1px #4a240455); }
 .gt-ligne-nom { display:flex; align-items:baseline; gap:5px; border-bottom:1px solid #aa8b626e; padding-bottom:5px; }
 .gt-serie .gt-technique-nom { font-size:clamp(12px,6cqi,16px); line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .gt-serie .gt-couts { font-size:clamp(12px,5.6cqi,14px); flex:none; flex-wrap:nowrap; gap:5px; width:auto; margin-left:auto; white-space:nowrap; }
@@ -175,10 +175,12 @@
 }
 .gt-extremite > :not(.gt-ligne-nom):not(:empty) { padding-top:6px; }
 .gt-impact { color:#49220e; }
-.gt-soins, .gt-croix { color:#345433; }
+.gt-soins { color:#345433; }
+.gt-croix { color:#2b7a34; }
 .gt-mental { color:#713b92; }
 .gt-mental svg, .gt-croix svg { display:inline-block; vertical-align:-.22em; filter:none; }
 .gt-croix svg { width:1em; height:1em; vertical-align:-.12em; }
+.gt-sous-section h5 .encart-symbole { height:1.05em; width:auto; }
 .gt-types { color:#634223; font-size:clamp(12px,5.5cqi,14px); gap:2px 1.15em; clip-path:inset(0); }
 .gt-types > span { max-width:100%; position:relative; text-wrap:balance; }
 .gt-types > span + span::before { content:"/"; color:#976728; position:absolute; left:-1.15em; width:1.15em; text-align:center; }
@@ -195,5 +197,6 @@
   .gt-serie:has(.gt-fleche) { grid-template-columns:minmax(0,1fr); row-gap:6px; }
   .gt-extremite { width:100%; }
   .gt-fleche { grid-row:auto; justify-self:center; transform:rotate(90deg); }
+  .gt-fleche svg { position:static; }
   .gt-niveaux .gt-filtres-titre { width:auto; }
 }

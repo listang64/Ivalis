@@ -1,12 +1,16 @@
 /* =========================================================================
    IVALIS — LE CONSEIL AUTOUR DU FEU (v485, conseil.js)
    =========================================================================
-   Par-dessus la page du camp, en fondu : à gauche le chat du conseil (un
+   Par-dessus le livre, en fondu, sur l'image du camp de la région (v671) : à gauche le chat du conseil (un
    encart et un petit avatar par prise de parole), à droite les post-its des
    sujets (trois au plus), les votes des joueurs et les bulles des PNJ.
    ========================================================================= */
 .ecran-conseil { position: fixed; inset: 0; z-index: 45; display: none; opacity: 0; transition: opacity 0.5s ease;
-  background: radial-gradient(ellipse at 50% 85%, rgba(160, 72, 18, 0.55) 0%, rgba(20, 10, 4, 0.92) 55%, rgba(8, 4, 2, 0.97) 100%); color: #f3e9d6; }
+  background: radial-gradient(ellipse at 50% 85%, rgba(160, 72, 18, 0.55) 0%, rgba(20, 10, 4, 0.92) 55%, rgba(8, 4, 2, 0.97) 100%), #140a04; color: #f3e9d6; }
+.fond-conseil { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fond-conseil img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s ease; }
+.fond-conseil img.prete { opacity: 1; }
+.fond-conseil::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10, 5, 2, 0.55), rgba(10, 5, 2, 0.35) 40%, rgba(10, 5, 2, 0.55)); }
 .ecran-conseil.affiche { display: block; }
 .ecran-conseil.visible { opacity: 1; }
 .cadre-conseil { position: absolute; inset: max(12px, var(--marge-haute)) 16px max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px;
@@ -19,7 +23,7 @@
 .corps-conseil { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
 .colonne-chat-conseil, .colonne-postits-conseil { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .chat-conseil { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px;
-  background: rgba(244, 232, 208, 0.08); border: 1px solid rgba(243, 233, 214, 0.18); overscroll-behavior: contain; }
+  background: rgba(14, 9, 5, 0.34); border: 1px solid rgba(243, 233, 214, 0.18); overscroll-behavior: contain; }
 .message-conseil { display: flex; gap: 12px; align-items: center; }
 .message-conseil.moi { flex-direction: row-reverse; }
 .avatar-conseil { flex: 0 0 auto; width: 80px; height: 80px; border-radius: 50%; object-fit: cover; object-position: 50% 3%; border: 2px solid rgba(240, 201, 94, 0.7); background: #3a2414; }
@@ -45,7 +49,7 @@
 .vote-postit { font: 600 12px system-ui, sans-serif; padding: 1px 7px; border-radius: 9px; background: #5e7f59; color: #fff; }
 .bulle-pnj-postit { font: 12px system-ui, sans-serif; padding: 1px 7px; border-radius: 9px; background: rgba(255, 255, 255, 0.75); border: 1px dashed #8a6420; color: #5a3c22; }
 .voter-postit { align-self: flex-end; padding: 3px 10px; border-radius: 6px; border: 1px solid #5c3a21; background: rgba(255, 255, 255, 0.6); color: #2a1c08; cursor: pointer; font: 600 13px system-ui, sans-serif; }
-.vide-postits { margin: 0; font-family: 'Almendra', serif; font-style: italic; color: #f0d9b0; }
+.vide-postits { margin: 0; padding: 8px 12px; border-radius: 8px; background: rgba(14, 9, 5, 0.6); font-family: 'Almendra', serif; font-style: italic; color: #f0d9b0; }
 .proposer-sujet, .form-sujet-conseil button { padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(243, 233, 214, 0.5); background: rgba(14, 9, 5, 0.6); color: #f3e9d6; cursor: pointer; font-family: 'Cinzel', serif; font-size: 13px; }
 .form-sujet-conseil { display: flex; flex-direction: column; gap: 6px; }
 .form-sujet-conseil input, .form-sujet-conseil textarea, .form-sujet-conseil select { font: 15px 'Almendra', serif; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(243, 233, 214, 0.4); background: rgba(255, 250, 238, 0.95); color: #24150a; }

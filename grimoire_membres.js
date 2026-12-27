@@ -84,13 +84,8 @@ async function lireInfos(demande, partie) {
 }
 
 // LES GROUPES : les personnages des joueurs ; les PNJ jouables ; le narrateur. Alphabétiques.
-// (v522) Nico : « une toute petite séparation pour séparer les personnages selon leurs tâches au camp » et « séparer les
-// personnages de chaque joueur » : les personnages des joueurs rangés par joueur, les PNJ par tâche (le repos en dernier),
-// puis par nom.
+// (v522) Nico : « séparer les personnages de chaque joueur » : les personnages des joueurs rangés par joueur.
 const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
-export const tacheDe = (id, camp) => ((((camp || {}).Membres || {})[id] || {}).Tache) || "";
-export function nomTache(t) { const T = (R() && R().TACHES) || {}; return t ? ((T[t] && T[t].nom) || t) : "Au repos"; }
-const rangTache = (t) => { const k = Object.keys((R() && R().TACHES) || {}); return t && k.includes(t) ? k.indexOf(t) : 99; };
 export const nomJoueur = (j) => (j && typeof window.nomDuJoueurLivre === "function" && window.nomDuJoueurLivre(j)) || (j ? "Un joueur" : "Sans joueur");
 export function groupes(camp, info) {
     const P = R(), membres = (camp && camp.Membres) || {};
@@ -100,8 +95,7 @@ export function groupes(camp, info) {
     const narrateur = ids.find(id => P && P.estThemes(id, membres[id])) || null;
     const autres = ids.filter(id => id !== narrateur);
     const parJoueur = (a, b) => nomJoueur((info[a] || {}).joueur).localeCompare(nomJoueur((info[b] || {}).joueur), "fr") || tri(a, b);
-    const parTache = (a, b) => (rangTache(tacheDe(a, camp)) - rangTache(tacheDe(b, camp))) || tri(a, b);
-    return { joueurs: autres.filter(id => (info[id] || {}).heros).sort(parJoueur), pnj: autres.filter(id => !(info[id] || {}).heros).sort(parTache), narrateur };
+    return { joueurs: autres.filter(id => (info[id] || {}).heros).sort(parJoueur), pnj: autres.filter(id => !(info[id] || {}).heros).sort(tri), narrateur };
 }
 const gravures = globalThis.IMAGES.url("img:v1797324991/Ivalis/Personnages/clan-607.png", { fondTransparent: true });
 const laurier = `<svg class="laurier-clan" viewBox="0 0 46 70" fill="currentColor" aria-hidden="true">
@@ -214,14 +208,7 @@ function htmlGauche(camp, gr, mien) {
       </div>`;
 }
 function htmlDroite(camp, gr, mien) {
-    let avant = null;
-    const lignes = gr.pnj.map(id => {
-        const tache = tacheDe(id, camp);
-        const nom = tache === "chasser" ? "Chasse et cueillette" : nomTache(tache);
-        const sep = tache === avant ? "" : `<li class="separation-clan tache-clan"><span>${echapper(nom)}</span></li>`;
-        avant = tache;
-        return sep + ligne(id, camp, mien);
-    });
+    const lignes = gr.pnj.map(id => ligne(id, camp, mien));
     return `<div class="contenu-page registre-clan page-membres-droite">
         ${titre("Compagnons", "campement")}
         <ul class="liste-clan defile-fiche">
@@ -232,17 +219,6 @@ function htmlDroite(camp, gr, mien) {
         ${frise}
       </div>`;
 }
-let flottantes = null;
-function surFeuilles(g, d) {
-    creer();
-    flottantes = { g, d };
-    for (const feuille of [g, d]) {
-        feuille.addEventListener("load", imageChargee, true);
-        feuille.addEventListener("error", imageAbsente, true);
-    }
-    maj(true);
-    preparer(true);
-}
 function maj(force) {
     if (!pages) return;
     const camp = C()?.lire?.();
@@ -250,18 +226,16 @@ function maj(force) {
     const gr = groupes(camp, infos), mien = principal(camp);
     const s = JSON.stringify([estDev(), mien, Object.entries(camp.Membres || {}).map(([id, mb]) => {
         const i = infos[id] || {};
-        return [id, mb.Nom, mb.Tache, i.nom, i.heros, i.classe, i.occupation, i.niveau, i.portrait, i.heros && nomJoueur(i.joueur || mb.Joueur)];
+        return [id, mb.Nom, i.nom, i.heros, i.classe, i.occupation, i.niveau, i.portrait, i.heros && nomJoueur(i.joueur || mb.Joueur)];
     }), gr.narrateur]);
     if (!force && s === sig) return;
     sig = s;
     const gauche = htmlGauche(camp, gr, mien), droite = htmlDroite(camp, gr, mien);
-    for (const paire of [pages, flottantes].filter(Boolean)) {
-        for (const [feuille, contenu] of [[paire.g, gauche], [paire.d, droite]]) {
-            const position = feuille.querySelector(".liste-clan")?.scrollTop || 0;
-            feuille.innerHTML = contenu;
-            feuille.querySelector(".liste-clan").scrollTop = position;
-            feuille.querySelectorAll(".visage-clan img").forEach(img => img.decode?.().catch(() => {}));
-        }
+    for (const [feuille, contenu] of [[pages.g, gauche], [pages.d, droite]]) {
+        const position = feuille.querySelector(".liste-clan")?.scrollTop || 0;
+        feuille.innerHTML = contenu;
+        feuille.querySelector(".liste-clan").scrollTop = position;
+        feuille.querySelectorAll(".visage-clan img").forEach(img => img.decode?.().catch(() => {}));
     }
 }
 
@@ -341,5 +315,4 @@ setInterval(() => {
     try { const g = G(); if (!g || !g.enPartie || !g.enPartie()) return; poser(); if (cleLue) maj(); } catch (e) { console.warn("Le livre : les membres du clan", e); }
 }, 1500);
 
-window.GRIMOIRE_MEMBRES = { surFeuilles, auLivre: () => { flottantes = null; },
-    classesPages: () => "page-papier page-fiches page-membres", ouvrir, agir, groupes, preparer, gravures, maj: () => maj(true), pages: () => (pages ? [pages.g, pages.d] : []) };
+window.GRIMOIRE_MEMBRES = { ouvrir, agir, groupes, preparer, gravures, maj: () => maj(true), pages: () => (pages ? [pages.g, pages.d] : []) };

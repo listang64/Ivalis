@@ -201,9 +201,9 @@ titre("2. PARTIE, LA PAGE NE SE MODIFIE PLUS");
 await section(async () => {
   const r = await p.evaluate(async () => {
     const X = window.EXPEDITION;
-    return { quitter: await X.quitterPlace(2), prendre: await X.prendrePlace(1, "H1"), laisser: await X.laisser("PNJ_ARA"), charger: await X.charger(3), annuler: await X.annuler() };
+    return { quitter: await X.quitterPlace(2), prendre: await X.prendrePlace(1, "H1"), laisser: await X.laisser("PNJ_ARA"), annuler: await X.annuler() };
   });
-  verifier("laisser une place, en prendre une, laisser un suiveur, charger le chariot, défaire : tout est refusé",
+  verifier("laisser une place, en prendre une, laisser un suiveur, défaire : tout est refusé",
            Object.values(r).every(v => typeof v === "string" && v.length > 0), JSON.stringify(r));
 });
 verifier("expedition.js : la veille libère les absents avant le départ, et toutes les 10 s", /libererLesAbsents\(\)\.catch/.test(lire("expedition.js")) && /setInterval\(\(\) => \{ if \(!document\.hidden && idPartie\(\)\) \{ relireSeul\(\); libererLesAbsents/.test(lire("expedition.js")));
