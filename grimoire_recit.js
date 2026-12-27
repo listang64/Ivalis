@@ -850,7 +850,11 @@ function creerElements() {
     suivi.innerHTML = `<span role="status"></span>${POINTS_ATTENTE}
         <button type="button" class="corriger-rp">Modifier</button>
         <button type="button" class="reprendre-rp">Réessayer</button>`;
-    document.getElementById("sous-menu-livre").append(barre, suivi);
+    const reste = document.createElement("p");
+    reste.className = "reste-au-camp";
+    reste.setAttribute("role", "status");
+    reste.hidden = true;
+    document.getElementById("sous-menu-livre").append(barre, suivi, reste);
     const ecriture = document.createElement("dialog");
     ecriture.id = "recit-ecriture";
     ecriture.setAttribute("aria-labelledby", "titre-plume");
@@ -872,7 +876,7 @@ function creerElements() {
     scene.appendChild(fleches);
     toucherVite(fleches, (cible) => { const b = cible.closest && cible.closest(".fleche-recit"); if (!b) return false; tournerLaPageDuRecit(b.dataset.sens === "suiv"); return true; }, true);
     elts = { portrait, avatar, avatars, notes, ecriture, fleches, marge,
-        reflexion: marge.querySelector(".attente-narrateur"), avis: marge.querySelector(".avis-depart"),
+        reflexion: marge.querySelector(".attente-narrateur"), avis: marge.querySelector(".avis-depart"), reste,
         fil: ecriture.querySelector(".fil-plume"), statut: ecriture.querySelector(".etat-plume"),
         envoyer: ecriture.querySelector("#recit-envoyer"), brouillons: new Map(), barre, suivi, lignes: [], vie: new AbortController() };
     installerPlume(elts);
@@ -1227,6 +1231,10 @@ function majInterface() {
     const pense = etat.narrateurDemande || (etat.verrou && !texteRecu);
     elts.reflexion.hidden = !recit || fige || !pense;
     if (!recit || pense) elts.avis.hidden = true;
+    // (v672) Nico : « quand une expédition a été lancée sans mon personnage, l'indiquer clairement dans le RP ».
+    const reste = window.CAMP?.resteAuCamp?.();
+    elts.reste.hidden = !reste;
+    if (reste) elts.reste.textContent = `L’expédition est partie sans ${reste.prenom} : ton personnage est au camp.`;
     // Un changement de personnage imposé par la partie ne doit jamais
     // attribuer le tour en attente à un autre héros.
     if (heros && !etat.envoi && elts.lignes.length && elts.auteur !== heros.idPersonnage) {
@@ -1409,6 +1417,9 @@ function destinationRecit() {
 function majActionsRecit(visible, attente) {
     const position = visible && destinationRecit();
     const actions = position ? [position] : [];
+    if (visible && window.CAMP?.resteAuCamp?.()) {
+        actions.push({ id: "au-camp", nom: "Parler à ceux du camp", icone: "compagnons", agir: () => window.GRIMOIRE_MEMBRES?.ouvrir() });
+    }
     if (visible) {
         actionsLecture(actions);
         actions.push(...(etat.commandes || []));
@@ -2271,7 +2282,7 @@ function sortir() {
     etat.envoi = false;
     clearTimeout(elts?.finAvis);
     etat.voteDepartSuivi = null;
-    if (elts) ["avatars", "notes", "ecriture", "marge", "fleches", "barre", "suivi"].forEach(k => { if (elts[k]) elts[k].remove(); });
+    if (elts) ["avatars", "notes", "ecriture", "marge", "fleches", "barre", "suivi", "reste"].forEach(k => { if (elts[k]) elts[k].remove(); });
     elts = null;
     if (mesureur) { mesureur.remove(); mesureur = null; }
     etat.elements = []; etat.htmlPages = []; etat.pagesRecit = 0;

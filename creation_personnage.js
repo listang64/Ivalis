@@ -309,6 +309,14 @@ window.fermerCreationHero = function() {
     document.getElementById("overlay-jeu-modale").style.display = "none";
 };
 
+// (v672) Nico : « que le nom mette toujours une majuscule, et que le reste du nom soit en minuscules » : écrit ainsi dès
+// qu'on quitte le champ, et à la validation.
+const nomDeHeros = (t) => {
+    const nom = String(t).replace(/\s+/g, " ").trim().toLocaleLowerCase("fr");
+    return nom.charAt(0).toLocaleUpperCase("fr") + nom.slice(1);
+};
+document.getElementById("champ-nom")?.addEventListener("change", (e) => { e.target.value = nomDeHeros(e.target.value); });
+
 window.validerEtapeDescriptif = async function() {
     // (v512) Nico : « j'ai créé un personnage, il me l'a créé deux fois » : un second toucher (ou le « click » qui suit
     // le doigt) relançait la création pendant que la première tournait. Une seule création à la fois.
@@ -331,7 +339,7 @@ async function validerEtapeDescriptifUne() {
         return; // On bloque avant même de fermer la fenêtre de création !
     }
 
-    const nom = document.getElementById("champ-nom").value.trim();
+    const nom = nomDeHeros(document.getElementById("champ-nom").value);
     if (nom === "") { alert("Le héros doit posséder un nom."); return; }
 
     // =========================================================
@@ -424,7 +432,7 @@ window.validerEtapeDescriptifRapide = async function() {
     try { return await validerEtapeDescriptifRapideUne(); } finally { window.__CREATION_HEROS_EN_COURS = false; }
 };
 async function validerEtapeDescriptifRapideUne() {
-    const nom = document.getElementById("champ-nom").value.trim();
+    const nom = nomDeHeros(document.getElementById("champ-nom").value);
     if (nom === "") { alert("Le héros doit posséder un nom."); return; }
 
     // =========================================================

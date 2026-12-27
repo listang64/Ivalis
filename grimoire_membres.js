@@ -1,8 +1,8 @@
 // =========================================================================
 //  IVALIS — LES MEMBRES DU CLAN (v515)
 // =========================================================================
-//  Le buste ouvre les fils invisibles. Le nom ouvre la fiche du personnage,
-//  sauf pour le narrateur qui n'a pas de fiche d'aventurier.
+//  (v672) Toucher un encart, où que ce soit, ouvre un petit choix : la fiche du
+//  personnage, ses relations, lui parler en privé (choisir).
 //
 //  La double page vit dans le livre (grimoire.js : definirMembres), en partie,
 //  quand le clan a un camp. Les membres : camp.js (infosMembres).
@@ -107,11 +107,10 @@ function gravure(motif) {
     return `<span class="gravure-clan ${motif}" aria-hidden="true"><img src="${gravures}" alt="" draggable="false"></span>`;
 }
 function titre(nom, motif) {
-    return `<header><h2>${laurier}${nom}${laurier}</h2>${gravure(motif)}${frise}</header>`;
+    return `<header>${gravure(motif)}<h2>${nom}</h2>${frise}</header>`;
 }
 function principal(camp) {
-    let joueur;
-    try { joueur = localStorage.getItem("ID_JOUEUR_COURANT"); } catch { return ""; }
+    const joueur = moi();
     if (!joueur) return "";
     const persos = window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || [];
     const id = R()?.herosPrincipal(joueur, persos, window.PARTIE_DATA?.Heros_Principaux);
@@ -164,47 +163,30 @@ function imageAbsente({ target: img }) {
     }
 }
 
-const gestes = [
-    ["liens", "Relations", "M11.9 5C11.3 1 6 2 6 5.6Q2 6 3.2 10Q.5 13 3.9 16Q3.8 20 7 19C9 23 12 21 12 18V5C13 1 18 2 18 5.6Q22 6 21 10Q24 13 20 16Q20 20 17 19C15 23 12 21 12 18M6 6Q6 9 9 9M3.3 10Q6 10 6 13M7 19Q6 15 9 14M18 6Q18 9 15 9M21 10Q18 10 18 13M17 19Q18 15 15 14"],
-    ["fiche", "Fiche de personnage", "M5 3 15 2.5 20 7 19 21 4 21.5ZM15 3 14.8 8 20 7M8 8 11 7.7M8 12 16 11.6M7.5 15 15 14.8M7.5 18 12 17.5"],
-    ["parler", "Parler en privé", "M5 16C-1 12 2 3 12 3.5S26 18 11 18L4 21ZM7 11h.6m4-.3h.7m4 .2h.6"]
-];
-function actionsCompagnon(id, nom) {
-    return `<span class="gestes-clan">${gestes.map(([cle, texte, dessin]) => `<button type="button" data-action="membres" data-mb="${cle}"
-        data-id="${echapper(id)}" data-nom="${echapper(nom)}" aria-label="${texte} — ${echapper(nom)}" title="${texte}">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dessin}"/></svg></button>`).join("")}</span>`;
-}
-
+// (v672) Nico : « quand on clique partout dans l'encart d'un héros ou compagnon, que ce soit son image ou l'encart, ça ouvre une
+// petite pop-up avec en choix : Fiche personnage / Relations / Parler en privé » ; « le nom du joueur en bas à droite ».
 function ligne(id, camp, mien, narrateur = false) {
     const i = infos[id] || {}, mb = camp.Membres[id];
     const nom = i.nom || mb.Nom || id;
-    const classe = i.classe || i.occupation || "sans classe";
-    const detail = narrateur ? "Le narrateur" : i.heros ? classe + " · " + nomJoueur(i.joueur || mb.Joueur) : classe;
-    const niveau = `<span class="niveau-clan">${laurier}Niv. ${Number(i.niveau) || 1}${laurier}</span>`;
-    const identite = `<span class="identite-clan"><b>${echapper(nom)}</b> <i>${echapper(detail)}</i></span>`;
-    if (!narrateur && !i.heros) return `<li class="membre-clan compagnon-clan">
-        <div class="portrait-clan" data-nom="${echapper(nom)}">${portrait(i.portrait, nom)}</div>
-        <div class="ligne-clan">${identite}<div class="droite-compagnon">${niveau}${actionsCompagnon(id, nom)}</div></div>
-    </li>`;
+    const detail = narrateur ? "Le narrateur" : i.classe || i.occupation || "sans classe";
     return `<li class="membre-clan${narrateur ? " place-narrateur-clan" : id === mien ? " mon-heros" : ""}">
-        <button type="button" class="portrait-clan" data-action="membres" data-mb="liens" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
-            aria-label="Relations de ${echapper(nom)}" title="Ses relations">${portrait(i.portrait, nom)}</button>
-        <button type="button" class="ligne-clan" data-action="membres" data-mb="${narrateur ? "liens" : "fiche"}" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
-            ${id === mien ? 'aria-current="true" title="Mon héros"' : ""}>
-            ${identite}
-            ${narrateur ? gravure("encrier") : niveau + '<span class="chevron-clan" aria-hidden="true"></span>'}
-        </button></li>`;
+        <div class="portrait-clan" data-nom="${echapper(nom)}">${portrait(i.portrait, nom)}</div>
+        <div class="ligne-clan"><span class="identite-clan"><b>${echapper(nom)}</b> <i>${echapper(detail)}</i></span>
+            ${narrateur ? gravure("encrier") : `<span class="niveau-clan">${laurier}Niv. ${Number(i.niveau) || 1}${laurier}</span>`}</div>
+        ${!narrateur && i.heros ? `<span class="joueur-clan">${echapper(nomJoueur(i.joueur || mb.Joueur))}</span>` : ""}
+        <button type="button" class="toucher-clan" data-action="membres" data-mb="choisir" data-id="${echapper(id)}" data-nom="${echapper(nom)}"
+            aria-haspopup="dialog" aria-label="${echapper(nom)}"${id === mien ? ' aria-current="true"' : ""}></button>
+    </li>`;
 }
 function htmlGauche(camp, gr, mien) {
     const joueurs = gr.joueurs.includes(mien) ? [mien, ...gr.joueurs.filter(id => id !== mien)] : gr.joueurs;
     return `<div class="contenu-page registre-clan page-membres-gauche">
         ${titre("Héros", "temple")}
-        <ul class="liste-clan defile-fiche">${joueurs.map(id => ligne(id, camp, mien)).join("")}</ul>
+        <ul class="liste-clan defile-fiche">${joueurs.map(id => ligne(id, camp, mien)).join("")}${gr.narrateur ? ligne(gr.narrateur, camp, mien, true) : ""}</ul>
         ${joueurs.length ? "" : '<p class="vide-clan">Aucun héros pour le moment.</p>'}
-        ${estDev() ? `<button type="button" class="lien-fiche creer-clan bouton-dev-clan" data-action="membres" data-mb="creer" title="Créer un nouveau personnage : l'ancien est effacé une fois le nouveau créé">Remplacer son personnage (DEV)</button>
-        <button type="button" class="lien-fiche recruter-clan bouton-dev-clan" data-action="membres" data-mb="recruter-dev" title="Une recrue au peuple tiré au hasard ; sa fiche s'ouvre sur son installation">+ Recruter un PNJ (DEV)</button>
-        <p class="note-membres" data-note-membres aria-live="polite"></p>` : ""}
         ${frise}
+        ${estDev() ? `<div class="outils-dev-clan"><button type="button" class="lien-fiche creer-clan bouton-dev-clan" data-action="membres" data-mb="creer" title="Créer un nouveau personnage : l'ancien est effacé une fois le nouveau créé">Remplacer son personnage (DEV)</button><button type="button" class="lien-fiche recruter-clan bouton-dev-clan" data-action="membres" data-mb="recruter-dev" title="Une recrue au peuple tiré au hasard ; sa fiche s'ouvre sur son installation">+ Recruter un PNJ (DEV)</button></div>
+        <p class="note-membres" data-note-membres aria-live="polite"></p>` : ""}
       </div>`;
 }
 function htmlDroite(camp, gr, mien) {
@@ -213,7 +195,6 @@ function htmlDroite(camp, gr, mien) {
         ${titre("Compagnons", "campement")}
         <ul class="liste-clan defile-fiche">
             ${lignes.join("")}
-            ${gr.narrateur ? ligne(gr.narrateur, camp, mien, true) : ""}
         </ul>
         ${lignes.length ? "" : '<p class="vide-clan">Aucun compagnon au camp.</p>'}
         ${frise}
@@ -239,9 +220,53 @@ function maj(force) {
     }
 }
 
-// LES GESTES : un membre, sa fiche (un PNJ sans fiche d'aventurier : elle est créée, comme dans la gestion ; le
-// narrateur : ses fils invisibles) ; créer un personnage.
+// LES GESTES : un membre, le choix (sa fiche — un PNJ sans fiche d'aventurier : elle est créée —, ses relations, lui
+// parler) ; créer un personnage.
 let recrutementEnCours = false;
+const moi = () => { try { return localStorage.getItem("ID_JOUEUR_COURANT") || ""; } catch (e) { return ""; } };
+// Pourquoi on ne peut pas lui parler maintenant (""  : on peut). Le héros d'un joueur connecté ne se joue pas à sa place (v480).
+async function refusDeParler(id) {
+    const refus = window.DISCUSSION ? window.DISCUSSION.peutParler(id) : "La discussion n'est pas prête.", i = infos[id] || {};
+    if (refus || !i.heros) return refus;
+    const connectes = await C()?.joueursConnectes?.();
+    return connectes?.has(i.joueur) ? `${nomJoueur(i.joueur)} est en ligne et joue ce personnage.` : "";
+}
+function choisir(cible) {
+    const { id, nom } = cible.dataset, i = infos[id] || {};
+    document.getElementById("choix-membre")?.close();
+    const choix = [
+        !R()?.estThemes(id, C()?.lire?.()?.Membres?.[id]) && ["fiche", "Fiche personnage"],   // (Thémès n'a pas de fiche d'aventurier)
+        ["liens", "Relations"],
+        !(i.heros && i.joueur === moi()) && ["parler", "Parler en privé"]
+    ].filter(Boolean);
+    const d = document.createElement("dialog");
+    d.id = "choix-membre";
+    d.setAttribute("aria-labelledby", "nom-choix-membre");
+    d.innerHTML = `<div><h3 id="nom-choix-membre">${echapper(nom)}</h3>
+        ${choix.map(([mb, texte]) => `<button type="button" data-mb="${mb}" data-id="${echapper(id)}" data-nom="${echapper(nom)}">${texte}</button>`).join("")}
+        <p role="status"></p></div>`;
+    d.onclose = () => d.remove();
+    // Le livre agit dès que le doigt se lève : le « clic » de ce même toucher tombe ici, et ne compte pas.
+    let touche = false;
+    d.onpointerdown = () => { touche = true; };
+    d.onclick = async (e) => {
+        if (e.detail && !touche) return;
+        if (e.target === d) return d.close();
+        const b = e.target.closest("button");
+        if (!b) return;
+        const refus = b.dataset.mb === "parler" ? await refusDeParler(id) : "";
+        if (!d.isConnected) return;
+        if (refus) { d.querySelector("p").textContent = refus; return; }
+        d.close();
+        agir(b);
+    };
+    document.body.append(d);
+    d.showModal();
+    // Sur l'encart touché, sans sortir de l'écran.
+    const r = cible.getBoundingClientRect(), borne = (v, max) => Math.max(8, Math.min(v, max - 8));
+    d.style.left = borne(r.left + (r.width - d.offsetWidth) / 2, innerWidth - d.offsetWidth) + "px";
+    d.style.top = borne(r.top + (r.height - d.offsetHeight) / 2, innerHeight - d.offsetHeight) + "px";
+}
 export async function agir(cible) {
     const mb = cible.dataset.mb, id = cible.dataset.id;
     // (v522) DEV : une recrue de toutes pièces (recrutement.js) ; le bouton de fiche ouvre sa fiche, qui demande son installation.
@@ -278,9 +303,12 @@ export async function agir(cible) {
         if (typeof window.ouvrirCreationHero === "function") window.ouvrirCreationHero();
         return;
     }
+    if (mb === "choisir" && id) { son(); return choisir(cible); }
     if (mb === "parler" && id) {
         son();
-        return window.DISCUSSION?.ouvrir({ id, nom: cible.dataset.nom, portrait: infos[id]?.portrait, fiche: infos[id]?.fiche || {}, depuis: "" });
+        const h = (window.PERSOS_JOUEURS_PARTIE || []).find(x => x && x.idPersonnage === id) || {};
+        const fiche = infos[id]?.fiche || { Nom_PNJ: cible.dataset.nom, Race: h.race || "", Genre: h.genre || "", Occupation: h.classe || "" };
+        return window.DISCUSSION?.ouvrir({ id, nom: cible.dataset.nom, portrait: infos[id]?.portrait, fiche, depuis: "" });
     }
     if (mb === "liens" && id) {
         son();

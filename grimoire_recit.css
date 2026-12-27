@@ -547,7 +547,7 @@
 /* Les deux frises se déplacent ensemble. Le groupe de gauche reste défilable. */
 #sous-menu-livre { display:flex; gap:clamp(5px, .75vw, 18px); }
 #sous-menu-livre > .frise-livre:first-child { min-width:0; }
-#sous-menu-livre:not([data-section="recit"]) :is(.plume-rp,.suivi-rp),
+#sous-menu-livre:not([data-section="recit"]) :is(.plume-rp,.suivi-rp,.reste-au-camp), .reste-au-camp[hidden],
 .plume-rp[hidden], .plume-rp[hidden] + .suivi-rp, .suivi-rp[hidden],
 .plume-rp [hidden], .suivi-rp [hidden] { display:none !important; }
 #sous-menu-livre .plume-rp { flex:none; align-items:center; }
@@ -591,6 +591,12 @@
     align-items:center; max-width:min(92vw,460px); box-sizing:border-box; padding:5px 12px;
     background:linear-gradient(#301e12f5,#140d0af5); border:1px solid #b78a4c; border-radius:9px;
     font:italic 15px/1.26 Georgia,serif; color:#ffe9bb; box-shadow:0 3px 12px #10090561;
+}
+/* (v672) Son personnage n'est pas de l'expédition : écrit en clair sous le bandeau, hors du texte. */
+.reste-au-camp {
+    position:absolute; top:calc(100% + 5px); left:50%; transform:translateX(-50%); width:max-content; max-width:94vw; box-sizing:border-box; margin:0;
+    padding:.35em .9em; text-align:center; background:#f8e6c4; border:1px solid #8f3a1e; border-radius:8px; color:#7a1d0c;
+    font:bold clamp(13px,1.5vw,18px)/1.2 Georgia,serif; pointer-events:none; box-shadow:0 2px 9px #0008;
 }
 .suivi-rp [role=status] { overflow-wrap:anywhere; max-height:5.1em; overflow-y:auto; }
 .suivi-rp button {

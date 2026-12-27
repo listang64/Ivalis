@@ -264,6 +264,16 @@ export function auCamp() {
     const pos = typeof window.positionGroupeBrute === "function" ? window.positionGroupeBrute() : d.Position_Groupe;
     return CP.groupeAuCamp(camp, pos, d.Expedition, TAILLE_ICONE_REGION);
 }
+// (v672) Nico : « quand une expédition a été lancée sans mon personnage, l'indiquer clairement dans le RP, mais laisser la
+// possibilité à ce joueur de parler avec les membres du camp qui ne sont pas partis ». Rend le héros du joueur de ce poste
+// resté au camp pendant qu'une expédition est en route ; null s'il en est, ou si aucune n'est partie.
+export function resteAuCamp() {
+    const e = (window.PARTIE_DATA || {}).Expedition;
+    if (!camp || !e || !e.En_Cours) return null;
+    const partis = partisPourDeBon();
+    const miens = CP.personnagesDuJoueur(localStorage.getItem("ID_JOUEUR_COURANT") || "", window.PERSOS_JOUEURS_PARTIE || window.PERSOS_PARTIE || []);
+    return miens.some(h => partis.includes(h.idPersonnage)) ? null : miens.find(h => h.actif !== false) || null;
+}
 // Ce que le narrateur sait du camp quand le clan y est (ia_master.js).
 export function contexteMJ() {
     if (!auCamp()) return "";
@@ -462,4 +472,4 @@ export async function ajouterAuCampDev(o = {}) {
     } catch (e) { return "La base n'a pas répondu."; }
 }
 window.CAMP = { nomsDuClan, pnjsDuRecit, infoConnue, habitantsDuCamp, nomConnu, regleClanLoyal, ajouterAuCampDev, consignesThemes, echoReputation, contexteReputationMJ, lire: lireCamp, creerCampDev, creerCampAuto, rattraperMembres, REGION_DEPART, regles: CP, estDev, joueursConnectes, auCamp, contexteMJ,
-                partisPourDeBon, placeDuCamp, infosMembres, infosRegistre, simulerJours };
+                partisPourDeBon, resteAuCamp, placeDuCamp, infosMembres, infosRegistre, simulerJours };

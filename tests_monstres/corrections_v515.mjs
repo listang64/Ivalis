@@ -235,15 +235,15 @@ await section(async () => {
     const ids = (el) => [...el.querySelectorAll(".membre-clan .ligne-clan")].map(x =>
       [x.querySelector("b").textContent, x.querySelector("i").textContent.split(" · ")[0], x.querySelector(".niveau-clan")?.textContent.trim()].join(" — "));
     return { ici: [i, i + 1].includes(et.page), titre: g && g.querySelector("h2").textContent.trim(), gauche: ids(g), droite: ids(d), bulles: !!document.getElementById("bulles-mes-personnages"),
-             narrateur: !!d.querySelector(".place-narrateur-clan"), rond: getComputedStyle(g.querySelector(".portrait-clan")).borderRadius };
+             narrateur: !!g.querySelector(".place-narrateur-clan") /* (v672) Thémès avec les héros */, rond: getComputedStyle(g.querySelector(".portrait-clan")).borderRadius };
   });
   verifier("la double page des héros et compagnons", m.ici && m.titre === "Héros" && !m.bulles, JSON.stringify(m));
   verifier("…les personnages des joueurs, puis les PNJ jouables (alphabétiques), « nom — classe — Niv. »",
-    [...m.gauche].sort().join("|") === "Lyra — Rôdeur — Niv. 2|Thorin — Guerrier — Niv. 3" /* (v522) rangés par joueur */ && m.droite.slice(0, 2).join("|") === "Ara — Druide — Niv. 1|Zoe — sans classe — Niv. 1", JSON.stringify(m));
-  verifier("…le narrateur à sa place et les avatars sans cercle", m.narrateur && /Thémès/.test(m.droite[2] || "") && m.rond === "0px", JSON.stringify(m.droite));
+    [...m.gauche.slice(0, 2)].sort().join("|") === "Lyra — Rôdeur — Niv. 2|Thorin — Guerrier — Niv. 3" /* (v522) rangés par joueur */ && m.droite.slice(0, 2).join("|") === "Ara — Druide — Niv. 1|Zoe — sans classe — Niv. 1", JSON.stringify(m));
+  verifier("…le narrateur à sa place et les avatars sans cercle", m.narrateur && /Thémès/.test(m.gauche[2] || "") && m.rond === "0px", JSON.stringify(m));
   await cap("6-membres");
-  const fiche = await p.evaluate(async () => { window.__fiche = null; window.GRIMOIRE_FICHES.ouvrir = (id) => { window.__fiche = id; }; document.querySelector('#grimoire-membres-g [data-id="H1"].ligne-clan').click(); await new Promise(r => setTimeout(r, 300)); return window.__fiche; });
-  verifier("…un clic ouvre sa fiche", fiche === "H1", String(fiche));
+  const fiche = await p.evaluate(async () => { window.__fiche = null; window.GRIMOIRE_FICHES.ouvrir = (id) => { window.__fiche = id; }; document.querySelector('#grimoire-membres-g [data-id="H1"].toucher-clan').click(); [...document.querySelectorAll("#choix-membre button")].find(b => /Fiche/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 300)); return window.__fiche; });
+  verifier("…un clic, puis « Fiche personnage » (v672), ouvre sa fiche", fiche === "H1", String(fiche));
 });
 
 titre("5. LES FILS INVISIBLES SANS LES MORTS ; LES VERSIONS");

@@ -13154,6 +13154,20 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v672 — la page Personnages refaite, et l'expédition partie sans son héros
+
+Demande de Nico (liste). **Personnages** (`grimoire_membres.js`, `grimoire.css`) : un clic n'importe où dans un encart
+ouvre une petite fenêtre (`#choix-membre`) : Fiche personnage / Relations / Parler en privé ; plus de boutons sous les
+compagnons. Pas de fiche pour Thémès, pas de « Parler en privé » avec soi-même ; un refus s'écrit dans la fenêtre. Le
+livre agit quand le doigt se lève : le « clic » du même toucher est ignoré par la fenêtre. Thémès passe à gauche ; les
+encarts de gauche se partagent la hauteur et le portrait suit (requêtes de conteneur). Titres blancs posés sur l'image,
+sans lauriers, en haut de page ; nom du joueur en noir en bas à droite ; boutons DEV en petit sur une ligne, en bas.
+**Sommaire** : l'adresse du compte à droite. **Création** (`nomDeHeros`) : première lettre en majuscule, le reste en
+minuscules. **Expédition partie sans mon personnage** (`resteAuCamp` de `camp.js`) : écrit en clair sous le bandeau du
+Récit (`.reste-au-camp`), avec « Parler à ceux du camp » ; on discute (`discussion_privee.js`, `rp_prive.js`) avec ceux
+qui sont restés, pas avec les partants, et la consigne de l'IA dit que l'expédition est loin.
+Bancs : `corrections_v672` ; v515, v522, v536 et v567 suivent la nouvelle page.
+
 ## v671 — la gestion du camp supprimée, le menu Expédition, et des retouches de la Forge et du Grimoire
 
 Demande de Nico (liste). **Forge** (`competences.js`, `grimoire_fiches.js`) : une sphère seulement devant les effets qui en

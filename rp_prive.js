@@ -204,8 +204,8 @@ export async function finir(o = {}) {
     if (o.horsCamp) { console.log("[Moment à part] Le groupe a quitté le camp : le moment à part se termine."); return; }
     window.GRIMOIRE_MEMBRES?.ouvrir();
 }
-// (v563) Au camp ? (camp.js : le groupe sur le camp, sans expédition en cours ni camp sur la route.)
-const estAuCamp = () => !(window.CAMP && typeof window.CAMP.auCamp === "function") || !!window.CAMP.auCamp();
+// (v563) Au camp ? (camp.js : le groupe sur le camp, sans expédition en cours ni camp sur la route ; (v672) ou son héros, resté là.)
+const estAuCamp = () => !(window.CAMP && typeof window.CAMP.auCamp === "function") || !!window.CAMP.auCamp() || !!window.CAMP.resteAuCamp?.();
 // La veille : le groupe a quitté le camp deux fois de suite (pas un instant de flottement) : la scène se clôt.
 let horsDuCamp = 0;
 setInterval(() => {

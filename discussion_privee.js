@@ -71,13 +71,16 @@ async function finDuRecit(p, n = 8) {
             .slice(-n).map(m => `${m.Auteur_Nom || "?"} : ${sansHtml(m.Texte).slice(0, 700)}`).join("\n");
     } catch (e) { return ""; }
 }
+// (v672) Mon héros resté au camp pendant une expédition (camp.js) : il ne parle qu'à ceux qui y sont, et eux ne savent
+// rien de ce qu'elle vit.
+const resteAuCamp = () => window.CAMP?.resteAuCamp?.() || null;
 async function connaissances(d) {
     const s = S(), p = d.p;
     const o = { ame: null, lien: null, souvenirs: [], recit: "", tour: 1 };
     try {
         const [ames, liens, sv, recit, etat] = await Promise.all([
             s.lireAmes ? s.lireAmes(p, [d.idPnj]) : {}, s.lireLiens ? s.lireLiens(p, [d.idPnj]) : {},
-            s.lireSouvenirsDe ? s.lireSouvenirsDe(p, d.idPnj) : [], finDuRecit(p), getDoc(doc(db, PARTIES, p, "Social", "etat"))]);
+            s.lireSouvenirsDe ? s.lireSouvenirsDe(p, d.idPnj) : [], resteAuCamp() ? "" : finDuRecit(p), getDoc(doc(db, PARTIES, p, "Social", "etat"))]);
         o.tour = Number(((etat.exists() && etat.data()) || {}).tour || 0) + 1;
         o.ame = ames[d.idPnj] || null;
         o.lien = liens[s.cleLien ? s.cleLien(d.idPnj, d.heros.idPersonnage) : `${d.idPnj}~${d.heros.idPersonnage}`] || null;
@@ -112,6 +115,7 @@ COMMENT TU PARLES :
 - Tu restes toi-même : ton caractère, ton humeur, ce que tu penses de ${h.prenom || nomHeros(h)} et ce que tu as vécu. Tu ne sais que ce que tu as vécu ou vu. Tu peux refuser de répondre, mentir, te taire, te fâcher ou t'ouvrir, selon toi.
 - Tu peux METTRE FIN à la discussion si tu n'as plus envie de parler (vexé, lassé, mal à l'aise, pressé, ou parce que tout a été dit) : "partir": true, et ta réplique est ta dernière phrase.
 - ${REGLE_SANS_ESCALADE}`;
+    if (resteAuCamp()) t += `\n\nOÙ VOUS ÊTES : au camp du clan nomade, en sécurité. Une expédition du clan est partie sans vous deux : tu ne sais RIEN de ce qu'elle vit en ce moment.`;
     if (f.Description_Physique) t += `\n\nTON ALLURE : ${sansHtml(f.Description_Physique).slice(0, 300)}`;
     if (ps) {
         t += `\n\nTON CARACTÈRE : ${s.caractere ? s.caractere(ps) : ""}.`;
@@ -184,7 +188,7 @@ export async function analyser(p, id, x) {
     analysees.add(id);
     const lignes = x.lignes || [];
     if (!lignes.some(l => l.qui === "pj") || !S().tourSocial) { await setDoc(refDiscussion(p, id), { analysee: true }, { merge: true }); return null; }
-    const heros = (window.GROUPE && window.GROUPE.herosDeLaPartie ? window.GROUPE.herosDeLaPartie() : []).find(h => h.idPersonnage === x.idHeros)
+    const heros = [resteAuCamp(), ...(window.GROUPE && window.GROUPE.herosDeLaPartie ? window.GROUPE.herosDeLaPartie() : [])].find(h => h && h.idPersonnage === x.idHeros)
         || { idPersonnage: x.idHeros, prenom: x.nomHeros };
     try {
         // (v559) Nico : « à la fin du rp privée, rien ne s'est ajouté dans les fils invisibles du personnage. Je parlais au
@@ -218,12 +222,13 @@ const $ = (sel) => fenetre && fenetre.querySelector(sel);
 const avatar = (url, nom, cote) => url ? `<img class="avatar-dp ${cote}" src="${echapper(globalThis.IMAGES.url(url))}" alt="" draggable="false">`
     : `<div class="avatar-dp ${cote} sans-image"><span>${echapper(String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join(""))}</span></div>`;
 
+const monHeros = () => resteAuCamp() || (window.GROUPE && window.GROUPE.herosDeLaPartie ? window.GROUPE.herosDeLaPartie() : []).find(h => h.idJoueur === moi());
 export function peutParler(idPnj) {
     const p = window.ID_PARTIE_COURANTE;
     if (!p) return "Pas de partie en cours.";
+    if (resteAuCamp()) return window.CAMP.partisPourDeBon().includes(idPnj) ? "Ce personnage est en expédition, loin du camp." : "";
     if (typeof window.combatRPActif === "function" && window.combatRPActif(p)) return "On ne discute pas en plein combat.";
-    const heros = (window.GROUPE && window.GROUPE.herosDeLaPartie ? window.GROUPE.herosDeLaPartie() : []).find(h => h.idJoueur === moi());
-    if (!heros) return "Tu n'as pas de héros actif dans cette partie.";
+    if (!monHeros()) return "Tu n'as pas de héros actif dans cette partie.";
     return "";
 }
 // Ouvre la discussion avec un suiveur : { id, nom, fiche }.
@@ -232,7 +237,7 @@ export async function ouvrir(s) {
     const refus = peutParler(s.id);
     if (refus) { alert(refus); return false; }
     const p = window.ID_PARTIE_COURANTE;
-    const heros = window.GROUPE.herosDeLaPartie().find(h => h.idJoueur === moi());
+    const heros = monHeros();
     d = { p, id: `${Date.now()}_${s.id}`, idPnj: s.id, portrait: s.portrait, nomPnj: s.nom || (s.fiche || {}).Nom_PNJ || "?", fiche: s.fiche || {}, depuis: s.depuis || "", heros, joueur: moi(),
           lignes: [{ qui: "pnj", texte: "Oui ?" }], dateJeu: dateJeu(), ouverte: Date.now(), attente: false, fini: false, k: null };
     construire();
@@ -244,7 +249,7 @@ export async function ouvrir(s) {
     return true;
 }
 // (v503) Le clan au camp : on peut inviter le PNJ à part.
-const auCampIci = () => !!(window.RP_PRIVE && window.CAMP && window.CAMP.auCamp && window.CAMP.auCamp() && window.CAMP.lire && window.CAMP.lire() && (window.CAMP.lire().Membres || {})[(d || {}).idPnj]);
+const auCampIci = () => !!(window.RP_PRIVE && window.CAMP && window.CAMP.auCamp && (window.CAMP.auCamp() || resteAuCamp()) && window.CAMP.lire && window.CAMP.lire() && (window.CAMP.lire().Membres || {})[(d || {}).idPnj]);
 function construire() {
     fenetre = document.createElement("div");
     fenetre.id = "discussion-privee";
