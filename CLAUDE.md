@@ -86,6 +86,18 @@ Le travail terminé se pousse TOUJOURS sur `dev`, sans attendre qu'on le redeman
 3. **Avant de pousser** : relancer les bancs touchés et ceux des dernières versions de `dev` (`tests_monstres/`).
 4. **Pousser** : `git push origin HEAD:dev`, puis `git push origin HEAD:main` (des avances rapides, jamais de `--force` sur `dev` ni sur `main`). Si `dev` ou `main` a bougé entre-temps : `git fetch`, rejouer, retester, repousser. La branche de la session peut aussi être poussée, mais `dev` et `main` sont la livraison.
 
+## Images : les créer avec Codex
+
+Codex (`codex exec`) sait créer des images avec le compte ChatGPT de Nico, sans clé API. S'en servir quand Nico demande une image. Chaque image compte dans les limites de son abonnement : n'en faire que ce qui est demandé, et annoncer le nombre avant une série.
+
+1. **Vérifier la connexion** : `codex login status`. Dans une nouvelle session, il faut en général réinstaller Codex (`npm install -g @openai/codex`), puis lancer `codex login --device-auth` en arrière-plan et donner à Nico le lien et le code (valable 15 minutes). Ne jamais demander de mot de passe ni de clé dans le chat.
+2. **Créer l'image**, dans un dossier vide du scratchpad (jamais dans le dépôt), environ une minute par image :
+   `codex exec --skip-git-repo-check -s workspace-write 'Use your built-in image generation tool (not an API key, not code) to generate exactly ONE image: … Save it as nom.png in the current directory. Do nothing else.' < /dev/null`
+   Pour joindre une image de référence : `-i fichier.png`, après la consigne. Les erreurs de réseau « Statsig » ou « oaiusercontent » sont sans effet si le fichier est là.
+3. **Le style** : reprendre celui de `style_gravure.js` (gravure à l'encre, monochrome, sur parchemin ; fond uni si l'image doit être détourée), sauf si Nico en demande un autre.
+4. **Regarder l'image** avant de l'envoyer à Nico, et la refaire seulement si elle a un vrai défaut.
+5. **La mettre dans le jeu** : Nico la dépose sur Cloudinary et donne le lien ; l'intégrer ensuite selon « Images du jeu » (`AGENTS.md`).
+
 ## Pièges connus
 
 ### Règles du jeu / calculs de combat
