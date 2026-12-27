@@ -87,7 +87,7 @@ Le travail terminé se pousse TOUJOURS sur `dev` ET sur `main`, sans attendre qu
 3. **Le journal** (obligatoire) : une entrée courte `## vNNN — …` dans `tests_monstres/LISEZ_MOI.md`, juste au-dessus de celle de la version la plus récente (vers la fin du fichier) : la demande de Nico, ce qui a changé et où, les bancs.
 4. **Les tests** : voir « Tests ».
 5. **Pousser** : `git push origin HEAD:dev`, puis `git push origin HEAD:main` (avances rapides, jamais de `--force`), puis vérifier les deux branches distantes. Si `dev` ou `main` a bougé entre-temps : `git fetch`, rejouer, retester, repousser. La branche de la session peut aussi être poussée, mais `dev` et `main` sont la livraison.
-6. **À la fin** : publier la note de l'Atelier (`AGENTS.md`, « Depuis une session Claude ») et donner à Nico le numéro de version.
+6. **À la fin** : publier la note de l'Atelier (`AGENTS.md`) et donner à Nico le numéro de version.
 
 ## Images : les créer avec Codex
 
