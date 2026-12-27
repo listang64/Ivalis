@@ -238,6 +238,7 @@ await testerEnPartie(async ({p, wait})=>{
     })
     await p.waitForSelector('.gt-technique')
     assert.equal(await p.locator('.gt-onglet').count(),1)
+    await p.click('.gt-niveaux summary')   // (v669) dans le choix du niveau
     await p.click('[data-gt=mode]')
     assert.equal(await p.locator('.gt-effets').filter({hasText:'(+ Portée de l’arme)'}).count(),2)
     await p.click('[data-gt=nouvelle]')
