@@ -259,6 +259,7 @@ titre("1. LES PARAMÈTRES : « LES FILS INVISIBLES » OUVRENT LEUR DOUBLE PAGE (
 await section(async () => {
   // (v416) Nico : « vire les fils invisibles du sommaire et mets-les dans les paramètres ».
   verifier("(v416) le sommaire n'a plus d'entrée « Les fils invisibles »", !(await G(() => document.getElementById("grimoire-index-liens"))) && !!(await G(() => document.getElementById("grimoire-index-recit"))));
+  await p.waitForTimeout(1600);   // (v670) le chapitre « Charger » se range 1,6 s après l'entrée en partie
   await G(() => window.GRIMOIRE_PARAMETRES.ouvrir());
   await pose();
   await p.fill("#grimoire-mdp-param", "rune");

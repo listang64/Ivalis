@@ -156,11 +156,10 @@ await section(async () => {
   verifier("(v670) hors partie, la roue ouvre les Paramètres, sous cadenas", par.chapitre === "parametres" && par.cadenas, JSON.stringify(par));
   await p.evaluate(() => window.GRIMOIRE.allerALaPage(1));
   await p.waitForTimeout(1200);
+  await p.evaluate(() => { window.__q = 0; window.confirmerQuitterJeu = () => { window.__q++; }; });
   await cliquer("#grimoire-btn-quitter");
   await p.waitForTimeout(700);
-  verifier("(v395) « Quitter le jeu » sort le papier qui demande s'il faut quitter", await p.evaluate(() => document.getElementById("grimoire-papier-quitter").classList.contains("sorti") && document.getElementById("grimoire-question-quitter").textContent === "Quitter le jeu ?"));
-  await cliquer("#grimoire-quitter-non");
-  await p.waitForTimeout(600);
+  verifier("(v670) « Quitter », sur le sommaire, quitte le jeu sans choix", await p.evaluate(() => window.__q === 1 && !document.getElementById("grimoire-papier-quitter").classList.contains("sorti")));
 });
 
 // =========================================================================

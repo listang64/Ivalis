@@ -174,6 +174,7 @@ const lignes = () => p.evaluate(() => Object.fromEntries(["degats", "pv", "soins
 titre("1. PARAMÈTRES > MONSTRES, DANS LE LIVRE : TROIS LIGNES PAR NIVEAU");
 await section(async () => {
   await pose();
+  await p.waitForTimeout(1600);   // (v670) le chapitre « Charger » se range 1,6 s après l'entrée en partie
   await cliquer("#grimoire-btn-parametres"); await p.waitForTimeout(500); await pose(); await p.waitForTimeout(500);
   await p.fill("#grimoire-mdp-param", "rune"); await cliquer("#grimoire-param-deverrouiller"); await p.waitForTimeout(400);
   await cliquer("#grimoire-param-monstres"); await p.waitForTimeout(700);
