@@ -14,7 +14,7 @@ Before implementing:
 - If a simpler approach exists, say so. Push back when warranted.
 - If something is unclear, stop. Name what’s confusing. Ask.
 
-Les questions se posent AVANT de coder. Une fois le travail fait et vérifié, le livrer sans redemander (section « Livraison »).
+Les questions se posent AVANT de coder, dans l'onglet Questions de l'Atelier (`AGENTS.md`, « Questions à Nico »). Une fois le travail fait et vérifié, le livrer sans redemander (section « Livraison »).
 
 ## 2. Simplicity First
 

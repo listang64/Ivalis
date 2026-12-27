@@ -14,6 +14,16 @@ Depuis le 27 décembre 2026, l’Atelier est sur GitHub Pages (dépôt public `l
 
 L’outil de publication est `publish_patch_note` ; une note publiée ne peut plus être modifiée ni supprimée : la relire avant. La clé est un secret réseau de l’environnement : le proxy l’ajoute tout seul aux requêtes. Ne jamais mettre une note dans le `patch-notes.json` du dépôt de l’Atelier : c’est un exemple de test, que le site n’affiche pas.
 
+## Questions à Nico
+
+Quand une question se pose pendant le développement, la poser dans l’onglet Questions de l’Atelier, par le même MCP, et récupérer les réponses avant de poursuivre :
+
+1. `create_question_group` : `title`, `questions` (1 à 30, chacune compréhensible seule, avec les choix possibles) et `request_id` stable, à garder tel quel en cas de réessai.
+2. Dire à Nico dans le chat que des questions l’attendent dans l’Atelier.
+3. `list_question_groups` (statut `pending`, `in_progress` ou `completed`), puis `get_question_group` : les réponses n’arrivent qu’une fois validées par Nico (`completed`).
+
+Ne jamais répondre à la place de Nico. Si l’outil échoue, le dire et poser les questions dans le chat.
+
 ## Images du jeu
 
 Héberger les nouvelles images d’Ivalis sur Cloudinary, dans le compte du jeu. Pour l’affichage et le préchargement, utiliser les identifiants `img:` et `globalThis.IMAGES.url` ou `IMAGES.variablesCss` afin que les liens incluent `q_auto,f_auto`. Vérifier les liens optimisés et le rendu avant publication. Garder les originaux pour l’édition et réserver les copies locales au dépannage si le chargement distant échoue.
