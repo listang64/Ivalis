@@ -152,9 +152,9 @@ await section(async () => {
   await cliquer("#grimoire-btn-parametres");
   await p.waitForTimeout(500);
   const par = await p.evaluate(() => ({ chapitre: window.grimoireEtat().chapitre, cadenas: !!document.getElementById("grimoire-mdp-param") }));
-  // (v567) Nico : « faire grisé le bouton paramètres tant qu'une partie n'est pas chargée » : hors partie, il n'ouvre plus rien.
-  verifier("(v567) hors partie, « Paramètres » est grisé et n'ouvre pas leur chapitre", par.chapitre !== "parametres" && !par.cadenas, JSON.stringify(par));
-  await p.evaluate(() => (document.getElementById("grimoire-marque-menu") || document.querySelector('.onglet-livre[data-onglet="sommaire"]')).click());
+  // (v670) la petite roue grise : elle ouvre les Paramètres, sous cadenas, même hors d'une partie.
+  verifier("(v670) hors partie, la roue ouvre les Paramètres, sous cadenas", par.chapitre === "parametres" && par.cadenas, JSON.stringify(par));
+  await p.evaluate(() => window.GRIMOIRE.allerALaPage(1));
   await p.waitForTimeout(1200);
   await cliquer("#grimoire-btn-quitter");
   await p.waitForTimeout(700);
@@ -223,7 +223,7 @@ await section(async () => {
   verifier("une écriture manuscrite (v313 : celle choisie dans Paramètres, Shadows Into Light par défaut depuis v340)", /Shadows Into Light/.test(r.police) && /Shadows Into Light/.test(r.policeEntree), `${r.police}`);
   if (lire("grimoire.js").includes('id="grimoire-marque-page"')) verifier("le marque-page du sommaire : une étoile ; celui du récit : une plume redessinée", r.etoile && r.plume);   // (v546 : plus de marque-pages en tissu)
   if (CAPTURES) await p.screenshot({ path: CAPTURES + "/v312_sommaire.png" });
-  await p.evaluate(() => (document.getElementById("grimoire-marque-menu") || document.querySelector('.onglet-livre[data-onglet="sommaire"]')).click());
+  await p.evaluate(() => window.GRIMOIRE.allerALaPage(1));
   await attendreQue(async () => (await page()) === 1, 6000); await pose(); await p.waitForTimeout(300);
   verifier("en partie, le dernier bouton : « Quitter la partie »", await p.evaluate(() => document.querySelector("#grimoire-btn-quitter span").textContent === "Quitter la partie"));
 });

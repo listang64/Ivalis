@@ -141,7 +141,7 @@ await section(async () => {
       && vagues.length === 2 && vagues[0].animationDirection !== vagues[1].animationDirection
       && vagues.every(v => v.animationName === "vague-ambre" && parseFloat(v.animationDuration) >= 8);
   }));
-  verifier("un insigne différent pour chacun des huit onglets", deco.distincts === 8, deco.distincts);
+  verifier("un insigne différent pour chacun des huit onglets (v670 : la porte de « Quitter » est un dessin)", deco.distincts === 7 && await p.evaluate(() => !!document.querySelector('[data-onglet="quitter"] .insigne-livre svg')), deco.distincts);
   verifier("le livre est posé sous le bandeau", r.hautLivre >= r.bas - 1, `livre ${Math.round(r.hautLivre)} / bandeau ${Math.round(r.bas)}`);
   await cap("1-hors-partie");
 });

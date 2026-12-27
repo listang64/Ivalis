@@ -165,7 +165,7 @@ await section(async () => {
   verifier("les deux textures du sommaire de la v573", r.texG && r.texD);
   verifier("page de gauche : « Ivalis — le jeu de rôle »", /Ivalis/i.test(r.titre) && /le jeu de rôle/.test(r.sous), `${r.titre} / ${r.sous}`);
   verifier("… (v388) sans « Imaginé par… » ni « Les Chroniques »", r.auteurs === false, String(r.auteurs));
-  verifier("le journal de la v515", r.entrees.join(",") === "Nouvelle partie,Charger partie,Paramètres,Compte,Quitter", r.entrees.join(","));
+  verifier("le journal (v670 : la roue et l'adresse remplacent Paramètres et Compte)", r.entrees.join(",") === "Nouvelle partie,Charger partie,Quitter", r.entrees.join(","));
   if (process.env.V297_CAPTURES) await p.screenshot({ path: process.env.V297_CAPTURES + "/v297_journal.png" });
 });
 

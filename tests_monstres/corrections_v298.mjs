@@ -224,7 +224,7 @@ await section(async () => {
     onglet: document.querySelector(".onglet-livre.actif")?.dataset.onglet }));
   verifier("v312 : tourné vers la couverture, le livre reste ouvert (sans le son de clic)",
     c.couverture && c.ouvert && c.etat === "read" && c.page === 1 && c.clics === 0, JSON.stringify(c));
-  verifier("le bandeau revient sur Sommaire", c.onglet === "sommaire", c.onglet);
+  verifier("sur le sommaire, aucun onglet n'est allumé (v670)", !c.onglet, c.onglet);
   const css = await p.evaluate(() => [getComputedStyle(document.getElementById("grimoire-attrape")).touchAction, getComputedStyle(document.getElementById("grimoire-btn-nouvelle")).touchAction]);
   verifier("touch-action: manipulation sur la couverture et les boutons (pas d'attente du double-toucher)", css.every(x => x === "manipulation"), css.join(","));
 });

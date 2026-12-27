@@ -459,9 +459,10 @@ body > #conteneur-parametres { z-index: 95; }
 .entree-accueil > span { position: relative; }
 .entree-accueil:hover, .entree-accueil:focus-visible { transform: scale(1.05); outline: none; }
 .entree-accueil:active { transform: scale(0.97); }
-/* (v670) Les Paramètres : une toute petite roue grise, en bas à droite de la page ; autour, de quoi poser le doigt. */
-.roue-parametres { position: absolute; right: calc(var(--u) * 4); bottom: calc(var(--u) * 3.5); width: 44px; height: 44px; padding: 0; border: 0; background: none;
-  display: grid; place-items: center; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* (v670) Les Paramètres : une toute petite roue grise, en bas à droite de la page ; autour, de quoi poser le doigt,
+   sans couvrir le coin que l'on saisit pour tourner la page. */
+.roue-parametres { position: absolute; right: calc(var(--u) * 4 + 12px); bottom: calc(var(--u) * 3 + 4px); width: 44px; height: 44px; padding: 3px; border: 0; background: none;
+  display: grid; place-items: end; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .roue-parametres svg { width: 20px; height: 20px; fill: #77706a; fill-rule: evenodd; transition: transform 0.4s ease, fill 0.25s; }
 .roue-parametres:is(:hover, :focus-visible) svg { fill: #4b4540; transform: rotate(45deg); }
 /* (v670) L'adresse du compte, en blanc, en haut de la fenêtre : le livre ouvert, hors d'une partie. */

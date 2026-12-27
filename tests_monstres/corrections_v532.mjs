@@ -234,14 +234,14 @@ titre("4. QUITTER : LES DEUX CHOIX, UN EFFET MAGIQUE SUR LE BLANC");
 await section(async () => {
   await p.evaluate(() => window.CAMP_SCENE.fermer && window.CAMP_SCENE.fermer()); await p.waitForTimeout(2500);
   await p.evaluate(() => { window.__q = []; window.confirmerQuitterJeu = () => window.__q.push("jeu"); window.confirmerRetourMenu = () => window.__q.push("menu"); });
-  await p.evaluate(() => document.getElementById("grimoire-btn-quitter") && document.getElementById("grimoire-btn-quitter").click()); await p.waitForTimeout(1100);
+  await p.evaluate(() => window.GRIMOIRE.papierQuitter(true)); await p.waitForTimeout(1100);
   const r = await p.evaluate(() => {
     const el = document.getElementById("grimoire-papier-quitter"), b = [...el.querySelectorAll(".choix-quitter")];
     const sp = b[1].querySelector("span"), cs = getComputedStyle(sp);
     return { sorti: el.classList.contains("sorti"), choix: b.map(x => [x.textContent.trim(), x.disabled]), anim: cs.animationName, clip: cs.webkitBackgroundClip || cs.backgroundClip,
       etincelles: el.querySelectorAll(".etincelles-quitter i").length, etAnim: getComputedStyle(el.querySelector(".etincelles-quitter i")).animationName };
   });
-  verifier("les deux choix proposés : « Quitter la partie » et « Quitter le jeu » (hors partie, le premier est éteint)", r.sorti && JSON.stringify(r.choix) === '[["Quitter la partie",true],["Quitter le jeu",false]]', JSON.stringify(r));
+  verifier("les deux choix proposés : « Quitter la partie » et « Quitter le jeu » (v670 : en partie seulement)", r.sorti && JSON.stringify(r.choix) === '[["Quitter la partie",false],["Quitter le jeu",false]]', JSON.stringify(r));
   verifier("l'effet magique : les lettres naissent d'un flou, un reflet de lumière passe sur le blanc, un halo respire ; des étincelles montent",
     /quitter-nait/.test(r.anim) && /quitter-reflet/.test(r.anim) && /quitter-halo/.test(r.anim) && /text/.test(r.clip) && r.etincelles >= 10 && /quitter-etincelle/.test(r.etAnim), JSON.stringify(r));
   await cap("v532-quitter");

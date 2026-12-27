@@ -66,6 +66,7 @@ await testerEnPartie(async ({ p, wait }) => {
             return { c: b('#grimoire-btn-compte'), page: b('#grimoire-page-2'), roue: b('#grimoire-btn-parametres svg'), q: b('#grimoire-btn-quitter') } })
         assert(r.c.top >= 0 && r.c.top < 40 && r.c.left >= 0 && r.c.right <= width, 'l’adresse, en haut de la fenêtre à ' + width)
         assert(r.roue.width <= 22 && r.roue.right > r.page.right - r.page.width * .16 && r.roue.right < r.page.right && r.roue.bottom > r.page.bottom - r.page.height * .12 && r.roue.bottom < r.page.bottom, 'la roue, petite, en bas à droite de la page à ' + width + JSON.stringify(r))
+        assert(await p.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.closest('button'), { x: r.page.right - (width > 500 ? 20 : 8), y: r.page.bottom - (width > 500 ? 30 : 8) }), 'le coin de la page reste libre à ' + width)
         assert(r.q.bottom < r.roue.top || r.q.right < r.roue.left, 'elle ne touche pas Quitter')
         await capture('v670-sommaire-' + width)
     }
