@@ -18,7 +18,11 @@ Codex voit « Sites » avec le compte ChatGPT de Nico (connexion : `CLAUDE.md`, 
 2. Dans ce clone à jour, vérifier que le numéro n'a pas déjà sa note (une autre session a pu la publier), ajouter l'entrée, puis lancer `node build.mjs` et `node --test test.mjs`.
 3. Codex commite et pousse, enregistre la version avec l'archive construite (`sites_save_site_version`), la publie (`sites_deploy_site_version`) et vérifie le déploiement (`sites_get_deployment_status`).
 
-L'environnement doit autoriser `auth.openai.com`, `chatgpt.com`, `api.openai.com` et `git.chatgpt-team.site`. `codex plugin list` reste bloqué ici : ne pas s'en servir.
+L'environnement doit autoriser `auth.openai.com`, `chatgpt.com`, `api.openai.com`, `git.chatgpt-team.site` et `sdmntpreastus3.oaiusercontent.com` (l'envoi de l'archive ; si l'erreur nomme une autre adresse `oaiusercontent.com`, demander à Nico de l'autoriser). Toujours joindre l'archive, avec le dossier `dist/` à sa racine (`tar czf ../atelier.tar.gz dist`) : une version enregistrée sans elle ne se publie pas. `codex plugin list` reste bloqué ici : ne pas s'en servir.
+
+La mise en ligne (`sites_deploy_site_version`) demande une confirmation que `codex exec` ne peut pas afficher (« interactive approval is unavailable »). Ne pas désactiver cette confirmation sans l'accord de Nico : lui dire quelle version de l'Atelier attend, il peut aussi la publier depuis ChatGPT.
+
+OpenAI ne documente aucun accès à « Sites » pour un autre assistant (vérifié le 2026-12-27) : ne pas réutiliser le jeton de connexion de Codex pour s'en passer.
 
 ## Images du jeu
 
