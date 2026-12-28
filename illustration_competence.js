@@ -2,11 +2,9 @@
 //  L'ILLUSTRATION DES COMPÉTENCES
 // =========================================================================
 //  Une compétence vient d'être forgée : on lui dessine une image, posée en
-//  haut de sa carte. Deux IA à la suite :
-//   1. MIA_ILLUSTRATION (Mistral) lit le titre, les effets, le récit RP s'il y
-//      en a un, la race, le genre et la classe du héros, ses armes — et écrit
-//      le prompt d'une scène : le héros en train d'exécuter sa technique, ou
-//      au moins ce que fait la technique, lisible d'un coup d'œil ;
+//  haut de sa carte :
+//   1. promptDeSecours assemble le prompt de la scène (titre, effets, récit
+//      RP, race et genre du héros), sans IA (v679) ;
 //   2. l'IA d'image (OpenAI : gpt-image-2 puis ses aînés, 1536×1024 paysage,
 //      qualité moyenne, PNG) reçoit ce prompt ET, en
 //      binaire, le portrait du héros et l'image de ses armes (une arme à deux
@@ -186,11 +184,11 @@ async function illustrer(commande, acquis = {}) {
 
     const armes = armesDeReference(perso, competence.Arme);
     // LE STYLE DU JEU, celui des paramètres (Cerveau_IA/INST_76839), le même que
-    // pour la création des personnages : Mistral le connaît pour imaginer la
-    // scène, et il est recopié MOT POUR MOT dans le prompt de l'IA d'image.
+    // pour la création des personnages : il est recopié MOT POUR MOT dans le
+    // prompt de l'IA d'image.
     if (acquis.style === undefined) acquis.style = await lireStyleDuJeu();
     const prompt = acquis.prompt || (acquis.prompt = assemblerPromptImage(
-        await ecrirePromptIllustration(competence, perso, armes, cles, acquis.style), acquis.style));
+        promptDeSecours(competence, perso, armes), acquis.style));
     if (!acquis.references) acquis.references = await imagesDeReference(perso, armes);
     const image = acquis.image || (acquis.image = await dessinerIllustration(prompt, acquis.references, cles));
     if (!acquis.recadree) acquis.recadree = await recadrerAuFormat(image);
@@ -240,15 +238,8 @@ function armesDeReference(perso, armeDeLaCarte) {
 // Une carte d'avant le renommage dit encore « Mots de pouvoirs » (app.js).
 const nomActuel = (t) => typeof window.nomEffetActuel === "function" ? window.nomEffetActuel(t) : t;
 
-// Ce que la carte fait, en phrases.
-function effetsEnTexte(competence) {
-    return (competence.Effets_Compiles || []).map(e => typeof e === "string"
-        ? sansBalises(nomActuel(e))
-        : `${e.isMod ? "  ↳ " : "• "}${sansBalises(nomActuel(e.nom))} : ${sansBalises(e.desc)}`).join("\n");
-}
-
 // -------------------------------------------------------------------------
-//  1. LE PROMPT (Mistral)
+//  1. LE PROMPT
 // -------------------------------------------------------------------------
 async function lireStyleDuJeu() {
     if (typeof window.instructionStyleIvalis !== "function") return "";
@@ -257,68 +248,14 @@ async function lireStyleDuJeu() {
 
 // Le prompt final de l'IA d'image : le contexte de l'univers et les directives
 // de style, dans les mêmes mots que le portrait du personnage
-// (genererEtStockerPortrait, app.js), puis la scène écrite par Mistral.
+// (genererEtStockerPortrait, app.js), puis la scène.
 function assemblerPromptImage(scene, style) {
     return "Contexte de l'univers : Antique Fantastique (Mythic Ancient Fantasy, Antiquité Magique).\n\n"
         + (style ? "Directives de style artistique obligatoires : " + style + "\n\n" : "")
         + "--- SCÈNE DE LA TECHNIQUE ---\n" + scene;
 }
 
-async function ecrirePromptIllustration(competence, perso, armes, cles, style) {
-    const references = ["IMAGE 1 : le personnage (portrait de référence, en armure)"]
-        .concat(armes.map((a, i) => `IMAGE ${i + 2} : son arme « ${a.nom || a.modele || a.type} » (${a.type}${a.deuxMains ? ", à deux mains" : ""})`));
-    const fiche = `TECHNIQUE : ${competence.Nom}
-ARME DE LA TECHNIQUE : ${competence.Arme || "inconnue"}
-EFFETS EN JEU :
-${effetsEnTexte(competence) || "(aucun)"}
-RÉCIT DU JOUEUR : ${competence.Recit_RP ? `"""${competence.Recit_RP}"""` : "(aucun)"}
-
-LE PERSONNAGE : ${[perso.prenom, perso.nom].filter(Boolean).join(" ") || "héros"}
-RACE : ${perso.race || "inconnue"}
-GENRE : ${perso.genre || "non précisé"}
-CLASSE : ${(typeof window.nomClasseGenre === "function" ? window.nomClasseGenre(perso.classe, perso.genre) : perso.classe) || "aucune"}
-
-IMAGES DE RÉFÉRENCE JOINTES AU DESSINATEUR :
-${references.join("\n")}`;
-
-    const systeme = `Tu es MIA_ILLUSTRATION, directrice artistique d'Ivalis (jeu de rôle de fantasy).
-Tu écris, en ANGLAIS, le prompt d'une illustration de carte de compétence pour une IA d'image qui reçoit aussi les images de référence listées.
-- Montre CE personnage (celui de l'image 1 : même visage, même race, même armure, mêmes couleurs) en train d'exécuter la technique, en pleine action. Si la technique se lit mieux par son effet (un soin, un bouclier, une zone), montre l'effet en train de se produire, le personnage en lanceur.
-- UN VRAI PLAN DE CINÉMA, choisi pour CETTE technique : gros plan (le visage, le regard, les mains qui libèrent la magie), plan rapproché (buste, épaule), plan américain, contre-plongée héroïque, plongée, plan par-dessus l'épaule, plan large seulement si la technique couvre une zone. Le corps entier n'est PAS obligatoire : cadre serré dès que le geste ou l'émotion suffit à raconter la technique. Décris dans le prompt le type de plan, l'angle de caméra, l'objectif (ex. 35 mm, 85 mm), la profondeur de champ (arrière-plan flou), le mouvement figé (poussière, étincelles, éclats), la lumière (contre-jour, clair-obscur, lumière de l'effet sur le visage) et la composition (règle des tiers, lignes de force).
-- Les armes : les images de référence disent à quoi elles ressemblent SI elles apparaissent. Elles ne sont pas obligatoires à l'image : ne les montre que si le geste les fait voir (une lame qui frappe, une flèche tirée) ; un gros plan sur le visage ou une main peut très bien s'en passer. Magie = mains nues ou focaliseur, énergie visible ; Sans arme = mains nues ou arme improvisée du récit.
-- Le récit du joueur prime sur les effets pour la mise en scène ; les effets donnent l'élément, la portée, la cible (zone = plusieurs ennemis, distance = projectile ou rayon, soin = lumière apaisante sur un allié…).
-- Cadre : l'image est dessinée en paysage 3:2 puis recadrée en 5:4 (on perd une fine bande à gauche et à droite) : rien d'essentiel collé aux bords gauche et droit. Fond de décor de fantasy cohérent avec la scène.
-- Interdits : aucun texte, aucune lettre, aucun chiffre, aucun cadre, aucune bordure, aucune interface de jeu, aucune carte à jouer.
-- Univers : Antique Fantastique (Mythic Ancient Fantasy, Antiquité Magique).${style ? `\n- Style artistique OBLIGATOIRE du jeu (il sera aussi joint tel quel au dessinateur ; ta scène doit s'y accorder) : ${style}` : ""}
-Appelle l'outil ecrirePromptImage avec le prompt (100 à 200 mots).`;
-
-    if (!cles.mistral) return promptDeSecours(competence, perso, armes);
-    for (let essai = 0; essai < 3; essai++) {
-        let reponse, data;
-        try {
-            reponse = await window.fetchMistral("illustration", JSON.stringify({
-                    systemInstruction: { parts: [{ text: systeme }] },
-                    contents: [{ role: "user", parts: [{ text: fiche }] }],
-                    tools: [{ functionDeclarations: [{
-                        name: "ecrirePromptImage",
-                        description: "Le prompt, en anglais, de l'illustration de la carte.",
-                        parameters: { type: "OBJECT", properties: { prompt: { type: "STRING" } }, required: ["prompt"] }
-                    }] }],
-                    toolConfig: { functionCallingConfig: { mode: "ANY" } }
-                }), { agent: "competence-scene" });
-            data = await reponse.json();
-        } catch (e) {
-            throw new Saturee("Mistral injoignable (" + (e.message || e) + ")");
-        }
-        if (reponse.status === 429 || reponse.status >= 500) throw new Saturee(`Mistral saturé (HTTP ${reponse.status})`);
-        const prompt = data.candidates?.[0]?.content?.parts?.find(p => p.functionCall)?.functionCall?.args?.prompt;
-        if (prompt && prompt.trim().length > 30) return prompt.trim();
-    }
-    // Mistral répond, mais sans prompt exploitable : on n'attend pas pour rien.
-    return promptDeSecours(competence, perso, armes);
-}
-
-// Sans Mistral : un prompt assemblé à la main, moins inspiré mais fidèle.
+// La scène : un prompt assemblé à la main.
 function promptDeSecours(competence, perso, armes) {
     const effets = (competence.Effets_Compiles || []).map(e => sansBalises(nomActuel(typeof e === "string" ? e : e.nom))).filter(Boolean).join(", ");
     return `Fantasy card illustration. The character from reference image 1 (${perso.race || ""} ${perso.genre || ""}, same face, armor and colors) `

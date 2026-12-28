@@ -10,7 +10,7 @@
 // position de l'image, et un bouton pour extraire le code. Si l'IA est
 // saturée, mettre en file jusqu'à résolution. »
 //
-// Ce banc joue la vraie page : Gemini, OpenAI et Cloudinary sont simulés, et
+// Ce banc joue la vraie page : OpenAI et Cloudinary sont simulés, et
 // OpenAI répond d'abord « 429 » pour voir la file tenir bon.
 import fs from 'fs';
 import http from 'http';
@@ -74,19 +74,14 @@ const PERSO = { Prenom_Personnage: "Aelis", Race: "Elfe", Genre: "Femme", Classe
 // Les trois services simulés, installés avant tout script de la page : la file
 // reprend toute seule au démarrage, il faut que les faux soient déjà là.
 await p.addInitScript(({ PERSO }) => {
-  localStorage.setItem("ivalis_GEMINI_API_KEY", "g"); localStorage.setItem("ivalis_OPENAI_API_KEY", "o");
+  localStorage.setItem("ivalis_OPENAI_API_KEY", "o");
   localStorage.setItem("ivalis_CLOUDINARY_CLOUD_NAME", "c"); localStorage.setItem("ivalis_CLOUDINARY_API_KEY", "k"); localStorage.setItem("ivalis_CLOUDINARY_API_SECRET", "s");
-  window.__faux = { openai: [], gemini: [], cloud: [], blobs: [], statutsOpenAI: [] };
+  window.__faux = { openai: [], cloud: [], blobs: [], statutsOpenAI: [] };
   const vraiFetch = window.fetch.bind(window);
   const repondre = (corps, statut = 200) => new Response(typeof corps === "string" ? corps : JSON.stringify(corps),
                                                          { status: statut, headers: { "Content-Type": "application/json" } });
   window.fetch = async (url, options = {}) => {
     url = String(url);
-    if (url.includes("generativelanguage")) {
-      window.__faux.gemini.push(JSON.parse(options.body));
-      return repondre({ candidates: [{ content: { parts: [{ functionCall: { name: "ecrirePromptImage",
-        args: { prompt: "PROMPT-MIA: the elf warrior from image 1 swings her great axe in a wide arc, shattering the ground." } } }] } }] });
-    }
     if (url.includes("api.openai.com")) {
       const form = options.body;
       const entree = { url, statut: 0 };
@@ -171,41 +166,16 @@ const f = await p.evaluate(() => window.__faux);
 const ecrit = await p.evaluate(() => (window.__ecrits || []).find(e => /Competences/.test(e.chemin)));
 const idComp = ecrit.chemin.split("/").pop();
 
-console.log("\n2. L'IA DE PROMPT REÇOIT CE QU'IL FAUT");
-const g = f.gemini[0];
-const texteG = g ? g.contents[0].parts[0].text : "";
-verifier("le titre de la compétence", /Fendoir des cimes/.test(texteG));
-verifier("ses effets", /Attaque lourde/.test(texteG), texteG.split("\n").find(l => /Attaque/.test(l)));
-verifier("le récit RP", /fends le sol/.test(texteG));
-verifier("la race et le genre du personnage", /RACE : Elfe/.test(texteG) && /GENRE : Femme/.test(texteG));
-const consignes = g.systemInstruction.parts[0].text;
-verifier("consigne de cadrage : dessin 3:2 recadré en 5:4, rien d'essentiel aux bords", /3:2/.test(consignes) && /5:4/.test(consignes));
-
-console.log("\n2 bis. UN VRAI PLAN DE CINÉMA");
-// Nico : « pas obligé de voir l'arme si ce n'est pas nécessaire, différents
-// plans, des vues rapprochées, pas obligé de voir le corps entier : un vrai
-// plan cinématographique. »
-verifier("des plans variés : gros plan, plan rapproché, contre-plongée, par-dessus l'épaule…",
-         /gros plan/.test(consignes) && /plan rapproché/.test(consignes) && /contre-plongée/.test(consignes) && /par-dessus l'épaule/.test(consignes));
-verifier("le corps entier n'est pas obligatoire", /corps entier n'est PAS obligatoire/.test(consignes));
-verifier("l'arme n'est pas obligatoire à l'image", /ne sont pas obligatoires à l'image/.test(consignes));
-verifier("le langage du cinéma : angle, objectif, profondeur de champ, lumière, composition",
-         /angle de caméra/.test(consignes) && /objectif/.test(consignes) && /profondeur de champ/.test(consignes)
-         && /clair-obscur|contre-jour/.test(consignes) && /règle des tiers/.test(consignes));
-verifier("consigne : mettre CE personnage en scène, sans texte ni cadre", /exécuter la technique/.test(g.systemInstruction.parts[0].text)
-         && /aucun texte/.test(g.systemInstruction.parts[0].text));
-
 console.log("\n3. L'IA D'IMAGE : PAYSAGE, QUALITÉ MOYENNE, PORTRAIT ET ARMES EN BINAIRE");
 const ok = f.openai.filter(o => o.statut === 200);
 const o = ok[0] || {};
-verifier("le prompt envoyé contient la scène de l'IA de prompt", /PROMPT-MIA/.test(o.prompt || ""), o.prompt);
+verifier("le prompt envoyé contient la technique et le récit", /Fendoir des cimes/.test(o.prompt || "") && /fends le sol/.test(o.prompt || ""), o.prompt);
 
 console.log("\n3 bis. LE STYLE DES PARAMÈTRES, COMME POUR LA CRÉATION DES PERSOS");
 const srcApp = fs.readFileSync('/home/user/Ivalis/app.js', 'utf-8');
 verifier("(la création de perso injecte bien « Directives de style artistique obligatoires : »)",
          srcApp.includes('"Directives de style artistique obligatoires : " + instructionSupplementaire'));
-verifier("l'IA de prompt connaît le style", /STYLE-TEST : gravure à l'encre sépia/.test(g.systemInstruction.parts[0].text));
-verifier("…et l'IA d'image le reçoit MOT POUR MOT, dans les mêmes termes",
+verifier("l'IA d'image le reçoit MOT POUR MOT, dans les mêmes termes",
          (o.prompt || "").includes("Directives de style artistique obligatoires : STYLE-TEST : gravure à l'encre sépia, hachures fines, aplats de lavis."), o.prompt);
 verifier("avec le contexte de l'univers des portraits (Antique Fantastique)", (o.prompt || "").includes("Contexte de l'univers : Antique Fantastique"));
 verifier("gpt-image-2, paysage 1536×1024, qualité moyenne (plus la basse des pions), PNG", o.model === "gpt-image-2" && o.size === "1536x1024" && o.quality === "medium" && o.format === "png",
@@ -218,7 +188,7 @@ verifier("sur fond neutre (pas le magenta des pions)", f.blobs.every(b => b.fond
 
 console.log("\n4. SATURÉE : LA COMMANDE ATTEND EN FILE, PUIS PASSE");
 verifier("deux refus 429, puis la réussite", f.openai.map(x => x.statut).join() === "429,429,200", f.openai.map(x => x.statut).join());
-verifier("…sans redemander le prompt ni relire les images à chaque essai", f.gemini.length === 1 && f.blobs.length === 2, `${f.gemini.length} prompt(s), ${f.blobs.length} image(s) lue(s)`);
+verifier("…sans relire les images à chaque essai", f.blobs.length === 2, `${f.blobs.length} image(s) lue(s)`);
 verifier("une seule image hébergée, dans Competences", f.cloud.length === 1 && f.cloud[0].dossier === "Competences", f.cloud.map(c => c.dossier).join());
 
 console.log("\n4 bis. UN SEUL FORMAT : 1250 × 1000 (5:4), CELUI DE LA FENÊTRE DE LA CARTE, SANS PERTE");
@@ -237,7 +207,7 @@ verifier("envoyé en PNG, sans perte (plus de JPEG recompressé)", envoi.type ==
 const docComp = await p.evaluate((id) => window.__docs["Personnages/P1/Competences/" + id], idComp);
 verifier("l'adresse est écrite sur la compétence (URL_Image)", /illu_1/.test(docComp.URL_Image || "") && /q_auto:best,f_auto/.test(docComp.URL_Image), docComp.URL_Image);
 verifier("Cloudinary livre toujours en 1250 × 1000, en meilleure qualité (q_auto:best)", /c_fill,g_center,w_1250,h_1000\/q_auto:best,f_auto/.test(docComp.URL_Image || ""), docComp.URL_Image);
-verifier("avec le prompt qui l'a faite (Prompt_Image), style compris", /PROMPT-MIA/.test(docComp.Prompt_Image || "") && /STYLE-TEST/.test(docComp.Prompt_Image || ""));
+verifier("avec le prompt qui l'a faite (Prompt_Image), style compris", /Fendoir des cimes/.test(docComp.Prompt_Image || "") && /STYLE-TEST/.test(docComp.Prompt_Image || ""));
 verifier("la file est vide, le sceau a disparu", !(await p.evaluate(() => !!document.getElementById("badge-illustrations"))));
 
 console.log("\n5. L'IMAGE EST EN HAUT DE LA CARTE");
@@ -336,8 +306,6 @@ await p.evaluate(() => {
   localStorage.setItem("__docs_banc", JSON.stringify(window.__docs));
 });
 await p.addInitScript(() => { try { window.__docs = JSON.parse(localStorage.getItem("__docs_banc") || "null") || window.__docs; } catch (e) {} });
-// Et cette fois sans clé Gemini : le prompt de secours, assemblé à la main.
-await p.addInitScript(() => localStorage.removeItem("ivalis_GEMINI_API_KEY"));
 await p.reload();
 await p.waitForTimeout(500);
 await attendreFileVide();
@@ -347,7 +315,7 @@ verifier("après rechargement, les deux commandes en file sont traitées", apres
          `${apres.openai.length} dessins`);
 verifier("Magie : seulement le portrait (la hache n'est pas l'arme du sort)", JSON.stringify(apres.openai[0].images) === '["personnage.png"]', JSON.stringify(apres.openai[0].images));
 verifier("Sans arme : seulement le portrait", JSON.stringify(apres.openai[1].images) === '["personnage.png"]', JSON.stringify(apres.openai[1].images));
-verifier("sans Gemini, le prompt de secours porte le même style mot pour mot",
+verifier("le prompt porte le même style mot pour mot",
          apres.openai.every(x => (x.prompt || "").includes("Directives de style artistique obligatoires : STYLE-TEST") && /Rayon|Coup de coude/.test(x.prompt)),
          (apres.openai[0].prompt || "").slice(0, 160));
 

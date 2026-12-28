@@ -83,8 +83,7 @@
             ["bestiaire", "Bestiaire", "Nomme les créatures d'une apparition."],
             ["techniques", "Techniques", "Renomme les techniques des créatures."],
             ["compagnon-attaque", "Attaque du compagnon", "Nomme l'attaque du compagnon."],
-            ["objets", "Objets", "Nomme et décrit les objets trouvés."],
-            ["competence-scene", "Scène d'une technique", "Imagine l'illustration d'une technique."]
+            ["objets", "Objets", "Nomme et décrit les objets trouvés."]
         ] }
     ];
     const fiches = new Map(GROUPES.flatMap(g => g.agents.map(([id, nom, role, effort]) => [id, { nom, role, type: g.type, effort: effort || "low" }])));
