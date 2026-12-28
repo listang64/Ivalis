@@ -1,6 +1,6 @@
 /* IVALIS — Bandeau du grimoire (v571). Le livre et le panneau du son
    utilisent tous les deux la hauteur du bandeau, marge de l'iPad comprise. */
-#ecran-grimoire {
+:is(#ecran-grimoire, #fenetre-combat) {
   --haut-menu-livre: clamp(44px, 4.4vw, 72px);
   --bas-menu-livre: calc(var(--marge-haute, 0px) + var(--haut-menu-livre));
 }
@@ -161,7 +161,7 @@
 
 /* Tablette et téléphone : le dessin passe au-dessus du nom. */
 @media (max-width: 1099px) {
-  #ecran-grimoire { --haut-menu-livre: 60px; }
+  :is(#ecran-grimoire, #fenetre-combat) { --haut-menu-livre: 60px; }
   .menu-livre-coin { flex-basis: calc(1.12 * var(--h)); }
   .menu-livre-coin::before { background-size: auto 89%; }
   .globe-ambre { height: 65%; }
@@ -171,7 +171,7 @@
   .libelle-livre { letter-spacing: .01em; }
 }
 @media (max-width: 1099px) and (max-height: 480px) {
-  #ecran-grimoire { --haut-menu-livre: 48px; }
+  :is(#ecran-grimoire, #fenetre-combat) { --haut-menu-livre: 48px; }
   .onglet-livre { gap: 0; }
 }
 @media (prefers-reduced-motion: reduce) {

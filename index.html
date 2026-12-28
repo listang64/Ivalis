@@ -18,7 +18,7 @@
        favicon.ico qui n'existe pas et salit la console d'un 404 à chaque ouverture. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1512'/%3E%3Cpath d='M16 5l9 4v7c0 6-4 9.5-9 11-5-1.5-9-5-9-11V9z' fill='none' stroke='%23c2a878' stroke-width='2'/%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=Cinzel:wght@400;700&family=IM+Fell+English:ital@0;1&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=171">
+  <link rel="stylesheet" href="style.css?v=172">
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
   <link rel="stylesheet" href="grimoire.css?v=63">
@@ -45,10 +45,11 @@
   <link rel="stylesheet" href="grimoire_techniques.css?v=11">
   <link rel="stylesheet" href="vocal.css?v=11">
   <link rel="stylesheet" href="son_postit.css?v=8">
-  <link rel="stylesheet" href="menu_livre.css?v=13">
+  <link rel="stylesheet" href="menu_livre.css?v=14">
   <link rel="stylesheet" href="voyage_rp.css?v=4">
   <link rel="stylesheet" href="studio_marche.css?v=1">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
+  <link rel="stylesheet" href="interface_combat.css?v=1">
 
  
   <!-- ===================================================================== -->
@@ -532,110 +533,48 @@
                            box-shadow: 0 3px 10px rgba(0,0,0,0.6);">Reprendre la main</button>
         </div>
 
-        <!-- =================================================================
-             LA PISTE D'INITIATIVE — EN HAUT, AU CENTRE, ET ELLE NE PART PLUS
-             =================================================================
-             Elle vivait accrochée au HUD du bas à droite, et elle s'effaçait
-             entre deux manches : on perdait de vue l'ordre de passage au
-             moment précis où on choisit sa carte en fonction de lui.
-
-             Elle est maintenant posée en haut de l'écran, centrée, et elle
-             reste. Le conteneur ne fait que centrer ; toute la géométrie (la
-             largeur, la place de chaque portrait) est calculée par
-             afficherPisteInitiative, qui a besoin de positionner les tuiles
-             une par une pour qu'elles GLISSENT d'une manche à l'autre au lieu
-             de réapparaître ailleurs.
-
-             `pointer-events: none` sur la zone, `auto` sur la piste : la bande
-             transparente qui traverse tout le haut de l'écran ne doit pas
-             voler les clics destinés au plateau. -->
-        <div id="piste-initiative-zone" style="position: absolute; top: calc(16px + var(--marge-haute)); left: 0; right: 0;
-                                               display: flex; justify-content: center;
-                                               z-index: 12; pointer-events: none;">
-            <div id="piste-initiative" style="position: relative; height: 0; width: 0;
-                                              pointer-events: auto;
-                                              transition: width 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);">
-                <!-- Rempli par JavaScript -->
+        <!-- Le menu du livre accueille ces commandes tant que le plateau est ouvert. -->
+        <div id="commandes-combat">
+            <button type="button" id="btn-fermer-combat" onclick="window.fermerCombat()" title="Quitter la rencontre" aria-label="Quitter la rencontre">
+                <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 8V5h13v22H13v-3M20 16H3m7-7-7 7 7 7"/></svg>
+                <span>Quitter</span>
+            </button>
+            <div id="piste-initiative-zone" role="group" aria-label="Ordre d’initiative">
+                <div id="piste-initiative"></div>
+            </div>
+            <div class="outils-combat">
+                <button type="button" id="btn-hud-reveler-terrain" title="Maintenir pour révéler les murs et le terrain difficile" aria-label="Révéler le terrain" aria-pressed="false">
+                    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 16Q16-2 30 16Q16 34 2 16Z"/><circle cx="16" cy="16" r="6"/><circle cx="16" cy="16" r="2" fill="currentColor"/></svg>
+                </button>
+                <label id="btn-hud-lecture-auto" style="display:none" title="Lecture automatique des tours">
+                    <input type="checkbox" id="case-lecture-auto" aria-label="Lecture automatique des tours">
+                    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M27 10A12.6 12.6 0 1 0 28.5 18M27 3v7h-7"/><path d="M11 22l5-13 5 13m-8.5-4h7M10 22h3m6 0h3"/></svg>
+                </label>
+                <button type="button" id="btn-hud-engrenage" onclick="window.toggleMenuCombat()" aria-controls="menu-dev-combat" aria-expanded="false" aria-label="Paramètres du combat" title="Outils développeur">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M10 1h4l.5 3 1.5.6 2.5-1.7 2.6 2.6L19.4 8l.6 1.5 3 .5v4l-3 .5-.6 1.5 1.7 2.5-2.6 2.6L16 19.4l-1.5.6-.5 3h-4l-.5-3-1.5-.6-2.5 1.7-2.6-2.6L4.6 16 4 14.5 1 14v-4l3-.5.6-1.5-1.7-2.5 2.6-2.6L8 4.6 9.5 4ZM16.6 12a4.6 4.6 0 1 0-9.2 0 4.6 4.6 0 1 0 9.2 0"/></svg>
+                </button>
             </div>
         </div>
+        <div id="annonce-mode-auto" role="status"></div>
+        <div id="info-piste-combat" role="status" hidden></div>
 
-        <!-- =================================================================
-             LE TITRE DE PRÉPARATION — EN BAS DE LA FENÊTRE, LOIN DE LA PISTE
-             =================================================================
-             « Sélectionner une compétence » tant que ce poste n'a pas retenu
-             sa carte, « En attente des joueurs » une fois que c'est fait mais
-             que la manche n'est pas bouclée. window.actualiserTitrePreparation
-             (combat.js) pose le texte et bascule l'opacité ; il s'efface tout
-             seul en résolution.
-
-             C'est un élément À PART, PAS un enfant de #piste-initiative :
-             celui-là porte déjà .piste-fond et .piste-ombre-sol, deux
-             éléments à z-index négatif qu'un backdrop-filter voisin fait
-             disparaître (voir le long commentaire dans style.css). Rester en
-             dehors de cette boîte évite d'y retomber. -->
-        <div id="titre-preparation-zone" style="position: absolute; bottom: 24px; left: 0; right: 22%;
-                                                display: flex; justify-content: center;
-                                                z-index: 13; pointer-events: none; opacity: 0;
-                                                transition: opacity 0.35s ease;">
-            <div id="titre-preparation-fond">
-                <span id="titre-preparation-texte"></span>
-            </div>
-        </div>
-
-        <!-- =================================================================
-             LE VOLET DES COMPÉTENCES
-             =================================================================
-             Les bannières vivaient dans le panneau latéral gauche, toujours
-             visibles. Elles pendent maintenant d'une lanière de cuir qui
-             descend du haut de l'écran quand on la demande, et remonte hors
-             champ le reste du temps : le plateau reste dégagé.
-
-             LES BANNIÈRES NE BOUGENT PAS D'UN PIXEL. C'est la condition posée :
-             même place, même taille, mêmes boîtes de clic. Le volet est calé
-             pour les reprendre exactement là où le panneau latéral gauche, depuis
-             supprimé, les laissait (mesuré : x = 20 px), et
-             `combat-liste-competences` est le MÊME
-             élément, simplement déménagé — tout ce qui le peuple, le lit ou
-             l'écoute continue de fonctionner sans le savoir.
-
-             La lanière déborde par le haut : elle est coupée par le bord de
-             l'écran, comme si elle continuait au-delà. -->
-        <div id="volet-competences" style="position: absolute; top: 0; left: 0; width: 100%;
-                                           height: 100%; z-index: 14; pointer-events: none; overflow: hidden;">
-            <!-- (v509) Repliée, la feuille ne laisse dépasser qu'un coin, au tiers bas du bord gauche ; ouverte, elle a glissé
-                 en biais et s'arrête quand la dernière bannière est visible. Les positions (`--volet-x-replie`,
-                 `--volet-y-replie`, `--volet-y-ouvert`…) sont posées par calerVoletReplie (combat.js) ; style.css s'en sert. -->
-            <div id="volet-contenu" style="position: absolute; top: 0; left: 0; width: 350px; height: 86vh;">
-                <!-- (v508) Nico : « à la place de la lanière de cuir qui descend avec les bannières dedans, faire dépasser un
-                     peu une page de parchemin ; quand on clique dessus, elle glisse vers la droite, juste ce qu'il faut pour
-                     faire apparaître les bannières ». La page garde l'identifiant de la lanière : c'est elle qu'on touche. -->
-                <div id="volet-laniere" class="page-volet" title="Mes compétences"
-                     onclick="window.toggleVoletCompetences()"></div>
-                <!-- `none` au départ, et c'est important : replié, le volet est
-                     hors champ mais il couvre tout le flanc gauche. Il ne doit
-                     rien intercepter tant qu'il n'est pas descendu. -->
-                <div id="volet-bannieres" style="position: absolute; top: 6vh; left: 22px;
-                                                 width: 320px; pointer-events: none;">
-                    <!-- LA LISTE DES BANNIÈRES EST ENFIN CHEZ ELLE.
-                         Elle était déclarée dans le panneau latéral et déménagée
-                         ici au chargement, le temps que les deux coexistent. Le
-                         panneau a disparu : elle est écrite à sa vraie place. -->
-                    <div id="combat-liste-competences" style="display: flex; flex-direction: column; align-items: flex-start; gap: 0; width: 100%;">
-                        <!-- Rempli par chargerCompetencesCombat -->
-                    </div>
+        <div id="volet-competences" inert>
+            <section id="arsenal-combat" role="dialog" aria-labelledby="titre-arsenal">
+                <header>
+                    <div class="trait-antique"></div>
+                    <h2 id="titre-arsenal">Compétences</h2>
+                    <div class="trait-antique"></div>
+                    <button id="fermer-arsenal" type="button" aria-label="Fermer les compétences">✕</button>
+                </header>
+                <div class="choix-porteur"><span id="arsenal-porteur"></span></div>
+                <div class="arsenal-contenu">
+                    <div id="combat-liste-competences"></div>
+                    <section id="detail-competence-combat" aria-label="Détail de la compétence"></section>
                 </div>
-            </div>
+            </section>
         </div>
-
-        <!-- Bouton pour quitter le mode Combat (Désormais DANS la fenêtre) -->
-        <img data-image="img:menu_omlu8e.png"
-             id="btn-fermer-combat"
-             class="icone-menu"
-             style="display: none; position: fixed; top: calc(3vh + var(--marge-haute)); right: 1.5vw; width: 3vw; z-index: 9000;"
-             onclick="window.fermerCombat()"
-             title="Quitter la rencontre">
         <!-- NOUVEAU : MENU COULISSANT HAUT -->
-        <div id="menu-dev-combat" style="position: fixed; top: -150px; left: 0; width: 100vw; background: rgba(20, 15, 10, 0.95); border-bottom: 2px solid #5c3a21; padding: 10px 20px; display: flex; flex-direction: row; align-items: center; justify-content: space-around; z-index: 10010; transition: top 0.4s cubic-bezier(0.25, 0.8, 0.25, 1); box-shadow: 0 5px 25px rgba(0, 0, 0, 0.8); backdrop-filter: blur(5px); box-sizing: border-box;">
+        <div id="menu-dev-combat">
             
             <!-- (v517) Les fiches des monstres du combat (fiches_monstres.js) -->
             <div id="btn-fiches-monstres" style="display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 0 8px rgba(255,255,255,0.3));"
@@ -934,17 +873,11 @@
                  le tour retenu se rejouera dès qu'on rouvrira, ou au prochain
                  événement. C'est un outil de débogage, pas une action de jeu.
 
-                 ELLE EST À GAUCHE, ET C'EST VOULU. En haut à DROITE, elle se
-                 trouvait exactement sous le bouton du menu (#btn-fermer-combat,
-                 position fixe en haut à droite, z-index 9000 contre 12 pour le
-                 voile) — qui la recouvrait entièrement, et davantage encore sur
-                 iPad où ce bouton est plus large. La seule sortie d'une fenêtre
-                 sombre bloquée était donc inatteignable, sur l'appareil qui n'a
-                 pas de console. Le coin haut-gauche du voile, lui, est libre. -->
+-->
             <div id="voile-tour-fermer"
                  onclick="event.stopPropagation(); window.masquerVoileTourDebug();"
                  title="Fermer la fenêtre sombre (débogage) — le tour n'est pas joué"
-                 style="position: absolute; top: calc(14px + var(--marge-haute)); left: 18px; z-index: 30;
+                 style="position: absolute; left: 18px; z-index: 30;
                         width: 38px; height: 38px; border-radius: 50%;
                         display: flex; align-items: center; justify-content: center;
                         font-family: 'Cinzel', serif; font-size: 22px; font-weight: bold;
@@ -953,208 +886,40 @@
                         cursor: pointer; pointer-events: auto; user-select: none;">✕</div>
         </div>
 
-        <!-- LE BANDEAU DU BAS À DROITE (z-index 5 : il passe sous l'encart de tour) -->
-        <div id="combat-hud-bas-droite" style="position: absolute; bottom: 0; right: 0; width: 450px; z-index: 5; pointer-events: none;">
-            
-            <!-- =================================================================
-                 LE BLOC DU HÉROS : SON AVATAR, SES DEUX JAUGES, SON NOM
-                 =================================================================
-                 CE SONT LES JAUGES DU HÉROS DU POSTE, ET DE LUI SEUL. La phrase
-                 a coûté cher : le panneau latéral gauche était une VISIONNEUSE,
-                 et cliquer sur un portrait de la piste ou sur un pion du plateau
-                 y installait n'importe quel combattant, créature comprise, en
-                 remplaçant la liste des héros du poste par [lui]. Le panneau a
-                 été supprimé et la liste ne se fait plus détourner ; ce bloc lit
-                 quand même herosDuPoste(), qui refuse de rendre une créature.
-
-                 CE QUI EST SOUS L'IMAGE DU BOUTON, ET CE QUI EST DESSUS. L'ordre
-                 des éléments ici EST l'ordre d'empilement : l'anneau des jauges
-                 et l'avatar sont écrits AVANT l'image, ils passent donc derrière
-                 elle — l'avatar n'en dépasse que par le haut, comme un buste qui
-                 sort du cadre. Les deux ancres chiffrées et le nom sont écrits
-                 APRÈS : ils se lisent par-dessus. -->
-
-            <!-- L'ANNEAU DES JAUGES. Deux demi-cercles qui se remplissent par le
-                 bas : la vitalité à gauche, l'énergie à droite. Ce qui n'est pas
-                 rempli reste noir. Le tracé est un arc SVG avec pathLength="100",
-                 ce qui rend le remplissage aussi simple qu'un pourcentage. -->
-            <!-- L'AVATAR DU HÉROS, posé au plus profond : derrière le bouton ET
-                 derrière les jauges. Sinon c'est son épaule qu'on verrait par la
-                 fenêtre creusée dans l'image, et non l'arc de vitalité. -->
-            <img id="hud-avatar-heros" src="" alt=""
-                 style="position: absolute; width: auto;
-                        object-fit: contain; object-position: bottom center; opacity: 0;
-                        transition: opacity 0.4s ease; pointer-events: none;
-                        filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.9));">
-
-            <!-- L'ANNEAU DES JAUGES, SOUS L'IMAGE DU BOUTON.
-                 =================================================================
-                 Deux demi-cercles qui se remplissent par le bas : la vitalité à
-                 gauche, l'énergie à droite. Ce qui n'est pas rempli reste noir.
-                 Le tracé est un arc SVG avec pathLength="100", ce qui rend le
-                 remplissage aussi simple qu'un pourcentage.
-
-                 IL EST ÉCRIT AVANT L'IMAGE, DONC DERRIÈRE — ET C'EST VOULU. Il
-                 a fait l'aller-retour : posé derrière au premier jet, il
-                 disparaissait entièrement sous le disque plein du bouton ; passé
-                 devant, il se voyait mais recouvrait le décor. L'image a depuis
-                 été creusée d'une fenêtre à l'endroit exact des arcs, et ils
-                 reprennent donc leur place dessous, à travers elle.
-
-                 Les ancres chiffrées, elles, restent DEVANT (plus bas dans la
-                 page) : ce sont des plaques à lire, pas une transparence.
-
-                 Toute la géométrie est pilotée par REGLAGES_HUD
-                 (hud_disposition.js), qui pose les deux boîtes au même endroit. -->
-            <div id="hud-anneau-boite">
-                <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"
-                     style="width: 100%; height: 100%; overflow: visible; display: block;">
-
-                    <!-- LE FOND NOIR : les deux demi-cercles au complet. C'est lui
-                         qu'on voit par la fenêtre là où la jauge est retombée. -->
-                    <path class="hud-arc-fond" d="M 50 100 A 50 50 0 0 1 50 0"/>
-                    <path class="hud-arc-fond" d="M 50 100 A 50 50 0 0 0 50 0"/>
-
-                    <!-- LES DEUX JAUGES. Même point de départ pour les deux — le bas
-                         du cercle — l'une passant par la gauche, l'autre par la
-                         droite : elles montent donc toutes les deux vers le haut. -->
-                    <path id="hud-arc-gauche" class="hud-arc-jauge" pathLength="100"
-                          d="M 50 100 A 50 50 0 0 1 50 0"/>
-                    <path id="hud-arc-droit" class="hud-arc-jauge" pathLength="100"
-                          d="M 50 100 A 50 50 0 0 0 50 0"/>
+        <aside id="combat-hud-bas-droite" aria-label="Combattant actif" hidden>
+            <img id="hud-avatar-heros" alt="" draggable="false">
+            <div id="hud-cartouche">
+                <svg class="palmette" viewBox="0 0 180 33" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="bronze-palmette" x1="0" x2="0.16" y1="0" y2="1">
+                            <stop stop-color="#ffe4a3"/><stop offset=".36" stop-color="#c88a45"/>
+                            <stop offset=".66" stop-color="#ffdf91"/><stop offset="1" stop-color="#875126"/>
+                        </linearGradient>
+                        <g id="laurier-combat" fill="url(#bronze-palmette)" stroke="#341c0e" stroke-width=".6">
+                            <path d="M88 28Q62 25 4 25Q50 22 88 26Z"/>
+                            <path d="M78 26Q71 22 71 16Q78 17 81 26M68 25Q59 23 57 16Q66 17 70 25M56 25Q44 22 43 15Q52 16 58 25M44 24Q33 22 28 15Q38 16 44 24M31 24Q20 21 16 15Q23 15 31 24M21 25Q9 25 3 19Q15 19 21 25"/>
+                            <path d="M89 25Q71 13 80 7Q85 6 84 11Q80 13 81 10Q79 14 89 25M88 26Q74 12 70 15Q65 15 66 20Q69 23 71 20Q71 17 69 18Q71 14 88 26Z"/>
+                        </g>
+                    </defs>
+                    <path fill="#181111" stroke="#99652e" d="M44 26 72 24Q78 20 82 14L90 10 98 14Q102 20 108 24L136 26Z"/>
+                    <use href="#laurier-combat"/><use href="#laurier-combat" transform="translate(180 0) scale(-1 1)"/>
+                    <path fill="url(#bronze-palmette)" stroke="#42200f" stroke-width=".85" d="M90 24Q83 8 90 1Q97 8 90 24M82 26 90 18 98 26 90 32Z"/>
+                    <path fill="#4a2815" d="M86 26 90 22 94 26 90 30Z"/><path fill="#ffda88" d="M88 26 90 24 92 26 90 28Z"/>
                 </svg>
-            </div>
-
-            <!-- =================================================================
-                 LA PISTE DES ÉTATS, À GAUCHE DU BOUTON
-                 =================================================================
-                 Les états que subit le héros du poste — et lui seul, comme les
-                 jauges : c'est herosDuPoste() qui répond, jamais un affichage.
-
-                 ELLE EST ÉCRITE AVANT L'IMAGE DU BOUTON, DONC DERRIÈRE, et ce
-                 n'est pas un détail de rangement : c'est ce qui permet à une
-                 icône qui expire de GLISSER VERS LA DROITE ET DE PASSER SOUS LE
-                 BOUTON avant de s'éteindre. Écrite après, elle glisserait
-                 par-dessus et l'effet tomberait à plat.
-
-                 Elle déborde très largement à gauche du bandeau (sa position est
-                 comptée depuis le bord droit, avec une valeur plus grande que la
-                 largeur du bandeau) : le voile noir doit pouvoir s'étendre aussi
-                 loin que le héros a d'états. -->
-            <div id="piste-etats">
-                <!-- LE VOILE. Un dégradé radial, pas une boîte floutée : son
-                     alpha tombe à zéro avant le bord, il n'existe donc aucun
-                     pixel où il s'arrête, et aucune bordure à voir. C'est la
-                     même leçon que l'ombre de la piste d'initiative, apprise
-                     deux fois plutôt qu'une. -->
-                <div id="piste-etats-voile"></div>
-                <!-- Rempli par actualiserPisteEtats (combat.js) -->
-            </div>
-
-            <!-- L'image de fond (Éteinte par défaut et avec un ID pour la cibler) -->
-            <img id="img-hud-fintour" data-image="img:FinTourEteind_exjtxp.png" style="width: 100%; display: block; pointer-events: none;">
-
-            <!-- LES DEUX ANCRES CHIFFRÉES, aux deux extrémités de l'anneau, chacune
-                 dans la couleur de sa jauge. Leur boîte est la MÊME que celle de
-                 l'anneau (même classe) : les deux ne peuvent pas se décaler. -->
-            <!-- LES DEUX ANCRES CHIFFRÉES, aux bouts de l'anneau, chacune dans la
-                 couleur de sa jauge. Leur boîte est posée exactement sur celle de
-                 l'anneau par hud_disposition.js : les deux ne peuvent pas se
-                 décaler, quels que soient les réglages. -->
-            <div id="hud-ancres-boite">
-                <div id="hud-ancre-gauche" class="hud-ancre">
-                    <div class="hud-ancre-fond"><span id="hud-valeur-gauche">–</span></div>
+                <div class="hud-barre vie" role="meter" aria-label="Vie">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C9 18 2 13 2 8A5.5 5.5 0 0 1 12 5A5.5 5.5 0 0 1 22 8C22 13 15 18 12 21Z"/></svg>
+                    <div><i></i></div><b></b>
                 </div>
-                <div id="hud-ancre-droite" class="hud-ancre">
-                    <div class="hud-ancre-fond"><span id="hud-valeur-droite">–</span></div>
+                <div class="hud-barre fatigue" role="meter" aria-label="Fatigue">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h7L9 23 21 9h-8Z"/></svg>
+                    <div><i></i></div><b></b>
+                </div>
+                <div class="hud-barre bouclier" role="meter" aria-label="Bouclier" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1 2 5Q2 18 12 23Q22 18 22 5ZM12 5v14q6-4 6-12Z"/></svg>
+                    <div><i></i></div><b></b>
                 </div>
             </div>
-
-            <!-- LE NOM DU HÉROS, au-dessus du bandeau. Il rétrécit tout seul quand
-                 il est trop long (voir ajusterNomHudHeros dans combat.js). -->
-            <!-- LE DÉGRADÉ EST SUR LE MOT, PAS SUR LA BOÎTE. `background-clip: text`
-                 découpe le fond de l'ÉLÉMENT dans les lettres : posé sur une boîte
-                 large, un nom court n'en attrape que le premier quart et perd tout
-                 son relief. Le texte vit donc dans un span qui fait exactement sa
-                 taille, et la boîte ne sert plus qu'au calage et à la mesure.
-
-                 DEUX OMBRES, PAS UNE : la première, serrée et presque sans flou,
-                 pose une ombre nette juste SOUS les lettres (l'effet demandé par
-                 Nico) ; la seconde, plus large et plus floue, ajoute le relief
-                 qu'un dégradé clair sur fond clair perdrait sinon. `filter`
-                 empile les deux `drop-shadow` sans que l'une efface l'autre. -->
-            <div id="hud-nom-heros"
-                 style="position: absolute; box-sizing: border-box; text-align: left;
-                        pointer-events: none; white-space: nowrap; overflow: hidden;">
-                <span id="hud-nom-heros-texte"
-                      style="display: inline-block;
-                             font-family: 'Cinzel', serif; font-size: 38px; font-weight: bold;
-                             text-transform: uppercase; letter-spacing: 3px; line-height: 1.1;
-                             background: linear-gradient(135deg, #fbf5bd 0%, #c2a878 25%, #5c3a21 50%, #e8d5a5 75%, #ffffff 100%);
-                             -webkit-background-clip: text; background-clip: text;
-                             -webkit-text-fill-color: transparent;
-                             filter: drop-shadow(0 3px 1px rgba(0,0,0,0.75)) drop-shadow(2px 4px 6px rgba(0,0,0,0.9));"></span>
-            </div>
-
-            <!-- 1. Bouton FIN DE TOUR (Le grand cercle à droite) -->
-            <div id="btn-hud-fintour"
-                 style="position: absolute; top: 3%; right: 2%; width: 43%; height: 94%; border-radius: 50%; background-color: transparent; cursor: pointer; pointer-events: auto; transition: transform 0.1s;"
-                 onmousedown="this.style.transform='scale(0.95)'" onmouseup="this.style.transform='scale(1)'" onmouseleave="this.style.transform='scale(1)'"
-                 onclick="window.actionBoutonFinTour()" title="Fin du Tour"></div>
-
-            <!-- 2. Bouton ENGRENAGE (Le petit cercle au milieu) -->
-            <div id="btn-hud-engrenage"
-                 style="position: absolute; top: 40%; right: 52%; width: 16%; height: 30%; border-radius: 50%; background-color: transparent; cursor: pointer; pointer-events: auto; transition: transform 0.1s;"
-                 onmousedown="this.style.transform='scale(0.90)'" onmouseup="this.style.transform='scale(1)'" onmouseleave="this.style.transform='scale(1)'"
-                 onclick="window.toggleMenuCombat()" title="Outils Développeur"></div>
-
-            <!-- 3. Bouton DES COMPÉTENCES (Le petit cercle à gauche)
-                 Il déclenchait le repos long, qui est devenu une bannière du
-                 volet comme les autres. Il ouvre et referme maintenant ce
-                 volet. -->
-            <div id="btn-hud-competences"
-                 style="position: absolute; top: 40%; right: 70%; width: 16%; height: 30%; border-radius: 50%; background-color: transparent; cursor: pointer; pointer-events: auto; transition: transform 0.1s;"
-                 onmousedown="this.style.transform='scale(0.90)'" onmouseup="this.style.transform='scale(1)'" onmouseleave="this.style.transform='scale(1)'"
-                 onclick="window.toggleVoletCompetences()" title="Mes compétences"></div>
-
-            <!-- 4. L'ŒIL D'OR : appui maintenu pour révéler les murs et le
-                 terrain difficile déjà posés sur le plateau, sans les toucher.
-                 Posé juste au-dessus du bandeau (bottom: 100% de ce bandeau),
-                 collé à droite — le bandeau lui-même est déjà collé au bord
-                 droit de l'écran (right: 0 plus haut), ce coin partage donc
-                 son ancrage. Petit et discret à dessein : ce n'est pas un
-                 outil de partie, juste un coup d'œil ponctuel du Maître du
-                 Jeu ou d'un joueur curieux. -->
-            <div id="btn-hud-reveler-terrain"
-                 style="position: absolute; bottom: 100%; right: 4%; margin-bottom: 10px;
-                        width: 34px; height: 34px; border-radius: 50%;
-                        background: rgba(20, 15, 5, 0.55); border: 1.5px solid #c9a227;
-                        box-shadow: 0 0 6px rgba(201, 162, 39, 0.35);
-                        display: flex; align-items: center; justify-content: center;
-                        cursor: pointer; pointer-events: auto; transition: transform 0.1s;"
-                 onmousedown="this.style.transform='scale(0.90)'; window.activerRevelationTerrain()"
-                 onmouseup="this.style.transform='scale(1)'; window.desactiverRevelationTerrain()"
-                 onmouseleave="this.style.transform='scale(1)'; window.desactiverRevelationTerrain()"
-                 ontouchstart="event.preventDefault(); this.style.transform='scale(0.90)'; window.activerRevelationTerrain()"
-                 ontouchend="event.preventDefault(); this.style.transform='scale(1)'; window.desactiverRevelationTerrain()"
-                 ontouchcancel="this.style.transform='scale(1)'; window.desactiverRevelationTerrain()"
-                 title="Maintenir : révéler les murs et le terrain difficile">
-                <svg viewBox="0 0 24 24" width="18" height="18" style="pointer-events: none;">
-                    <path d="M12 5c-5 0-9 4-11 7 2 3 6 7 11 7s9-4 11-7c-2-3-6-7-11-7z"
-                          fill="none" stroke="#e8c766" stroke-width="1.6"/>
-                    <circle cx="12" cy="12" r="3" fill="#e8c766"/>
-                </svg>
-            </div>
-
-            <!-- 5. LA LECTURE AUTOMATIQUE (DEV, v254) : à gauche de l'œil, en
-                 mode développeur seulement. Cochée, les tours se jouent sans
-                 toucher l'écran (sequence_tour.js, lancerLectureAutoDev). -->
-            <label id="btn-hud-lecture-auto" class="btn-hud-lecture-auto" style="display: none;"
-                   title="DEV : les tours se jouent sans toucher l'écran">
-                <input type="checkbox" id="case-lecture-auto" onchange="window.basculerLectureAutoDev(this.checked)">
-                <span class="lecture-auto-signe">▶</span>
-            </label>
-        </div>
+        </aside>
 
     </div>
 
@@ -2177,7 +1942,7 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=550"></script>
+<script src="trace_combat.js?v=551"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -2187,7 +1952,7 @@
 <!-- LE GRIMOIRE (v297) : StPageFlip 2.0.7 (MIT, dans vendor/), puis le livre -->
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
-<script src="sous_menu.js?v=9"></script>
+<script src="sous_menu.js?v=10"></script>
 <script src="grimoire.js?v=86"></script>
 <script src="grimoire_parametres.js?v=28"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
@@ -2223,7 +1988,8 @@
      périmée, autant s'en apercevoir avant d'avoir chargé le jeu entier.
      Elle ne touche jamais au localStorage — les clés d'API restent en place. -->
 <script src="mise_a_jour.js?v=1"></script>
-<script src="hud_disposition.js?v=9"></script>
+<script src="hud_disposition.js?v=10"></script>
+<script src="interface_combat.js?v=1"></script>
 <!-- LE NOYAU PUR DU COMBAT : la forme de l'état, les dés à graine et les
      invariants. Il ne connaît ni Firebase ni le navigateur, et c'est le socle
      de la nouvelle architecture. `voirEtat()` dans la console. -->
@@ -2245,7 +2011,7 @@
      vers les animations existantes — il ne recalcule jamais rien. -->
 <script type="module" src="pont_combat.js?v=62"></script>
 <!-- LE CHEF D'ORCHESTRE : le seul fichier qui voie toutes les pièces. -->
-<script type="module" src="regime_cerveau.js?v=59"></script>
+<script type="module" src="regime_cerveau.js?v=60"></script>
 <!-- LES FILS INVISIBLES (v411) : les âmes des PNJ et des héros, leurs liens (social_pur.js calcule). -->
 <script type="module" src="social.js?v=29"></script>
 <!-- LA COMPAGNIE (v418) : les PNJ qui suivent le groupe (groupe_pur.js calcule). -->
@@ -2348,7 +2114,7 @@
 <script type="module" src="studio_marche.js?v=5"></script>
 <script type="module" src="test_ia.js?v=12"></script>
 <!-- (v541) Le Grimoire des techniques : Paramètres et Forge -->
-<script type="module" src="grimoire_techniques.js?v=19"></script>
+<script type="module" src="grimoire_techniques.js?v=20"></script>
 <!-- Le plateau porte désormais son ?v= comme les autres : sans lui, un iPad
      gardait l'ancien dessin en cache après une livraison (l'œil d'or en dépend). -->
 <script src="Plateau.js?v=5"></script>
@@ -2357,11 +2123,11 @@
 <script src="murs_terre.js?v=10"></script>
 <!-- (v368) Les totems du Chaman : la fenêtre des effets, la pose, le pion. -->
 <script type="module" src="totems.js?v=2"></script>
-<script type="module" src="combat.js?v=206"></script>
+<script type="module" src="combat.js?v=207"></script>
 <!-- 🔻 NOUVEAU : Le moteur de déplacement tactique 🔻 -->
-<script type="module" src="mouvement.js?v=42"></script>
+<script type="module" src="mouvement.js?v=43"></script>
 <!-- 🔻 NOUVEAU : Le Cœur du Réacteur des Combats 🔻 -->
-<script type="module" src="moteur_effets.js?v=128"></script>
+<script type="module" src="moteur_effets.js?v=129"></script>
 <!-- LES APPARITIONS (v268) : le tableau de Nico, son tirage, sa fenêtre de
      réglage. Avant monstres.js, qui le lit dès son chargement. -->
 <script src="apparitions.js?v=4"></script>

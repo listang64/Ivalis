@@ -494,10 +494,11 @@ window.ouvrirCombat = function() {
     if (menuNav) menuNav.style.display = 'none';
 
     const btnFermer = document.getElementById('btn-fermer-combat');
-    if (btnFermer) btnFermer.style.display = 'block';
+    if (btnFermer) btnFermer.style.display = 'flex';
 
     const fenetreCombat = document.getElementById('fenetre-combat');
     if (fenetreCombat) fenetreCombat.style.display = 'block';
+    window.INTERFACE_COMBAT?.ouvrir();
 
     // Aucune des scenes surveillees par cette veille n'est visible en combat : on la coupe
     if (typeof window.suspendreSynchroCanvas === "function") window.suspendreSynchroCanvas();
@@ -509,6 +510,7 @@ window.ouvrirCombat = function() {
 
     // On charge juste l'UI de gauche
     window.initialiserPersosCombat();
+    window.afficherPisteInitiative();
     // Le filet : toutes les deux secondes, l'écran se remet d'accord avec ce
     // que le poste a déjà reçu. Aucune requête réseau, aucun quota consommé.
     if (typeof window.demarrerTicAffichageCombat === "function") window.demarrerTicAffichageCombat();
@@ -528,6 +530,7 @@ window.ouvrirCombat = function() {
 };
 
 window.fermerCombat = function() {
+    window.INTERFACE_COMBAT?.fermer();
     if (typeof window.jouerSonSurvolParchemin === "function") {
         window.jouerSonSurvolParchemin();
     }
@@ -744,9 +747,9 @@ window.suivreLeHerosDuTour = function() {
     }
     return h;
 };
-// Les deux flèches, de part et d'autre de l'avatar (bandeau du bas à droite).
+// En pilotage multiple, on change de héros depuis la liste des compétences.
 window.actualiserFlechesPilote = function() {
-    const hote = document.getElementById("combat-hud-bas-droite");
+    const hote = document.querySelector("#arsenal-combat .choix-porteur");
     let bloc = document.getElementById("pilote-fleches");
     const liste = window.COMBAT_PERSOS_JOUEUR || [];
     const voulu = !!hote && window.commandePlusieurs() && liste.length > 1;
@@ -759,23 +762,10 @@ window.actualiserFlechesPilote = function() {
             + `<span class="rang-pilote"></span>`;
         hote.appendChild(bloc);
     }
-    bloc.style.display = "block";
+    bloc.style.display = "flex";
     const rang = bloc.querySelector(".rang-pilote");
     const texte = `${window.piloteCombat() ? "Pilote" : "Personnage"} ${Math.min(liste.length, (window.COMBAT_INDEX_PERSO || 0) + 1)}/${liste.length}`;
     if (rang.textContent !== texte) rang.textContent = texte;
-    // Calées sur le nom du héros, posé sur son avatar : l'anneau touche le bord
-    // droit de l'écran, il n'y a pas la place d'une flèche à sa droite.
-    const nom = document.getElementById("hud-nom-heros-texte") || document.getElementById("hud-nom-heros");
-    const anneau = document.getElementById("hud-anneau-boite");
-    const ref = (nom && nom.getBoundingClientRect().width > 0) ? nom : anneau;
-    const r = ref ? ref.getBoundingClientRect() : null, h = hote.getBoundingClientRect();
-    if (r && r.width > 0) {
-        const milieu = Math.round(r.top + r.height / 2 - h.top);
-        const g = bloc.querySelector(".gauche"), d = bloc.querySelector(".droite");
-        g.style.left = Math.round(Math.max(4 - h.left, r.left - h.left - 46)) + "px"; g.style.top = milieu + "px";
-        d.style.left = Math.round(Math.min(window.innerWidth - h.left - 44, r.right - h.left + 6)) + "px"; d.style.top = milieu + "px";
-        rang.style.left = Math.round(r.left - h.left + r.width / 2) + "px"; rang.style.top = Math.round(r.top - h.top - 28) + "px";
-    }
     return true;
 };
 // La case des Paramètres (et un combat déjà ouvert se recompose aussitôt).
@@ -810,324 +800,18 @@ window.afficherPersoCombatActuel = function() {
 // =========================================================================
 
 // =========================================================================
-//  LE VOLET DES COMPÉTENCES
+//  Consulter le jeu de cartes reste possible après le choix de la manche.
 // =========================================================================
-//  Les bannières pendaient en permanence dans le panneau latéral gauche. Elles
-//  pendent maintenant d'une lanière de cuir qui descend du haut de l'écran
-//  quand on la demande, et remonte hors champ le reste du temps : le plateau
-//  reste dégagé pour viser et se déplacer.
-//
-//  LES BANNIÈRES NE BOUGENT PAS D'UN PIXEL, et c'est volontaire : on DÉMÉNAGE
-//  l'élément `combat-liste-competences` au lieu d'en fabriquer un second. Tout
-//  ce qui le peuple (chargerCompetencesCombat), le lit (les boîtes de clic, les
-//  aperçus de carte) ou l'écoute continue de marcher sans rien savoir du volet.
-//  Deux listes concurrentes, elles, auraient divergé au premier tour.
 window.VOLET_COMPETENCES_OUVERT = false;
-
-// LA CARTE EST RETENUE : LE VOLET S'EN VA EN ENTIER.
-//
-// Quand un joueur retenait sa carte, on faisait simplement passer le deck à
-// l'opacité zéro. Du temps du panneau latéral, c'était tout ce qu'il y avait à
-// faire. Avec le volet, ça donnait une scène bancale : les bannières
-// s'évaporaient et la lanière de cuir restait pendue là, toute seule, sans rien
-// au bout.
-//
-// Le volet remonte donc entièrement, avec son animation. Et les bannières
-// dessous passent en « verrouillé » (grisées, éteintes) plutôt qu'invisibles :
-// si le joueur rouvre le volet, il voit son deck, et il voit qu'il est fermé.
-window.rangerDeckApresChoix = function() {
-    const deck = document.getElementById("combat-liste-competences");
-    if (deck) {
-        deck.style.transition = "opacity 0.3s ease, filter 0.3s ease";
-        deck.style.opacity = "0.4";
-        deck.style.filter = "grayscale(100%)";
-        deck.style.pointerEvents = "none";
-    }
-    if (typeof window.fermerVoletCompetences === "function") window.fermerVoletCompetences();
-};
-
-// Le pendant exact, pour les chemins qui rendent la main au joueur (une erreur
-// réseau, un tour qui recommence) : le deck se rallume et le volet redescend.
-window.rouvrirDeckApresEchec = function() {
-    const deck = document.getElementById("combat-liste-competences");
-    if (deck) {
-        deck.style.opacity = "1";
-        deck.style.filter = "none";
-        deck.style.pointerEvents = "auto";
-    }
-    if (typeof window.toggleVoletCompetences === "function") window.toggleVoletCompetences(true);
-};
-
-// Le déménagement n'a lieu qu'une fois, et seulement si les deux éléments sont
-// là : une page à moitié chargée ne doit pas perdre la liste en route.
-//
-// Posée sur `window` À DESSEIN. C'est chargerCompetencesCombat qui l'appelle, et
-// plusieurs bancs extraient cette fonction-là de combat.js PAR SON NOM pour la
-// faire tourner seule. Une fonction locale les aurait fait mourir sur un
-// ReferenceError — c'est arrivé trois fois déjà, avec trois voisines
-// différentes. Sur `window` et appelée avec sa garde, elle se contente de ne
-// rien faire là où le volet n'existe pas.
-window.installerVoletCompetences = function() {
-    window.calerVoletReplie();
-    const hote = document.getElementById("volet-bannieres");
-    const liste = document.getElementById("combat-liste-competences");
-    if (!hote || !liste || liste.parentNode === hote) return !!hote;
-    hote.appendChild(liste);
-    // Dans le panneau, la liste était posée par le flux ; ici elle occupe toute
-    // la largeur de son hôte, qui est calé sur son ancienne place.
-    liste.style.marginTop = "0px";
-    liste.style.paddingLeft = "0px";
-    return true;
-};
-
-// LA POINTE DE LA LANIÈRE DÉPASSE, ET C'EST ELLE QU'ON TIRE.
-//
-// Le volet remontait ENTIÈREMENT hors champ : rien ne disait plus qu'il
-// existait, et le seul moyen de le rappeler était le petit bouton rond du
-// bandeau. On laisse donc pendre le bout de la lanière en haut de l'écran —
-// c'est un objet qu'on tire, pas un menu qu'on ouvre.
-//
-// COMBIEN FAUT-IL REMONTER ? Ça ne peut pas s'écrire en dur. La lanière est une
-// image dont on ne fixe que la LARGEUR : sa hauteur dépend de ses proportions,
-// et un chiffre écrit ici serait faux le jour où l'image change. On la mesure
-// donc, et on en déduit le décalage : remonter tout sauf la pointe.
-//
-// Le résultat est posé en variable CSS parce que c'est une ANIMATION qui s'en
-// sert, avec ses rebonds — et une animation ne se calcule pas en JavaScript
-// sans perdre justement ces rebonds. La valeur de repli d'origine (-115%) reste
-// écrite comme secours dans la feuille de style : un moteur qui ne saurait pas
-// lire une variable dans une image-clé retrouverait l'ancien comportement au
-// lieu d'un volet coincé à mi-hauteur.
-// 26 px, c'était la longueur d'un ongle : sur l'iPad de Nico, on ne voyait
-// presque rien pendre, et personne n'avait l'idée de tirer dessus. On en a
-// laissé pendre presque trois fois plus, puis encore un peu plus — de quoi
-// reconnaître un bout de cuir à l'autre bout de la table, sans pour autant
-// montrer les bannières.
-// (v508) LA PAGE DE PARCHEMIN. Nico : « à la place de la lanière de cuir, faire dépasser un peu une page de parchemin ;
-// quand on clique dessus, elle glisse vers la droite, juste ce qu'il faut pour faire apparaître les bannières ».
-// (v509) Nico : « fais plutôt dépasser un coin de la feuille quand elle est repliée, vers le tiers bas du bord gauche de
-// l'écran. La feuille s'ouvre en glissant un peu en biais, et s'arrête en hauteur quand la dernière bannière est visible :
-// s'il n'y a pas beaucoup de bannières, elle ne va pas jusqu'en haut. Dépliée, un tout petit peu pas droite. »
-// Repliée, la feuille est penchée (ANGLE_VOLET_REPLIE) : son coin haut droit est le seul point qui dépasse de l'écran,
-// ses deux bords s'en éloignent. On calcule où poser la feuille pour que ce coin tombe là où on le veut.
-window.POINTE_LANIERE_VISIBLE = 44;          // ce qui dépasse du coin, en pixels d'écran
-window.HAUTEUR_COIN_VOLET = 0.5;             // (v512) le coin, au milieu du bord gauche (0,66 en v509)
-window.ANGLE_VOLET_REPLIE = 16;              // en degrés
-window.ANGLE_VOLET_OUVERT = -1.2;            // « un tout petit peu pas droite, mais léger »
-window.calerVoletReplie = function() {
-    const contenu = document.getElementById("volet-contenu");
-    const page = document.getElementById("volet-laniere");
-    const hote = document.getElementById("volet-bannieres");
-    if (!contenu || !page) return false;
-    const L = contenu.offsetWidth, P = contenu.offsetHeight;
-    if (L <= 0 || P <= 0) return false;
-    const H = window.innerHeight || document.documentElement.clientHeight || P;
-    const marge = 14;
-
-    // REPLIÉE : le coin haut droit, tourné autour du centre de la feuille, posé au bord gauche aux deux tiers.
-    const t = window.ANGLE_VOLET_REPLIE * Math.PI / 180;
-    const coinX = (L / 2) * Math.cos(t) + (P / 2) * Math.sin(t);
-    const coinY = (L / 2) * Math.sin(t) - (P / 2) * Math.cos(t);
-    const xReplie = window.POINTE_LANIERE_VISIBLE - L / 2 - coinX;
-    const yReplie = H * window.HAUTEUR_COIN_VOLET - P / 2 - coinY;
-
-    // OUVERTE : assez haut pour que la dernière bannière se voie, pas plus. Trop de bannières pour l'écran : elle monte
-    // jusqu'en haut et la liste défile.
-    let yOuvert = marge;
-    if (hote) {
-        const liste = document.getElementById("combat-liste-competences");
-        const haut = hote.offsetTop;
-        const place = Math.max(80, Math.min(P - haut - 24, H - 2 * marge - haut - 16));
-        hote.style.maxHeight = Math.round(place) + "px";
-        const hauteurListe = liste ? liste.scrollHeight : hote.scrollHeight;
-        // Elles tiennent : juste assez haut. Elles ne tiennent pas (la liste défile) : tout en haut.
-        yOuvert = hauteurListe > place ? marge : Math.max(marge, H - marge - 16 - (haut + hauteurListe));
-        // Jamais plus bas que là où dépassait son coin.
-        yOuvert = Math.min(yOuvert, Math.max(marge, H * window.HAUTEUR_COIN_VOLET - 40));
-    }
-
-    contenu.style.setProperty("--volet-x-replie", Math.round(xReplie) + "px");
-    contenu.style.setProperty("--volet-y-replie", Math.round(yReplie) + "px");
-    contenu.style.setProperty("--volet-rot-replie", window.ANGLE_VOLET_REPLIE + "deg");
-    contenu.style.setProperty("--volet-y-ouvert", Math.round(yOuvert) + "px");
-    contenu.style.setProperty("--volet-rot-ouvert", window.ANGLE_VOLET_OUVERT + "deg");
-    window.VOLET_Y_OUVERT = yOuvert;
-    return true;
-};
-if (typeof window !== "undefined" && !window.__VOLET_REDIMENSION) {
-    window.__VOLET_REDIMENSION = true;
-    window.addEventListener("resize", () => { if (typeof window.calerVoletReplie === "function") window.calerVoletReplie(); });
-}
-
-// LE REPOS LONG SE CHOISIT COMME UNE CARTE. Pas de carte en grand — il n'a
-// aucun effet à détailler : un petit encart dit ce qu'il rend, avec la jauge
-// d'énergie (afficherApercuReposLong, competences.js) — et le même geste : on le retient, le bouton fin
-// de tour passe sur « choisir compétence », et c'est lui qui l'envoie.
-window.choisirReposLongDansVolet = function() {
-    if (typeof window.jouerSonClic === "function") window.jouerSonClic();
-    if (typeof window.masquerApercuCarteHD === "function") window.masquerApercuCarteHD();
-
-    document.querySelectorAll(".banniere-carte-combat").forEach(el => { el.dataset.actif = "false"; });
-    const banniere = document.getElementById("combat-carte-REPOS_LONG");
-    if (banniere) banniere.dataset.actif = "true";
-
-    // Le repos ne coûte rien : la jauge d'énergie ne montre aucune réserve.
-    window.COUT_COMPETENCE_SELECTIONNEE = 0;
-    if (typeof window.mettreAJourJaugeFatigue === "function") window.mettreAJourJaugeFatigue(0);
-
-    // À la place de la carte : l'encart du repos, et l'énergie qu'il rendra.
-    if (typeof window.afficherApercuReposLong === "function") {
-        window.afficherApercuReposLong((window.COMBAT_PERSOS_JOUEUR || [])[window.COMBAT_INDEX_PERSO]);
-    }
-
-    window.CARTE_APERCU = { idCarte: "REPOS_LONG", choisissable: true };
-    if (typeof window.actualiserBoutonFinTour === "function") window.actualiserBoutonFinTour();
-};
-
 window.toggleVoletCompetences = function(forcer) {
-    const contenu = document.getElementById("volet-contenu");
-    if (!contenu || !window.installerVoletCompetences()) return;
-
-    const ouvrir = (forcer === undefined) ? !window.VOLET_COMPETENCES_OUVERT : !!forcer;
-    if (ouvrir === window.VOLET_COMPETENCES_OUVERT) return;
-    window.VOLET_COMPETENCES_OUVERT = ouvrir;
-
-    // LE SON APRÈS LES GARDES, ET PAS AVANT. Le volet est désormais refermé par
-    // du code autant que par un doigt — un choix de carte, un ciblage, un
-    // déplacement, et chaque rafraîchissement qui repasse par là. En tête de
-    // fonction, le clic retentissait à chaque appel, même quand le volet était
-    // déjà replié et qu'il n'y avait rien à animer.
-    if (typeof window.jouerSonClic === "function") window.jouerSonClic();
-
-    contenu.classList.remove("volet-ouvre", "volet-ferme");
-    // Une animation relancée sur le même élément ne rejoue pas toute seule : il
-    // faut que le navigateur reprenne son souffle entre les deux classes.
-    void contenu.offsetWidth;
-    contenu.classList.add(ouvrir ? "volet-ouvre" : "volet-ferme");
-
-    // Replié, le volet ne doit rien intercepter : il couvre tout le flanc
-    // gauche de l'écran, y compris le plateau qu'on veut cliquer.
-    const bannieres = document.getElementById("volet-bannieres");
-    if (bannieres) bannieres.style.pointerEvents = ouvrir ? "auto" : "none";
-
-    // (v508) LA PAGE se touche ouverte comme repliée (elle glisse et revient) ; les bannières, posées dessus,
-    // prennent leurs clics avant elle.
-    const laniere = document.getElementById("volet-laniere");
-    if (laniere) laniere.style.pointerEvents = "auto";
-    if (!ouvrir && typeof window.rentrerPostitsCompetence === "function") window.rentrerPostitsCompetence();
-
-    // En se refermant, il emporte l'aperçu de carte ouvert : sinon la carte
-    // reste seule au milieu de l'écran, sans la bannière qui l'a appelée.
-    if (!ouvrir && window.CARTE_EN_APERCU && typeof window.masquerApercuCarteHD === "function") {
-        window.masquerApercuCarteHD();
-    }
+    window.INTERFACE_COMBAT?.volet(forcer ?? !window.VOLET_COMPETENCES_OUVERT);
 };
-
-// =========================================================================
-//  (v508) LE POST-IT DE LA COMPÉTENCE
-// =========================================================================
-//  Nico : « au survol de la souris, ou quand on clique dessus sur iPad, ça fait sortir un post-it, légèrement pas
-//  trop droit, avec dessiné dessus la compétence (comme dans la fiche personnage). Quand un autre est pointé ou
-//  sélectionné, il sort direct, décalé en hauteur, et l'autre en dessous rentre vers la gauche. »
-//  Le post-it sort de sous la page, à la hauteur de sa bannière ; la carte est celle de la fiche (corpsDeCarte).
-//  Au doigt, le premier toucher montre le post-it, le second choisit la compétence ; à la souris, le survol montre
-//  et le clic choisit, comme avant.
-window.POSTIT_COMPETENCE = null;   // l'id de la compétence dont le post-it est sorti
-
-window.rentrerPostitsCompetence = function(sauf) {
-    document.querySelectorAll(".postit-competence:not(.rentre)").forEach(el => {
-        if (sauf && el === sauf) return;
-        el.classList.add("rentre");
-        setTimeout(() => el.remove(), 450);
-    });
-    if (!sauf) window.POSTIT_COMPETENCE = null;
-};
-
-function corpsPostitCompetence(idCarte) {
-    if (idCarte === "REPOS_LONG") {
-        return `<div class="carte-encre deja-ecrite postit-repos"><div class="carte-entete"><span class="carte-init">⏳</span><span class="carte-titre">Repos long</span></div>
-            <p class="carte-note">Pas de technique ce tour-ci : le héros reprend son souffle et récupère de l'énergie.</p></div>`;
-    }
-    const data = (window.COMPETENCES_CACHE || {})[idCarte];
-    const F = window.GRIMOIRE_FICHES || {};
-    if (!data || typeof F.corpsDeCarte !== "function") return "";
-    return `<div class="carte-encre deja-ecrite">${F.corpsDeCarte(data, combattantCourant(), "postit-" + idCarte)}</div>`;
-}
-
-window.montrerPostitCompetence = function(idCarte) {
-    if (!window.VOLET_COMPETENCES_OUVERT) return null;
-    if (window.POSTIT_COMPETENCE === idCarte && document.querySelector(".postit-competence:not(.rentre)")) {
-        return document.querySelector(".postit-competence:not(.rentre)");
-    }
-    const contenu = document.getElementById("volet-contenu");
-    const page = document.getElementById("volet-laniere");
-    const banniere = document.getElementById("combat-carte-" + idCarte);
-    const corps = corpsPostitCompetence(idCarte);
-    if (!contenu || !page || !banniere || !corps) return null;
-
-    const postit = document.createElement("div");
-    postit.className = "postit-competence page-fiches";
-    postit.dataset.carte = idCarte;
-    // Légèrement pas droit : jamais deux fois le même penché.
-    const penche = (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 2.3);
-    postit.style.setProperty("--penche", penche.toFixed(2) + "deg");
-    postit.innerHTML = corps;
-    contenu.appendChild(postit);
-
-    // À la hauteur de sa bannière, sur la feuille (il la suit : il vit dedans, penché avec elle), sans sortir de
-    // l'écran : (v509) la feuille ouverte n'est pas toujours en haut, on la sait décalée de VOLET_Y_OUVERT.
-    let hautBanniere = 0;
-    for (let el = banniere; el && el !== contenu; el = el.offsetParent) hautBanniere += el.offsetTop - (el.offsetParent && el.offsetParent !== contenu ? el.offsetParent.scrollTop : 0);
-    const hauteur = postit.offsetHeight || 0;
-    const decalage = Number(window.VOLET_Y_OUVERT) || 0;
-    const ecran = window.innerHeight || contenu.offsetHeight;
-    let haut = hautBanniere - 18;
-    haut = Math.max(8 - decalage, Math.min(haut, ecran - 12 - decalage - hauteur));
-    postit.style.top = Math.round(haut) + "px";
-    postit.style.left = Math.round(page.offsetWidth - 26) + "px";
-
-    window.rentrerPostitsCompetence(postit);
-    window.POSTIT_COMPETENCE = idCarte;
-    void postit.offsetWidth;
-    postit.classList.add("sorti");
-    return postit;
-};
-
-window.survolBanniereCombat = function(idCarte, dedans) {
-    const banniere = document.getElementById("combat-carte-" + idCarte);
-    if (banniere) banniere.classList.toggle("survolee", !!dedans);
-    // Au doigt, le survol simulé ne compte pas : c'est le toucher qui décide (clicBanniereCombat).
-    if (window.DERNIER_POINTEUR_TACTILE) return;
-    if (dedans) { window.montrerPostitCompetence(idCarte); return; }
-    // La souris quitte les bannières : le post-it rentre (sauf si elle est déjà sur une autre).
-    setTimeout(() => {
-        if (window.POSTIT_COMPETENCE === idCarte && !document.querySelector(".banniere-carte-combat.survolee")) window.rentrerPostitsCompetence();
-    }, 350);
-};
-
-window.clicBanniereCombat = function(event, idCarte) {
-    const tactile = !!window.DERNIER_POINTEUR_TACTILE;
-    // Premier toucher : le post-it. Le second (post-it déjà sorti) : le choix.
-    if (tactile && window.POSTIT_COMPETENCE !== idCarte) {
-        window.montrerPostitCompetence(idCarte);
-        return;
-    }
-    if (idCarte === "REPOS_LONG") window.choisirReposLongDansVolet();
-    else window.gererClicCarteCombat(idCarte);
-};
-
-// Le doigt ou la souris : le dernier pointeur posé sur l'écran le dit (un iPad avec souris est une souris).
-if (typeof document !== "undefined" && !window.__POINTEUR_COMBAT_SUIVI) {
-    window.__POINTEUR_COMBAT_SUIVI = true;
-    document.addEventListener("pointerdown", (e) => { window.DERNIER_POINTEUR_TACTILE = e.pointerType === "touch" || e.pointerType === "pen"; }, true);
-}
-
-// LE VOLET S'EFFACE DEVANT LE JEU. Dès qu'on vise une cible ou qu'on trace un
-// chemin, le plateau doit être libre : la lanière remonte d'elle-même, et le
-// clic suivant sur la carte est un clic de ciblage, pas une fermeture.
 window.fermerVoletCompetences = function() {
-    if (!window.VOLET_COMPETENCES_OUVERT) return;
-    window.toggleVoletCompetences(false);
+    if (window.VOLET_COMPETENCES_OUVERT) window.toggleVoletCompetences(false);
+};
+window.rangerDeckApresChoix = window.fermerVoletCompetences;
+window.rouvrirDeckApresEchec = function() {
+    window.toggleVoletCompetences(true);
 };
 
 // =========================================================================
@@ -1209,13 +893,6 @@ window.fatiguePourChoisir = function(perso) {
 };
 
 window.chargerCompetencesCombat = function(idPersonnage, couleur) {
-    // LE DÉMÉNAGEMENT SE FAIT AVANT LE REMPLISSAGE, jamais après. Sans cette
-    // ligne, les bannières restaient dans le panneau latéral jusqu'au premier
-    // clic sur le bouton du volet — visibles là où elles ne doivent plus être,
-    // et absentes du volet qu'on vient d'ouvrir.
-    if (typeof window.installerVoletCompetences === "function") window.installerVoletCompetences();
-    const listeDiv = document.getElementById("combat-liste-competences");
-    
     try {
         const persoActuel = window.PERSOS_PARTIE.find(p => p.idPersonnage === idPersonnage);
         if (!persoActuel) return;
@@ -1235,11 +912,6 @@ window.chargerCompetencesCombat = function(idPersonnage, couleur) {
         // Les techniques de classe (Hoplite) s'ajoutent au deck, hors limite.
         const techniquesClasse = typeof window.techniquesDeClasse === "function"
             ? window.techniquesDeClasse(persoActuel) : [];
-
-        if (deck.length === 0 && techniquesClasse.length === 0) {
-            listeDiv.innerHTML = "<div style='color:#a89f91; font-family: Almendra, serif; font-size:16px; margin-top: 10px; font-style: italic;'>Aucune compétence mémorisée.</div>";
-            return;
-        }
 
         const competencesDuPerso = window.CACHE_COMPETENCES_GLOBAL[idPersonnage] || {};
         let competencesToRender = [];
@@ -1270,95 +942,13 @@ window.chargerCompetencesCombat = function(idPersonnage, couleur) {
                 ${enPreparation() && !e.sansRelache ? `<button type="button" class="maintien-relacher" onclick="event.stopPropagation(); window.basculerRelacher('${persoActuel.idPersonnage}', '${idC}')">${relache ? "Le garder" : "Relâcher"}</button>` : ""}
             </div>`;
         });
-        const IMAGE_CADRE_NORMAL = globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png");
-        const IMAGE_CADRE_EPUISE = globalThis.IMAGES.url("img:ban_epuis%C3%A9_otc70l.png");
-
-        // (v508) Nico : « pour ces bannières, le même visuel qu'elles ont dans la fiche personnage » : tracées à l'encre,
-        // chacune la sienne, l'aquarelle de leur type au centre (grimoire_fiches.js). Les identifiants, la boîte de clic,
-        // `data-actif` et le cadre d'état (`cadre-combat-…`, désormais caché) restent : tout ce qui les lit marche encore.
-        const F = window.GRIMOIRE_FICHES || {}, D = F.dessins || {};
-        const echapperB = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
-        const banniereEncre = (o) => `
-            <div class="rang-banniere-combat" data-card-id="${o.id}">
-                <div class="boite-banniere-combat" onclick="event.stopPropagation(); window.clicBanniereCombat(event, '${o.id}')"${o.titreSurvol || ""}
-                     onmouseenter="window.survolBanniereCombat('${o.id}', true)" onmouseleave="window.survolBanniereCombat('${o.id}', false)"></div>
-                <div id="combat-carte-${o.id}" class="banniere-carte-combat banniere-encre-combat ${o.classes || ""}" data-actif="false" data-card-id="${o.id}"${o.attrs || ""}>
-                    <div id="cadre-combat-${o.id}" class="cadre-combat-cache" style="background-image: url('${o.urlCadre}');"></div>
-                    ${F.aquarelleBanniere ? F.aquarelleBanniere(o.id, o.types || []) : ""}${D.dessinBanniere ? D.dessinBanniere(o.id) : ""}
-                    <span class="init-banniere texte-init-banniere">${echapperB(o.init)}</span>
-                    <span class="titre-banniere texte-nom-banniere titre-auto-reduit" data-taille-max="17">${echapperB(o.titre)}</span>
-                </div>
-            </div>`;
-        const typesDe = (data) => (typeof F.typesDeCompetence === "function" ? F.typesDeCompetence(data) : []);
-
-        competencesToRender.forEach(comp => {
-            const data = comp.data;
-            const idCarte = comp.id;
-            const titre = data.Nom || "Technique";
-            const initiative = data.Initiative || 0;
-            const coutFatigue = (typeof window.coutFatigueCarte === "function" ? window.coutFatigueCarte(data, persoActuel) : (parseInt(data && data.Fatigue) || 0));
-            const estEpuise = coutFatigue > (typeof window.fatiguePourChoisir === "function"
-                ? window.fatiguePourChoisir(persoActuel) : window.COMBAT_FATIGUE_ACTUELLE);
-
-            // L'arme en main peut interdire la technique. Une carte inadaptée
-            // reste visible — le joueur doit comprendre POURQUOI elle ne part
-            // pas — mais elle s'assombrit et annonce sa raison au survol.
-            const persoCarte = (window.COMBAT_PERSOS_JOUEUR || [])[window.COMBAT_INDEX_PERSO];
-            const blocageArme = typeof window.raisonBlocageCarte === "function"
-                ? window.raisonBlocageCarte(persoCarte, data.Arme, idCarte) : null;
-
-            const urlCadre = (estEpuise || blocageArme) ? IMAGE_CADRE_EPUISE : IMAGE_CADRE_NORMAL;
-            const classeEpuise = (estEpuise || blocageArme) ? "banniere-epuisee" : "";
-            // LE GRIS DU TEXTE EST CELUI DE LA CLASSE, jamais écrit en dur
-            // (v241) : `.banniere-epuisee` grise la bannière tant que la classe est là.
-            const titreSurvol = blocageArme ? ` title="${blocageArme.replace(/"/g, "&quot;")}"` : "";
-
-            htmlDeck += banniereEncre({ id: idCarte, titre, init: initiative, classes: classeEpuise, titreSurvol, urlCadre, types: typesDe(data) });
-        });
-
-        // LES TECHNIQUES DE CLASSE, après les cartes mémorisées : même bannière,
-        // même geste (aperçu, choix, lancement). Une fois jouée dans ce combat,
-        // la bannière reste grisée (`techniquesUtilisees`, posé par le cerveau).
-        techniquesClasse.forEach(idCarte => {
-            const data = window.carteTechniqueClasse(idCarte);
-            window.COMPETENCES_CACHE[idCarte] = data;
-            // Même lecture que partout ailleurs : l'état de CE combat d'abord.
-            const dejaJouee = typeof window.techniqueClasseUtilisee === "function"
-                ? window.techniqueClasseUtilisee(persoActuel, idCarte)
-                : (persoActuel.techniquesUtilisees || []).includes(idCarte);
-            // Le Retour arrière choisi, en attente de sa compétence : surligné.
-            const enAttente = idCarte === "CLASSE_RETOUR_ARRIERE" && typeof window.retourArriereEnAttente === "function"
-                && window.retourArriereEnAttente(persoActuel);
-            const urlCadreClasse = dejaJouee ? IMAGE_CADRE_EPUISE
-                : enAttente ? globalThis.IMAGES.url("img:ban_cible_pdpnad.png")
-                : IMAGE_CADRE_NORMAL;
-            const reutilisable = !!(window.TECHNIQUES_CLASSE && (window.TECHNIQUES_CLASSE[idCarte] || {}).reutilisable);   // (v511) le Totem
-            const survol = reutilisable ? (dejaJouee ? ` title="Tous ses totems sont déjà sur le terrain"` : ` title="Technique de classe — à relancer quand un totem tombe"`)
-                : dejaJouee ? ` title="Déjà utilisée dans ce combat"` : ` title="Technique de classe — une fois par combat"`;
-            htmlDeck += banniereEncre({ id: idCarte, titre: data.Nom, init: data.Initiative, classes: `banniere-technique-classe ${dejaJouee ? "banniere-epuisee" : enAttente ? "banniere-en-attente" : ""}`,
-                attrs: ` data-technique-utilisee="${dejaJouee}"`, titreSurvol: survol, urlCadre: urlCadreClasse, types: typesDe(data) });
-        });
-
-        // LE REPOS LONG EST UNE TECHNIQUE COMME LES AUTRES, désormais.
-        //
-        // Il vivait sur son propre bouton du HUD — celui-là même qui ouvre et
-        // referme maintenant le volet. Le laisser sans place, c'était supprimer
-        // une action de jeu ; le cacher derrière le bouton fin de tour, c'était
-        // en charger un sixième sens. Il prend donc la dernière bannière : on le
-        // choisit d'un clic comme une carte, le bouton fin de tour le lance, et
-        // la file d'initiative le connaît déjà (idCarte « REPOS_LONG »,
-        // initiative 0, affiché ⏳ sur la piste).
-        //
-        // Il ne coûte rien et ne s'épuise jamais : aucune bannière grisée.
-        htmlDeck += banniereEncre({ id: "REPOS_LONG", titre: "Repos long", init: "⏳", urlCadre: IMAGE_CADRE_NORMAL,
-            titreSurvol: ` title="Repos long — récupère de l'énergie au lieu de lancer une technique"`, types: [] });
-
-        listeDiv.innerHTML = htmlDeck;
-        // Les noms de technique trop longs rétrécissent au lieu d'être coupés.
-        if (typeof window.ajusterTitresBannieres === "function") window.ajusterTitresBannieres(listeDiv);
-        // (v509) La feuille ouverte s'arrête sous la dernière bannière : leur nombre vient de changer.
-        if (typeof window.calerVoletReplie === "function") window.calerVoletReplie();
-
+        for (const id of techniquesClasse) {
+            const data = window.carteTechniqueClasse(id);
+            if (!data) continue;
+            window.COMPETENCES_CACHE[id] = data;
+            competencesToRender.push({id, data});
+        }
+        window.INTERFACE_COMBAT?.chargerJeu(persoActuel, competencesToRender, htmlDeck);
     } catch (e) {
         console.error("Erreur cache :", e);
     }
@@ -1534,6 +1124,8 @@ window.rafraichirAffichageCombat = function() {
     // Chaque redessin est isolé : une bulle d'initiative qui casse ne doit pas
     // emporter les jauges avec elle.
     const sansCasser = (nom, fn) => { try { fn(); } catch (e) { console.error("Redessin " + nom + " :", e); } };
+    sansCasser("arcs de vie", () => window.INTERFACE_COMBAT?.actualiserArcs());
+    sansCasser("compétences", () => window.INTERFACE_COMBAT?.synchroniserJeu());
     if (typeof window.mettreAJourJaugePV === "function")
         sansCasser("vitalité", () => window.mettreAJourJaugePV());
     if (typeof window.mettreAJourJaugeFatigue === "function")
@@ -1622,9 +1214,6 @@ window.mettreAJourJaugeFatigue = function(coutFatigueBrut) {
         window.COMBAT_FATIGUE_ACTUELLE = actuelle;
     }
     
-    const coutFatigue = parseInt(coutFatigueBrut) || 0; 
-    const coutReel = Math.min(coutFatigue, actuelle); 
-    const reste = actuelle - coutReel;
 
     // ELLE NON PLUS NE DESSINE PLUS RIEN. La barre d'énergie, son aperçu du coût
     // en rouge et ses deux étiquettes vivaient dans le panneau latéral. Ce qui
@@ -1680,106 +1269,6 @@ window.herosDuPoste = function() {
     return (window.PERSOS_PARTIE || []).find(p => p.idPersonnage === mien.idPersonnage) || mien;
 };
 
-// DU ROUGE ET DU JAUNE FRANCS, SANS UN GRAMME D'OMBRAGE.
-//
-// Les trois jauges étaient peintes avec un dégradé vertical, du sombre en bas
-// vers le clair en haut. Sur un arc de quinze pixels vu à travers une fenêtre
-// creusée dans le bouton, ce dégradé ne se lisait pas comme du relief : il se
-// lisait comme de la saleté, et il tirait la couleur vers le brun dès qu'on
-// s'éloignait du milieu. Une teinte pleine par jauge, et on voit du premier
-// coup d'œil où on en est.
-//
-// Les chiffres et leurs écussons portent la même teinte que leur jauge : c'est
-// la règle posée dès le départ, et elle vaut aussi pour ces couleurs-ci.
-const HUD_TEINTES = {
-    vie:      { trait: "#ff2b2b", chiffre: "#ff5a5a", ecusson: "#ff2b2b" },
-    bouclier: { trait: "#22d3ff", chiffre: "#63e2ff", ecusson: "#22d3ff" },
-    energie:  { trait: "#ffd400", chiffre: "#ffdf3d", ecusson: "#ffd400" }
-};
-
-// La taille de départ du nom est un réglage comme un autre : elle vient de la
-// boîte de réglage quand celle-ci est chargée, sinon de cette valeur.
-//
-// ELLE SUIT L'ÉCHELLE DU BANDEAU, comme tout le reste du bloc. Sur tablette,
-// style.css réduit le bandeau de 450 à 380 px et le bouton avec lui ; un nom qui
-// garderait ses 38 pixels y paraîtrait deux fois trop gros et déborderait de sa
-// boîte, elle aussi rétrécie.
-function hudEchelle() {
-    return typeof window.echelleHud === "function" ? window.echelleHud() : 1;
-}
-function hudNomTailleMax() {
-    const r = window.REGLAGES_HUD;
-    return ((r && r.nom && r.nom.taille) || 38) * hudEchelle();
-}
-function hudNomTailleMin() {
-    return 14 * hudEchelle();
-}
-
-// LE NOM RÉTRÉCIT JUSQU'À TENIR. On descend par paliers de deux pixels tant que
-// le texte déborde de sa boîte, sans jamais passer sous une taille lisible.
-// L'espacement des lettres se resserre en chemin : à 38 px trois pixels d'écart
-// font respirer le mot, à 22 px ils le font déborder pour rien.
-function ajusterNomHudHeros(div, texte) {
-    const k = hudEchelle();
-    const depart = hudNomTailleMax();
-    const plancher = hudNomTailleMin();
-    let taille = depart;
-
-    // L'ESPACEMENT SE RESSERRE EN CHEMIN, ET FINIT PAR DISPARAÎTRE : sur un nom
-    // de trente lettres, un pixel entre chacune, c'est trente pixels de plus à
-    // caser — de quoi faire déborder un mot qui tenait tout juste. Les paliers
-    // suivent l'échelle du bandeau comme la taille elle-même : à 380 px de
-    // large, une lettre de 30 px n'existe pas, le premier palier ne serait
-    // jamais franchi et l'espacement resterait à trois pixels jusqu'au bout.
-    const espacement = (t) => {
-        if (t >= 30 * k) return (3 * k) + "px";
-        if (t >= 24 * k) return (2 * k) + "px";
-        if (t >= 20 * k) return (1 * k) + "px";
-        return "0px";
-    };
-
-    texte.style.fontSize = taille + "px";
-    texte.style.letterSpacing = espacement(taille);
-    while (taille > plancher && div.scrollWidth > div.clientWidth) {
-        taille -= 2 * k;
-        texte.style.fontSize = taille + "px";
-        texte.style.letterSpacing = espacement(taille);
-    }
-}
-
-// =========================================================================
-//  LA PISTE DES ÉTATS DU HÉROS
-// =========================================================================
-//  À gauche du bouton de fin de tour : ce que le héros du poste subit en ce
-//  moment. Même source que ses jauges — herosDuPoste(), jamais la visionneuse
-//  du panneau latéral.
-//
-//  UN TAPIS ROULANT, ET C'EST TOUT LE MÉCANISME. Chaque icône est ancrée au
-//  bord droit de la piste et poussée vers la gauche par son RANG. Le rang 0 est
-//  collé au bouton ; un état qui arrive prend le rang le plus élevé et entre
-//  donc par la gauche. Quand l'un s'en va, les rangs de ceux qui restent
-//  baissent d'un cran : ils glissent vers la droite d'eux-mêmes, par la seule
-//  transition CSS, sans une ligne d'animation.
-//
-//  L'ORDRE D'ARRIVÉE EST MÉMORISÉ ICI, et il le faut : les fiches ne disent que
-//  quels états sont là, jamais depuis quand. Sans cette mémoire, le tapis se
-//  réordonnerait au premier rafraîchissement venu et les icônes sauteraient de
-//  place sans raison.
-let PISTE_ETATS_ORDRE = [];
-
-// La géométrie vient des réglages, à l'échelle du bandeau — comme le reste du
-// bloc du héros, qui rétrécit avec lui sur tablette.
-function reglagesPisteEtats() {
-    const r = (window.REGLAGES_HUD || {}).etats || {};
-    const k = typeof window.echelleHud === "function" ? window.echelleHud() : 1;
-    const taille = (r.taille || 46) * k;
-    const ecart = (r.ecart === undefined ? 12 : r.ecart) * k;
-    return { taille, ecart, pas: taille + ecart, echelle: k };
-}
-
-// LE MÊME ÉTAT NE COMPTE QU'UNE FOIS. Il ne s'empile jamais sur la fiche non
-// plus — poser deux fois une brûlure allonge sa durée, elle n'en crée pas une
-// seconde — donc deux icônes identiques ne diraient rien de plus qu'une.
 // LES ÉTATS QUI N'ONT PAS DE SYMBOLE (v267, Nico : « Engagé : ne mets pas de
 // symbole d'état, ni sur le token ni ailleurs ») : ils agissent, ils ne se
 // dessinent pas — ni goutte sur le pion, ni icône sur la piste, l'encart ou la
@@ -1789,368 +1278,15 @@ window.etatsAffiches = function(liste) {
     return (liste || []).filter(e => e && e.nom && !window.ETATS_SANS_SYMBOLE.has(e.nom));
 };
 
-function etatsDuHeros() {
-    const heros = window.herosDuPoste ? window.herosDuPoste() : null;
-    const vus = new Set();
-    return (window.etatsAffiches || ((l) => l || []))((heros && heros.Etats_Alteres) || []).filter(e => {
-        if (!e || !e.nom || vus.has(e.nom)) return false;
-        vus.add(e.nom);
-        return true;
-    });
-}
-
-// LE CLIC MONTRE LE NOM DE L'ÉTAT ET LES TOURS QUI RESTENT, DEUX SECONDES
-// (le nom depuis la v265 — Nico : « quand on clique dessus, en plus du nombre
-// de tours restants, indique aussi le nom de l'état »).
-window.montrerDureeEtat = function(nom) {
-    const piste = document.getElementById("piste-etats");
-    if (!piste) return;
-    if (typeof window.jouerSonClic === "function") window.jouerSonClic();
-
-    // Une seule réponse à la fois : toucher un second état efface la première.
-    piste.querySelectorAll(".etat-piste-duree").forEach(d => {
-        d.classList.remove("visible");
-        if (d.dataset.minuterie) { clearTimeout(parseInt(d.dataset.minuterie)); d.dataset.minuterie = ""; }
-    });
-
-    const tuile = piste.querySelector(`.etat-piste[data-nom="${CSS.escape(nom)}"]`);
-    const etat = etatsDuHeros().find(e => e.nom === nom);
-    if (!tuile || !etat) return;
-
-    const tours = Math.max(0, parseInt(etat.duree) || 0);
-    const bulle = tuile.querySelector(".etat-piste-duree");
-    if (!bulle) return;
-    const nomAffiche = typeof window.nomEffetActuel === "function" ? window.nomEffetActuel(etat.nom) : etat.nom;
-    bulle.innerHTML = "";
-    const ligneNom = document.createElement("div");
-    ligneNom.className = "etat-piste-nom";
-    ligneNom.textContent = nomAffiche;
-    const ligneTours = document.createElement("div");
-    ligneTours.className = "etat-piste-tours";
-    ligneTours.textContent = tours + (tours > 1 ? " Tours" : " Tour");
-    bulle.append(ligneNom, ligneTours);
-    bulle.classList.add("visible");
-    bulle.dataset.minuterie = String(setTimeout(() => {
-        bulle.classList.remove("visible");
-        bulle.dataset.minuterie = "";
-    }, 2000));
-};
-
-window.actualiserPisteEtats = function() {
-    const piste = document.getElementById("piste-etats");
-    if (!piste) return;                           // pas en combat : rien à peindre
-    const voile = document.getElementById("piste-etats-voile");
-    const { taille, ecart, pas, echelle } = reglagesPisteEtats();
-
-    const etats = etatsDuHeros();
-    const presents = new Set(etats.map(e => e.nom));
-
-    // ─── CEUX QUI VIENNENT DE DISPARAÎTRE ───────────────────────────────
-    // Ils quittent tout de suite l'ordre (pour que les autres se resserrent
-    // sans attendre), mais restent à l'écran le temps de filer vers la droite.
-    PISTE_ETATS_ORDRE.filter(nom => !presents.has(nom)).forEach(nom => {
-        PISTE_ETATS_ORDRE = PISTE_ETATS_ORDRE.filter(n => n !== nom);
-        const tuile = piste.querySelector(`.etat-piste[data-nom="${CSS.escape(nom)}"]`);
-        if (!tuile) return;
-        tuile.removeAttribute("data-nom");        // il ne compte plus comme présent
-        tuile.classList.add("etat-sort");
-        // L'OPACITÉ EST REMISE À LA MAIN, ET IL LE FAUT. La classe `etat-sort`
-        // la met à zéro, mais chaque icône porte un `style.opacity = "1"` en
-        // ligne, posé à sa naissance pour la faire apparaître en fondu — et un
-        // style en ligne l'emporte toujours sur une classe. L'icône filait donc
-        // vers la droite à pleine opacité, puis disparaissait d'un coup.
-        tuile.style.opacity = "0";
-        tuile.style.pointerEvents = "none";
-        // Assez loin vers la droite pour passer franchement sous le bouton.
-        tuile.style.transform = `translateX(${Math.round(160 * echelle)}px)`;
-        setTimeout(() => tuile.remove(), 600);
-    });
-
-    // ─── CEUX QUI ARRIVENT ──────────────────────────────────────────────
-    // Ajoutés en fin d'ordre, donc au rang le plus élevé, donc à gauche.
-    etats.forEach(e => {
-        if (PISTE_ETATS_ORDRE.includes(e.nom)) return;
-        PISTE_ETATS_ORDRE.push(e.nom);
-        const tuile = document.createElement("div");
-        tuile.className = "etat-piste";
-        tuile.dataset.nom = e.nom;
-        tuile.title = e.nom;
-        tuile.onclick = (ev) => { ev.stopPropagation(); window.montrerDureeEtat(e.nom); };
-        // Il naît à sa place puis y glisse : sans ce départ décalé, il
-        // apparaîtrait brutalement au milieu des autres.
-        tuile.style.transform = `translateX(${-Math.round((PISTE_ETATS_ORDRE.length) * pas)}px)`;
-        tuile.style.opacity = "0";
-        piste.appendChild(tuile);
-    });
-
-    // ─── CHACUN À SON RANG ──────────────────────────────────────────────
-    PISTE_ETATS_ORDRE.forEach((nom, rang) => {
-        const tuile = piste.querySelector(`.etat-piste[data-nom="${CSS.escape(nom)}"]`);
-        const etat = etats.find(e => e.nom === nom);
-        if (!tuile || !etat) return;
-        tuile.style.width = taille + "px";
-        tuile.style.height = taille + "px";
-        // L'icône est refaite seulement si elle a changé : la réécrire à chaque
-        // battement du combat relancerait le chargement de l'image.
-        if (tuile.dataset.icone !== (etat.icone || "")) {
-            tuile.dataset.icone = etat.icone || "";
-            tuile.innerHTML = window.imageEtat(etat, Math.round(taille))
-                            + `<div class="etat-piste-duree" style="font-size: ${Math.round(13 * echelle)}px;"></div>`;
-        }
-        const bulle = tuile.querySelector(".etat-piste-duree");
-        if (bulle) bulle.style.fontSize = Math.round(13 * echelle) + "px";
-        requestAnimationFrame(() => {
-            tuile.style.opacity = "1";
-            tuile.style.transform = `translateX(${-Math.round(rang * pas)}px)`;
-        });
-    });
-
-    // ─── LE VOILE SUIT, ET S'EFFACE QUAND IL N'Y A PLUS RIEN ────────────
-    if (voile) {
-        const n = PISTE_ETATS_ORDRE.length;
-        voile.style.width = n === 0 ? "0px"
-            : Math.round((n - 1) * pas + taille + 60 * echelle) + "px";
-        voile.style.opacity = n === 0 ? "0" : "1";
-    }
-    piste.style.height = taille + "px";
-};
-
-// Le combat repart de zéro : la mémoire de l'ordre doit repartir avec lui,
-// sinon la première manche hériterait du tapis de la partie précédente.
-window.oublierPisteEtats = function() {
-    PISTE_ETATS_ORDRE = [];
-    const piste = document.getElementById("piste-etats");
-    if (piste) piste.querySelectorAll(".etat-piste").forEach(t => t.remove());
-    const voile = document.getElementById("piste-etats-voile");
-    if (voile) { voile.style.width = "0px"; voile.style.opacity = "0"; }
-};
-
 window.actualiserHudHeros = function() {
-    const arcGauche = document.getElementById("hud-arc-gauche");
-    if (!arcGauche) return;                       // pas en combat : rien à peindre
-    const arcDroit = document.getElementById("hud-arc-droit");
-
-    // Pose une jauge : son arc, son écusson, son chiffre.
-    const poser = (arc, idAncre, idValeur, teinte, valeur, part) => {
-        const pct = Math.min(100, Math.max(0, part * 100));
-        if (arc) {
-            arc.style.stroke = teinte.trait;
-            arc.style.strokeDasharray = pct + " 100";
-            // À zéro, un bout arrondi dessinerait quand même un point de couleur.
-            arc.style.strokeOpacity = pct <= 0 ? "0" : "1";
-        }
-        const ancre = document.getElementById(idAncre);
-        if (ancre) ancre.style.background = teinte.ecusson;
-        const valeurEl = document.getElementById(idValeur);
-        if (valeurEl) {
-            valeurEl.innerText = valeur;
-            valeurEl.style.color = teinte.chiffre;
-        }
-    };
-
-    const heros = window.herosDuPoste();
-    const avatar = document.getElementById("hud-avatar-heros");
-    const divNom = document.getElementById("hud-nom-heros");
-
-    if (!heros) {
-        poser(arcGauche, "hud-ancre-gauche", "hud-valeur-gauche", HUD_TEINTES.vie, "–", 0);
-        poser(arcDroit, "hud-ancre-droite", "hud-valeur-droite", HUD_TEINTES.energie, "–", 0);
-        if (avatar) avatar.style.opacity = "0";
-        if (divNom) {
-            const t = document.getElementById("hud-nom-heros-texte");
-            if (t) t.innerText = "";
-            divNom.dataset.nom = "";
-        }
-        return;
-    }
-
-    const pvMax = ((window.pvMaxCombattant ? window.pvMaxCombattant(heros) : (parseInt(heros.PV_Max) || 0) + (parseInt(heros.Dev_Mod_PV) || 0)) || 1);
-    const pv = heros.PV_Actuels !== undefined ? parseInt(heros.PV_Actuels) || 0 : pvMax;
-
-    const bouclier = parseInt(heros.Bouclier_Actuel) || 0;
-    // Le maximum du bouclier n'a pas toujours été écrit sur la fiche (c'est
-    // récent) : à défaut, le bouclier en cours fait office de plein.
-    const bouclierMax = Math.max(parseInt(heros.Bouclier_Max) || 0, bouclier);
-
-    const energieMax = window.fatigueMaxCombattant(heros) || 1;
-    const energie = heros.fatigueActuelle !== undefined ? parseInt(heros.fatigueActuelle) || 0 : energieMax;
-
-    // À GAUCHE : LA VITALITÉ — SAUF TANT QU'UN BOUCLIER TIENT. Le bouclier
-    // encaisse à la place des points de vie, c'est donc lui qu'il faut lire
-    // pendant qu'il existe. Quand il tombe, la vitalité reprend sa place, avec
-    // le chiffre qu'elle avait pendant tout ce temps.
-    if (bouclier > 0) {
-        poser(arcGauche, "hud-ancre-gauche", "hud-valeur-gauche",
-              HUD_TEINTES.bouclier, bouclier, bouclier / bouclierMax);
-    } else {
-        poser(arcGauche, "hud-ancre-gauche", "hud-valeur-gauche",
-              HUD_TEINTES.vie, pv, pv / pvMax);
-    }
-    poser(arcDroit, "hud-ancre-droite", "hud-valeur-droite",
-          HUD_TEINTES.energie, energie, energie / energieMax);
-
-    // L'AVATAR. On ne réécrit `src` que si l'adresse a changé : sans cette
-    // garde, chaque rafraîchissement relancerait un chargement d'image, et le
-    // portrait clignoterait à chaque battement du combat.
-    if (avatar) {
-        const url = heros.urlCloudinary || "";
-        if (!url) {
-            avatar.style.opacity = "0";
-        } else {
-            const voulue = globalThis.IMAGES.url(url, "portrait");
-            if (avatar.dataset.url !== voulue) {
-                avatar.dataset.url = voulue;
-                avatar.src = voulue;
-            }
-            avatar.style.opacity = "1";
-        }
-    }
-
-    // LE NOM. Il n'est réajusté que lorsqu'il change, et seulement quand la
-    // boîte a une largeur : mesuré pendant que le combat est encore masqué, il
-    // déborderait d'une boîte large de zéro et tomberait à la taille minimale.
-    if (typeof window.actualiserPisteEtats === "function") window.actualiserPisteEtats();
-    // L'encart du tour montre les mêmes états : il suit la piste au même instant.
-    if (typeof window.actualiserEtatsEncart === "function") window.actualiserEtatsEncart();
-
-    const texteNom = document.getElementById("hud-nom-heros-texte");
-    if (divNom && texteNom) {
-        const nom = ((heros.prenom || "") + " " + (heros.nom || "")).trim() || heros.idPersonnage;
-        if (divNom.dataset.nom !== nom) {
-            divNom.dataset.nom = nom;
-            texteNom.innerText = nom;
-            divNom.dataset.ajuste = "0";
-        }
-        if (divNom.dataset.ajuste !== "1" && divNom.clientWidth > 0) {
-            ajusterNomHudHeros(divNom, texteNom);
-            divNom.dataset.ajuste = "1";
-        }
-    }
-    // (v423) Les flèches du pilote, calées sur l'avatar.
-    if (typeof window.actualiserFlechesPilote === "function") window.actualiserFlechesPilote();
+    window.INTERFACE_COMBAT?.portrait();
+    window.actualiserEtatsEncart?.();
+    window.actualiserFlechesPilote?.();
 };
 
 // =========================================================================
-//  INTERACTIONS AVEC LES CARTES (IMAGE ET JAUGE)
+//  Caméra. Les coordonnées sont communes à la carte, aux pions et au ciblage.
 // =========================================================================
-window.gererClicCarteCombat = function(idCarte) {
-    const IMAGE_CADRE_NORMAL = globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png");
-    const IMAGE_CADRE_SELECTIONNE = globalThis.IMAGES.url("img:ban_cible_pdpnad.png");
-    const IMAGE_CADRE_EPUISE = globalThis.IMAGES.url("img:ban_epuis%C3%A9_otc70l.png");
-
-    const persoActuel = window.COMBAT_PERSOS_JOUEUR[window.COMBAT_INDEX_PERSO];
-    const fatigueMax = window.fatigueMaxCombattant(persoActuel);
-    const fatiguePerso = ((persoActuel && persoActuel.fatigueActuelle !== undefined) ? parseInt(persoActuel.fatigueActuelle) : fatigueMax)
-        + (typeof window.bonusRetourArriere === "function" ? window.bonusRetourArriere(persoActuel) : 0)
-        - (typeof window.reserveMaintenueBloquee === "function" ? window.reserveMaintenueBloquee(persoActuel) : 0);
-
-    const dataCarte = window.COMPETENCES_CACHE[idCarte];
-    const cout = (typeof window.coutFatigueCarte === "function" ? window.coutFatigueCarte(dataCarte, persoActuel) : (parseInt(dataCarte && dataCarte.Fatigue) || 0));
-
-    // Une carte trop chère (seule, ou combinée au trajet déjà tracé) reste
-    // consultable comme n'importe quelle autre : plus de message d'erreur ni de
-    // clic bloqué, elle s'ouvre et s'affiche normalement — c'est uniquement à
-    // l'affichage (competences.js, boutonChoisirHtml) que le bouton "Choisir"
-    // cède la place à "Énergie Insuffisante". On ne réserve simplement pas son
-    // coût auprès du déplacement, puisqu'elle ne pourra de toute façon pas partir.
-    const abordable = cout + (window.MOUVEMENT_COUT_TOTAL || 0)
-        <= (window.COMBAT_FATIGUE_ACTUELLE || 0)
-           + (typeof window.bonusRetourArriere === "function" ? window.bonusRetourArriere(persoActuel) : 0)
-           - (typeof window.reserveMaintenueBloquee === "function" ? window.reserveMaintenueBloquee(persoActuel) : 0);
-
-    if (window.CARTE_EN_APERCU !== idCarte) {
-        window.COUT_COMPETENCE_SELECTIONNEE = abordable ? cout : 0;
-    } else {
-        window.COUT_COMPETENCE_SELECTIONNEE = 0;
-    }
-
-    // Réinitialise tout en gardant l'état épuisé si nécessaire
-    document.querySelectorAll('.banniere-carte-combat').forEach(el => {
-        el.dataset.actif = "false";
-        const cId = el.id.replace("combat-carte-", "");
-        const cData = window.COMPETENCES_CACHE[cId];
-        const estEp = (cData && (typeof window.coutFatigueCarte === "function" ? window.coutFatigueCarte(cData, persoActuel) : (parseInt(cData && cData.Fatigue) || 0)) > fatiguePerso) || el.dataset.techniqueUtilisee === "true";
-        const cadre = document.getElementById(`cadre-combat-${cId}`);
-        if (cadre) cadre.style.backgroundImage = `url('${estEp ? IMAGE_CADRE_EPUISE : IMAGE_CADRE_NORMAL}')`;
-    });
-
-    if (window.CARTE_EN_APERCU !== idCarte) {
-        window.CARTE_EN_APERCU = idCarte;
-
-        const estEpuise = !abordable;
-
-        const carteDiv = document.getElementById(`combat-carte-${idCarte}`);
-        const cadreDiv = document.getElementById(`cadre-combat-${idCarte}`);
-        if (carteDiv && cadreDiv) {
-            carteDiv.dataset.actif = "true";
-            // Si la carte est épuisée, on affiche pas la cible rouge, on garde la bannière usée
-            cadreDiv.style.backgroundImage = `url('${estEpuise ? IMAGE_CADRE_EPUISE : IMAGE_CADRE_SELECTIONNE}')`;
-        }
-        
-        window.mettreAJourJaugeFatigue(cout);
-        
-        if (typeof window.afficherApercuCarteHD === "function") {
-            window.afficherApercuCarteHD(idCarte);
-        }
-    } else {
-        window.mettreAJourJaugeFatigue(0);
-        if (typeof window.masquerApercuCarteHD === "function") {
-            window.masquerApercuCarteHD();
-        }
-    }
-    
-    // Force la réactualisation visuelle des couleurs grises
-    if (typeof window.actualiserBannieresEpuisees === "function") window.actualiserBannieresEpuisees();
-};
-
-// Clic global (Fermeture dans le vide)
-document.addEventListener("click", function(event) {
-    const btnFermer = document.getElementById('btn-fermer-combat');
-    if (!btnFermer || btnFermer.style.display === 'none') return;
-
-    const clicSurBanniere = event.target.closest('.banniere-carte-combat');
-    const clicSurCarteHD = event.target.closest('#apercu-carte-hd-competence');
-    // Ce garde-fou visait les flèches ◄ ► du panneau latéral, qui changeaient de
-    // héros sans devoir annuler l'aperçu au passage. Le panneau n'est plus là,
-    // mais la classe habille toujours les petits boutons du jeu (menu de
-    // développement, réglages du plateau) : un clic dessus n'est pas « le vide »
-    // non plus. On le garde, sous un nom qui dit ce qu'il couvre vraiment.
-    const clicSurPetitBouton = event.target.closest('.btn-combat-switch');
-    // La fenêtre de tour n'est pas "le vide" : le clic qui y lance les animations
-    // ne doit pas annuler au passage le ciblage qu'on est en train de préparer.
-    const clicSurVoile = event.target.closest('#voile-tour-combat');
-    // LE BOUTON FIN DE TOUR NON PLUS. C'est lui qui OUVRE le ciblage depuis son
-    // image « lancer » : son clic partait ici en remontant et appelait
-    // nettoyerCiblage dans la foulée — la carte s'ouvrait et se refermait dans
-    // le même geste, sans que rien à l'écran ne le dise. Du temps où le ciblage
-    // démarrait par « Appliquer », posé SUR la carte, le cas ne pouvait pas se
-    // produire (clicSurCarteHD couvrait le bouton).
-    const clicSurBoutonFinTour = event.target.closest('#btn-hud-fintour');
-
-    if (!clicSurBanniere && !clicSurCarteHD && !clicSurPetitBouton && !clicSurVoile
-        && !clicSurBoutonFinTour && window.CARTE_EN_APERCU) {
-        
-        // 🔻 NOUVEAU : Annule le ciblage en cours si on clique dans le vide
-        if (typeof window.nettoyerCiblage === "function") window.nettoyerCiblage();
-
-        window.COUT_COMPETENCE_SELECTIONNEE = 0;
-        window.mettreAJourJaugeFatigue(0); 
-        
-        if (typeof window.masquerApercuCarteHD === "function") {
-            window.masquerApercuCarteHD();
-        }
-        
-        document.querySelectorAll('.banniere-carte-combat').forEach(el => {
-            el.dataset.actif = "false";
-        });
-        if (typeof window.actualiserBannieresEpuisees === "function") window.actualiserBannieresEpuisees();
-    }
-});
-
-// =========================================================================
-//  GESTION DE LA CAMÉRA (TABLE VIRTUELLE - VTT)
-// =========================================================================
-
 window.PLATEAU_VTT = null;
 window.VTT_SCALE = 1;
 window.VTT_POS_X = 0;
@@ -2172,6 +1308,11 @@ window.initialiserPlateau = function() {
 
         window.PLATEAU_VTT.renderMap();
         window.centrerPlateau();
+        if (conteneur && typeof ResizeObserver !== "undefined") {
+            new ResizeObserver(() => {
+                if (conteneur.clientWidth && conteneur.clientHeight) mesurerCameraVTT(true);
+            }).observe(conteneur);
+        }
         window.activerPanZoom();
     }
 };
@@ -2179,31 +1320,61 @@ window.initialiserPlateau = function() {
 window.VTT_SCALE_MIN = 0.1;
 window.VTT_SCALE_MAX = 5;
 
-window.centrerPlateau = function() {
-    const conteneur = document.getElementById("transform-plateau");
-    if (!conteneur) return;
-    
-    // On s'adapte à la taille physique du conteneur (qui va changer selon l'image)
-    const w = conteneur.offsetWidth || 1800;
-    const h = conteneur.offsetHeight || 1800;
-    
-    const winW = window.innerWidth;
-    const winH = window.innerHeight;
-    
-    window.VTT_SCALE = Math.min(winW / w, winH / h) * 0.9; 
-    
-    // Les bornes de zoom sont relatives au cadrage d'origine (une petite map ne se bloquait plus au bon moment)
-    window.VTT_SCALE_MIN = window.VTT_SCALE * 0.5;
-    window.VTT_SCALE_MAX = window.VTT_SCALE * 8;
-    
-    window.VTT_POS_X = winW - (w * window.VTT_SCALE); // Bord droit de la carte collé au bord droit de l'écran à l'entrée
-    window.VTT_POS_Y = (winH - (h * window.VTT_SCALE)) / 2;
-    
+let cadrageVTT;
+function mesurerCameraVTT(conserver = false) {
+    const plateau = document.getElementById("conteneur-plateau-vtt");
+    const carte = document.getElementById("transform-plateau");
+    if (!plateau || !carte) return;
+    const largeur = plateau.clientWidth || window.innerWidth;
+    const hauteur = plateau.clientHeight || window.innerHeight;
+    const w = carte.offsetWidth || parseFloat(carte.style.width) || 1800;
+    const h = carte.offsetHeight || parseFloat(carte.style.height) || 1800;
+    const precedent = cadrageVTT;
+    cadrageVTT = { largeur, hauteur, w, h };
+    window.VTT_SCALE_MIN = hauteur / h;
+    window.VTT_SCALE_MAX = window.VTT_SCALE_MIN * 8;
+    if (conserver && precedent) {
+        const rapport = hauteur / precedent.hauteur;
+        window.VTT_SCALE *= rapport;
+        window.VTT_POS_X = largeur / 2 - (precedent.largeur / 2 - window.VTT_POS_X) * rapport;
+        window.VTT_POS_Y *= rapport;
+    } else {
+        window.VTT_SCALE = window.VTT_SCALE_MIN;
+        window.VTT_POS_X = (largeur - w * window.VTT_SCALE) / 2;
+        window.VTT_POS_Y = 0;
+    }
+    alignerVueEnsemble();
     window.appliquerTransformPlateau();
-};
+}
+window.centrerPlateau = function() { mesurerCameraVTT(); };
 
-// Zoom autour d'un point d'ancrage. Le facteur est recalculé APRÈS bridage :
-// sinon, une fois la limite atteinte, la carte continuait de glisser sans zoomer.
+// Au dézoom maximal, une carte plus large que l'écran reste calée sur
+// le bord le plus proche. Un gros plan garde sa liberté de visée au centre.
+function alignerVueEnsemble() {
+    if (!cadrageVTT || window.VTT_SCALE > window.VTT_SCALE_MIN + 1e-7) return false;
+    const dx = cadrageVTT.largeur - cadrageVTT.w * window.VTT_SCALE;
+    if (dx >= 0) return false;
+    const bord = window.VTT_POS_X < dx / 2 ? dx : 0;
+    if (Math.abs(bord - window.VTT_POS_X) < .5) return false;
+    window.VTT_POS_X = bord;
+    return true;
+}
+function finirPanoramique() {
+    if (!alignerVueEnsemble()) return;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) glisserCamera();
+    window.appliquerTransformPlateau();
+}
+
+function bornerCameraVTT() {
+    if (!cadrageVTT) return;
+    const { largeur, hauteur, w, h } = cadrageVTT;
+    // Si la carte est étroite, elle reste tout entière dans la fenêtre.
+    // Si elle est large, le panoramique s'arrête sur chacun de ses bords.
+    const dx = largeur - w * window.VTT_SCALE;
+    window.VTT_POS_X = Math.max(Math.min(0, dx), Math.min(Math.max(0, dx), window.VTT_POS_X));
+    window.VTT_POS_Y = Math.min(0, Math.max(hauteur - h * window.VTT_SCALE, window.VTT_POS_Y));
+}
+
 window.appliquerZoomVTT = function(facteurDemande, ancreX, ancreY) {
     const echelleVoulue = window.VTT_SCALE * facteurDemande;
     const nouvelleEchelle = Math.min(Math.max(echelleVoulue, window.VTT_SCALE_MIN), window.VTT_SCALE_MAX);
@@ -2212,7 +1383,7 @@ window.appliquerZoomVTT = function(facteurDemande, ancreX, ancreY) {
     window.VTT_POS_X = ancreX - (ancreX - window.VTT_POS_X) * facteurReel;
     window.VTT_POS_Y = ancreY - (ancreY - window.VTT_POS_Y) * facteurReel;
     window.VTT_SCALE = nouvelleEchelle;
-
+    alignerVueEnsemble();
     window.appliquerTransformPlateau();
 };
 
@@ -2242,6 +1413,7 @@ function cameraEnMouvement() {
 }
 
 window.appliquerTransformPlateau = function() {
+    bornerCameraVTT();
     cameraEnMouvement();
     const conteneur = document.getElementById("transform-plateau");
     const transformation = `translate(${window.VTT_POS_X}px, ${window.VTT_POS_Y}px) scale(${window.VTT_SCALE})`;
@@ -2371,6 +1543,7 @@ window.activerPanZoom = function() {
     });
 
     window.addEventListener("mouseup", () => {
+        if (isDraggingVTT) finirPanoramique();
         isDraggingVTT = false;
         isPaintingVTT = false;
         if (conteneur) conteneur.style.cursor = "grab";
@@ -2460,6 +1633,7 @@ window.activerPanZoom = function() {
                 startDragY = e.touches[0].clientY - window.VTT_POS_Y;
             }
         } else if (e.touches.length === 0) {
+            if (isDraggingVTT) finirPanoramique();
             isDraggingVTT = false;
             lastPinchDist = 0;
         }
@@ -2488,7 +1662,7 @@ window.toggleMenuCombat = function() {
         window.fermerMenusCoulissantsCombat();
     } else {
         menuDev.classList.add("ouvert");
-        menuDev.style.top = "var(--marge-haute)"; // Glisse depuis le haut (v519 : sous la bande noire de l'iPad)
+        document.getElementById("btn-hud-engrenage")?.setAttribute("aria-expanded", "true");
     }
     if (typeof window.positionnerBandeauApparition === "function") window.positionnerBandeauApparition();
 };
@@ -2501,7 +1675,7 @@ window.fermerMenusCoulissantsCombat = function(e) {
     const menuDev = document.getElementById("menu-dev-combat");
     if (menuDev) {
         menuDev.classList.remove("ouvert");
-        menuDev.style.top = "-150px"; // Repart se cacher en haut
+        document.getElementById("btn-hud-engrenage")?.setAttribute("aria-expanded", "false");
     }
     if (typeof window.positionnerBandeauApparition === "function") window.positionnerBandeauApparition();
 };
@@ -2690,6 +1864,7 @@ window.appliquerTerrain = function(url, scale, opacity) {
 
     const appliquerMapChargee = function() {
         imgEl.style.display = "block";
+        document.getElementById("conteneur-plateau-vtt")?.style.setProperty("--decor-plateau", "url(" + JSON.stringify(imgEl.src) + ")");
         const w = imgEl.naturalWidth;
         const h = imgEl.naturalHeight;
         conteneurTransform.style.width = w + "px";
@@ -2802,18 +1977,10 @@ window.toggleModeDeplacementToken = function() {
 document.addEventListener("click", async function(event) {
     if (Math.abs(event.clientX - vttClicStartX) > 10 || Math.abs(event.clientY - vttClicStartY) > 10) return;
 
-    // 🔻 NOUVEAU : On ignore le clic s'il est sur la piste d'initiative
-    // LE HUD N'EST PAS LE PLATEAU. Ce qu'on y clique (fin de tour, engrenage,
-    // repos long) ne doit ni tracer un pas de déplacement, ni tomber dans la
-    // désélection « clic dans le vide » du bas de cette fonction : celle-ci
-    // remet TOKEN_SELECTIONNE à null et redessine les pions, ce qui EFFACE au
-    // passage les anneaux du ciblage que le bouton fin de tour vient tout juste
-    // d'ouvrir. Du temps où le ciblage partait du bouton « Appliquer », posé
-    // sur l'aperçu de la carte, le cas ne pouvait pas se produire.
-    if (event.target.closest(".token-vtt") || event.target.closest("#menu-dev-combat")
-        || event.target.closest("#piste-initiative") || event.target.closest("#combat-hud-bas-droite")
-        || event.target.closest("#volet-competences")
-        || event.target.closest("#apercu-carte-hd-competence")) return;
+    // Après un choix, le bouton touché peut déjà avoir quitté le DOM.
+    // Garder le trajet initial du clic pour qu'il ne tombe pas sur le terrain.
+    if (!event.composedPath().includes(document.getElementById("conteneur-plateau-vtt"))
+        || event.target.closest(".token-vtt")) return;
 
     // UN MUR DE TERRE VISÉ : pendant un ciblage (hors zone), toucher la case
     // d'un mur le désigne comme cible (moteur_effets.js, ajouterMurCiblage).
@@ -3028,18 +2195,7 @@ window.sauvegarderTailleToken = async function() {
 //
 // Cliquer sur un pion le SÉLECTIONNE, et c'est tout ce que ça fait.
 
-window.centrerMapSurToken = function(idPersonnage) {
-    if (!window.PLATEAU_VTT || !window.TOKENS_VTT_DATA || !window.TOKENS_VTT_DATA[idPersonnage]) return;
-    
-    const data = window.TOKENS_VTT_DATA[idPersonnage];
-    const px = window.PLATEAU_VTT.hexToPixel(data.q, data.r);
-    
-    const conteneur = document.getElementById("conteneur-plateau-vtt");
-    if (!conteneur) return;
-    
-    const winW = conteneur.offsetWidth || window.innerWidth;
-    const winH = conteneur.offsetHeight || window.innerHeight;
-    
+function glisserCamera() {
     // Ajout d'une transition CSS temporaire pour un mouvement de caméra fluide
     const conteneurTransform = document.getElementById("transform-plateau");
     if (conteneurTransform) {
@@ -3062,106 +2218,32 @@ window.centrerMapSurToken = function(idPersonnage) {
             });
         }
     }
+}
+
+window.centrerMapSurToken = function(idPersonnage) {
+    if (!window.PLATEAU_VTT || !window.TOKENS_VTT_DATA || !window.TOKENS_VTT_DATA[idPersonnage]) return;
+
+    const data = window.TOKENS_VTT_DATA[idPersonnage];
+    const px = window.PLATEAU_VTT.hexToPixel(data.q, data.r);
+
+    const conteneur = document.getElementById("conteneur-plateau-vtt");
+    if (!conteneur) return;
+
+    const winW = conteneur.offsetWidth || window.innerWidth;
+    const winH = conteneur.offsetHeight || window.innerHeight;
+
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) glisserCamera();
 
     // Calcul pour centrer le point exact au milieu de l'écran
     window.VTT_POS_X = (winW / 2) - (px.x * window.VTT_SCALE);
     window.VTT_POS_Y = (winH / 2) - (px.y * window.VTT_SCALE);
-    
+    alignerVueEnsemble();
     window.appliquerTransformPlateau();
 };
 
 // =========================================================================
-//  LES JAUGES DU PION SÉLECTIONNÉ
-// =========================================================================
-//  Un pion sélectionné montre, juste sous lui, sa vie (rouge) et sa fatigue
-//  (jaune) — les mêmes teintes que les jauges du bandeau. Elles vivent DANS le
-//  pion, en pourcentages : elles suivent le zoom et le pion sans calcul.
-//
-//  LE PION DE CE POSTE LES REPLIE EN FONDU QUAND IL MARCHE : on regarde où il
-//  va, pas ses chiffres. Elles restent repliées jusqu'à ce qu'on le
-//  sélectionne de nouveau. Le pion d'un autre (une créature qu'on surveille)
-//  les garde, et les emmène avec lui.
-window.JAUGES_REPLIEES = window.JAUGES_REPLIEES || {};
-
-window.estPionDuPoste = function(idPerso) {
-    return (window.COMBAT_PERSOS_JOUEUR || []).some(h => h && h.idPersonnage === idPerso);
-};
-
-window.mesuresJaugesSelection = function(perso) {
-    if (!perso) return null;
-    const pvMax = (window.pvMaxCombattant ? window.pvMaxCombattant(perso)
-                   : (parseInt(perso.PV_Max) || 0) + (parseInt(perso.Dev_Mod_PV) || 0)) || 1;
-    const fatigueMax = (window.fatigueMaxCombattant ? window.fatigueMaxCombattant(perso)
-                        : parseInt(perso.Fatigue_Max) || 100) || 1;
-    // Deux noms pour la même énergie : `fatigueActuelle` en mémoire (app.js le
-    // renomme au chargement), `Fatigue_Actuelle` dans le document de base.
-    const energie = perso.fatigueActuelle !== undefined ? parseInt(perso.fatigueActuelle) || 0
-                  : perso.Fatigue_Actuelle !== undefined ? parseInt(perso.Fatigue_Actuelle) || 0 : fatigueMax;
-    const pct = (v, max) => Math.max(0, Math.min(100, ((parseInt(v) || 0) / max) * 100));
-    return { vie: pct(perso.PV_Actuels, pvMax), fatigue: pct(energie, fatigueMax),
-             pv: parseInt(perso.PV_Actuels) || 0, pvMax, energie, energieMax: fatigueMax };
-};
-
-// Pose (ou met à jour) les jauges sous le pion. `existantes` est l'élément du
-// dessin précédent, s'il y en avait un : on le garde, pour que la barre glisse
-// vers sa nouvelle valeur et que le fondu ne reparte pas de zéro.
-window.poserJaugesSelection = function(divToken, perso, existantes) {
-    const m = window.mesuresJaugesSelection(perso);
-    if (!divToken || !m) return null;
-    let bloc = existantes;
-    if (!bloc) {
-        bloc = document.createElement("div");
-        bloc.className = "jauges-selection-token";
-        bloc.innerHTML = `<div class="jauge-selection jauge-selection-vie"><div class="jauge-selection-remplie"></div></div>`
-                       + `<div class="jauge-selection jauge-selection-fatigue"><div class="jauge-selection-remplie"></div></div>`
-                       + `<div class="jauges-selection-nom"></div>`;
-    }
-    // (v367, Nico : « enlève les nombres sur les barres de vie et fatigue des
-    // tokens quand on clique ») : plus de chiffres dans les jauges (v267-v270) ;
-    // ils restent dans la bulle du survol (bloc.title).
-    bloc.querySelectorAll(".jauge-selection-chiffre").forEach(c => c.remove());
-    // LE NOM, EN TOUT PETIT, SOUS LES JAUGES (Nico, v255), une ombre portée
-    // dessous pour le relief. Sa taille suit celle du pion.
-    let nom = bloc.querySelector(".jauges-selection-nom");
-    if (!nom) { nom = document.createElement("div"); nom.className = "jauges-selection-nom"; bloc.appendChild(nom); }
-    nom.textContent = perso.prenom || perso.nom || "";
-    const largeurPion = divToken.offsetWidth || parseFloat(divToken.style.width) || 55;
-    nom.style.fontSize = Math.max(7, Math.round(largeurPion * 0.16)) + "px";
-
-    const barres = [[".jauge-selection-vie .jauge-selection-remplie", m.vie],
-                    [".jauge-selection-fatigue .jauge-selection-remplie", m.fatigue]]
-        .map(([sel, cible]) => ({ barre: bloc.querySelector(sel), cible }));
-    barres.forEach(({ barre, cible }) => { barre.style.width = cible + "%"; });
-    bloc.title = `Vie ${m.pv}/${m.pvMax} · Fatigue ${m.energie}/${m.energieMax}`;
-    bloc.classList.toggle("repliee", !!window.JAUGES_REPLIEES[perso.idPersonnage]);
-    // Au-dessus des murs, à la place du pion (voir porteurAuDessus).
-    (window.porteurAuDessus ? window.porteurAuDessus(divToken) : divToken).appendChild(bloc);
-    // LA BARRE GLISSE, ELLE NE SAUTE PAS (Nico, v255 : « je viens de me faire
-    // un soin et la jauge en dessous a monté direct, sans animation »). Le bloc
-    // revient d'un redessin, détaché : sa transition CSS ne part pas. On rejoue
-    // le glissement depuis ce qu'elle montrait (dataset.affiche, relevé avant
-    // le redessin) jusqu'à la nouvelle valeur — un soin monte, un coup descend.
-    if (existantes) barres.forEach(({ barre, cible }) => {
-        const depuis = parseFloat(barre.dataset.affiche);
-        delete barre.dataset.affiche;
-        if (!Number.isFinite(depuis) || Math.abs(depuis - cible) < 0.5 || typeof barre.animate !== "function") return;
-        barre.getAnimations().forEach(a => a.cancel());
-        barre.animate([{ width: depuis + "%" }, { width: cible + "%" }], { duration: 600, easing: "ease-out" });
-    });
-    return bloc;
-};
-
-// Appelé au premier pas d'une marche (mouvement.js) : le fondu, sur place.
-window.replierJaugesSelection = function(idPerso) {
-    if (!window.estPionDuPoste(idPerso)) return;
-    window.JAUGES_REPLIEES[idPerso] = true;
-    const bloc = document.querySelector(`#porteur-${idPerso} .jauges-selection-token, #token-${idPerso} .jauges-selection-token`);
-    if (bloc) bloc.classList.add("repliee");
-};
-
 window.selectionnerEtCentrerPerso = function(idPersonnage) {
     window.TOKEN_SELECTIONNE = idPersonnage;
-    if (window.JAUGES_REPLIEES) delete window.JAUGES_REPLIEES[idPersonnage];
     
     if (window.TOKENS_VTT_DATA && window.TOKENS_VTT_DATA[idPersonnage]) {
         const dataToken = window.TOKENS_VTT_DATA[idPersonnage];
@@ -4092,27 +3174,6 @@ window.appliquerTokensVTT = function(tokensMap) {
         (jaugesEnCours[id] = jaugesEnCours[id] || []).push(jauge);
     });
 
-    // Même chose pour les jauges du pion sélectionné : gardées d'un dessin à
-    // l'autre, leurs barres glissent et leur fondu va jusqu'au bout.
-    // Elles vivent au-dessus des murs, dans le porteur du pion (voir
-    // porteurAuDessus) : on les en détache, comme le redessin les détachait du
-    // pion. Celles qu'on ne repose pas disparaissent ; les croix sont refaites.
-    const jaugesSelection = {};
-    document.querySelectorAll("#conteneur-tokens-vtt .jauges-selection-token, #calque-ciblage-haut .jauges-selection-token").forEach(bloc => {
-        const parent = bloc.parentElement;
-        const id = parent ? (parent.dataset.pion || parent.id.replace("token-", "")) : "";
-        if (id) jaugesSelection[id] = bloc;
-        // CE QUE LA BARRE MONTRE À CET INSTANT, glissement en cours compris
-        // (v255) : détachée, elle perd son animation — poserJaugesSelection la
-        // relance d'ici, au lieu de sauter d'un coup à la nouvelle valeur.
-        // (En pixels de mise en page, bordure du cadre exclue : ni le zoom du
-        // plateau ni le liseré ne faussent le pourcentage.)
-        bloc.querySelectorAll(".jauge-selection-remplie").forEach(barre => {
-            const cadre = barre.parentElement ? barre.parentElement.clientWidth : 0;
-            if (cadre > 0) barre.dataset.affiche = String(barre.offsetWidth / cadre * 100);
-        });
-        bloc.remove();
-    });
     document.querySelectorAll("#calque-ciblage-haut .croix-annuler-ciblage, #calque-ciblage-haut .croix-annuler-deplacement")
             .forEach(croix => croix.remove());
 
@@ -4165,6 +3226,7 @@ window.appliquerTokensVTT = function(tokensMap) {
         divToken.style.zIndex = "10";
         divToken.style.borderRadius = "50%";
         divToken.id = "token-" + idPerso;
+        window.INTERFACE_COMBAT?.arcVie(divToken, pData);
         // Un pion en pleine entrée en scène reste caché : c'est sa copie qu'on voit.
         // Un renfort posé mais pas encore entré dans le combat aussi (v267) :
         // il paraît à son arrivée, après la fin de manche, pas avant.
@@ -4282,11 +3344,6 @@ window.appliquerTokensVTT = function(tokensMap) {
         }
 
         // Les jauges de vie et de fatigue, sous le pion sélectionné.
-        if (window.TOKEN_SELECTIONNE === idPerso && typeof window.poserJaugesSelection === "function") {
-            window.poserJaugesSelection(divToken, pData, jaugesSelection[idPerso]);
-        }
-
-        // Gestion du Clic
         divToken.onclick = function(e) {
             e.stopPropagation();
 
@@ -4297,7 +3354,6 @@ window.appliquerTokensVTT = function(tokensMap) {
             }
 
             window.TOKEN_SELECTIONNE = idPerso;
-            if (window.JAUGES_REPLIEES) delete window.JAUGES_REPLIEES[idPerso];   // sélectionné de nouveau : ses jauges reviennent
             const label = document.getElementById("label-taille-token");
             if (label) label.innerText = taille;
             window.appliquerTokensVTT(window.TOKENS_VTT_DATA); 
@@ -5312,6 +4368,13 @@ window.herosPourCarte = function(idCarte) {
     return (window.COMBAT_PERSOS_JOUEUR || [])[window.COMBAT_INDEX_PERSO] || null;
 };
 
+// Source commune aux bannières, à leur aperçu et à l'inscription dans la file.
+window.initiativeDeCombat = function(perso, dataCarte) {
+    if (!dataCarte) return Number(window.atoutRace?.(perso)?.bouclierDesSages) > 0 ? 100 : 0;
+    return Number(dataCarte.Initiative || 0) + Number(window.bonusEquip?.(perso, "initiative") || 0)
+        + Number(window.bonusInitiativeClasse?.(perso, dataCarte) || 0);
+};
+
 window.jouerCarteCombat = async function(idCarte) {
     if (typeof window.jouerSonClic === "function") window.jouerSonClic();
 
@@ -5428,14 +4491,7 @@ window.jouerCarteCombat = async function(idCarte) {
             // L'Oracle (+8 depuis la v355) avance ses compétences forgées — pas ses techniques
             // de classe, qui gardent leur initiative.
             // Le Géomancien (+10) avance ses compétences à zone.
-            let initiativeCarte = (dataCarte.Initiative || 0)
-                + (typeof window.bonusEquip === "function" ? window.bonusEquip(persoActuel, "initiative") : 0)
-                + (typeof window.bonusInitiativeClasse === "function"
-                    ? window.bonusInitiativeClasse(persoActuel, dataCarte) : 0);
-            // (L'Électrifié ne retire plus d'initiative depuis la v267 — Nico :
-            // « on retire la baisse d'initiative » : il dure ses tours, et la
-            // cible subit 20 % de dégâts magiques en plus.)
-
+            const initiativeCarte = window.initiativeDeCombat(persoActuel, dataCarte);
             file.push({
                 idPersonnage: persoActuel.idPersonnage,
                 idCarte: idCarte, // NOUVEAU : Sauvegarde la carte choisie !
@@ -5529,8 +4585,7 @@ window.jouerReposLong = async function() {
                 idPersonnage: persoActuel.idPersonnage,
                 idCarte: "REPOS_LONG", 
                 // Le Bouclier des Sages (talent) : son repos long passe en tête.
-                initiative: (typeof window.atoutRace === "function"
-                             && Number((window.atoutRace(persoActuel) || {}).bouclierDesSages) > 0) ? 100 : 0,
+                initiative: window.initiativeDeCombat(persoActuel),
                 timestamp: new Date().getTime(),
                 ...relachesDe(persoActuel)
             });
@@ -5569,37 +4624,9 @@ window.jouerReposLong = async function() {
 
 window.PEUT_PASSER_TOUR = false;
 
-// LES CINQ VISAGES DU BOUTON.
-//
-// Il tenait jusqu'ici deux états (éteint / allumé) et ne servait qu'à finir le
-// tour. Il porte maintenant, TOUJOURS AU MÊME ENDROIT, l'action principale du
-// moment — et son image dit laquelle :
-//
-//   • éteint (IMG_2134) ....... ce n'est pas à nous de jouer, entre les tours ;
-//   • choisir compétence ...... en PRÉPARATION, une carte est affichée en grand
-//     (IMG_2131)               et attend d'être retenue pour cette manche ;
-//   • valider déplacement ..... à notre tour, un chemin est tracé et attend
-//     (IMG_2130)               d'être confirmé (l'annuler passe par la petite
-//                              croix sous le pion, voir appliquerTokensVTT) ;
-//   • lancer (IMG_2132) ....... à notre tour, on ne veut plus se déplacer : on
-//                              part sur le ciblage de sa carte, qui se déroule
-//                              ensuite comme avant (RÉSOUDRE / ANNULER) ;
-//   • fin de tour (IMG_2124) .. pendant le ciblage, ou quand il n'y a rien à
-//                              lancer : finir son tour sans dépenser sa carte.
-//
-// window.MODE_BOUTON_FINTOUR mémorise CE QUE le prochain clic déclenchera :
-// c'est lui que lit window.actionBoutonFinTour (plus bas), pour ne jamais avoir
-// à redeviner l'état au moment du clic.
+// Une seule action principale. Le sous-bandeau et le clic relisent ce même mode.
 window.MODE_BOUTON_FINTOUR = "eteint";
 window.DELAI_FIN_DE_TOUR_MS = 1500;   // (v512)
-
-const IMG_FINTOUR = {
-    eteint:              globalThis.IMAGES.url("img:IMG_2134_nh3lfn.png"),
-    choisir_competence:  globalThis.IMAGES.url("img:IMG_2131_pgtsas.png"),
-    valider_deplacement: globalThis.IMAGES.url("img:IMG_2130_hosju1.png"),
-    lancer:              globalThis.IMAGES.url("img:IMG_2132_ldpmqq.png"),
-    fin_de_tour:         globalThis.IMAGES.url("img:IMG_2124_afpicw.png")
-};
 
 // LA CARTE AFFICHÉE EN GRAND, ET SI ELLE PEUT ÊTRE RETENUE. Posée par
 // afficherApercuCarteHD (competences.js), effacée par masquerApercuCarteHD :
@@ -5607,8 +4634,7 @@ const IMG_FINTOUR = {
 window.CARTE_APERCU = null;
 
 window.actualiserBoutonFinTour = function(queueParam, phaseParam) {
-    const imgBtn = document.getElementById("img-hud-fintour");
-    if (!imgBtn) return;
+
 
     const poser = (mode, actionnable) => {
         // (v512) Nico : « un délai de 1,5 s entre le moment où on appuie sur valider compétence et le bouton fin de
@@ -5619,14 +4645,13 @@ window.actualiserBoutonFinTour = function(queueParam, phaseParam) {
             setTimeout(() => window.actualiserBoutonFinTour(), window.DELAI_FIN_DE_TOUR_MS + 50);
         }
         if (mode === "fin_de_tour" && Date.now() < (window.FINTOUR_BLOQUE_JUSQUA || 0)) {
-            imgBtn.src = IMG_FINTOUR.eteint;
             window.MODE_BOUTON_FINTOUR = "fin_de_tour_attente";
             window.PEUT_PASSER_TOUR = false;
-            return;
+            return window.INTERFACE_COMBAT?.actions(queue, phase, attente);
         }
-        imgBtn.src = IMG_FINTOUR[mode];
         window.MODE_BOUTON_FINTOUR = mode;
         window.PEUT_PASSER_TOUR = actionnable;
+        window.INTERFACE_COMBAT?.actions(queue, phase, attente);
     };
 
     // Récupération des données (Paramètres en priorité, fallback sur PARTIE_DATA si on change juste de perso)
@@ -5842,27 +4867,6 @@ window.finDeTourCombat = async function(forcer = false, idQuiTermine = null) {
 //  un `innerHTML` reconstruit à chaque fois n'anime rien.
 // =========================================================================
 
-// La géométrie, en un seul endroit. La piste est « un peu plus grosse » que
-// l'ancienne (55 × 63) ; tout le reste — l'encart d'initiative, les jauges, les
-// états — se déduit de ces trois nombres.
-const PISTE_LARGEUR_TUILE = 68;
-const PISTE_HAUTEUR_TUILE = 78;
-// L'écart reprend la proportion du croquis : les portraits y sont serrés, et
-// les deux jauges penchées de deux voisins se frôlent sans se toucher. Elles
-// débordent de six pixels de chaque côté, d'où les seize qui restent.
-const PISTE_ECART = 16;
-const PISTE_PAS = PISTE_LARGEUR_TUILE + PISTE_ECART;
-// De la place sous les portraits pour les pastilles d'état, qui débordent.
-const PISTE_MARGE_ETATS = 26;
-// LA PISTE EN GRAND (v270, Nico : « double la taille de la piste d'initiative
-// par rapport à celle actuelle ») : tout son dessin (portraits, jauges,
-// chiffres, pastilles) grandit d'un bloc, ancré en haut au centre. Les
-// mesures ci-dessus restent celles du dessin ; la largeur disponible, elle,
-// se lit à cette échelle (voir largeurMax).
-// v287 — Nico : « réduis un peu la taille des tokens sur la piste d'initiative » : 1,7.
-// v312 — Nico : « réduis un peu la taille de la piste d'initiative de 33 % » : 1,14.
-window.ECHELLE_PISTE_INITIATIVE = 1.14;
-
 // L'ordre COMPLET de la manche en cours : { manche, ordre: [{id, initiative, idCarte}] }.
 window.PISTE_MANCHE = { manche: 0, ordre: [] };
 
@@ -5873,62 +4877,6 @@ function pisteAJoue(id, resteAJouer) {
 }
 
 // =========================================================================
-//  LE TITRE DE PRÉPARATION, AU-DESSUS DE LA PISTE
-// =========================================================================
-// Nico voulait qu'on sache d'un coup d'œil où en est la manche pendant qu'on
-// choisit sa carte : un gros titre, posé devant la piste sur un fond flouté
-// qui la masque en partie — pas un élément DEDANS elle (voir plus haut le
-// long combat contre `backdrop-filter` + z-index négatif sur .piste-fond :
-// mieux vaut rester à l'écart de ce piège que le retenter).
-//
-// Deux titres, et le second ne parle QUE de ce poste-ci : « il me reste une
-// carte à choisir » (mes héros ne sont pas tous dans Ont_Joue_Ce_Round / la
-// file), ou, une fois que c'est fait, « on attend les autres » tant que
-// toutLeMondeAJoue ne dit pas oui. Dès que la phase bascule en résolution, le
-// titre s'efface : la piste redevient entièrement lisible.
-window.actualiserTitrePreparation = function(queueParam, phaseParam) {
-    const zone = document.getElementById("titre-preparation-zone");
-    const texte = document.getElementById("titre-preparation-texte");
-    if (!zone || !texte) return;
-
-    const partie = window.PARTIE_DATA || {};
-    const queue = queueParam !== undefined ? queueParam : (partie.File_Attente_Combat || []);
-    const phase = phaseParam !== undefined ? phaseParam : (partie.Phase_Combat || "Preparation");
-
-    if (phase !== "Preparation") {
-        zone.style.opacity = "0";
-        return;
-    }
-
-    // Mes héros encore en jeu : un combattant à terre n'a plus de carte à
-    // choisir, il ne doit jamais retenir ce titre affiché.
-    const horsJeu = new Set([...(partie.Combattants_Hors_Jeu || []),
-                             ...(typeof window.tombesSelonLeCerveau === "function" ? window.tombesSelonLeCerveau(partie) : [])]);
-    const mesHeros = (window.COMBAT_PERSOS_JOUEUR || []).filter(p => !horsJeu.has(p.idPersonnage));
-
-    const aJoue = new Set(partie.Ont_Joue_Ce_Round || []);
-    queue.forEach(f => aJoue.add(f.idPersonnage));
-    const moiPret = mesHeros.every(p => aJoue.has(p.idPersonnage));
-
-    let texteAAfficher;
-    if (!moiPret) {
-        texteAAfficher = "Sélectionner une compétence";
-    } else if (typeof window.toutLeMondeAJoue === "function" && window.toutLeMondeAJoue(partie, queue)) {
-        // Tout le monde a joué : la résolution s'ouvre d'un instant à l'autre,
-        // inutile d'afficher quoi que ce soit entre-temps.
-        texteAAfficher = null;
-    } else {
-        texteAAfficher = "En attente des joueurs";
-    }
-
-    if (!texteAAfficher) {
-        zone.style.opacity = "0";
-        return;
-    }
-    if (texte.textContent !== texteAAfficher) texte.textContent = texteAAfficher;
-    zone.style.opacity = "1";
-};
-
 window.afficherPisteInitiative = function(queue, phase) {
     if (queue === undefined && window.PARTIE_DATA) {
         queue = window.PARTIE_DATA.File_Attente_Combat || [];
@@ -5984,7 +4932,9 @@ window.afficherPisteInitiative = function(queue, phase) {
     // retenu, l'ordre d'initiative de la partie, sans chiffres.
     let ordre = window.PISTE_MANCHE.ordre;
     if (ordre.length === 0) {
-        ordre = (partie.Ordre_Initiative || []).map(id => ({ id, initiative: null, idCarte: null }));
+        const participants = partie.Ordre_Initiative?.length ? partie.Ordre_Initiative
+            : Object.keys(window.TOKENS_VTT_DATA || {});
+        ordre = participants.map(id => ({ id, initiative: null, idCarte: null }));
     }
 
     // Un combattant à terre quitte la piste : son pion a déjà disparu du
@@ -6009,91 +4959,28 @@ window.afficherPisteInitiative = function(queue, phase) {
         .map(e => ({ ...e, perso: (window.PERSOS_PARTIE || []).find(p => p.idPersonnage === e.id) }))
         .filter(e => !!e.perso);
 
-    // LA PISTE NE DOIT JAMAIS SORTIR DE L'ÉCRAN. Ancrée en bas à droite, elle
-    // se contentait d'un `max-width` et débordait sous le panneau : centrée en
-    // haut, un débordement la ferait sortir des DEUX côtés à la fois. Trois
-    // joueurs contre quatre créatures font déjà sept portraits, et une illusion
-    // ou un renfort en ajoutent.
-    //
-    // Plutôt que de couper, on resserre : les portraits se chevauchent comme un
-    // jeu de cartes en éventail, et tout le monde reste visible.
-    const echellePiste = Math.max(0.5, Number(window.ECHELLE_PISTE_INITIATIVE) || 1);
-    const largeurMax = Math.max(320 / echellePiste, (window.innerWidth || 1024) * 0.92 / echellePiste);
-    let pas = PISTE_PAS;
-    if (visibles.length > 1) {
-        const besoin = (visibles.length - 1) * pas + PISTE_LARGEUR_TUILE;
-        if (besoin > largeurMax) {
-            pas = Math.max(28, (largeurMax - PISTE_LARGEUR_TUILE) / (visibles.length - 1));
-        }
-    }
-
-    piste.style.width = visibles.length === 0
-        ? "0px"
-        : ((visibles.length - 1) * pas + PISTE_LARGEUR_TUILE) + "px";
-    piste.style.height = (PISTE_HAUTEUR_TUILE + PISTE_MARGE_ETATS) + "px";
-    piste.style.opacity = visibles.length === 0 ? "0" : "1";
-    piste.style.transformOrigin = "top center";
-    piste.style.transform = echellePiste === 1 ? "" : `scale(${echellePiste})`;
-
-    // LE BANDEAU : un élément posé une fois pour toutes, jamais reconstruit. Il
-    // suit la largeur de la piste sans qu'on ait à la lui dire, puisqu'il est
-    // ancré à ses deux bords. Il descend du bord haut de l'écran : il pend
-    // plutôt que de flotter, et ses deux coins du bas sont les seuls arrondis.
-    //
-    // SON OMBRE A RETROUVÉ SON PROPRE ÉLÉMENT, et cette fois elle s'y voit.
-    //
-    // Elle en avait déjà un, autrefois, et il était invisible : le
-    // `backdrop-filter` que portait alors le bandeau le promouvait en couche de
-    // composition, et les éléments à z-index négatif étaient peints DANS le fond
-    // que cette couche recouvrait ensuite. Ce `backdrop-filter` a disparu, le
-    // terrain est donc redevenu sain — et il le fallait, car une ombre portée
-    // par le bandeau lui-même ne peut qu'épouser sa forme, alors qu'on veut une
-    // tache sans contour (voir style.css).
-    //
-    // ELLE EST INSÉRÉE EN PREMIER, PAS AJOUTÉE À LA FIN. Le bandeau et elle sont
-    // tous deux à z-index -1 : c'est l'ordre dans la page qui décide lequel
-    // passe devant. Ajoutée après coup sur une piste déjà construite, elle se
-    // serait retrouvée PAR-DESSUS le bandeau, à le noircir.
-    let ombre = piste.querySelector(".piste-ombre-sol");
-    if (!ombre) {
-        ombre = document.createElement("div");
-        ombre.className = "piste-ombre-sol";
-        piste.insertBefore(ombre, piste.firstChild);
-    }
-    // La moitié d'un portrait, prise à la constante : le jour où les portraits
-    // changeront de taille, l'ombre suivra sans qu'on ait à y penser.
-    ombre.style.height = (PISTE_HAUTEUR_TUILE / 2) + "px";
-
-    let fond = piste.querySelector(".piste-fond");
-    if (!fond) {
-        fond = document.createElement("div");
-        fond.className = "piste-fond";
-        piste.appendChild(fond);
-    }
-
-    // LES TUILES SONT RÉUTILISÉES, jamais reconstruites : c'est ce qui leur
-    // permet de glisser. On les retrouve par l'identifiant du combattant.
+    // Les ordres longs défilent dans l'espace disponible entre Quitter et les outils.
+    const actifAvant = piste.querySelector(".tour-actif");
+    const positions = new Map([...piste.children].map(t => [t, t.offsetLeft]));
     const vues = new Set();
     visibles.forEach((e, index) => {
         vues.add(e.id);
         let tuile = piste.querySelector(`.piste-tuile[data-id="${e.id}"]`);
         if (!tuile) {
-            tuile = document.createElement("div");
+            tuile = document.createElement("button");
+            tuile.type = "button";
             tuile.className = "piste-tuile";
             tuile.dataset.id = e.id;
-            tuile.style.width = PISTE_LARGEUR_TUILE + "px";
-            tuile.style.height = PISTE_HAUTEUR_TUILE + "px";
-            // Une tuile qui naît se pose directement à sa place, sans glisser
-            // depuis la gauche de l'écran : la transition ne doit courir que
-            // sur les DÉPLACEMENTS.
-            tuile.style.left = (index * pas) + "px";
             tuile.onclick = () => window.selectionnerEtCentrerPerso(e.id);
             piste.appendChild(tuile);
         }
-        tuile.style.left = (index * pas) + "px";
-        // Resserrés, les portraits se recouvrent : le premier de la file passe
-        // devant ses voisins, comme dans un éventail.
-        tuile.style.zIndex = String(visibles.length - index);
+        tuile.style.order = index;
+        tuile.classList.toggle("tour-actif", e.id === idQuiJoue);
+        const nom = [e.perso.prenom, e.perso.nom].filter(Boolean).join(" ") || e.id;
+        const initiative = enPreparation ? queue.find(f => f.idPersonnage === e.id)?.initiative : e.initiative;
+        const nomsEtats = window.etatsAffiches(e.perso.Etats_Alteres).map(etat => etat.nom);
+        tuile.setAttribute("aria-label", [nom, initiative != null ? "initiative " + initiative : "", ...nomsEtats].filter(Boolean).join(", "));
+        tuile.title = nom;
         tuile.classList.toggle("a-joue", enResolution && pisteAJoue(e.id, resteAJouer));
         // La coche ne « pop » qu'au moment où elle apparaît : la piste se
         // redessine à chaque notification, et une coche qui rebondit à chaque
@@ -6107,7 +4994,7 @@ window.afficherPisteInitiative = function(queue, phase) {
         // chaque nouvelle : réécrire la tuile recréait sa lueur, qui repartait de zéro — d'où le
         // clignotement. La tuile ne se réécrit plus que si elle change ; et une lueur recréée
         // reprend là où en est la respiration (sa phase suit l'horloge).
-        const html = contenuTuilePiste(e, e.id === idQuiJoue, choix, cocheNeuve);
+        const html = contenuTuilePiste({...e, initiative}, e.id === idQuiJoue, choix, cocheNeuve);
         if (tuile.__html !== html) { tuile.innerHTML = html; tuile.__html = html; }
         const lueur = tuile.querySelector(".piste-scintillement");
         if (lueur && !lueur.style.animationDelay) lueur.style.animationDelay = "-" + ((performance.now() % RESPIRATION_PISTE_MS) / 1000).toFixed(3) + "s";
@@ -6120,8 +5007,7 @@ window.afficherPisteInitiative = function(queue, phase) {
     });
 
     if (typeof window.actualiserBoutonFinTour === "function") window.actualiserBoutonFinTour(queue, phase);
-    if (typeof window.rafraichirVoileTour === "function") window.rafraichirVoileTour(queue, phase);
-    if (typeof window.actualiserTitrePreparation === "function") window.actualiserTitrePreparation(queue, phase);
+    window.INTERFACE_COMBAT?.ajusterPiste(piste, positions, actifAvant);
 };
 
 // Un JOUEUR sur la piste : un héros, ni créature (le compagnon et les zombies
@@ -6144,7 +5030,7 @@ function badgeChoixPiste(choix, neuf) {
 const RESPIRATION_PISTE_MS = 3200;
 function contenuTuilePiste(entree, cestSonTour, choix, choixNeuf) {
     const perso = entree.perso;
-    const L = PISTE_LARGEUR_TUILE, H = PISTE_HAUTEUR_TUILE;
+
 
     // (v312 — Nico : « sur la piste d'initiative, retire les jauges de PV et de
     // fatigue » : elles restent sous les pions du plateau.)
@@ -6170,30 +5056,23 @@ function contenuTuilePiste(entree, cestSonTour, choix, choixNeuf) {
     const imgUrl = estEnnemi
         ? (pion ? pion.url : window.IMAGE_TOKEN_ENNEMI)
         : (((window.TOKENS_VTT_DATA || {})[perso.idPersonnage] || {}).url
-           || perso.urlCloudinary
+           || perso.urlToken || perso.urlCloudinary
            || globalThis.IMAGES.url("img:Les_humains_h0ubwh.png"));
     const filtrePion = pion && pion.provisoire ? ` filter: ${window.FILTRE_ZOMBIE_PROVISOIRE};` : "";
 
-    const portrait = `<div style="position: absolute; top: ${Math.round((H - L) / 2)}px; left: 0; width: ${L}px; height: ${L}px;
-                       border-radius: 50%; overflow: hidden; z-index: 1;">
-               <img src="${globalThis.IMAGES.url(imgUrl)}"${perso.zombie ? ' class="piste-zombie"' : ""} style="width: 100%; height: 100%; object-fit: contain;${filtrePion}">
-           </div>`;
-
-    // (v395) Nico : « sur la piste d'initiative, enlève la bulle avec le chiffre
-    // d'initiative passé et actuel ; on garde les flèches vertes, le sablier… ».
-    let etatsHtml = "";
-    const etatsPiste = (window.etatsAffiches || ((l) => l || []))(perso.Etats_Alteres);
-    if (etatsPiste.length > 0) {
-        etatsHtml = `<div style="position: absolute; bottom: -${PISTE_MARGE_ETATS - 4}px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; justify-content: center; z-index: 5;">`;
-        etatsPiste.forEach(etat => { etatsHtml += window.imageEtat(etat, 18); });
-        etatsHtml += `</div>`;
-    }
-
+    const etats = window.etatsAffiches(perso.Etats_Alteres);
+    const initiative = entree.initiative == null ? "–" : Number(entree.initiative);
+    const valeur = Number.isFinite(initiative) ? initiative : "–";
     return `
-        ${cestSonTour ? '<div class="piste-scintillement"></div>' : ''}
-        ${portrait}
-        ${etatsHtml}
-        ${badgeChoixPiste(choix, choixNeuf)}`;
+        <span class="portrait-piste">
+            ${cestSonTour ? '<span class="piste-scintillement"></span>' : ''}
+            <img src="${globalThis.IMAGES.url(imgUrl, "pion")}" alt="" style="${filtrePion}">
+            ${badgeChoixPiste(choix, choixNeuf)}
+        </span>
+        <span class="mesures-piste">
+            <span class="valeur-initiative" title="Initiative">${valeur}</span>
+            ${etats.length ? `<span class="etats-piste">${etats.map(etat => window.imageEtat(etat, 16)).join("")}</span>` : ""}
+        </span>`;
 }
 
 // =========================================================================
@@ -7193,153 +6072,10 @@ window.rafraichirVoileTour = function(queueParam, phaseParam) {
 // =========================================================================
 //  GESTION VISUELLE DE LA CARTE DANS LE PANNEAU GAUCHE
 // =========================================================================
-window.actualiserEtatCarteCombat = function(simulationAction = null) {
-    if (document.getElementById("fenetre-combat")?.style.display !== "block") return;
-
-    const persoActuel = window.COMBAT_PERSOS_JOUEUR[window.COMBAT_INDEX_PERSO];
-    if (!persoActuel) return;
-
-    const partie = window.PARTIE_DATA || {};
-    const queue = partie.File_Attente_Combat || [];
-    const phase = partie.Phase_Combat || "Preparation";
-    
-    const persoInQueue = simulationAction ? { idCarte: simulationAction } : queue.find(q => q.idPersonnage === persoActuel.idPersonnage);
-
-    // Dé-sélection visuelle si la carte en aperçu n'est plus finançable
-    if (window.CARTE_EN_APERCU && !(persoInQueue && persoInQueue.idCarte)) {
-        const dataSel = window.COMPETENCES_CACHE[window.CARTE_EN_APERCU];
-        const coutSel = (typeof window.coutFatigueCarte === "function" ? window.coutFatigueCarte(dataSel, persoActuel) : (parseInt(dataSel && dataSel.Fatigue) || 0));
-        // Le repos d'un Retour arrière en attente compte déjà (Oracle) : sans
-        // lui, la compétence choisie après le Retour arrière était
-        // désélectionnée au rafraîchissement suivant, quelques secondes après.
-        const fatigueRestante = (persoActuel.fatigueActuelle !== undefined
-            ? parseInt(persoActuel.fatigueActuelle)
-            : (window.COMBAT_FATIGUE_ACTUELLE || 0))
-            + (typeof window.bonusRetourArriere === "function" ? window.bonusRetourArriere(persoActuel) : 0)
-            - (typeof window.reserveMaintenueBloquee === "function" ? window.reserveMaintenueBloquee(persoActuel) : 0);
-        if (coutSel > fatigueRestante) {
-            window.COUT_COMPETENCE_SELECTIONNEE = 0;
-            document.querySelectorAll('.banniere-carte-combat').forEach(el => {
-                el.dataset.actif = "false";
-            });
-            if (typeof window.masquerApercuCarteHD === "function") window.masquerApercuCarteHD();
-        }
-    }
-    
-    const deckEl = document.getElementById("combat-liste-competences");
-    if (deckEl) deckEl.style.transition = "opacity 0.3s ease, filter 0.3s ease";
-
-    // PLUS DE GRAND SABLIER À GAUCHE (demande de Nico) : le repos long
-    // s'annonçait par un sablier géant, un titre et un texte posés sur le
-    // côté gauche de l'écran. Il n'y a plus rien : la piste d'initiative
-    // affiche déjà ⏳ pour ce tour-là.
-
-    if (persoInQueue && persoInQueue.idCarte) {
-        window.mettreAJourJaugeFatigue(0);
-
-        // La carte retenue quitte l'écran, quelle qu'elle soit — c'était déjà
-        // le cas du repos long, ça l'est maintenant de toutes les techniques.
-        if (typeof window.masquerApercuCarteHD === "function") window.masquerApercuCarteHD(true);
-
-        // Le portrait rapetisse APRÈS le rangement de la carte : masquer
-        // l'aperçu rend au portrait sa taille pleine, et l'ordre inverse
-        // annulait le rétrécissement dans la foulée — le repos long en
-        // souffrait déjà.
-        // Et seulement maintenant : le volet remonte. Ce rafraîchissement-là
-        // est le filet du geste immédiat — il rattrape les postes qui
-        // apprennent le choix par le réseau plutôt qu'au clic.
-        if (typeof window.rangerDeckApresChoix === "function") window.rangerDeckApresChoix();
-    } else {
-        // 🔻 Si la phase est "Resolution", c'est qu'il a déjà joué et n'est plus dans la file : on grise son deck.
-        //
-        // MAIS PAS S'IL N'A JAMAIS JOUÉ. C'est le filet qui manquait : un poste
-        // qui basculait la phase trop tôt condamnait le joueur en retard à
-        // regarder son deck éteint pendant tout le combat, sans rien pouvoir
-        // cliquer. Tant qu'il n'est pas noté comme ayant posé sa carte, ses
-        // techniques restent vivantes — il rentre alors dans la file, et le
-        // round se déroule normalement.
-        const aDejaJoue = !persoActuel
-            || ((window.PARTIE_DATA || {}).Ont_Joue_Ce_Round || []).includes(persoActuel.idPersonnage);
-        // À terre : son deck s'éteint, comme celui d'un héros qui a joué.
-        const aTerre = typeof window.herosATerre === "function" && window.herosATerre(persoActuel.idPersonnage);
-        if (deckEl) {
-            if ((phase === "Resolution" && aDejaJoue) || aTerre) {
-                deckEl.style.opacity = "0.4";
-                deckEl.style.pointerEvents = "none";
-                deckEl.style.filter = "grayscale(100%)";
-            } else {
-                deckEl.style.opacity = "1";
-                deckEl.style.pointerEvents = "auto";
-                deckEl.style.filter = "none";
-            }
-        }
-        const conteneurCarte = document.getElementById("apercu-carte-hd-competence");
-        if (conteneurCarte && conteneurCarte.dataset.locked === "true") {
-            conteneurCarte.dataset.locked = "false";
-            if (typeof window.masquerApercuCarteHD === "function") window.masquerApercuCarteHD(true); 
-        }
-    }
-
-    if (typeof window.actualiserBannieresEpuisees === "function") {
-        window.actualiserBannieresEpuisees();
-    }
+window.actualiserEtatCarteCombat = function() {
+    window.INTERFACE_COMBAT?.actualiserJeu();
 };
-
-window.actualiserBannieresEpuisees = function() {
-    // LA FICHE FRAÎCHE (v241), comme les jauges (combattantCourant) : la
-    // liste du volet peut garder l'objet d'avant la dernière nouvelle — celui
-    // d'avant le gain d'énergie de fin de manche.
-    const persoActuel = combattantCourant();
-    if (!persoActuel) return;
-    
-    const fatigueMax = window.fatigueMaxCombattant(persoActuel);
-    // LE RETOUR ARRIÈRE EN ATTENTE COMPTE ICI AUSSI. Le volet était dessiné avec
-    // l'énergie d'après le repos (fatiguePourChoisir), puis ce rafraîchissement
-    // — à chaque nouvelle de la partie — regrisait tout avec l'énergie d'avant :
-    // l'Oracle voyait ses compétences s'éteindre quelques secondes après avoir
-    // choisi son Retour arrière, sans avoir le temps d'en prendre une.
-    // La même énergie que celle qui a dessiné le volet (fatiguePourChoisir).
-    const fatiguePerso = typeof window.fatiguePourChoisir === "function"
-        ? Number(window.fatiguePourChoisir(persoActuel)) || 0
-        : (persoActuel.fatigueActuelle !== undefined ? parseInt(persoActuel.fatigueActuelle) : fatigueMax)
-          + (typeof window.bonusRetourArriere === "function" ? window.bonusRetourArriere(persoActuel) : 0);
-
-    const liste = document.getElementById("combat-liste-competences");
-    if (!liste) return;
-
-    const IMAGE_CADRE_NORMAL = globalThis.IMAGES.url("img:bandeau_carte_normal_qlziou.png");
-    const IMAGE_CADRE_EPUISE = globalThis.IMAGES.url("img:ban_epuis%C3%A9_otc70l.png");
-
-    Array.from(liste.querySelectorAll('.banniere-carte-combat')).forEach(ban => {
-        const idCarte = ban.id.replace("combat-carte-", "");
-        const dataCarte = window.COMPETENCES_CACHE[idCarte];
-        
-        if (dataCarte) {
-            const coutFatigue = (typeof window.coutFatigueCarte === "function" ? window.coutFatigueCarte(dataCarte, persoActuel) : (parseInt(dataCarte && dataCarte.Fatigue) || 0));
-            const cadre = document.getElementById(`cadre-combat-${idCarte}`);
-
-            // UNE TECHNIQUE DE CLASSE SE RELIT À CHAQUE FOIS, d'après la fiche
-            // du héros (techniquesUtilisees, posée par le cerveau) : jouée
-            // pendant que le volet était déjà dessiné, elle restait colorée.
-            if (ban.classList.contains("banniere-technique-classe") && typeof window.techniqueClasseUtilisee === "function") {
-                ban.dataset.techniqueUtilisee = String(window.techniqueClasseUtilisee(persoActuel, idCarte));
-            }
-
-            // Une technique de classe déjà jouée reste grisée, quel que soit le coût.
-            // Une carte que l'arme en main interdit aussi : le volet la grise à
-            // l'ouverture, ce rafraîchissement la rallumait.
-            const blocageArme = typeof window.raisonBlocageCarte === "function"
-                ? window.raisonBlocageCarte(persoActuel, dataCarte.Arme, idCarte) : null;
-            if (coutFatigue > fatiguePerso || ban.dataset.techniqueUtilisee === "true" || blocageArme) {
-                ban.classList.add("banniere-epuisee");
-                if (cadre) cadre.style.backgroundImage = `url('${IMAGE_CADRE_EPUISE}')`;
-            } else {
-                ban.classList.remove("banniere-epuisee");
-                if (cadre && ban.dataset.actif !== "true") cadre.style.backgroundImage = `url('${IMAGE_CADRE_NORMAL}')`;
-            }
-        }
-    });
-};
+window.actualiserBannieresEpuisees = window.actualiserEtatCarteCombat;
 
 window.validerCarteCombat = async function(idCarte, idLanceur, options) {
     if (typeof window.jouerSonClic === "function") window.jouerSonClic();
@@ -7519,7 +6255,6 @@ window.reinitialiserCombat = async function(options) {
 
     // Et la piste des états oublie son tapis, pour la même raison : elle garde
     // l'ordre d'arrivée en mémoire, et cet ordre-là n'a plus d'objet.
-    if (typeof window.oublierPisteEtats === "function") window.oublierPisteEtats();
 
     // LES MURS DE TERRE DU GÉOMANCIEN (et leurs gravats) partent TOUT DE SUITE
     // (Nico : « réinitialiser un combat n'enlève pas de suite les murs mis par
@@ -8011,7 +6746,7 @@ function armerClicFrancPlateau(surCase) {
     // ses deux boutons ne recevaient jamais leur clic, le barrage l'arrêtait
     // en chemin.
     const barrage = e => {
-        if (e.target && e.target.closest && e.target.closest("#placement-apparition, #bandeau-pose-murs")) return;
+        if (e.target && e.target.closest && e.target.closest("#placement-apparition, #bandeau-pose-murs, #menu-livre, #sous-menu-livre, #menu-dev-combat, #volet-competences")) return;
         e.stopPropagation();
     };
 
@@ -8055,16 +6790,19 @@ window.positionnerBandeauApparition = function() {
     if (!boite) return;
     const menuDev = document.getElementById("menu-dev-combat");
     const deploye = menuDev && menuDev.classList.contains("ouvert");
+    const sousMenu = "calc(var(--bas-actions) - var(--marge-haute,0px) + 10px)";
     boite.style.marginTop = deploye
-        ? (menuDev.getBoundingClientRect().height + 14) + "px"
-        : "4vh";
+        ? "max(" + sousMenu + ", " + (menuDev.getBoundingClientRect().height + 14) + "px)"
+        : sousMenu;
 };
 
 window.arreterPlacementApparition = function() {
     if (window.PLACEMENT_APPARITION && window.PLACEMENT_APPARITION.nettoyer) {
         window.PLACEMENT_APPARITION.nettoyer();
     }
+    const etaitEnPlacement = !!window.PLACEMENT_APPARITION;
     window.PLACEMENT_APPARITION = null;
+    if (etaitEnPlacement) window.INTERFACE_COMBAT?.actions();
     const calque = document.getElementById("placement-apparition");
     if (calque) calque.style.display = "none";
 };
@@ -8123,6 +6861,7 @@ window.demarrerPlacementApparition = function() {
     const premiere = etapeSuivante(false);
     if (!premiere) return;
     window.PLACEMENT_APPARITION = { etape: premiere, nettoyer: armerClicFrancPlateau(poser) };
+    window.INTERFACE_COMBAT?.actions();
     annoncer(premiere);
     window.positionnerBandeauApparition();
     calque.style.display = "flex";

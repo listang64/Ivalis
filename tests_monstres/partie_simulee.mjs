@@ -74,7 +74,7 @@ try {
       localStorage.setItem("ID_JOUEUR_COURANT", "J1");
       window.COMPTE_JOUEUR = { nom: "Ben", email: "", admin: false };
       window.LISTE_PARTIES_CACHE = [{ id: "P1", nom: "Les Lames d'Héra" }];
-      window.fermerToutesLesFenetres = () => {};
+      window.__fermerFenetres = window.fermerToutesLesFenetres; window.fermerToutesLesFenetres = () => {};
       ["ouvrirChatbox", "ouvrirMenuPersonnages", "ouvrirPopupRencontre", "ouvrirParametres"].forEach(n => { window[n] = () => {}; });
       window.declencherTourIA = async () => {}; window.lancerRecitDynamique = () => {}; window.majRecitDynamique = () => {}; window.annoncerJetsDemandes = () => {}; window.afficherEcranAttente = () => {};
       window.__portes=window.PORTES_GRIMOIRE;window.PORTES_GRIMOIRE = { verifierCle: async () => true, creerPartie: async () => "P1", verifierMdpPartie: async () => ({ ok: true }),

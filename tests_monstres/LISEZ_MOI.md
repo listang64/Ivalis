@@ -13152,6 +13152,22 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v682 — Le bandeau de combat, les compétences et les jauges du portrait
+
+Nico souhaite garder le bandeau du livre pendant le combat, y retrouver l'initiative et choisir
+les compétences dans des bannières. Le portrait doit s'arrêter derrière la jauge de vie.
+
+- `interface_combat.js`, `interface_combat.css`, `index.html` et `sous_menu.js` réunissent la piste,
+  les effets et les commandes du tour. La fiche de chaque bannière montre la fatigue avant et après le choix.
+- `combat.js` borne le dézoom à la hauteur de la carte et limite le déplacement latéral. Les arcs rouges
+  suivent les PV des pions, y compris pendant les animations de coups et de soins.
+- Les jauges sous le portrait partagent un cadre grec sans nom. Seul un bouclier actif ajoute une ligne.
+  Le portrait s'appuie sur la ligne de vie même quand le bouclier disparaît.
+
+Bancs principaux — `interface_combat.mjs`, `arene_deploiement.mjs`, `provocation_heros.mjs`,
+`ciblage_soutien_bond.mjs`, `etat_combat.mjs`, `cerveau_combat.mjs`, `pont_combat.mjs`,
+`spectateur_combat.mjs`, `grimoire_series.mjs` et `versions_modules.mjs`.
+
 ## v681 — Les images passent à GPT Image 2.6 (Flare et Sunburst)
 
 Nico : « bascule sur 2.6 ; mets les deux en option de choix et le bouton pour tester si ça passe bien » ; « mets les deux

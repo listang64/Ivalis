@@ -815,7 +815,7 @@ function verifierQueJePeuxJouer(file) {
         return;
     }
 
-    const pret = document.getElementById("img-hud-fintour") && window.MODE_BOUTON_FINTOUR === "lancer";
+    const pret = document.getElementById("commandes-combat") && window.MODE_BOUTON_FINTOUR === "lancer";
     const voile = !!window.EVENEMENT_ATTENDU;
     if (pret && !voile) {
         if (typeof window.tracerCombat === "function") {

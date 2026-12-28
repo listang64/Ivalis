@@ -307,6 +307,13 @@ window.afficherFlashDegatToken = function(idCible, ancienneValeur, nouvelleValeu
     // une barre neuve REMPLACE celle de sa ligne au lieu de s'empiler dessus :
     // elle repart de la valeur où l'autre s'arrêtait.
     const voie = (options && options.voie) || (couleur === "#e2c46a" ? "energie" : "vie");
+    // Sur le plateau, la vie est déjà animée par l'arc du pion. Garder les
+    // éclats et les retours temporaires d'énergie et de bouclier.
+    if (!ailleurs && voie === "vie" && couleur !== "#00ffff" && tokenDiv.querySelector(".arc-vie-pion")) {
+        if (eclat) setTimeout(() => { tokenDiv.style.filter = ""; }, 300);
+        window.INTERFACE_COMBAT?.impact(idCible, ancienneValeur, nouvelleValeur, valeurMax);
+        return;
+    }
     let relaie = false;
     tokenDiv.querySelectorAll(".jauge-flash-token").forEach(j => { if (j.dataset.voie === voie) { j.remove(); relaie = true; } });
 
@@ -1082,6 +1089,7 @@ window.hexDistanceCiblage = getHexDistance;
 // =========================================================================
 
 window.VTT_CIBLAGE_MOUSEMOVE = function(e) {
+    if (e.target?.closest?.("#volet-competences, #menu-livre, #sous-menu-livre, #menu-dev-combat")) return;
     if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
     const state = window.ETAT_CIBLAGE;
     if (!state || !state.actif || !state.isZone || state.phaseCiblage === "soutien") return;
@@ -1119,6 +1127,7 @@ window.VTT_CIBLAGE_MOUSEMOVE = function(e) {
 };
 
 window.VTT_CIBLAGE_WHEEL = function(e) {
+    if (e.target?.closest?.("#volet-competences, #menu-livre, #sous-menu-livre, #menu-dev-combat")) return;
     const state = window.ETAT_CIBLAGE;
     if (!state || !state.actif || !state.isZone || state.phaseCiblage === "soutien") return;
     const configSort = window.configCiblage(state);
@@ -2907,7 +2916,7 @@ window.passerAuCiblageDuSoutien = function() {
         window.removeEventListener("touchstart", window.VTT_CIBLAGE_TOUCHSTART, {capture: true, passive: false});
         window.removeEventListener("touchmove", window.VTT_CIBLAGE_TOUCHMOVE, {capture: true, passive: false});
     }
-    document.querySelectorAll(".anneau-ciblage, .bulle-validation-cible, .jauge-cible-ciblage").forEach(el => el.remove());
+    document.querySelectorAll(".anneau-ciblage, .bulle-validation-cible").forEach(el => el.remove());
 
     window.poserBoutonsCibleUnique(state.idCarte);
     const config = window.configCiblage(state);
@@ -3159,50 +3168,12 @@ window.surlignerEffetCarteActif = function(nomEffet) {
     if (cible) cible.classList.add("effet-hd-actif");
 };
 
-// La petite jauge de vie sous une cible potentielle : elle dit d'un coup d'œil
-// s'il reste de quoi l'achever, ou s'il vaut mieux viser ailleurs. Même dessin
-// que la jauge qui apparaît quand un coup porte, mais celle-ci reste affichée
-// tant qu'on choisit sa cible.
-function dessinerJaugeCible(divToken, cibleData) {
-    const pvMax = (window.pvMaxCombattant ? window.pvMaxCombattant(cibleData) : (parseInt(cibleData.PV_Max) || 0) + (parseInt(cibleData.Dev_Mod_PV) || 0));
-    if (pvMax <= 0) return;
-    const pv = cibleData.PV_Actuels !== undefined ? parseInt(cibleData.PV_Actuels) : pvMax;
-    const pct = Math.max(0, Math.min(100, (pv / pvMax) * 100));
-
-    // Au-dessus des murs, à la place du pion (combat.js, porteurAuDessus) : une
-    // cible à demi cachée par la roche garde sa jauge lisible.
-    const porteur = window.porteurAuDessus ? window.porteurAuDessus(divToken) : divToken;
-    let jauge = porteur.querySelector(".jauge-cible-ciblage");
-    if (!jauge) {
-        // Enveloppe SANS "overflow:hidden" : le chiffre des points de vie est posé
-        // au-dessus de la barre, donc en dehors de ses limites. S'il était placé dans
-        // l'élément qui découpe le remplissage, il serait purement et simplement rogné.
-        jauge = document.createElement("div");
-        jauge.className = "jauge-cible-ciblage";
-        jauge.style.cssText = "position:absolute; bottom:-12px; left:50%; transform:translateX(-50%);"
-            + " width:75%; height:6px; z-index:20; pointer-events:none;";
-        jauge.innerHTML = `<div class="fond-jauge-cible" style="position:absolute; inset:0;`
-            + ` background-color:#111; border:1px solid #c2a878; border-radius:3px;`
-            + ` overflow:hidden; box-shadow:0 2px 4px rgba(0,0,0,0.8);">`
-            + `<div class="remplissage-jauge-cible" style="height:100%; width:100%;`
-            + ` background:linear-gradient(to right, #e63946, #ff8b8b); transition:width 0.3s ease;"></div>`
-            + `</div>`
-            + `<div class="texte-jauge-cible" style="position:absolute; bottom:9px; left:50%;`
-            + ` transform:translateX(-50%); font-family:'Cinzel', serif; font-size:11px; font-weight:bold;`
-            + ` color:#ffffff; text-shadow:0 0 3px black, 0 0 5px black, 1px 1px 2px black; white-space:nowrap;`
-            + ` line-height:1;"></div>`;
-        porteur.appendChild(jauge);
-    }
-    jauge.querySelector(".remplissage-jauge-cible").style.width = pct + "%";
-    jauge.querySelector(".texte-jauge-cible").innerText = pv + " / " + pvMax;
-}
-
 window.dessinerAnneauxCiblage = function() {
     // Une créature qui calcule son tour ne montre pas sa visée : cette
     // animation-là se joue au moment du tour, pas avant.
     if (window.CALCUL_IA_SILENCIEUX) return;
     if (!window.ETAT_CIBLAGE || !window.ETAT_CIBLAGE.actif) {
-        document.querySelectorAll(".anneau-ciblage, .bulle-validation-cible, .jauge-cible-ciblage").forEach(el => el.remove());
+        document.querySelectorAll(".anneau-ciblage, .bulle-validation-cible").forEach(el => el.remove());
         return;
     }
 
@@ -3286,8 +3257,6 @@ window.dessinerAnneauxCiblage = function() {
         const divToken = document.getElementById("token-" + idToken);
         
         if (divToken) {
-            dessinerJaugeCible(divToken, cibleData);
-
             let anneau = divToken.querySelector(".anneau-ciblage");
             if (!anneau) {
                 anneau = document.createElement("div");
@@ -3405,7 +3374,7 @@ window.dessinerAnneauxCiblage = function() {
         }
     }
     
-    document.querySelectorAll(".anneau-ciblage, .bulle-validation-cible, .jauge-cible-ciblage").forEach(el => {
+    document.querySelectorAll(".anneau-ciblage, .bulle-validation-cible").forEach(el => {
         // Dans le pion ou dans son porteur au-dessus des murs.
         const parent = el.parentElement;
         const tokenId = parent ? (parent.dataset.pion || parent.id.replace("token-", "")) : "";
@@ -3720,7 +3689,7 @@ window.ajouterMurCiblage = function(idMur) {
 window.nettoyerCiblage = function() {
     window.ETAT_CIBLAGE.actif = false;
     window.surlignerEffetCarteActif(null);
-    document.querySelectorAll(".anneau-ciblage, .bulle-validation-cible, .jauge-cible-ciblage").forEach(el => el.remove());
+    document.querySelectorAll(".anneau-ciblage, .bulle-validation-cible").forEach(el => el.remove());
     
     const svgZone = document.getElementById("svg-zone-ciblage");
     if (svgZone) svgZone.remove();

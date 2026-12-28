@@ -2,7 +2,7 @@
 // ne doit ni déplacer le défilement ni dérober le focus au joueur.
 (() => {
     const groupes = new Map();
-    const titres = { forge: "Forge de compétences", voyage: "Détour du groupe", races: "Peuples", classes: "Classes", carte: "Emplacement du groupe", recit: "Actions du récit", expedition: "Expédition", personnages: "Personnages" };
+    const titres = { combat: "Actions du combat", forge: "Forge de compétences", voyage: "Détour du groupe", races: "Peuples", classes: "Classes", carte: "Emplacement du groupe", recit: "Actions du récit", expedition: "Expédition", personnages: "Personnages" };
     const icones = {
         plume: "M3 21 15 9M6 17Q7 6 22 2L19 9 14 11H18Q15 17 6 17ZM11 21H21",
         narrateur: "M12 6Q7 2 2 5v14q5-3 10 0 5-3 10 0V5q-5-3-10 1v13M5 9l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1",
@@ -18,6 +18,10 @@
         etendard: "M2 21 9 11l4 5 3-3 6 8ZM9 11V2l8 3-8 3",
         quetes: "M7 3h12a2 2 0 0 1 2 2v3h-4M7 3a2 2 0 0 0-2 2v13a3 3 0 0 0 3 3h9a2 2 0 0 0 2-2V5M5 18H2a3 3 0 0 0 3 3h3M9 8h6m-6 4h6m-6 4h4",
         de: "M12 2 21 7v10l-9 5-9-5V7ZM3 7l9-1 9 1-4 9-5 6-5-6ZM7 16h10L12 6Z",
+        sablier: "M5 2h14M5 22h14M7 2v3c0 3 2 5 5 7-3 2-5 4-5 7v3m10-20v3c0 3-2 5-5 7 3 2 5 4 5 7v3",
+        lancer: "M5 20 20 5m-4-1h5v5M5 7l12 12M4 4h5M4 4v5m10 11 6-6M4 14l6 6",
+        valider: "M4 12l5 5L20 6",
+        annuler: "M5 5l14 14m0-14L5 19",
         combat: "M5 22V2m1 2c5-5 7 4 15 0l-3 5 3 4c-8 4-10-5-15 0"
     };
     let nav, piste, gauche, droite, signature, choix = [];
@@ -52,7 +56,7 @@
     let remontee;
     function rendre() {
         if (!nav) return;
-        const source = ["voyage", "races", "classes", "forge", "carte", "recit", "expedition", "personnages"].find(k => groupes.has(k));
+        const source = ["combat", "voyage", "races", "classes", "forge", "carte", "recit", "expedition", "personnages"].find(k => groupes.has(k));
         if (!source || nav.dataset.section !== source) {
             nav.classList.remove("sorti");
             nav.setAttribute("aria-hidden", "true");
