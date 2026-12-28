@@ -64,6 +64,8 @@ export function htmlFiche(m) {
     const ligne = (k, v) => `<div class="stat-monstre"><span>${k}</span><b>${v}</b></div>`;
     return `<div class="fiche-monstre-combat">
         <div class="stats-monstres">
+          ${ligne("Type", echapper(m.palier || m.Palier || "?"))}
+          ${ligne("Classe", echapper(m.archetype || m.Archetype || "?"))}
           ${ligne("Points de vie", `${s.pv} / ${s.pvMax}`)}
           ${ligne("Fatigue", `${s.fatigue} / ${s.fatigueMax}`)}
           ${ligne("Régénération", `${s.regen}`)}

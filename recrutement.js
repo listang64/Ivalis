@@ -229,7 +229,7 @@ ${anatomie}
 Aucun mélange avec un autre peuple. Ne réinvente pas son anatomie. Pour l’attitude, choisis exactement une des postures suivantes : ${POSTURES.join(', ')}.
 Réponds en JSON seul : { "nom": "un prénom (un seul mot, pas un nom connu)", "genre": "Homme ou Femme", "occupation": "son métier d'avant, en quelques mots", "posture": "une des postures proposées", "style": "sa façon de parler, en quelques mots" }`;
     try {
-        const rep = await window.fetchMistral("missions", JSON.stringify({ contents: [{ role: "user", parts: [{ text: consigne }] }], generationConfig: { temperature: 1, responseMimeType: "application/json" } }));
+        const rep = await window.fetchMistral("missions", JSON.stringify({ contents: [{ role: "user", parts: [{ text: consigne }] }], generationConfig: { temperature: 1, responseMimeType: "application/json" } }), { agent: "recrue" });
         const j = await rep.json();
         const o = JSON.parse(j.candidates[0].content.parts[0].text) || {};
         const nom = String(o.nom || "").trim().split(/\s+/)[0];

@@ -77,7 +77,6 @@ const R = window.REGLAGES_COMBAT_RP = {
     messagesLieu: 15,          // Nico : « les 15 derniers messages du chatbox »
     messagesSpawn: 6,          // Nico : « les 6 derniers messages du RP »
     tailleCarte: "1536x1024",  // paysage, comme l'écran de l'iPad
-    qualiteCarte: "medium",    // seule image conservée en qualité moyenne
     visuelsMax: 5,             // au plus cinq pions différents à dessiner
     pionsEnParallele: 2,
     battementMs: 15000,        // le poste qui prépare dit qu'il est là
@@ -234,17 +233,12 @@ const aLesCles = () => {
 // =========================================================================
 //  2. LES IA DE TEXTE (Mistral, JSON)
 // =========================================================================
-// Les décisions du narrateur reprennent sa réflexion configurée.
-async function demanderJSON({ systeme, texte, image, temperature, narrateur }) {
+// `agent` : son modèle et son effort (agents_ia.js).
+async function demanderJSON({ systeme, texte, image, temperature, agent }) {
     const parts = [{ text: texte }];
     if (image) parts.push({ inline_data: { mime_type: "image/jpeg", data: image } });
-    const corps = (avecReflexion) => {
-        const generationConfig = { temperature: temperature === undefined ? 0.4 : temperature, responseMimeType: "application/json" };
-        if (avecReflexion) generationConfig.thinkingConfig = { thinkingLevel: avecReflexion };
-        return JSON.stringify({ systemInstruction: { parts: [{ text: systeme }] }, contents: [{ role: "user", parts }], generationConfig });
-    };
-    const r = narrateur && window.reglagesNarrateur?.();
-    const res = await window.fetchMistral("combat", corps(r?.reflexion));
+    const generationConfig = { temperature: temperature === undefined ? 0.4 : temperature, responseMimeType: "application/json" };
+    const res = await window.fetchMistral("combat", JSON.stringify({ systemInstruction: { parts: [{ text: systeme }] }, contents: [{ role: "user", parts }], generationConfig }), { agent });
     const data = await res.json();
     if (!res.ok || data.error) throw new Error((data.error && data.error.message) || `Mistral ${res.status}`);
     if (typeof window.ajouterTokens === "function" && data.usageMetadata) window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);
@@ -304,7 +298,7 @@ async function demanderVerdict(texteMJ, messages, auCamp) {
     liste.forEach((m, i) => { if (m && (m.Est_Narration_IA || m.Auteur_ID === "MJ")) debut = i; });
     const depuis = liste.slice(Math.max(0, debut)).map(m => `${m.Auteur_Nom || "?"} : ${sansHtml(m.Texte)}`).join("\n");
     return demanderJSON({
-        systeme: PROMPT_COMBAT, temperature: 0.2,
+        agent: "combat-detection", systeme: PROMPT_COMBAT, temperature: 0.2,
         texte: `--- LES DERNIERS MESSAGES ---\n${depuis || "(aucun)"}\n\n--- LA RÉPONSE QUE LE MAÎTRE DU JEU VIENT DE DONNER ---\n${sansHtml(texteMJ)}`
             + reglesDuClan(auCamp)
     });
@@ -557,7 +551,7 @@ async function decrireLeLieu() {
     const [messages, lieu] = await Promise.all([lireMessages(R.messagesLieu), contexteDuLieu(partie)]);
     let r = null;
     try {
-        r = await demanderJSON({ systeme: PROMPT_LIEU, temperature: 0.7,
+        r = await demanderJSON({ agent: "combat-lieu", systeme: PROMPT_LIEU, temperature: 0.7,
             texte: `${lieu.texte || "--- LE LIEU ---\n(aucune fiche : déduis-le du récit)"}\n\n--- LES ${R.messagesLieu} DERNIERS MESSAGES ---\n${messages}` });
     } catch (e) { console.error("[MIA_CHAMP_DE_BATAILLE] Description impossible :", e); }
     const enBatiment = !!(lieu.env && lieu.env.type === "Bâtiment");
@@ -596,14 +590,15 @@ async function genererImageCarte(prompt) {
     const cle = (localStorage.getItem("ivalis_OPENAI_API_KEY") || "").trim();
     if (!cle) throw new Error("Aucune clé OpenAI");
     const delais = [5000, 15000, 30000];
-    for (const model of ["gpt-image-2", "gpt-image-1.5", "gpt-image-1"]) {
+    const quality = window.AGENTS_IA.lire("image-carte").effort;
+    for (const { model } of window.AGENTS_IA.modelesImage("image-carte")) {
         for (let tentative = 0; tentative < 3; tentative++) {
             let statut = 0, texte = "";
             try {
                 const rep = await fetch("https://api.openai.com/v1/images/generations", {
                     method: "POST",
                     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cle },
-                    body: JSON.stringify({ model, prompt, n: 1, size: R.tailleCarte, quality: R.qualiteCarte, output_format: "png", moderation: "low" })
+                    body: JSON.stringify({ model, prompt, n: 1, size: R.tailleCarte, quality, output_format: "png", moderation: "low" })
                 });
                 statut = rep.status; texte = await rep.text();
             } catch (e) { texte = "error code: 1015"; }
@@ -699,7 +694,7 @@ async function composerLesEnnemis() {
     // 1. CEUX DU RÉCIT, ET COMBIEN.
     let analyse = null;
     try {
-        analyse = await demanderJSON({ systeme: PROMPT_ENNEMIS, temperature: 0.6,
+        analyse = await demanderJSON({ agent: "combat-ennemis", systeme: PROMPT_ENNEMIS, temperature: 0.6,
             texte: `--- LE MONDE ---\n${monde}\n\n--- CE QUI A DÉCLENCHÉ LE COMBAT ---\n${c.Raison || ""} ${c.Adversaires ? "(adversaires : " + c.Adversaires + ")" : ""}\n\n--- LES PNJ NOMMÉS PRÉSENTS ---\n${listePnj}${combatsRecents}\n\n--- LES ${R.messagesLieu} DERNIERS MESSAGES ---\n${messages}` });
     } catch (e) { console.error("[MIA_ENNEMIS] Analyse impossible :", e); }
     const apparition = Math.max(1, Math.min(4, Math.round(Number(analyse && analyse.nombre) || 1)));
@@ -714,7 +709,7 @@ async function composerLesEnnemis() {
     if (tous.length) {
         const slots = tous.map((x, i) => `${i + 1}. ${x.moment} — ${ROLES[x.m.archetype] || x.m.archetype} — stature ${x.m.palier}${x.m.leader ? " — LEADER" : ""}`).join("\n");
         try {
-            habits = await demanderJSON({ systeme: PROMPT_HABILLAGE, temperature: 0.8,
+            habits = await demanderJSON({ agent: "combat-habillage", systeme: PROMPT_HABILLAGE, temperature: 0.8,
                 texte: `--- LE MONDE ---\n${monde}\n\n--- CE QUI A DÉCLENCHÉ LE COMBAT ---\n${c.Raison || ""} ${c.Adversaires ? "(adversaires : " + c.Adversaires + ")" : ""}\n\n--- LES ENNEMIS DU RÉCIT ---\n${JSON.stringify((analyse && analyse.ennemis) || [])}\n\n--- LES IDÉES DE RENFORTS ---\n${JSON.stringify((analyse && analyse.renforts) || [])}\n\n--- LES PNJ NOMMÉS PRÉSENTS ---\n${listePnj}\n\n--- LA COMPOSITION TIRÉE (${tous.length} créatures) ---\n${slots}` });
         } catch (e) { console.error("[MIA_ENNEMIS] Habillage impossible :", e); }
     }
@@ -1056,8 +1051,8 @@ async function peindreLeTerrain() {
     if (img) try {
         // v312 — Nico : « l'IA qui analyse le terrain pour le peindre fait beaucoup trop
         // de murs partout : mets-lui la même IA payante que le narrateur, pour qu'elle
-        // réfléchisse et peigne mieux la map ».
-        const r = await demanderJSON({ systeme: PROMPT_TERRAIN, temperature: 0.2, image: imageNue(img), narrateur: true,
+        // réfléchisse et peigne mieux la map ». (v677) Elle a son propre réglage.
+        const r = await demanderJSON({ agent: "combat-terrain", systeme: PROMPT_TERRAIN, temperature: 0.2, image: imageNue(img),
             texte: `--- LE LIEU DU COMBAT ---\n${(c.Lieu && c.Lieu.Titre) || ""}${c.Lieu && c.Lieu.Interieur ? " (intérieur)" : ""}\n${(c.Lieu && c.Lieu.Description) || ""}` });
         elements = Array.isArray(r && r.elements) ? r.elements : [];
     } catch (e) { console.error("🖌️ [MIA_TERRAIN_COMBAT] Zones impossibles :", e); }
@@ -1083,7 +1078,7 @@ async function peindreLeTerrain() {
     const point = (yx) => Array.isArray(yx) && yx.length === 2 && yx.every(v => Number.isFinite(Number(v))) ? { x: Number(yx[1]) / 1000 * L, y: Number(yx[0]) / 1000 * H } : null;
     let r = null;
     if (img) try {
-        r = await demanderJSON({ systeme: PROMPT_SPAWN, temperature: 0.4, image: imageZones(img, cases, taille, deja),
+        r = await demanderJSON({ agent: "combat-positions", systeme: PROMPT_SPAWN, temperature: 0.4, image: imageZones(img, cases, taille, deja),
             texte: `--- LES ${R.messagesSpawn} DERNIERS MESSAGES DU RÉCIT ---\n${await lireMessages(R.messagesSpawn)}` });
     } catch (e) { console.error("[MIA_SPAWN] Placement impossible :", e); }
     const pH = point(r && r.heros), pE = point(r && r.ennemis);
@@ -1803,7 +1798,7 @@ async function ecrireLesRepliques() {
         return `- ${nom} (${[f.Race, f.Occupation].filter(Boolean).join(", ") || "?"})` + (f.__caractere ? ` — caractère : ${f.__caractere}` : "")
             + (f.__humeur ? ` — humeur : ${f.__humeur}` : "") + (f.Style_De_Parole ? ` — façon de parler : ${f.Style_De_Parole}` : "")
             + (f.Description_Physique ? ` — allure : ${String(f.Description_Physique).slice(0, 200)}` : ""); };
-    const r = await demanderJSON({ systeme: PROMPT_REPLIQUES, temperature: 0.9,
+    const r = await demanderJSON({ agent: "combat-repliques", systeme: PROMPT_REPLIQUES, temperature: 0.9,
         texte: `--- CE QUI A DÉCLENCHÉ LE COMBAT ---\n${c.Raison || ""}\n\n--- LES PNJ NOMMÉS QU'AFFRONTENT LES HÉROS ---\n${noms.map(decrire).join("\n")}\n\n--- LES ${R.messagesLieu} DERNIERS MESSAGES ---\n${messages}` });
     const phrases = (l, n) => (Array.isArray(l) ? l : []).map(x => String(x || "").trim().slice(0, 240)).filter(Boolean).slice(0, n);
     const repliques = noms.map(nom => {

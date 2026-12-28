@@ -211,45 +211,7 @@ const versionsDuMessage = () => p.evaluate(() => {
   return [{ t: ajout.t, ...ajout.data }, ...majs];
 });
 
-// =========================================================================
-titre("1. LES RÉGLAGES DU NARRATEUR : 3.8 FLASH EN RÉFLEXION MOYENNE, BASSE OU ARGON AU CHOIX");
-// =========================================================================
-await section(async () => {
-  const r = await p.evaluate(() => {
-    localStorage.removeItem("ivalis_MJ_MODELE"); localStorage.removeItem("ivalis_MJ_REFLEXION");
-    const defaut = typeof window.reglagesNarrateur === "function" ? window.reglagesNarrateur() : null;
-    const modele = document.getElementById("mj-modele"), reflexion = document.getElementById("mj-reflexion");
-    const options = (s) => s ? Array.from(s.options).map(o => o.value) : [];
-    const fenetre = document.getElementById("etape-ia-parametre");
-    return { defaut, modeles: options(modele), reflexions: options(reflexion), dansLaFenetre: !!(fenetre && modele && fenetre.contains(modele) && fenetre.contains(reflexion)),
-             titre: fenetre ? fenetre.querySelector("h2").textContent : "" };
-  });
-  verifier("par défaut : Gemini 3.8 Flash, réflexion moyenne", !!r.defaut && r.defaut.modele === "gemini-3.8-flash" && r.defaut.reflexion === "medium", JSON.stringify(r.defaut));
-  verifier("Paramètres : le choix du modèle (3.8 Flash, Argon, Flash-Lite)", ["gemini-3.8-flash", "gemini-4-argon", "gemini-flash-lite-latest"].every(m => r.modeles.includes(m)), r.modeles.join(", "));
-  verifier("Paramètres : la réflexion moyenne ou basse", r.reflexions.includes("medium") && r.reflexions.includes("low"), r.reflexions.join(", "));
-  if (process.env.V291_CAPTURES) {
-    await p.evaluate(() => { document.querySelectorAll('body > div[id^="ecran-"]').forEach(e => e.style.display = e.id === "ecran-jeu" ? "block" : "none");
-      const f = document.getElementById("etape-ia-parametre"); window.__cachesV291 = [];
-      for (let e = f; e && e !== document.body; e = e.parentElement) { window.__cachesV291.push([e, e.style.cssText]); e.style.display = e === f ? "block" : (getComputedStyle(e).display === "none" ? "block" : e.style.display); e.style.opacity = "1"; e.style.visibility = "visible"; }
-      f.style.position = "fixed"; f.style.left = "50%"; f.style.top = "50%"; f.style.transform = "translate(-50%, -50%)"; f.style.zIndex = "99999"; });
-    await p.waitForTimeout(300);
-    await p.locator("#etape-ia-parametre").screenshot({ path: process.env.V291_CAPTURES + "/v291_reglages.png" });
-    await p.evaluate(() => { (window.__cachesV291 || []).forEach(([e, css]) => { e.style.cssText = css; }); });
-  }
-  verifier("dans la fenêtre des réglages du narrateur (avec la température)", r.dansLaFenetre && /narrateur/i.test(r.titre), r.titre);
-  const s = await p.evaluate(() => {
-    window.naviguerFenetre = window.naviguerFenetre || (() => {});
-    document.getElementById("mj-modele").value = "gemini-4-argon";
-    document.getElementById("mj-reflexion").value = "low";
-    window.sauvegarderTemperature();
-    const apres = window.reglagesNarrateur();
-    localStorage.setItem("ivalis_MJ_MODELE", "un-modele-inconnu"); localStorage.setItem("ivalis_MJ_REFLEXION", "n'importe");
-    const repli = window.reglagesNarrateur();
-    return { stocke: [localStorage.getItem("ivalis_MJ_MODELE"), localStorage.getItem("ivalis_MJ_REFLEXION")], apres, repli };
-  });
-  verifier("Sauvegarder garde Argon et la réflexion basse", s.apres.modele === "gemini-4-argon" && s.apres.reflexion === "low", JSON.stringify(s.apres));
-  verifier("un réglage inconnu revient à 3.8 Flash, réflexion moyenne", s.repli.modele === "gemini-3.8-flash" && s.repli.reflexion === "medium", JSON.stringify(s.repli));
-});
+// (v677) 1. Les réglages du narrateur sont devenus ceux de toutes les IA : corrections_v677.mjs.
 
 // =========================================================================
 titre("2. LE TOUR DU MJ : LA REQUÊTE, LE FLUX, LE MESSAGE QUI PART AVANT LA FIN");
@@ -354,8 +316,8 @@ await section(async () => {
     const req = route.request(), headers = { "Access-Control-Allow-Origin": "*" };
     verifier("clé Mistral uniquement dans l’en-tête", req.headers().authorization === "Bearer fictive-mistral" && !req.url().includes("fictive"));
     if (req.method() === "GET") {
-      verification = req.url() === "https://api.mistral.ai/v1/models/mistral-5-flash";
-      return route.fulfill({ headers, json: { id: "mistral-5-flash" } });
+      verification ||= req.url() === "https://api.mistral.ai/v1/models/mistral-5-flash";
+      return route.fulfill({ headers, json: { id: req.url().split("/").pop() } });
     }
     demandes.push(req.postDataJSON());
     if (refus) return route.fulfill({ status: 401, headers, json: { message: "Refus simulé" } });
@@ -372,12 +334,12 @@ await section(async () => {
     window.ouvrirClesApi();
     document.getElementById("cle-mistral").value = "  fictive-mistral  ";
     document.getElementById("btn-sauvegarder-cles").click();
-    const modele = document.getElementById("mj-modele");
-    modele.value = "mistral-5-flash";
-    modele.dispatchEvent(new Event("change"));
-    document.getElementById("mj-reflexion").value = "high";
+    // (v677) Un choix s'enregistre aussitôt (agents_ia.js) : plus de bouton « Sauvegarder ».
+    const effort = document.querySelector('[data-agent="narrateur"] [data-champ="effort"]');
+    effort.value = "high";
+    effort.dispatchEvent(new Event("change", { bubbles: true }));
     document.getElementById("mj-caracteres-input").value = 2045;
-    window.sauvegarderTemperature();
+    window.syncCaracteresNarrateur("input");
   });
   await p.reload({ waitUntil: "domcontentloaded" });
   await p.waitForTimeout(1000);
@@ -386,7 +348,7 @@ await section(async () => {
     window.ouvrirClesApi();
     document.getElementById("mj-verifier").click();
     return document.getElementById("cle-mistral").value === "fictive-mistral" &&
-      document.getElementById("mj-modele").value === "mistral-5-flash" && document.getElementById("mj-reflexion").value === "high";
+      ["modele", "effort"].map(c => document.querySelector(`[data-agent="narrateur"] [data-champ="${c}"]`).value).join() === "mistral-5-flash,high";
   }));
   await attendreQue(() => verification, 3000);
   verifier("vérifier le modèle ne génère rien", verification && !demandes.length);

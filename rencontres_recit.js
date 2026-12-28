@@ -104,7 +104,7 @@ Pour chacun, un résumé de 5 à 8 mots (« bandits sur la route d'Aulis »).
 Réponds en JSON seul : {"rencontres":[{"type":"...","resume":"..."}]}`;
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: String(texte).slice(-14000) }] }],
         generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: "application/json" } });
-    const rep = await window.fetchMistral("rencontres", corps, { modele: "mistral-5-flash" });
+    const rep = await window.fetchMistral("rencontres", corps, { agent: "rencontres" });
     if (!rep.ok) throw new Error("statut " + rep.status);
     const data = await rep.json();
     if (data.usageMetadata && typeof window.ajouterTokens === "function") window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);

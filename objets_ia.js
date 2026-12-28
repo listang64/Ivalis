@@ -164,7 +164,7 @@ Trois à quatre phrases par objet. Utilise l'outil 'decrireObjets'.` + (options 
             toolConfig: { functionCallingConfig: { mode: "ANY" } },
             generationConfig: { temperature }
         });
-        const res = await window.fetchMistral("combat", corps);
+        const res = await window.fetchMistral("combat", corps, { agent: "objets" });
         const data = await res.json();
         const appel = (data.candidates?.[0]?.content?.parts || []).find(p => p.functionCall)?.functionCall;
         (appel?.args?.objets || []).forEach(o => {
@@ -304,11 +304,11 @@ async function reserverCreneauImage() {
 // Le même compteur pour tous les dessins du jeu (illustrations des compétences).
 window.reserverCreneauImage = reserverCreneauImage;
 
-// Le dessin lui-même. Mêmes réglages que les pions — gpt-image-2, qualité
-// basse, PNG — mais en carré et sans image de référence : l'objet n'existe
+// Le dessin lui-même, en PNG comme les pions, mais en carré et sans image de référence : l'objet n'existe
 // nulle part ailleurs, il n'y a rien à ressembler.
 window.dessinerObjet = async function(prompt, cles) {
     const delais = [5000, 15000, 30000];
+    const { modele, effort } = window.AGENTS_IA.lire("image-objet");
 
     for (let tentative = 0; tentative < 3; tentative++) {
         await reserverCreneauImage();
@@ -319,11 +319,11 @@ window.dessinerObjet = async function(prompt, cles) {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
                 body: JSON.stringify({
-                    model: "gpt-image-2",
+                    model: modele,
                     prompt,
                     n: 1,
                     size: "1024x1024",
-                    quality: "low",
+                    quality: effort,
                     output_format: "png",
                     moderation: "low"
                 })
@@ -620,13 +620,9 @@ window.promptAvatarArmure = function(armure, perso) {
 };
 
 // L'appel au dessinateur, avec DEUX images jointes. La même cascade de modèles
-// que les pions : gpt-image-2 d'abord, les précédents en repli.
+// que les pions : le modèle choisi d'abord, les autres en repli.
 async function dessinerAvatarHabille(blobPersonnage, blobArmure, cles, prompt) {
-    const modeles = [
-        { model: "gpt-image-2" },
-        { model: "gpt-image-1.5", input_fidelity: "high" },
-        { model: "gpt-image-1", input_fidelity: "high" }
-    ];
+    const modeles = window.AGENTS_IA.modelesImage("image-tenue"), qualite = window.AGENTS_IA.lire("image-tenue").effort;
     const delais = [5000, 15000, 30000];
 
     for (const candidat of modeles) {
@@ -642,7 +638,7 @@ async function dessinerAvatarHabille(blobPersonnage, blobArmure, cles, prompt) {
             if (blobArmure) form.append("image[]", blobArmure, "armure.png");
             form.append("n", "1");
             form.append("size", "1024x1536");
-            form.append("quality", "low");
+            form.append("quality", qualite);
             form.append("output_format", "png");
             if (candidat.input_fidelity) form.append("input_fidelity", candidat.input_fidelity);
 

@@ -25,11 +25,6 @@ import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.
 const CLE_FILE = "ivalis_illustrations_en_attente";
 // Patience croissante, puis deux minutes entre chaque essai, sans fin.
 window.DELAIS_ILLUSTRATION = [5000, 15000, 30000, 60000, 120000];
-const MODELES_IMAGE = [
-    { model: "gpt-image-2" },
-    { model: "gpt-image-1.5", input_fidelity: "high" },
-    { model: "gpt-image-1", input_fidelity: "high" }
-];
 // Le fond posé sous les transparences des images de référence.
 const FOND_REFERENCES = "#808080";
 // LE FORMAT UNIQUE DES ILLUSTRATIONS : 1250 × 1000 (5:4), celui de la fenêtre
@@ -43,7 +38,7 @@ window.FORMAT_ILLUSTRATION = { largeur: 1250, hauteur: 1000 };
 // Elles sont maintenant dessinées en paysage (le format d'un plan de cinéma,
 // moins rogné pour la fenêtre 5:4) et en qualité moyenne, envoyées en PNG
 // sans perte, et livrées en q_auto,f_auto.
-window.DESSIN_ILLUSTRATION = { taille: "1536x1024", qualite: "low" };
+window.DESSIN_ILLUSTRATION = { taille: "1536x1024" };
 
 const dormir = (ms) => new Promise(r => setTimeout(r, ms));
 const sansBalises = (t) => String(t || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
@@ -310,7 +305,7 @@ Appelle l'outil ecrirePromptImage avec le prompt (100 à 200 mots).`;
                         parameters: { type: "OBJECT", properties: { prompt: { type: "STRING" } }, required: ["prompt"] }
                     }] }],
                     toolConfig: { functionCallingConfig: { mode: "ANY" } }
-                }));
+                }), { agent: "competence-scene" });
             data = await reponse.json();
         } catch (e) {
             throw new Saturee("Mistral injoignable (" + (e.message || e) + ")");
@@ -356,14 +351,15 @@ async function imagesDeReference(perso, armes) {
 }
 
 async function dessinerIllustration(prompt, blobs, cles) {
-    for (const candidat of MODELES_IMAGE) {
+    const qualite = window.AGENTS_IA.lire("image-competence").effort;
+    for (const candidat of window.AGENTS_IA.modelesImage("image-competence")) {
         if (typeof window.reserverCreneauImage === "function") await window.reserverCreneauImage();
         const form = new FormData();
         form.append("model", candidat.model);
         form.append("prompt", prompt);
         form.append("n", "1");
         form.append("size", window.DESSIN_ILLUSTRATION.taille);
-        form.append("quality", window.DESSIN_ILLUSTRATION.qualite);
+        form.append("quality", qualite);
         form.append("output_format", "png");
         if (candidat.input_fidelity) form.append("input_fidelity", candidat.input_fidelity);
         // Le personnage EN PREMIER : c'est lui que la scène doit montrer.
@@ -373,7 +369,7 @@ async function dessinerIllustration(prompt, blobs, cles) {
         let entetes = { "Authorization": "Bearer " + cles.openai };
         if (!blobs.length) {
             const json = { model: candidat.model, prompt, n: 1, size: window.DESSIN_ILLUSTRATION.taille,
-                           quality: window.DESSIN_ILLUSTRATION.qualite, output_format: "png" };
+                           quality: qualite, output_format: "png" };
             corps = JSON.stringify(json);
             entetes = { ...entetes, "Content-Type": "application/json" };
         }

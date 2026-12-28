@@ -244,6 +244,10 @@
 @media (max-width: 1100px) { .piste-frise button { padding: 0 .76em; } }
 @media (prefers-reduced-motion: reduce) { #sous-menu-livre, #sous-menu-livre.sorti { transition: none; } }
 
+/* (v677) Un combat en cours, en rouge, à la place du lieu. */
+.piste-frise button[data-cle="combat"], .piste-frise button[data-cle="combat"]:is(:enabled:hover, :focus-visible) { color: #ff7a66; }
+.piste-frise button[data-cle="combat"] svg { stroke: #ff5a45; }
+
 /* Le sceau de lecture et les commandes réservées au meneur. */
 .piste-frise button[data-cle="lecture"]:enabled {
   background: linear-gradient(90deg, transparent, #752612ad 16% 84%, transparent);

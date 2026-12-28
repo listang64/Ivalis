@@ -106,7 +106,7 @@ async function inventerLieu(c, region, graine, terrain, nomsExistants, lieuxProc
             systemInstruction: { parts: [{ text: promptLieu(region, graine, terrain, nomsExistants, lieuxProches, impose) }] },
             contents: [{ role: "user", parts: [{ text: "Fais naître ce lieu." }] }],
             generationConfig: { temperature, responseMimeType: "application/json" }
-        }));
+        }), { agent: "poi" });
     const json = await rep.json();
     if (!rep.ok || json.error) throw new Error((json.error && json.error.message) || `Mistral ${rep.status}`);
     const l = JSON.parse(json.candidates[0].content.parts[0].text);

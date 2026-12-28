@@ -216,7 +216,7 @@ RÈGLES :
             contents: [{ role: "user", parts: [{ text: description + recit }] }],
             tools: outils,
             toolConfig: { functionCallingConfig: { mode: "ANY" } }
-        }));
+        }), { agent: "techniques" });
         const data = await res.json();
         const creatures = data.candidates?.[0]?.content?.parts?.find(p => p.functionCall)?.functionCall?.args?.creatures;
         if (!Array.isArray(creatures)) throw new Error(data.error?.message || "réponse sans noms");

@@ -20,7 +20,7 @@ test("Mistral reçoit le texte, la référence et les paramètres des outils", a
             { function: { name: "deciderJets", arguments: '{"jets":["force"]}' } }
         ] } }] });
     };
-    runInNewContext(lire("mistral_narrateur.js"), {
+    runInNewContext(lire("agents_ia.js") + lire("mistral_narrateur.js"), {
         window, fetch, Response, AbortSignal, localStorage: { getItem: k => k === "ivalis_MISTRAL_API_KEY" ? "test" : null }
     });
     const res = await window.fetchMistral("arbitre", {
@@ -29,7 +29,7 @@ test("Mistral reçoit le texte, la référence et les paramètres des outils", a
             jets: { type: "ARRAY", items: { type: "STRING" } }
         } } }] }],
         toolConfig: { functionCallingConfig: { mode: "ANY" } }
-    });
+    }, { agent: "arbitre" });
     assert.equal(appels.length, 1);
     const {url, opts} = appels[0], corps = JSON.parse(opts.body);
     assert.equal(url, "https://api.mistral.ai/v1/chat/completions");
@@ -153,7 +153,7 @@ function plume(repondre, niveau = "high") {
         DEPENSES_IA: { noterAppoint: (...args) => depenses.push(args) }
     };
     const storage = { ivalis_MISTRAL_API_KEY: "test", ivalis_MJ_REFLEXION_MISTRAL: niveau };
-    runInNewContext(lire("mistral_narrateur.js"), {
+    runInNewContext(lire("agents_ia.js") + lire("mistral_narrateur.js"), {
         window, Response, AbortSignal, localStorage: { getItem: nom => storage[nom], setItem: (nom,v) => { storage[nom] = v; } },
         fetch: async (_, opts) => {
             requetes.push(JSON.parse(opts.body));
@@ -161,7 +161,7 @@ function plume(repondre, niveau = "high") {
         }
     });
     const ecrire = signal => window.MISTRAL_NARRATEUR.recrire("Le livre", "Dire bonjour", signal);
-    return { requetes, tokens, depenses, ecrire, ia: window.MISTRAL_NARRATEUR };
+    return { requetes, tokens, depenses, ecrire, ia: window.AGENTS_IA };
 }
 
 const prose = () => Response.json({
@@ -216,13 +216,13 @@ test("La plume ne rejoue ni un refus de contenu, ni une erreur réseau ou de cl�
 
 test("Les paroles et actions ont leur propre niveau de réflexion", async () => {
     const { ia, ecrire, requetes } = plume(prose, "high");
-    assert.equal(ia.lireReflexionPlume(), "high");
-    ia.reglerReflexionPlume("max");
-    assert.equal(ia.lireReflexion(), "high");
-    ia.reglerReflexion("low");
+    assert.equal(ia.lire("plume").effort, "high");
+    ia.regler("plume", { effort: "max" });
+    assert.equal(ia.lire("narrateur").effort, "high");
+    ia.regler("narrateur", { effort: "low" });
     await ecrire();
     assert.equal(requetes[0].reasoning_effort, "max");
-    assert.equal(ia.lireReflexion(), "low");
+    assert.equal(ia.lire("narrateur").effort, "low");
 });
 
 const destination = { source: "lieux", mode: "aller", nom: "Arcaï", cibleId: "L-ARCAI" };

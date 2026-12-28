@@ -26,7 +26,6 @@ export const ATTENTE_IA_MS = 6000;
 // dialogues de trois personnes qui pop en même temps : un délai » ; « faire parler un PNJ quand pas de réponse après un
 // certain temps (en pause si la fenêtre est fermée chez tous les joueurs) » ; « le vote fini, 10 secondes, puis le
 // conseil se ferme et on revient au camp ».
-export const MODELE_CONSEIL = "mistral-5-flash";
 export const SILENCE_MS = 45000, RELANCES_MAX = 2, FERMETURE_APRES_VOTE_MS = 10000;
 export const pauseEntreRepliques = (texte) => Math.min(4200, 1400 + 28 * String(texte || "").length);
 const attendre = (ms) => new Promise(r => setTimeout(r, ms));
@@ -237,11 +236,8 @@ async function memoire() {
 // (v501) L'IA des discussions privées (discussion_privee.js) : rapide, peu de réflexion.
 async function appelIA(prompt, historique) {
     if (typeof window.fetchMistral !== "function") return "";
-    const appel = (modele) => {
-        const generationConfig = { temperature: 0.95, maxOutputTokens: 1500, responseMimeType: "application/json", ...(modele === MODELE_CONSEIL ? { thinkingConfig: { thinkingLevel: "low" } } : {}) };
-        return window.fetchMistral("discussion", JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: historique }] }], generationConfig }), { modele });
-    };
-    let rep = await appel(MODELE_CONSEIL);
+    const generationConfig = { temperature: 0.95, maxOutputTokens: 1500, responseMimeType: "application/json" };
+    const rep = await window.fetchMistral("discussion", JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: historique }] }], generationConfig }), { agent: "conseil" });
     const j = await rep.json();
     return (((j.candidates || [])[0] || {}).content || {}).parts?.filter(p => !p.thought).map(p => p.text || "").join("") || "";
 }

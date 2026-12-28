@@ -149,7 +149,7 @@ export async function genererMissions(difficultes, options) {
         contents: [{ role: "user", parts: [{ text: "Rédige les missions." }] }],
         generationConfig: { temperature: 1.0, responseMimeType: "application/json" }
     });
-    const rep = await window.fetchMistral("missions", corps);
+    const rep = await window.fetchMistral("missions", corps, { agent: "quetes" });
     const json = await rep.json();
     if (!rep.ok || json.error) throw new Error((json.error && json.error.message) || `Mistral ${rep.status}`);
     let liste = JSON.parse(json.candidates[0].content.parts[0].text);
@@ -367,16 +367,14 @@ Réponds UNIQUEMENT en JSON :
   "issues": { "reussite": "…", "reussite_partielle": "…", "echec": "…" }
 }`;
 }
-async function appelJson(prompt, consigne, modele) {
+async function appelJson(prompt, consigne, agent) {
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: consigne }] }],
                                    generationConfig: { temperature: 0.9, responseMimeType: "application/json" } });
-    if (modele === "mistral-5-flash") return window.MISTRAL_NARRATEUR.demanderJSON(corps, "missions");
-    let rep = await window.fetchMistral("missions", corps, modele ? { modele } : undefined);
+    const rep = await window.fetchMistral("missions", corps, { agent });
     const json = await rep.json();
     if (!rep.ok || json.error) throw new Error((json.error && json.error.message) || `Mistral ${rep.status}`);
     return JSON.parse(json.candidates[0].content.parts[0].text);
 }
-const modeleNarrateur = () => { try { return (window.reglagesNarrateur && window.reglagesNarrateur().modele) || ""; } catch (e) { return ""; } };
 // Prendre une tâche de préparation (le plan, le lieu) : un seul poste, 5 minutes.
 async function prendre(champ) {
     const id = idPartie();
@@ -410,11 +408,9 @@ export async function preparerMission() {
             } catch (e) { console.error("Missions : le lieu de la mission", e); await setDoc(refMission(id), { Lieu_En_Creation: deleteField() }, { merge: true }); }
         }
         // Le plan.
-        const modelePlan = modeleNarrateur();
-        const clePlan = modelePlan === "mistral-5-flash" ? window.MISTRAL_NARRATEUR.cle() : window.cleMistral?.("missions");
-        if (!(missionEnCours && missionEnCours.Plan) && clePlan && await prendre("Plan_En_Cours")) {
+        if (!(missionEnCours && missionEnCours.Plan) && window.cleMistral?.("missions") && await prendre("Plan_En_Cours")) {
             try {
-                const plan = await appelJson(promptPlan(d.Mission, d.Mission.Lieu), "Prépare le plan de cette mission.", modelePlan);
+                const plan = await appelJson(promptPlan(d.Mission, d.Mission.Lieu), "Prépare le plan de cette mission.", "quete-plan");
                 await setDoc(refMission(id), { Plan: plan, Plan_En_Cours: deleteField() }, { merge: true });
             } catch (e) { console.error("MIA_PLAN_MISSION :", e); await setDoc(refMission(id), { Plan_En_Cours: deleteField() }, { merge: true }); }
         }
@@ -527,7 +523,7 @@ Lis le dernier passage du Narrateur et dis seulement ce qu'il établit clairemen
 Réponds en JSON : { "etapes_accomplies": [numéros], "statut": "en_cours" | "reussie" | "echouee", "resume": "une phrase sur ce qui vient de se passer pour la mission (ou \"\")" }
 "reussie" seulement si l'objectif est accompli ; "echouee" seulement si la mission est perdue sans retour possible.`;
     let r;
-    try { r = await appelJson(prompt, `Le passage du Narrateur :\n${String(texteMJ).slice(0, 6000)}`); } catch (e) { console.warn("MIA_SUIVI_MISSION :", e); return null; }
+    try { r = await appelJson(prompt, `Le passage du Narrateur :\n${String(texteMJ).slice(0, 6000)}`, "quete-suivi"); } catch (e) { console.warn("MIA_SUIVI_MISSION :", e); return null; }
     // (v451) Le rythme : une étape au plus par tour — celle en cours —, et pas avant son nombre de tours minimum.
     const av = d.Avancement || { Etapes: {}, Journal: [] };
     const tours = (Number(av.Tours_Etape) || 0) + 1;

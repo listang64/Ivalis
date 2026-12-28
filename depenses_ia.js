@@ -37,6 +37,7 @@
     const TARIFS_GEMINI = [
         // https://docs.mistral.ai/models/mistral-5-flash (catalogue LiteLLM 1.116.0.dev1)
         { motif: /^mistral-5-flash$/, periodes: [{ entree: 0.21, cache: 0.025, sortie: 0.60 }] },
+        { motif: /^mistral-5-nano$/, periodes: [{ entree: 0.105, cache: 0.0125, sortie: 0.30 }] },
         { motif: /^gemini-3\.8-flash/, periodes: [{ jusqua: "2026-12-31", entree: 0.75, sortie: 3.75 }, { entree: 1.50, sortie: 7.50 }] },
         { motif: /^gemini-4-argon/,    periodes: [{ jusqua: "2026-11-30", entree: 2.00, sortie: 10.00 }, { entree: 4.00, sortie: 20.00 }] },
         { motif: /flash-lite/,         periodes: [{ entree: 0.30, sortie: 2.50 }] }
@@ -301,7 +302,7 @@
         return x.toLocaleString("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales }) + " €";
     };
     const dollars = (v) => "$" + Number(v || 0).toFixed(4);
-    const nomModele = (m) => ({ "mistral-5-flash": "Mistral 5 Flash", "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
+    const nomModele = (m) => ({ "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano", "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
     const reflexionFr = (r) => r === "low" ? "basse" : r === "medium" ? "moyenne" : r === "high" ? "élevée" : r === "max" ? "maximale" : "";
     const echapper = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 

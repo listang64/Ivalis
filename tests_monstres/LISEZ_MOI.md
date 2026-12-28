@@ -13154,6 +13154,19 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v677 — « Combat en cours » dans le récit, type et classe des monstres, réglages de toutes les IA
+
+Demande de Nico : dans le récit, pendant un combat, « Combat en cours » en rouge à la place de l'emplacement, qui y mène et disparaît à la fin ; sur les fiches des monstres (engrenage du combat), leur type et leur classe ; dans Paramètres, refaire le réglage des IA avec toutes celles du jeu, pour choisir le modèle et l'effort de chacune, et ajouter la nouvelle IA la moins chère de Mistral.
+
+- `grimoire_recit.js` : de la préparation à la fin du combat, « Combat en cours » remplace le lieu dans le sous-menu (l'ancien « Rejoindre le combat » disparaît) ; en rouge dans `menu_livre.css`.
+- `fiches_monstres.js` : « Type » (Petit, Normal, Boss) et « Classe » (TANK, DPS CAC…).
+- `agents_ia.js` (nouveau) : la liste des 57 IA (46 de texte, 11 d'images), leurs modèles, leurs efforts, leurs choix (dans le navigateur, `ivalis_AGENTS_IA`) et la fenêtre « Réglages des IA ». Un nouvel appel d'IA doit y déclarer son agent et le donner à `fetchMistral` (`{ agent }`) ou lire `AGENTS_IA.lire` / `AGENTS_IA.modelesImage` pour une image.
+- `mistral_narrateur.js` : le modèle et l'effort viennent de l'agent. Au-delà de l'effort bas, plus de plafond de sortie et des délais courts allongés (la réflexion compte dedans).
+- Par défaut, rien ne change : Mistral 5 Flash en effort bas, images en qualité basse (moyenne pour la carte de combat). La réflexion déjà choisie pour le narrateur et pour « Dire » et « Faire » est reprise.
+- Mistral 5 Nano (`mistral-5-nano`) : disponible pour chaque IA de texte ; son tarif est dans `depenses_ia.js`.
+
+Bancs : `corrections_v677.mjs` (chaque appel nomme un agent, chaque agent est branché, son réglage part vraiment) ; `recit_mistral`, `recit_sous_menu`, `corrections_v291`, `v395` et `v523` adaptés à la nouvelle fenêtre.
+
 ## v676 — une zone au contact part dès qu'elle touche un héros
 
 Vu en jouant les 767 techniques du vrai Grimoire (export de Nico) avec une créature : elle se plaçait là où sa zone prenait

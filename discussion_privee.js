@@ -28,7 +28,6 @@ import { chargerPortraitPrive } from "./portraits_prives.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { collection, query, where, getDocs, getDoc, orderBy, doc, setDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
-export const MODELE = "mistral-5-flash";
 export const LASSITUDE = 12;          // au-delà, il peut se lasser
 export const MAX_ECHANGES = 20;       // au-delà, il s'en va
 const PARTIES = "Systeme_Parties";
@@ -154,13 +153,9 @@ async function demanderReplique(d, k) {
         : n >= MAX_ECHANGES ? `\n\n(La discussion a assez duré : c'est ta dernière réplique, "partir": true.)`
         : n >= LASSITUDE ? `\n\n(La discussion dure depuis un moment : tu peux y mettre fin si tu veux.)` : "";
     const texte = `--- LA DISCUSSION ---\n${transcription(d.lignes, d.heros.prenom || nomHeros(d.heros), d.nomPnj)}${fin}\n\nÀ toi, ${d.nomPnj}.`;
-    const appel = async (modele) => {
-        const generationConfig = { temperature: 0.9, maxOutputTokens: 1200, responseMimeType: "application/json" };
-        if (modele === MODELE) generationConfig.thinkingConfig = { thinkingLevel: "low" };
-        const corps = JSON.stringify({ systemInstruction: { parts: [{ text: promptPnj(d, k) }] }, contents: [{ role: "user", parts: [{ text: texte }] }], generationConfig });
-        return window.fetchMistral("discussion", corps, { modele });
-    };
-    let rep = await appel(MODELE);
+    const corps = JSON.stringify({ systemInstruction: { parts: [{ text: promptPnj(d, k) }] }, contents: [{ role: "user", parts: [{ text: texte }] }],
+        generationConfig: { temperature: 0.9, maxOutputTokens: 1200, responseMimeType: "application/json" } });
+    const rep = await window.fetchMistral("discussion", corps, { agent: "discussion" });
     if (!rep.ok) throw new Error("statut " + rep.status);
     const data = await rep.json();
     if (data.usageMetadata && typeof window.ajouterTokens === "function") window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);

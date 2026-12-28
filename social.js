@@ -184,7 +184,7 @@ Utilise l'outil 'donnerAmes', une entrée par personnage, avec son nom exact.`;
         contents: [{ role: "user", parts: [{ text: JSON.stringify(personnages) }] }],
         tools: outils, toolConfig: { functionCallingConfig: { mode: "ANY" } }, generationConfig: { temperature: 0.9 } });
     try {
-        const rep = await window.fetchMistral("social", corps);
+        const rep = await window.fetchMistral("social", corps, { agent: "ames" });
         const data = await rep.json();
         const appel = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || []).find(x => x.functionCall && x.functionCall.name === "donnerAmes");
         const rendu = {};
@@ -360,7 +360,7 @@ async function demanderScene(presents, texteJoueurs, texteMJ) {
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: promptSocial(presents) }] },
         contents: [{ role: "user", parts: [{ text: `--- LE RÉCIT DES JOUEURS DEPUIS LA DERNIÈRE RÉPONSE DU MAÎTRE DU JEU ---\n${texteJoueurs || ""}\n\n--- LA RÉPONSE DU MAÎTRE DU JEU ---\n${texteMJ || ""}` }] }],
         tools: OUTIL_SOCIAL, toolConfig: { functionCallingConfig: { mode: "ANY" } }, generationConfig: { temperature: 0.2 } });
-    const rep = await window.fetchMistral("social", corps);
+    const rep = await window.fetchMistral("social", corps, { agent: "relations" });
     const data = await rep.json();
     const appel = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || []).find(x => x.functionCall && x.functionCall.name === "noterScene");
     return (appel && appel.functionCall.args) || { evenements: [] };
@@ -554,7 +554,7 @@ async function demanderMemoire(nom, memoire, vieux) {
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: promptMemoire(nom) }] },
         contents: [{ role: "user", parts: [{ text: `--- LA MÉMOIRE À LONG TERME DE ${nom.toUpperCase()} ---\n${memoire || "(vide)"}\n\n--- SES ${vieux.length} SOUVENIRS LES PLUS ANCIENS ---\n${souvenirs}` }] }],
         generationConfig: { temperature: 0.3, responseMimeType: "application/json" } });
-    const rep = await window.fetchMistral("social", corps);
+    const rep = await window.fetchMistral("social", corps, { agent: "memoire" });
     if (!rep || !rep.ok) throw new Error("statut " + (rep && rep.status));
     const data = await rep.json();
     if (data.usageMetadata && typeof window.ajouterTokens === "function") window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);

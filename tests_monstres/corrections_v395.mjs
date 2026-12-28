@@ -209,7 +209,7 @@ await section(async () => {
     entrees: [...document.querySelectorAll(".entree-parametre")].map(x => x.textContent.trim()) }));
   verifier("ouvert : trois catégories, aquarellées", r.cats.join() === "mj,monde,atelier" && r.lavis, JSON.stringify(r.cats));
   verifier("les réglages qui restent y sont tous",
-    ["Instructions de l'IA", "Réglages du narrateur", "Dépenses du MJ", "Clés API", "Effets de combat", "Races de l'univers", "Monstres", "Apparitions", "Butin", "Studio d'animation"].every(t => r.entrees.includes(t)), r.entrees.join(" / "));
+    ["Instructions de l'IA", "Réglages des IA", "Dépenses du MJ", "Clés API", "Effets de combat", "Races de l'univers", "Monstres", "Apparitions", "Butin", "Studio d'animation"].every(t => r.entrees.includes(t)), r.entrees.join(" / "));
   verifier("le mode DEV a sa case", await visible("#grimoire-param-dev"));
   await cap("parametres-categories");
 });
@@ -238,11 +238,11 @@ await section(async () => {
   await p.waitForTimeout(300);
   const rr = { vue: await vueParam(), calque: await visible("#grimoire-param-large"), classe: await p.evaluate(() => document.getElementById("grimoire-param-large").className + " " + getComputedStyle(document.getElementById("grimoire-param-large")).opacity), parent: await p.evaluate(() => document.getElementById("etape-gestion-effets").parentNode.id) };
   verifier("« Retour aux paramètres » : les catégories, le tableau rangé", rr.vue === "menu" && !rr.calque && rr.parent === "conteneur-parametres", JSON.stringify(rr));
-  // Le narrateur : son « Sauvegarder » revient aussi aux catégories.
+  // (v677) Les réglages des IA prennent la double page ; leur « Retour » revient aussi aux catégories.
   await cliquer("#grimoire-param-narrateur"); await p.waitForTimeout(300);
-  verifier("Réglages du narrateur : sa page", await visible("#grimoire-page-4 #etape-ia-parametre"));
-  await p.evaluate(() => window.sauvegarderTemperature()); await p.waitForTimeout(200);
-  verifier("« Sauvegarder » : retour aux catégories", (await vueParam()) === "menu");
+  verifier("Réglages des IA : la double page", await visible("#grimoire-param-large #etape-ia-parametre"));
+  await p.evaluate(() => window.naviguerFenetre("etape-ia-parametre", "etape-menu-outils")); await p.waitForTimeout(200);
+  verifier("« Retour » : retour aux catégories", (await vueParam()) === "menu");
   // Le mode DEV, coché à la main.
   const avant = await p.evaluate(() => localStorage.getItem("ivalis_DEV_MODE"));
   await cliquer("#grimoire-param-dev"); await p.waitForTimeout(200);

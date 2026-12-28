@@ -208,7 +208,7 @@ Si oui, utilise l'outil 'selectionnerPNJ'. Sinon, ne fais rien.`;
     };
 
     try {
-        const reponse = await window.fetchMistral("recit", JSON.stringify(bodyRequete));
+        const reponse = await window.fetchMistral("recit", JSON.stringify(bodyRequete), { agent: "casting" });
         const data = await reponse.json();
         const candidat = data.candidates?.[0];
         if (!candidat) return [];
@@ -254,7 +254,8 @@ async function genererDecor(description, dossier) {
 
     const promptOpenAI = await window.promptDecorRecit(description);
 
-    const payloadOpenAI = { model: "gpt-image-2", prompt: promptOpenAI, output_format: "webp", n: 1, size: "1792x1024", quality: "low", moderation: "low" };
+    const { modele: model, effort: quality } = window.AGENTS_IA.lire("image-decor");
+    const payloadOpenAI = { model, prompt: promptOpenAI, output_format: "webp", n: 1, size: window.AGENTS_IA.tailleImage(model, "1792x1024"), quality, moderation: "low" };
 
     let tentative = 0, succes = false, texteReponseOpenAI = "";
     const delais = [5000, 15000, 30000];
@@ -373,7 +374,7 @@ ATTENTION - RÈGLE ABSOLUE ANTI-ANTICIPATION : Voir un lieu de loin, en entendre
                 systemInstruction: { parts: [{ text: promptSysteme }] },
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, toolConfig: { functionCallingConfig: { mode: "ANY" } }
-            }));
+            }), { agent: "batiments" });
 
         const data = await res.json();
         const args = data.candidates?.[0]?.content?.parts?.[0]?.functionCall?.args;
@@ -568,8 +569,9 @@ Respecte exactement cette morphologie, les proportions, le visage, la peau et le
                     "(peau, cheveux, tenue, métal, contours). Ses couleurs sont celles qu'il aurait en plein soleil. " +
                     "Le personnage doit être vu de trois quart, regardant vers la gauche, cadré en plan américain (coupé aux genoux). Ne dessine aucun texte.";
 
-    // LE PAYLOAD (gpt-image-2 + PNG)
-    const payloadOpenAI = { model: "gpt-image-2", prompt: promptOpenAI, output_format: "png", n: 1, size: "1024x1792", quality: "low", moderation: "low" };
+    // LE PAYLOAD (PNG)
+    const { modele: model, effort: quality } = window.AGENTS_IA.lire("image-pnj");
+    const payloadOpenAI = { model, prompt: promptOpenAI, output_format: "png", n: 1, size: window.AGENTS_IA.tailleImage(model, "1024x1792"), quality, moderation: "low" };
 
     let tentative = 0, succes = false, texteReponseOpenAI = "";
     const delais = [5000, 15000, 30000];
@@ -916,7 +918,7 @@ ${contexteScene}`;
                 contents: [{ role: "user", parts: [{ text: historique4 }] }],
                 tools: outils, toolConfig: { functionCallingConfig: { mode: "ANY" } },
                 generationConfig: { temperature: 0.9 }
-            }));
+            }), { agent: "pnj-prepares" });
         const data = await res.json();
         const appel = (data.candidates?.[0]?.content?.parts || []).find(p => p.functionCall && p.functionCall.name === "preparerPNJ");
         const fiches = [];
@@ -996,7 +998,7 @@ Si oui, utilise l'outil 'signalerNoms' pour lister leurs prénoms. Sinon, liste 
                 tools: outilsDetection, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } },
                 generationConfig: { temperature: 0.0 } // 🔻 Température FROIDE pour la détection
-            }));
+            }), { agent: "pnj-detection" });
 
         const dataDet = await resDet.json();
         const appelsDet = dataDet.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1104,7 +1106,7 @@ Utilise l'outil 'creerNouveauxPNJ' pour générer leurs fiches.`;
                 tools: outilsCreation, 
                 toolConfig: { functionCallingConfig: { mode: "ANY" } }, 
                 generationConfig: { temperature: temperatureAleatoire } 
-            }));
+            }), { agent: "pnj-creation" });
 
         const dataCrea = await resCrea.json();
         const appelsCrea = dataCrea.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1183,7 +1185,7 @@ Utilise l'outil 'deplacerPNJ' pour lister les noms exacts de ceux qui partagent 
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } }
-            }));
+            }), { agent: "pnj-deplacement" });
 
         const data = await res.json();
         const appelsOutils = data.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1306,7 +1308,7 @@ RÈGLES ABSOLUES (SOUS PEINE D'ERREUR CRITIQUE) :
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } }
-            }));
+            }), { agent: "stigmates" });
 
         const data = await res.json();
         const appelsOutils = data.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1383,7 +1385,7 @@ Si l'action est banale, ne fais rien.`;
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } }
-            }));
+            }), { agent: "reputation" });
 
         const data = await res.json();
         const appelsOutils = data.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1455,7 +1457,7 @@ Sinon, ne fais rien.`;
                 contents: [{ role: "user", parts: [{ text: texteMJ }] }],
                 tools: outils, 
                 toolConfig: { functionCallingConfig: { mode: "AUTO" } }
-            }));
+            }), { agent: "pnj-morts" });
 
         const data = await res.json();
         const appelsOutils = data.candidates?.[0]?.content?.parts?.filter(p => p.functionCall).map(p => p.functionCall);
@@ -1574,19 +1576,14 @@ window.masquerEcranAttente = function() {
     if (overlay) overlay.remove();
 };
 
-const MODELE_NARRATEUR_DEFAUT = "mistral-5-flash";
-window.MODELES_NARRATEUR = [{ id: MODELE_NARRATEUR_DEFAUT, nom: "Mistral 5 Flash", reflexion: true }];
 // (v523) Nico : « dans les options du narrateur, une jauge chiffrée pour limiter le nombre de caractères de ses
 // réponses, sur une base de 1700 ». Entre 600 et 4000.
 const CARACTERES_NARRATEUR_DEFAUT = 1700, CARACTERES_NARRATEUR_MIN = 600, CARACTERES_NARRATEUR_MAX = 4000;
 window.CARACTERES_NARRATEUR = { defaut: CARACTERES_NARRATEUR_DEFAUT, min: CARACTERES_NARRATEUR_MIN, max: CARACTERES_NARRATEUR_MAX };
 window.reglagesNarrateur = function () {
-    const modele = MODELE_NARRATEUR_DEFAUT;
-    let reflexion = "low", caracteres = NaN;
-    try {
-        reflexion = window.MISTRAL_NARRATEUR.lireReflexion();
-        caracteres = Number(localStorage.getItem("ivalis_MJ_CARACTERES"));
-    } catch (e) {}
+    const { modele, effort: reflexion } = window.AGENTS_IA.lire("narrateur");
+    let caracteres = NaN;
+    try { caracteres = Number(localStorage.getItem("ivalis_MJ_CARACTERES")); } catch (e) {}
     caracteres = Number.isFinite(caracteres) && caracteres > 0 ? Math.round(Math.min(CARACTERES_NARRATEUR_MAX, Math.max(CARACTERES_NARRATEUR_MIN, caracteres))) : CARACTERES_NARRATEUR_DEFAUT;
     return { modele, reflexion, caracteres };
 };
@@ -1600,15 +1597,6 @@ window.consigneLongueurNarrateur = function (caracteres) {
 - Agréable à lire, et toujours une pointe d'humour (une remarque, un détail cocasse, une petite moquerie complice), même quand la scène est grave.`;
 };
 
-// Le corps de la requête pour un modèle : la réflexion n'est demandée qu'aux
-// modèles qui en ont une.
-function corpsNarrateur(base, modele, reflexion) {
-    const fiche = window.MODELES_NARRATEUR.find(m => m.id === modele);
-    const generationConfig = { ...base.generationConfig };
-    if (fiche && fiche.reflexion) generationConfig.thinkingConfig = { thinkingLevel: reflexion };
-    return JSON.stringify({ ...base, generationConfig });
-}
-
 // Le texte d'un morceau de réponse, sans les pensées du modèle.
 const texteDesParts = (data) => ((data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
     .filter(p => typeof p.text === "string" && !p.thought).map(p => p.text).join("");
@@ -1618,7 +1606,7 @@ const texteDesParts = (data) => ((data && data.candidates && data.candidates[0] 
 // bloc (JSON) est acceptée aussi. Rend { texte, tokens } ; une erreur HTTP
 // porte son statut (`e.statut`).
 async function appelNarrateurEnFlux(corps, surTexte) {
-    const reponse = await window.MISTRAL_NARRATEUR.envoyer(JSON.parse(corps), true);
+    const reponse = await window.MISTRAL_NARRATEUR.envoyer(corps, { agent: "narrateur", stream: true });
     if (!reponse.ok) {
         let message = `Erreur: ${reponse.status}`;
         try { const d = await reponse.json(); if (d && d.error && d.error.message) message = d.error.message; } catch (e) {}
@@ -1627,7 +1615,7 @@ async function appelNarrateurEnFlux(corps, surTexte) {
     let texte = "", tokens = 0, usage = null, fin = "";
     const lireMorceau = (data) => {
         if (!data) return;
-        data = window.MISTRAL_NARRATEUR.morceau(data);
+        data = window.MISTRAL_NARRATEUR.morceau(data, window.AGENTS_IA.lire("narrateur").modele);
         if (data.error) { const err = new Error(data.error.message || "Erreur"); err.statut = data.error.code; throw err; }
         // (v430) Pourquoi la réponse s'arrête (STOP, MAX_TOKENS…) : une réponse coupée se reprend.
         const c0 = data.candidates && data.candidates[0];
@@ -1752,7 +1740,7 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
                                                                { role: "user", parts: [{ text: consigne }] }] };
             try {
                 const base = texteTotal;
-                const r = await appelNarrateurEnFlux(corpsNarrateur(corpsReprise, modele, reglages.reflexion),
+                const r = await appelNarrateurEnFlux(corpsReprise,
                                                      surTexte ? (t) => { texteRecu = joindre(base, t); surTexte(texteRecu); } : null);
                 if (r.usage && window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, r.usage);
                 if (typeof window.ajouterTokens === "function") window.ajouterTokens(r.tokens);
@@ -1767,7 +1755,7 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
     for (let tentative = 1; tentative <= maxTentatives; tentative++) {
         try {
             console.log(`✍️ [Narrateur] ${modele} (réflexion ${reglages.reflexion}) — tentative ${tentative}/${maxTentatives}`);
-            const { texte, tokens, usage, fin } = await appelNarrateurEnFlux(corpsNarrateur(bodyRequete, modele, reglages.reflexion), relais);
+            const { texte, tokens, usage, fin } = await appelNarrateurEnFlux(bodyRequete, relais);
             // Les dépenses du tour (v293, depenses_ia.js) : ce que le narrateur a lu et écrit.
             if (usage && window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, usage);
             if (!texte.trim()) throw new Error("réponse vide");
@@ -1776,7 +1764,7 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
         } catch (erreur) {
             console.warn(`⚠️ [Narrateur] Échec tentative ${tentative} (${modele}) :`, erreur.message);
             if (dejaEnvoye) return await reprendre(texteRecu, "COUPURE");
-            const message = erreur.message.startsWith("Mistral") ? erreur.message : "Mistral 5 Flash n’a pas pu terminer le récit.";
+            const message = erreur.message.startsWith("Mistral") ? erreur.message : window.AGENTS_IA.MODELES.texte[modele] + " n’a pas pu terminer le récit.";
             if (window.afficherAlerteCles) window.afficherAlerteCles(message);
             else alert(message);
             return null;
@@ -1842,9 +1830,7 @@ const DELAI_ARBITRE_MS = 20000;
 // v304 : Nico, « l'IA qui détermine les lancers de dés semble ne pas
 // fonctionner : j'ai fait plein d'actions qui mériteraient des lancers ». Sa
 // consigne la poussait à refuser (« liste vide : le cas le plus fréquent ») ;
-// elle penche maintenant vers le jet, et c'est le modèle du Narrateur
-// (Mistral 5 Flash, réflexion basse) qui arbitre.
-const MODELE_ARBITRE = "mistral-5-flash";
+// elle penche maintenant vers le jet. (Son modèle et son effort : agents_ia.js.)
 
 const sansBalises = (t) => String(t || "").replace(/<[^>]+>/g, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
 const estJetDeDes = (m) => /^🎲 Jet de /.test(sansBalises(m.Texte));
@@ -1932,32 +1918,28 @@ Réponds avec l'outil 'deciderJets'. Liste vide seulement si aucune action ne m�
             }
         }]
     }];
-    const corps = (modele) => JSON.stringify({
+    const corps = JSON.stringify({
         systemInstruction: { parts: [{ text: promptSysteme }] },
         contents: [{ role: "user", parts: [{ text: texte }] }],
         tools: outils, toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: ["deciderJets"] } },
-        generationConfig: modele === MODELE_ARBITRE ? { temperature: 0, thinkingConfig: { thinkingLevel: "low" } } : { temperature: 0 }
+        generationConfig: { temperature: 0 }
     });
-    const essayer = async (modele, delai) => {
-        const controle = typeof AbortController === "function" ? new AbortController() : null;
-        const minuteur = controle ? setTimeout(() => controle.abort(), delai) : null;
-        try {
-            const rep = await window.fetchMistral("arbitre", corps(modele), { signal: controle?.signal });
-            if (!rep.ok) throw new Error(`${modele} : statut ${rep.status}`);
-            const data = await rep.json();
-            const parts = (data.candidates?.[0]?.content?.parts) || [];
-            const appel = parts.find(p => p.functionCall && p.functionCall.name === "deciderJets");
-            if (appel) return (appel.functionCall.args && appel.functionCall.args.jets) || [];
-            // Pas d'appel d'outil : une réponse en JSON, peut-être.
-            const brut = parts.filter(p => typeof p.text === "string" && !p.thought).map(p => p.text).join("");
-            const m = brut.match(/\{[\s\S]*\}/);
-            if (m) { const j = JSON.parse(m[0]); if (Array.isArray(j.jets)) return j.jets; }
-            throw new Error(`${modele} : réponse sans décision`);
-        } finally { if (minuteur) clearTimeout(minuteur); }
+    const essayer = async () => {
+        const rep = await window.fetchMistral("arbitre", corps, { agent: "arbitre", delai: DELAI_ARBITRE_MS });
+        if (!rep.ok) throw new Error(`statut ${rep.status}`);
+        const data = await rep.json();
+        const parts = (data.candidates?.[0]?.content?.parts) || [];
+        const appel = parts.find(p => p.functionCall && p.functionCall.name === "deciderJets");
+        if (appel) return (appel.functionCall.args && appel.functionCall.args.jets) || [];
+        // Pas d'appel d'outil : une réponse en JSON, peut-être.
+        const brut = parts.filter(p => typeof p.text === "string" && !p.thought).map(p => p.text).join("");
+        const m = brut.match(/\{[\s\S]*\}/);
+        if (m) { const j = JSON.parse(m[0]); if (Array.isArray(j.jets)) return j.jets; }
+        throw new Error("réponse sans décision");
     };
     window.__erreurArbitre = "";
     try {
-        const bruts = await essayer(MODELE_ARBITRE, DELAI_ARBITRE_MS);
+        const bruts = await essayer();
         // Seulement des héros qui ont agi, des caractéristiques qui existent,
         // une difficulté connue, un jet par héros.
         const auteurs = new Set(etat.actions.map(m => m.Auteur_ID));
@@ -2240,7 +2222,7 @@ window.declencherTourIA = async function(options) {
 
     // 🔻 SÉCURITÉ : VÉRIFICATION DES CLÉS API 🔻
     const manque = [];
-    if (!window.MISTRAL_NARRATEUR.cle()) manque.push("Mistral 5 Flash");
+    if (!window.MISTRAL_NARRATEUR.cle()) manque.push("Mistral");
     if (!localStorage.getItem("ivalis_OPENAI_API_KEY")) manque.push("OpenAI");
     if (!globalThis.IMAGES.pret()) manque.push("Cloudinary");
     if (manque.length) {
@@ -2782,7 +2764,7 @@ Ne mentionne JAMAIS les mécaniques de jeu (jets de dés, tours de parole). Écr
                         systemInstruction: { parts: [{ text: promptChronique }] },
                         contents: [{ role: "user", parts: [{ text: historiqueComplet }] }],
                         generationConfig: { temperature: 0.7 } 
-                    }));
+                    }), { agent: "chronique" });
 
                 const dataChronique = await resChronique.json();
                 const texteResume = dataChronique.candidates?.[0]?.content?.parts?.[0]?.text;

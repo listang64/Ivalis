@@ -50,7 +50,7 @@ await testerEnPartie(async ({p, wait, select})=>{
     window.__sons = [];
     window.jouerSonEvenement = id => __sons.push(id);
     window.__requetes=[]
-    localStorage.ivalis_MISTRAL_API_KEY='test'; MISTRAL_NARRATEUR.reglerReflexion('low'); MISTRAL_NARRATEUR.reglerReflexionPlume('max')
+    localStorage.ivalis_MISTRAL_API_KEY='test'; AGENTS_IA.regler('plume', { effort: 'max' })
     window.SpeechRecognition=class{start(){window.__micro=this}stop(){this.onend()}}
     const originalAudio=window.AudioContext
     window.AudioContext=class extends originalAudio {

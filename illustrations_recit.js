@@ -6,7 +6,6 @@ import { doc, updateDoc, setDoc, getDocs, collection, query, where } from "https
 const R = window.REGLAGES_ILLUSTRATIONS = window.REGLAGES_ILLUSTRATIONS || {
     actif: true,
     ecart: 2,                 // au plus une illustration toutes les N réponses du Narrateur
-    qualite: "low",
     portraitsMax: 2,          // portraits pleine page par réponse, au plus
 };
 
@@ -74,10 +73,10 @@ async function demanderAgent({ texteJoueurs, texteMJ, pnjConnus, decorActuel }, 
         contents: [{ role: "user", parts: [{ text: `--- LES HÉROS ---\n${heros || "(aucun)"}\n\n--- LES PNJ DE LA SCÈNE (avec portrait) ---\n${pnj.join(" ; ") || "(aucun)"}\n\n--- CADRE ACTUEL ---\n${decorActuel || "(selon le récit)"}\n\n--- HISTORIQUE RÉCENT ---\n${texteJoueurs || "(rien)"}\n\n--- LA RÉPONSE DU NARRATEUR ---\n${texteMJ}` }] }],
         generationConfig: { responseMimeType: "application/json" }
     };
-    let rep = await window.fetchMistral("illustrateur", JSON.stringify(corps));
+    let rep = await window.fetchMistral("illustrateur", JSON.stringify(corps), { agent: "illustrateur" });
     // Après un refus HTTP des paramètres, réessayer une fois sans imposer le format à l’API.
     if (rep?.status === 400 || rep?.status === 422) {
-        rep = await window.fetchMistral("illustrateur", JSON.stringify({ ...corps, generationConfig: {} }));
+        rep = await window.fetchMistral("illustrateur", JSON.stringify({ ...corps, generationConfig: {} }), { agent: "illustrateur" });
     }
     if (!rep || !rep.ok) throw new Error("MIA_ILLUSTRATEUR : HTTP " + (rep && rep.status));
     const j = await rep.json();
@@ -249,16 +248,16 @@ async function preparerScene(avis, groupe, connus) {
 
 async function dessiner({texte, blobs}) {
     const cles = lireCles();
-    const modeles = ["gpt-image-2", "gpt-image-1.5", "gpt-image-1"];
+    const quality = window.AGENTS_IA.lire("image-recit").effort;
     const delais = [5000, 15000, 30000];
     let json = null, taille = "", dernierStatut = 0;
-    for (const model of modeles) {
+    for (const { model } of window.AGENTS_IA.modelesImage("image-recit")) {
         taille = TAILLES[model] || "1536x1024";
         for (let essai = 0; essai < 3 && !json; essai++) {
             let statut = 0, rep = "";
             try {
                 const headers = { Authorization: "Bearer " + cles.openai };
-                const params = { model, prompt: texte, n: 1, size: taille, quality: R.qualite, output_format: "png" };
+                const params = { model, prompt: texte, n: 1, size: taille, quality, output_format: "png" };
                 let body;
                 if (blobs.length) {
                     body = new FormData();

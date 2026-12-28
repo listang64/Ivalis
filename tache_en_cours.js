@@ -85,7 +85,7 @@ export async function detecter(texteMJ, messages) {
     const derniers = (messages || []).slice(-6).map(m => `${m.Auteur_Nom || "?"} : ${String(m.Texte_Livre || m.Texte || "").replace(/<[^>]+>/g, " ").slice(0, 400)}`);
     const corps = JSON.stringify({ contents: [{ role: "user", parts: [{ text: CP.promptDetectionTache(texteMJ, derniers) }] }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } });
     let t = null;
-    try { const rep = await window.fetchMistral("missions", corps); const j = await rep.json(); t = CP.lireDetectionTache(j.candidates[0].content.parts[0].text); }
+    try { const rep = await window.fetchMistral("missions", corps, { agent: "taches" }); const j = await rep.json(); t = CP.lireDetectionTache(j.candidates[0].content.parts[0].text); }
     catch (e) { console.warn("[MIA_TACHE] :", e); return null; }
     if (!t) return null;
     console.log(`📜 [MIA_TACHE] Une nouvelle tâche acceptée dans le RP : « ${t.titre} ».`);

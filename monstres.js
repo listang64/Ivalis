@@ -1202,7 +1202,7 @@ RÈGLES :
             tools: outils,
             toolConfig: { functionCallingConfig: { mode: "ANY" } }
         });
-        const res = await window.fetchMistral("combat", corps);
+        const res = await window.fetchMistral("combat", corps, { agent: "bestiaire" });
 
         const data = await res.json();
         const appel = data.candidates?.[0]?.content?.parts?.find(p => p.functionCall)?.functionCall;

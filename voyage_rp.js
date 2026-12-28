@@ -524,12 +524,12 @@ function regionsPourLIA(A) {
     return Object.values(window.CARTES_REGIONALES || {}).filter(c => c && c.numero > 0)
         .map(c => ({ numero: c.numero, nom: c.nom, ici: !!(A && c.numero === A.Region), voisine: !!(A && c.numero !== A.Region && voisines(A.Region, c.numero)) }));
 }
-async function appelerMistral(prompt, texte, usage, signal) {
+async function appelerMistral(prompt, texte, agent, delai) {
     if (typeof window.fetchMistral !== "function") return null;
     const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: texte }] }],
         generationConfig: { temperature: 0, responseMimeType: "application/json" } });
-    const rep = await window.fetchMistral(usage, corps, { modele: "mistral-5-flash", signal });
-    if (!rep || !rep.ok) throw new Error(`MIA (${usage}) : statut ${rep && rep.status}`);
+    const rep = await window.fetchMistral("voyage", corps, { agent, delai });
+    if (!rep || !rep.ok) throw new Error(`MIA (${agent}) : statut ${rep && rep.status}`);
     const data = await rep.json();
     return ((data.candidates?.[0]?.content?.parts) || []).filter(p => typeof p.text === "string" && !p.thought).map(p => p.text).join("");
 }
@@ -598,7 +598,7 @@ Réponds uniquement en JSON avec un booléen : {"libre":true} ou {"libre":false}
     const brut = await appelerMistral(prompt, JSON.stringify({
         situation: String(d.Situation || "").slice(0, 300),
         lieu: ouEstLeGroupe(positionDepart(), d), recit
-    }), "voyage", AbortSignal.timeout(12000));
+    }), "voyage-depart", 12000);
     const verdict = JSON.parse(brut || "{}");
     if (typeof verdict?.libre !== "boolean") throw new Error("Verdict de départ incomplet");
     return verdict.libre;
@@ -696,7 +696,7 @@ Seul "joueurs" peut exprimer une décision actuelle. "contexte" puis "suiteDuNar
 Réponds "aucun" si le groupe est détenu, encerclé sans issue, ne peut ni quitter les lieux ni fuir, si une évasion reste à résoudre, ou si un obstacle empêche encore le départ. Une tentative ne prouve pas sa réussite. Tiens compte d'une libération ou d'une issue effectivement ouverte depuis.
 Réponds "aucun" en l'absence de volonté claire, en cas de doute, pour une simple mention de direction ou un projet abandonné, annulé ou déjà accompli.
 Ne signale dans autresActions que les actions encore à résoudre. Si le départ est libre et décidé, une direction suffit. Pour « nous partons vers l’est », action aller, direction est, region 0, cibleId et nom vides.`,
-        texte, "voyage");
+        texte, "voyage-destination");
     if (!brut) throw new Error("Analyse du voyage indisponible");
     // Une réponse interrompue n'est pas une décision narrative.
     const reponse = JSON.parse(brut.replace(/^```(json)?|```$/g, "").trim());
@@ -728,7 +728,7 @@ async function noterLesLieuxCites(texteMJ) {
     const ici = (d.Lieu_Actuel && lieux()[d.Lieu_Actuel] && lieux()[d.Lieu_Actuel].nom) || (auCamp() ? "le camp du clan" : "en pleine nature");
     let liste = [];
     try {
-        const brut = await appelerMistral(promptLieuxCites({ ici, regions: regionsPourLIA(A).map(r => ({ numero: r.numero, nom: r.nom })) }), t.slice(-6000), "voyage");
+        const brut = await appelerMistral(promptLieuxCites({ ici, regions: regionsPourLIA(A).map(r => ({ numero: r.numero, nom: r.nom })) }), t.slice(-6000), "lieux-cites");
         const j = JSON.parse(String(brut || "").replace(/^```(json)?|```$/g, "").trim() || "{}");
         liste = (Array.isArray(j.lieux) ? j.lieux : []).filter(l => l && String(l.nom || "").trim().length >= 3).slice(0, 4);
     } catch (e) { console.warn("[MIA_LIEUX] Lecture impossible :", e); return []; }

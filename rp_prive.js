@@ -17,7 +17,6 @@ import { chargerPortraitPrive } from "./portraits_prives.js?v=1";
 import { db } from "./firebase-config.js?v=2";
 import { doc, getDoc, getDocs, setDoc, updateDoc, addDoc, collection, query, where } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
-export const MODELE = "mistral-5-flash";
 const PARTIES = "Systeme_Parties";
 const G = () => window.GRIMOIRE;
 const D = () => (window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.dessins) || {};
@@ -81,12 +80,9 @@ const transcription = (s) => s.messages.map(m => m.qui === "pj" ? `${nomHeros(s.
 async function appelMJ(s, consigne) {
     if (typeof window.fetchMistral !== "function") throw new Error("Pas d'IA.");
     const k = await s.k;
-    const appel = (modele) => {
-        const generationConfig = { temperature: 0.95, maxOutputTokens: 1500, ...(modele === MODELE ? { thinkingConfig: { thinkingLevel: "low" } } : {}) };
-        return window.fetchMistral("discussion", JSON.stringify({ systemInstruction: { parts: [{ text: promptMJ(s, k) }] },
-            contents: [{ role: "user", parts: [{ text: `--- LA SCÈNE JUSQU'ICI ---\n${transcription(s) || "(elle commence)"}\n\n${consigne}` }] }], generationConfig }), { modele });
-    };
-    let rep = await appel(MODELE);
+    const rep = await window.fetchMistral("discussion", JSON.stringify({ systemInstruction: { parts: [{ text: promptMJ(s, k) }] },
+        contents: [{ role: "user", parts: [{ text: `--- LA SCÈNE JUSQU'ICI ---\n${transcription(s) || "(elle commence)"}\n\n${consigne}` }] }],
+        generationConfig: { temperature: 0.95, maxOutputTokens: 1500 } }), { agent: "moment" });
     const j = await rep.json();
     const t = (((j.candidates || [])[0] || {}).content || {}).parts?.filter(x => !x.thought).map(x => x.text || "").join("") || "";
     return String(t).trim();

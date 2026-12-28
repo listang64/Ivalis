@@ -186,7 +186,7 @@ async function demanderTerrain(decoupe, pos, lieux) {
     const res = await window.fetchMistral("environnement", JSON.stringify({
             contents: [{ role: "user", parts: [{ text: promptTerrain(pos, lieux) }, { inline_data: { mime_type: "image/jpeg", data: decoupe.base64 } }] }],
             generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
-        }));
+        }), { agent: "terrain" });
     const data = await res.json();
     if (!res.ok || data.error) throw new Error((data.error && data.error.message) || `Mistral ${res.status}`);
     const texte = data.candidates?.[0]?.content?.parts?.[0]?.text || "";

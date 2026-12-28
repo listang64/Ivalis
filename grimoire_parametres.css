@@ -114,3 +114,18 @@
 .tirette-synthese::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: calc(var(--u) * 3.8); height: calc(var(--u) * 3.8); margin-top: calc(var(--u) * -1.9 + 2px); border-radius: 50%; border: 1.5px solid #3a160d; background: radial-gradient(circle at 36% 30%, #cf5b44, #8f2a17 62%, #6d1c0e); box-shadow: 0 1px 3px rgba(43, 26, 14, 0.5); }
 .tirette-synthese::-moz-range-thumb { box-sizing: border-box; width: calc(var(--u) * 3.8); height: calc(var(--u) * 3.8); border-radius: 50%; border: 1.5px solid #3a160d; background: radial-gradient(circle at 36% 30%, #cf5b44, #8f2a17 62%, #6d1c0e); box-shadow: 0 1px 3px rgba(43, 26, 14, 0.5); }
 .tirette-synthese:focus-visible { outline: 2px solid rgba(122, 26, 16, 0.55); outline-offset: 2px; border-radius: 6px; }
+
+/* (v677) LES RÉGLAGES DES IA (agents_ia.js) : une ligne par IA, son modèle et son effort. */
+#etape-ia-parametre { max-height: calc(var(--app-h, 100vh) - 40px); overflow-y: auto; box-sizing: border-box; }
+.note-agents-ia { margin: 0 0 8px; font-size: 15px; color: #5c3a21; }
+.reglages-narrateur-ia { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 8px 40px; margin: 10px 0 16px; text-align: left; font: 16px 'Almendra', serif; }
+.jauge-ia { display: flex; align-items: center; gap: 12px; }
+.jauge-ia [type="range"] { flex: 1; min-width: 0; accent-color: #8c6a45; }
+.jauge-ia [type="number"] { width: 76px; padding: 5px; border-radius: 5px; text-align: center; }
+#liste-agents-ia { columns: 2 380px; column-gap: 40px; text-align: left; font-family: 'Almendra', serif; }
+.groupe-agents-ia { break-inside: avoid; margin-bottom: 18px; }
+.groupe-agents-ia h3 { margin: 0; font: 700 17px 'Cinzel', serif; color: #7a1d12; }
+.agent-ia { display: grid; grid-template-columns: 1fr 138px 104px; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px dotted rgba(90, 60, 30, .4); font-size: 16px; line-height: 1.15; color: #2c1a0c; }
+.agent-ia small { display: block; font-size: 14px; color: #5c3a21; }
+.agent-ia select { width: 100%; min-height: 34px; padding: 4px; border: 1px solid #8a6a44; border-radius: 5px; background: rgba(255, 246, 222, .6); color: #2c1a0c; font: 15px 'Almendra', serif; }
+.entete-agents-ia { border: 0; padding: 0; font-size: 14px; color: #5c3a21; }

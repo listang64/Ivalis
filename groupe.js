@@ -128,7 +128,7 @@ Réponds avec l'outil 'demandesCompagnie' (liste vide s'il n'y a aucune demande)
     try {
         const corps = JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [{ text: o.texte }] }],
             tools: outils, toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: ["demandesCompagnie"] } }, generationConfig: { temperature: 0 } });
-        const rep = await window.fetchMistral("groupe", corps, { modele: "mistral-5-flash" });
+        const rep = await window.fetchMistral("groupe", corps, { agent: "compagnie" });
         const data = await rep.json();
         const appel = ((data.candidates?.[0]?.content?.parts) || []).find(x => x.functionCall && x.functionCall.name === "demandesCompagnie");
         return (appel && appel.functionCall.args && Array.isArray(appel.functionCall.args.demandes)) ? appel.functionCall.args.demandes : [];

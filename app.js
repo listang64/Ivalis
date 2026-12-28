@@ -3207,7 +3207,6 @@ function promptPionMedaillon(sujet, description) {
 // nommé qui a déjà son portrait part de ce portrait (comme un héros) ; un
 // ennemi ordinaire n'a pas de portrait (« token direct ») : sa tête vient de
 // sa description. Rend l'URL du pion, ou "" (le pion commun le remplace).
-window.QUALITE_PION_ENNEMI = "low";
 window.fabriquerTokenIA = async function(options) {
     const o = options || {};
     const cles = lireClesApi();
@@ -3219,9 +3218,7 @@ window.fabriquerTokenIA = async function(options) {
           // v307 : les peuples de ce monde seulement (Nico : « elle m'a créé un orc »).
           + "Only this world's peoples or creatures of Greek mythology and real fauna: never draw an orc, elf, dwarf, goblin, troll or ogre from other fantasy settings. "
           + promptPionMedaillon(sujet, o.description || "a fearsome creature");
-    const modeles = blobPortrait
-        ? [{ model: "gpt-image-2" }, { model: "gpt-image-1.5", input_fidelity: "high" }, { model: "gpt-image-1", input_fidelity: "high" }]
-        : [{ model: "gpt-image-2" }, { model: "gpt-image-1.5" }, { model: "gpt-image-1" }];
+    const modeles = window.AGENTS_IA.modelesImage("image-pion-ennemi"), qualite = window.AGENTS_IA.lire("image-pion-ennemi").effort;
     const delais = [5000, 15000, 30000];
     let json = null;
     for (const candidat of modeles) {
@@ -3236,7 +3233,7 @@ window.fabriquerTokenIA = async function(options) {
                     form.append("image", blobPortrait, "portrait.png");
                     form.append("n", "1");
                     form.append("size", "1024x1024");
-                    form.append("quality", window.QUALITE_PION_ENNEMI);
+                    form.append("quality", qualite);
                     form.append("output_format", "png");
                     if (candidat.input_fidelity) form.append("input_fidelity", candidat.input_fidelity);
                     rep = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { "Authorization": "Bearer " + cles.openai }, body: form });
@@ -3245,7 +3242,7 @@ window.fabriquerTokenIA = async function(options) {
                         method: "POST",
                         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
                         body: JSON.stringify({ model: candidat.model, prompt, n: 1, size: "1024x1024",
-                                               quality: window.QUALITE_PION_ENNEMI, output_format: "png", moderation: "low" })
+                                               quality: qualite, output_format: "png", moderation: "low" })
                     });
                 }
                 statut = rep.status;
@@ -3287,11 +3284,7 @@ async function genererEtStockerTokenBackground(donnees, idPersonnage, urlPortrai
     const promptText = promptPionMedaillon(sujet);
 
     // input_fidelity est ignoré par gpt-image-2 (déjà haute fidélité) mais indispensable aux modèles précédents.
-    const modelesCandidats = [
-        { model: "gpt-image-2" },
-        { model: "gpt-image-1.5", input_fidelity: "high" },
-        { model: "gpt-image-1", input_fidelity: "high" }
-    ];
+    const modelesCandidats = window.AGENTS_IA.modelesImage("image-pion-heros"), qualite = window.AGENTS_IA.lire("image-pion-heros").effort;
 
     let jsonOpenAI = null;
     const delais = [5000, 15000, 30000];
@@ -3306,7 +3299,7 @@ async function genererEtStockerTokenBackground(donnees, idPersonnage, urlPortrai
             form.append("image", blobPortrait, "portrait.png");
             form.append("n", "1");
             form.append("size", "1024x1024");
-            form.append("quality", "low");
+            form.append("quality", qualite);
             form.append("output_format", "png");
             if (candidat.input_fidelity) form.append("input_fidelity", candidat.input_fidelity);
 
@@ -3493,10 +3486,10 @@ async function genererCompagnonEnArrierePlan(donnees, idPersonnage) {
     if (!cles.openai || !globalThis.IMAGES.pret()) return false;
     console.log("🐾 [Compagnon] Dessin du compagnon...");
     const prompt = window.promptCompagnon(donnees.compagnon, await recupererInstructionStyle());
-    const modeles = ["gpt-image-2", "gpt-image-1.5", "gpt-image-1"];
+    const quality = window.AGENTS_IA.lire("image-compagnon").effort;
     const delais = [5000, 15000, 30000];
     let json = null;
-    for (const model of modeles) {
+    for (const { model } of window.AGENTS_IA.modelesImage("image-compagnon")) {
         for (let tentative = 0; tentative < 3 && !json; tentative++) {
             let statut = 0, texte = "";
             try {
@@ -3504,7 +3497,7 @@ async function genererCompagnonEnArrierePlan(donnees, idPersonnage) {
                     method: "POST",
                     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
                     body: JSON.stringify({ model, prompt, n: 1, size: window.TAILLE_IMAGE_COMPAGNON,
-                                           quality: "low", output_format: "png", moderation: "low" })
+                                           quality, output_format: "png", moderation: "low" })
                 });
                 statut = rep.status;
                 texte = await rep.text();
@@ -3556,7 +3549,7 @@ window.nommerAttaqueCompagnon = async function(compagnon) {
                     parameters: { type: "OBJECT", properties: { nom: { type: "STRING", description: "2 à 4 mots" } }, required: ["nom"] }
                 }] }],
                 toolConfig: { functionCallingConfig: { mode: "ANY" } }
-            }));
+            }), { agent: "compagnon-attaque" });
         const data = await res.json();
         const appel = data.candidates?.[0]?.content?.parts?.find(p => p.functionCall)?.functionCall;
         return window.nettoyerNomAttaque(appel?.args?.nom);
@@ -3722,27 +3715,28 @@ async function genererEtStockerPortrait(donnees) {
   // refuse sur l'endpoint d'édition, on bascule sur le seul autre format
   // portrait qu'elle admette — et on le dit en console plutôt que de rendre un
   // portrait manquant.
-  let taillePortrait = window.TAILLE_PORTRAIT_IVALIS || "1024x1792";
+  const { modele, effort } = window.AGENTS_IA.lire("image-heros");
+  let taillePortrait = window.AGENTS_IA.tailleImage(modele, window.TAILLE_PORTRAIT_IVALIS || "1024x1792");
   let optionsOpenAI;
   if (blobTenue) {
     const form = new FormData();
-    form.append("model", "gpt-image-2");
+    form.append("model", modele);
     form.append("prompt", promptOpenAI);
     form.append("image[]", blobTenue, "tenue.png");
     form.append("n", "1");
     form.append("size", taillePortrait);
-    form.append("quality", "low");
+    form.append("quality", effort);
     form.append("output_format", "png");
     // Aucun en-tête Content-Type : le navigateur pose lui-même la frontière multipart.
     optionsOpenAI = { method: "POST", headers: { "Authorization": "Bearer " + cles.openai }, body: form };
   } else {
   const payloadOpenAI = {
-    model: "gpt-image-2",
+    model: modele,
     prompt: promptOpenAI,
     output_format: "png", // On demande du PNG pour la transparence
     n: 1,
     size: taillePortrait,
-    quality: "low",
+    quality: effort,
     moderation: "low"
   };
 
@@ -3765,12 +3759,12 @@ async function genererEtStockerPortrait(donnees) {
       return { ...optionsOpenAI, body: JSON.stringify(p) };
     }
     const form = new FormData();
-    form.append("model", "gpt-image-2");
+    form.append("model", modele);
     form.append("prompt", promptOpenAI);
     form.append("image[]", blobTenue, "tenue.png");
     form.append("n", "1");
     form.append("size", taillePortrait);
-    form.append("quality", "low");
+    form.append("quality", effort);
     form.append("output_format", "png");
     return { method: "POST", headers: { "Authorization": "Bearer " + cles.openai }, body: form };
   };
@@ -5875,31 +5869,19 @@ document.addEventListener("DOMContentLoaded", function () {
   // Initialisation Outils IA
   document.getElementById("temp-range").value = localStorage.getItem("ivalis_IA_TEMPERATURE") || "1.0";
   document.getElementById("temp-input").value = localStorage.getItem("ivalis_IA_TEMPERATURE") || "1.0";
-  // Le modèle et la réflexion du narrateur (v291, ia_master.js).
+  // Le modèle et l'effort de chaque IA (v677, agents_ia.js).
+  window.AGENTS_IA.rendre();
+  document.getElementById("mj-verifier").addEventListener("click", async (e) => {
+      const bouton = e.currentTarget, info = document.getElementById("mj-acces");
+      bouton.disabled = true;
+      info.textContent = "Vérification de la clé enregistrée…";
+      const essais = Object.entries(window.AGENTS_IA.MODELES.texte).map(([modele, nom]) =>
+          window.MISTRAL_NARRATEUR.verifier(modele).then(() => `${nom} : accessible.`, err => err.message));
+      info.textContent = (await Promise.all(essais)).join(" ");
+      bouton.disabled = false;
+  });
   if (typeof window.reglagesNarrateur === "function") {
       const reglages = window.reglagesNarrateur();
-      const selModele = document.getElementById("mj-modele"), selReflexion = document.getElementById("mj-reflexion");
-      if (selModele) selModele.value = reglages.modele;
-      if (selModele && selReflexion) {
-          const acceder = document.getElementById("mj-verifier");
-          const info = document.getElementById("mj-acces");
-          const mistral = window.MISTRAL_NARRATEUR;
-          document.getElementById("mj-mistral").hidden = false;
-          selReflexion.replaceChildren(...Object.entries(mistral.niveaux).map(([val, titre]) => new Option(titre, val)));
-          selReflexion.value = reglages.reflexion;
-          const plume = document.getElementById("plume-reflexion");
-          plume.replaceChildren(...Object.entries(mistral.niveaux).map(([val, titre]) => new Option(titre, val)));
-          plume.value = mistral.lireReflexionPlume();
-          acceder.addEventListener("click", async () => {
-              acceder.disabled = true;
-              info.textContent = "Vérification de la clé enregistrée…";
-              try {
-                  await window.MISTRAL_NARRATEUR.verifier();
-                  info.textContent = "Mistral 5 Flash est accessible avec cette clé.";
-              } catch (e) { info.textContent = e.message; }
-              finally { acceder.disabled = false; }
-          });
-      }
       // (v523) La longueur maximale de ses réponses.
       ["mj-caracteres-range", "mj-caracteres-input"].forEach(id => { const el = document.getElementById(id); if (el) el.value = reglages.caracteres; });
   }
@@ -6033,26 +6015,14 @@ window.syncCaracteresNarrateur = function(source) {
     const range = document.getElementById("mj-caracteres-range"), input = document.getElementById("mj-caracteres-input");
     if (!range || !input) return;
     if (source === "range") input.value = range.value; else range.value = input.value;
+    if (Number(input.value) > 0) localStorage.setItem("ivalis_MJ_CARACTERES", String(Math.round(Number(input.value))));
 };
 window.syncTemperature = function(source) {
     const range = document.getElementById("temp-range");
     const input = document.getElementById("temp-input");
     if (source === 'range') input.value = range.value;
     if (source === 'input') range.value = input.value;
-};
-
-window.sauvegarderTemperature = function() {
-    const val = document.getElementById("temp-input").value;
-    localStorage.setItem("ivalis_IA_TEMPERATURE", val);
-    const selModele = document.getElementById("mj-modele"), selReflexion = document.getElementById("mj-reflexion");
-    if (selModele && selModele.value) localStorage.setItem("ivalis_MJ_MODELE", selModele.value);
-    if (selReflexion?.value) window.MISTRAL_NARRATEUR.reglerReflexion(selReflexion.value);
-    const plume = document.getElementById("plume-reflexion");
-    if (plume?.value) window.MISTRAL_NARRATEUR.reglerReflexionPlume(plume.value);
-    // (v523) La longueur maximale des réponses du narrateur (en caractères).
-    const caracteres = document.getElementById("mj-caracteres-input");
-    if (caracteres && Number(caracteres.value) > 0) localStorage.setItem("ivalis_MJ_CARACTERES", String(Math.round(Number(caracteres.value))));
-    naviguerFenetre('etape-ia-parametre', 'etape-menu-outils');
+    localStorage.setItem("ivalis_IA_TEMPERATURE", input.value);
 };
 
 window.basculerAffichageTokens = function(estActive) {
@@ -6956,7 +6926,7 @@ Object.assign(window, {
   creerFichierExempleClesApi, importerFichierClesApi,
   afficherAlerteCles, fermerAlerteCles, ouvrirParametresDepuisAlerte,
   // Outils
-  syncTemperature, sauvegarderTemperature, basculerAffichageTokens, basculerDevMode: window.basculerDevMode,
+  syncTemperature, basculerAffichageTokens, basculerDevMode: window.basculerDevMode,
   ouvrirRegenerationToken: window.ouvrirRegenerationToken,
   lancerRegenerationTokenManuelle: window.lancerRegenerationTokenManuelle,
   // Gestion Effets de Combat

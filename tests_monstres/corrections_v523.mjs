@@ -220,7 +220,7 @@ await section(async () => {
     localStorage.setItem("ivalis_MJ_CARACTERES", "10"); const plancher = lire();
     const range = document.getElementById("mj-caracteres-range"), input = document.getElementById("mj-caracteres-input");
     range.value = "2100"; window.syncCaracteresNarrateur("range"); const sync = input.value;
-    window.naviguerFenetre = window.naviguerFenetre || (() => {}); window.sauvegarderTemperature(); const sauve = localStorage.getItem("ivalis_MJ_CARACTERES");
+    window.naviguerFenetre = window.naviguerFenetre || (() => {}); const sauve = localStorage.getItem("ivalis_MJ_CARACTERES");
     localStorage.removeItem("ivalis_MJ_CARACTERES");
     return { defaut, choisi, plafond, plancher, sync, sauve, bornes: [range.min, range.max, range.step, input.min, input.max], consigne: window.consigneLongueurNarrateur(1700) };
   });
@@ -229,7 +229,7 @@ await section(async () => {
   verifier("la consigne : au plus N caractères ; simple et digeste ; toujours une pointe d'humour",
     /AU PLUS 1700 caractères/.test(r.consigne) && /phrases courtes et claires/.test(r.consigne) && /toujours une pointe d'humour/.test(r.consigne), r.consigne.slice(0, 120));
   const ia = lire("ia_master.js");
-  verifier("…ajoutée à chaque page du narrateur, quel que soit son cerveau (base ou livre)", /const longueur = window\.consigneLongueurNarrateur\(window\.reglagesNarrateur\(\)\.caracteres\);/.test(ia) && /CONSIGNES_NARRATEUR_TOUJOURS \+ "\\n\\n" \+ longueur/.test(ia));
+  verifier("…ajoutée à chaque page du narrateur, quel que soit son cerveau (base ou livre)", /const longueur = window\.consigneLongueurNarrateur\(reglages\.caracteres\);/.test(ia) && /CONSIGNES_NARRATEUR_TOUJOURS \+ "\\n\\n" \+ longueur/.test(ia));
   verifier("le cerveau du livre : des paragraphes courts (2 à 4), des phrases simples, toujours de l'humour", /2 à 4 paragraphes en tout/.test(ia) && /simple, fluide et agréable/.test(ia) && /TOUJOURS une pointe d'humour/.test(ia));
 });
 verifier("aucune erreur de page", !erreurs.length, erreurs.join(" | ").slice(0, 300));

@@ -40,12 +40,12 @@
 <link rel="stylesheet" href="grimoire_mission.css?v=9">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&family=Homemade+Apple&family=Indie+Flower&family=Kalam:wght@400;700&family=Satisfy&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="discussion_privee.css?v=9">
-  <link rel="stylesheet" href="grimoire_parametres.css?v=5">
+  <link rel="stylesheet" href="grimoire_parametres.css?v=6">
   <link rel="stylesheet" href="test_ia.css?v=7">
   <link rel="stylesheet" href="grimoire_techniques.css?v=11">
   <link rel="stylesheet" href="vocal.css?v=11">
   <link rel="stylesheet" href="son_postit.css?v=8">
-  <link rel="stylesheet" href="menu_livre.css?v=12">
+  <link rel="stylesheet" href="menu_livre.css?v=13">
   <link rel="stylesheet" href="voyage_rp.css?v=4">
   <link rel="stylesheet" href="studio_marche.css?v=1">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
@@ -1402,7 +1402,7 @@
       <p style="font-size: 14px; margin-top: -10px; color: #5c3a21;">Configuration avancée du cerveau d'Ivalis</p>
       
       <button class="btn-parametres" style="width: 80%; padding: 15px;" onclick="jouerSonClic(); naviguerFenetre('etape-menu-outils', 'etape-ia-parametre')">
-        Réglages du narrateur
+        Réglages des IA
       </button>
       <br><br>
       
@@ -1460,50 +1460,35 @@
       </div>
     </div>
 
-    <!-- NOUVEAU : Paramètre Température -->
+    <!-- (v677) Le modèle et l'effort de chaque IA du jeu (agents_ia.js) ; tout s'enregistre aussitôt. -->
     <div id="etape-ia-parametre" class="fenetre-volante-parchemin fondu-interne" style="display: none; opacity: 0;">
-      <h2>Réglages du narrateur</h2>
-      <p style="font-size: 14px; margin-top: -10px; color: #5c3a21;">Le modèle du Maître du Jeu, sa réflexion, la longueur de ses réponses et sa créativité.</p>
-
-      <div class="champ-cle-api" style="margin: 20px 0 10px;">
-        <label for="mj-modele" style="display: block; margin-bottom: 8px; font-family: 'Almendra', serif; font-size: 16px;">Modèle du narrateur</label>
-        <select id="mj-modele" class="input-texte-parchemin" style="width: 100%; padding: 6px; border-radius: 5px;">
-          <option value="mistral-5-flash">Mistral 5 Flash</option>
-        </select>
-      </div>
-
-      <div class="champ-cle-api" style="margin: 10px 0;">
-        <label for="mj-reflexion" style="display: block; margin-bottom: 8px; font-family: 'Almendra', serif; font-size: 16px;">Réflexion du narrateur</label>
-        <select id="mj-reflexion" class="input-texte-parchemin" style="width: 100%; padding: 6px; border-radius: 5px;">
-        </select>
-        <label for="plume-reflexion" style="display:block;margin:12px 0 8px;font-family:'Almendra',serif;font-size:16px">Réflexion pour réécrire les paroles et actions des joueurs</label>
-        <select id="plume-reflexion" class="input-texte-parchemin" style="width:100%;padding:6px;border-radius:5px"></select>
-        <p style="font-size:15px;color:#5c3a21">Ce second réglage s’applique à « Dire » et « Faire ». Une réflexion plus élevée peut allonger l’attente.</p>
-        <div id="mj-mistral" hidden>
+      <h2>Réglages des IA</h2>
+      <div class="reglages-narrateur-ia">
+        <div>
+          <p class="note-agents-ia">Chaque IA du jeu a son modèle et son effort. Un effort plus élevé réfléchit mieux, mais répond moins vite et coûte plus cher. Les choix s'enregistrent aussitôt, sur cet appareil.</p>
           <button type="button" class="btn-parametres" id="mj-verifier">Vérifier l’accès à Mistral</button>
-          <p role="status" id="mj-acces" style="font-size: 15px; color: #5c3a21; margin-top: 6px;"></p>
+          <p role="status" id="mj-acces" class="note-agents-ia"></p>
+        </div>
+        <div>
+        <!-- (v523) Nico : « une jauge chiffrée pour limiter le nombre de caractères du narrateur, sur une base de 1700 ». -->
+        <div>
+          <label for="mj-caracteres-range">Narrateur : longueur maximale (caractères)</label>
+          <div class="jauge-ia">
+            <input type="range" id="mj-caracteres-range" min="600" max="4000" step="100" value="1700" oninput="syncCaracteresNarrateur('range')">
+            <input type="number" id="mj-caracteres-input" min="600" max="4000" step="100" value="1700" class="input-texte-parchemin" oninput="syncCaracteresNarrateur('input')">
+          </div>
+        </div>
+        <div>
+          <label for="temp-range">Narrateur : température (0 = précis, 2 = créatif)</label>
+          <div class="jauge-ia">
+            <input type="range" id="temp-range" min="0" max="2" step="0.1" value="1.0" oninput="syncTemperature('range')">
+            <input type="number" id="temp-input" min="0" max="2" step="0.1" value="1.0" class="input-texte-parchemin" oninput="syncTemperature('input')">
+          </div>
+        </div>
         </div>
       </div>
-      
-      <!-- (v523) Nico : « une jauge chiffrée pour limiter le nombre de caractères du narrateur, sur une base de 1700 ». -->
-      <div class="champ-cle-api" style="margin: 20px 0 10px;">
-        <label for="mj-caracteres-range" style="display: block; margin-bottom: 10px; font-family: 'Almendra', serif; font-size: 16px;">Longueur maximale des réponses (caractères)</label>
-        <div style="display: flex; align-items: center; gap: 15px;">
-          <input type="range" id="mj-caracteres-range" min="600" max="4000" step="100" value="1700" style="flex-grow: 1; accent-color: #8c6a45;" oninput="syncCaracteresNarrateur('range')">
-          <input type="number" id="mj-caracteres-input" min="600" max="4000" step="100" value="1700" style="width: 72px; text-align: center; padding: 5px; border-radius: 5px;" class="input-texte-parchemin" oninput="syncCaracteresNarrateur('input')">
-        </div>
-      </div>
-
-      <div class="champ-cle-api" style="margin: 20px 0 30px;">
-        <label for="temp-range" style="display: block; margin-bottom: 10px; font-family: 'Almendra', serif; font-size: 16px;">Température (0.0 = Précis, 2.0 = Créatif)</label>
-        <div style="display: flex; align-items: center; gap: 15px;">
-          <input type="range" id="temp-range" min="0" max="2" step="0.1" value="1.0" style="flex-grow: 1; accent-color: #8c6a45;" oninput="syncTemperature('range')">
-          <input type="number" id="temp-input" min="0" max="2" step="0.1" value="1.0" style="width: 60px; text-align: center; padding: 5px; border-radius: 5px;" class="input-texte-parchemin" oninput="syncTemperature('input')">
-        </div>
-      </div>
-      
-      <div style="display: flex; justify-content: center; gap: 10px;">
-        <button class="btn-parametres" onclick="jouerSonClic(); sauvegarderTemperature()">Sauvegarder</button>
+      <div id="liste-agents-ia"></div>
+      <div style="display: flex; justify-content: center; margin-top: 12px;">
         <button class="btn-parametres" onclick="jouerSonClic(); naviguerFenetre('etape-ia-parametre', 'etape-menu-outils')">Retour</button>
       </div>
     </div>
@@ -2191,20 +2176,21 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=545"></script>
+<script src="trace_combat.js?v=546"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
 <script src="porte_joueur.js?v=1"></script>
-<script src="mistral_narrateur.js?v=5"></script>
+<script src="agents_ia.js?v=1"></script>
+<script src="mistral_narrateur.js?v=6"></script>
 <!-- LE GRIMOIRE (v297) : StPageFlip 2.0.7 (MIT, dans vendor/), puis le livre -->
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
 <script src="sous_menu.js?v=9"></script>
 <script src="grimoire.js?v=86"></script>
-<script src="grimoire_parametres.js?v=26"></script>
+<script src="grimoire_parametres.js?v=27"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
-<script src="depenses_ia.js?v=7"></script>
+<script src="depenses_ia.js?v=8"></script>
 <!-- LA CARTE DES IMPORTS : LE MÊME NUMÉRO DE VERSION POUR TOUT LE MONDE.
      Les modules s'importent entre eux sans numéro (`from './moteur_pur.js'`).
      Sans cette carte, le navigateur les chargeait à part, à une adresse SANS
@@ -2260,19 +2246,19 @@
 <!-- LE CHEF D'ORCHESTRE : le seul fichier qui voie toutes les pièces. -->
 <script type="module" src="regime_cerveau.js?v=59"></script>
 <!-- LES FILS INVISIBLES (v411) : les âmes des PNJ et des héros, leurs liens (social_pur.js calcule). -->
-<script type="module" src="social.js?v=28"></script>
+<script type="module" src="social.js?v=29"></script>
 <!-- LA COMPAGNIE (v418) : les PNJ qui suivent le groupe (groupe_pur.js calcule). -->
-<script type="module" src="groupe.js?v=11"></script>
+<script type="module" src="groupe.js?v=12"></script>
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
-<script type="module" src="rencontres_recit.js?v=2"></script>
+<script type="module" src="rencontres_recit.js?v=3"></script>
 <script type="module" src="regles_regions.js?v=1"></script>
-<script type="module" src="ia_master.js?v=79"></script>
-<script type="module" src="illustrations_recit.js?v=27"></script>
-<script type="module" src="app.js?v=232"></script>
+<script type="module" src="ia_master.js?v=80"></script>
+<script type="module" src="illustrations_recit.js?v=28"></script>
+<script type="module" src="app.js?v=233"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=7"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
-<script type="module" src="grimoire_recit.js?v=71"></script>
+<script type="module" src="grimoire_recit.js?v=72"></script>
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
 <script type="module" src="vocal.js?v=11"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
@@ -2286,7 +2272,7 @@
 <script type="module" src="grimoire_lieux.js?v=21"></script>
 <script type="module" src="son_postit.js?v=3"></script>
 <!-- (v517) Les fiches des monstres en combat ; le style gravure des images (avatars du camp, lieux). -->
-<script type="module" src="fiches_monstres.js?v=2"></script>
+<script type="module" src="fiches_monstres.js?v=3"></script>
 <script type="module" src="grimoire_creation.js?v=21"></script>
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
 <script type="module" src="grimoire_combats.js?v=5"></script>
@@ -2295,14 +2281,14 @@
 <!-- (v497) Les liens forts : l'amitié profonde et l'amour (post-its du joueur, marques des listes). -->
 <script type="module" src="liens_forts.js?v=2"></script>
 <script type="module" src="dictee_plume.js?v=1"></script>
-<script type="module" src="rp_prive.js?v=9"></script>
+<script type="module" src="rp_prive.js?v=10"></script>
 <!-- LE GROUPE (v418) : la double page de la compagnie ; les Aventuriers en sont les sous-pages. -->
 <script type="module" src="grimoire_groupe.js?v=24"></script>
 <!-- LES MISSIONS (v442) : (v477) le créateur d'une mission et la mission en cours ; sa double page. -->
-<script type="module" src="missions_guilde.js?v=18"></script>
+<script type="module" src="missions_guilde.js?v=19"></script>
 <script type="module" src="grimoire_mission.js?v=8"></script>
 <!-- LA DISCUSSION PRIVÉE (v422) : parler en tête-à-tête avec un suiveur, depuis la page du Groupe. -->
-<script type="module" src="discussion_privee.js?v=14"></script>
+<script type="module" src="discussion_privee.js?v=15"></script>
 <!-- Les régions de la carte du monde (v257) : les boîtes cliquables et leur éditeur DEV. -->
 <script type="module" src="regions_carte.js?v=4"></script>
 <!-- Les cartes régionales (v272) : la traversée des nuages, la carte de chaque région et son titre (plus de nuages dessus, v286). -->
@@ -2319,22 +2305,22 @@
 <script type="module" src="terrains_regionaux.js?v=4"></script>
 <script type="module" src="voyage_groupe.js?v=42"></script>
 <script type="module" src="decouvertes.js?v=8"></script>
-<script type="module" src="voyage_rp.js?v=15"></script>
+<script type="module" src="voyage_rp.js?v=16"></script>
 <!-- Où sont les héros (v276) : MIA_TERRAIN lit la carte autour du groupe, et le MJ reçoit le décor et la région. -->
-<script type="module" src="environnement_mj.js?v=10"></script>
+<script type="module" src="environnement_mj.js?v=11"></script>
 <!-- LE CAMP DU CLAN NOMADE (v478) : ses règles (camp_pur.js), sa place, Thémès, le bouton DEV. -->
 <script type="module" src="camp.js?v=50"></script>
 <!-- LES EXPÉDITIONS (v483) : monter l'expédition, ses places et ses suiveurs, son départ et son retour, le mode arène. -->
 <script type="module" src="expedition.js?v=43"></script>
 <!-- LE CONSEIL AUTOUR DU FEU (v485) : son récit à part, ses post-its, ses votes, l'extraordinaire. -->
-<script type="module" src="conseil.js?v=37"></script>
+<script type="module" src="conseil.js?v=38"></script>
 <!-- LA TÂCHE EN COURS (v486) : la tâche acceptée dans le RP ou votée au conseil, ses récompenses pour la caisse du groupe. -->
-<script type="module" src="tache_en_cours.js?v=33"></script>
+<script type="module" src="tache_en_cours.js?v=34"></script>
 <!-- LE RECRUTEMENT (v488) : les recrues vers le camp, les mercenaires, les personnages à 300 drachmes, le bouton DEV. -->
-<script type="module" src="recrutement.js?v=36"></script>
+<script type="module" src="recrutement.js?v=37"></script>
 <!-- Les points d'intérêt (v277) : leur catalogue (script simple), puis MIA_POI qui les fait naître. -->
 <script src="poi_catalogue.js?v=1"></script>
-<script type="module" src="poi_creation.js?v=13"></script>
+<script type="module" src="poi_creation.js?v=14"></script>
 <script src="jet_d20.js?v=4"></script>
 <script src="fabrique_sons.js?v=26"></script>
 <!-- Les animations de combat (le catalogue, script simple), puis leur studio. -->
@@ -2363,7 +2349,7 @@
 <!-- (v541) Le Grimoire des techniques : Paramètres et Forge -->
 <script type="module" src="grimoire_techniques.js?v=19"></script>
 <!-- L'illustration des compétences (prompt IA + image IA, en file) -->
-<script type="module" src="illustration_competence.js?v=13"></script>
+<script type="module" src="illustration_competence.js?v=14"></script>
 <!-- Le plateau porte désormais son ?v= comme les autres : sans lui, un iPad
      gardait l'ancien dessin en cache après une livraison (l'œil d'or en dépend). -->
 <script src="Plateau.js?v=5"></script>
@@ -2380,16 +2366,16 @@
 <!-- LES APPARITIONS (v268) : le tableau de Nico, son tirage, sa fenêtre de
      réglage. Avant monstres.js, qui le lit dès son chargement. -->
 <script src="apparitions.js?v=4"></script>
-<script type="module" src="monstres.js?v=61"></script>
-<script type="module" src="monstres_competences.js?v=42"></script>
+<script type="module" src="monstres.js?v=62"></script>
+<script type="module" src="monstres_competences.js?v=43"></script>
 <script type="module" src="monstres_ia.js?v=46"></script>
 <!-- 🔻 NOUVEAU : Inventaire, équipement et butin de fin de combat 🔻 -->
 <script type="module" src="objets.js?v=29"></script>
 <script src="variations_tenues.js?v=3"></script>
-<script type="module" src="objets_ia.js?v=24"></script>
+<script type="module" src="objets_ia.js?v=25"></script>
 <script type="module" src="loot.js?v=41"></script>
 <!-- LES COMBATS DU RÉCIT (v278) : la détection, la préparation, le retour au récit. -->
-<script type="module" src="combat_rp.js?v=38"></script>
+<script type="module" src="combat_rp.js?v=39"></script>
 
 <!-- ============================================================= -->
 <!--  GÉNÉRATION D'UNE RENCONTRE (bouton 💀 des options de combat)  -->

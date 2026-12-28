@@ -38,7 +38,7 @@
           texte: "Ce que l'IA sait, comment elle raconte, ce qu'elle coûte.",
           entrees: [
               ["instructions", "Instructions de l'IA", () => window.ouvrirListeInstructions && window.ouvrirListeInstructions("etape-menu-parametres")],
-              ["narrateur", "Réglages du narrateur", () => window.naviguerFenetre && window.naviguerFenetre("etape-menu-outils", "etape-ia-parametre")],
+              ["narrateur", "Réglages des IA", () => window.naviguerFenetre && window.naviguerFenetre("etape-menu-outils", "etape-ia-parametre")],
               ["depenses", "Dépenses du MJ", () => window.ouvrirDepensesMJ && window.ouvrirDepensesMJ()],
               ["cles", "Clés API", () => window.ouvrirClesApi && window.ouvrirClesApi("etape-menu-parametres")],
               // (v416) Nico : « vire les fils invisibles du sommaire et mets-les dans les paramètres » :
@@ -83,7 +83,7 @@
         "etape-liste-instructions": { titre: "Instructions de l'IA", cat: "mj", texte: "Les règles et la mémoire que le Maître du Jeu garde toujours en tête. Double-clique une instruction pour la modifier ; « + » en écrit une nouvelle." },
         "etape-editeur-instruction": { titre: "Une instruction", cat: "mj", texte: "Son titre et ce que l'IA doit en retenir." },
         "etape-confirmation-suppression": { titre: "Détruire une instruction", cat: "mj", texte: "Une instruction détruite ne revient pas." },
-        "etape-ia-parametre": { titre: "Réglages du narrateur", cat: "mj", texte: "Le modèle du Maître du Jeu, sa réflexion avant de répondre, la longueur de ses réponses et sa créativité." },
+        "etape-ia-parametre": { titre: "Réglages des IA", cat: "mj", large: true },
         "etape-depenses-mj": { titre: "Dépenses du MJ", cat: "mj", large: true },
         "etape-cles-api": { titre: "Clés API", cat: "mj", texte: "Gardées dans ce navigateur seulement : chaque poste a les siennes." },
         "etape-gestion-effets": { titre: "Effets de combat", cat: "monde", large: true },

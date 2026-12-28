@@ -1415,7 +1415,12 @@ function destinationRecit() {
 // Le sous-bandeau suit la page du récit. Un joueur voit aussi les jets
 // attendus de ses compagnons, mais seul le propriétaire peut lancer le dé.
 function majActionsRecit(visible, attente) {
-    const position = visible && destinationRecit();
+    // (v677) Pendant un combat, « Combat en cours » (en rouge) prend la place du lieu et y mène.
+    const position = visible && (["preparation", "en_cours"].includes(etat.combat?.Etat)
+        ? { id: "combat", nom: "Combat en cours", icone: "combat", agir: () => {
+            son("gong-blessure", .6);
+            window.rejoindreCombatRP?.();
+        } } : destinationRecit());
     const actions = position ? [position] : [];
     if (visible && window.CAMP?.resteAuCamp?.()) {
         actions.push({ id: "au-camp", nom: "Parler à ceux du camp", icone: "compagnons", agir: () => window.GRIMOIRE_MEMBRES?.ouvrir() });
@@ -1432,12 +1437,6 @@ function majActionsRecit(visible, attente) {
             if (participe && !v.Analyse) actions.push({ id: "refus-depart", nom: "Rester",
                 agir: () => window.VOYAGE_RP.annulerDepart(v.Id).catch(() => window.annoncerVoyage?.("Annulation impossible.")) });
         } else actions.push(...(window.VOYAGE_RP?.actionsRoute?.() || []));
-    }
-    if (visible && ["preparation", "en_cours"].includes(etat.combat?.Etat)) {
-        actions.push({ id: "combat", nom: "Rejoindre le combat", icone: "combat", agir: () => {
-            son("gong-blessure", .6);
-            window.rejoindreCombatRP?.();
-        } });
     }
     if (visible && attente.manquants.length) {
         const equipe = herosDeLaPartie();
@@ -1923,16 +1922,14 @@ Une annonce du jeu (le temps qui passe, le destin, la route) doit entrer dans le
 function dernieresLignes(n) {
     return construireEntrees(etat.messages).map(e => (e.textes || []).join(" ")).filter(Boolean).slice(-n).join("\n").slice(-6500);
 }
-// La plume dispose de plus de place que les annonces de jeu.
-async function appelLite(systeme, texte, plume) {
-    const niveau = plume ? window.MISTRAL_NARRATEUR.lireReflexion() : "low";
-    const generationConfig = { temperature: 0.85, maxOutputTokens: plume ? (niveau === "low" ? 2400 : 6400) : 400,
-        thinkingConfig: { thinkingLevel: niveau } };
+// Les annonces disposent de plus de place que les titres.
+async function appelLite(systeme, texte, agent) {
+    const generationConfig = { temperature: 0.85, maxOutputTokens: agent === "annonces" ? 2400 : 400 };
     const rep = await window.fetchMistral("plume", JSON.stringify({
             systemInstruction: { parts: [{ text: systeme }] },
             contents: [{ role: "user", parts: [{ text: texte }] }],
             generationConfig
-        }));
+        }), { agent });
     const data = await rep.json();
     if (!rep.ok) throw new Error(data.error?.message || "Mistral indisponible. Réessaie.");
     if (data.usageMetadata && typeof window.ajouterTokens === "function") window.ajouterTokens(data.usageMetadata.totalTokenCount || 0);
@@ -2015,7 +2012,7 @@ async function recrireAnnonce(m) {
     } catch (e) { console.warn("Le livre : annonce", e); }
     if (!aMoi) return;
     let t = null;
-    try { t = await appelLite(PROMPT_ANNONCE_LITE, `LES DERNIÈRES LIGNES DU LIVRE :\n${dernieresLignes(3) || "(le livre commence)"}\n\nL'ANNONCE : ${sansBalises(m.Texte)}`, true); }
+    try { t = await appelLite(PROMPT_ANNONCE_LITE, `LES DERNIÈRES LIGNES DU LIVRE :\n${dernieresLignes(3) || "(le livre commence)"}\n\nL'ANNONCE : ${sansBalises(m.Texte)}`, "annonces"); }
     catch (e) { console.warn("Le Narrateur lite (annonce) :", e); }
     try { await updateDoc(ref, { Texte_Livre: t || sansBalises(m.Texte).replace(/^[⏳\s*]+|\*+$/g, "") }); }
     catch (e) { console.error("Le livre : annonce", e); }
@@ -2049,7 +2046,7 @@ async function archiverChapitre(messages, options) {
         ? window.RENCONTRES.analyserChapitre(texte).catch(e => { console.warn("[MIA_RENCONTRES] :", e); return []; }) : null;
     let titre = null;
     try {
-        titre = await appelLite(`Tu donnes leur titre aux chapitres du livre d'Ivalis (un jeu de rôle d'Antiquité fantastique). Lis ce chapitre et donne-lui un titre de 3 à 8 mots, évocateur, à la manière d'un vieux roman d'aventures, d'après ce qui y a été vécu. Réponds par le titre seul, sans guillemets ni ponctuation finale.`, texte);
+        titre = await appelLite(`Tu donnes leur titre aux chapitres du livre d'Ivalis (un jeu de rôle d'Antiquité fantastique). Lis ce chapitre et donne-lui un titre de 3 à 8 mots, évocateur, à la manière d'un vieux roman d'aventures, d'après ce qui y a été vécu. Réponds par le titre seul, sans guillemets ni ponctuation finale.`, texte, "titres");
     } catch (e) { console.warn("Le titre du chapitre :", e); }
     titre = String(titre || "").split("\n")[0].replace(/^["«\s]+|["»\s.]+$/g, "").slice(0, 90) || "Un chapitre sans titre";
     // (v483) Le clan nomade : « l'expédition remplace le chapitre dans le livre : Expédition 1, Expédition 2… ».
