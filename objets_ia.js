@@ -301,8 +301,6 @@ async function reserverCreneauImage() {
         await dormir(attente);
     }
 }
-// Le même compteur pour tous les dessins du jeu (illustrations des compétences).
-window.reserverCreneauImage = reserverCreneauImage;
 
 // Le dessin lui-même, en PNG comme les pions, mais en carré et sans image de référence : l'objet n'existe
 // nulle part ailleurs, il n'y a rien à ressembler.
@@ -316,6 +314,7 @@ window.dessinerObjet = async function(prompt, cles) {
         let statut = 0, brut = "";
         try {
             const reponse = await fetch("https://api.openai.com/v1/images/generations", {
+                ivalisAgent: "image-objet",
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
                 body: JSON.stringify({
@@ -646,6 +645,7 @@ async function dessinerAvatarHabille(blobPersonnage, blobArmure, cles, prompt) {
             try {
                 // Aucun en-tête Content-Type : le navigateur pose lui-même la frontière multipart.
                 const reponse = await fetch("https://api.openai.com/v1/images/edits", {
+                    ivalisAgent: "image-tenue",
                     method: "POST",
                     headers: { "Authorization": "Bearer " + cles.openai },
                     body: form

@@ -596,6 +596,7 @@ async function genererImageCarte(prompt) {
             let statut = 0, texte = "";
             try {
                 const rep = await fetch("https://api.openai.com/v1/images/generations", {
+                    ivalisAgent: "image-carte",
                     method: "POST",
                     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cle },
                     body: JSON.stringify({ model, prompt, n: 1, size: R.tailleCarte, quality, output_format: "png", moderation: "low" })

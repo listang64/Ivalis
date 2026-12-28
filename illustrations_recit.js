@@ -268,7 +268,7 @@ async function dessiner({texte, blobs}) {
                     headers["Content-Type"] = "application/json";
                     body = JSON.stringify({ ...params, moderation: "low" });
                 }
-                const r = await fetch("https://api.openai.com/v1/images/" + (blobs.length ? "edits" : "generations"), { method: "POST", headers, body });
+                const r = await fetch("https://api.openai.com/v1/images/" + (blobs.length ? "edits" : "generations"), { ivalisAgent: "image-recit", method: "POST", headers, body });
                 statut = r.status; rep = await r.text();
             } catch (e) { rep = "error code: 1015"; }
             dernierStatut = statut;

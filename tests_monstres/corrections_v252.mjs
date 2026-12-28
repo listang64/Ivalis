@@ -113,10 +113,9 @@ console.log("\n3. UN PERSONNAGE DÉTRUIT EMPORTE TOUTES SES IMAGES (compétences
     const deleteDoc = async (ref) => { delete (base[ref.collection] || {})[ref.id]; };
     const updateDoc = async () => {};
     const writeBatch = () => { const ops = []; return { delete: (ref) => ops.push(ref), commit: async () => ops.forEach(r => delete (base[r.collection] || {})[r.id]) }; };
-    const detruites = [], annulees = [];
+    const detruites = [];
     const w = { ID_PARTIE_COURANTE: null, PERSOS_PARTIE: [], PERSOS_JOUEURS_PARTIE: [], TOKENS_VTT_DATA: {}, SOURCE_COMBATTANTS: {},
-                CACHE_COMPETENCES_GLOBAL: {}, RESERVE_CONNUE: {}, PARTIE_DATA: {},
-                annulerIllustration: (p, c) => annulees.push(p + "/" + c) };
+                CACHE_COMPETENCES_GLOBAL: {}, RESERVE_CONNUE: {}, PARTIE_DATA: {} };
     const ls = { getItem: (k) => (k === "ivalis_CLOUDINARY_API_SECRET" ? "secret" : null), removeItem: () => {} };
     // (v566) La suppression passe par le service des images : on l'intercepte là.
     const I = globalThis.IMAGES, avant = { supprimer: I.supprimer, pret: I.pret };
@@ -136,7 +135,6 @@ console.log("\n3. UN PERSONNAGE DÉTRUIT EMPORTE TOUTES SES IMAGES (compétences
     verifier("le portrait et le pion de son compagnon aussi", noms.includes("compagnon") && noms.includes("compagnon_pion"), noms.join(", "));
     verifier("et son portrait, son avatar, son pion", ["portrait", "avatar", "pion"].every(n => noms.includes(n)));
     verifier("dix images en tout, chacune une fois", detruites.length === 10 && new Set(detruites).size === 10, `${detruites.length}`);
-    verifier("une illustration encore en file est annulée", annulees.length === 3, annulees.join(", "));
     verifier("(ses compétences sont effacées de la base)", Object.keys(base["Personnages/PERSO_1/Competences"]).length === 0);
 }
 // =========================================================================

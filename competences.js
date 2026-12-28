@@ -373,7 +373,7 @@ window.supprimerCompetencePerso = async function(idCarte, titre) {
         rang.style.transform = "translateX(-40px)";
     });
 
-    // Son illustration (illustration_competence.js), lue AVANT d'effacer le
+    // Son illustration (une ancienne technique peut en avoir une), lue AVANT d'effacer le
     // document : c'est lui qui en garde l'adresse.
     let urlImage = ((window.COMPETENCES_CACHE || {})[idCarte] || {}).URL_Image
         || (((window.CACHE_COMPETENCES_GLOBAL || {})[idPersonnage] || {})[idCarte] || {}).URL_Image || "";
@@ -403,10 +403,7 @@ window.supprimerCompetencePerso = async function(idCarte, titre) {
             try { window.GRIMOIRE_FICHES.majPlus(); } catch (e) { console.warn("Le livre après l'effacement", e); }
         }
 
-        // 1 bis. Son illustration quitte Cloudinary (sans faire attendre le MJ),
-        //        et si elle était encore en file ou en train de se dessiner,
-        //        la commande est annulée.
-        if (typeof window.annulerIllustration === "function") window.annulerIllustration(idPersonnage, idCarte);
+        // 1 bis. Son illustration quitte Cloudinary (sans faire attendre le MJ).
         if (urlImage && globalThis.IMAGES) globalThis.IMAGES.supprimer(urlImage);   // (v566) le service des images
 
         // 2. Le deck équipé, s'il la portait.
@@ -999,8 +996,8 @@ window.afficherApercuCarteHD = function(idCarte, isLocked = false) {
         <!-- COUCHE 1 : FOND DE COULEUR -->
         <div style="position: absolute; top: 12px; left: 12px; right: 12px; bottom: 12px; background-color: ${window.COULEUR_PERSO_COURANT}; border-radius: 8px; z-index: 1;"></div>
         
-        <!-- COUCHE 1 bis : L'ILLUSTRATION DE LA TECHNIQUE (illustration_competence.js) -->
-        ${typeof window.htmlIllustrationCarte === "function" ? window.htmlIllustrationCarte(data) : ""}
+        <!-- COUCHE 1 bis : L'ILLUSTRATION D'UNE ANCIENNE TECHNIQUE, sous le cadre (v680 : le jeu n'en dessine plus) -->
+        ${data.URL_Image ? `<div class="illustration-carte-hd" style="position: absolute; top: 8.5%; left: 13.7%; width: 72.5%; height: 42.9%; overflow: hidden; z-index: 1; pointer-events: none;"><img src="${globalThis.IMAGES.url(data.URL_Image)}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;"></div>` : ""}
 
         <!-- COUCHE 2 : L'IMAGE DE LA CARTE (CONSERVÉE PROPREMENT) -->
         <img src="${globalThis.IMAGES.url("img:competance_carte_vy8omh.png")}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none;">
@@ -3891,10 +3888,6 @@ async function enregistrerCompetence() {
         // (v512) Nico : « une compétence qui vient d'être créée est automatiquement sélectionnée s'il y a encore de la place »
         // (et si l'arme en main la permet).
         try { await window.memoriserSiPlace(idPerso, idComp, arme); } catch (e) { console.error("Mémoriser la nouvelle compétence :", e); }
-        // Son illustration se dessine en tâche de fond (illustration_competence.js).
-        // v313 : Nico, « on ne va plus générer d'image pour la compétence » (la
-        // carte du livre s'en passe). window.ILLUSTRER_COMPETENCES = true la rallume.
-        if (window.ILLUSTRER_COMPETENCES === true && typeof window.illustrerCompetence === "function") window.illustrerCompetence(idPerso, idComp, nomCompetence);
 
         window.fermerForgeCompetence();
         btn.innerText = LIBELLE_VALIDER_FORGE;

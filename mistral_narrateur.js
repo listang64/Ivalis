@@ -119,10 +119,12 @@
         return { candidates: [{ content: { parts }, finishReason }], usageMetadata };
     }
 
-    async function lireAppoint(rep, usage, modele) {
-        const data = morceau(await rep.json(), modele);
-        if (data.usageMetadata) window.DEPENSES_IA?.noterAppoint?.(usage, modele, data.usageMetadata);
-        return data;
+    // (v680) L'appel entre au journal des dépenses avec son agent et l'effort envoyé (vide : celui du modèle).
+    async function lireAppoint(rep, usage, modele, agent, effort) {
+        const brut = await rep.json();
+        let data;
+        try { return data = morceau(brut, modele); }
+        finally { window.DEPENSES_IA?.noterAppoint?.(usage, modele, data?.usageMetadata, agent, effort); }
     }
 
     // Dire et Faire sont une seule génération de texte, sans outils ni plafond
@@ -138,11 +140,12 @@
             contenu: "contenu refusé",
             messages: "format du dialogue refusé"
         };
-        let rep;
+        let rep, envoye;
         for (const options of [{ reasoning_effort: effort }, {}]) {
             signal?.throwIfAborted();
             try {
                 rep = await requete(modele, { messages, ...options }, { signal });
+                envoye = options.reasoning_effort || "";
                 break;
             } catch (e) {
                 const parametre = e.motif === "reflexion" || (e.statut === 400 && !e.motif);
@@ -152,7 +155,7 @@
                 throw new Error(`${nomModele(modele)} · ${cause} (${e.statut}). Ton brouillon est conservé.`);
             }
         }
-        const data = await lireAppoint(rep, "plume", modele);
+        const data = await lireAppoint(rep, "plume", modele, "plume", envoye);
         if (data.usageMetadata) window.ajouterTokens?.(data.usageMetadata.totalTokenCount);
         const choix = data.candidates[0];
         if (choix.finishReason === "MAX_TOKENS") throw new Error("Réponse incomplète. Ton brouillon est conservé.");
@@ -166,9 +169,9 @@
     window.fetchMistral = async (usage, corps, options) => {
         const base = typeof corps === "string" ? JSON.parse(corps) : corps;
         try {
-            const { modele } = window.AGENTS_IA.lire(options.agent);
+            const { modele, effort } = window.AGENTS_IA.lire(options.agent);
             const rep = await envoyer(base, options);
-            return Response.json(await lireAppoint(rep, usage, modele));
+            return Response.json(await lireAppoint(rep, usage, modele, options.agent, effort));
         } catch (e) {
             if (!e.statut) throw e;
             return Response.json({ error: { message: e.message, code: e.statut } }, { status: e.statut });

@@ -53,8 +53,7 @@
             ["image-carte", "Cartes de combat", "Le champ de bataille.", "medium"],
             ["image-decor", "Lieux et bâtiments", "Les décors du livre."],
             ["image-recit", "Scènes du récit", "Les illustrations du livre."],
-            ["image-objet", "Objets", "Les objets trouvés."],
-            ["image-competence", "Techniques", "Les cartes de compétence."]
+            ["image-objet", "Objets", "Les objets trouvés."]
         ] },
         { titre: "Les PNJ", type: "texte", agents: [
             ["casting", "Casting", "Choisit les PNJ utiles à la scène."],
@@ -158,5 +157,5 @@
             + (fige ? "Ces réglages valent pour tous les joueurs ; seuls Nico, Ben et Adrien peuvent les changer." : "Un choix s'enregistre aussitôt, pour tous les joueurs et toutes les parties.");
     }
 
-    window.AGENTS_IA = { MODELES, EFFORTS, GROUPES, lire, narrateur, appliquer, reprendre, modelesImage, tailleImage, rendre };
+    window.AGENTS_IA = { MODELES, EFFORTS, GROUPES, fiche: id => fiches.get(id), lire, narrateur, appliquer, reprendre, modelesImage, tailleImage, rendre };
 })();

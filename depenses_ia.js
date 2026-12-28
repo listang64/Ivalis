@@ -21,6 +21,10 @@
 //  soient pour tout le monde peu importe qui clique sur MJ ». Chaque tour est
 //  rangé dans Firestore (Depenses_MJ, avec qui l'a lancé) et ajouté au
 //  compteur commun (Depenses_MJ_Compteur/global) ; la fenêtre lit les deux.
+//  CHAQUE APPEL A SA LIGNE (v680). Nico : « que chaque appel api soit inscrit dans
+//  ce journal, avec le nom du modèle utilisé, le niveau de réflexion et le nom de
+//  l'agent ia ». Le relevé d'un tour garde la liste de ses appels (`appels`) :
+//  toujours une seule écriture par tour dans Firestore.
 //  Le dépôt Firestore est fourni par ia_master.js (DEPOT_DEPENSES_MJ). Un
 //  tour qui n'a pas pu être rangé attend sur l'appareil et repart au suivant.
 //  Script simple (pas un module) : chargé avant tous les modules.
@@ -28,12 +32,13 @@
 (function () {
     const CLE_ATTENTE = "ivalis_DEPENSES_MJ_ATTENTE";  // tours pas encore rangés dans Firestore
     const CLE_TAUX = "ivalis_TAUX_USD_EUR";
-    const MAX_LIGNES = 300;                 // lignes affichées (les plus récentes)
+    const MAX_LIGNES = 300;                 // relevés lus (les plus récents)
+    const MAX_APPELS = 500;                 // appels affichés (les plus récents)
     const TAUX_SECOURS = 0.87;              // si la BCE ne répond pas
     const FRAICHEUR_TAUX_MS = 12 * 3600 * 1000;
 
-    // LES TARIFS ($ par million de tokens), relevés le 01/11/2026 sur les
-    // pages de Google. Une période sans `jusqua` vaut ensuite.
+    // LES TARIFS ($ par million de tokens) : Mistral vérifié le 28/12/2026,
+    // Google le 01/11/2026. Une période sans `jusqua` vaut ensuite.
     const TARIFS_GEMINI = [
         // https://docs.mistral.ai/models/mistral-5-flash (catalogue LiteLLM 1.116.0.dev1)
         { motif: /^mistral-5-flash$/, periodes: [{ entree: 0.21, cache: 0.025, sortie: 0.60 }] },
@@ -42,7 +47,7 @@
         { motif: /^gemini-4-argon/,    periodes: [{ jusqua: "2026-11-30", entree: 2.00, sortie: 10.00 }, { entree: 4.00, sortie: 20.00 }] },
         { motif: /flash-lite/,         periodes: [{ entree: 0.30, sortie: 2.50 }] }
     ];
-    // LES IMAGES D'OPENAI (v318, relevé le 05/11/2026). Nico : « le coût en
+    // LES IMAGES D'OPENAI (v318, vérifié le 28/12/2026). Nico : « le coût en
     // euros n'est pas tout à fait juste, je paie un peu plus ; mets-moi les coûts
     // des images ». gpt-image est facturé en tokens : le texte envoyé (5 $ le
     // million), les images jointes en référence (8 $), l'image produite (30 $).
@@ -177,6 +182,7 @@
         }
     };
 
+    const appel = (agent, modele, effort, usage) => ({ agent: agent || "", modele, effort: effort || "", heure: Date.now(), ...lireUsage(usage), ...(usage ? {} : { sansUsage: true }) });
     const ouverts = [];
     let compteur = 0;
     // (v318) HORS DES TOURS DU MJ : les images (avatars, pions, cartes du combat,
@@ -207,14 +213,14 @@
             releve.minuteur = setTimeout(() => window.DEPENSES_IA.finTour(releve), 4 * 60 * 1000);
             return releve;
         },
-        // Le narrateur note sa réponse (son usage arrive avec le dernier morceau du flux).
-        noterAppoint(type, modele, usage) {
+        // Sans `usage` (réponse coupée ou illisible), l'appel est inscrit, son coût reste inconnu.
+        noterAppoint(type, modele, usage, agent, effort) {
             const r = ouverts[ouverts.length - 1] || releveHorsTour();
-            (type === "combat" ? r.combat : r.aides).push({ modele, ...lireUsage(usage) });
+            (type === "combat" ? r.combat : r.aides).push(appel(agent, modele, effort, usage));
         },
-        noterNarrateur(releve, modele, usage) {
-            const r = releve || ouverts[ouverts.length - 1];
-            if (r && usage) r.narrateur.push({ modele, ...lireUsage(usage) });
+        noterNarrateur(releve, modele, usage, effort) {
+            const r = releve || ouverts[ouverts.length - 1] || releveHorsTour();
+            r.narrateur.push(appel("narrateur", modele, effort, usage));
         },
         // Le tour est fini (IA d'arrière-plan comprises) : le relevé est rangé.
         async finTour(releve, extra, horsDuTour) {
@@ -223,37 +229,53 @@
             if (i >= 0) ouverts.splice(i, 1);
             clearTimeout(releve.minuteur);
             await Promise.allSettled(releve.enAttente);
-            const date = new Date(releve.debut);
-            const somme = (liste) => liste.reduce((a, x) => {
-                const cout = window.coutGeminiUSD(x.modele, x, date);
-                a.envoyes += x.envoyes; a.recus += x.recus; a.reflexion += x.reflexion; a.cache += x.cache; a.appels++;
-                if (cout == null) a.inconnus.push(x.modele); else a.coutUSD += cout;
-                return a;
-            }, { appels: 0, envoyes: 0, recus: 0, reflexion: 0, cache: 0, coutUSD: 0, inconnus: [] });
-            const narrateur = somme(releve.narrateur), aides = somme(releve.aides), combat = somme(releve.combat || []);
-            const images = { nombre: releve.images.length, coutUSD: releve.images.reduce((a, x) => a + x.coutUSD, 0),
-                             detail: releve.images.map(x => `${x.quoi ? x.quoi + " " : ""}${x.qualite} ${x.taille}${x.exact ? "" : " ~"}`) };
-            if (!narrateur.appels && !aides.appels && !combat.appels && !images.nombre) return null;
             const taux = await window.rafraichirTauxDollarEuro();
-            const totalUSD = narrateur.coutUSD + aides.coutUSD + combat.coutUSD + images.coutUSD;
-            const compte = window.COMPTE_JOUEUR || {};
-            let joueur = "";
-            try { joueur = localStorage.getItem("ID_JOUEUR_COURANT") || ""; } catch (e) {}
-            const ligne = {
-                id: releve.id, date: date.toISOString(), Timestamp: releve.debut, modele: releve.modele, reflexion: releve.reflexion,
-                ID_Partie: window.ID_PARTIE_COURANTE || "", lancePar: compte.nom || joueur || "?",
-                extrait: String((extra && extra.extrait) || "").replace(/\s+/g, " ").trim().slice(0, 90),
-                narrateur, aides, combat, images, totalUSD, taux: taux.taux, tauxDate: taux.date || "", tauxSecours: !!taux.secours,
-                ...(releve.horsTour ? { horsTour: true } : {}),
-                totalEUR: totalUSD * taux.taux
-            };
+            const ligne = fabriquerLigne(releve, extra, taux);
+            if (!ligne) return null;
             await ranger(ligne);
-            console.log(`[Dépenses] ${releve.horsTour ? "Hors MJ" : "Tour du MJ"} : ${narrateur.envoyes + aides.envoyes + combat.envoyes} tokens envoyés, ${images.nombre} image(s), ${(ligne.totalEUR).toFixed(4)} € HT.`);
+            console.log(`[Dépenses] ${releve.horsTour ? "Hors MJ" : "Tour du MJ"} : ${ligne.appels.length} appel(s), ${(ligne.totalEUR).toFixed(4)} € HT.`);
             if (document.getElementById("etape-depenses-mj")?.style.display === "block") window.afficherDepensesMJ();
             return ligne;
         },
         releveOuvert: () => ouverts[ouverts.length - 1] || null
     };
+    // La ligne d'un relevé, telle qu'elle est rangée (null : aucun appel).
+    function fabriquerLigne(releve, extra, taux) {
+        const date = new Date(releve.debut);
+        const somme = (liste) => liste.reduce((a, x) => {
+            const cout = window.coutGeminiUSD(x.modele, x, date);
+            a.envoyes += x.envoyes; a.recus += x.recus; a.reflexion += x.reflexion; a.cache += x.cache; a.appels++;
+            if (cout == null) a.inconnus.push(x.modele); else a.coutUSD += cout;
+            return a;
+        }, { appels: 0, envoyes: 0, recus: 0, reflexion: 0, cache: 0, coutUSD: 0, inconnus: [] });
+        const narrateur = somme(releve.narrateur), aides = somme(releve.aides), combat = somme(releve.combat || []);
+        const images = { nombre: releve.images.length, coutUSD: releve.images.reduce((a, x) => a + x.coutUSD, 0),
+                         detail: releve.images.map(x => `${x.quoi ? x.quoi + " " : ""}${x.qualite} ${x.taille}${x.exact ? "" : " ~"}`) };
+        if (!narrateur.appels && !aides.appels && !combat.appels && !images.nombre) return null;
+        const totalUSD = narrateur.coutUSD + aides.coutUSD + combat.coutUSD + images.coutUSD;
+        const compte = window.COMPTE_JOUEUR || {};
+        let joueur = "";
+        try { joueur = localStorage.getItem("ID_JOUEUR_COURANT") || ""; } catch (e) {}
+        return {
+            id: releve.id, date: date.toISOString(), Timestamp: releve.debut, modele: releve.modele, reflexion: releve.reflexion,
+            ID_Partie: window.ID_PARTIE_COURANTE || "", lancePar: compte.nom || joueur || "?",
+            extrait: String((extra && extra.extrait) || "").replace(/\s+/g, " ").trim().slice(0, 90),
+            narrateur, aides, combat, images, totalUSD, taux: taux.taux, tauxDate: taux.date || "", tauxSecours: !!taux.secours,
+            ...(releve.horsTour ? { horsTour: true } : {}),
+            appels: [...releve.narrateur, ...releve.aides, ...releve.combat].map(x => ({ ...x, coutUSD: window.coutGeminiUSD(x.modele, x, date) }))
+                .concat(releve.images.map(x => ({ agent: x.agent, modele: x.modele, effort: x.qualite, heure: x.heure, taille: x.taille, coutUSD: x.coutUSD, exact: x.exact })))
+                .sort((a, b) => a.heure - b.heure),
+            totalEUR: totalUSD * taux.taux
+        };
+    }
+    // La page se ferme : les relevés encore ouverts attendent sur l'appareil, ils partiront au prochain.
+    window.addEventListener("pagehide", () => {
+        const restants = [...ouverts.splice(0), ...(horsTour ? [horsTour] : [])];
+        horsTour = null;
+        restants.forEach(r => clearTimeout(r.minuteur));
+        const lignes = restants.map(r => fabriquerLigne(r, {}, window.tauxDollarEuro())).filter(Boolean);
+        if (lignes.length) ecrireAttente([...lireAttente(), ...lignes]);
+    });
 
     // ---------------------------------------------------------------------
     //  LE RELEVÉ AU PASSAGE : les demandes d'images
@@ -281,7 +303,7 @@
             if (image && reponse && reponse.ok) {
                 const releve = ouverts[ouverts.length - 1] || releveHorsTour();
                 const { qualite, taille, modele, references } = lireOptionsImage(options);
-                const ligne = { qualite, taille, modele, coutUSD: window.coutImageUSD(qualite, taille, modele, null, references), exact: false };
+                const ligne = { agent: options.ivalisAgent || "", heure: Date.now(), qualite, taille, modele, coutUSD: window.coutImageUSD(qualite, taille, modele, null, references), exact: false };
                 releve.images.push(ligne);
                 // La réponse dit ses tokens : le coût exact remplace l'estimation.
                 releve.enAttente.push(reponse.clone().json().then(d => {
@@ -301,17 +323,36 @@
         const decimales = x === 0 ? 2 : x < 0.01 ? 4 : x < 1 ? 3 : 2;
         return x.toLocaleString("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales }) + " €";
     };
-    const dollars = (v) => "$" + Number(v || 0).toFixed(4);
-    const nomModele = (m) => ({ "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano", "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
-    const reflexionFr = (r) => r === "low" ? "basse" : r === "medium" ? "moyenne" : r === "high" ? "élevée" : r === "max" ? "maximale" : "";
+    const nomModele = (m) => ({ "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano", "gpt-image-2": "GPT Image 2", "gpt-image-1.5": "GPT Image 1.5", "gpt-image-1": "GPT Image 1", "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
+    const nomEffort = (type, effort) => ((window.AGENTS_IA.EFFORTS[type] || {})[effort] || effort || "").toLowerCase();
     const echapper = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
     window.ouvrirDepensesMJ = function () {
         if (typeof window.naviguerFenetre === "function") window.naviguerFenetre("etape-menu-outils", "etape-depenses-mj");
         else { const f = document.getElementById("etape-depenses-mj"); if (f) { f.style.display = "block"; f.style.opacity = "1"; } }
         window.afficherDepensesMJ();
-        window.rafraichirTauxDollarEuro().then(() => window.afficherDepensesMJ());
+        // Les derniers appels hors MJ n'attendent pas la minute et demie de calme pour s'afficher.
+        Promise.all([window.rafraichirTauxDollarEuro(), window.DEPENSES_HORS_TOUR.fermer()]).then(() => window.afficherDepensesMJ());
     };
+
+    // Les appels d'un relevé. Avant la v680, il n'en gardait que les totaux : une ligne par groupe.
+    function appelsDe(l) {
+        if (l.appels) return l.appels;
+        const groupe = (nom, g, modele, effort) => g && g.appels ? [{ nom: g.appels > 1 ? `${nom} (${g.appels} appels)` : nom, modele, effort, ...g }] : [];
+        return [...groupe("Narrateur", l.narrateur, l.modele, l.reflexion), ...groupe("IA d'appoint", l.aides), ...groupe("IA du combat", l.combat),
+            ...(l.images && l.images.nombre ? [{ nom: `Images (${l.images.nombre})`, taille: l.images.detail.join(", "), coutUSD: l.images.coutUSD, exact: true }] : [])];
+    }
+    function ligneAppel(a, l, ttc) {
+        const image = a.taille != null, fiche = window.AGENTS_IA.fiche(a.agent);
+        const nom = a.nom || (image ? "Image : " : "") + (fiche ? fiche.nom : a.agent || "?");
+        const tokens = image ? `<td class="depenses-nombre">—</td><td class="depenses-nombre">—</td>`
+            : a.sansUsage ? `<td colspan="2"><small>réponse coupée, tokens inconnus</small></td>`
+            : `<td class="depenses-nombre">${nb(a.envoyes)}${a.cache ? `<br><small>${nb(a.cache)} en cache</small>` : ""}</td>`
+              + `<td class="depenses-nombre">${nb(a.recus + a.reflexion)}${a.reflexion ? `<br><small>dont réflexion ${nb(a.reflexion)}</small>` : ""}</td>`;
+        const cout = a.sansUsage ? "inconnu" : a.coutUSD == null ? "tarif inconnu" : (image && !a.exact ? "~ " : "") + euros(ttc(a.coutUSD * l.taux));
+        return `<tr class="depenses-appel"><td>${echapper(nom)}</td><td>${a.modele ? echapper(nomModele(a.modele)) : "—"}</td>`
+            + `<td>${image ? (a.effort ? `qualité ${nomEffort("image", a.effort)}<br>` : "") + `<small>${echapper(a.taille)}</small>` : echapper(nomEffort("texte", a.effort)) || "—"}</td>${tokens}<td class="depenses-cout">${cout}</td></tr>`;
+    }
 
     let affichage = 0;
     window.afficherDepensesMJ = async function () {
@@ -338,50 +379,44 @@
             + carte("30 derniers jours", cumul(l => maintenant - new Date(l.date).getTime() < 30 * 86400000))
             + carte("Depuis le début", compteur ? { eur: compteur.totalEUR || 0, tokens: compteur.tokensEnvoyes || 0, tours: compteur.tours || 0, images: compteur.images || 0 } : cumul(() => true))
             + `</div>`
-            + `<label class="depenses-tva"><input type="checkbox" id="depenses-tva" ${tva ? "checked" : ""} onchange="basculerTvaDepenses(this.checked)"> Compter la TVA (20 %) : les prix affichés sont ${tva ? "TTC" : "hors taxes"}</label>`;
+            + `<label class="depenses-tva"><input type="checkbox" id="depenses-tva" ${tva ? "checked" : ""} onchange="basculerTvaDepenses(this.checked)"> Compter la TVA (20 %) : les prix affichés sont ${tva ? "TTC" : "hors taxes"}</label>`
+            + `<button type="button" class="btn-parametres btn-supprimer depenses-vider" onclick="jouerSonClic(); window.effacerDepensesMJ()">Vider le journal et remettre à zéro</button>`;
         if (!commun) html += `<p class="depenses-alerte">Le compteur commun n'a pas pu être lu : seuls les tours gardés sur cet appareil s'affichent.</p>`;
         if (!liste.length) {
-            html += `<p class="depenses-vide">Aucune réponse du MJ relevée sur cet appareil pour l'instant.</p>`;
+            html += `<p class="depenses-vide">Aucun appel relevé pour l'instant.</p>`;
         } else {
             html += `<div class="depenses-tableau-cadre"><table class="depenses-tableau"><thead><tr>`
-                + `<th>Date</th><th>Lancé par</th><th>Modèle</th><th>Tokens envoyés<br><small>(narrateur)</small></th><th>Tokens reçus<br><small>(narrateur, dont réflexion)</small></th><th>IA d'appoint</th><th>Images</th><th>Coût du tour</th>`
-                + `</tr></thead><tbody>`;
-            liste.forEach(l => {
+                + `<th>Agent</th><th>Modèle</th><th>Réflexion</th><th>Tokens envoyés</th><th>Tokens reçus</th><th>Coût</th></tr></thead><tbody>`;
+            let affiches = 0;
+            for (const l of liste) {
+                if (affiches >= MAX_APPELS) break;
+                const appels = appelsDe(l);
+                affiches += appels.length;
                 const d = new Date(l.date);
                 const quand = d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-                const inconnus = [...new Set([...(l.narrateur.inconnus || []), ...(l.aides.inconnus || [])])];
-                const combat = l.combat || { appels: 0, envoyes: 0, recus: 0, reflexion: 0, coutUSD: 0 };
-                html += `<tr class="depenses-ligne${l.horsTour ? " hors-tour" : ""}" data-id="${echapper(l.id)}" onclick="this.nextElementSibling.classList.toggle('ouvert')">`
-                    + `<td>${quand}</td><td>${echapper(l.lancePar || "?")}</td><td>${l.horsTour ? "<b>Hors MJ</b><br><small>images, combat…</small>" : echapper(nomModele(l.modele)) + (reflexionFr(l.reflexion) ? `<br><small>réflexion ${reflexionFr(l.reflexion)}</small>` : "")}</td>`
-                    + `<td class="depenses-nombre">${nb(l.narrateur.envoyes)}</td>`
-                    + `<td class="depenses-nombre">${nb(l.narrateur.recus + l.narrateur.reflexion)}${l.narrateur.reflexion ? `<br><small>(${nb(l.narrateur.reflexion)})</small>` : ""}</td>`
-                    + `<td class="depenses-nombre">${l.aides.appels + combat.appels} appel${l.aides.appels + combat.appels > 1 ? "s" : ""}<br><small>${nb(l.aides.envoyes + l.aides.recus + l.aides.reflexion + combat.envoyes + combat.recus + combat.reflexion)} tokens</small></td>`
-                    + `<td class="depenses-nombre">${l.images.nombre}${l.images.nombre ? `<br><small>${euros(ttc(l.images.coutUSD * l.taux))}</small>` : ""}</td>`
-                    + `<td class="depenses-cout">${euros(ttc(l.totalEUR))}</td></tr>`
-                    + `<tr class="depenses-detail"><td colspan="8">`
-                    + (l.extrait ? `<div class="depenses-extrait">« ${echapper(l.extrait)}… »</div>` : "")
-                    + `<div>Narrateur : ${nb(l.narrateur.envoyes)} envoyés, ${nb(l.narrateur.recus)} reçus, ${nb(l.narrateur.reflexion)} de réflexion${l.narrateur.cache ? ` (${nb(l.narrateur.cache)} déjà en cache)` : ""} → ${euros(l.narrateur.coutUSD * l.taux)} (${dollars(l.narrateur.coutUSD)})</div>`
-                    + `<div>IA d'appoint (casting, PNJ, bâtiments, réputation…) : ${l.aides.appels} appel(s), ${nb(l.aides.envoyes)} envoyés, ${nb(l.aides.recus + l.aides.reflexion)} reçus → ${euros(l.aides.coutUSD * l.taux)} (${dollars(l.aides.coutUSD)})</div>`
-                    + (combat.appels ? `<div>IA du combat : ${combat.appels} appel(s), ${nb(combat.envoyes)} envoyés, ${nb(combat.recus + combat.reflexion)} reçus → ${euros(combat.coutUSD * l.taux)} (${dollars(combat.coutUSD)})</div>` : "")
-                    + `<div>Images OpenAI : ${l.images.nombre}${l.images.nombre ? ` (${echapper(l.images.detail.join(", "))})` : ""} → ${euros(l.images.coutUSD * l.taux)} (${dollars(l.images.coutUSD)}${(l.images.detail || []).some(d => / ~$/.test(d)) ? ", en partie estimé" : ""})</div>`
-                    + (tva ? `<div>TVA 20 % : ${euros(l.totalEUR * tva)} — total TTC ${euros(ttc(l.totalEUR))}</div>` : "")
-                    + (inconnus.length ? `<div class="depenses-alerte">Tarif inconnu pour : ${echapper(inconnus.join(", "))} (tokens comptés, coût non compté).</div>` : "")
-                    + `<div class="depenses-taux">1 $ = ${String(l.taux).replace(".", ",")} €${l.tauxSecours ? " (taux de secours, la BCE n'a pas répondu)" : l.tauxDate ? ` (BCE, ${l.tauxDate})` : ""}</div>`
-                    + `</td></tr>`;
-            });
+                html += `<tr class="depenses-ligne${l.horsTour ? " hors-tour" : ""}" data-id="${echapper(l.id)}"><td colspan="5"><b>${quand} · ${l.horsTour ? "Hors réponse du MJ" : "Réponse du MJ"}</b> · ${echapper(l.lancePar || "?")}`
+                    + (l.extrait ? `<br><small class="depenses-extrait">« ${echapper(l.extrait)}… »</small>` : "") + `</td><td class="depenses-cout">${euros(ttc(l.totalEUR))}</td></tr>`;
+                html += appels.map(a => ligneAppel(a, l, ttc)).join("");
+            }
             html += `</tbody></table></div>`;
         }
         const t = window.tauxDollarEuro();
-        html += `<p class="depenses-note">Tout compte : chaque réponse du MJ (le narrateur et ses IA d'appoint), et, hors des réponses, les images (avatars, pions, cartes du combat, croquis, portraits) et les IA du combat (lignes « Hors MJ »). `
-            + `Mistral 5 Flash coûte 0,21 $ en entrée, 0,025 $ en cache et 0,60 $ en sortie par million de tokens. Tarifs historiques de Google (Gemini 3.8 Flash : 0,75 $ / 3,75 $ le million de tokens jusqu'au 31/12/2026, puis 1,50 $ / 7,50 $) et d'OpenAI (images : le coût exact lu dans la réponse — texte envoyé, images de référence, image produite —, sinon la grille de prix). Convertis au taux de la BCE `
-            + `(aujourd'hui 1 $ = ${String(t.taux).replace(".", ",")} €${t.secours ? ", taux de secours" : t.date ? `, ${t.date}` : ""}). Le même compteur pour toute la table, quel que soit celui qui lance le MJ. Touchez une ligne pour le détail.</p>`;
+        const prix = (n) => String(n).replace(".", ",") + " $";
+        const tarif = (nom, modele) => { const f = window.tarifGemini(modele); return `${nom} : ${prix(f.entree)} en entrée, ${prix(f.cache)} en cache, ${prix(f.sortie)} en sortie`; };
+        const image = TARIFS_IMAGE["gpt-image-2"];
+        html += `<p class="depenses-note">Prix vérifiés le 28/12/2026, par million de tokens. ${tarif("Mistral 5 Flash", "mistral-5-flash")}. ${tarif("Mistral 5 Nano", "mistral-5-nano")}. La réflexion se paie comme la sortie. `
+            + `GPT Image 2 : ${prix(image.texte)} le texte envoyé, ${prix(image.imageEntree)} les images jointes, ${prix(image.imageSortie)} l'image produite (« ~ » : coût estimé). Convertis au taux de la BCE `
+            + `(1 $ = ${String(t.taux).replace(".", ",")} €${t.secours ? ", taux de secours" : t.date ? `, ${t.date}` : ""}). Le même compteur pour toute la table. Les essais de l'atelier (Test IA) n'y sont pas.</p>`;
         zone.innerHTML = html;
     };
 
     window.effacerDepensesMJ = async function () {
-        if (!window.confirm("Effacer l'historique des dépenses du MJ POUR TOUT LE MONDE (et remettre le compteur commun à zéro) ?")) return;
+        if (!window.confirm("Vider le journal des dépenses POUR TOUT LE MONDE et remettre les compteurs à zéro ?")) return;
+        try { if (depot()) await depot().effacer(); }
+        catch (e) { console.error("[Dépenses] Effacement :", e); alert("Le journal n'a pas pu être vidé : " + (e.message || e)); return; }
+        // Ce qui attendait ici, et les appels déjà faits des relevés encore ouverts, ne reviennent pas après coup.
         ecrireAttente([]);
-        try { if (depot()) await depot().effacer(); } catch (e) { console.error("[Dépenses] Effacement :", e); }
+        [...ouverts, ...(horsTour ? [horsTour] : [])].forEach(r => ["narrateur", "aides", "combat", "images"].forEach(k => { r[k].length = 0; }));
         await window.afficherDepensesMJ();
     };
 })();

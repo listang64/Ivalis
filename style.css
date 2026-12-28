@@ -3817,17 +3817,6 @@ textarea.input-texte-parchemin {
 }
 
 /* =========================================================================
-   L'ILLUSTRATION DES COMPÉTENCES (illustration_competence.js)
-   ========================================================================= */
-/* La file : un sceau discret tant qu'une illustration attend ou se dessine. */
-.badge-illustrations {
-  position: fixed; left: 14px; bottom: 14px; z-index: 10050; max-width: 70vw;
-  padding: 7px 14px; border-radius: 18px; font-size: 13px; font-weight: bold; color: #f3dfa6;
-  background: linear-gradient(180deg, rgba(74,46,27,0.95), rgba(46,28,16,0.95));
-  border: 1px solid #a8841f; box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: none;
-}
-
-/* =========================================================================
    L'ÉNERGIE DU HÉROS SOUS LA CARTE (combat) ET L'ENCART DU REPOS LONG
    Jaune comme l'énergie du bloc du héros ; ce que la carte coûte clignote en
    rouge, ce que le repos rend clignote en vert.
@@ -5201,7 +5190,7 @@ textarea.input-texte-parchemin {
   background: radial-gradient(ellipse 80% 75% at 50% 45%, rgba(40, 25, 5, 0) 45%, rgba(40, 25, 5, 0.3) 100%); }
 
 /* LES DÉPENSES DU MJ (v293, depenses_ia.js) : quatre cartes de cumul, puis
-   une ligne par réponse (un toucher ouvre le détail). */
+   une ligne par appel, rangées sous leur réponse (v680). */
 #etape-depenses-mj { max-height: calc(var(--app-h, 100vh) - 40px); overflow-y: auto; box-sizing: border-box; }
 .depenses-cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 10px 0 16px; }
 .depenses-carte { background: rgba(255, 248, 225, 0.6); border: 2px solid #8c6a45; border-radius: 8px; padding: 10px; }
@@ -5211,18 +5200,19 @@ textarea.input-texte-parchemin {
 .depenses-tableau-cadre { overflow-x: auto; max-height: 50vh; overflow-y: auto; border: 2px solid #8c6a45; border-radius: 8px; }
 .depenses-tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
 .depenses-tableau th { position: sticky; top: 0; background: #d9c08e; color: #2c1e16; padding: 6px 8px; font-family: 'Cinzel', serif; font-size: 12px; }
+/* La pliure du livre passe entre « Modèle » et « Réflexion ». */
+.depenses-tableau th:first-child { width: 34%; }
+.depenses-tableau th:nth-child(2) { width: 18%; }
 .depenses-tableau td { padding: 6px 8px; border-top: 1px solid rgba(92, 58, 33, 0.25); text-align: left; }
 .depenses-tableau small { color: #5c3a21; }
-.depenses-ligne { cursor: pointer; }
-.depenses-ligne:hover { background: rgba(140, 106, 69, 0.15); }
+.depenses-ligne { background: rgba(140, 106, 69, 0.22); }
+.depenses-appel td:first-child { padding-left: 22px; }
 .depenses-nombre { text-align: right !important; font-variant-numeric: tabular-nums; }
 .depenses-cout { text-align: right !important; font-weight: bold; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.depenses-detail { display: none; }
-.depenses-detail.ouvert { display: table-row; }
-.depenses-detail td { background: rgba(255, 248, 225, 0.5); font-size: 13px; line-height: 1.5; }
-.depenses-extrait { font-style: italic; color: #5c3a21; margin-bottom: 4px; }
+.depenses-extrait { font-style: italic; }
+.depenses-vider { display: block; margin: 10px auto 14px; }
 .depenses-alerte { color: #8b1a1a; }
-.depenses-taux, .depenses-note { font-size: 12px; color: #5c3a21; }
+.depenses-note { font-size: 12px; color: #5c3a21; }
 .depenses-vide { font-style: italic; color: #5c3a21; margin: 20px 0; }
 
 /* L'ARBITRE DES DÉS (v295, ia_master.js) : le bandeau doré qui annonce les

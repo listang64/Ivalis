@@ -2736,16 +2736,13 @@ async function supprimerPersonnageBDD(idPersonnage) {
   //    document parent, elle survivrait en orpheline.
   //    LEURS ILLUSTRATIONS PARTENT AVEC ELLES (Nico, v252 : « les images des
   //    compétences des personnages doivent s'effacer de Cloudinary si on
-  //    détruit le personnage ») : on relève chaque URL_Image avant d'effacer,
-  //    et une illustration encore en file ou en train de se dessiner est
-  //    annulée — elle arriverait sinon sur une compétence qui n'existe plus.
+  //    détruit le personnage ») : on relève chaque URL_Image avant d'effacer.
   const illustrations = [];
   try {
       const snapComp = await getDocs(query(collection(db, COL.PERSONNAGES, idPersonnage, "Competences")));
       snapComp.forEach(docComp => {
           const url = (docComp.data() || {}).URL_Image;
           if (url) illustrations.push(url);
-          if (typeof window.annulerIllustration === "function") window.annulerIllustration(idPersonnage, docComp.id);
       });
       if (!snapComp.empty) {
           const lot = writeBatch(db);
@@ -3236,9 +3233,10 @@ window.fabriquerTokenIA = async function(options) {
                     form.append("quality", qualite);
                     form.append("output_format", "png");
                     if (candidat.input_fidelity) form.append("input_fidelity", candidat.input_fidelity);
-                    rep = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { "Authorization": "Bearer " + cles.openai }, body: form });
+                    rep = await fetch("https://api.openai.com/v1/images/edits", { ivalisAgent: "image-pion-ennemi", method: "POST", headers: { "Authorization": "Bearer " + cles.openai }, body: form });
                 } else {
                     rep = await fetch("https://api.openai.com/v1/images/generations", {
+                        ivalisAgent: "image-pion-ennemi",
                         method: "POST",
                         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
                         body: JSON.stringify({ model: candidat.model, prompt, n: 1, size: "1024x1024",
@@ -3309,6 +3307,7 @@ async function genererEtStockerTokenBackground(donnees, idPersonnage, urlPortrai
             try {
                 // Aucun en-tête Content-Type : le navigateur génère lui-même la frontière multipart.
                 const reponse = await fetch("https://api.openai.com/v1/images/edits", {
+                    ivalisAgent: "image-pion-heros",
                     method: "POST",
                     headers: { "Authorization": "Bearer " + cles.openai },
                     body: form
@@ -3494,6 +3493,7 @@ async function genererCompagnonEnArrierePlan(donnees, idPersonnage) {
             let statut = 0, texte = "";
             try {
                 const rep = await fetch("https://api.openai.com/v1/images/generations", {
+                    ivalisAgent: "image-compagnon",
                     method: "POST",
                     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
                     body: JSON.stringify({ model, prompt, n: 1, size: window.TAILLE_IMAGE_COMPAGNON,
@@ -3778,7 +3778,7 @@ async function genererEtStockerPortrait(donnees) {
 
   while (tentative < 3 && !succes) {
     try {
-      const responseOpenAI = await fetch(urlOpenAI, optionsOpenAI);
+      const responseOpenAI = await fetch(urlOpenAI, { ...optionsOpenAI, ivalisAgent: "image-heros" });
       texteReponseOpenAI = await responseOpenAI.text();
     } catch (erreurReseau) {
       texteReponseOpenAI = "error code: 1015";
@@ -5970,7 +5970,6 @@ window.ouvrirMenuPersonnages = function() {
 window.ouvrirParametres = function() {
   // (v395) Les Paramètres sont des pages du livre (grimoire_parametres.js).
   if (window.GRIMOIRE_PARAMETRES && window.GRIMOIRE_PARAMETRES.ouvrir()) return;
-  if (typeof window.afficherInterrupteurIllustration === "function") window.afficherInterrupteurIllustration();
   const menuParam = document.getElementById('conteneur-parametres');
   const estDejaOuvert = (menuParam.style.display === 'block' || menuParam.classList.contains('ouvert'));
   

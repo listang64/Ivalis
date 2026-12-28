@@ -16,7 +16,7 @@ window.DEPOT_DEPENSES_MJ = {
         lot.set(doc(db, "Depenses_MJ", ligne.id), ligne);
         lot.set(doc(db, "Depenses_MJ_Compteur", "global"), {
             tours: increment(1), totalUSD: increment(ligne.totalUSD || 0), totalEUR: increment(ligne.totalEUR || 0),
-            tokensEnvoyes: increment((ligne.narrateur.envoyes || 0) + (ligne.aides.envoyes || 0)),
+            tokensEnvoyes: increment((ligne.narrateur.envoyes || 0) + (ligne.aides.envoyes || 0) + (ligne.combat?.envoyes || 0)),
             images: increment(ligne.images.nombre || 0), Derniere_Maj: ligne.Timestamp || Date.now()
         }, { merge: true });
         await lot.commit();
@@ -263,7 +263,7 @@ async function genererDecor(description, dossier) {
     while (tentative < 3 && !succes) {
         try {
             const res = await fetch("https://api.openai.com/v1/images/generations", {
-                method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai }, body: JSON.stringify(payloadOpenAI)
+                ivalisAgent: "image-decor", method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai }, body: JSON.stringify(payloadOpenAI)
             });
             texteReponseOpenAI = await res.text();
         } catch (e) { texteReponseOpenAI = "error code: 1015"; }
@@ -579,7 +579,7 @@ Respecte exactement cette morphologie, les proportions, le visage, la peau et le
     while (tentative < 3 && !succes) {
         try {
             const res = await fetch("https://api.openai.com/v1/images/generations", {
-                method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai }, body: JSON.stringify(payloadOpenAI)
+                ivalisAgent: "image-pnj", method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai }, body: JSON.stringify(payloadOpenAI)
             });
             texteReponseOpenAI = await res.text();
         } catch (e) { texteReponseOpenAI = "error code: 1015"; }
@@ -1743,16 +1743,21 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
             };
             const corpsReprise = { ...bodyRequete, contents: [...bodyRequete.contents, { role: "model", parts: [{ text: texteTotal }] },
                                                                { role: "user", parts: [{ text: consigne }] }] };
+            let commencee = false;
             try {
                 const base = texteTotal;
                 const r = await appelNarrateurEnFlux(corpsReprise,
-                                                     surTexte ? (t) => { texteRecu = joindre(base, t); surTexte(texteRecu); } : null);
-                if (r.usage && window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, r.usage);
+                                                     surTexte ? (t) => { commencee = true; texteRecu = joindre(base, t); surTexte(texteRecu); } : null);
+                if (window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, r.usage, reglages.reflexion);
                 if (typeof window.ajouterTokens === "function") window.ajouterTokens(r.tokens);
                 if (!r.texte.trim()) break;
                 texteTotal = joindre(base, r.texte);
                 pourquoi = r.fin;
-            } catch (e) { console.warn("[Narrateur] La reprise a échoué :", e.message); break; }
+            } catch (e) {
+                console.warn("[Narrateur] La reprise a échoué :", e.message);
+                if (commencee && window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, null, reglages.reflexion);
+                break;
+            }
         }
         return texteTotal;
     };
@@ -1762,13 +1767,17 @@ async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTe
             console.log(`✍️ [Narrateur] ${modele} (réflexion ${reglages.reflexion}) — tentative ${tentative}/${maxTentatives}`);
             const { texte, tokens, usage, fin } = await appelNarrateurEnFlux(bodyRequete, relais);
             // Les dépenses du tour (v293, depenses_ia.js) : ce que le narrateur a lu et écrit.
-            if (usage && window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, usage);
+            if (window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, usage, reglages.reflexion);
             if (!texte.trim()) throw new Error("réponse vide");
             if (typeof window.ajouterTokens === "function") window.ajouterTokens(tokens);
             return reponseCoupee(texte, fin) ? await reprendre(texte, fin) : texte;
         } catch (erreur) {
             console.warn(`⚠️ [Narrateur] Échec tentative ${tentative} (${modele}) :`, erreur.message);
-            if (dejaEnvoye) return await reprendre(texteRecu, "COUPURE");
+            if (dejaEnvoye) {
+                // (v680) Coupée en route : l'appel entre au journal, sans ses tokens (ils arrivent avec la fin).
+                if (window.DEPENSES_IA) window.DEPENSES_IA.noterNarrateur(null, modele, null, reglages.reflexion);
+                return await reprendre(texteRecu, "COUPURE");
+            }
             const message = erreur.message.startsWith("Mistral") ? erreur.message : window.AGENTS_IA.MODELES.texte[modele] + " n’a pas pu terminer le récit.";
             if (window.afficherAlerteCles) window.afficherAlerteCles(message);
             else alert(message);

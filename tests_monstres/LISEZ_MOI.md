@@ -174,7 +174,6 @@ node valeurs_decimales.mjs    # 1,5 par cran : le demi-point compte, arrondi au 
 node liste_fleches.mjs         # flèches haut/bas sur une liste de héros qui défile ; la portée de l'arme lue sur le propriétaire de la carte
 node forge_design.mjs         # la Forge aux couleurs du jeu (aucun bleu « appli »), descriptions alignées à gauche sous leur nom
 node aide_forge_lia.mjs         # 🔨 LIA, l'aide à la création : popup récit + jauges, Gemini simulé, plan fautif corrigé par les règles de la Forge, cap, Recit_RP
-node illustration_competence.mjs  # 🎨 illustration des compétences : IA de prompt + IA d'image (portrait + armes en binaire), file sur IA saturée, image en haut de la carte, outil de réglage provisoire
 node jauge_energie_carte.mjs     # ⚡ énergie sous la carte en combat (perte rouge clignotante, reste) ; encart du repos long (gain vert)
 node saignement.mjs             # 🩸 Saignement (8 % physique par manche, +2 par case), et le bouton qui met le grimoire à jour des nouvelles règles
 node sorcier.mjs               # 🔮 le Sorcier (ex-Nécromancien) : Ténèbres + 1 case de portée + pas de malus au contact (niv. 1), Charme fratricide (niv. 5), Transfert (niv. 10) ; plus d'Ensorceleur
@@ -190,7 +189,6 @@ node bagues_dps.mjs              # 💍 les bagues de dégâts : Intelligence ou
 node compagnon_attaque.mjs        # 🐾 le compagnon du Pisteur : le nom RP de son attaque, trouvé par Gemini et gardé sur la fiche
 node aide_caracs.mjs              # 📜 la répartition des caractéristiques : effets de combat (Codex) et usages RP sous chacune
 node forge_bulles.mjs             # 💬 la Forge : bulle d'explication des effets (survol, appui 2 s), menus de sous-effets maison, barres de défilement
-node interrupteur_illustration.mjs # 🖼️ l'interrupteur des Paramètres : couper / rallumer la génération des images des cartes
 node ecritures_combat.mjs   # un seul poste écrit le résultat d'une carte, créature comprise
 node cent_combats.mjs       # 100 combats à 3 joueurs, ratio de victoires
 node zone_persistante_soin.mjs # une carte de soin laisse une zone verte qui soigne sans dépasser les PV max
@@ -13153,6 +13151,26 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **`export_firestore.js`** est chargé seulement au clic, jamais au démarrage. Il utilise la même instance Firestore que le jeu (`firebase-config.js?v=2`) et n'importe du SDK que des lectures : collection, query, orderBy, limit, startAfter, getDocs, documentId. Il lit aussi le code du jeu (les scripts de la page et leurs imports) pour repérer les champs hérités. Les noms des anciens joueurs sont pris dans le module `comptes.js` déjà chargé.
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
+
+## v680 — Le journal des dépenses : une ligne par appel d'IA ; les dessins de techniques sont partis
+
+Nico : « supprime la ligne Techniques et tout le code des dessins » ; « que chaque appel api soit inscrit dans ce
+journal avec le nom du modèle utilisé, le niveau de réflexion et le nom de l'agent ia ; regarde si les prix sont
+toujours bons ; un bouton pour vider ce journal et le remettre à zéro ».
+
+- `depenses_ia.js` : chaque relevé garde ses appels (`appels` : agent, modèle, effort, tokens, coût, heure), toujours en
+  une seule écriture par tour dans `Depenses_MJ`. La fenêtre montre une ligne par appel sous sa réponse ; un relevé
+  d'avant la v680 n'a que ses totaux par groupe. Un appel coupé est inscrit, coût inconnu. Le Narrateur hors d'un tour
+  n'est plus perdu, ni un relevé encore ouvert quand la page se ferme (rangé au prochain).
+- `mistral_narrateur.js`, `ia_master.js` : l'agent et l'effort envoyés ; les images disent leur agent par
+  `ivalisAgent` dans les options de `fetch`. Le compteur commun compte aussi les tokens envoyés du combat.
+- « Effacer l'historique » devient « Vider le journal et remettre à zéro », en haut de la fenêtre, pour tout le monde ;
+  un refus de la base s'affiche.
+- Prix vérifiés le 28/12/2026 (Mistral 5 Flash et Nano, GPT Image) : inchangés.
+- Retirés : `illustration_competence.js`, son interrupteur et l'agent `image-competence`. Une image déjà faite reste sur
+  sa carte.
+
+Banc : `corrections_v680.mjs`.
 
 ## v679 — L'IA « Scène d'une technique » est retirée
 

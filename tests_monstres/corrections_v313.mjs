@@ -387,7 +387,7 @@ await section(async () => {
   const rc = lire("grimoire_recit.css");
   verifier("la note du combat : à l'encre, sans animation sur « Combattre »", /\.note-combat \.note-combattre \{[^}]*animation: none !important/.test(rc) && /glaives-combat/.test(lire("grimoire_recit.js")));
   const comp = lire("competences.js");
-  verifier("plus d'image générée pour une compétence forgée", /window\.ILLUSTRER_COMPETENCES === true && typeof window\.illustrerCompetence/.test(comp));
+  verifier("plus d'image générée pour une compétence forgée", !/illustrerCompetence/.test(comp));
 });
 
 // =========================================================================
