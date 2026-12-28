@@ -12,6 +12,8 @@ L’Atelier est sur GitHub Pages (dépôt public `listang64/ivalis-atelier`) et 
 2. Écrire une seule note : `version` (nombre), `date` (AAAA-MM-JJ), `title` (titre court) et `changes` (liste de phrases simples en français, une par puce).
 3. La publier par le MCP de l’Atelier (`https://ivalis-atelier-mcp.listang8864.workers.dev/api/mcp`) : lire `list_patch_notes` pour éviter un doublon, publier, puis relire pour vérifier. La clé reste dans les secrets de l’environnement, jamais dans le chat ni dans un dépôt. En cas d’échec, signaler la note manquante et reprendre la publication sans recréer de version du jeu.
 
+Appel (JSON-RPC, avec `curl`) : `POST` sur l’adresse du MCP, en-têtes `content-type: application/json` et `accept: application/json, text/event-stream`, corps `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"<outil>","arguments":{…}}}`.
+
 L’outil de publication est `publish_patch_note` ; une note publiée ne peut plus être modifiée ni supprimée : la relire avant. La clé est un secret réseau de l’environnement : le proxy l’ajoute tout seul aux requêtes. Ne jamais mettre une note dans le `patch-notes.json` du dépôt de l’Atelier : c’est un exemple de test, que le site n’affiche pas.
 
 ## Questions à Nico

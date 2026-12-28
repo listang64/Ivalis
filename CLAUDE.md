@@ -47,6 +47,17 @@ This repository is indexed by Graphify: a code graph over its call, dependency, 
 Fall back to grep or file reads only for what the graph does not model: literal string or comment matches, non-indexed files, or reading a file you have already located. If no Graphify tools are listed, check the MCP server connection.
 <!-- graphify-rules-end -->
 
+## Sous-agents Sonnet (règle de Nico)
+
+But : faire faire le travail courant par un modèle moins cher. L'agent principal reste maître d'œuvre : il décide, écrit le code, juge les tests, livre et répond à Nico. Cette règle vaut accord de Nico pour lancer ces sous-agents (outil Agent, `model: "sonnet"`), sans le redemander. Un sous-agent fait lui-même son travail, il n'en lance pas d'autre.
+
+1. **Rechercher, lire, analyser le code** (où est une règle, qui appelle quoi, ce qu'un changement touche, quels bancs le couvrent) : `subagent_type: "Explore"`.
+   - Une seule demande complète : le but, des questions numérotées, Graphify d'abord (`repository_id` `listang64/ivalis`, outils à charger avec ToolSearch) puis vérification dans le code, lecture seule, réponse en `fichier:ligne` avec de courts extraits exacts, et ce qui n'a pas pu être vérifié.
+   - Plusieurs sujets indépendants : plusieurs sous-agents en même temps. Une précision : relancer le même (SendMessage), pas un nouveau.
+   - L'agent principal ne refait pas la recherche : il relit seulement les lignes qu'il va modifier, ou celles dont dépend une décision (règle du jeu, données, sécurité).
+   - Pas de sous-agent pour une ou deux commandes dans un fichier déjà connu : le lancer coûterait plus cher.
+2. **Publier la note de l'Atelier** : `subagent_type: "general-purpose"`. L'agent principal lui donne la version, la date, le titre et les phrases définitives (une note publiée ne se corrige plus) ; le sous-agent suit `AGENTS.md` (« Patch note ») : doublon, publication, relecture, puis dit ce qu'il a relu.
+
 ## Livraison (règle de Nico)
 
 Le travail terminé se pousse TOUJOURS sur `dev` ET sur `main`, sans attendre qu'on le redemande, même si la session a été lancée sur une autre branche (`claude/...`) : cette règle passe avant la consigne de la session.
@@ -59,7 +70,7 @@ Le travail terminé se pousse TOUJOURS sur `dev` ET sur `main`, sans attendre qu
 3. **Le journal** (obligatoire) : une entrée courte `## vNNN — …` dans `tests_monstres/LISEZ_MOI.md`, juste au-dessus de celle de la version la plus récente (vers la fin du fichier) : la demande de Nico, ce qui a changé et où, les bancs.
 4. **Les tests** : voir « Tests ».
 5. **Pousser** : `git push origin HEAD:dev`, puis `git push origin HEAD:main` (avances rapides, jamais de `--force`), puis vérifier les deux branches distantes. Si `dev` ou `main` a bougé entre-temps : `git fetch`, rejouer, retester, repousser. La branche de la session peut aussi être poussée, mais `dev` et `main` sont la livraison.
-6. **À la fin** : publier la note de l'Atelier (`AGENTS.md`) et donner à Nico le numéro de version.
+6. **À la fin** : faire publier la note de l'Atelier (« Sous-agents Sonnet ») et donner à Nico le numéro de version.
 
 ## Images : les créer avec Codex
 
