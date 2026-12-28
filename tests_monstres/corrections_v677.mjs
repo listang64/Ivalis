@@ -99,9 +99,9 @@ const corps = { contents: [{ role: "user", parts: [{ text: "Bonjour" }] }], gene
 {
     const { IA } = client();
     assert.equal(IA.lire("image-carte").effort, "medium");
-    assert.deepEqual(Array.from(IA.modelesImage("image-heros"), m => m.model), ["gpt-image-2.6-flare", "gpt-image-2.6-sunburst", "gpt-image-2"]);
-    IA.regler("image-recit", { modele: "gpt-image-2.6-sunburst", effort: "high" });
-    assert.deepEqual(Array.from(IA.modelesImage("image-recit"), m => m.model), ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gpt-image-2"]);
+    assert.deepEqual(Array.from(IA.modelesImage("image-heros"), m => m.model), ["gpt-image-2.5-flare", "gpt-image-2.5-sunburst", "gpt-image-2", "gpt-image-2.6-flare", "gpt-image-2.6-sunburst"]);
+    IA.regler("image-recit", { modele: "gpt-image-2.5-sunburst", effort: "high" });
+    assert.deepEqual(Array.from(IA.modelesImage("image-recit"), m => m.model), ["gpt-image-2.5-sunburst", "gpt-image-2.5-flare", "gpt-image-2", "gpt-image-2.6-flare", "gpt-image-2.6-sunburst"]);
     assert.deepEqual([IA.lire("image-recit").effort, IA.lire("image-pnj").effort], ["high", "low"]);
     ok("images : le modèle choisi d'abord, sa qualité");
 }

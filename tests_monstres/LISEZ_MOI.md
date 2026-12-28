@@ -13152,6 +13152,16 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v686 — Les images du jeu passent à GPT Image 2.5 Flare
+
+Nico : « dans parametres reglages des ia met les modeles d'image par defaut gpt 2.5 flare et rajoute aussi l'option de
+pouvoir mettre sunburst 2.5 ».
+
+- `agents_ia.js` : 2.5 Flare par défaut pour toutes les images, 2.5 Sunburst au choix. Ordre des replis : 2.5 Flare,
+  2.5 Sunburst, GPT Image 2, puis 2.6. Un modèle choisi à la main dans la fenêtre reste choisi.
+
+Bancs : `corrections_v677.mjs`, `corrections_v681.mjs` et `corrections_v683.mjs` portent la nouvelle liste.
+
 ## v685 — Test IA compare GPT Image 2.5 (Flare et Sunburst) à la place de 2.6
 
 Nico : « dans la liste des modèles j'ai gpt image 2.5 flare et sunburst, tu peux les mettre dans test ia à la place de la

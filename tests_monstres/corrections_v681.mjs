@@ -6,7 +6,8 @@ import { testerEnPartie } from "./partie_simulee.mjs";
 
 const racine = new URL("../", import.meta.url);
 const ok = l => console.log("  " + l.padEnd(90) + " OK");
-const FLARE = "gpt-image-2.6-flare", SUNBURST = "gpt-image-2.6-sunburst";
+// (v686) 2.5 par défaut, 2.6 en fin de liste.
+const FLARE = "gpt-image-2.5-flare", SUNBURST = "gpt-image-2.5-sunburst", LES_26 = ["gpt-image-2.6-flare", "gpt-image-2.6-sunburst"];
 
 for (const f of readdirSync(racine).filter(f => f.endsWith(".js")))
     assert.doesNotMatch(readFileSync(new URL(f, racine), "utf8"), /input_fidelity|gpt-image-1|tailleImage/, f);
@@ -34,8 +35,8 @@ await testerEnPartie(async ({ p, wait }) => {
     ok("Flare par défaut partout ; Sunburst au choix ; un ancien choix arrêté devient Flare");
 
     // Les prix : le relevé d'OpenAI d'abord, sinon l'estimation.
-    const prix = await p.evaluate(({ FLARE, SUNBURST }) => ["gpt-image-2", FLARE, SUNBURST].flatMap(m => [
-        window.coutImageUSD("low", "1024x1024", m, null, 0), window.coutImageUSD("low", "1024x1792", m, null, 0), window.coutImageUSD("low", "1024x1024", m, { input_tokens: 0, output_tokens: 823 })]), { FLARE, SUNBURST });
+    const prix = await p.evaluate(LES_26 => ["gpt-image-2", ...LES_26].flatMap(m => [
+        window.coutImageUSD("low", "1024x1024", m, null, 0), window.coutImageUSD("low", "1024x1792", m, null, 0), window.coutImageUSD("low", "1024x1024", m, { input_tokens: 0, output_tokens: 823 })]), LES_26);
     [.008, .007, .02469, .027, .022, .02469, .027, .022, .02469].forEach((x, i) => assert(Math.abs(prix[i] - x) < 1e-9, `${i} : ${prix[i]}`));
     ok("les prix : une image « low » en 2.6 coûte environ quatre fois celle de GPT Image 2");
 
@@ -43,9 +44,9 @@ await testerEnPartie(async ({ p, wait }) => {
     await p.evaluate(() => { window.verifierMdpParametres = async () => true; window.GRIMOIRE_PARAMETRES.ouvrir(); });
     await wait(1800); await p.fill("#grimoire-mdp-param", "x"); await p.evaluate(() => document.querySelector("#grimoire-param-deverrouiller").click()); await wait(1000);
     await p.evaluate(() => document.querySelector("#grimoire-param-narrateur").click()); await wait(1200);
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('[data-agent="image-heros"] [data-champ="modele"] option')].map(o => o.value)), [FLARE, SUNBURST, "gpt-image-2"]);
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('[data-agent="image-heros"] [data-champ="modele"] option')].map(o => o.value)), [FLARE, SUNBURST, "gpt-image-2", ...LES_26]);
     await p.locator("#images-verifier").click(); await wait(500);
-    assert.deepEqual(fiches.sort(), ["gpt-image-2", FLARE, SUNBURST]); assert.equal(envois.length, 0);
+    assert.deepEqual(fiches.sort(), ["gpt-image-2", FLARE, SUNBURST, ...LES_26]); assert.equal(envois.length, 0);
     assert.match(await p.locator("#images-acces").innerText(), /Flare : accessible\. .*Sunburst : accès refusé\. .*GPT Image 2.*accessible/);
     if (process.env.CAPTURES) {
         await p.screenshot({ path: process.env.CAPTURES + "/reglages1.png" });

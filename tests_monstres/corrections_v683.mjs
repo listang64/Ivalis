@@ -5,7 +5,7 @@ import { testerEnPartie } from "./partie_simulee.mjs";
 import { generer } from "../test_ia_api.js";
 
 const ok = l => console.log("  " + l.padEnd(90) + " OK");
-const FLARE = "gpt-image-2.6-flare", SUNBURST = "gpt-image-2.6-sunburst", DEUX = "gpt-image-2";
+const FLARE = "gpt-image-2.5-flare", SUNBURST = "gpt-image-2.5-sunburst", DEUX = "gpt-image-2";
 const VERIFIER = { error: { message: "Your organization must be verified to use the model `x`. secret-org", code: null } };
 const PROJET = { error: { message: "Project `proj_secret` does not have access to model `x`", code: "model_not_found" } };
 
@@ -17,7 +17,7 @@ await testerEnPartie(async ({ p, wait }) => {
         if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
         const json = (status, corps) => r.fulfill({ status, headers: cors, contentType: "application/json", body: JSON.stringify(corps) });
         if (q.url().includes("/models/")) return q.url().endsWith(DEUX) ? json(200, {}) : json(403, q.url().endsWith(FLARE) ? VERIFIER : PROJET);
-        const modele = (q.postData() || "").match(/gpt-image-2(\.6-\w+)?/)[0]; envois.push(modele);
+        const modele = (q.postData() || "").match(/gpt-image-2(\.\d-\w+)?/)[0]; envois.push(modele);
         return modele === DEUX ? json(200, { data: [{ url: "https://x.invalid/a.png" }] }) : json(403, VERIFIER);
     });
     await p.evaluate(() => {

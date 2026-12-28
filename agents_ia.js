@@ -11,7 +11,9 @@
     const MODELES = {
         texte: { "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano" },
         // (v681) Flare : le plus rapide ; Sunburst : le plus fin ; même prix. OpenAI arrête GPT Image 2 le 10/02/2027.
-        image: { "gpt-image-2.6-flare": "GPT 2.6 Flare", "gpt-image-2.6-sunburst": "GPT 2.6 Sunburst", "gpt-image-2": "GPT Image 2 (fin 10/02)" }
+        // (v686) 2.5 par défaut : en « low », quatre fois moins chère que 2.6. Un modèle refusé passe au suivant de la liste.
+        image: { "gpt-image-2.5-flare": "GPT 2.5 Flare", "gpt-image-2.5-sunburst": "GPT 2.5 Sunburst", "gpt-image-2": "GPT Image 2 (fin 10/02)",
+            "gpt-image-2.6-flare": "GPT 2.6 Flare", "gpt-image-2.6-sunburst": "GPT 2.6 Sunburst" }
     };
     const EFFORTS = {
         texte: { low: "Bas", high: "Élevé", max: "Maximal" },
