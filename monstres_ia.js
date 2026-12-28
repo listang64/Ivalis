@@ -155,8 +155,7 @@ function ennemisAuContactDepuis(q, r, campMonstre) {
 // Les altérations que le moteur sait accrocher à une carte (moteur_effets,
 // alterationsExtraites). Une carte qui n'en porte AUCUNE, et qui ne soigne ni ne
 // protège, est une "attaque simple" — la seule chose qu'une illusion accepte de
-// recevoir. Provocation y figure aussi (les monstres ne peuvent pas la lancer,
-// mais un joueur le peut) : cette liste doit rester en phase avec le moteur.
+// recevoir. Cette liste doit rester en phase avec le moteur.
 const ALTERATIONS_MOTEUR = ["brûl", "brul", "glac", "électri", "electri", "empoison", "poison",
     "confusion", "immobilis", "peur", "pouss", "traction", "étourd", "etourd", "absorption",
     "provocation", "aveugl"];
@@ -235,6 +234,13 @@ window.analyserCarteMonstre = function(dataCarte) {
             infos.zonePortee = Math.max(infos.zonePortee, porteeAction);
         }
     });
+    // (v675) UNE TECHNIQUE D'ARME À DISTANCE porte une case plus loin que sa Distance, et sa zone se pose à distance :
+    // la règle du moteur (porteeAvecArme, moteur_effets.js), sans arme tenue.
+    if (String(dataCarte.Arme || "").includes("Distance")) {
+        infos.portee += 1;
+        infos.zonePortee += 1;
+        infos.zoneEstADistance = infos.estZone;
+    }
     // ⚖️ règle du moteur : une illusion "encaisse les dégâts mais reste
     // insensible à tout le reste". Une carte qui porte la moindre altération,
     // un soin ou un bouclier se voit répondre "Cible invalide" et le tour est

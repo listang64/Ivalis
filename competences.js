@@ -811,7 +811,9 @@ window.afficherApercuCarteHD = function(idCarte, isLocked = false) {
     // (v362) LE MAUDIT : ses sorts offensifs n'ont pas la surpuissance classique ;
     // la Magie du sang leur donne ×1,2 (contre 10 % du coût en PV).
     const atoutsPorteur = (porteurCout && typeof window.atoutRace === "function") ? (window.atoutRace(porteurCout) || {}) : {};
-    if (atoutsPorteur.sansSurpuissanceOffensive) {
+    if (porteurCout && porteurCout.estMonstre) {
+        // (v675) Nico : « les monstres n'ont pas Surpuissance ».
+    } else if (atoutsPorteur.sansSurpuissanceOffensive) {
         if (atoutsPorteur.magieDuSang && typeof window.carteAMagieDuSang === "function" && window.carteAMagieDuSang(data)) {
             htmlEffets += `<div class="ligne-surpuissance">${ligneEffetHD("Magie du sang ×1,2",
                 `Ses attaques offensives ×1,2 ; au lancement, ${Math.ceil(fatigueCarte * 0.1)} PV (10 % de ${fatigueCarte})`, false)}</div>`;
@@ -2705,8 +2707,7 @@ window.capFatigueDeCarac = function(caracMoyenne, perso) {
 // l'initiative : l'Absorption depuis toujours, et (règle de Nico) le Contre,
 // l'Aveuglement, la Brûlure, l'Empoisonnement, le Glacé, l'Électrifié, la Peur
 // et la Confusion. Ils coûtent toujours leur fatigue, mais ne retardent pas
-// la carte. Le générateur de monstres suit la même liste
-// (initiativeChantier, monstres_competences.js).
+// la carte.
 window.MOTS_HORS_INITIATIVE = ["absorption", "contre", "aveugl", "brûl", "brul", "empoison",
                                "glac", "électrifi", "electrifi", "peur", "confusion"];
 window.horsInitiative = function(nom) {

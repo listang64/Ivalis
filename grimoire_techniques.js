@@ -788,7 +788,8 @@ function inscrite(tech) {
 
 window.GRIMOIRE_TECHNIQUES = { ouvrir, fermer, inscrite, recharger: charger,
                                orbe, iconeAttaque,   // (v669) la Forge dessine ses effets comme le Grimoire
-                               // pour les bancs
+                               // (v675) les monstres y piochent leurs techniques (monstres_competences.js)
+                               serieDe, elementsDe,
                                etiquettesDe, typeDeMagie, COLLECTION };
 // Le bouton Grimoire de la Forge.
 window.ouvrirGrimoireForge = () => ouvrir({ mode: "forge" });

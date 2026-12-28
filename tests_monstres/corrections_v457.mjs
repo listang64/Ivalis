@@ -529,27 +529,13 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("11. (v465) LES ENNEMIS ET LA PERSISTANCE DE TERRAIN : FORGÉE PLUS SOUVENT, AU BON PRIX, ET JOUÉE");
+titre("11. (v465) LES ENNEMIS ET LA PERSISTANCE DE TERRAIN : JOUÉE");
 // =========================================================================
 // Nico : « fais en sorte que les ennemis utilisent un peu plus les persistances de terrain : je n'ai pas vu une seule fois
 // un ennemi l'utiliser. J'ai changé l'équilibrage dans Effets de combat, base-toi dessus. »
 await section(async () => {
-  // 1. Son prix, celui des Effets de combat : fixe (Cout_PT), ou en % de toute la carte (v427).
-  const c = await p.evaluate(() => {
-    const att = { Nom: "Attaque physique", Cout_PT: "2" };
-    const chantier = (pers) => ({ actions: [{ baseEffet: att, count: 5, baseDuree: 0, zoneHexes: [], modsEffets: [{ effet: pers, count: 1 }] }] });
-    const fixe = { Nom: "Persistance terrain", Cout_PT: "3" };
-    const pct = { Nom: "Persistance terrain", Cout_PT: "3", Persistance_Cout_Mode: "pourcent", Persistance_Cout_Pourcent: 50 };
-    return { sans: window.coutPCChantierMonstre({ actions: [{ baseEffet: att, count: 5, baseDuree: 0, zoneHexes: [], modsEffets: [] }] }, []),
-             fixe: window.coutPCChantierMonstre(chantier(fixe), []), pct: window.coutPCChantierMonstre(chantier(pct), []) };
-  });
-  verifier("(v465) la forge des ennemis compte la persistance comme les Effets de combat : fixe (10 + 3), ou en % de la carte (10 + 50 %)", c.sans === 10 && c.fixe === 13 && c.pct === 15, JSON.stringify(c));
-  const mc = fs.readFileSync(path.join(RACINE, "monstres_competences.js"), "utf-8");
-  const plans = (arch) => (new RegExp(`"${arch}":\\s+\\[([^\\]]+)\\]`).exec(mc) || [, ""])[1];
-  verifier("(v465) une persistance aussi dans le jeu du combattant et du tireur (plus seulement les mages)", ["DPS CAC", "DPS DISTANCE", "DPS MAGE CAC", "DPS MAGE DISTANCE"].every(a => /"persistance"/.test(plans(a))), ["DPS CAC", "DPS DISTANCE"].map(plans).join(" / "));
-  verifier("(v465) …dans une des trois tranches les plus chères, la persistance posée avant la zone (la zone se taille autour)",
-           /const hautes = \[3, 4, 5\]\.filter/.test(mc) && mc.indexOf("if (modPersistance) poserMod(chantier, action, modPersistance, 1);") < mc.indexOf("const modZone = trouverMod(MOTS_CLES.zone);"));
-  // 2. Le choix de la carte en combat : la carte de terrain sort quand la créature n'a pas encore le sien au sol.
+  // (v675) Les ennemis ne forgent plus leurs techniques : ils les piochent dans le Grimoire (corrections_v675.mjs).
+  // Le choix de la carte en combat : la carte de terrain sort quand la créature n'a pas encore le sien au sol.
   const r = await p.evaluate(() => {
     window.EFFETS_BDD_CACHE = { ...(window.EFFETS_BDD_CACHE || {}), E_ATT_V465: { Nom: "Attaque physique", Valeur: "5", Cout_PT: "2" }, E_ZONE_V465: { Nom: "Zone", Valeur: "1", Cout_PT: "1" },
                                 E_PERS_V465: { Nom: "Persistance terrain", Valeur: "1", Cout_PT: "3" } };

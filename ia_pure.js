@@ -554,6 +554,8 @@ function rotationHex(hex, pas) {
 function occupantsSousEmprise(etat, id, infosCarte) {
     const moi = combattant(etat, id);
     const soigne = !!infosCarte.estSoin;
+    // (v675) Provoquée, sa zone doit toucher celui qui l'a défiée, comme pour un héros.
+    const provocation = soigne ? null : (moi.etats || []).find(e => e && e.nom === "Provocation");
     const liste = [];
     for (const autre in etat.combattants) {
         if (autre === id) continue;   // le lanceur est épargné par sa propre zone
@@ -565,7 +567,7 @@ function occupantsSousEmprise(etat, id, infosCarte) {
         const manque = 1 - ratioPV;
         const valeur = soigne
             ? (allie ? 2 + manque * 12 : -6)
-            : (allie ? -16 : 10 + manque * 5);
+            : (allie ? -16 : 10 + manque * 5) + (provocation && provocation.idProvocateur === autre ? 1000 : 0);
         liste.push({ id: autre, q: c.q, r: c.r, valeur });
     }
     return liste;

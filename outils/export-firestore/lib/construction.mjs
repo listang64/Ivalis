@@ -15,7 +15,8 @@ import { schemaMarkdown } from "./rapports.mjs";
 const protoAdmin = (snap) => (snap && snap._fieldsProto && typeof snap._fieldsProto === "object" ? snap._fieldsProto : null);
 
 export const COLLECTIONS = ["Monde_Lieux", "Monde_Batiment", "Monde_PNJ", "Monde_Races", "Cartes_Regionales", "Carte_Monde",
-    "Carte_Livre", "Systeme_Parties", "Caracteristiques", "Personnages", "Classes", "Cerveau_IA"];
+    "Carte_Livre", "Systeme_Parties", "Caracteristiques", "Personnages", "Classes", "Cerveau_IA",
+    "Grimoire_Techniques", "Combat_Effets", "Monstres_Modeles"];   // (v675) les techniques, leurs effets et le tableau des monstres
 export const SOUS_COLLECTIONS = { Systeme_Parties: ["Ames", "Liens", "Souvenirs", "Social", "Evenements_Sociaux"] };
 // Jamais lues : les conversations privées (discussions privées, RP privés, messages du conseil).
 export const SOUS_COLLECTIONS_PRIVEES = ["Discussions", "RP_Prives", "Conseil_Messages"];

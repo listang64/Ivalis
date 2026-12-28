@@ -17,7 +17,7 @@ Cet outil lit la base Firestore d'Ivalis et écrit, **sur votre ordinateur seule
 |---|---|
 | `Monde_Lieux`, `Monde_Batiment`, `Monde_PNJ`, `Monde_Races` | `Monde_Lieux.json`… |
 | `Cartes_Regionales`, `Carte_Monde`, `Carte_Livre` | `Cartes_Regionales.json`… |
-| `Systeme_Parties`, `Caracteristiques`, `Personnages`, `Classes`, `Cerveau_IA` | `Systeme_Parties.json`… |
+| `Systeme_Parties`, `Caracteristiques`, `Personnages`, `Classes`, `Cerveau_IA`, `Grimoire_Techniques`, `Combat_Effets`, `Monstres_Modeles` | `Systeme_Parties.json`… |
 | Sous-collections de chaque partie : `Ames`, `Liens`, `Souvenirs`, `Social`, `Evenements_Sociaux` | `Systeme_Parties__Ames.json`… |
 
 L'outil écrit aussi :

@@ -101,6 +101,69 @@ window.positionCiblage = function(idCombattant) {
     return (window.TOKENS_VTT_DATA || {})[idCombattant] || (window.MURS_TERRE || {})[idCombattant];
 };
 
+// (v675) LA PROVOCATION VUE DU HÉROS. Nico : « il ne peut viser que celui qui
+// l'a provoqué avec ses attaques (sans zone). Fais une cible rouge autour de
+// celui qui l'a provoqué. Pour lancer une attaque de zone, l'ennemi qui a
+// provoqué le joueur doit se trouver dans la zone. » La même règle que le
+// cerveau (cerveau_combat.js, refusDeProvocation). Rend le provocateur, ou null.
+window.provocateurDe = function(idLanceur) {
+    const moi = (window.PERSOS_PARTIE || []).find(p => p.idPersonnage === idLanceur);
+    const etat = ((moi && moi.Etats_Alteres) || []).find(e => e && e.nom === "Provocation" && e.idProvocateur);
+    const lui = etat ? (window.PERSOS_PARTIE || []).find(p => p.idPersonnage === etat.idProvocateur) : null;
+    if (!lui || lui.statut === "Mort" || lui.camp === moi.camp) return null;
+    return typeof window.estCombattantMort === "function" && window.estCombattantMort(lui.idPersonnage) ? null : lui;
+};
+// Celui que le ciblage en cours est obligé de viser (null : un soin, une
+// protection, un Transfert, ou personne ne l'a provoqué).
+window.provocateurDuCiblage = function() {
+    const state = window.ETAT_CIBLAGE;
+    if (!state || !state.actif) return null;
+    const effets = window.effetsDeLaPhase(state);
+    const offensif = [...effets.attaques, ...effets.alterations]
+        .some(e => e && !e.isHeal && !e.isShield && !surSoiSeulement(e) && !e.toutCamp);
+    return offensif ? window.provocateurDe(window.lanceurDuCiblage()) : null;
+};
+const nomDuCombattant = (p) => (p && (p.prenom || p.nom)) || "l'ennemi";
+window.dessinerProvocation = function() {
+    // LA CIBLE ROUGE, autour de l'ennemi qui a provoqué un de mes héros.
+    const siens = new Set((window.COMBAT_PERSOS_JOUEUR || [])
+        .map(p => p && window.provocateurDe(p.idPersonnage)).filter(Boolean).map(p => p.idPersonnage));
+    document.querySelectorAll(".cible-provocation").forEach(el => {
+        const pion = el.closest(".token-vtt");
+        if (!pion || !siens.has(pion.id.replace("token-", ""))) el.remove();
+    });
+    siens.forEach(id => {
+        const pion = document.getElementById("token-" + id);
+        if (!pion || pion.querySelector(".cible-provocation")) return;
+        const cible = document.createElement("div");
+        cible.className = "cible-provocation";
+        cible.style.cssText = "position:absolute; top:50%; left:50%; width:150%; height:150%; transform:translate(-50%,-50%); pointer-events:none; z-index:4;";
+        cible.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%" fill="none" stroke="#e01b1b" stroke-width="3.4" stroke-linecap="round"
+            style="overflow:visible; filter:drop-shadow(0 0 2px #000);"><circle cx="50" cy="50" r="39"/><path d="M50 1V17M50 83V99M1 50H17M83 50H99"/></svg>`;
+        pion.appendChild(cible);
+    });
+    // L'EXPLICATION, en rouge, le temps du ciblage.
+    const lui = window.CALCUL_IA_SILENCIEUX ? null : window.provocateurDuCiblage();
+    let msg = document.getElementById("msg-provocation");
+    if (!lui) { if (msg) msg.remove(); return; }
+    const hote = document.getElementById("conteneur-plateau-vtt");
+    if (!hote) return;
+    if (!msg) {
+        msg = document.createElement("div");
+        msg.id = "msg-provocation";
+        msg.style.cssText = "position:absolute; left:50%; transform:translateX(-50%); z-index:1000; width:max-content; max-width:92%; box-sizing:border-box; text-align:center;"
+            + " font-family:'Cinzel', serif; font-size:17px; font-weight:bold; color:#ff4c4c; text-shadow:1px 1px 3px black;"
+            + " background:rgba(0,0,0,0.7); border:1px solid #e01b1b; border-radius:8px; padding:7px 16px; pointer-events:none;";
+        hote.appendChild(msg);
+    }
+    // Au-dessus de la consigne de la zone, quand il y en a une.
+    const consigne = document.getElementById("msg-zone-ciblage");
+    msg.style.bottom = (consigne ? 28 + consigne.offsetHeight : 20) + "px";
+    msg.innerText = window.ETAT_CIBLAGE.isZone
+        ? `Provoqué par ${nomDuCombattant(lui)} : ta zone doit le toucher.`
+        : `Provoqué par ${nomDuCombattant(lui)} : tu ne peux attaquer que lui.`;
+};
+
 // UNE CARTE QUI FRAPPE ET SOUTIENT SE VISE EN DEUX TEMPS. Un soin, un bouclier
 // ou une absorption posés sur la même technique qu'une attaque prenaient la
 // cible de l'attaque — on soignait l'ennemi qu'on venait de frapper. Signalé en
@@ -2274,8 +2337,8 @@ window.demarrerCiblage = async function(idCarte, options) {
             // Oblige la cible à n'attaquer QUE le lanceur tant que l'état dure (lu par l'IA des
             // monstres dans choisirCible, ia_pure.js). L'idProvocateur est fixé UNE FOIS
             // ici, au moment où la carte est composée : c'est lui que l'IA compare à ses candidats.
-            // Interdite aux monstres eux-mêmes (⚖️ règle Forge répercutée dans
-            // monstres_competences.js) : seuls les joueurs peuvent la lancer.
+            // (v675) Un monstre peut la lancer aussi : le héros provoqué suit la
+            // même règle (provocateurDuCiblage, et le cerveau).
             let isProvocation = false;
             let provocationChance = 0;
 
@@ -2921,6 +2984,14 @@ window.validerZoneAoE = function() {
         if (idToken !== idLanceur && (!cibleData.estIllusion || carteEstAttaqueSimple)) touchesFrappe.push(idToken);
     }
 
+    // (v675) PROVOQUÉ : la zone ne part que si elle touche le provocateur.
+    const provocateur = window.provocateurDuCiblage();
+    if (provocateur && !touchesFrappe.includes(provocateur.idPersonnage)) {
+        window.afficherMessageFlottantHex(state.zoneCenterHex.q, state.zoneCenterHex.r,
+            `Provoqué : ${nomDuCombattant(provocateur)} doit être dans la zone !`, "#ff4c4c");
+        return;
+    }
+
     // LES MURS DE TERRE de la zone prennent ses coups (pas ses soins).
     Object.values(window.MURS_TERRE || {}).forEach(m => {
         if (finalHexes.some(h => h.q === m.q && h.r === m.r)) touchesFrappe.push(m.id);
@@ -2964,6 +3035,7 @@ window.actualiserVisuelCiblage = function() {
     // Pendant qu'une créature CALCULE son tour, viser ne se voit pas : le
     // spectacle appartient à la relecture du journal, à son tour de jouer.
     if (window.CALCUL_IA_SILENCIEUX) return;
+    window.dessinerProvocation();
     if (window.ETAT_CIBLAGE.isZone && window.ETAT_CIBLAGE.phaseCiblage !== "soutien") window.dessinerZoneAoE();
     else window.dessinerAnneauxCiblage();
     window.majCocheZone();
@@ -3167,6 +3239,7 @@ window.dessinerAnneauxCiblage = function() {
     // engagé — −30 % au contact, −15 % sur une cible éloignée (malusTirEngage,
     // moteur_pur.js). L'étiquette le dit sur chaque cible.
     const lanceurEngage = typeof window.estEngageCombat === "function" && window.estEngageCombat(idLanceur);
+    const provocateur = window.provocateurDuCiblage();   // (v675) provoqué : lui seul se vise
 
     const ciblesValides = new Set();
     for (let idToken in window.TOKENS_VTT_DATA) {
@@ -3175,6 +3248,7 @@ window.dessinerAnneauxCiblage = function() {
         if (phase.alterations.some(a => a.techniqueVisee) && typeof window.estCombattantMort === "function"
             && window.estCombattantMort(idToken)) continue;
         if (cibleData.estIllusion && !carteEstAttaqueSimple) continue;
+        if (provocateur && cibleData.camp !== lanceurData.camp && idToken !== provocateur.idPersonnage) continue;
         // Pas d'anneau dans le noir d'un aveuglé : il ne peut pas y viser.
         if (window.cibleDansLeNoir(lanceurData, tkLanceur, window.positionCiblage(idToken))) continue;
 
@@ -3362,6 +3436,13 @@ window.ajouterCibleCiblage = function(idCible) {
         && typeof window.estCombattantMort === "function" && window.estCombattantMort(idCible);
     if (cibleData.statut === "Mort" || aTerre) {
         window.afficherMessageFlottantHex(tkCible.q, tkCible.r, "Cible invalide", "#aaaaaa");
+        return;
+    }
+
+    // (v675) PROVOQUÉ : ses attaques ne visent que celui qui l'a provoqué.
+    const provocateur = window.provocateurDuCiblage();
+    if (provocateur && cibleData.camp !== lanceurData.camp && idCible !== provocateur.idPersonnage) {
+        window.afficherMessageFlottantHex(tkCible.q, tkCible.r, `Provoqué : tu ne peux viser que ${nomDuCombattant(provocateur)} !`, "#ff4c4c");
         return;
     }
 
@@ -3616,6 +3697,8 @@ window.ajouterMurCiblage = function(idMur) {
     if (!tkLanceur || !lanceurData) return;
     const dire = (texte) => window.afficherMessageFlottantHex(mur.q, mur.r, texte, "#aaaaaa");
     if (configSort.isHeal || configSort.isShield || !phase.attaques.some(a => !a.isHeal && !a.isShield)) return dire("Cible invalide");
+    const provocateur = window.provocateurDuCiblage();
+    if (provocateur) return window.afficherMessageFlottantHex(mur.q, mur.r, `Provoqué : tu ne peux viser que ${nomDuCombattant(provocateur)} !`, "#ff4c4c");
     const dist = getHexDistance(tkLanceur, mur);
     const porteeEffective = Math.max(configSort.rangeMax, state.porteeMinTraction || 0);
     if (dist > porteeEffective) return dire("Hors de portée");
@@ -3646,6 +3729,8 @@ window.nettoyerCiblage = function() {
     if (msgZone) msgZone.remove();
     const msgSoutien = document.getElementById("msg-ciblage-soutien");
     if (msgSoutien) msgSoutien.remove();
+    const msgProvocation = document.getElementById("msg-provocation");
+    if (msgProvocation) msgProvocation.remove();
     const bulleZone = document.getElementById("bulle-validation-zone");
     if (bulleZone) bulleZone.style.display = "none";
     document.querySelectorAll(".coche-valider-zone").forEach(el => el.remove());

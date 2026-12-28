@@ -4409,6 +4409,8 @@ window.appliquerTokensVTT = function(tokensMap) {
     if (window.ETAT_CIBLAGE && window.ETAT_CIBLAGE.actif && typeof window.actualiserVisuelCiblage === "function") {
         try { window.actualiserVisuelCiblage(); } catch (e) { console.error("Ciblage redessiné :", e); }
     }
+    // (v675) La cible rouge autour de l'ennemi qui a provoqué un de mes héros.
+    if (typeof window.dessinerProvocation === "function") window.dessinerProvocation();
     if (typeof window.synchroniserPorteurs === "function") window.synchroniserPorteurs();
     // Un renfort, une illusion, un déploiement : leur entrée en scène.
     if (typeof window.animerNouveauxPions === "function") {

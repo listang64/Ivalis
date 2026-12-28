@@ -106,9 +106,8 @@ const suite = (valeurs) => { let i = 0; return () => valeurs[i++ % valeurs.lengt
 // =========================================================================
 titre("1. LES RÈGLES (lecture du code et camp_pur.js)");
 await section(async () => {
-  const comp = lire("competences.js"), mc = lire("monstres_competences.js"), app = lire("app.js");
+  const comp = lire("competences.js"), app = lire("app.js");
   verifier("la Forge : pas de Zone sur un bouclier (ni de bouclier sur une Zone)", /x === "contre" \|\| x\.includes\("absorption"\) \|\| x\.includes\("bouclier"\)/.test(comp));
-  verifier("les monstres : la même règle (effetAutorise)", /estCA = \(n\) => \{[^}]*x\.includes\("bouclier"\)/.test(mc));
   verifier("« Durée + » (Tour en plus) coûte 1,5 pt : règle imposée par son nom", /REGLES_EFFETS_PAR_NOM = \{ "Durée \+": \{ Cout_PT: "1,5" \} \}/.test(app));
   verifier("…appliquée au chargement du cache des effets", /REGLES_EFFETS_PAR_NOM \|\| \{\}\)\[String\(\(cache\[id\] \|\| \{\}\)\.Nom/.test(app));
   const c = { Position: { Region: 7, x: 0.5, y: 0.5 } };

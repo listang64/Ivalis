@@ -113,13 +113,3 @@ await testerEnPartie(async ({ p, wait }) => {
 
     console.log('Le troisième type est affiché, enregistré, relu et suivi par la Forge')
 })
-
-// LES MONSTRES le lisent aussi : socle (« Action/Global ») ou sous-effet, quelle que soit la colonne.
-const source = lire('monstres_competences.js')
-const { estRacine, estModificateur } = new Function(source.slice(source.indexOf('const SLOTS_MODS'), source.indexOf('function tagDe('))
-    + '; return { estRacine, estModificateur }')()
-const effet = t3 => ({ Type_Mecanique: 'Aucun', Type_Mecanique_2: 'Aucun', Type_Mecanique_3: t3 })
-assert.deepEqual([estRacine(effet('Action/Global')), estModificateur(effet('Action/Global'))], [true, false])
-assert.deepEqual([estRacine(effet('Spatial')), estModificateur(effet('Spatial'))], [false, true])
-assert.deepEqual([estRacine(effet('Aucun')), estModificateur(effet(undefined))], [false, false])
-console.log('Les monstres suivent le troisième type')

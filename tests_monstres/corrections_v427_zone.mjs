@@ -185,23 +185,7 @@ await section(async () => {
   verifier("7 cases : lui 18,5 PC (une case « 5 et + » de moins), un autre 22,5", proche(r.geo, 18.5) && proche(r.autre, 22.5), JSON.stringify(r));
 });
 
-// =========================================================================
-titre("4. LES SORTS DES MONSTRES : LE MÊME COMPTE (coutPCChantier)");
-// =========================================================================
-await section(async () => {
-  const r = await p.evaluate(async () => {
-    const src = await (await fetch("/monstres_competences.js")).text();
-    const w = Object.create(window);
-    const { coutPCChantier } = new Function("window", src.replace(/^import[\s\S]*?from\s+"[^"]+";/gm, "") + "\n;return { coutPCChantier };")(w);
-    const bdd = window.forgeState.effetsBDD; const A1 = bdd.find(e => e.id === "A1"), Z = bdd.find(e => e.id === "Z");
-    const chantier = (n) => ({ actions: [{ baseEffet: A1, count: 4, baseDuree: 0, zoneHexes: new Array(n).fill(0).map((_, i) => ({ q: i, r: 0 })),
-                                           modsEffets: [{ effet: Z, count: n, duree: 0 }] }] });
-    const forge = (n) => window.coutDUneActionForge({ baseEffet: A1, count: 4, mods: { Z: n }, zoneHexes: new Array(n).fill(0).map((_, i) => ({ q: i, r: 0 })), baseDuree: 0, modsDuree: {} }, bdd, null, 5).cout;
-    return [2, 4, 7, 12].map(n => [coutPCChantier(chantier(n), bdd), forge(n)]);
-  });
-  verifier("un monstre paie sa zone comme la Forge (2, 4, 7, 12 cases)", r.every(([m, f]) => proche(m, f)), JSON.stringify(r));
-  verifier("… réglée : 7 cases = 22,5 PC", proche(r[2][0], 22.5), JSON.stringify(r[2]));
-});
+// (v675) Plus de partie 4 : les monstres ne fabriquent plus leurs sorts, ils les piochent dans le Grimoire (corrections_v675.mjs).
 
 // =========================================================================
 titre("5. L'ÉDITEUR DES EFFETS DE COMBAT : LES PALIERS DE LA ZONE");

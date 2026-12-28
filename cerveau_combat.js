@@ -169,6 +169,36 @@ function ciblesDeLAssaut(etat, intention) {
     return brutes.filter(id => { const c = combattant(etat, id); return c && !c.aTerre; });
 }
 
+// (v675) LA PROVOCATION. Nico : « il ne peut viser que celui qui l'a provoqué
+// avec ses attaques (sans zone) ; pour lancer une attaque de zone, l'ennemi qui
+// a provoqué le joueur doit se trouver dans la zone ». Rend la raison du refus,
+// ou null. Les soins, les protections et le Transfert restent libres ; si le
+// provocateur est à terre, la contrainte tombe.
+export function provocateurDe(etat, id) {
+    const moi = combattant(etat, id);
+    const p = ((moi && moi.etats) || []).find(e => e && e.nom === "Provocation" && e.idProvocateur);
+    const lui = p ? combattant(etat, p.idProvocateur) : null;
+    return lui && !lui.aTerre && lui.camp !== moi.camp ? lui : null;
+}
+function refusDeProvocation(etat, acteur, intention) {
+    const lui = provocateurDe(etat, acteur.id);
+    if (!lui || intention.idCarte === "CLASSE_TRANSFERT") return null;
+    const siens = (ids) => ids.filter(id => { const c = combattant(etat, id); return !c || c.camp !== acteur.camp; });
+    const raison = `${acteur.id} est provoqué par ${lui.id}`;
+    if (intention.type === "classe") {
+        if (Array.isArray(intention.cases)) return intention.cases.some(h => h && h.q === lui.q && h.r === lui.r) ? null : `${raison} : sa zone doit le toucher`;
+        if (Array.isArray(intention.cibles)) return intention.cibles.includes(lui.id) ? null : `${raison} : sa zone doit le toucher`;
+        return siens([intention.cible].filter(Boolean)).some(id => id !== lui.id) ? `${raison} : il ne peut viser que lui` : null;
+    }
+    const offensifs = [...(intention.attaques || []), ...(intention.alterations || [])]
+        .filter(e => e && !e.isHeal && !e.isShield && !e.soiSeulement);
+    const vises = siens(offensifs.flatMap(e => e.cibles || []));
+    if ((intention.zoneVisee || []).length > 0) {
+        return offensifs.length === 0 || vises.includes(lui.id) ? null : `${raison} : sa zone doit le toucher`;
+    }
+    return vises.some(id => id !== lui.id) ? `${raison} : il ne peut viser que lui` : null;
+}
+
 export function validerIntention(etat, intention, plateau) {
     const refus = (raison) => ({ ok: false, raison });
     if (!intention || !intention.id) return refus("intention sans identité");
@@ -445,6 +475,11 @@ export function validerIntention(etat, intention, plateau) {
                 return refus("Assaut mortel : les deux cases de la zone se touchent");
             }
         }
+    }
+
+    if (intention.type === "classe" || intention.type === "carte") {
+        const provoque = refusDeProvocation(etat, acteur, intention);
+        if (provoque) return refus(provoque);
     }
 
     if (intention.type === "carte") {

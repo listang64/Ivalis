@@ -286,16 +286,16 @@ await section(async () => {
     const ill = { Nom: "Illusion", Type_Mecanique: "Action/Global", Cout_PT: "3" }, soin = { Nom: "Soin", Type_Mecanique: "Action/Global", Cout_PT: "2" };
     const avant = window.EFFETS_BDD_CACHE;
     window.EFFETS_BDD_CACHE = { EFF_ILL_BANC: ill, EFF_SOIN_BANC: soin };
-    const palette = window.paletteEffetsMonstres().map(e => e.Nom);
+    const monstres = [window.effetReserveAUneClasse("EFF_ILL_BANC", ill), window.effetReserveAUneClasse("EFF_SOIN_BANC", soin)];   // (v675) la pioche des monstres refuse les effets réservés
     window.EFFETS_BDD_CACHE = avant;
     return { forge: window.effetAccessible("EFF_ILL_BANC", ill, {}), soin: window.effetAccessible("EFF_SOIN_BANC", soin, {}),
-             illusoire: window.effetAccessible("X", { Nom: "Mur illusoire" }, {}), palette,
+             illusoire: window.effetAccessible("X", { Nom: "Mur illusoire" }, {}), monstres,
              talent: window.talentParId("TAL_DEGATS_ILLUSOIRES"), maitre: !!window.talentParId("TAL_MAITRE_ILLUSIONNISTE"),
              points: window.pointsTalentsDepenses({ talents: { TAL_DEGATS_ILLUSOIRES: 1, TAL_DIVERSION: 1 } }) };
   });
   verifier("la Forge ne propose plus l'Illusion (les autres effets, si)", r.forge === false && r.soin === true, JSON.stringify([r.forge, r.soin]));
   verifier("…ni un effet qui n'en a que le nom proche (« illusoire » n'est pas « illusion »)", r.illusoire === true);
-  verifier("le générateur de monstres non plus", !r.palette.includes("Illusion") && r.palette.includes("Soin"), JSON.stringify(r.palette));
+  verifier("la pioche des monstres non plus", r.monstres[0] === true && r.monstres[1] === false, JSON.stringify(r.monstres));
   verifier("le talent « Dégâts illusoires » est parti, son point est rendu", r.talent === null && r.points === 1, String(r.points));
   verifier("« Maître illusionniste » (Confusion, Peur, Immobilisation) reste", r.maitre === true);
   const moteur = lire("moteur_effets.js"), forge = fs.existsSync(path.join(RACINE, "lia_forge.js")) ? lire("lia_forge.js") : null /* (v541) LIA retirée */, app = lire("app.js");

@@ -13154,6 +13154,27 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v675 — les monstres piochent leurs techniques dans le Grimoire, et la Provocation vaut pour les héros
+
+Demande de Nico (tableau des coûts, recettes par type de monstre, puis ses réponses). **La pioche**
+(`monstres_competences.js`, réécrit) : plus de techniques fabriquées ; 6 techniques de l'onglet « Joueurs / monstres » du
+Grimoire, une par colonne de `COUTS_PAR_FATIGUE` selon la fatigue max de base du monstre (Paramètres > Monstres).
+`RECETTES` : les familles d'armes et de magies en %, les techniques imposées (dégâts sans effet, zones, provocation,
+soins, protections), la Distance des mages (20 % au contact, 85 % à distance). Les imposées tombent au hasard dans les
+colonnes ; s'il manque une technique au bon coût, la plus proche du même type. Jamais d'effet réservé à une classe, ni de
+Traction au contact (règle plus ancienne, gardée) ; l'Étalement est permis, la limite d'une Persistance terrain est
+levée. Les boss prennent la ligne la plus proche en attendant leurs règles.
+**L'IA** ne fabrique plus rien : un seul appel par rencontre (`nommerTechniquesIA`) renomme les techniques de tous les
+monstres ; sans réponse, le nom du Grimoire reste. **Surpuissance** : plus affichée sur leurs cartes (`competences.js`).
+**Technique d'arme à distance** d'un monstre : +1 case, comme en jeu (`monstres_ia.js`).
+**Provocation** : un héros provoqué ne vise que le provocateur, et sa zone doit le toucher ; refusé à l'écran
+(`moteur_effets.js`, cible rouge et message rouge) et par le cerveau (`refusDeProvocation`, `cerveau_combat.js`) ; un
+monstre provoqué place aussi sa zone sur lui (`ia_pure.js`). Les soins et protections restent libres.
+**Export de la base** : le Grimoire, les effets de combat et les réglages des monstres y sont (`construction.mjs`).
+Bancs : `corrections_v675`, `provocation_heros` ; `corrections_v339`, `v427_zone`, `v431`, `v457`, `v513`, `v540`, `v668`
+suivent ; `corrections_v518` retiré (il ne testait que l'ancienne fabrication). Ceux qui partent de `banc_reel.mjs`
+(déjà en panne faute de `effets_reels.json`) testent cette fabrication : ils n'ont plus d'objet.
+
 ## v674 — la roue des Paramètres partout, et des retouches du menu
 
 Demande de Nico. **Expédition** (`SOUS_ONGLETS` de `grimoire.js`) : plus de sous-onglet « Expédition », l'onglet y mène

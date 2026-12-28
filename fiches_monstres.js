@@ -50,8 +50,8 @@ function htmlTechnique(t, m) {
     const fatigue = appel("coutFatigueCarte", d, m) ?? nombre(d.Fatigue);
     const distance = appel("distanceEncartCarte", d, m);
     const effets = appel("ligneEffetsCarte", d, m, { pourcentages: true });
-    // Le détail écrit à la forge (monstres_competences.js : Effets_Compiles { nom, desc }), chiffres et pourcentages compris.
-    const liste = (d.Effets_Compiles || []).map(e => `<li><b>${echapper(e.nom || e.Nom || "")}</b> — ${echapper(e.desc || e.Effet_Base || "")}</li>`).join("");
+    // Le détail écrit à la Forge (Effets_Compiles { nom, desc }), chiffres et pourcentages compris, sans ses balises de couleur.
+    const liste = (d.Effets_Compiles || []).map(e => `<li><b>${echapper(e.nom || e.Nom || "")}</b> — ${echapper(String(e.desc || e.Effet_Base || "").replace(/<[^>]*>/g, ""))}</li>`).join("");
     return `<div class="technique-monstre">
         <div class="tete-technique-monstre"><b>${echapper(d.Nom || "Technique")}</b>
           <span>Initiative ${echapper(d.Initiative || 0)} · ⚡ ${echapper(fatigue)} de fatigue${distance && distance.portee ? ` · portée ${echapper(distance.portee)}` : ""}</span></div>

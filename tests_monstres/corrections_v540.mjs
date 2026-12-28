@@ -111,7 +111,7 @@ await section(async () => {
     const { fichiers } = lireZip(r.zip);
     const noms = Object.keys(fichiers);
     verifier("nom du ZIP horodaté", r.nom === "export-firestore-2026-12-04-10-00-00.zip", r.nom);
-    verifier("un JSON par collection + Ames, Liens, Souvenirs, Social, Evenements_Sociaux", noms.length === 19
+    verifier("un JSON par collection + Ames, Liens, Souvenirs, Social, Evenements_Sociaux", noms.length === 22
         && noms.every(n => n.startsWith("export-firestore-2026-12-04-10-00-00/")) && noms.some(n => n.endsWith("/Systeme_Parties__Souvenirs.json")), String(noms.length));
     verifier("SCHEMA_FIRESTORE.md et STATISTIQUES_FIRESTORE.json", noms.some(n => n.endsWith("/SCHEMA_FIRESTORE.md")) && noms.some(n => n.endsWith("/STATISTIQUES_FIRESTORE.json")));
     verifier("RP_Prives et Discussions jamais lus", !lectures.some(c => /RP_Prives|Discussions/.test(c)), lectures.filter(c => /GAME_1/.test(c)).join(" "));
@@ -241,7 +241,7 @@ await section(async () => {
     await a.p.waitForSelector('#grimoire-export-telecharger', { timeout: 10000 });
     const { fichiers } = lireZip(octets);
     const tout = Object.values(fichiers).join("\n");
-    verifier("ZIP téléchargé : export-firestore-<date>.zip, 19 fichiers", /^export-firestore-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.zip$/.test(nom) && Object.keys(fichiers).length === 19, `${nom} ${Object.keys(fichiers).length}`);
+    verifier("ZIP téléchargé : export-firestore-<date>.zip, 22 fichiers", /^export-firestore-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.zip$/.test(nom) && Object.keys(fichiers).length === 22, `${nom} ${Object.keys(fichiers).length}`);
     verifier("contenu anonymisé (le nom de comptes.js masqué aussi)", restes(tout).length === 0 && /Personne_\d+/.test(tout), restes(tout).join(", "));
     const lectures = await a.p.evaluate(() => window.__LECTURES__);
     verifier("dans le navigateur : RP_Prives et Discussions jamais lus", lectures.length > 10 && !lectures.some(c => /RP_Prives|Discussions/.test(c)), String(lectures.length));

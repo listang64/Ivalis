@@ -1,7 +1,7 @@
 // PROVOCATION.
 // Nouvel effet de combat : oblige la cible à n'attaquer QUE le lanceur tant que
-// l'état dure. Réservée aux joueurs — un monstre ne peut jamais la lancer (voir
-// monstres_competences.js, effetAutorise). Ce banc teste le VRAI bloc de
+// l'état dure. Un monstre peut la lancer aussi depuis la v675 (sur un héros :
+// provocation_heros.mjs). Ce banc teste le VRAI bloc de
 // détection de moteur_effets.js (demarrerCiblage), extrait par ses commentaires
 // repères, exactement comme coup_critique.mjs extrait afficherMessageFlottantHex.
 // La lecture côté IA (choisirCible, ia_pure.js) est déjà couverte par
