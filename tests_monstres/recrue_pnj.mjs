@@ -42,7 +42,7 @@ function simulation() {
             return Response.json({data:[{url:"image-test"}]});
         }
     };
-    for (const fichier of ["ia_master", "social", "recrutement", "objets", "loot", "objets_ia"]) {
+    for (const fichier of ["agents_ia", "ia_master", "social", "recrutement", "objets", "loot", "objets_ia"]) {
         const code = readFileSync(new URL("../" + fichier + ".js", import.meta.url), "utf8");
         runInNewContext(code.replace(/^import .*$/gm, "").replace(/^export /gm, ""), {...ctx}, {filename:fichier});
     }

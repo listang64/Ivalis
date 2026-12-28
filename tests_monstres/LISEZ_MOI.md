@@ -13165,7 +13165,7 @@ Demande de Nico : dans le récit, pendant un combat, « Combat en cours » en ro
 - Par défaut, rien ne change : Mistral 5 Flash en effort bas, images en qualité basse (moyenne pour la carte de combat). La réflexion déjà choisie pour le narrateur et pour « Dire » et « Faire » est reprise.
 - Mistral 5 Nano (`mistral-5-nano`) : disponible pour chaque IA de texte ; son tarif est dans `depenses_ia.js`.
 
-Bancs : `corrections_v677.mjs` (chaque appel nomme un agent, chaque agent est branché, son réglage part vraiment) ; `recit_mistral`, `recit_sous_menu`, `corrections_v291`, `v395` et `v523` adaptés à la nouvelle fenêtre.
+Bancs : `corrections_v677.mjs` (chaque appel nomme un agent, chaque agent est branché, son réglage part vraiment) ; `recit_mistral`, `recit_sous_menu`, `corrections_v291`, `v395`, `v485`, `v501`, `v523`, `decors_recit` et `recrue_pnj` adaptés aux nouveaux réglages.
 
 ## v676 — une zone au contact part dès qu'elle touche un héros
 

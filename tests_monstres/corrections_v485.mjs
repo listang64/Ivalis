@@ -198,7 +198,7 @@ await section(async () => {
   verifier("ce que le joueur écrit : une réplique au nom de son héros", m.slice(-1)[0].Type === "joueur" && m.slice(-1)[0].Auteur_Nom === "Thorin" && /une fête/.test(m.slice(-1)[0].Texte));
   const r = await p.evaluate(async () => {
     window.__appels = [];
-    window.fetchMistral = async (usage, corps, o) => { window.__appels.push({ usage, corps: JSON.parse(corps), modele: o && o.modele });
+    window.fetchMistral = async (usage, corps, o) => { window.__appels.push({ usage, corps: JSON.parse(corps), agent: o && o.agent });
       return { json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ repliques: [{ qui: "Ara", texte: "Une fête ? Avec quoi, des racines ?" }, { qui: "Bors", texte: "Moi, je dis qu'on va chasser plus loin." }],
         postit: { titre: "Chasser plus loin", resume: "Une grande chasse au-delà de la crête.", type: "vivres", par: "Bors" }, avis: { Ara: "S1", Bors: "S3", Cleo: "S2" } }) }] } }] }) }; };
     const rep = await window.CONSEIL.repondre();
@@ -206,8 +206,8 @@ await section(async () => {
   });
   await p.evaluate(() => window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))));
   const d = await partie(), m2 = await msgs(), sys = r.appel.corps.systemInstruction.parts[0].text;
-  // (v501) Nico : « la même IA que pour les dialogues privés » (plus rapide que le réglage du narrateur).
-  verifier("l'IA répond (celle des discussions privées, v501), en JSON", r.appel.usage === "discussion" && /^mistral/.test(r.appel.modele) && r.appel.corps.generationConfig.responseMimeType === "application/json");
+  // (v677) Le conseil a son propre réglage ; par défaut le même que les dialogues privés (v501).
+  verifier("l'IA du conseil répond, en JSON", r.appel.usage === "discussion" && r.appel.agent === "conseil" && r.appel.corps.generationConfig.responseMimeType === "application/json");
   verifier("…elle sait les PNJ présents (pas les partis), les sujets, la mémoire des 5 dernières expéditions", /- Ara/.test(sys) && /- Vif/.test(sys) && /\[S2\] Organiser une fête/.test(sys) && /Les loups de la crête/.test(sys), sys.slice(0, 160).replace(/\n/g, " "));
   verifier("les répliques des PNJ (ils se répondent entre eux)", m2.slice(-2).map(x => x.Auteur_Nom).join() === "Ara,Bors" && m2.slice(-2).every(x => x.Type === "pnj"));
   verifier("le post-it proposé par un PNJ (après celui d'un joueur), et la bulle de chaque PNJ sur le sujet qu'il préfère",

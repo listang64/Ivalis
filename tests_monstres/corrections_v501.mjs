@@ -135,7 +135,7 @@ const msgs = () => p.evaluate(() => Object.entries(window.__docs).filter(([k]) =
 await p.evaluate(() => { window.__docs["Monde_PNJ/PNJ_THEMES_P1"].URL_Cloudinary = "https://res.cloudinary.com/x/image/upload/themes.png"; window.CONSEIL.planifierIA(3600000); });
 const reponseIA = (o) => p.evaluate((o) => {
   window.__appels = window.__appels || [];
-  window.fetchMistral = async (usage, corps, opt) => { window.__appels.push({ usage, corps: JSON.parse(corps), modele: opt && opt.modele });
+  window.fetchMistral = async (usage, corps, opt) => { window.__appels.push({ usage, corps: JSON.parse(corps), agent: opt && opt.agent });
     return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(o) }] } }] }) }; };
 }, o);
 
@@ -155,9 +155,9 @@ await section(async () => {
   await p.evaluate(async () => { await window.CONSEIL.proposer("Organiser une fête", "Le clan a besoin de souffler.", "fete"); window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))); });
   await p.evaluate(async () => { window.CONSEIL.planifierIA(3600000); await window.CONSEIL.envoyer("Une fête, voilà ce qu'il nous faut."); window.CONSEIL.planifierIA(3600000); });
   await reponseIA({ repliques: [{ qui: "Ara", texte: "Une fête ? Avec quoi, des racines ?" }, { qui: "Bors", texte: "Moi, je dis qu'on va chasser plus loin." }, { qui: "Thémès", texte: "Écoutons chacun." }], avis: { Ara: "S1", Bors: "S1" } });
-  const r = await p.evaluate(async () => { const t0 = Date.now(); await window.CONSEIL.repondre(); window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))); return { duree: Date.now() - t0, appel: window.__appels.slice(-1)[0] }; });
+  const r = await p.evaluate(async () => { const t0 = Date.now(); await window.CONSEIL.repondre(); window.appliquerVoyageDeLaPartie(JSON.parse(JSON.stringify(window.__docs["Systeme_Parties/P1"]))); return { reglages: ["conseil", "discussion"].map(a => window.AGENTS_IA.lire(a)), duree: Date.now() - t0, appel: window.__appels.slice(-1)[0] }; });
   const m = await msgs(), trois = m.slice(-3);
-  verifier("l'IA des discussions privées (peu de réflexion), en JSON", r.appel.usage === "discussion" && /^mistral/.test(r.appel.modele) && r.appel.corps.generationConfig.thinkingConfig.thinkingLevel === "low" && r.appel.corps.generationConfig.responseMimeType === "application/json", JSON.stringify({ u: r.appel.usage, m: r.appel.modele }));
+  verifier("l'IA du conseil, réglée par défaut comme les discussions privées (peu de réflexion), en JSON", r.appel.usage === "discussion" && r.appel.agent === "conseil" && r.reglages.every(x => x.modele === "mistral-5-flash" && x.effort === "low") && r.appel.corps.generationConfig.responseMimeType === "application/json", JSON.stringify({ u: r.appel.usage, a: r.appel.agent, r: r.reglages }));
   const ecarts = [trois[1].Timestamp - trois[0].Timestamp, trois[2].Timestamp - trois[1].Timestamp];
   verifier("trois répliques : l'une après l'autre (plus de trois bulles d'un coup)", trois.map(x => x.Auteur_Nom).join() === "Ara,Bors,Thémès" && ecarts.every(e => e >= 1400) && r.duree >= 2800, ecarts.join(" / ") + " ms");
   const sys = r.appel.corps.systemInstruction.parts[0].text;

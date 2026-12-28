@@ -35,7 +35,7 @@ function partie() {
         }
     };
     ctx.window = ctx;
-    for (const nom of ["ia_master.js", "illustrations_recit.js", "poi_creation.js"]) {
+    for (const nom of ["agents_ia.js", "ia_master.js", "illustrations_recit.js", "poi_creation.js"]) {
         const code = readFileSync(new URL("../" + nom, import.meta.url), "utf8").replace(/^export /gm, "").replace(/^import .*$/gm, "");
         runInNewContext("(() => {\n" + code + "\n})()", ctx, { filename: nom });
     }
