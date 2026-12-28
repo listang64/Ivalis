@@ -59,7 +59,12 @@ const FAUX_FIRESTORE = `
   export const runTransaction = async (_d, fn) => fn({ get: async()=>({exists:()=>true,data:()=>({})}), update(){}, set(){} });
   export const Timestamp = { now: () => Date.now() };
 `;
-const EFFETS = JSON.parse(fs.readFileSync(`${RACINE}/tests_monstres/effets_reels.json`, 'utf-8'));
+// Trait perçant ne dépend que de ces deux effets. Le banc tourne aussi sans export Firestore.
+const fichierEffets = `${RACINE}/tests_monstres/effets_reels.json`;
+const EFFETS = fs.existsSync(fichierEffets) ? JSON.parse(fs.readFileSync(fichierEffets, 'utf-8')) : [
+  { id: "EFF_ATTAQUE_LEGERE", Nom: "Attaque légère", Valeur: 6, Type_Mecanique: "Action/Global", Cout_PT: 2 },
+  { id: "EFF_DISTANCE", Nom: "Distance", Valeur: 1, Type_Mecanique: "Spatial", Cout_PT: 2 }
+];
 const EFFETS_PAR_ID = Object.fromEntries((Array.isArray(EFFETS) ? EFFETS : Object.values(EFFETS)).map(e => [e.id, e]));
 
 const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -167,21 +172,18 @@ console.log("\n=========================================================");
 console.log("  LES CORRECTIONS DE LA v233");
 console.log("=========================================================");
 
-console.log("\n1. LA BULLE ✔, LA CROIX ✖ ET LES JAUGES PASSENT AU-DESSUS DES MURS");
+console.log("\n1. LA BULLE ✔ RESTE AU-DESSUS DES MURS, ANNULER EST DANS LE SOUS-BANDEAU");
 {
+  await p.evaluate(() => window.afficherGrimoire());
   await preparer();
+  await p.evaluate(() => window.INTERFACE_COMBAT.ouvrir());
   const v = await viserM1();
   verifier("(le ciblage est ouvert, M1 choisi)", v.actif && v.cible === "M1", JSON.stringify(v));
   const bulle = await auDessus("#calque-ciblage-haut .bulle-validation-cible, #token-M1 .bulle-validation-cible");
-  const jauge = await auDessus("#calque-ciblage-haut .jauge-cible-ciblage .fond-jauge-cible, #token-M1 .jauge-cible-ciblage .fond-jauge-cible", 0.08);
-  const sel = await auDessus("#calque-ciblage-haut .jauges-selection-token, #token-M1 .jauges-selection-token", 0.08, 0.8);
-  const croix = await auDessus("#calque-ciblage-haut .croix-annuler-ciblage, #token-S .croix-annuler-ciblage");
-  verifier("(la roche est bien peinte sous chacun d'eux)", bulle.peinte && jauge.peinte && sel.peinte && croix.peinte,
-           JSON.stringify([bulle.peinte, jauge.peinte, sel.peinte, croix.peinte]));
+  verifier("la roche est bien peinte sous la bulle", bulle.peinte);
   verifier("la bulle ✔ de validation se voit par-dessus la roche", bulle.existe && bulle.calque && bulle.visible, JSON.stringify(bulle));
-  verifier("la jauge de vie de la cible aussi", jauge.existe && jauge.calque && jauge.visible, JSON.stringify(jauge));
-  verifier("les jauges vie/fatigue du pion sélectionné aussi", sel.existe && sel.calque && sel.visible, JSON.stringify(sel));
-  verifier("la croix ✖ d'annulation, sous le lanceur, aussi", croix.existe && croix.calque && croix.visible, JSON.stringify(croix));
+  verifier("la vie de la cible suit son pion", await p.locator("#token-M1 .arc-sang").count() === 1);
+  verifier("pas de croix sous le lanceur", await p.locator(".croix-annuler-ciblage").count() === 0);
   // Le pion lui-même reste derrière la roche : seul ce qu'on clique ou lit passe devant.
   const pion = await p.evaluate(() => {
     const t = document.getElementById("token-M1").getBoundingClientRect();
@@ -196,14 +198,15 @@ console.log("\n1. LA BULLE ✔, LA CROIX ✖ ET LES JAUGES PASSENT AU-DESSUS DES
     return { roche: dessus === roche, peinte, dessus: dessus && (dessus.className + "") };
   });
   verifier("le pion, lui, reste caché derrière la roche", pion.roche && pion.peinte, JSON.stringify(pion));
-  // Chaque porteur colle à son pion : même centre, même taille.
-  const cale = await p.evaluate(() => ["S", "M1"].map(id => {
+  // Seule la cible porte un bouton, le lanceur reste dégagé.
+  const cale = await p.evaluate(() => {
+    const id = "M1";
     const t = document.getElementById("token-" + id).getBoundingClientRect();
     const po = document.getElementById("porteur-" + id);
     const r = po ? po.getBoundingClientRect() : null;
     return !!r && Math.abs(r.left - t.left) < 1 && Math.abs(r.top - t.top) < 1 && Math.abs(r.width - t.width) < 1;
-  }));
-  verifier("chaque porteur est posé exactement sur son pion", cale.every(Boolean), JSON.stringify(cale));
+  });
+  verifier("le porteur reste centré sur la cible", cale);
   await p.screenshot({ path: `${CAPTURES}/ciblage_au_dessus_des_murs.png`, clip: { x: 50, y: 190, width: 330, height: 170 } });
 
   // Un vrai clic de souris, à l'endroit de la bulle, valide le ciblage.
@@ -226,17 +229,17 @@ console.log("\n1. LA BULLE ✔, LA CROIX ✖ ET LES JAUGES PASSENT AU-DESSUS DES
   verifier("la carte bouge : le porteur suit son pion", suivi);
   await p.evaluate(() => { window.VTT_POS_X = 0; window.VTT_POS_Y = 0; window.repositionnerTokensVTT(); });
 
-  // La croix ✖ (un vrai clic) ferme le ciblage : bulle, jauge et croix s'en vont.
-  if (croix.existe) await p.mouse.click(croix.x, croix.y);
+  await p.click('#sous-menu-livre [data-cle="annuler-cible"]', {timeout:3000});
   await p.waitForTimeout(50);
   const apres = await p.evaluate(() => ({
     actif: !!(window.ETAT_CIBLAGE && window.ETAT_CIBLAGE.actif),
     restes: document.querySelectorAll("#calque-ciblage-haut .bulle-validation-cible, #calque-ciblage-haut .jauge-cible-ciblage, #calque-ciblage-haut .croix-annuler-ciblage").length
   }));
-  verifier("un clic sur la croix, par-dessus la roche, annule le ciblage", !apres.actif, JSON.stringify(apres));
+  verifier("un clic sur le sous-bandeau annule le ciblage", !apres.actif, JSON.stringify(apres));
   verifier("…et ne laisse rien traîner au-dessus des murs", apres.restes === 0, JSON.stringify(apres));
 
   // Le pion disparaît (à terre) : son porteur s'en va avec lui.
+  await viserM1();
   const orphelin = await p.evaluate(() => {
     window.TOKEN_SELECTIONNE = "M1";
     window.appliquerTokensVTT(window.TOKENS_VTT_DATA);
@@ -245,6 +248,7 @@ console.log("\n1. LA BULLE ✔, LA CROIX ✖ ET LES JAUGES PASSENT AU-DESSUS DES
     window.appliquerTokensVTT(window.TOKENS_VTT_DATA);
     return { avant, apres: !!document.getElementById("porteur-M1") };
   });
+  await p.evaluate(() => { window.nettoyerCiblage(); window.INTERFACE_COMBAT.fermer(); });
   verifier("un pion qui disparaît emporte son porteur", orphelin.avant && !orphelin.apres, JSON.stringify(orphelin));
 }
 
@@ -277,6 +281,7 @@ console.log("\n3. LE SORCIER N'A PAS L'ÉTIQUETTE « -30% » AU CONTACT");
     await preparer({ classe, q: 1, sansMurs: true });
     return p.evaluate(async (engage) => {
       const s = (window.PERSOS_PARTIE || []).find(x => x.idPersonnage === "S");
+      if (s?.classe === "Sorcier") s.xp = window.xpPourNiveau(9); // immunité au malus depuis la refonte des classes
       if (s && engage) s.Etats_Alteres = [...(s.Etats_Alteres || []), { nom: "Engagé", duree: 1, par: ["M1"] }];
       await window.demarrerCiblage("C1", { idLanceur: "S" });
       const l = document.querySelector("#token-M1 .malus-cac");

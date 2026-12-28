@@ -45,6 +45,8 @@
     function fermer() {
         if (!ouvert) return;
         ouvert = false; vies.clear();
+        confirmation.close("non");
+        feuille.close();
         volet(false);
         relacherOeil();
         window.SOUS_MENU?.afficher("combat");
@@ -148,6 +150,70 @@
         return !file.some(f => f.idPersonnage === id) && !jeu().Ont_Joue_Ce_Round?.includes(id)
             && !jeu().Combattants_Hors_Jeu?.includes(id) && !window.tombesSelonLeCerveau?.(jeu())?.includes(id);
     }
+    const confirmation = el("confirmation-combat");
+    const feuille = el("fiche-porteur-combat");
+    for (const dialogue of [confirmation, feuille]) {
+        dialogue.addEventListener("click", e => {
+            if (e.target === dialogue) dialogue.close("non");
+        });
+    }
+    function contexteTour() {
+        const j = jeu(), tete = j.File_Attente_Combat?.[0];
+        return JSON.stringify([j.Tour_Combat, j.Phase_Combat, tete?.idPersonnage, tete?.idCarte,
+            window.MODE_BOUTON_FINTOUR, window.MOUVEMENT_COUT_TOTAL, window.CHEMIN_MOUVEMENT]);
+    }
+    function confirmer(titre, texte, non, oui, suite) {
+        if (confirmation.open) return;
+        const contexte = contexteTour();
+        confirmation.dataset.tour = contexte;
+        el("titre-confirmation-combat").textContent = titre;
+        el("texte-confirmation-combat").textContent = texte;
+        confirmation.querySelector('[value="non"]').textContent = non;
+        confirmation.querySelector('[value="oui"]').textContent = oui;
+        confirmation.returnValue = "non";
+        confirmation.onclose = () => {
+            if (ouvert && confirmation.returnValue === "oui" && contexte === contexteTour()) suite();
+        };
+        confirmation.showModal();
+    }
+    // La carte à préserver est celle en tête de file, même si on consulte un autre héros.
+    function commander(mode, passer = false) {
+        if (mode !== window.MODE_BOUTON_FINTOUR || !window.PEUT_PASSER_TOUR) return;
+        const tete = jeu().File_Attente_Combat?.[0];
+        if (!tete) return;
+        const {idPersonnage, idCarte} = tete;
+        const h = perso(idPersonnage);
+        const carte = idCarte && idCarte !== repos && window.donneesCarteCombattant(idPersonnage, idCarte);
+        const suite = () => window.actionBoutonFinTour(passer);
+        volet(false);
+        if (passer) {
+            const avertissement = carte ? "Tu ne lanceras pas « " + carte.Nom + " » ce tour-ci." : "Tu passes la main au combattant suivant.";
+            return confirmer("Terminer le tour ?", avertissement, "Continuer à jouer", "Terminer le tour", suite);
+        }
+        if (mode === "valider_deplacement" && carte && h) {
+            const moteur = window.moteurPur;
+            const reserve = moteur?.RESERVES_TECHNIQUES?.[idCarte];
+            const cout = Math.max(Number(window.coutFatigueCarte(carte, h)) || 0,
+                reserve ? moteur.coutLancementReserve(reserve) : 0);
+            const manque = Number(window.MOUVEMENT_COUT_TOTAL) + cout - window.fatiguePourChoisir(h);
+            if (manque > 0) {
+                const quantite = manque === 1 ? "1 point" : manque + " points";
+                return confirmer("Fatigue insuffisante", "Ce trajet coûte " + quantite +
+                    " de fatigue de trop pour lancer « " + carte.Nom + " ».",
+                    "Modifier le trajet", "Se déplacer quand même", suite);
+            }
+        }
+        return suite();
+    }
+    function viseZone() {
+        const cible = window.ETAT_CIBLAGE;
+        return cible?.actif && cible.isZone && cible.phaseCiblage !== "soutien";
+    }
+    function actualiserZone() {
+        const bouton = sousMenu?.querySelector('[data-cle="valider-zone"]');
+        if (bouton) bouton.disabled = !viseZone() || !window.ETAT_CIBLAGE.zoneCenterHex;
+    }
+
     function actions(file = jeu().File_Attente_Combat || [], phase = jeu().Phase_Combat || "Preparation",
                      attente = window.sequenceTourEnAttente?.()) {
         if (!ouvert) return;
@@ -158,12 +224,8 @@
             nom: choisir ? "Sélectionner une compétence" : "Compétences", icone:"lecture",
             agir: b => { retourFocus = b; window.toggleVoletCompetences(); }
         }];
-        const agir = () => {
-            // Si la phase a changé depuis le dessin, ne jamais déclencher la commande suivante.
-            if (mode !== window.MODE_BOUTON_FINTOUR) return;
-            volet(false);
-            return window.actionBoutonFinTour();
-        };
+        if (confirmation.open && confirmation.dataset.tour !== contexteTour()) confirmation.close("non");
+        const agir = () => commander(mode);
         if (phase === "Resolution" && !attente) {
             if (mode === "valider_deplacement") {
                 onglets.push({id:mode, nom:"Valider le déplacement", icone:"valider", agir},
@@ -171,14 +233,21 @@
             } else if (mode === "lancer") {
                 onglets.push({id:mode, nom:"Lancer la compétence", icone:"lancer", agir});
             } else if (mode === "fin_de_tour" || mode === "fin_de_tour_attente") {
+                if (viseZone()) onglets.push({id:"valider-zone", nom:"Valider la zone", icone:"valider", agir:()=>{
+                    if (viseZone() && window.ETAT_CIBLAGE.zoneCenterHex) window.validerZoneAoE();
+                }});
                 if (window.ETAT_CIBLAGE?.actif) onglets.push({id:"annuler-cible", nom:"Annuler le ciblage",
                     icone:"annuler", agir:()=>window.nettoyerCiblage()});
-                onglets.push({id:"fin_de_tour", nom:"Fin de tour", icone:"combat", inactif:!window.PEUT_PASSER_TOUR, agir});
+            }
+            if (["valider_deplacement","lancer","fin_de_tour","fin_de_tour_attente"].includes(mode)) {
+                onglets.push({id:"fin_de_tour", nom:"Fin de tour", icone:"combat",
+                    inactif:!window.PEUT_PASSER_TOUR, agir:()=>commander(mode, true)});
             }
         } else if (!choisir && phase === "Preparation" && file.length && !window.toutLeMondeAJoue?.(jeu(), file)) {
             onglets.push({id:"attente", nom:"En attente des joueurs", icone:"sablier", inactif:true});
         }
         window.SOUS_MENU?.afficher("combat", onglets, window.VOLET_COMPETENCES_OUVERT ? onglets[0].id : "");
+        actualiserZone();
         portrait(file, phase);
         actualiserJeu();
     }
@@ -234,6 +303,26 @@
         for (const p of window.PERSOS_PARTIE || []) arcVie(el("token-" + p.idPersonnage), p);
         for (const [id, arc] of vies) if (!arc.boite.isConnected) vies.delete(id);
     }
+    const boutonFiche = el("hud-avatar-heros");
+    feuille.querySelector("button").onclick = () => feuille.close();
+    boutonFiche.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            boutonFiche.click();
+        }
+    });
+    boutonFiche.addEventListener("click", () => {
+        const h = perso(boutonFiche.dataset.id);
+        if (!h || !ouvert || feuille.open) return;
+        const page = feuille.querySelector(".page-fiches");
+        page.innerHTML = window.GRIMOIRE_FICHES.htmlFicheDroite(h);
+        // Fiche de consultation uniquement, sans lancer de jet ni dépenser de points.
+        page.querySelectorAll("button[data-action]").forEach(b => b.remove());
+        page.querySelectorAll(".jet-demande").forEach(c => c.classList.remove("jet-demande"));
+        feuille.setAttribute("aria-label", "Fiche de " + nom(h));
+        feuille.showModal();
+    });
+
     function portrait(file = jeu().File_Attente_Combat || [], phase = jeu().Phase_Combat || "Preparation") {
         if (!ouvert) return;
         const h = phase === "Resolution" ? perso(file[0]?.idPersonnage) : porteur();
@@ -244,6 +333,8 @@
         const avatar = el("hud-avatar-heros");
         const url = h.urlCloudinary || h.urlToken || window.TOKENS_VTT_DATA?.[h.idPersonnage]?.url || (h.estMonstre && window.IMAGE_TOKEN_ENNEMI);
         avatar.hidden = !url;
+        avatar.dataset.id = h.idPersonnage;
+        avatar.setAttribute("aria-label", "Ouvrir la fiche de " + nom(h));
         avatar.classList.toggle("portrait-rond", !h.urlCloudinary);
         if (url && avatar.dataset.source !== url) {
             avatar.dataset.source = url;
@@ -335,8 +426,38 @@
     function orbes(data) {
         const grimoire = window.GRIMOIRE_TECHNIQUES;
         if (!grimoire) return "";
-        return [...new Set(grimoire.effetsDe(data).map(n => grimoire.orbe(n)).filter(Boolean))].join("");
+        return grimoire.effetsDe(data).map(n => {
+            const orbe = grimoire.orbe(n);
+            if (!orbe) return "";
+            const desc = data.Effets_Compiles?.find(e => e?.nom?.trim() === n)?.desc;
+            const aide = desc ? n + " · " + desc : n;
+            return '<span class="aide-orbe" aria-label="' + echapper(aide) + '" role="img" title="">' + orbe + '</span>';
+        }).join("");
     }
+    const infoOrbe = el("info-orbe-combat");
+    let delaiOrbe;
+    function masquerOrbe() {
+        clearTimeout(delaiOrbe);
+        infoOrbe.hidden = true;
+    }
+    function expliquerOrbe(orbe, tactile) {
+        masquerOrbe();
+        infoOrbe.textContent = orbe.getAttribute("aria-label");
+        infoOrbe.hidden = false;
+        const r = orbe.getBoundingClientRect();
+        const x = r.left + (r.width - infoOrbe.offsetWidth) / 2;
+        infoOrbe.style.left = Math.max(8, Math.min(x, panneau.clientWidth - infoOrbe.offsetWidth - 8)) + "px";
+        infoOrbe.style.top = Math.max(4, r.top - infoOrbe.offsetHeight - 8) + "px";
+        if (tactile) delaiOrbe = setTimeout(masquerOrbe, 3400);
+    }
+    panneau.addEventListener("pointerover", e => {
+        const orbe = e.target.closest(".aide-orbe");
+        if (orbe && e.pointerType === "mouse") expliquerOrbe(orbe, false);
+    });
+    panneau.addEventListener("pointerout", e => {
+        if (e.pointerType === "mouse" && e.target.closest(".aide-orbe")) masquerOrbe();
+    });
+    panneau.addEventListener("scroll", masquerOrbe, true);
     function mesures(b) {
         return `<span class="mesures-carte"><span title="Initiative" aria-label="Initiative ${b.init}">${initiative}${b.init}</span>
             <span title="Fatigue" aria-label="Fatigue ${b.cout}">${foudre}${b.cout}</span></span>`;
@@ -422,7 +543,7 @@
             const b = bilan(h, carte);
             bouton.classList.toggle("indisponible", !!b.refus);
             bouton.classList.toggle("retenue", jeu().File_Attente_Combat?.some(f => f.idPersonnage === idPorteur && f.idCarte === carte.id));
-            bouton.title = b.refus || carte.data.Nom;
+            bouton.title = b.refus || "";
             const m = bouton.querySelector(".mesures-carte");
             if (m.dataset.valeurs !== b.init + "/" + b.cout) {
                 m.outerHTML = mesures(b);
@@ -450,7 +571,6 @@
         fiche.innerHTML = `<div class="detail-blason" data-type="${motif}">
                 ${embleme(motif)}<span>${nature}</span>${mesures(b)}
                 <span class="orbes-etendard">${orbes(data)}</span>
-                <button type="button" data-retour>‹ Toutes les compétences</button>
             </div>
             <div class="fiche-combat">
                 <h3>${echapper(data.Nom)}</h3>
@@ -484,10 +604,9 @@
         window.jouerSonClic?.();
         apercu = bouton.dataset.carte;
         actualiserJeu();
-        fiche.querySelector("[data-retour]")?.focus({preventScroll:true});
+        panneau.querySelector("[data-retour]").focus({preventScroll:true});
     });
     fiche.addEventListener("click", async e => {
-        if (e.target.closest("[data-retour]")) return retour();
         if (!e.target.closest("#retenir-carte")) return;
         const carte = cartes.find(c => c.id === apercu);
         if (!carte || verifierChoix(porteur(),carte)) return actualiserJeu();
@@ -505,6 +624,7 @@
         if (afficher === window.VOLET_COMPETENCES_OUVERT || (afficher && !ouvert)) return;
         window.VOLET_COMPETENCES_OUVERT = afficher;
         window.jouerSonClic?.();
+        masquerOrbe();
         panneau.inert = !afficher;
         panneau.classList.toggle("deplie", afficher);
         apercu = dernierDetail = null;
@@ -515,17 +635,27 @@
             if (h) window.chargerCompetencesCombat(h.idPersonnage, h.couleur);
             else actualiserJeu();
             liste.scrollTop = 0;
-            el("fermer-arsenal").focus({preventScroll:true});
+            el("arsenal-combat").focus({preventScroll:true});
         } else if (ouvert && retourFocus?.isConnected) retourFocus.focus({preventScroll:true});
         actions();
     }
-    el("fermer-arsenal").onclick = () => volet(false);
-    panneau.addEventListener("click", e => { if (e.target === panneau) volet(false); });
+    panneau.querySelector("[data-retour]").onclick = retour;
+    // Intercepter le toucher d’une orbe avant que le bouton de la bannière ne s’ouvre.
+    panneau.addEventListener("click", e => {
+        const orbe = e.target.closest(".aide-orbe");
+        if (orbe) {
+            e.stopPropagation();
+            expliquerOrbe(orbe, true);
+            return;
+        }
+        masquerOrbe();
+        if (!e.target.closest(".etendard, .encart-maintien, #detail-competence-combat, [data-retour], .fleche-pilote")) volet(false);
+    }, true);
     document.addEventListener("keydown", e => {
-        if (!ouvert || e.key !== "Escape") return;
+        if (!ouvert || feuille.open || confirmation.open || e.key !== "Escape") return;
         if (el("menu-dev-combat").classList.contains("ouvert")) window.fermerMenusCoulissantsCombat();
         else if (apercu) retour();
         else if (window.VOLET_COMPETENCES_OUVERT) volet(false);
     });
-    window.INTERFACE_COMBAT = {ouvrir, fermer, actions, portrait, arcVie, impact, actualiserArcs, ajusterPiste, chargerJeu, synchroniserJeu, actualiserJeu, volet};
+    window.INTERFACE_COMBAT = {ouvrir, fermer, actions, portrait, arcVie, impact, actualiserArcs, ajusterPiste, chargerJeu, synchroniserJeu, actualiserJeu, actualiserZone, volet};
 })();

@@ -244,7 +244,12 @@ const FAUX_FIRESTORE = `
   export const runTransaction = async (_d, fn) => fn({ get: async()=>({exists:()=>true,data:()=>({})}), update(){}, set(){} });
   export const Timestamp = { now: () => Date.now() };
 `;
-const EFFETS = JSON.parse(fs.readFileSync(`${RACINE}/tests_monstres/effets_reels.json`, 'utf-8'));
+// Trait perçant ne dépend que de ces deux effets. Le banc tourne aussi sans export Firestore.
+const fichierEffets = `${RACINE}/tests_monstres/effets_reels.json`;
+const EFFETS = fs.existsSync(fichierEffets) ? JSON.parse(fs.readFileSync(fichierEffets, 'utf-8')) : [
+  { id: "EFF_ATTAQUE_LEGERE", Nom: "Attaque légère", Valeur: 6, Type_Mecanique: "Action/Global", Cout_PT: 2 },
+  { id: "EFF_DISTANCE", Nom: "Distance", Valeur: 1, Type_Mecanique: "Spatial", Cout_PT: 2 }
+];
 const EFFETS_PAR_ID = Object.fromEntries((Array.isArray(EFFETS) ? EFFETS : Object.values(EFFETS)).map(e => [e.id, e]));
 
 const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
@@ -329,7 +334,7 @@ const auDessusDuNoir = (selecteur, fx = 0.5, fy = 0.5) => p.evaluate(({ sel, fx,
            dessous: dessous ? dessous.tagName : null, x: Math.round(x), y: Math.round(y) };
 }, { sel: selecteur, fx, fy });
 
-console.log("\n6. LA BULLE ✔ ET LA CROIX ✖ PASSENT AU-DESSUS DU NOIR DE L'AVEUGLÉ");
+console.log("\n6. LA BULLE ✔ PASSE AU-DESSUS DU NOIR DE L'AVEUGLÉ");
 {
   await preparer({ noir: [{ q: 3, r: 1 }, { q: 2, r: 1 }, { q: 4, r: 0 }, { q: 0, r: 1 }, { q: -1, r: 1 }, { q: 1, r: 0 }, { q: 0, r: 0 }] });
   const v = await p.evaluate(async () => {
@@ -347,10 +352,9 @@ console.log("\n6. LA BULLE ✔ ET LA CROIX ✖ PASSENT AU-DESSUS DU NOIR DE L'AV
   });
   verifier("le calque des boutons est AU-DESSUS du calque du brouillard", ordre.zHaut > ordre.zNoir && ordre.apres, JSON.stringify(ordre));
   const bulle = await auDessusDuNoir("#calque-ciblage-haut .bulle-validation-cible, #token-M1 .bulle-validation-cible", 0.5, 0.85);
-  const croix = await auDessusDuNoir("#calque-ciblage-haut .croix-annuler-ciblage, #token-S .croix-annuler-ciblage", 0.5, 0.85);
-  verifier("(le noir est bien peint sous la bulle et sous la croix)", bulle.noirDessous && croix.noirDessous, JSON.stringify([bulle.dessous, croix.dessous]));
+  verifier("le noir est bien peint sous la bulle", bulle.noirDessous, JSON.stringify(bulle.dessous));
   verifier("la bulle ✔ se voit et se clique par-dessus le noir", bulle.existe && bulle.visible, JSON.stringify(bulle));
-  verifier("la croix ✖ aussi", croix.existe && croix.visible, JSON.stringify(croix));
+  verifier("aucun bouton d’annulation sur le lanceur", await p.locator(".croix-annuler-ciblage").count() === 0);
   await p.screenshot({ path: `${CAPTURES}/v235_bulle_noir.png`, clip: { x: 0, y: 190, width: 470, height: 290 } });
   await p.evaluate(() => { if (typeof window.nettoyerCiblage === "function") window.nettoyerCiblage(); });
 }

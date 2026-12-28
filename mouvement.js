@@ -530,7 +530,7 @@ window.retirerCroixDeplacement = function(idPersonnage) {
     [document.getElementById("token-" + idPersonnage), document.getElementById("porteur-" + idPersonnage)]
         .forEach(parent => {
             if (!parent) return;
-            parent.querySelectorAll(".croix-annuler-deplacement, .croix-annuler-ciblage")
+            parent.querySelectorAll(".croix-annuler-deplacement")
                   .forEach(croix => croix.remove());
         });
 };

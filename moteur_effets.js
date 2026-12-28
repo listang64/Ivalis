@@ -156,9 +156,7 @@ window.dessinerProvocation = function() {
             + " background:rgba(0,0,0,0.7); border:1px solid #e01b1b; border-radius:8px; padding:7px 16px; pointer-events:none;";
         hote.appendChild(msg);
     }
-    // Au-dessus de la consigne de la zone, quand il y en a une.
-    const consigne = document.getElementById("msg-zone-ciblage");
-    msg.style.bottom = (consigne ? 28 + consigne.offsetHeight : 20) + "px";
+    msg.style.bottom = "20px";
     msg.innerText = window.ETAT_CIBLAGE.isZone
         ? `Provoqué par ${nomDuCombattant(lui)} : ta zone doit le toucher.`
         : `Provoqué par ${nomDuCombattant(lui)} : tu ne peux attaquer que lui.`;
@@ -1089,7 +1087,7 @@ window.hexDistanceCiblage = getHexDistance;
 // =========================================================================
 
 window.VTT_CIBLAGE_MOUSEMOVE = function(e) {
-    if (e.target?.closest?.("#volet-competences, #menu-livre, #sous-menu-livre, #menu-dev-combat")) return;
+    if (e.target?.closest?.("#volet-competences, #combat-hud-bas-droite, dialog, #menu-livre, #sous-menu-livre, #menu-dev-combat")) return;
     if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
     const state = window.ETAT_CIBLAGE;
     if (!state || !state.actif || !state.isZone || state.phaseCiblage === "soutien") return;
@@ -1127,7 +1125,7 @@ window.VTT_CIBLAGE_MOUSEMOVE = function(e) {
 };
 
 window.VTT_CIBLAGE_WHEEL = function(e) {
-    if (e.target?.closest?.("#volet-competences, #menu-livre, #sous-menu-livre, #menu-dev-combat")) return;
+    if (e.target?.closest?.("#volet-competences, #combat-hud-bas-droite, dialog, #menu-livre, #sous-menu-livre, #menu-dev-combat")) return;
     const state = window.ETAT_CIBLAGE;
     if (!state || !state.actif || !state.isZone || state.phaseCiblage === "soutien") return;
     const configSort = window.configCiblage(state);
@@ -1144,11 +1142,6 @@ window.VTT_CIBLAGE_WHEEL = function(e) {
 window.VTT_CIBLAGE_CLICK = function(e) {
     const state = window.ETAT_CIBLAGE;
     if (!state || !state.actif || !state.isZone || state.phaseCiblage === "soutien") return;
-    // LA CROIX D'ANNULATION N'EST PAS UNE VISÉE. Elle est posée sur le pion du
-    // lanceur, donc DANS le plateau : sans cette ligne, ce guetteur — qui court
-    // en phase de capture, avant tout le monde — avalerait son clic, et la
-    // seule sortie d'un ciblage de zone resterait la fin du tour.
-    if (e.target && e.target.closest && e.target.closest(".croix-annuler-ciblage, .coche-valider-zone")) return;
     const conteneur = document.getElementById("conteneur-plateau-vtt");
     if (!conteneur || !conteneur.contains(e.target)) return;
     e.stopPropagation(); 
@@ -1179,6 +1172,7 @@ window.VTT_CIBLAGE_CLICK = function(e) {
 };
 
 window.VTT_CIBLAGE_TOUCHSTART = function(e) {
+    if (!document.getElementById("conteneur-plateau-vtt")?.contains(e.target)) return;
     const state = window.ETAT_CIBLAGE;
     if (!state || !state.actif || !state.isZone || state.phaseCiblage === "soutien") return;
     if (e.touches.length === 2) {
@@ -1192,6 +1186,7 @@ window.VTT_CIBLAGE_TOUCHSTART = function(e) {
 };
 
 window.VTT_CIBLAGE_TOUCHMOVE = function(e) {
+    if (!document.getElementById("conteneur-plateau-vtt")?.contains(e.target)) return;
     const state = window.ETAT_CIBLAGE;
     if (!state || !state.actif || !state.isZone || state.phaseCiblage === "soutien") return;
     if (e.touches.length === 2) {
@@ -2815,9 +2810,7 @@ window.demarrerCiblage = async function(idCarte, options) {
 
     window.ETAT_CIBLAGE = carteConstruite;
 
-    // LES PIONS SE REDESSINENT : c'est ce qui fait apparaître la croix rouge
-    // sous le lanceur (combat.js, appliquerTokensVTT). Elle ne naît pas toute
-    // seule — les pions ne se refont qu'à la demande.
+    // Le ciblage masque la croix d'un éventuel trajet en cours.
     if (typeof window.appliquerTokensVTT === "function" && window.TOKENS_VTT_DATA) {
         window.appliquerTokensVTT(window.TOKENS_VTT_DATA);
     }
@@ -2825,30 +2818,6 @@ window.demarrerCiblage = async function(idCarte, options) {
     if (configSort) window.surlignerEffetCarteActif(configSort.nom);
 
     if (isZone) {
-        const estPC = window.matchMedia("(hover: hover)").matches;
-
-        // (v393) Plus de boîte « Valider la Zone » en haut de l'écran : la coche verte sous
-        // le pion du lanceur valide (majCocheZone), sa croix rouge annule.
-        const bulleZone = document.getElementById("bulle-validation-zone");
-        if (bulleZone) bulleZone.remove();
-
-        let msgZone = document.getElementById("msg-zone-ciblage");
-        if (!msgZone) {
-            msgZone = document.createElement("div");
-            msgZone.id = "msg-zone-ciblage";
-            msgZone.style.cssText = "position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; font-family: 'Cinzel', serif; font-size: 18px; color: #ff4c4c; font-weight: bold; text-shadow: 1px 1px 3px black, 0 0 10px #ffaa00; background: rgba(0,0,0,0.8); padding: 10px 20px; border-radius: 12px; pointer-events: none;";
-            document.getElementById("conteneur-plateau-vtt").appendChild(msgZone);
-        }
-        if (estPC) {
-            msgZone.innerText = (configSort && configSort.isRanged)
-                ? "Déplacez la souris pour viser. Molette pour pivoter. Clic pour valider."
-                : "Molette pour pivoter la zone. Clic n'importe où pour valider.";
-        } else {
-            msgZone.innerText = (configSort && configSort.isRanged)
-                ? "Placez la zone (1 doigt). Pivotez la zone (2 doigts)."
-                : "Faites pivoter la zone (Rotation à 2 doigts).";
-        }
-
         // Zone à distance : on montre noir sur blanc où elle peut se poser. Sans ça
         // le joueur tâtonne, et la zone disparaît dès qu'il sort de la portée ou
         // de la ligne de vue sans qu'il sache pourquoi.
@@ -2873,14 +2842,8 @@ window.demarrerCiblage = async function(idCarte, options) {
     window.actualiserVisuelCiblage();
 };
 
-// RÉSOUDRE et ANNULER, posés dans la barre de résolution : le ciblage d'une cible
-// unique les ouvre, et la phase du soin (voir passerAuCiblageDuSoutien) aussi —
-// même quand l'attaque, elle, s'est visée en zone et ne les avait pas posés.
+// La cible garde sa coche verte. Seul le sous-bandeau annule la visée.
 window.poserBoutonsCibleUnique = function(idCarte) {
-    // (v367, Nico : « quand on fait la compétence pour la lancer, en bas il y a un
-    // encart Résoudre, faut le virer : on sélectionne la cible, on valide, et ça
-    // lance la compétence ») : plus de barre RÉSOUDRE / ANNULER. La cible choisie
-    // porte sa bulle ✔ (actualiserVisuelCiblage), le lanceur sa croix ✖ (combat.js).
     const barre = document.getElementById("barre-ciblage-resolution");
     if (barre) barre.remove();
 };
@@ -2905,11 +2868,6 @@ window.passerAuCiblageDuSoutien = function() {
         const svgZone = document.getElementById("svg-zone-ciblage");
         if (svgZone) svgZone.remove();
         window.retirerAssombrissement("svg-zone-assombrissement");
-        const msgZone = document.getElementById("msg-zone-ciblage");
-        if (msgZone) msgZone.remove();
-        const bulleZone = document.getElementById("bulle-validation-zone");
-        if (bulleZone) bulleZone.style.display = "none";
-        document.querySelectorAll(".coche-valider-zone").forEach(el => el.remove());
         window.removeEventListener("mousemove", window.VTT_CIBLAGE_MOUSEMOVE, {capture: true});
         window.removeEventListener("wheel", window.VTT_CIBLAGE_WHEEL, {capture: true});
         window.removeEventListener("click", window.VTT_CIBLAGE_CLICK, {capture: true});
@@ -3047,29 +3005,7 @@ window.actualiserVisuelCiblage = function() {
     window.dessinerProvocation();
     if (window.ETAT_CIBLAGE.isZone && window.ETAT_CIBLAGE.phaseCiblage !== "soutien") window.dessinerZoneAoE();
     else window.dessinerAnneauxCiblage();
-    window.majCocheZone();
-};
-
-// (v393) LA COCHE QUI VALIDE UNE ZONE. Nico : « pour la validation d'une zone, mets plutôt
-// la coche verte, comme pour valider un sort sur quelqu'un, et enlève la boîte en haut
-// Valider la zone ; sur le token, il y a déjà une croix rouge pour annuler ». La coche
-// se pose sous le pion du LANCEUR, à gauche, en miroir de sa croix (combat.js, poserCroix) ;
-// elle n'est là que si la zone peut se poser (hors de portée ou sans ligne de vue : rien).
-window.majCocheZone = function() {
-    const state = window.ETAT_CIBLAGE;
-    const voulue = !!(state && state.actif && state.isZone && state.phaseCiblage !== "soutien" && state.zoneCenterHex && !window.CALCUL_IA_SILENCIEUX);
-    const idLanceur = voulue && typeof window.lanceurDuCiblage === "function" ? window.lanceurDuCiblage() : null;
-    const divToken = idLanceur ? document.getElementById("token-" + idLanceur) : null;
-    const porteur = divToken ? (window.porteurAuDessus ? window.porteurAuDessus(divToken) : divToken) : null;
-    document.querySelectorAll(".coche-valider-zone").forEach(el => { if (!porteur || el.parentElement !== porteur) el.remove(); });
-    if (!porteur || porteur.querySelector(".coche-valider-zone")) return;
-    const coche = document.createElement("div");
-    coche.className = "coche-valider-zone";
-    coche.title = "Valider la zone";
-    coche.style.cssText = "position: absolute; bottom: -14px; left: -6px; width: 26px; height: 26px; background: #1b6e3a; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; border: 2px solid #e8d5a5; box-shadow: 0 0 10px #1b6e3a, 0 4px 6px rgba(0,0,0,0.5); cursor: pointer; pointer-events: auto; z-index: 6;";
-    coche.innerText = "✔";
-    coche.onclick = (e) => { e.stopPropagation(); window.validerZoneAoE(); };
-    porteur.appendChild(coche);
+    window.INTERFACE_COMBAT?.actualiserZone?.();
 };
 
 window.dessinerZoneAoE = function() {
@@ -3694,15 +3630,10 @@ window.nettoyerCiblage = function() {
     const svgZone = document.getElementById("svg-zone-ciblage");
     if (svgZone) svgZone.remove();
     window.retirerAssombrissement("svg-zone-assombrissement");
-    const msgZone = document.getElementById("msg-zone-ciblage");
-    if (msgZone) msgZone.remove();
     const msgSoutien = document.getElementById("msg-ciblage-soutien");
     if (msgSoutien) msgSoutien.remove();
     const msgProvocation = document.getElementById("msg-provocation");
     if (msgProvocation) msgProvocation.remove();
-    const bulleZone = document.getElementById("bulle-validation-zone");
-    if (bulleZone) bulleZone.style.display = "none";
-    document.querySelectorAll(".coche-valider-zone").forEach(el => el.remove());
 
     window.removeEventListener("mousemove", window.VTT_CIBLAGE_MOUSEMOVE, {capture: true});
     window.removeEventListener("wheel", window.VTT_CIBLAGE_WHEEL, {capture: true});
@@ -3710,8 +3641,7 @@ window.nettoyerCiblage = function() {
     window.removeEventListener("touchstart", window.VTT_CIBLAGE_TOUCHSTART, {capture: true, passive: false});
     window.removeEventListener("touchmove", window.VTT_CIBLAGE_TOUCHMOVE, {capture: true, passive: false});
 
-    // Et les pions avec, pour que la croix rouge du lanceur s'en aille en même
-    // temps que le ciblage qu'elle annulait.
+    // Rétablir les commandes de déplacement au retour sur le plateau.
     if (typeof window.appliquerTokensVTT === "function" && window.TOKENS_VTT_DATA) {
         window.appliquerTokensVTT(window.TOKENS_VTT_DATA);
     }
@@ -4161,9 +4091,6 @@ window.declencherResolution = async function() {
     window.eclaterTractionRepartie(state);
 
     document.querySelectorAll(".bulle-validation-cible").forEach(el => el.style.display = "none");
-    const bulleZone = document.getElementById("bulle-validation-zone");
-    if (bulleZone) bulleZone.style.display = "none";
-    document.querySelectorAll(".coche-valider-zone").forEach(el => el.remove());
 
     const idLanceur = window.lanceurDuCiblage();
     if (!idLanceur) {

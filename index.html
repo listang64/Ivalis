@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="voyage_rp.css?v=4">
   <link rel="stylesheet" href="studio_marche.css?v=1">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
-  <link rel="stylesheet" href="interface_combat.css?v=1">
+  <link rel="stylesheet" href="interface_combat.css?v=2">
 
  
   <!-- ===================================================================== -->
@@ -559,20 +559,39 @@
         <div id="info-piste-combat" role="status" hidden></div>
 
         <div id="volet-competences" inert>
-            <section id="arsenal-combat" role="dialog" aria-labelledby="titre-arsenal">
+            <div id="info-orbe-combat" role="tooltip" hidden></div>
+            <section id="arsenal-combat" tabindex="-1" role="dialog" aria-labelledby="titre-arsenal">
                 <header>
                     <div class="trait-antique"></div>
                     <h2 id="titre-arsenal">Compétences</h2>
                     <div class="trait-antique"></div>
-                    <button id="fermer-arsenal" type="button" aria-label="Fermer les compétences">✕</button>
                 </header>
-                <div class="choix-porteur"><span id="arsenal-porteur"></span></div>
+                <div class="choix-porteur" id="pilote-fleches">
+                    <button type="button" class="fleche-pilote gauche" aria-label="Héros précédent" hidden onclick="window.changerPersoCombat(-1)">◄</button>
+                    <span id="arsenal-porteur"></span>
+                    <button type="button" class="fleche-pilote droite" aria-label="Héros suivant" hidden onclick="window.changerPersoCombat(1)">►</button>
+                </div>
                 <div class="arsenal-contenu">
+                    <button type="button" data-retour>
+                        <span><svg viewBox="0 0 52 24" aria-hidden="true"><path fill="currentColor" d="M0 12 20 1l-5 9h30l6 2-6 2H15l5 9Z"/></svg>
+                        Toutes les compétences</span>
+                    </button>
                     <div id="combat-liste-competences"></div>
                     <section id="detail-competence-combat" aria-label="Détail de la compétence"></section>
                 </div>
             </section>
         </div>
+        <dialog id="confirmation-combat" aria-labelledby="titre-confirmation-combat" aria-describedby="texte-confirmation-combat">
+            <form method="dialog">
+                <h2 id="titre-confirmation-combat"></h2>
+                <p id="texte-confirmation-combat"></p>
+                <div><button value="non" autofocus>Annuler</button><button value="oui"></button></div>
+            </form>
+        </dialog>
+        <dialog id="fiche-porteur-combat">
+            <div class="page-fiches droite"></div>
+            <button type="button" aria-label="Fermer la fiche" autofocus>×</button>
+        </dialog>
         <!-- NOUVEAU : MENU COULISSANT HAUT -->
         <div id="menu-dev-combat">
             
@@ -887,7 +906,7 @@
         </div>
 
         <aside id="combat-hud-bas-droite" aria-label="Combattant actif" hidden>
-            <img id="hud-avatar-heros" alt="" draggable="false">
+            <img id="hud-avatar-heros" role="button" aria-haspopup="dialog" tabindex="0" alt="" draggable="false">
             <div id="hud-cartouche">
                 <svg class="palmette" viewBox="0 0 180 33" aria-hidden="true">
                     <defs>
@@ -1942,7 +1961,7 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=555"></script>
+<script src="trace_combat.js?v=556"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -1989,7 +2008,7 @@
      Elle ne touche jamais au localStorage — les clés d'API restent en place. -->
 <script src="mise_a_jour.js?v=1"></script>
 <script src="hud_disposition.js?v=10"></script>
-<script src="interface_combat.js?v=1"></script>
+<script src="interface_combat.js?v=2"></script>
 <!-- LE NOYAU PUR DU COMBAT : la forme de l'état, les dés à graine et les
      invariants. Il ne connaît ni Firebase ni le navigateur, et c'est le socle
      de la nouvelle architecture. `voirEtat()` dans la console. -->
@@ -2032,7 +2051,7 @@
 <script type="module" src="grimoire_carte.js?v=27"></script>
 <script src="grimoire_regions.js?v=32"></script>
 <script src="loupe_cartes.js?v=14"></script>
-<script type="module" src="grimoire_fiches.js?v=51"></script>
+<script type="module" src="grimoire_fiches.js?v=52"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->
 <script type="module" src="grimoire_membres.js?v=20"></script>
@@ -2123,11 +2142,11 @@
 <script src="murs_terre.js?v=10"></script>
 <!-- (v368) Les totems du Chaman : la fenêtre des effets, la pose, le pion. -->
 <script type="module" src="totems.js?v=2"></script>
-<script type="module" src="combat.js?v=207"></script>
+<script type="module" src="combat.js?v=208"></script>
 <!-- 🔻 NOUVEAU : Le moteur de déplacement tactique 🔻 -->
-<script type="module" src="mouvement.js?v=43"></script>
+<script type="module" src="mouvement.js?v=44"></script>
 <!-- 🔻 NOUVEAU : Le Cœur du Réacteur des Combats 🔻 -->
-<script type="module" src="moteur_effets.js?v=129"></script>
+<script type="module" src="moteur_effets.js?v=130"></script>
 <!-- LES APPARITIONS (v268) : le tableau de Nico, son tirage, sa fenêtre de
      réglage. Avant monstres.js, qui le lit dès son chargement. -->
 <script src="apparitions.js?v=4"></script>

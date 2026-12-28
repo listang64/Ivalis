@@ -62,6 +62,9 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
         const [bas, hautVie, basVie]=await p.evaluate(()=>{
             const avatar=document.getElementById('hud-avatar-heros').getBoundingClientRect()
             const pv=document.querySelector('.hud-barre.vie').getBoundingClientRect()
+            const cadre=document.getElementById('hud-cartouche').getBoundingClientRect()
+            if (Math.abs(cadre.right-avatar.right)>6 || innerWidth-cadre.right>6 || innerHeight-cadre.bottom>6)
+                throw Error("Portrait et jauges mal alignés")
             return [avatar.bottom,pv.top,pv.bottom]
         })
         assert.ok(bas>=hautVie && bas<=basVie,'Bas du portrait en dehors de la ligne des PV '+[bas,hautVie,basVie])
@@ -73,6 +76,19 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
         await document.getElementById('hud-avatar-heros').decode()
     })
     await verifierBasAvatar()
+    assert.equal(await p.locator('#token-H1 .arc-sang').evaluate(e=>getComputedStyle(e).strokeLinecap),'round')
+    await p.evaluate(()=>{
+        window.CARACS_PARTIE ||= {}
+        window.CARACS_PARTIE.H1={force:10,dex:12,con:10,int:16,sag:12,cha:8}
+        document.documentElement.style.setProperty('--image-page-droite','url("images/grimoire/page.webp")')
+    })
+    await p.tap('#hud-avatar-heros')
+    assert.equal(await p.locator('#fiche-porteur-combat .case-carac').count(),6)
+    assert.equal(await p.locator('#fiche-porteur-combat[open] .page-fiche-droite:visible').count(),1)
+    await wait(500)
+    await capture('portrait')
+    await p.keyboard.press('Escape')
+    await p.evaluate(()=>{delete window.CARACS_PARTIE.H1})
     const hauteurAvecBouclier=await p.locator('#hud-cartouche').evaluate(e=>e.offsetHeight)
     const sousMenu='#sous-menu-livre .piste-frise '
     // Les jauges évoluent aussi sur réception d'une fiche, sans recréation du plateau.
@@ -132,10 +148,24 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
     await p.tap(sousMenu+'[data-cle="choix-carte"]')
     await wait(950)
     await capture('bannieres')
+    const orbe=p.locator('button[data-carte="C0"] .gt-orbe')
+    await orbe.hover()
+    assert.match(await p.innerText('#info-orbe-combat'),/70%/)
+    await p.mouse.move(5,155)
+    await orbe.tap()
+    assert.equal(await p.locator('#info-orbe-combat:visible').count(),1)
+    assert.equal(await p.locator('#volet-competences.detail-ouvert').count(),0)
     assert.equal(await p.locator('.etendard:visible').count(),7)
     await p.tap('button[data-carte="C0"]')
     await wait(430)
     await capture('detail')
+    await verifierBasAvatar()
+    await p.tap('#hud-avatar-heros')
+    assert.equal(await p.locator('#fiche-porteur-combat[open]').count(),1)
+    await p.mouse.click(10,160)
+    assert.equal(await p.locator('#volet-competences.detail-ouvert').count(),1)
+    await p.tap('.detail-blason .gt-orbe')
+    assert.equal(await p.locator('#info-orbe-combat:visible').count(),1)
     assert.equal(await p.locator('button[data-carte="C0"] .gt-orbe').count(),1)
     assert.match(await p.innerText('.projection-fatigue'),/76 → 58 \/ 100/)
     assert.equal(await p.evaluate(()=>window.PARTIE_DATA.File_Attente_Combat.length),0)
@@ -195,7 +225,8 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
     await p.tap(sousMenu+'[data-cle="competences"]')
     await p.click('button[data-carte="C0"]')
     assert.equal(await p.locator('#retenir-carte').count(),0)
-    await p.click('#fermer-arsenal')
+    await p.mouse.click(10,160)
+    assert.equal(await p.locator('#volet-competences.deplie').count(),0)
     await wait(330)
     await p.evaluate(()=>{
         window.CHEMIN_MOUVEMENT=[{q:0,r:0}]
@@ -203,21 +234,79 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
     })
     await p.click(sousMenu+'[data-cle="annuler-pas"]')
     assert.equal(await p.evaluate(()=>window.CHEMIN_MOUVEMENT.length),0)
+    const alerte = p.locator('#confirmation-combat')
     await p.evaluate(()=>{
-        window.CHEMIN_MOUVEMENT=[{q:0,r:0}]
-        window.validerMouvement=()=>{window.__deplacement=true;window.annulerMouvement()}
-        window.actualiserBoutonFinTour()
+        window.TOKEN_SELECTIONNE='H1'
+        window.__regime=window.regimeDemande
+        window.__anticiper=window.anticiperMarche
+        window.anticiperMarche=()=>{}
+        window.regimeDemande={actif:()=>true,enVol:()=>false,mouvement:()=>{window.__deplacement=(window.__deplacement||0)+1}}
+        window.__tracer=cout=>{
+            window.CHEMIN_MOUVEMENT=[{q:-2,r:1,cost:cout}]
+            window.MOUVEMENT_COUT_TOTAL=cout
+            window.actualiserBoutonFinTour()
+        }
+        window.__tracer(63)
     })
     await p.click(sousMenu+'[data-cle="valider_deplacement"]')
-    assert.equal(await p.evaluate(()=>window.__deplacement),true)
+    assert.equal(await p.evaluate(()=>window.__deplacement),undefined,'Ne pas engager directement une marche qui empêche le lancer')
+    assert.match(await alerte.innerText(),/5 points de fatigue/)
+    await wait(300)
+    await capture('avertissement')
+    await alerte.locator('[value="non"]').click()
+    assert.equal(await p.evaluate(()=>window.CHEMIN_MOUVEMENT.length),1)
+    await p.click(sousMenu+'[data-cle="valider_deplacement"]')
+    await alerte.locator('[value="oui"]').click()
+    assert.equal(await p.evaluate(()=>window.__deplacement),1)
+    await p.evaluate(()=>window.__tracer(58))
+    await p.click(sousMenu+'[data-cle="valider_deplacement"]')
+    assert.equal(await p.evaluate(()=>window.__deplacement),2,'Fatigue exactement suffisante')
+    await p.evaluate(()=>{
+        window.regimeDemande=window.__regime
+        window.anticiperMarche=window.__anticiper
+        window.__fin=window.finDeTourCombat
+        window.finDeTourCombat=()=>{window.__passe=true}
+    })
+    await p.click(sousMenu+'[data-cle="fin_de_tour"]')
+    assert.match(await alerte.innerText(),/Brasier III/)
+    await alerte.locator('[value="non"]').click()
+    assert.equal(await p.evaluate(()=>window.__passe),undefined)
+    await p.click(sousMenu+'[data-cle="fin_de_tour"]')
+    await alerte.locator('[value="oui"]').click()
+    assert.equal(await p.evaluate(()=>window.__passe),true)
+    await p.evaluate(()=>window.finDeTourCombat=window.__fin)
     await p.click(sousMenu+'[data-cle="lancer"]')
     await p.waitForFunction(()=>window.ETAT_CIBLAGE?.actif)
     await wait(340)
+    await p.evaluate(()=>window.ajouterCibleCiblage('M1'))
+    await wait(320)
     await capture('ciblage')
+    assert.equal(await p.locator('.bulle-validation-cible:visible').count(),1)
+    assert.equal(await p.locator('.croix-annuler-ciblage').count(),0)
     assert.equal(await p.locator('.jauge-cible-ciblage').count(),0)
     await p.click(sousMenu+'[data-cle="annuler-cible"]')
     assert.equal(await p.evaluate(()=>!!window.ETAT_CIBLAGE?.actif),false)
+    // La zone se valide dans le sous-bandeau et l'annulation ne dépense rien.
     await p.evaluate(()=>{
+        window.COMPETENCES_CACHE.C0.Composants.actions[0].zoneHexes=[{q:0,r:0},{q:1,r:0}]
+        window.__validerZone=window.validerZoneAoE
+        window.validerZoneAoE=()=>{window.__zone=window.ETAT_CIBLAGE.zoneCenterHex}
+    })
+    await p.click(sousMenu+'[data-cle="lancer"]')
+    await p.waitForFunction(()=>window.ETAT_CIBLAGE?.isZone)
+    const validerZone=p.locator(sousMenu+'[data-cle="valider-zone"]')
+    assert.ok(await validerZone.isDisabled())
+    await p.tap('#token-M1')
+    assert.ok(await validerZone.isEnabled())
+    await wait(340)
+    await capture('zone')
+    assert.equal(await p.locator('#msg-zone-ciblage,.croix-annuler-ciblage,.coche-valider-zone').count(),0)
+    await validerZone.tap()
+    assert.deepEqual(await p.evaluate(()=>window.__zone),{q:2,r:-2})
+    await p.click(sousMenu+'[data-cle="annuler-cible"]')
+    await p.evaluate(()=>{
+        window.validerZoneAoE=window.__validerZone
+        window.COMPETENCES_CACHE.C0.Composants.actions[0].zoneHexes=[]
         window.PARTIE_DATA.File_Attente_Combat[0].idCarte='REPOS_LONG'
         window.actualiserBoutonFinTour()
     })
@@ -295,6 +384,12 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
         await p.tap(sousMenu+'[data-cle="competences"]')
         await wait(760)
         await capture('jeu-'+width)
+        const espace=await p.locator('.etendard .mesures-carte > span:first-child').first().evaluate(e=>{
+            const nombre=document.createRange()
+            nombre.selectNodeContents(e.lastChild)
+            return nombre.getBoundingClientRect().left-e.querySelector('path').getBoundingClientRect().right
+        })
+        assert.ok(espace>0 && espace<6,'Espacement du sablier '+espace)
         const hauteur=await p.locator('#combat-liste-competences').evaluate(e=>e.scrollHeight-e.clientHeight)
         assert.ok(height<550||hauteur<=1,'Débordement des cartes à '+width+' : '+hauteur)
         await p.click('button[data-carte="C5"]')
@@ -302,7 +397,8 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
         await capture('fiche-'+width)
         const dims=await p.locator('.fiche-combat').evaluate(e=>[e.scrollHeight-e.clientHeight,e.scrollWidth-e.clientWidth])
         assert.ok(dims.every(d=>d<=1),width+' : débordement de la fiche '+dims)
-        await p.click('#fermer-arsenal')
+        await p.mouse.click(10,160)
+        assert.equal(await p.locator('#volet-competences.deplie').count(),0)
         await wait(270)
     }
     await p.tap('#btn-fermer-combat')
@@ -328,6 +424,9 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
     assert.equal(await p.locator('#menu-livre').count(),1)
     assert.equal(await p.locator('#btn-hud-lecture-auto:visible').count(),0)
     await p.click(sousMenu+'[data-cle="choix-carte"]')
+    assert.doesNotMatch(await p.innerText('#pilote-fleches'), /Pilote|\d+\//)
+    const [precedent,heros,suivant]=await p.locator('#pilote-fleches > *').evaluateAll(elements=>elements.map(e=>e.getBoundingClientRect().left))
+    assert.ok(precedent<heros && heros<suivant)
     await p.click('#pilote-fleches .droite')
     assert.equal(await p.innerText('#arsenal-porteur'),'Daphné')
     assert.equal(await p.locator('.etendard').count(),1)

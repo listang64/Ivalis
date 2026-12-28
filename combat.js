@@ -749,24 +749,10 @@ window.suivreLeHerosDuTour = function() {
 };
 // En pilotage multiple, on change de héros depuis la liste des compétences.
 window.actualiserFlechesPilote = function() {
-    const hote = document.querySelector("#arsenal-combat .choix-porteur");
-    let bloc = document.getElementById("pilote-fleches");
-    const liste = window.COMBAT_PERSOS_JOUEUR || [];
-    const voulu = !!hote && window.commandePlusieurs() && liste.length > 1;
-    if (!voulu) { if (bloc) bloc.style.display = "none"; return false; }
-    if (!bloc) {
-        bloc = document.createElement("div");
-        bloc.id = "pilote-fleches";
-        bloc.innerHTML = `<button type="button" class="fleche-pilote gauche" aria-label="Héros précédent" onclick="event.stopPropagation(); window.changerPersoCombat(-1)">◄</button>`
-            + `<button type="button" class="fleche-pilote droite" aria-label="Héros suivant" onclick="event.stopPropagation(); window.changerPersoCombat(1)">►</button>`
-            + `<span class="rang-pilote"></span>`;
-        hote.appendChild(bloc);
-    }
-    bloc.style.display = "flex";
-    const rang = bloc.querySelector(".rang-pilote");
-    const texte = `${window.piloteCombat() ? "Pilote" : "Personnage"} ${Math.min(liste.length, (window.COMBAT_INDEX_PERSO || 0) + 1)}/${liste.length}`;
-    if (rang.textContent !== texte) rang.textContent = texte;
-    return true;
+    const bloc = document.getElementById("pilote-fleches");
+    const visible = !!bloc && window.commandePlusieurs() && window.COMBAT_PERSOS_JOUEUR?.length > 1;
+    bloc?.querySelectorAll("button").forEach(b => b.hidden = !visible);
+    return visible;
 };
 // La case des Paramètres (et un combat déjà ouvert se recompose aussitôt).
 window.basculerPiloteCombat = function(oui) {
@@ -3174,7 +3160,7 @@ window.appliquerTokensVTT = function(tokensMap) {
         (jaugesEnCours[id] = jaugesEnCours[id] || []).push(jauge);
     });
 
-    document.querySelectorAll("#calque-ciblage-haut .croix-annuler-ciblage, #calque-ciblage-haut .croix-annuler-deplacement")
+    document.querySelectorAll("#calque-ciblage-haut .croix-annuler-deplacement")
             .forEach(croix => croix.remove());
 
     // LES EFFETS D'UNE ANIMATION EN COURS restent (animations_jeu.js : la
@@ -3234,49 +3220,17 @@ window.appliquerTokensVTT = function(tokensMap) {
             || (typeof window.pionAttendSonEntree === "function" && window.pionAttendSonEntree(idPerso, pData))) divToken.classList.add("pion-en-entree");
         (jaugesEnCours[idPerso] || []).forEach(jauge => divToken.appendChild(jauge));
 
-        // LA CROIX ROUGE SOUS LE PION : ON RENONCE À CE QU'ON ÉTAIT EN TRAIN DE
-        // FAIRE, SANS PERDRE SON TOUR.
-        //
-        // Elle remplace l'ancienne bulle-validation-mouvement (fixe, en haut de
-        // l'écran) : recréée ici à chaque passage, elle survit donc au redessin
-        // des pions (une notification Firestore pendant qu'on réfléchit à son
-        // chemin) — le même principe que jaugesEnCours juste au-dessus.
-        //
-        // Elle sert DEUX renoncements, et jamais les deux à la fois : le chemin
-        // qu'on est en train de tracer, ou le ciblage qu'on vient d'ouvrir. Un
-        // seul dessin pour les deux : deux croix côte à côte qui ne se
-        // ressembleraient pas tout à fait, c'est un détail qui finit par se voir.
-        const poserCroix = (classe, titre, action) => {
+        // Seul le déplacement conserve son raccourci d’annulation sur le pion.
+        if (!window.ETAT_CIBLAGE?.actif && idPerso === window.TOKEN_SELECTIONNE && window.CHEMIN_MOUVEMENT?.length) {
             const croix = document.createElement("div");
-            croix.className = classe;
-            croix.title = titre;
+            croix.className = "croix-annuler-deplacement";
+            croix.title = "Annuler le déplacement";
             croix.style.cssText = "position: absolute; bottom: -14px; right: -6px; width: 26px; height: 26px; background: #d32f2f; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; border: 2px solid white; box-shadow: 0 0 8px #d32f2f; cursor: pointer; pointer-events: auto; z-index: 6;";
             croix.innerText = "✖";
-            croix.onclick = (e) => { e.stopPropagation(); action(); };
+            croix.onclick = (e) => { e.stopPropagation(); window.annulerMouvement(); };
             // Au-dessus des murs, à la place du pion (voir porteurAuDessus) ; le
             // porteur laisse passer les clics, la croix les prend.
             (window.porteurAuDessus ? window.porteurAuDessus(divToken) : divToken).appendChild(croix);
-        };
-
-        // LE CIBLAGE PASSE DEVANT LE DÉPLACEMENT. Signalé en partie : « quand on
-        // lance une compétence et que ça se met en mode ciblage, on ne peut plus
-        // faire de déplacement ». C'était vrai : le seul renoncement offert était
-        // le bouton « ANNULER » à côté de « RÉSOUDRE », et celui-là n'apparaît
-        // qu'une fois une cible choisie. Tant qu'on n'avait visé personne, il n'y
-        // avait aucune sortie — sauf finir son tour.
-        //
-        // La croix est sur le pion du LANCEUR, pas sur celui qui est sélectionné :
-        // pendant un ciblage, la sélection suit ce qu'on vise.
-        const lanceur = (window.ETAT_CIBLAGE && window.ETAT_CIBLAGE.actif
-                         && typeof window.lanceurDuCiblage === "function")
-            ? window.lanceurDuCiblage() : null;
-        if (lanceur && idPerso === lanceur) {
-            poserCroix("croix-annuler-ciblage", "Annuler le ciblage",
-                       () => { if (typeof window.nettoyerCiblage === "function") window.nettoyerCiblage(); });
-        } else if (!lanceur && idPerso === window.TOKEN_SELECTIONNE
-                   && (window.CHEMIN_MOUVEMENT || []).length > 0) {
-            poserCroix("croix-annuler-deplacement", "Annuler le déplacement",
-                       () => window.annulerMouvement());
         }
 
         // 1️⃣ L'OMBRE PORTÉE : jeton posé à plat sur la table, lumière venant du haut.
@@ -4721,9 +4675,7 @@ window.actualiserBoutonFinTour = function(queueParam, phaseParam) {
     // reste éteint pendant ce temps, animation comprise.
     if (typeof window.competenceDejaJouee === "function" && window.competenceDejaJouee(idQuiJoue)) return poser("eteint", false);
 
-    // 1. LE CIBLAGE EST OUVERT : la carte se joue par ses propres boutons
-    // (RÉSOUDRE / ANNULER, ou la bulle des zones). Ce bouton-ci n'offre plus
-    // qu'une sortie : finir son tour sans lancer, donc sans rien dépenser.
+    // En ciblage, le sous-bandeau permet d'annuler ou de terminer le tour.
     const ciblage = window.ETAT_CIBLAGE;
     if (ciblage && ciblage.actif) return poser("fin_de_tour", true);
 
@@ -4744,9 +4696,8 @@ window.actualiserBoutonFinTour = function(queueParam, phaseParam) {
     return poser("fin_de_tour", true);
 };
 
-// LE CLIC SUR LE BOUTON : ce qu'il déclenche dépend entièrement de l'image
-// qu'il montre, posée par actualiserBoutonFinTour ci-dessus.
-window.actionBoutonFinTour = function() {
+// Le sous-bandeau peut proposer de passer le tour à côté du lancer ou d'un trajet.
+window.actionBoutonFinTour = function(passer = false) {
     if (!window.PEUT_PASSER_TOUR) return;
 
     // Une demande déjà partie attend la réponse du cerveau : le temps de
@@ -4781,11 +4732,11 @@ window.actionBoutonFinTour = function() {
         return;
     }
 
-    if (window.MODE_BOUTON_FINTOUR === "valider_deplacement") {
+    if (!passer && window.MODE_BOUTON_FINTOUR === "valider_deplacement") {
         return window.validerMouvement();
     }
 
-    if (window.MODE_BOUTON_FINTOUR === "lancer") {
+    if (!passer && window.MODE_BOUTON_FINTOUR === "lancer") {
         const queue = (window.PARTIE_DATA || {}).File_Attente_Combat || [];
         const idCarte = queue[0] && queue[0].idCarte;
         // Une technique de classe ne se vise pas comme une carte forgée.
@@ -4805,6 +4756,7 @@ window.actionBoutonFinTour = function() {
         return window.demarrerCiblage(idCarte, { idLanceur: idQuiJoue });
     }
 
+    if (passer && window.CHEMIN_MOUVEMENT?.length) window.annulerMouvement();
     // FIN DE TOUR. Si un ciblage était ouvert, il se referme sans rien lancer :
     // la carte n'a jamais été envoyée au cerveau, donc son énergie n'a jamais
     // été dépensée.
@@ -6746,7 +6698,7 @@ function armerClicFrancPlateau(surCase) {
     // ses deux boutons ne recevaient jamais leur clic, le barrage l'arrêtait
     // en chemin.
     const barrage = e => {
-        if (e.target && e.target.closest && e.target.closest("#placement-apparition, #bandeau-pose-murs, #menu-livre, #sous-menu-livre, #menu-dev-combat, #volet-competences")) return;
+        if (e.target && e.target.closest && e.target.closest("#placement-apparition, #bandeau-pose-murs, #menu-livre, #sous-menu-livre, #menu-dev-combat, #volet-competences, #combat-hud-bas-droite, dialog")) return;
         e.stopPropagation();
     };
 

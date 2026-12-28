@@ -22,9 +22,9 @@ const mouvement = fs.readFileSync('/home/user/Ivalis/mouvement.js', 'utf-8')
 const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 900, height: 700 } });
-await p.route('**', r => r.request().url().startsWith('file:') ? r.continue() : r.abort());
+await p.route('**', r => r.fulfill({ contentType:'text/html', body:'<body></body>' }));
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
-await p.goto('file:///home/user/Ivalis/index.html');
+await p.goto('https://banc.ivalis/');
 await p.waitForTimeout(200);
 
 let echecs = 0;
@@ -125,17 +125,17 @@ console.log("\n2. VALIDER LE DÉPLACEMENT : MÊME CHOSE, ET LE CHEMIN PART AU CE
            JSON.stringify(r.envoye));
 }
 
-console.log("\n3. LA CROIX DU CIBLAGE S'EFFACE PAR LA MÊME PORTE");
+console.log("\n3. LE NETTOYAGE DU DÉPLACEMENT PRÉSERVE LA VALIDATION DE CIBLE");
 {
   await preparer();
-  await p.evaluate(() => {
-    document.querySelector(".croix-annuler-deplacement").className = "croix-annuler-ciblage";
-  });
-  const r = await p.evaluate(() => {
+  const intacte = await p.evaluate(() => {
+    const validation = document.createElement('div');
+    validation.className = 'bulle-validation-cible';
+    document.querySelector('#token-J1').appendChild(validation);
     window.retirerCroixDeplacement("J1");
-    return { croixPartie: !document.querySelector(".croix-annuler-ciblage") };
+    return validation.isConnected && !document.querySelector(".croix-annuler-deplacement");
   });
-  verifier("retirerCroixDeplacement efface aussi la croix de ciblage", r.croixPartie, JSON.stringify(r));
+  verifier("seule la croix du trajet disparaît", intacte);
 }
 
 console.log("\n4. UN PION SANS CROIX, OU UN ID INCONNU : RIEN NE CASSE");

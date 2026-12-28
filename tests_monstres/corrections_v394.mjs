@@ -1,8 +1,4 @@
-// v394 — LA ZONE SE VALIDE PAR LA COCHE VERTE SOUS LE LANCEUR ; PLUS DE BOÎTE « VALIDER LA ZONE ».
-// Nico : « en combat, pour la validation d'une zone, mets plutôt la coche verte comme pour valider un
-// sort sur quelqu'un, et enlève la boîte en haut Valider la zone ; sur le token il y a déjà une croix
-// rouge pour annuler ». (La mise en place du livre : celle de corrections_v373.)
-//
+// La zone se valide dans le sous-bandeau et ne recouvre plus le pion.
 // Lancer : node tests_monstres/corrections_v394.mjs
 import fs from 'fs';
 import http from 'http';
@@ -150,36 +146,39 @@ await p.evaluate(() => window.appliquerVoyageDeLaPartie && window.appliquerVoyag
 const pose = () => attendreQue(() => p.evaluate(() => window.GRIMOIRE_PAGEFLIP.getState() === "read" && !window.GRIMOIRE.defileEnCours()), 8000);
 await p.waitForTimeout(1500);
 
-titre("1. LA COCHE VERTE SOUS LE PION DU LANCEUR");
+titre("1. LA VALIDATION DE ZONE DANS LE SOUS-BANDEAU");
 await section(async () => {
   const r = await p.evaluate(() => {
-    let calque = document.getElementById("calque-ciblage-haut");
-    if (!calque) { calque = document.createElement("div"); calque.id = "calque-ciblage-haut"; document.body.appendChild(calque); }
-    let tokens = document.getElementById("conteneur-tokens-vtt");
-    if (!tokens) { tokens = document.createElement("div"); tokens.id = "conteneur-tokens-vtt"; document.body.appendChild(tokens); }
-    const pion = document.createElement("div"); pion.id = "token-H1"; pion.className = "token-vtt"; pion.style.cssText = "position:absolute;left:200px;top:200px;width:60px;height:60px"; tokens.appendChild(pion);
-    window.ETAT_CIBLAGE = { actif: true, isZone: true, idLanceur: "H1", lanceur: "H1", phaseCiblage: "attaque", zoneCenterHex: { q: 0, r: 0 }, zoneHexesBase: [{ q: 1, r: 0 }], zoneRotationStep: 0 };
-    const vraiLanceur = window.lanceurDuCiblage; window.lanceurDuCiblage = () => "H1";
-    window.majCocheZone();
-    const coche = document.querySelector(".coche-valider-zone");
-    const porteur = coche && coche.parentElement;
-    const st = coche ? getComputedStyle(coche) : {}, cs = { backgroundColor: st.backgroundColor, left: st.left, bottom: st.bottom };
-    let valide = 0; const vraiValider = window.validerZoneAoE; window.validerZoneAoE = () => { valide++; };
-    if (coche) coche.click();
-    // Hors de portée (plus de centre) : la coche s'en va.
-    window.ETAT_CIBLAGE.zoneCenterHex = null; window.majCocheZone(); const horsPortee = document.querySelectorAll(".coche-valider-zone").length;
-    window.ETAT_CIBLAGE.zoneCenterHex = { q: 2, r: 0 }; window.majCocheZone(); window.majCocheZone(); const revient = document.querySelectorAll(".coche-valider-zone").length;
-    window.validerZoneAoE = vraiValider; window.lanceurDuCiblage = vraiLanceur;
-    return { existe: !!coche, texte: coche && coche.textContent, sur: porteur ? (porteur.id || porteur.className) : null, fond: cs.backgroundColor, gauche: cs.left, bas: cs.bottom, valide, horsPortee, revient,
-             boite: !!document.getElementById("bulle-validation-zone") };
+    const vraiValider = window.validerZoneAoE;
+    let valide = 0;
+    window.validerZoneAoE = () => { valide++; };
+    window.MODE_BOUTON_FINTOUR = "fin_de_tour";
+    window.ETAT_CIBLAGE = { actif: true, isZone: true, idLanceur: "H1", phaseCiblage: "offensive", zoneCenterHex: null };
+    const boutons = () => document.querySelectorAll('#sous-menu-livre [data-cle="valider-zone"]');
+    window.INTERFACE_COMBAT.ouvrir();
+    try {
+      window.INTERFACE_COMBAT.actions([], "Resolution", false);
+      const horsPortee = boutons()[0].disabled;
+      boutons()[0].click();
+      window.ETAT_CIBLAGE.zoneCenterHex = {q:2,r:0};
+      window.INTERFACE_COMBAT.actualiserZone();
+      window.INTERFACE_COMBAT.actualiserZone();
+      const nombre = boutons().length;
+      boutons()[0].click();
+      const pionLibre = !document.querySelector(".coche-valider-zone,.croix-annuler-ciblage,#bulle-validation-zone,#msg-zone-ciblage");
+      window.ETAT_CIBLAGE.phaseCiblage = "soutien";
+      window.INTERFACE_COMBAT.actions([], "Resolution", false);
+      return { horsPortee, nombre, valide, pionLibre, soutien: boutons().length };
+    } finally {
+      window.validerZoneAoE = vraiValider;
+      window.ETAT_CIBLAGE = { actif:false };
+      window.INTERFACE_COMBAT.fermer();
+    }
   });
-  verifier("une zone posable : une coche verte ✔ sous le pion du lanceur, à gauche (la croix rouge est à droite)", r.existe && r.texte === "✔" && /porteur-H1|token-H1/.test(r.sur) && r.fond === "rgb(27, 110, 58)" && r.gauche === "-6px" && r.bas === "-14px", JSON.stringify(r));
-  verifier("la toucher valide la zone (validerZoneAoE)", r.valide === 1, JSON.stringify(r));
-  verifier("hors de portée : pas de coche ; posable de nouveau : une seule", r.horsPortee === 0 && r.revient === 1, JSON.stringify(r));
-  verifier("plus de boîte « Valider la Zone » en haut de l'écran", !r.boite && !/btn-valider-zone-ok|bulleZone\.innerHTML/.test(lire("moteur_effets.js")), JSON.stringify(r));
-  verifier("la toucher ne déplace pas la zone (le guetteur de clic l'ignore, comme la croix)", /e\.target\.closest\("\.croix-annuler-ciblage, \.coche-valider-zone"\)/.test(lire("moteur_effets.js")));
-  const n = await p.evaluate(() => { try { window.nettoyerCiblage(); } catch (e) {} return document.querySelectorAll(".coche-valider-zone").length; });
-  verifier("le ciblage refermé (annulé ou résolu) : la coche s'en va", n === 0 && (lire("moteur_effets.js").match(/document\.querySelectorAll\("\.coche-valider-zone"\)\.forEach\(el => el\.remove\(\)\);/g) || []).length === 3, String(n));
+  verifier("valider reste désactivé hors de portée", r.horsPortee);
+  verifier("une seule validation pour une zone posée", r.nombre === 1 && r.valide === 1);
+  verifier("le pion reste dégagé", r.pionLibre);
+  verifier("la phase de soutien retire la validation de zone", r.soutien === 0);
 });
 
 titre("2. LES VERSIONS");
