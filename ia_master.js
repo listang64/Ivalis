@@ -3,7 +3,7 @@
 // =========================================================================
 
 import { db } from "./firebase-config.js?v=2";
-import { collection, query, where, getDocs, orderBy, limit, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, writeBatch, increment, runTransaction } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { collection, query, where, getDocs, orderBy, limit, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, writeBatch, increment, runTransaction, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 // (v502) Pendant une expédition, le récit ne compte que ses membres (expedition.js, herosEnJeu).
 const enJeu = (l) => (typeof window.herosEnJeu === "function" ? window.herosEnJeu(l) : l);
 
@@ -1582,11 +1582,17 @@ const CARACTERES_NARRATEUR_DEFAUT = 1700, CARACTERES_NARRATEUR_MIN = 600, CARACT
 window.CARACTERES_NARRATEUR = { defaut: CARACTERES_NARRATEUR_DEFAUT, min: CARACTERES_NARRATEUR_MIN, max: CARACTERES_NARRATEUR_MAX };
 window.reglagesNarrateur = function () {
     const { modele, effort: reflexion } = window.AGENTS_IA.lire("narrateur");
-    let caracteres = NaN;
-    try { caracteres = Number(localStorage.getItem("ivalis_MJ_CARACTERES")); } catch (e) {}
-    caracteres = Number.isFinite(caracteres) && caracteres > 0 ? Math.round(Math.min(CARACTERES_NARRATEUR_MAX, Math.max(CARACTERES_NARRATEUR_MIN, caracteres))) : CARACTERES_NARRATEUR_DEFAUT;
+    const caracteres = Math.round(Math.min(CARACTERES_NARRATEUR_MAX, Math.max(CARACTERES_NARRATEUR_MIN, window.AGENTS_IA.narrateur().caracteres)));
     return { modele, reflexion, caracteres };
 };
+
+// (v678) Les réglages des IA, communs à tous les joueurs (agents_ia.js). L'écouteur rend aussitôt ce qu'on
+// enregistre, et remet l'ancien réglage si la base refuse (seuls les admins peuvent écrire : firestore.rules).
+window.PorteJoueur?.quand(() => onSnapshot(doc(db, "Reglages_IA", "commun"),
+    snap => window.AGENTS_IA.appliquer(snap.exists() ? snap.data() : null),
+    err => console.error("Réglages des IA :", err)));
+window.enregistrerReglagesIA = choix => setDoc(doc(db, "Reglages_IA", "commun"), choix, { merge: true })
+    .catch(err => { document.getElementById("mj-acces").textContent = "Réglage refusé par la base : " + err.message; });
 // (v523) Nico : « rends le narrateur moins verbeux, moins compliqué, plus digeste à lire, en tout cas agréable, et
 // toujours avec humour ». Vaut quel que soit son cerveau (celui de la base comme celui du livre).
 window.consigneLongueurNarrateur = function (caracteres) {
@@ -1688,8 +1694,7 @@ window.raccorderNarrateur = raccorder;
 async function genererReponseNarrateur(contexteFormate, historiqueComplet, maxTentatives = 3, surTexte = null) {
     const reglages = window.reglagesNarrateur();
     const modele = reglages.modele;
-    const temperature = parseFloat(localStorage.getItem("ivalis_IA_TEMPERATURE"));
-    const temperatureIA = Number.isFinite(temperature) ? temperature : 1.0;
+    const temperatureIA = window.AGENTS_IA.narrateur().temperature;
 
     // Le cerveau du Narrateur : celui de la base (Paramètres, INST_10895) s'il
     // existe, sinon celui du livre (v300, PROMPT_NARRATEUR_LIVRE).

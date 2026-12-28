@@ -113,6 +113,8 @@ if (!OUVERT) {
   await refuse("il ne change pas son statut", F.updateDoc(F.doc(gaston, 'Comptes', 'u-gaston'), { Statut: 'Valide', ID_Joueur: 'P_09' }));
   await passe("Adrien (admin, v439) liste les demandes", F.getDocs(F.query(F.collection(adrien, 'Comptes'), F.where('Statut', '==', 'En_attente'))));
   await refuse("Adrien ne change pas l'e-mail d'un compte", F.updateDoc(F.doc(adrien, 'Comptes', 'u-gaston'), { Email: 'x@y.fr' }));
+  await passe("Adrien change les réglages communs des IA (v678)", F.setDoc(F.doc(adrien, 'Reglages_IA', 'commun'), { Caracteres: 1700 }, { merge: true }));
+  await refuse("Gaston, pas encore validé, ne les lit pas", F.getDoc(F.doc(gaston, 'Reglages_IA', 'commun')));
   await passe("Nico liste les demandes", F.getDocs(F.query(F.collection(nico, 'Comptes'), F.where('Statut', '==', 'En_attente'))));
   await refuse("Nico ne change pas l'e-mail d'un compte", F.updateDoc(F.doc(nico, 'Comptes', 'u-gaston'), { Email: 'x@y.fr' }));
 }

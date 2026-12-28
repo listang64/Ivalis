@@ -152,14 +152,15 @@ function plume(repondre, niveau = "high") {
         ajouterTokens: n => tokens.push(n),
         DEPENSES_IA: { noterAppoint: (...args) => depenses.push(args) }
     };
-    const storage = { ivalis_MISTRAL_API_KEY: "test", ivalis_MJ_REFLEXION_MISTRAL: niveau };
+    const storage = { ivalis_MISTRAL_API_KEY: "test" };
     runInNewContext(lire("agents_ia.js") + lire("mistral_narrateur.js"), {
-        window, Response, AbortSignal, localStorage: { getItem: nom => storage[nom], setItem: (nom,v) => { storage[nom] = v; } },
+        window, document: { getElementById: () => null }, Response, AbortSignal, localStorage: { getItem: nom => storage[nom], setItem: (nom,v) => { storage[nom] = v; } },
         fetch: async (_, opts) => {
             requetes.push(JSON.parse(opts.body));
             return repondre(requetes.length);
         }
     });
+    window.AGENTS_IA.appliquer({ Agents: { plume: { effort: niveau } } });
     const ecrire = signal => window.MISTRAL_NARRATEUR.recrire("Le livre", "Dire bonjour", signal);
     return { requetes, tokens, depenses, ecrire, ia: window.AGENTS_IA };
 }
@@ -216,10 +217,8 @@ test("La plume ne rejoue ni un refus de contenu, ni une erreur réseau ou de cl�
 
 test("Les paroles et actions ont leur propre niveau de réflexion", async () => {
     const { ia, ecrire, requetes } = plume(prose, "high");
-    assert.equal(ia.lire("plume").effort, "high");
-    ia.regler("plume", { effort: "max" });
-    assert.equal(ia.lire("narrateur").effort, "high");
-    ia.regler("narrateur", { effort: "low" });
+    assert.deepEqual([ia.lire("plume").effort, ia.lire("narrateur").effort], ["high", "low"]);
+    ia.appliquer({ Agents: { plume: { effort: "max" } } });
     await ecrire();
     assert.equal(requetes[0].reasoning_effort, "max");
     assert.equal(ia.lire("narrateur").effort, "low");

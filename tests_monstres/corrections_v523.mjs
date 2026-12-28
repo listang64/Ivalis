@@ -214,18 +214,16 @@ titre("2. LE NARRATEUR : LA LONGUEUR DE SES RÉPONSES");
 await section(async () => {
   const r = await p.evaluate(() => {
     const lire = () => window.reglagesNarrateur().caracteres;
-    localStorage.removeItem("ivalis_MJ_CARACTERES"); const defaut = lire();
-    localStorage.setItem("ivalis_MJ_CARACTERES", "2500"); const choisi = lire();
-    localStorage.setItem("ivalis_MJ_CARACTERES", "99999"); const plafond = lire();
-    localStorage.setItem("ivalis_MJ_CARACTERES", "10"); const plancher = lire();
+    // (v678) Le réglage est commun à tous les joueurs (agents_ia.js) ; son enregistrement : corrections_v678.mjs.
+    const defaut = lire(), regler = n => { window.AGENTS_IA.appliquer({ Caracteres: n }); return lire(); };
+    const choisi = regler(2500), plafond = regler(99999), plancher = regler(10);
     const range = document.getElementById("mj-caracteres-range"), input = document.getElementById("mj-caracteres-input");
     range.value = "2100"; window.syncCaracteresNarrateur("range"); const sync = input.value;
-    window.naviguerFenetre = window.naviguerFenetre || (() => {}); const sauve = localStorage.getItem("ivalis_MJ_CARACTERES");
-    localStorage.removeItem("ivalis_MJ_CARACTERES");
-    return { defaut, choisi, plafond, plancher, sync, sauve, bornes: [range.min, range.max, range.step, input.min, input.max], consigne: window.consigneLongueurNarrateur(1700) };
+    window.AGENTS_IA.appliquer(null);
+    return { defaut, choisi, plafond, plancher, sync, bornes: [range.min, range.max, range.step, input.min, input.max], consigne: window.consigneLongueurNarrateur(1700) };
   });
   verifier("1700 caractères par défaut ; le réglage choisi ; borné entre 600 et 4000", r.defaut === 1700 && r.choisi === 2500 && r.plafond === 4000 && r.plancher === 600, JSON.stringify(r));
-  verifier("dans les réglages du narrateur : une jauge et son chiffre, d'accord, enregistrés", r.bornes.join() === "600,4000,100,600,4000" && r.sync === "2100" && r.sauve === "2100", JSON.stringify(r));
+  verifier("dans les réglages du narrateur : une jauge et son chiffre, d'accord", r.bornes.join() === "600,4000,100,600,4000" && r.sync === "2100", JSON.stringify(r));
   verifier("la consigne : au plus N caractères ; simple et digeste ; toujours une pointe d'humour",
     /AU PLUS 1700 caractères/.test(r.consigne) && /phrases courtes et claires/.test(r.consigne) && /toujours une pointe d'humour/.test(r.consigne), r.consigne.slice(0, 120));
   const ia = lire("ia_master.js");

@@ -2,9 +2,11 @@
 // Nico : « mets-y toutes les IA, sous-agents, etc. utilisés dans le jeu, pour pouvoir
 // indépendamment régler le modèle et l'effort pour chaque ; assure-toi qu'ils soient tous connectés ».
 // Chaque appel du jeu donne l'identifiant de son agent (`agent`) ; le modèle et l'effort se
-// lisent ici, au moment de l'appel. Les choix restent dans ce navigateur, comme les clés API.
+// lisent ici, au moment de l'appel.
+// (v678) Nico : « communs à tous les joueurs et persistants d'une partie à l'autre, changeables à souhait par les
+// dev ». Un seul document, Reglages_IA/commun, écouté par ia_master.js : une lecture par connexion, une par changement.
+//   { Agents: { [identifiant]: { modele, effort } }, Caracteres, Temperature }
 (() => {
-    const CLE = "ivalis_AGENTS_IA";
     // Le premier modèle de chaque liste est celui par défaut.
     const MODELES = {
         texte: { "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano" },
@@ -87,24 +89,36 @@
     ];
     const fiches = new Map(GROUPES.flatMap(g => g.agents.map(([id, nom, role, effort]) => [id, { nom, role, type: g.type, effort: effort || "low" }])));
 
-    // Tant qu'un agent n'a pas son propre réglage, il garde la réflexion choisie avant la v677.
-    const ancienne = id => {
-        const mj = localStorage.getItem("ivalis_MJ_REFLEXION_MISTRAL");
-        return id === "plume" ? localStorage.getItem("ivalis_PLUME_REFLEXION_MISTRAL") ?? mj
-            : ["narrateur", "annonces", "combat-terrain"].includes(id) ? mj : null;
-    };
-    const lireTout = () => { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch { return {}; } };
+    // Le document commun (null : pas encore reçu, ou pas encore créé).
+    let commun = null, recu = false;
+    const estAdmin = () => !!(window.COMPTE_JOUEUR && window.COMPTE_JOUEUR.admin);
+    function appliquer(brut) {
+        commun = brut;
+        recu = true;
+        rendre();
+    }
     function lire(id) {
         const { type, effort } = fiches.get(id);
-        const choix = lireTout()[id] || {};
-        const modele = Object.hasOwn(MODELES[type], choix.modele) ? choix.modele : Object.keys(MODELES[type])[0];
-        return { modele, effort: [choix.effort, ancienne(id)].find(e => Object.hasOwn(EFFORTS[type], e)) || effort };
+        const choix = (commun && commun.Agents && commun.Agents[id]) || {};
+        return {
+            modele: Object.hasOwn(MODELES[type], choix.modele) ? choix.modele : Object.keys(MODELES[type])[0],
+            effort: Object.hasOwn(EFFORTS[type], choix.effort) ? choix.effort : effort
+        };
     }
-    // `choix` : { modele } ou { effort } (ou les deux).
-    function regler(id, choix) {
-        const tout = lireTout();
-        tout[id] = { ...tout[id], ...choix };
-        localStorage.setItem(CLE, JSON.stringify(tout));
+    // Les deux jauges du Narrateur : { caracteres, temperature }.
+    const narrateur = () => ({ caracteres: Number(commun && commun.Caracteres) || 1700, temperature: Math.min(2, Math.max(0, Number((commun && commun.Temperature) ?? 1))) });
+
+    // La première fois qu'un admin ouvre la fenêtre : les choix de son navigateur (avant la v678) deviennent ceux de tous.
+    function reprendre() {
+        if (!recu || commun || !estAdmin()) return;
+        const lu = cle => localStorage.getItem(cle);
+        const Agents = JSON.parse(lu("ivalis_AGENTS_IA")) || {}, mj = lu("ivalis_MJ_REFLEXION_MISTRAL");
+        const anciens = { narrateur: mj, annonces: mj, "combat-terrain": mj, plume: lu("ivalis_PLUME_REFLEXION_MISTRAL") ?? mj };
+        Object.entries(anciens).forEach(([id, effort]) => { if (effort) Agents[id] = { effort, ...Agents[id] }; });
+        const choix = { Agents };
+        if (lu("ivalis_MJ_CARACTERES")) choix.Caracteres = Number(lu("ivalis_MJ_CARACTERES"));
+        if (lu("ivalis_IA_TEMPERATURE")) choix.Temperature = Number(lu("ivalis_IA_TEMPERATURE"));
+        window.enregistrerReglagesIA(choix);
     }
 
     // LES IMAGES : le modèle choisi d'abord, les autres en repli. GPT Image 2 garde seul la ressemblance sans qu'on la demande.
@@ -117,21 +131,33 @@
     const tailleImage = (modele, taille) => modele === "gpt-image-2" ? taille
         : { "1792x1024": "1536x1024", "1024x1792": "1024x1536" }[taille] || taille;
 
-    // LA FENÊTRE (Paramètres > Réglages des IA) : un choix s'enregistre aussitôt.
-    function rendre() {
-        const liste = document.getElementById("liste-agents-ia");
-        const options = (choix, actuel) => Object.entries(choix).map(([v, nom]) => `<option value="${v}"${v === actuel ? " selected" : ""}>${nom}</option>`).join("");
+    // LA FENÊTRE (Paramètres > Réglages des IA) : un choix s'enregistre aussitôt, pour tous. Seuls les admins y touchent.
+    const JAUGES = { Caracteres: ["mj-caracteres-range", "mj-caracteres-input"], Temperature: ["temp-range", "temp-input"] };
+    const jauges = f => Object.entries(JAUGES).forEach(([cle, ids]) => ids.forEach(id => f(document.getElementById(id), cle)));
+    function construire(liste) {
+        const options = choix => Object.entries(choix).map(([v, nom]) => `<option value="${v}">${nom}</option>`).join("");
         liste.innerHTML = GROUPES.map(({ titre, type, agents }) => `<section class="groupe-agents-ia">
             <h3>${titre}</h3>
             <div class="agent-ia entete-agents-ia" aria-hidden="true"><span></span><span>Modèle</span><span>${type === "image" ? "Qualité" : "Effort"}</span></div>
-            ${agents.map(([id, nom, role]) => {
-                const { modele, effort } = lire(id);
-                return `<div class="agent-ia" data-agent="${id}"><span><b>${nom}</b><small>${role}</small></span>
-                    <select data-champ="modele" aria-label="${nom} : modèle">${options(MODELES[type], modele)}</select>
-                    <select data-champ="effort" aria-label="${nom} : ${type === "image" ? "qualité" : "effort"}">${options(EFFORTS[type], effort)}</select></div>`;
-            }).join("")}</section>`).join("");
-        liste.onchange = e => regler(e.target.closest("[data-agent]").dataset.agent, { [e.target.dataset.champ]: e.target.value });
+            ${agents.map(([id, nom, role]) => `<div class="agent-ia" data-agent="${id}"><span><b>${nom}</b><small>${role}</small></span>
+                <select data-champ="modele" aria-label="${nom} : modèle">${options(MODELES[type])}</select>
+                <select data-champ="effort" aria-label="${nom} : ${type === "image" ? "qualité" : "effort"}">${options(EFFORTS[type])}</select></div>`).join("")}</section>`).join("");
+        liste.onchange = e => window.enregistrerReglagesIA({ Agents: { [e.target.closest("[data-agent]").dataset.agent]: { [e.target.dataset.champ]: e.target.value } } });
+        jauges((el, cle) => { el.onchange = () => { if (el.value) window.enregistrerReglagesIA({ [cle]: Number(el.value) }); }; });
+    }
+    function rendre() {
+        const liste = document.getElementById("liste-agents-ia"), fige = !estAdmin();
+        if (!liste) return;
+        if (!liste.childElementCount) construire(liste);
+        liste.querySelectorAll("select").forEach(s => {
+            s.value = lire(s.closest("[data-agent]").dataset.agent)[s.dataset.champ];
+            s.disabled = fige;
+        });
+        const { caracteres, temperature } = narrateur();
+        jauges((el, cle) => { el.value = cle === "Caracteres" ? caracteres : temperature; el.disabled = fige; });
+        document.getElementById("note-agents-ia").textContent = "Chaque IA du jeu a son modèle et son effort. Un effort plus élevé réfléchit mieux, mais répond moins vite et coûte plus cher. "
+            + (fige ? "Ces réglages valent pour tous les joueurs ; seuls Nico, Ben et Adrien peuvent les changer." : "Un choix s'enregistre aussitôt, pour tous les joueurs et toutes les parties.");
     }
 
-    window.AGENTS_IA = { MODELES, EFFORTS, GROUPES, lire, regler, modelesImage, tailleImage, rendre };
+    window.AGENTS_IA = { MODELES, EFFORTS, GROUPES, lire, narrateur, appliquer, reprendre, modelesImage, tailleImage, rendre };
 })();

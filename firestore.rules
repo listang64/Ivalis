@@ -101,10 +101,16 @@ service cloud.firestore {
               && request.resource.data.Uid == request.auth.uid);
     }
 
+    // (v678) Les réglages des IA, communs à tous les joueurs : lus par tous, changés par les admins.
+    match /Reglages_IA/{id} {
+      allow read: if valide();
+      allow write: if admin();
+    }
+
     // Tout le reste du jeu : les comptes validés seulement.
     match /{collection}/{document=**} {
       allow read, write: if valide()
-          && !(collection in ["Comptes", "Noms_Utilisateurs", "Joueurs"]);
+          && !(collection in ["Comptes", "Noms_Utilisateurs", "Joueurs", "Reglages_IA"]);
     }
   }
 }

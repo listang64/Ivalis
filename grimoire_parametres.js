@@ -38,7 +38,7 @@
           texte: "Ce que l'IA sait, comment elle raconte, ce qu'elle coûte.",
           entrees: [
               ["instructions", "Instructions de l'IA", () => window.ouvrirListeInstructions && window.ouvrirListeInstructions("etape-menu-parametres")],
-              ["narrateur", "Réglages des IA", () => window.naviguerFenetre && window.naviguerFenetre("etape-menu-outils", "etape-ia-parametre")],
+              ["narrateur", "Réglages des IA", () => { window.AGENTS_IA.reprendre(); window.naviguerFenetre("etape-menu-outils", "etape-ia-parametre"); }],
               ["depenses", "Dépenses du MJ", () => window.ouvrirDepensesMJ && window.ouvrirDepensesMJ()],
               ["cles", "Clés API", () => window.ouvrirClesApi && window.ouvrirClesApi("etape-menu-parametres")],
               // (v416) Nico : « vire les fils invisibles du sommaire et mets-les dans les paramètres » :

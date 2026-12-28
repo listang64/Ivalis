@@ -13154,6 +13154,17 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v678 — Les réglages des IA sont communs à tous les joueurs
+
+Demande de Nico : les choix faits pour les IA valent pour tous les joueurs, d'une partie à l'autre, sont adaptés à des milliers de joueurs, et les développeurs les changent à souhait.
+
+- Un seul document, `Reglages_IA/commun` (`Agents`, `Caracteres`, `Temperature`), écouté une fois par joueur connecté (`ia_master.js`) : une lecture par connexion, une par changement ; un changement arrive en direct. `agents_ia.js` en garde la copie et la lit au moment de chaque appel. Plus rien dans le navigateur.
+- La longueur et la température du Narrateur, dans la même fenêtre, sont communes aussi.
+- Seuls les admins (Nico, Ben, Adrien) changent ces réglages ; les autres joueurs les voient, grisés. `firestore.rules` : lecture aux comptes validés, écriture aux admins. À publier à la main dans la console Firebase ; avant cela, tout marche, mais seule la fenêtre protège les réglages.
+- La première fois qu'un admin ouvre la fenêtre, les choix gardés dans son navigateur deviennent ceux de tous.
+
+Bancs : `corrections_v678.mjs` ; `_comptes_emulateur.mjs` (la règle) ; `recit_mistral`, `recit_sous_menu`, `corrections_v259`, `v523` et `v677` adaptés.
+
 ## v677 — « Combat en cours » dans le récit, type et classe des monstres, réglages de toutes les IA
 
 Demande de Nico : dans le récit, pendant un combat, « Combat en cours » en rouge à la place de l'emplacement, qui y mène et disparaît à la fin ; sur les fiches des monstres (engrenage du combat), leur type et leur classe ; dans Paramètres, refaire le réglage des IA avec toutes celles du jeu, pour choisir le modèle et l'effort de chacune, et ajouter la nouvelle IA la moins chère de Mistral.

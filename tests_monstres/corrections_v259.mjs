@@ -190,7 +190,7 @@ console.log("\n5. LES RÈGLES ET LE CODE DISENT LA MÊME CHOSE");
            anciens.every(([n, id, r]) => new RegExp(`d\\.Nom_Normalise == "${n}"\\s*&& d\\.ID_Joueur == "${id}" && d\\.Role == "${r}"`).test(regles)
                                        && new RegExp(`${n}:\\s*Object\\.freeze\\(\\{ id: "${id}",[^}]*role: "${r}"`).test(comptes)));
   verifier("le jeu n'est ouvert qu'aux comptes validés, comptes et joueurs à part",
-           /match \/\{collection\}\/\{document=\*\*\}/.test(regles) && /allow read, write: if valide\(\)\s*&& !\(collection in \["Comptes", "Noms_Utilisateurs", "Joueurs"\]\)/.test(regles));
+           /match \/\{collection\}\/\{document=\*\*\}/.test(regles) && /allow read, write: if valide\(\)\s*&& !\(collection in \["Comptes", "Noms_Utilisateurs", "Joueurs", "Reglages_IA"\]\)/.test(regles));
   verifier("seuls les admins valident ; la Clé de Rune comparée côté serveur",
            /allow update: if admin\(\) && decisionValide\(\)/.test(regles) && /d\.Cle\.trim\(\) == string\(cfg\.mdp_nouvelle_partie\)\.trim\(\)/.test(regles));
   verifier("la porte n'ouvre que sur un compte que la base a enregistré",

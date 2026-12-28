@@ -9,10 +9,16 @@ const racine = new URL("../", import.meta.url);
 const lire = nom => readFileSync(new URL(nom, racine), "utf8");
 const ok = l => console.log("  " + l.padEnd(90) + " OK");
 
+// (v678) Les réglages viennent d'un document commun : `regler` le modifie comme le ferait la base.
+function reglable(window, commun = { Agents: {} }) {
+    window.AGENTS_IA.appliquer(commun);
+    return { ...window.AGENTS_IA, regler(id, choix) { commun.Agents[id] = { ...commun.Agents[id], ...choix }; window.AGENTS_IA.appliquer(commun); } };
+}
+const document = { getElementById: () => null };
 function client(storage = {}) {
     const window = {}, requetes = [], depenses = [], delais = [];
     runInNewContext(lire("agents_ia.js") + lire("mistral_narrateur.js"), {
-        window, Response, AbortSignal: { timeout: ms => (delais.push(ms), new AbortController().signal), any: AbortSignal.any.bind(AbortSignal) },
+        window, document, Response, AbortSignal: { timeout: ms => (delais.push(ms), new AbortController().signal), any: AbortSignal.any.bind(AbortSignal) },
         localStorage: { getItem: k => storage[k] ?? null, setItem: (k, v) => { storage[k] = String(v); } },
         fetch: async (url, opts) => {
             if (opts.method === "GET") return Response.json({ id: url.split("/").pop() });
@@ -22,7 +28,7 @@ function client(storage = {}) {
     });
     window.DEPENSES_IA = { noterAppoint: (...a) => depenses.push(a) };
     storage.ivalis_MISTRAL_API_KEY = "test";
-    return { window, IA: window.AGENTS_IA, requetes, depenses, delais, storage };
+    return { window, IA: reglable(window), requetes, depenses, delais, storage };
 }
 const corps = { contents: [{ role: "user", parts: [{ text: "Bonjour" }] }], generationConfig: { maxOutputTokens: 400, temperature: .5 } };
 
@@ -85,13 +91,10 @@ const corps = { contents: [{ role: "user", parts: [{ text: "Bonjour" }] }], gene
     ok("un effort élevé n'est coupé ni par le plafond de sortie, ni par le délai court");
 }
 {
-    const { IA } = client({ ivalis_MJ_REFLEXION_MISTRAL: "high" });
-    assert.deepEqual(["narrateur", "plume", "annonces", "combat-terrain", "arbitre"].map(id => IA.lire(id).effort), ["high", "high", "high", "high", "low"]);
-    IA.regler("narrateur", { effort: "low" });
-    assert.deepEqual([IA.lire("narrateur").effort, IA.lire("plume").effort], ["low", "high"]);
-    assert.equal(client({ ivalis_MJ_REFLEXION_MISTRAL: "high", ivalis_PLUME_REFLEXION_MISTRAL: "max" }).IA.lire("plume").effort, "max");
-    assert.deepEqual({ ...client({ ivalis_AGENTS_IA: '{"narrateur":{"modele":"inconnu","effort":"énorme"}}' }).IA.lire("narrateur") }, { modele: "mistral-5-flash", effort: "low" });
-    ok("les anciens réglages du narrateur et de la plume sont repris ; un réglage inconnu est ignoré");
+    const { IA } = client();
+    IA.regler("narrateur", { modele: "inconnu", effort: "énorme" });
+    assert.deepEqual({ ...IA.lire("narrateur") }, { modele: "mistral-5-flash", effort: "low" });
+    ok("un réglage inconnu est ignoré");
 }
 {
     const { IA } = client();
@@ -117,9 +120,9 @@ const corps = { contents: [{ role: "user", parts: [{ text: "Bonjour" }] }], gene
     const source = (entre("const sansAccentPNJ =", "\n") + "\n" + entre("const CARACTERES_NARRATEUR_DEFAUT", "function formaterTexteMJ") + entre("const CARACS_ARBITRE = [", "// LE FILET DES MOTS")).replace(/^export /gm, "")
         + "\nwindow.essai = { genererReponseNarrateur, demanderArbitreDes };";
     const requetes = [], notes = [], window = { DEPENSES_IA: { noterNarrateur: (_, m) => notes.push(m) } };
-    const storage = { ivalis_MISTRAL_API_KEY: "test", ivalis_AGENTS_IA: JSON.stringify({ narrateur: { modele: "mistral-5-nano", effort: "high" }, arbitre: { effort: "max" } }) };
+    const storage = { ivalis_MISTRAL_API_KEY: "test" };
     runInNewContext(lire("agents_ia.js") + lire("mistral_narrateur.js") + source, {
-        window, console: { ...console, log() {}, warn() {} }, Response, AbortSignal, TextDecoder, db: {}, doc() {}, getDoc: async () => ({ exists: () => false }),
+        window, document, console: { ...console, log() {}, warn() {} }, Response, AbortSignal, TextDecoder, db: {}, doc() {}, getDoc: async () => ({ exists: () => false }),
         PROMPT_NARRATEUR_LIVRE: "Le livre", CONSIGNES_NARRATEUR_TOUJOURS: "Toujours", sansBalises: t => t, setTimeout, clearTimeout,
         localStorage: { getItem: k => storage[k] ?? null, setItem() {} },
         fetch: async (_, opts) => {
@@ -130,6 +133,7 @@ const corps = { contents: [{ role: "user", parts: [{ text: "Bonjour" }] }], gene
             return new Response(d.map(x => "data: " + JSON.stringify(x) + "\n\n").join("") + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
         }
     });
+    reglable(window, { Agents: { narrateur: { modele: "mistral-5-nano", effort: "high" }, arbitre: { effort: "max" } } });
     const vus = [];
     assert.match(await window.essai.genererReponseNarrateur("contexte", "historique", 1, t => vus.push(t)), /^Une flamme vacille près ?du temple\.$/);
     assert.deepEqual(requetes.map(r => [r.model, r.reasoning_effort, r.stream]), Array(2).fill(["mistral-5-nano", "high", true]));
@@ -189,21 +193,11 @@ await testerEnPartie(async ({ p, wait, select }) => {
     await p.evaluate(() => window.FICHES_MONSTRES.fermer());
     ok("fiche d'un monstre : son type et sa classe");
 
-    // La fenêtre des réglages : chaque IA a sa ligne ; un choix s'enregistre et revient au rechargement de la fenêtre.
-    const lignes = await p.evaluate(() => {
+    // La fenêtre des réglages : chaque IA a sa ligne (l'enregistrement : corrections_v678.mjs).
+    assert(await p.evaluate(() => {
         const attendu = window.AGENTS_IA.GROUPES.flatMap(g => g.agents.map(a => a[0])), vus = [...document.querySelectorAll("#etape-ia-parametre [data-agent]")];
-        const l = document.querySelector('[data-agent="rencontres"]'), [modele, effort] = l.querySelectorAll("select");
-        modele.value = "mistral-5-nano"; modele.dispatchEvent(new Event("change", { bubbles: true }));
-        effort.value = "high"; effort.dispatchEvent(new Event("change", { bubbles: true }));
-        const apres = window.AGENTS_IA.lire("rencontres"), voisin = window.AGENTS_IA.lire("titres");
-        window.AGENTS_IA.rendre();
-        return { tous: vus.map(x => x.dataset.agent).join() === attendu.join() && vus.every(x => x.querySelectorAll("select").length === 2), apres, voisin,
-                 revu: [...document.querySelectorAll('[data-agent="rencontres"] select')].map(s => s.value) };
-    });
-    assert(lignes.tous);
-    assert.deepEqual(lignes.apres, { modele: "mistral-5-nano", effort: "high" });
-    assert.deepEqual(lignes.voisin, { modele: "mistral-5-flash", effort: "low" });
-    assert.deepEqual(lignes.revu, ["mistral-5-nano", "high"]);
-    ok("la fenêtre : une ligne par IA, un modèle, un effort, enregistrés aussitôt");
+        return vus.map(x => x.dataset.agent).join() === attendu.join() && vus.every(x => x.querySelectorAll("select").length === 2);
+    }));
+    ok("la fenêtre : une ligne par IA, un modèle, un effort");
 });
 console.log("\nTOUS LES CONTRÔLES PASSENT");

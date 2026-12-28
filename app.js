@@ -5866,10 +5866,7 @@ document.addEventListener("DOMContentLoaded", function () {
   // Rendre la fiche de personnage deplacable
   rendreFenetreDeplacable(document.getElementById("fenetre-fiche-perso"));
 
-  // Initialisation Outils IA
-  document.getElementById("temp-range").value = localStorage.getItem("ivalis_IA_TEMPERATURE") || "1.0";
-  document.getElementById("temp-input").value = localStorage.getItem("ivalis_IA_TEMPERATURE") || "1.0";
-  // Le modèle et l'effort de chaque IA (v677, agents_ia.js).
+  // Le modèle et l'effort de chaque IA, la longueur et la température du Narrateur (agents_ia.js).
   window.AGENTS_IA.rendre();
   document.getElementById("mj-verifier").addEventListener("click", async (e) => {
       const bouton = e.currentTarget, info = document.getElementById("mj-acces");
@@ -5880,11 +5877,6 @@ document.addEventListener("DOMContentLoaded", function () {
       info.textContent = (await Promise.all(essais)).join(" ");
       bouton.disabled = false;
   });
-  if (typeof window.reglagesNarrateur === "function") {
-      const reglages = window.reglagesNarrateur();
-      // (v523) La longueur maximale de ses réponses.
-      ["mj-caracteres-range", "mj-caracteres-input"].forEach(id => { const el = document.getElementById(id); if (el) el.value = reglages.caracteres; });
-  }
   // (v395) « Afficher les tokens » a quitté les Paramètres (Nico) ; la case est partie.
   const caseTokens = document.getElementById("toggle-tokens");
   if (caseTokens) caseTokens.checked = localStorage.getItem("ivalis_SHOW_TOKENS") === "on";
@@ -6015,14 +6007,12 @@ window.syncCaracteresNarrateur = function(source) {
     const range = document.getElementById("mj-caracteres-range"), input = document.getElementById("mj-caracteres-input");
     if (!range || !input) return;
     if (source === "range") input.value = range.value; else range.value = input.value;
-    if (Number(input.value) > 0) localStorage.setItem("ivalis_MJ_CARACTERES", String(Math.round(Number(input.value))));
 };
 window.syncTemperature = function(source) {
     const range = document.getElementById("temp-range");
     const input = document.getElementById("temp-input");
     if (source === 'range') input.value = range.value;
     if (source === 'input') range.value = input.value;
-    localStorage.setItem("ivalis_IA_TEMPERATURE", input.value);
 };
 
 window.basculerAffichageTokens = function(estActive) {
