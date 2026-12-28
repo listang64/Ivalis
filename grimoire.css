@@ -459,10 +459,10 @@ body > #conteneur-parametres { z-index: 95; }
 .entree-accueil > span { position: relative; }
 .entree-accueil:hover, .entree-accueil:focus-visible { transform: scale(1.05); outline: none; }
 .entree-accueil:active { transform: scale(0.97); }
-/* (v671) Les Paramètres : une toute petite roue, en bas à gauche de la fenêtre, tant que le sommaire est ouvert. */
+/* (v671) Les Paramètres : une toute petite roue, en bas à gauche de la fenêtre ; (v674) sur toutes les pages du livre ouvert. */
 .roue-parametres { position: absolute; z-index: 62; left: calc(6px + env(safe-area-inset-left, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; padding: 0; border: 0; background: none;
   display: grid; place-items: center; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: opacity 0.4s ease, visibility 0.4s; }
-#ecran-grimoire:not(.au-sommaire) .roue-parametres { opacity: 0; visibility: hidden; }
+.grimoire-scene:not(.ouvert) ~ .roue-parametres { opacity: 0; visibility: hidden; }
 .roue-parametres::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: rgba(12, 9, 7, 0.55); }
 .roue-parametres svg { position: relative; width: 20px; height: 20px; fill: #b5aca2; fill-rule: evenodd; transition: transform 0.4s ease, fill 0.25s; }
 .roue-parametres:is(:hover, :focus-visible) svg { fill: #f1e8dc; transform: rotate(45deg); }
@@ -525,9 +525,9 @@ body > #conteneur-parametres { z-index: 95; }
   gap: 0; color: #311a0f; line-height: 1.1;
 }
 .registre-clan *, .registre-clan { box-sizing: border-box; font-family: Georgia, 'Times New Roman', serif !important; }
-/* (v672) Nico : « les titres en blanc, superposés sur l'image en dessous ; enlève les lauriers ; remonte les images en haut de page ». */
+/* (v672) Nico : « les titres en blanc, superposés sur l'image en dessous ; enlève les lauriers ; remonte les images en haut de page ». (v674) « posé en bas de l'image ». */
 .registre-clan header { flex: none; position: relative; }
-.registre-clan h2 { position: absolute; z-index: 1; inset: 0 0 calc(2.15 * var(--u)); display: grid; place-items: center; margin: 0;
+.registre-clan h2 { position: absolute; z-index: 1; inset: 0 0 calc(2.15 * var(--u)); display: grid; place-items: end center; margin: 0;
   font-size: calc(9.4 * var(--u)); letter-spacing: -.02em; line-height: 1; color: #fff;
   text-shadow: 0 0 .06em #2a1206, 0 .03em .1em #2a1206, 0 0 .3em #2a1206, 0 0 .55em #3b1b0acc; }
 .laurier-clan { flex: none; width: .94em; height: 1.42em; color: var(--or); }

@@ -497,10 +497,9 @@
         return (l) => ici.some(el => el && l.includes(el));
     }
     // (v671) Nico : « en sous-onglet d'Expédition, mets Former le conseil et Tâches, que tu vas renommer Quêtes » ; « dans
-    // Personnages, en sous-onglet, Entraînement ».
+    // Personnages, en sous-onglet, Entraînement ». (v674) Plus de sous-onglet « Expédition » : l'onglet y mène déjà.
     const SOUS_ONGLETS = {
         expedition: [
-            { id: "expedition", nom: "Expédition", icone: "etendard", agir: () => { son(); window.GRIMOIRE_GROUPE?.ouvrir(); } },
             { id: "conseil", nom: "Former le conseil", icone: "conseil", agir: () => window.GRIMOIRE_GROUPE?.formerLeConseil() },
             { id: "quetes", nom: "Quêtes", icone: "quetes", agir: () => { son(); window.GRIMOIRE_MISSION?.ouvrir(); } }
         ],
@@ -512,11 +511,10 @@
     function majSousOnglets(dans) {
         if (defileEnCours) return;      // les pages défilent : la frise attend la page d'arrivée
         const poser = (source, actif) => window.SOUS_MENU.afficher(source, actif ? SOUS_ONGLETS[source] : [], actif);
-        poser("expedition", dans(pagesGroupe) ? "expedition" : dans(pagesMission) ? "quetes" : "");
+        poser("expedition", dans(pagesGroupe) ? "expedition" : dans(pagesMission) ? "quetes" : "");   // sur sa page, aucun n'est allumé
         poser("personnages", dans(pagesMembres) ? "personnages" : dans(pagesCombats) ? "entrainement" : "");
     }
     function majOngletActif() {
-        document.getElementById("ecran-grimoire")?.classList.toggle("au-sommaire", !!pageFlip && ouvert && pageFlip.getCurrentPageIndex() <= 2);
         const dans = pageDans();
         majSousOnglets(dans);
         if (ongletChoisi) { allumerOnglet(ongletChoisi.cle); return; }

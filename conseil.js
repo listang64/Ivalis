@@ -326,7 +326,7 @@ function construire() {
       <div class="fond-conseil" id="fond-conseil" aria-hidden="true"></div>
       <div class="cadre-conseil">
         <div class="tete-conseil"><button type="button" class="retour-conseil" data-cs="quitter">‹ Le livre</button>
-          <h2 class="titre-conseil">Le conseil du clan</h2><span class="raison-conseil" id="raison-conseil"></span>
+          <h2 class="titre-conseil">Le conseil du camp</h2><span class="raison-conseil" id="raison-conseil"></span>
           <button type="button" class="finir-conseil" data-cs="finir" title="Clore le conseil et effacer son historique">Mettre fin au conseil</button></div>
         <div class="corps-conseil">
           <div class="colonne-chat-conseil">

@@ -102,9 +102,8 @@ await testerEnPartie(async ({ p, wait }) => {
     await p.setViewportSize({ width: 1194, height: 834 })
     await p.evaluate(() => GRIMOIRE_TECHNIQUES.fermer())
 
-    // LA ROUE DES PARAMÈTRES : en bas à gauche de la fenêtre, tant que le sommaire est ouvert.
+    // LA ROUE DES PARAMÈTRES : en bas à gauche de la fenêtre (v674 : sur toutes les pages).
     const roue = p.locator('#grimoire-btn-parametres')
-    assert(await roue.isHidden(), 'pas sur les autres pages')
     await p.evaluate(() => GRIMOIRE.allerALaPage(1))
     await p.waitForFunction(() => GRIMOIRE.pageFlip().getState() === 'read' && !GRIMOIRE.defileEnCours() && GRIMOIRE.pageFlip().getCurrentPageIndex() <= 2, null, { timeout: 15000 })
     for (const [width, height] of [[390, 844], [834, 1194], [1194, 834]]) {
@@ -118,6 +117,5 @@ await testerEnPartie(async ({ p, wait }) => {
     await roue.tap()
     await wait(1500)
     assert(await p.locator('.page-parametres:visible').count() > 0, 'elle ouvre les Paramètres')
-    assert(await roue.isHidden())
     console.log('✅ v671 : la Forge, le Grimoire et la roue')
 })
