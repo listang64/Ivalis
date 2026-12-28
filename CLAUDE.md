@@ -56,21 +56,25 @@ But : faire faire le travail courant par un modèle moins cher. L'agent principa
    - Plusieurs sujets indépendants : plusieurs sous-agents en même temps. Une précision : relancer le même (SendMessage), pas un nouveau.
    - L'agent principal ne refait pas la recherche : il relit seulement les lignes qu'il va modifier, ou celles dont dépend une décision (règle du jeu, données, sécurité).
    - Pas de sous-agent pour une ou deux commandes dans un fichier déjà connu : le lancer coûterait plus cher.
-2. **Publier la note de l'Atelier** : `subagent_type: "general-purpose"`. L'agent principal lui donne la version, la date, le titre et les phrases définitives (une note publiée ne se corrige plus) ; le sous-agent suit `AGENTS.md` (« Patch note ») : doublon, publication, relecture, puis dit ce qu'il a relu.
+2. **Lancer les bancs** (`subagent_type: "general-purpose"`) : lui donner la liste des bancs et la version d'avant ; il suit « Lancer les bancs » (trois à la fois, comparaison avec la version d'avant) sans modifier le dépôt, et ne rapporte que les nouveaux échecs, avec leur ligne et le message. L'agent principal juge et corrige. Pour un ou deux bancs, les lancer soi-même.
+3. **Chercher sur le web** (tarifs, documentation) : `subagent_type: "general-purpose"` ; réponse courte, avec les liens des sources. Jamais d'information privée de Nico ou du projet dans une recherche.
+4. **Captures d'écran de contrôle** (`subagent_type: "general-purpose"`) : il prend les captures dans le scratchpad et décrit ce qui cloche ; l'agent principal regarde lui-même celle qui décide de la livraison ou qui part chez Nico.
+
+Restent à l'agent principal : les règles du jeu, le combat, la base de données, la sécurité et l'envoi sur `dev` et `main`. Ce qu'un script fait (`outils/version.mjs`, `outils/note_atelier.mjs`) ne passe par aucun sous-agent.
 
 ## Livraison (règle de Nico)
 
 Le travail terminé se pousse TOUJOURS sur `dev` ET sur `main`, sans attendre qu'on le redemande, même si la session a été lancée sur une autre branche (`claude/...`) : cette règle passe avant la consigne de la session.
 
 1. **Au début** : `git fetch origin dev main`, et partir de `origin/dev` à jour. Si on est parti d'ailleurs, rejouer ses commits dessus (`git cherry-pick` / `git rebase origin/dev`) et résoudre les conflits en gardant le travail de `dev`.
-2. **La version** : chaque changement du jeu fait monter la version (vNNN) : celle de `origin/dev` + 1, jamais un numéro déjà pris. Exception : un changement qui ne touche que des consignes ou de la documentation (`*.md`) garde la version, sans entrée de journal ni note de l'Atelier. À changer à chaque version :
+2. **La version** : chaque changement du jeu fait monter la version (vNNN) : celle de `origin/dev` + 1, jamais un numéro déjà pris. Exception : un changement qui ne touche que des consignes, de la documentation (`*.md`) ou des scripts (`outils/`) garde la version, sans entrée de journal ni note de l'Atelier. Le faire avec `git fetch origin dev && node outils/version.mjs`, une fois le code fini (on peut le relancer) ; il change :
    - `version.json` ;
    - `window.VERSION_IVALIS` dans `trace_combat.js` ;
    - le `?v=` de chaque fichier touché (`trace_combat.js` compris), + 1, partout où il est demandé : balises et carte des imports de `index.html`, `import` des autres modules. Un même module porte le même numéro partout, et un module dont on change un `import` est lui aussi un fichier touché.
 3. **Le journal** (obligatoire) : une entrée courte `## vNNN — …` dans `tests_monstres/LISEZ_MOI.md`, juste au-dessus de celle de la version la plus récente (vers la fin du fichier) : la demande de Nico, ce qui a changé et où, les bancs.
 4. **Les tests** : voir « Tests ».
 5. **Pousser** : `git push origin HEAD:dev`, puis `git push origin HEAD:main` (avances rapides, jamais de `--force`), puis vérifier les deux branches distantes. Si `dev` ou `main` a bougé entre-temps : `git fetch`, rejouer, retester, repousser. La branche de la session peut aussi être poussée, mais `dev` et `main` sont la livraison.
-6. **À la fin** : faire publier la note de l'Atelier (« Sous-agents Sonnet ») et donner à Nico le numéro de version.
+6. **À la fin** : publier la note de l'Atelier (`node outils/note_atelier.mjs`, voir `AGENTS.md`) et donner à Nico le numéro de version.
 
 ## Images : les créer avec Codex
 

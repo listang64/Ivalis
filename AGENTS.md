@@ -9,12 +9,12 @@ Pendant le développement, chaque version terminée est testée, commitée et po
 L’Atelier est sur GitHub Pages (dépôt public `listang64/ivalis-atelier`) et ses données sont dans son propre projet Firebase. Ne jamais publier sur l’ancien site ChatGPT (« Sites ») ni le modifier : il n’est pas synchronisé avec l’Atelier.
 
 1. Vérifier que la révision livrée est bien sur `dev` et `main`. Lire le numéro dans `version.json` et les changements réellement livrés depuis la version précédente.
-2. Écrire une seule note : `version` (nombre), `date` (AAAA-MM-JJ), `title` (titre court) et `changes` (liste de phrases simples en français, une par puce).
-3. La publier par le MCP de l’Atelier (`https://ivalis-atelier-mcp.listang8864.workers.dev/api/mcp`) : lire `list_patch_notes` pour éviter un doublon, publier, puis relire pour vérifier. La clé reste dans les secrets de l’environnement, jamais dans le chat ni dans un dépôt. En cas d’échec, signaler la note manquante et reprendre la publication sans recréer de version du jeu.
+2. Écrire la note dans un fichier JSON du scratchpad : `title` (titre court) et `changes` (liste de phrases simples en français, une par puce).
+3. `node outils/note_atelier.mjs <fichier>` : le script prend la version et la date, vérifie `dev`, `main` et les doublons, publie et relit. La clé reste dans les secrets de l’environnement, jamais dans le chat ni dans un dépôt. En cas d’échec, signaler la note manquante et reprendre la publication sans recréer de version du jeu.
 
-Appel (JSON-RPC, avec `curl`) : `POST` sur l’adresse du MCP, en-têtes `content-type: application/json` et `accept: application/json, text/event-stream`, corps `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"<outil>","arguments":{…}}}`.
+Le MCP de l’Atelier est `https://ivalis-atelier-mcp.listang8864.workers.dev/api/mcp`. Appel direct d’un outil du MCP (JSON-RPC, avec `curl`) : `POST` sur l’adresse du MCP, en-têtes `content-type: application/json` et `accept: application/json, text/event-stream`, corps `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"<outil>","arguments":{…}}}`.
 
-L’outil de publication est `publish_patch_note` ; une note publiée ne peut plus être modifiée ni supprimée : la relire avant. La clé est un secret réseau de l’environnement : le proxy l’ajoute tout seul aux requêtes. Ne jamais mettre une note dans le `patch-notes.json` du dépôt de l’Atelier : c’est un exemple de test, que le site n’affiche pas.
+Une note publiée ne peut plus être modifiée ni supprimée : la relire avant. La clé est un secret réseau de l’environnement : le proxy l’ajoute tout seul aux requêtes. Ne jamais mettre une note dans le `patch-notes.json` du dépôt de l’Atelier : c’est un exemple de test, que le site n’affiche pas.
 
 ## Questions à Nico
 
