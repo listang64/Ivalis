@@ -4,9 +4,9 @@ Pendant le développement, chaque version terminée est testée, commitée et po
 
 ## Patch note dans Ivalis Atelier
 
-À chaque version du jeu publiée sur les deux branches, à partir de la v572, publier aussi sa note directement dans [Ivalis Atelier](https://listang64.github.io/ivalis-atelier/#patch-note), sans nouvelle confirmation.
+À chaque version du jeu publiée sur les deux branches, publier aussi sa note directement dans [Ivalis Atelier](https://listang64.github.io/ivalis-atelier/#patch-note), sans nouvelle confirmation.
 
-Depuis le 27 décembre 2026, l’Atelier est sur GitHub Pages (dépôt public `listang64/ivalis-atelier`) et ses données sont dans son propre projet Firebase. L’ancien site ChatGPT (« Sites ») n’est plus synchronisé : ne plus y publier, ne pas le modifier.
+L’Atelier est sur GitHub Pages (dépôt public `listang64/ivalis-atelier`) et ses données sont dans son propre projet Firebase. Ne jamais publier sur l’ancien site ChatGPT (« Sites ») ni le modifier : il n’est pas synchronisé avec l’Atelier.
 
 1. Vérifier que la révision livrée est bien sur `dev` et `main`. Lire le numéro dans `version.json` et les changements réellement livrés depuis la version précédente.
 2. Écrire une seule note : `version` (nombre), `date` (AAAA-MM-JJ), `title` (titre court) et `changes` (liste de phrases simples en français, une par puce).
