@@ -13152,6 +13152,17 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v685 — Test IA compare GPT Image 2.5 (Flare et Sunburst) à la place de 2.6
+
+Nico : « dans la liste des modèles j'ai gpt image 2.5 flare et sunburst, tu peux les mettre dans test ia à la place de la
+2.6 ? et me faire le comparatif prix ».
+
+- `test_ia_api.js` : les onglets Flare et Sunburst demandent les modèles 2.5. Le jeu, lui, garde ses réglages (2.6 puis 2).
+- `depenses_ia.js` : grille de 2.5, qui ne sert que si OpenAI ne donne pas ses tokens (relevés de tiers, portrait supposé
+  égal au paysage). Une image « low » coûte comme GPT Image 2 ; « medium » et « high », environ quatre fois moins.
+
+Bancs : `corrections_v685.mjs` ; `corrections_v684.mjs` et `test_ia.mjs` adaptés.
+
 ## v684 — Test IA utilise la clé OpenAI du jeu, et dit le motif exact d'un refus
 
 Nico : « dans test ia met la même clé que celle du jeu pour open ai » ; « cherche toi-même pourquoi c'est refusé ».

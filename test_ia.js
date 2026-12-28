@@ -1,7 +1,7 @@
 import { consignePionFlux, referencePionFlux } from "./pion_flux.js?v=1";
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer, verifierCleFlux, racesTest, traitsRace, sceneGPT, prixGPT } from "./test_ia_api.js?v=11";
+import { MODELES, plan, generer, verifierCleFlux, racesTest, traitsRace, sceneGPT, prixGPT } from "./test_ia_api.js?v=12";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -146,7 +146,7 @@ function monter() {
       <section>
         <h3>Clés de test</h3>
         <p>Enregistre ta clé FLUX uniquement sur un appareil personnel. Sans enregistrement, les modifications sont perdues à la fermeture.</p>
-        <p><b>OpenAI · GPT Image 2 et 2.6</b><br><span id="ia-cle-openai"></span></p>
+        <p><b>OpenAI · GPT Image 2 et 2.5</b><br><span id="ia-cle-openai"></span></p>
         <div class="ia-flux-entete">
           <label for="flux">FLUX 3.1 · Fast et Quality</label>
           <select id="ia-flux" aria-label="Fournisseur FLUX"><option value="bfl">Black Forest Labs</option><option value="fal">fal.ai</option></select>

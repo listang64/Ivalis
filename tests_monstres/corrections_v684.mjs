@@ -35,7 +35,7 @@ await testerEnPartie(async ({ p, wait }) => {
     if (process.env.CAPTURES) await p.screenshot({ path: process.env.CAPTURES + "/test_ia.png" });
     await onglet("flare"); assert.equal((await lire()).bouton, false);
     await p.evaluate(() => document.querySelector('#essai-ia [data-ia="lancer"]').click()); await wait(2500);
-    assert(cles.length >= 1); assert(cles.every(([a, m]) => a === "Bearer cle-du-jeu" && m === "gpt-image-2.6-flare"), JSON.stringify(cles));
+    assert(cles.length >= 1); assert(cles.every(([a, m]) => a === "Bearer cle-du-jeu" && m === "gpt-image-2.5-flare"), JSON.stringify(cles));
     ok("avec la clé du jeu : Flare part avec elle");
 
     const texte = await p.evaluate(() => document.querySelector("#essai-ia").innerText);

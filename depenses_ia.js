@@ -57,6 +57,12 @@
     // (v681) GPT Image 2.6 (Flare et Sunburst) a les mêmes tarifs au million, mais dessine en « low »
     // avec quatre fois plus de tokens.
     const TARIF_IMAGE = { texte: 5, imageEntree: 8, imageSortie: 30 };
+    // (v685) GPT Image 2.5 : une image « low » au prix de GPT Image 2, « medium » et « high » quatre fois moins chères.
+    const GRILLE_IMAGE_25 = {
+        "1024x1024": { low: 0.0059, medium: 0.0132, high: 0.0527 },
+        "1024x1536": { low: 0.0047, medium: 0.0103, high: 0.0412 },
+        "1536x1024": { low: 0.0047, medium: 0.0103, high: 0.0412 }
+    };
     const GRILLE_IMAGE_26 = {
         "1024x1024": { low: 0.025, medium: 0.043, high: 0.053 },
         "1024x1536": { low: 0.020, medium: 0.035, high: 0.043 },
@@ -114,7 +120,7 @@
         // (un format hors de la grille suit son orientation : portrait, paysage, carré)
         const format = String(taille || "1024x1024").replace(/\s/g, "");
         const [w, h] = (format.match(/(\d+)x(\d+)/) || [0, 1024, 1024]).slice(1).map(Number);
-        const prix = /^gpt-image-2\.6/.test(modele) ? GRILLE_IMAGE_26 : GRILLE_IMAGE;
+        const prix = /^gpt-image-2\.6/.test(modele) ? GRILLE_IMAGE_26 : /^gpt-image-2\.5/.test(modele) ? GRILLE_IMAGE_25 : GRILLE_IMAGE;
         const grille = prix[format] || prix[h > w ? "1024x1536" : w > h ? "1536x1024" : "1024x1024"];
         const base = grille[qualite] != null ? grille[qualite] : grille.medium;
         return base + (Number(references) || 0) * TOKENS_PAR_REFERENCE * tarif.imageEntree / 1e6 + 400 * tarif.texte / 1e6;
@@ -327,7 +333,7 @@
         const decimales = x === 0 ? 2 : x < 0.01 ? 4 : x < 1 ? 3 : 2;
         return x.toLocaleString("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales }) + " €";
     };
-    const nomModele = (m) => ({ "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano", "gpt-image-2.6-flare": "GPT Image 2.6 Flare", "gpt-image-2.6-sunburst": "GPT Image 2.6 Sunburst", "gpt-image-2": "GPT Image 2", "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
+    const nomModele = (m) => ({ "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano", "gpt-image-2.5-flare": "GPT Image 2.5 Flare", "gpt-image-2.5-sunburst": "GPT Image 2.5 Sunburst", "gpt-image-2.6-flare": "GPT Image 2.6 Flare", "gpt-image-2.6-sunburst": "GPT Image 2.6 Sunburst", "gpt-image-2": "GPT Image 2", "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
     const nomEffort = (type, effort) => ((window.AGENTS_IA.EFFORTS[type] || {})[effort] || effort || "").toLowerCase();
     const echapper = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -409,7 +415,7 @@
         const tarif = (nom, modele) => { const f = window.tarifGemini(modele); return `${nom} : ${prix(f.entree)} en entrée, ${prix(f.cache)} en cache, ${prix(f.sortie)} en sortie`; };
         const image = TARIF_IMAGE;
         html += `<p class="depenses-note">Prix vérifiés le 28/12/2026, par million de tokens. ${tarif("Mistral 5 Flash", "mistral-5-flash")}. ${tarif("Mistral 5 Nano", "mistral-5-nano")}. La réflexion se paie comme la sortie. `
-            + `GPT Image 2 et 2.6 : ${prix(image.texte)} le texte envoyé, ${prix(image.imageEntree)} les images jointes, ${prix(image.imageSortie)} l'image produite (« ~ » : coût estimé). Convertis au taux de la BCE `
+            + `GPT Image 2, 2.5 et 2.6 : ${prix(image.texte)} le texte envoyé, ${prix(image.imageEntree)} les images jointes, ${prix(image.imageSortie)} l'image produite (« ~ » : coût estimé). Convertis au taux de la BCE `
             + `(1 $ = ${String(t.taux).replace(".", ",")} €${t.secours ? ", taux de secours" : t.date ? `, ${t.date}` : ""}). Le même compteur pour toute la table. Les essais de l'atelier (Test IA) n'y sont pas.</p>`;
         zone.innerHTML = html;
     };

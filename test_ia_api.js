@@ -1,7 +1,7 @@
 // Essais isolés des clés et du relevé de dépenses de la partie. Aucune relance payante automatique.
 export const MODELES = {
-    flare: { nom: "GPT 2.6 Flare", cle: "openai", modele: "gpt-image-2.6-flare" },
-    sunburst: { nom: "GPT 2.6 Sunburst", cle: "openai", modele: "gpt-image-2.6-sunburst" },
+    flare: { nom: "GPT 2.5 Flare", cle: "openai", modele: "gpt-image-2.5-flare" },
+    sunburst: { nom: "GPT 2.5 Sunburst", cle: "openai", modele: "gpt-image-2.5-sunburst" },
     gpt: { nom: "GPT Image 2", cle: "openai", modele: "gpt-image-2" },
     fast: { nom: "FLUX 3.1 Fast", cle: "flux", modele: "flux-3.1-image" },
     quality: { nom: "FLUX 3.1 Quality", cle: "flux", modele: "flux-3.1-image" },
