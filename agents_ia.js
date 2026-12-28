@@ -10,7 +10,8 @@
     // Le premier modèle de chaque liste est celui par défaut.
     const MODELES = {
         texte: { "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano" },
-        image: { "gpt-image-2": "GPT Image 2", "gpt-image-1.5": "GPT Image 1.5", "gpt-image-1": "GPT Image 1" }
+        // (v681) Flare : le plus rapide ; Sunburst : le plus fin ; même prix. OpenAI arrête GPT Image 2 le 10/02/2027.
+        image: { "gpt-image-2.6-flare": "GPT 2.6 Flare", "gpt-image-2.6-sunburst": "GPT 2.6 Sunburst", "gpt-image-2": "GPT Image 2 (fin 10/02)" }
     };
     const EFFORTS = {
         texte: { low: "Bas", high: "Élevé", max: "Maximal" },
@@ -119,15 +120,12 @@
         window.enregistrerReglagesIA(choix);
     }
 
-    // LES IMAGES : le modèle choisi d'abord, les autres en repli. GPT Image 2 garde seul la ressemblance sans qu'on la demande.
+    // LES IMAGES : le modèle choisi d'abord, les autres en repli.
     function modelesImage(id) {
         const { modele } = lire(id);
         return [modele, ...Object.keys(MODELES.image).filter(m => m !== modele)]
-            .map(model => model === "gpt-image-2" ? { model } : { model, input_fidelity: "high" });
+            .map(model => ({ model }));
     }
-    // Les modèles plus anciens n'ont pas le 16:9.
-    const tailleImage = (modele, taille) => modele === "gpt-image-2" ? taille
-        : { "1792x1024": "1536x1024", "1024x1792": "1024x1536" }[taille] || taille;
 
     // LA FENÊTRE (Paramètres > Réglages des IA) : un choix s'enregistre aussitôt, pour tous. Seuls les admins y touchent.
     const JAUGES = { Caracteres: ["mj-caracteres-range", "mj-caracteres-input"], Temperature: ["temp-range", "temp-input"] };
@@ -157,5 +155,5 @@
             + (fige ? "Ces réglages valent pour tous les joueurs ; seuls Nico, Ben et Adrien peuvent les changer." : "Un choix s'enregistre aussitôt, pour tous les joueurs et toutes les parties.");
     }
 
-    window.AGENTS_IA = { MODELES, EFFORTS, GROUPES, fiche: id => fiches.get(id), lire, narrateur, appliquer, reprendre, modelesImage, tailleImage, rendre };
+    window.AGENTS_IA = { MODELES, EFFORTS, GROUPES, fiche: id => fiches.get(id), lire, narrateur, appliquer, reprendre, modelesImage, rendre };
 })();

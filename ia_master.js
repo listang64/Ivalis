@@ -255,7 +255,7 @@ async function genererDecor(description, dossier) {
     const promptOpenAI = await window.promptDecorRecit(description);
 
     const { modele: model, effort: quality } = window.AGENTS_IA.lire("image-decor");
-    const payloadOpenAI = { model, prompt: promptOpenAI, output_format: "webp", n: 1, size: window.AGENTS_IA.tailleImage(model, "1792x1024"), quality, moderation: "low" };
+    const payloadOpenAI = { model, prompt: promptOpenAI, output_format: "webp", n: 1, size: "1792x1024", quality, moderation: "low" };
 
     let tentative = 0, succes = false, texteReponseOpenAI = "";
     const delais = [5000, 15000, 30000];
@@ -571,7 +571,7 @@ Respecte exactement cette morphologie, les proportions, le visage, la peau et le
 
     // LE PAYLOAD (PNG)
     const { modele: model, effort: quality } = window.AGENTS_IA.lire("image-pnj");
-    const payloadOpenAI = { model, prompt: promptOpenAI, output_format: "png", n: 1, size: window.AGENTS_IA.tailleImage(model, "1024x1792"), quality, moderation: "low" };
+    const payloadOpenAI = { model, prompt: promptOpenAI, output_format: "png", n: 1, size: "1024x1792", quality, moderation: "low" };
 
     let tentative = 0, succes = false, texteReponseOpenAI = "";
     const delais = [5000, 15000, 30000];

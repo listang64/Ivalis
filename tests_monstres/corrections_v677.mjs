@@ -99,12 +99,11 @@ const corps = { contents: [{ role: "user", parts: [{ text: "Bonjour" }] }], gene
 {
     const { IA } = client();
     assert.equal(IA.lire("image-carte").effort, "medium");
-    assert.deepEqual(Array.from(IA.modelesImage("image-heros"), m => m.model), ["gpt-image-2", "gpt-image-1.5", "gpt-image-1"]);
-    IA.regler("image-recit", { modele: "gpt-image-1.5", effort: "high" });
-    assert.deepEqual(Array.from(IA.modelesImage("image-recit"), m => m.model), ["gpt-image-1.5", "gpt-image-2", "gpt-image-1"]);
+    assert.deepEqual(Array.from(IA.modelesImage("image-heros"), m => m.model), ["gpt-image-2.6-flare", "gpt-image-2.6-sunburst", "gpt-image-2"]);
+    IA.regler("image-recit", { modele: "gpt-image-2.6-sunburst", effort: "high" });
+    assert.deepEqual(Array.from(IA.modelesImage("image-recit"), m => m.model), ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gpt-image-2"]);
     assert.deepEqual([IA.lire("image-recit").effort, IA.lire("image-pnj").effort], ["high", "low"]);
-    assert.deepEqual([IA.tailleImage("gpt-image-2", "1024x1792"), IA.tailleImage("gpt-image-1", "1024x1792")], ["1024x1792", "1024x1536"]);
-    ok("images : le modèle choisi d'abord, sa qualité, un format qu'il connaît");
+    ok("images : le modèle choisi d'abord, sa qualité");
 }
 {
     const window = { fetch() {}, addEventListener() {} };

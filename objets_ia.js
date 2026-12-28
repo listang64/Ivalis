@@ -639,7 +639,6 @@ async function dessinerAvatarHabille(blobPersonnage, blobArmure, cles, prompt) {
             form.append("size", "1024x1536");
             form.append("quality", qualite);
             form.append("output_format", "png");
-            if (candidat.input_fidelity) form.append("input_fidelity", candidat.input_fidelity);
 
             let statut = 0, brut = "";
             try {

@@ -14,17 +14,19 @@ function simuler(t, action) {
     });
 }
 
-test("GPT Image 2 garde la taille de création et les deux références du rhabillage", async t => {
+test("GPT Image 2 et 2.6 gardent la taille de création et les deux références du rhabillage", async t => {
     const corps = [];
     simuler(t, (url, opt) => {
         assert.match(url, /^https:\/\/api\.openai\.com\/v1\/images\//);
         corps.push(typeof opt.body === "string" ? JSON.parse(opt.body) : opt.body);
         return new Response(null, { status: 401 });
     });
-    for (const refs of [[], [png,png]]) await assert.rejects(generer("gpt", "exemple", config,
+    const modeles = { flare: "gpt-image-2.6-flare", sunburst: "gpt-image-2.6-sunburst", gpt: "gpt-image-2" };
+    for (const id in modeles) for (const refs of [[], [png,png]]) await assert.rejects(generer(id, "exemple", config,
         refs.length ? { ...portrait, taille: "1024x1536" } : portrait, refs), /401/);
     assert.deepEqual(corps[0], { prompt: "Exemple", size: "1024x1792", n: 1, moderation: "low",
-        output_format: "png", quality: "low", model: "gpt-image-2" });
+        output_format: "png", quality: "low", model: "gpt-image-2.6-flare" });
+    assert.deepEqual(corps.map((c, i) => i % 2 ? c.get("model") : c.model), Object.values(modeles).flatMap(m => [m, m]));
     assert.equal(corps[1].get("size"), "1024x1536");
     assert.equal(corps[1].getAll("image[]").length, 2);
 });

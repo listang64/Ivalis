@@ -1,7 +1,7 @@
 import { consignePionFlux, referencePionFlux } from "./pion_flux.js?v=1";
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer, verifierCleFlux, racesTest, traitsRace, sceneGPT, prixGPT } from "./test_ia_api.js?v=9";
+import { MODELES, plan, generer, verifierCleFlux, racesTest, traitsRace, sceneGPT, prixGPT } from "./test_ia_api.js?v=10";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -147,7 +147,7 @@ function monter() {
       <section>
         <h3>Clés de test</h3>
         <p>Enregistre tes clés uniquement sur un appareil personnel. Sans enregistrement, les modifications sont perdues à la fermeture.</p>
-        <label>OpenAI · GPT Image 2 <input type="password" id="openai" autocomplete="off" placeholder="Clé OpenAI" spellcheck="false"></label>
+        <label>OpenAI · GPT Image 2 et 2.6 <input type="password" id="openai" autocomplete="off" placeholder="Clé OpenAI" spellcheck="false"></label>
         <div class="ia-flux-entete">
           <label for="flux">FLUX 3.1 · Fast et Quality</label>
           <select id="ia-flux" aria-label="Fournisseur FLUX"><option value="bfl">Black Forest Labs</option><option value="fal">fal.ai</option></select>
@@ -165,7 +165,7 @@ function monter() {
         </div>
         <p id="ia-info-cles" aria-live="polite"></p>
         <details><summary>Formats et tarifs en dollars HT</summary>
-          <p>GPT Image 2 utilise la qualité Low pour les cinq images. GPT Image et FLUX via Black Forest Labs reprennent les dimensions du jeu. Avec fal.ai, les cinq images sont en 1K. Les qualités propres à OpenAI ne sont pas transposables.</p>
+          <p>GPT Image utilise la qualité Low pour les cinq images. GPT Image et FLUX via Black Forest Labs reprennent les dimensions du jeu. Avec fal.ai, les cinq images sont en 1K. Les qualités propres à OpenAI ne sont pas transposables.</p>
           <p>Calcul selon les unités reçues, sinon estimation indiquée. Tarifs standard du catalogue LiteLLM. Les éventuels changements de janvier 2027 restent à confirmer.</p>
           <p><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">OpenAI</a> · 5 / 8 / 30 $ par million de tokens de texte entrant, image entrante et image sortante.</p>
           <p><a href="https://fal.ai/models/blackforestlabs/flux-3.1/text-to-image" target="_blank" rel="noreferrer">fal.ai</a> · 1K. Fast 0,015 $. Quality 0,03 $.</p>
@@ -340,8 +340,9 @@ function nombreImages(liste) {
 }
 function pied() {
     if (window.coutImageUSD) {
-        const prix = tarif("gpt", { prix: prixGPT(null, sceneGPT, 1) });
-        $("#ia-prix-scene").textContent = "GPT Image · Les 5 images en Low. Scène avec le portrait en référence · " + montant(prix) + " HT.";
+        const prix = ids.filter(id => MODELES[id].cle === "openai").map(id =>
+            MODELES[id].nom + " " + montant(tarif(id, { prix: prixGPT(MODELES[id].modele, null, sceneGPT, 1) })));
+        $("#ia-prix-scene").textContent = "GPT Image · Les 5 images en Low. Scène avec le portrait en référence, HT · " + prix.join(" · ");
     }
     const liste = cibles();
     const nombre = nombreImages(liste);
@@ -407,7 +408,7 @@ function galerie() {
         </article>`).join("")}</div>
         <p>« Régénérer » remplace uniquement l’image choisie avec les réglages actuels. Les autres illustrations utilisent le portrait de cet onglet comme référence. Le total correspond aux images affichées, en dollars hors taxes. Le signe ≈ indique une estimation.</p>`;
     if (MODELES[id].archive) g.querySelector("p").textContent = "Ces images sont conservées sur ce navigateur. Clique pour les comparer en grand.";
-    g.querySelector("h3").textContent = nom + (id === "gpt" ? " · Low" : "");
+    g.querySelector("h3").textContent = nom + (MODELES[id].cle === "openai" ? " · Low" : "");
     g.querySelector(".ia-bilan span").textContent = couts.length
         ? (couts.length < visibles.length ? "Sous-total " : "Total affiché ") + (couts.some(r => r.estime) ? "≈ " : "") + dollars(total) : "5 illustrations";
     g.querySelectorAll("article").forEach((a,i) => {

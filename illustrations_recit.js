@@ -123,9 +123,8 @@ function consigneIllustration(style, lieu) {
 }
 window.consigneIllustrationRecit = consigneIllustration;   // (pour les bancs)
 
-// 16:9 pour gpt-image-2 (la taille des bâtiments, ia_master.js) ; les modèles de
-// secours n'ont que le 3:2. Le livre cadre l'image sur la double page.
-const TAILLES = { "gpt-image-2": "1792x1024" };
+// 16:9 (la taille des bâtiments, ia_master.js). Le livre cadre l'image sur la double page.
+const TAILLE = "1792x1024";
 const ratioDe = (taille) => { const [w, h] = taille.split("x").map(Number); return +(w / h).toFixed(4); };
 
 function promptIllustrationRecit(prompt, blobs, style, sujet, o = {}) {
@@ -250,20 +249,18 @@ async function dessiner({texte, blobs}) {
     const cles = lireCles();
     const quality = window.AGENTS_IA.lire("image-recit").effort;
     const delais = [5000, 15000, 30000];
-    let json = null, taille = "", dernierStatut = 0;
+    let json = null, dernierStatut = 0;
     for (const { model } of window.AGENTS_IA.modelesImage("image-recit")) {
-        taille = TAILLES[model] || "1536x1024";
         for (let essai = 0; essai < 3 && !json; essai++) {
             let statut = 0, rep = "";
             try {
                 const headers = { Authorization: "Bearer " + cles.openai };
-                const params = { model, prompt: texte, n: 1, size: taille, quality, output_format: "png" };
+                const params = { model, prompt: texte, n: 1, size: TAILLE, quality, output_format: "png" };
                 let body;
                 if (blobs.length) {
                     body = new FormData();
                     for (const [k,v] of Object.entries(params)) body.append(k, String(v));
                     blobs.forEach((b, i) => body.append("image[]", b.blob, `ref${i + 1}.png`));
-                    if (model !== "gpt-image-2") body.append("input_fidelity", "high");
                 } else {
                     headers["Content-Type"] = "application/json";
                     body = JSON.stringify({ ...params, moderation: "low" });
@@ -286,7 +283,7 @@ async function dessiner({texte, blobs}) {
     const url = typeof window.televerserImageDetoureeIvalis === "function"
         ? await window.televerserImageDetoureeIvalis(source, "Recit/Illustrations", cles, { fond: "aucun" }) : "";
     if (!url) throw new Error("MIA_ILLUSTRATEUR : dépôt impossible");
-    return { url, ratio: ratioDe(taille) };
+    return { url, ratio: ratioDe(TAILLE) };
 }
 
 // ---------------------------------------------------------------------

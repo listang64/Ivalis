@@ -54,10 +54,13 @@
     // La réponse d'OpenAI dit ses tokens (usage) : c'est elle qui compte. Sans
     // usage, la grille d'OpenAI (prix d'une image produite, par qualité et par
     // format) plus une estimation des références jointes.
-    const TARIFS_IMAGE = {
-        "gpt-image-2":   { texte: 5, imageEntree: 8,  imageSortie: 30 },
-        "gpt-image-1.5": { texte: 5, imageEntree: 8,  imageSortie: 32 },
-        "gpt-image-1":   { texte: 5, imageEntree: 10, imageSortie: 40 }
+    // (v681) GPT Image 2.6 (Flare et Sunburst) a les mêmes tarifs au million, mais dessine en « low »
+    // avec quatre fois plus de tokens.
+    const TARIF_IMAGE = { texte: 5, imageEntree: 8, imageSortie: 30 };
+    const GRILLE_IMAGE_26 = {
+        "1024x1024": { low: 0.025, medium: 0.043, high: 0.053 },
+        "1024x1536": { low: 0.020, medium: 0.035, high: 0.043 },
+        "1536x1024": { low: 0.020, medium: 0.035, high: 0.043 }
     };
     const GRILLE_IMAGE = {
         "1024x1024": { low: 0.006, medium: 0.053, high: 0.211 },
@@ -101,7 +104,7 @@
     // Une image : `usage` (la réponse d'OpenAI) si on l'a ; sinon la grille, et
     // les références jointes estimées.
     window.coutImageUSD = function (qualite, taille, modele, usage, references) {
-        const tarif = TARIFS_IMAGE[String(modele || "").replace(/-\d{4}-\d{2}-\d{2}$/, "")] || TARIFS_IMAGE["gpt-image-2"];
+        const tarif = TARIF_IMAGE;
         if (usage && (usage.input_tokens != null || usage.output_tokens != null)) {
             const d = usage.input_tokens_details || {};
             const imagesIn = Number(d.image_tokens || 0);
@@ -111,7 +114,8 @@
         // (un format hors de la grille suit son orientation : portrait, paysage, carré)
         const format = String(taille || "1024x1024").replace(/\s/g, "");
         const [w, h] = (format.match(/(\d+)x(\d+)/) || [0, 1024, 1024]).slice(1).map(Number);
-        const grille = GRILLE_IMAGE[format] || GRILLE_IMAGE[h > w ? "1024x1536" : w > h ? "1536x1024" : "1024x1024"];
+        const prix = /^gpt-image-2\.6/.test(modele) ? GRILLE_IMAGE_26 : GRILLE_IMAGE;
+        const grille = prix[format] || prix[h > w ? "1024x1536" : w > h ? "1536x1024" : "1024x1024"];
         const base = grille[qualite] != null ? grille[qualite] : grille.medium;
         return base + (Number(references) || 0) * TOKENS_PAR_REFERENCE * tarif.imageEntree / 1e6 + 400 * tarif.texte / 1e6;
     };
@@ -323,7 +327,7 @@
         const decimales = x === 0 ? 2 : x < 0.01 ? 4 : x < 1 ? 3 : 2;
         return x.toLocaleString("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales }) + " €";
     };
-    const nomModele = (m) => ({ "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano", "gpt-image-2": "GPT Image 2", "gpt-image-1.5": "GPT Image 1.5", "gpt-image-1": "GPT Image 1", "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
+    const nomModele = (m) => ({ "mistral-5-flash": "Mistral 5 Flash", "mistral-5-nano": "Mistral 5 Nano", "gpt-image-2.6-flare": "GPT Image 2.6 Flare", "gpt-image-2.6-sunburst": "GPT Image 2.6 Sunburst", "gpt-image-2": "GPT Image 2", "gemini-3.8-flash": "Gemini 3.8 Flash", "gemini-4-argon": "Gemini 4 Argon", "gemini-flash-lite-latest": "Flash-Lite" }[m] || m || "?");
     const nomEffort = (type, effort) => ((window.AGENTS_IA.EFFORTS[type] || {})[effort] || effort || "").toLowerCase();
     const echapper = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -403,9 +407,9 @@
         const t = window.tauxDollarEuro();
         const prix = (n) => String(n).replace(".", ",") + " $";
         const tarif = (nom, modele) => { const f = window.tarifGemini(modele); return `${nom} : ${prix(f.entree)} en entrée, ${prix(f.cache)} en cache, ${prix(f.sortie)} en sortie`; };
-        const image = TARIFS_IMAGE["gpt-image-2"];
+        const image = TARIF_IMAGE;
         html += `<p class="depenses-note">Prix vérifiés le 28/12/2026, par million de tokens. ${tarif("Mistral 5 Flash", "mistral-5-flash")}. ${tarif("Mistral 5 Nano", "mistral-5-nano")}. La réflexion se paie comme la sortie. `
-            + `GPT Image 2 : ${prix(image.texte)} le texte envoyé, ${prix(image.imageEntree)} les images jointes, ${prix(image.imageSortie)} l'image produite (« ~ » : coût estimé). Convertis au taux de la BCE `
+            + `GPT Image 2 et 2.6 : ${prix(image.texte)} le texte envoyé, ${prix(image.imageEntree)} les images jointes, ${prix(image.imageSortie)} l'image produite (« ~ » : coût estimé). Convertis au taux de la BCE `
             + `(1 $ = ${String(t.taux).replace(".", ",")} €${t.secours ? ", taux de secours" : t.date ? `, ${t.date}` : ""}). Le même compteur pour toute la table. Les essais de l'atelier (Test IA) n'y sont pas.</p>`;
         zone.innerHTML = html;
     };

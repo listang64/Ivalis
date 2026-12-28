@@ -13152,6 +13152,22 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v681 — Les images passent à GPT Image 2.6 (Flare et Sunburst)
+
+Nico : « bascule sur 2.6 ; mets les deux en option de choix et le bouton pour tester si ça passe bien » ; « mets les deux
+dans le comparateur ia images dans paramètres ». OpenAI arrête GPT Image 2 le 10/02/2027 ; 1.5 et 1 le sont déjà.
+
+- `agents_ia.js` : Flare par défaut (le plus rapide), Sunburst (le plus fin), GPT Image 2 jusqu'à son arrêt. Les modèles
+  1.5 et 1 sont retirés, avec `input_fidelity` et `tailleImage` qui ne servaient qu'à eux ; un ancien choix devient Flare.
+- Réglages des IA : « Vérifier l'accès aux images (gratuit) » lit la fiche de chaque modèle, sans dessiner (`app.js`).
+- Test IA (`test_ia_api.js`, `test_ia.js`) : un onglet pour Flare, un pour Sunburst, à côté de GPT Image 2.
+- `depenses_ia.js` : mêmes prix au million de tokens que GPT Image 2, mais une image « low » en prend quatre fois plus
+  (environ 0,025 $ au lieu de 0,006 $ en carré). Le journal compte les tokens réels dits par OpenAI ; la grille ne sert
+  que sans eux (« medium » et « high » hors du carré : estimés, OpenAI ne les donne pas).
+- À retirer après le 10/02/2027 : `gpt-image-2` dans `agents_ia.js`, `test_ia_api.js` et `depenses_ia.js`.
+
+Bancs : `corrections_v681.mjs` ; `corrections_v677.mjs` et `test_ia.mjs` adaptés.
+
 ## v680 — Le journal des dépenses : une ligne par appel d'IA ; les dessins de techniques sont partis
 
 Nico : « supprime la ligne Techniques et tout le code des dessins » ; « que chaque appel api soit inscrit dans ce

@@ -1,6 +1,8 @@
 // Essais isolés des clés et du relevé de dépenses de la partie. Aucune relance payante automatique.
 export const MODELES = {
-    gpt: { nom: "GPT Image", cle: "openai", modele: "gpt-image-2" },
+    flare: { nom: "GPT 2.6 Flare", cle: "openai", modele: "gpt-image-2.6-flare" },
+    sunburst: { nom: "GPT 2.6 Sunburst", cle: "openai", modele: "gpt-image-2.6-sunburst" },
+    gpt: { nom: "GPT Image 2", cle: "openai", modele: "gpt-image-2" },
     fast: { nom: "FLUX 3.1 Fast", cle: "flux", modele: "flux-3.1-image" },
     quality: { nom: "FLUX 3.1 Quality", cle: "flux", modele: "flux-3.1-image" },
     nano: { nom: "Nano Banana 3", archive: true, modele: "Nano Banana 3 · Archives" }
@@ -55,9 +57,9 @@ export function plan({ description, race = "Humain", physique = "", tenue, habit
     ];
 }
 
-export function prixGPT(u, etape, refs) {
+export function prixGPT(modele, u, etape, refs) {
     const connu = u?.input_tokens != null && u?.output_tokens != null;
-    return { usd: window.coutImageUSD(QUALITE_GPT, etape.taille, "gpt-image-2", connu ? u : null, refs),
+    return { usd: window.coutImageUSD(QUALITE_GPT, etape.taille, modele, connu ? u : null, refs),
         estime: !connu || (refs > 0 && u.input_tokens_details?.image_tokens == null) };
 }
 
@@ -90,9 +92,9 @@ function image64(data, mime = "image/png") {
     return new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: mime });
 }
 
-async function openai(cle, etape, refs, signal) {
+async function openai(cle, modele, etape, refs, signal) {
     const headers = { Authorization: "Bearer " + cle };
-    const options = { model: MODELES.gpt.modele, prompt: etape.prompt, size: etape.taille,
+    const options = { model: modele, prompt: etape.prompt, size: etape.taille,
         n: 1, quality: QUALITE_GPT, output_format: "png" };
     const base = "https://api.openai.com/v1/images/";
     let d;
@@ -103,7 +105,7 @@ async function openai(cle, etape, refs, signal) {
         refs.forEach((blob, i) => form.append(etape.nom === "Pion de combat" ? "image" : "image[]", blob, "ref" + i + ".png"));
         d = await (await requete(base + "edits", signal, headers, form)).json();
     }
-    return { blob: image64(d.data?.[0]?.b64_json), prix: prixGPT(d.usage, etape, refs.length) };
+    return { blob: image64(d.data?.[0]?.b64_json), prix: prixGPT(modele, d.usage, etape, refs.length) };
 }
 
 const serveurFlux = "https://ivalis-flux.widelorikeet5.chatgpt.site/v1/flux";
@@ -234,7 +236,7 @@ export async function generer(id, cle, config, etape, refs, tache = {}) {
     const attente = setTimeout(() => controle.abort(), 240000);
     const signal = controle.signal;
     try {
-        if (id === "gpt") return await openai(cle, etape, refs, signal);
+        if (MODELES[id]?.cle === "openai") return await openai(cle, MODELES[id].modele, etape, refs, signal);
         if (!MODELES[id] || MODELES[id].archive) throw new Error("Galerie en lecture seule.");
         if (config.flux === "fal") return await fal(cle, id, etape, refs, signal);
         return await bfl(cle, id, etape, refs, signal, config, tache);

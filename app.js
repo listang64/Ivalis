@@ -3232,7 +3232,6 @@ window.fabriquerTokenIA = async function(options) {
                     form.append("size", "1024x1024");
                     form.append("quality", qualite);
                     form.append("output_format", "png");
-                    if (candidat.input_fidelity) form.append("input_fidelity", candidat.input_fidelity);
                     rep = await fetch("https://api.openai.com/v1/images/edits", { ivalisAgent: "image-pion-ennemi", method: "POST", headers: { "Authorization": "Bearer " + cles.openai }, body: form });
                 } else {
                     rep = await fetch("https://api.openai.com/v1/images/generations", {
@@ -3281,7 +3280,6 @@ async function genererEtStockerTokenBackground(donnees, idPersonnage, urlPortrai
 
     const promptText = promptPionMedaillon(sujet);
 
-    // input_fidelity est ignoré par gpt-image-2 (déjà haute fidélité) mais indispensable aux modèles précédents.
     const modelesCandidats = window.AGENTS_IA.modelesImage("image-pion-heros"), qualite = window.AGENTS_IA.lire("image-pion-heros").effort;
 
     let jsonOpenAI = null;
@@ -3299,7 +3297,6 @@ async function genererEtStockerTokenBackground(donnees, idPersonnage, urlPortrai
             form.append("size", "1024x1024");
             form.append("quality", qualite);
             form.append("output_format", "png");
-            if (candidat.input_fidelity) form.append("input_fidelity", candidat.input_fidelity);
 
             let statut = 0;
             let rawText = "";
@@ -3716,7 +3713,7 @@ async function genererEtStockerPortrait(donnees) {
   // portrait qu'elle admette — et on le dit en console plutôt que de rendre un
   // portrait manquant.
   const { modele, effort } = window.AGENTS_IA.lire("image-heros");
-  let taillePortrait = window.AGENTS_IA.tailleImage(modele, window.TAILLE_PORTRAIT_IVALIS || "1024x1792");
+  let taillePortrait = window.TAILLE_PORTRAIT_IVALIS || "1024x1792";
   let optionsOpenAI;
   if (blobTenue) {
     const form = new FormData();
@@ -5868,14 +5865,23 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Le modèle et l'effort de chaque IA, la longueur et la température du Narrateur (agents_ia.js).
   window.AGENTS_IA.rendre();
-  document.getElementById("mj-verifier").addEventListener("click", async (e) => {
-      const bouton = e.currentTarget, info = document.getElementById("mj-acces");
+  const verifierAcces = (idBouton, idInfo, type, verifier) => document.getElementById(idBouton).addEventListener("click", async (e) => {
+      const bouton = e.currentTarget, info = document.getElementById(idInfo);
       bouton.disabled = true;
       info.textContent = "Vérification de la clé enregistrée…";
-      const essais = Object.entries(window.AGENTS_IA.MODELES.texte).map(([modele, nom]) =>
-          window.MISTRAL_NARRATEUR.verifier(modele).then(() => `${nom} : accessible.`, err => err.message));
+      const essais = Object.entries(window.AGENTS_IA.MODELES[type]).map(([modele, nom]) =>
+          verifier(modele, nom).then(() => `${nom} : accessible.`, err => err.message));
       info.textContent = (await Promise.all(essais)).join(" ");
       bouton.disabled = false;
+  });
+  verifierAcces("mj-verifier", "mj-acces", "texte", modele => window.MISTRAL_NARRATEUR.verifier(modele));
+  // (v681) Gratuit : la fiche du modèle, aucune image demandée.
+  verifierAcces("images-verifier", "images-acces", "image", async (modele, nom) => {
+      const cle = lireClesApi().openai;
+      if (!cle) throw new Error(`${nom} : renseigne la clé OpenAI dans Paramètres > Clés API.`);
+      const rep = await fetch("https://api.openai.com/v1/models/" + modele, { headers: { Authorization: "Bearer " + cle }, signal: AbortSignal.timeout(15000) })
+          .catch(() => { throw new Error(`${nom} : connexion impossible.`); });
+      if (!rep.ok) throw new Error(`${nom} : ${{ 401: "clé refusée", 403: "accès refusé", 404: "indisponible pour cette clé" }[rep.status] || "erreur " + rep.status}.`);
   });
   // (v395) « Afficher les tokens » a quitté les Paramètres (Nico) ; la case est partie.
   const caseTokens = document.getElementById("toggle-tokens");
