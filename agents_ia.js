@@ -139,9 +139,11 @@
         }
         return rep;
     }
-    // Le message d'OpenAI peut citer le compte : n'en garder que la raison reconnue.
+    // (v684) La raison d'un refus : traduite si elle est connue, sinon le message d'OpenAI sans clé, compte ni adresse.
     const raisonRefus = texte => /must be verified/i.test(texte) ? "OpenAI demande de vérifier ton organisation"
-        : /not have access to model|model_not_found/i.test(texte) ? "le projet de ta clé n’a pas accès à ce modèle" : "";
+        : /not have access to model|model_not_found/i.test(texte) ? "le projet de ta clé n’a pas accès à ce modèle"
+        : (texte.match(/"message":\s*"((?:[^"\\]|\\.)+)"/)?.[1] || "").slice(0, 300)
+            .replace(/\b(?:sk|org|proj|user|key|req)[-_][\w*-]+|\S+@\S+/g, "…").replace(/^.+$/s, "OpenAI répond « $& »");
 
     // LA FENÊTRE (Paramètres > Réglages des IA) : un choix s'enregistre aussitôt, pour tous. Seuls les admins y touchent.
     const JAUGES = { Caracteres: ["mj-caracteres-range", "mj-caracteres-input"], Temperature: ["temp-range", "temp-input"] };

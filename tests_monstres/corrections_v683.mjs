@@ -51,7 +51,7 @@ await testerEnPartie(async ({ p, wait }) => {
     const window = {}; runInNewContext(readFileSync(new URL("../agents_ia.js", import.meta.url), "utf8"), { window, document: { getElementById: () => null } });
     globalThis.AGENTS_IA = window.AGENTS_IA;
     const etape = { nom: "Portrait", prompt: "x", taille: "1024x1792" };
-    for (const [corps, attendu] of [[VERIFIER, /vérifier ton organisation/], [PROJET, /projet de ta clé/], [{ error: { message: "secret" } }, /^Accès au modèle refusé \(403\)\.$/]]) {
+    for (const [corps, attendu] of [[VERIFIER, /vérifier ton organisation/], [PROJET, /projet de ta clé/], [{}, /^Accès au modèle refusé \(403\)\.$/]]) {
         globalThis.fetch = async () => Response.json(corps, { status: 403 });
         await assert.rejects(generer("flare", "test", {}, etape, []), e => attendu.test(e.message) && !/secret/.test(e.message));
     }

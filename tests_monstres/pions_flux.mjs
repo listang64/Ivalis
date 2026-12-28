@@ -44,6 +44,7 @@ try {
         window.CAMP_AVATARS = { promptImageCamp: (...args) => args.join(" ") };
         window.RACES_MONDE = [{ Nom: "Humains", Descriptif_Physique: "Fiche actualisée" }];
         window.confirm = () => true;
+        window.clesApiIvalis = () => ({ openai: "factice" });
         const envois = [];
         window.fetch = async (_, options) => {
             const d = JSON.parse(options.body);
@@ -83,7 +84,6 @@ try {
             gpt.push([d.quality, Number(d.n), !!(d.image || d["image[]"])]);
             return Response.json({ data: [{ b64_json }] });
         };
-        $("#openai").value = "factice";
         $('[data-tab="gpt"]').click();
         for (let i=0;i<5;i++) {
             const avant = images();

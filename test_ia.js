@@ -14,11 +14,12 @@ const signes = [
 ];
 const ico = i => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${signes[i]}"/></svg>`;
 const dollars = n => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 5 }).format(n) + " $";
-const champsCles = ["openai", "flux"];
 const tests = new Map();
 let fenetre, onglet = "reglages", serie, occupe = false, arret = false, message = "";
 const $ = s => fenetre.querySelector(s);
 const valeur = id => $("#" + id).value.trim();
+// (v684) OpenAI : la clé du jeu (Paramètres > Clés API). Seule la clé FLUX se saisit ici.
+const cleDe = id => MODELES[id].cle === "openai" ? window.clesApiIvalis().openai : valeur("flux");
 const fractions = ["I", "II", "III", "IV", "V"];
 
 // Une clé FLUX enregistrée chez un prestataire ne doit jamais partir chez l’autre.
@@ -51,7 +52,7 @@ function profilCourant() {
     return localStorage.getItem("ID_JOUEUR_COURANT") || "hors-compte";
 }
 function viderChamps() {
-    champsCles.forEach(k => { $("#" + k).value = ""; });
+    $("#flux").value = "";
     clesSauvees = null;
     $("#ia-etat-flux").textContent = "";
 }
@@ -84,15 +85,13 @@ async function gererCles(action) {
             clesSauvees = await lireCles(profil);
             if (!clesSauvees) return;
             if (!(commence("fast") || commence("quality"))) $("#ia-flux").value = clesSauvees.fournisseur;
-            $("#openai").value = clesSauvees.openai;
             $("#flux").value = clesSauvees[valeur("ia-flux")] || "";
             info.textContent = "Clés restaurées depuis ce navigateur.";
         } else if (action === "sauver") {
             const fournisseur = valeur("ia-flux");
-            const donnees = { ...clesSauvees, fournisseur, openai: valeur("openai"),
-                [fournisseur]: valeur("flux") };
-            if (!(donnees.openai || donnees.bfl || donnees.fal)) {
-                info.textContent = "Renseigne au moins une clé de test.";
+            const donnees = { bfl: clesSauvees?.bfl, fal: clesSauvees?.fal, fournisseur, [fournisseur]: valeur("flux") };
+            if (!(donnees.bfl || donnees.fal)) {
+                info.textContent = "Renseigne une clé FLUX.";
                 return;
             }
             await sauverCles(profil, donnees);
@@ -146,8 +145,8 @@ function monter() {
       </section>
       <section>
         <h3>Clés de test</h3>
-        <p>Enregistre tes clés uniquement sur un appareil personnel. Sans enregistrement, les modifications sont perdues à la fermeture.</p>
-        <label>OpenAI · GPT Image 2 et 2.6 <input type="password" id="openai" autocomplete="off" placeholder="Clé OpenAI" spellcheck="false"></label>
+        <p>Enregistre ta clé FLUX uniquement sur un appareil personnel. Sans enregistrement, les modifications sont perdues à la fermeture.</p>
+        <p><b>OpenAI · GPT Image 2 et 2.6</b><br><span id="ia-cle-openai"></span></p>
         <div class="ia-flux-entete">
           <label for="flux">FLUX 3.1 · Fast et Quality</label>
           <select id="ia-flux" aria-label="Fournisseur FLUX"><option value="bfl">Black Forest Labs</option><option value="fal">fal.ai</option></select>
@@ -170,7 +169,7 @@ function monter() {
           <p><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">OpenAI</a> · 5 / 8 / 30 $ par million de tokens de texte entrant, image entrante et image sortante.</p>
           <p><a href="https://fal.ai/models/blackforestlabs/flux-3.1/text-to-image" target="_blank" rel="noreferrer">fal.ai</a> · 1K. Fast 0,015 $. Quality 0,03 $.</p>
           <p>Pour simuler une hausse annoncée sur ton compte, indique le pourcentage ci-dessous. Le calcul se met à jour sans lancer de génération.</p>
-          <div class="ia-taux">${["OpenAI","FLUX"].map((nom,i) => `<label>${nom} (%)<input type="number" step="any" min="0" max="1000" value="0" id="taux-${champsCles[i]}"></label>`).join("")}</div>
+          <div class="ia-taux">${["OpenAI","FLUX"].map((nom,i) => `<label>${nom} (%)<input type="number" step="any" min="0" max="1000" value="0" id="taux-${["openai","flux"][i]}"></label>`).join("")}</div>
           <label>Prix du crédit <a href="https://docs.bfl.ai/" target="_blank" rel="noreferrer">Black Forest Labs</a> en USD
           <input id="ia-credit" type="number" step="any" min="0.000001" value="0.01"></label>
         </details>
@@ -194,7 +193,7 @@ function monter() {
             afficherFournisseurFlux();
         }
         if (e.target.id === "flux" || e.target.id === "ia-flux") $("#ia-etat-flux").textContent = "";
-        if (champsCles.includes(e.target.id) || e.target.id === "ia-flux") $("#ia-info-cles").textContent = "";
+        if (e.target.id === "flux" || e.target.id === "ia-flux") $("#ia-info-cles").textContent = "";
         if (e.target.id === "ia-habit") {
             habitModifie = true;
             $("#ia-tenue").disabled = !!e.target.files.length;
@@ -262,7 +261,7 @@ function blocageImage(id, i) {
     if (!MODELES[id] || !Number.isInteger(i) || !etapes[i]) return "Image inconnue.";
     const lot = tests.get(id);
     if (MODELES[id].archive) return "Galerie en lecture seule.";
-    if (!valeur(MODELES[id].cle)) return "Renseigne la clé du modèle dans Paramètres.";
+    if (!cleDe(id)) return MODELES[id].cle === "openai" ? "Renseigne la clé OpenAI du jeu dans Paramètres > Clés API." : "Renseigne la clé du modèle dans Paramètres.";
     if (lot?.[i]?.tache?.id) return "";
     if (reprendre(id)) return "Reprends la commande en attente avant de lancer une autre image.";
     if (i !== 0 && !lot?.[0]?.url) return "Génère d’abord le portrait.";
@@ -270,7 +269,7 @@ function blocageImage(id, i) {
 }
 function cibles() {
     const nouvelleSerie = modifie();
-    const choix = (onglet === "reglages" ? ids : [onglet]).filter(id => !MODELES[id].archive && valeur(MODELES[id].cle) && (nouvelleSerie || fait(id) < 5 || reprendre(id)));
+    const choix = (onglet === "reglages" ? ids : [onglet]).filter(id => !MODELES[id].archive && cleDe(id) && (nouvelleSerie || fait(id) < 5 || reprendre(id)));
     return choix.some(reprendre) ? choix.filter(reprendre) : choix;
 }
 
@@ -354,9 +353,9 @@ function pied() {
         : liste.some(reprendre) ? "Reprendre" : nombre ? `Générer ${nombre} image${nombre > 1 ? "s" : ""}` : "Générer";
     $('[data-ia="vider"]').hidden = !serie || occupe || !!archive;
     if (archive) { $('footer [role="status"]').textContent = "Archives · Consultation et téléchargement uniquement."; return; }
-    const modeles = onglet === "reglages" ? ids.filter(id => !MODELES[id].archive && valeur(MODELES[id].cle)) : [onglet];
+    const modeles = onglet === "reglages" ? ids.filter(id => !MODELES[id].archive && cleDe(id)) : [onglet];
     const essaiTermine = !modifie() && modeles.length > 0 && modeles.every(id => fait(id) === 5);
-    const aide = onglet === "reglages" ? "Renseigne au moins une clé pour commencer." : "Ajoute la clé dans Paramètres.";
+    const aide = onglet === "reglages" ? "Renseigne au moins une clé pour commencer." : MODELES[onglet].cle === "openai" ? "Renseigne la clé OpenAI du jeu dans Paramètres > Clés API." : "Ajoute la clé dans Paramètres.";
     $('footer [role="status"]').textContent = alerteStockage || message || (liste.some(reprendre) ? "Récupération uniquement · Aucune nouvelle commande." : nombre ?
         `${liste.length} modèle${liste.length > 1 ? "s" : ""} · Générations payantes · ${modifie() ? "Nouvel essai avec tes modifications." : "5 images par modèle."}` :
         essaiTermine ? "« Régénérer » refait une image. « Nouvel essai » prépare une série complète." : aide);
@@ -379,6 +378,7 @@ function afficher() {
         const disponibles = serie ? fait(id) : (tests.get(id) || []).filter(r => r?.url).length;
         tab.textContent = tests.has(id) ? disponibles + "/5" : "";
     }
+    $("#ia-cle-openai").textContent = window.clesApiIvalis().openai ? "La clé du jeu est utilisée." : "Aucune clé. Renseigne-la dans Paramètres > Clés API.";
     afficherFournisseurFlux();
     $("fieldset").disabled = occupe || stockageEnCours || ids.some(reprendre);
     for (const el of fenetre.querySelectorAll(".ia-config input, .ia-config select")) {
@@ -491,7 +491,7 @@ async function illustrer(id, lot, i) {
         refs.push(png);
         if (i === 3 && serie.habit) refs.push(serie.habit);
     }
-    const { blob, prix } = await generer(id, valeur(MODELES[id].cle), { ...serie,
+    const { blob, prix } = await generer(id, cleDe(id), { ...serie,
         commandeCreee: () => garder(id, i) }, etape, refs, lot[i].tache);
     if (!/^image\/(png|webp|jpeg)$/i.test(blob.type)) throw new Error("Format d’image inattendu.");
     const source = URL.createObjectURL(blob);
