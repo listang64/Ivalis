@@ -61,7 +61,7 @@ import { resoudreMouvement, resoudreBond, resoudrePeur, resoudreRepli, distance,
 // (v368) Les totems du Chaman : leurs règles, et leur branchement sur les zones.
 import { TECHNIQUE_TOTEM, TECHNIQUE_RENFORCEMENT, raisonRefusTotem, poserTotem, surveillerTotems, vieillirTotems,
          renforcementChamanique, retenirPlateauTotems, totemsDe } from './totems_pur.js';
-import { deciderTourCreature, choisirZone, choisirRepli, ennemiLePlusProche, casesAccessibles,
+import { deciderTourCreature, choisirZone, zoneDeMeleeTouche, choisirRepli, ennemiLePlusProche, casesAccessibles,
          ennemiAtteignable, pasJusquAuContact, detourDesMurs, DETOUR_MAX_MURS, pasMaxDe } from './ia_pure.js';
 
 // LES SUITES D'UNE CARTE LANCÉE EN ÉTAT DE CONFUSION (règle de Nico, voir
@@ -1747,8 +1747,9 @@ function actionDeCreature(etat, id, carte, plateau, des, options) {
     // EN VUE, comme un joueur : un mur (de la carte ou de terre) entre elle et
     // sa cible, et elle ne tire pas (une zone a sa propre règle, choisirZone).
     const aPortee = moi && !moi.aTerre && cible && !cible.aTerre && !dansLeNoir
-                    && distance(moi, cible) <= nombre(infos.portee, 1)
-                    && (!!infos.estZone || ligneDeVue(plateau, moi, cible));
+                    && ((distance(moi, cible) <= nombre(infos.portee, 1)
+                         && (!!infos.estZone || ligneDeVue(plateau, moi, cible)))
+                        || zoneDeMeleeTouche(courant, id, cible, infos, { q: moi.q, r: moi.r }));
 
     // UNE CARTE DE ZONE ne ramasse pas la cible unique choisie plus haut — elle
     // ne sert ici qu'à décider si ça valait le coup de marcher. On recalcule

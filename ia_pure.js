@@ -588,6 +588,20 @@ function meilleureOrientation(base, centre, occupants) {
     return { score: meilleurScore, rotation: meilleureRotation };
 }
 
+// (v676) SA ZONE AU CONTACT TOUCHE-T-ELLE QUELQU'UN D'ICI ? Une emprise va plus
+// loin que les cases voisines : il suffit qu'elle prenne quelqu'un du camp visé,
+// pas que la cible attitrée soit collée à la créature. Provoquée, il lui faut
+// celui qui l'a provoquée. L'orientation est celle que prendra choisirZone.
+export function zoneDeMeleeTouche(etat, id, cible, infos, depart) {
+    if (!cible || !infos.estZone || infos.zoneEstADistance || !(infos.zoneHexes || []).length) return false;
+    const occupants = occupantsSousEmprise(etat, id, infos);
+    const { rotation } = meilleureOrientation(infos.zoneHexes, depart, occupants);
+    const hexes = infos.zoneHexes.map(h => rotationHex(h, rotation));
+    const provoquee = !infos.estSoin && (combattant(etat, id).etats || []).some(e => e && e.nom === "Provocation" && e.idProvocateur === cible.id);
+    return occupants.some(o => hexes.some(h => depart.q + h.q === o.q && depart.r + h.r === o.r)
+        && (provoquee ? o.id === cible.id : combattant(etat, o.id).camp === cible.camp));
+}
+
 // `depart` est la case sur laquelle l'ancre se calcule — l'arrivée PRÉVUE
 // pendant la décision du tour, la position RÉELLE une fois le déplacement
 // résolu (une attaque d'opportunité a pu le faire dévier en chemin).
@@ -722,8 +736,8 @@ export function deciderTourCreature(etat, id, infosCarte, plateau, des) {
     // permettent.
     // À portée ET en vue (une zone a sa propre règle de pose, choisirZone).
     const enVue = (de) => !!infos.estZone || ligneDeVue(plateau, de, cible);
-    const atteindra = place && cible
-        && distance({ q: place.q, r: place.r }, cible) <= nombre(infos.portee, 1) && enVue({ q: place.q, r: place.r });
+    const atteint = (de) => (distance(de, cible) <= nombre(infos.portee, 1) && enVue(de)) || zoneDeMeleeTouche(etat, id, cible, infos, de);
+    const atteindra = place && cible && atteint({ q: place.q, r: place.r });
 
     if (!atteindra) {
         const proche = ennemiLePlusProche(etat, id);
@@ -740,7 +754,7 @@ export function deciderTourCreature(etat, id, infosCarte, plateau, des) {
     }
 
     const arrivee = place ? { q: place.q, r: place.r } : { q: moi.q, r: moi.r };
-    const aPortee = cible && distance(arrivee, cible) <= nombre(infos.portee, 1) && enVue(arrivee);
+    const aPortee = cible && atteint(arrivee);
 
     // UNE CARTE DE ZONE ne vise pas la cible choisie plus haut : elle sert
     // juste à décider si ça vaut le coup de marcher (le contournement, la fuite
