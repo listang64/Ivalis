@@ -262,7 +262,7 @@ async function genererDecor(description, dossier) {
 
     while (tentative < 3 && !succes) {
         try {
-            const res = await fetch("https://api.openai.com/v1/images/generations", {
+            const res = await window.AGENTS_IA.fetchImage("https://api.openai.com/v1/images/generations", {
                 ivalisAgent: "image-decor", method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai }, body: JSON.stringify(payloadOpenAI)
             });
             texteReponseOpenAI = await res.text();
@@ -578,7 +578,7 @@ Respecte exactement cette morphologie, les proportions, le visage, la peau et le
 
     while (tentative < 3 && !succes) {
         try {
-            const res = await fetch("https://api.openai.com/v1/images/generations", {
+            const res = await window.AGENTS_IA.fetchImage("https://api.openai.com/v1/images/generations", {
                 ivalisAgent: "image-pnj", method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai }, body: JSON.stringify(payloadOpenAI)
             });
             texteReponseOpenAI = await res.text();

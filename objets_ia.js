@@ -313,7 +313,7 @@ window.dessinerObjet = async function(prompt, cles) {
 
         let statut = 0, brut = "";
         try {
-            const reponse = await fetch("https://api.openai.com/v1/images/generations", {
+            const reponse = await window.AGENTS_IA.fetchImage("https://api.openai.com/v1/images/generations", {
                 ivalisAgent: "image-objet",
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai },
@@ -662,7 +662,7 @@ async function dessinerAvatarHabille(blobPersonnage, blobArmure, cles, prompt) {
                 await dormir(delais[tentative]);
                 continue;
             }
-            if (statut === 404 || brut.includes("model_not_found") || brut.includes("does not support")) {
+            if (statut === 403 || statut === 404 || brut.includes("model_not_found") || brut.includes("does not support")) {
                 console.warn(`[Avatar] ${candidat.model} indisponible, essai du modèle suivant...`);
                 break;
             }

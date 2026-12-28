@@ -13152,6 +13152,19 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v683 — Un modèle d'image refusé par OpenAI : le jeu passe au suivant
+
+Nico : « dans test ia gpt image 2.6 flare met : Accès au modèle refusé (403) ». La clé n'a pas (encore) accès à 2.6 : cela
+se règle sur le site d'OpenAI. Mais les portraits, les PNJ, les décors et les objets n'essayaient que le modèle choisi, et
+les autres images s'arrêtaient à un 403 : la v681 pouvait donc laisser le jeu sans images.
+
+- `agents_ia.js` : `fetchImage` essaie le modèle suivant après un 403 ou un 404 (portraits, PNJ, décors, objets) ; les
+  autres boucles (`app.js`, `combat_rp.js`, `objets_ia.js`, `illustrations_recit.js`) passent aussi au suivant sur un 403.
+- `raisonRefus` : Test IA et « Vérifier l'accès aux images » disent si OpenAI attend la vérification de l'organisation
+  ou si le projet de la clé n'ouvre pas ce modèle. Le message d'OpenAI n'est jamais recopié.
+
+Banc : `corrections_v683.mjs` ; `corrections_v680.mjs` adapté.
+
 ## v682 — Le bandeau de combat, les compétences et les jauges du portrait
 
 Nico souhaite garder le bandeau du livre pendant le combat, y retrouver l'initiative et choisir

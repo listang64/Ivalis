@@ -604,7 +604,7 @@ async function genererImageCarte(prompt) {
                 statut = rep.status; texte = await rep.text();
             } catch (e) { texte = "error code: 1015"; }
             if (statut === 429 || texte.includes("error code: 1015") || texte.includes("Rate Limited")) { await attendre(delais[tentative]); continue; }
-            if (statut === 404 || texte.includes("model_not_found")) break;
+            if (statut === 403 || statut === 404 || texte.includes("model_not_found")) break;
             let j = null;
             try { j = JSON.parse(texte); } catch (e) {}
             if (j && j.data && j.data.length) return j.data[0].url || ("data:image/png;base64," + j.data[0].b64_json);

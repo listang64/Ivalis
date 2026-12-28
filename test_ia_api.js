@@ -78,8 +78,9 @@ async function requete(url, signal, headers = {}, body) {
     if (!r.ok) {
         const raison = { 400: "Paramètres ou modèle refusés", 401: "Clé refusée", 402: "Crédits insuffisants",
             403: "Accès au modèle refusé", 404: "Modèle ou tâche introuvable", 429: "Quota ou limite de débit" };
-        // Le corps d’erreur peut contenir des informations sensibles.
-        throw Object.assign(new Error(`${raison[r.status] || "Erreur du fournisseur"} (${r.status}).`), { status: r.status });
+        // Le corps d’erreur peut contenir des informations sensibles : seule la raison reconnue est reprise.
+        const motif = r.status === 403 && globalThis.AGENTS_IA?.raisonRefus(await r.text().catch(() => ""));
+        throw Object.assign(new Error(`${raison[r.status] || "Erreur du fournisseur"} (${r.status}).` + (motif ? ` Raison : ${motif}.` : "")), { status: r.status });
     }
     return r;
 }

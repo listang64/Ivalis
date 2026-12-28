@@ -17,7 +17,7 @@ const ok = l => console.log("  " + l.padEnd(90) + " OK");
     // Chaque demande d'image nomme son agent.
     for (const [f, s] of Object.entries(code)) {
         if (/^(test_ia|depenses_ia)/.test(f)) continue;
-        const n = (s.match(/await fetch\((?:urlOpenAI|"https:\/\/api\.openai\.com\/v1\/images)/g) || []).length;
+        const n = (s.match(/await (?:fetch|window\.AGENTS_IA\.fetchImage)\((?:urlOpenAI|"https:\/\/api\.openai\.com\/v1\/images)/g) || []).length;
         const agents = [...s.matchAll(/ivalisAgent: "([^"]+)"/g)].map(m => m[1]);
         assert.equal(agents.length, n, f);
         for (const a of agents) assert(s.includes(`("${a}")`) && code["agents_ia.js"].includes(`["${a}"`), `${f} : ${a}`);

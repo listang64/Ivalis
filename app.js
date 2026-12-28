@@ -3249,7 +3249,7 @@ window.fabriquerTokenIA = async function(options) {
                 await new Promise(r => setTimeout(r, delais[tentative]));
                 continue;
             }
-            if (statut === 404 || texte.includes("model_not_found") || texte.includes("does not support")) break;
+            if (statut === 403 || statut === 404 || texte.includes("model_not_found") || texte.includes("does not support")) break;
             try { const j = JSON.parse(texte); if (j && j.data && j.data.length) json = j; } catch (e) {}
             break;
         }
@@ -3326,7 +3326,7 @@ async function genererEtStockerTokenBackground(donnees, idPersonnage, urlPortrai
                 continue;
             }
 
-            if (statut === 404 || rawText.includes("model_not_found") || rawText.includes("does not support")) {
+            if (statut === 403 || statut === 404 || rawText.includes("model_not_found") || rawText.includes("does not support")) {
                 console.warn(`🚁 [Token] ${candidat.model} indisponible pour l'édition, essai du modèle suivant...`);
                 break;
             }
@@ -3503,7 +3503,7 @@ async function genererCompagnonEnArrierePlan(donnees, idPersonnage) {
                 await new Promise(r => setTimeout(r, delais[tentative]));
                 continue;
             }
-            if (statut === 404 || texte.includes("model_not_found")) break;
+            if (statut === 403 || statut === 404 || texte.includes("model_not_found")) break;
             try { const j = JSON.parse(texte); if (j && j.data && j.data.length) json = j; } catch (e) {}
             break;
         }
@@ -3775,7 +3775,7 @@ async function genererEtStockerPortrait(donnees) {
 
   while (tentative < 3 && !succes) {
     try {
-      const responseOpenAI = await fetch(urlOpenAI, { ...optionsOpenAI, ivalisAgent: "image-heros" });
+      const responseOpenAI = await window.AGENTS_IA.fetchImage(urlOpenAI, { ...optionsOpenAI, ivalisAgent: "image-heros" });
       texteReponseOpenAI = await responseOpenAI.text();
     } catch (erreurReseau) {
       texteReponseOpenAI = "error code: 1015";
@@ -5881,7 +5881,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!cle) throw new Error(`${nom} : renseigne la clé OpenAI dans Paramètres > Clés API.`);
       const rep = await fetch("https://api.openai.com/v1/models/" + modele, { headers: { Authorization: "Bearer " + cle }, signal: AbortSignal.timeout(15000) })
           .catch(() => { throw new Error(`${nom} : connexion impossible.`); });
-      if (!rep.ok) throw new Error(`${nom} : ${{ 401: "clé refusée", 403: "accès refusé", 404: "indisponible pour cette clé" }[rep.status] || "erreur " + rep.status}.`);
+      if (!rep.ok) throw new Error(`${nom} : ${window.AGENTS_IA.raisonRefus(await rep.text()) || { 401: "clé refusée", 403: "accès refusé", 404: "indisponible pour cette clé" }[rep.status] || "erreur " + rep.status}.`);
   });
   // (v395) « Afficher les tokens » a quitté les Paramètres (Nico) ; la case est partie.
   const caseTokens = document.getElementById("toggle-tokens");

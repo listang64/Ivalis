@@ -269,9 +269,9 @@ async function dessiner({texte, blobs}) {
                 statut = r.status; rep = await r.text();
             } catch (e) { rep = "error code: 1015"; }
             dernierStatut = statut;
-            if (statut === 401 || statut === 403) throw new Error("OpenAI : HTTP " + statut);
+            if (statut === 401) throw new Error("OpenAI : HTTP " + statut);
             if (statut === 429 || rep.includes("error code: 1015") || rep.includes("Rate Limited")) { await new Promise(ok => setTimeout(ok, delais[essai])); continue; }
-            if (statut === 404 || rep.includes("model_not_found") || rep.includes("does not support")) break;
+            if (statut === 403 || statut === 404 || rep.includes("model_not_found") || rep.includes("does not support")) break;
             try { const j = JSON.parse(rep); if (j && j.data && j.data.length) json = j; } catch (e) {}
             break;
         }

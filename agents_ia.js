@@ -126,6 +126,22 @@
         return [modele, ...Object.keys(MODELES.image).filter(m => m !== modele)]
             .map(model => ({ model }));
     }
+    // (v683) Une demande d'image : si OpenAI refuse le modèle à cette clé (403, 404), le suivant prend sa place.
+    async function fetchImage(url, options) {
+        let rep;
+        for (const { model } of modelesImage(options.ivalisAgent)) {
+            let body = options.body;
+            if (typeof body === "string") body = JSON.stringify({ ...JSON.parse(body), model });
+            else body.set("model", model);
+            rep = await fetch(url, { ...options, body });
+            if (rep.status !== 403 && rep.status !== 404) break;
+            console.warn(`[Images] ${model} refusé par OpenAI (HTTP ${rep.status}).`);
+        }
+        return rep;
+    }
+    // Le message d'OpenAI peut citer le compte : n'en garder que la raison reconnue.
+    const raisonRefus = texte => /must be verified/i.test(texte) ? "OpenAI demande de vérifier ton organisation"
+        : /not have access to model|model_not_found/i.test(texte) ? "le projet de ta clé n’a pas accès à ce modèle" : "";
 
     // LA FENÊTRE (Paramètres > Réglages des IA) : un choix s'enregistre aussitôt, pour tous. Seuls les admins y touchent.
     const JAUGES = { Caracteres: ["mj-caracteres-range", "mj-caracteres-input"], Temperature: ["temp-range", "temp-input"] };
@@ -155,5 +171,5 @@
             + (fige ? "Ces réglages valent pour tous les joueurs ; seuls Nico, Ben et Adrien peuvent les changer." : "Un choix s'enregistre aussitôt, pour tous les joueurs et toutes les parties.");
     }
 
-    window.AGENTS_IA = { MODELES, EFFORTS, GROUPES, fiche: id => fiches.get(id), lire, narrateur, appliquer, reprendre, modelesImage, rendre };
+    window.AGENTS_IA = { MODELES, EFFORTS, GROUPES, fiche: id => fiches.get(id), lire, narrateur, appliquer, reprendre, modelesImage, fetchImage, raisonRefus, rendre };
 })();
