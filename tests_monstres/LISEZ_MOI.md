@@ -13152,6 +13152,15 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v689 — Test IA : l'onglet « Carte de combat »
+Nico : « dans Test IA, un onglet pour tester la map génération en récit », avec la scène et le prompt de style visibles et modifiables,
+« et le changer la change aussi la génération dans le jeu », et un bouton pour générer l'image.
+- `combat_rp.js` : `window.ESSAI_CARTE` (`lireStyle`, `enregistrerStyle`, `dessiner`) reprend le style (« Style map crea » de Paramètres >
+  Instructions IA), le prompt, le modèle et la qualité du vrai combat. Un essai (`genererImageCarte(prompt, essai)`) ne compte pas dans les
+  dépenses de la partie, ne retente rien et explique son échec.
+- `test_ia.js`, `test_ia.css` : l'onglet. Le style s'enregistre dès qu'on quitte son champ ; vide, ou base injoignable, il n'écrase rien.
+- Banc : `corrections_v689.mjs`.
+
 ## v688 — Fiche à sous-onglets, relations du même endroit, bannière du tour en combat
 
 Demande de Nico : accès rapide aux Compétences / Inventaire / Talents depuis une fiche ; dans les Relations, seulement ceux du même

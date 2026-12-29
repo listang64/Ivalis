@@ -566,19 +566,23 @@ async function decrireLeLieu() {
 // --- 4.3 LA CARTE ---------------------------------------------------------
 // LE STYLE, LU PAR SON TITRE dans Paramètres > Instructions IA (Nico : « ne
 // le code pas en dur ») : « Style map crea ».
+const STYLE_CARTE_SECOURS = "Carte de bataille fantastique vue de dessus, pour un jeu de rôle tactique, sans aucun texte, sans grille, sans personnage.";
+async function trouverStyleCarte() {
+    const snap = await getDocs(collection(db, "Cerveau_IA"));
+    const toutes = [];
+    snap.forEach(d => toutes.push({ ...d.data(), id: d.id }));
+    const titre = (x) => normaliser(x.Titre_Menu);
+    return toutes.find(x => titre(x) === "style map crea")
+        || toutes.find(x => titre(x).includes("style map"))
+        || toutes.find(x => titre(x).includes("map") && titre(x).includes("style"));
+}
 async function lireStyleCarte() {
     try {
-        const snap = await getDocs(collection(db, "Cerveau_IA"));
-        const toutes = [];
-        snap.forEach(d => toutes.push(d.data()));
-        const titre = (x) => normaliser(x.Titre_Menu);
-        const trouve = toutes.find(x => titre(x) === "style map crea")
-            || toutes.find(x => titre(x).includes("style map"))
-            || toutes.find(x => titre(x).includes("map") && titre(x).includes("style"));
+        const trouve = await trouverStyleCarte();
         if (trouve && trouve.Contenu_Direct) return String(trouve.Contenu_Direct);
     } catch (e) { console.error("Style des cartes de combat :", e); }
     console.warn("⚠️ [Carte de combat] Aucune instruction « Style map crea » dans Paramètres > Instructions IA : la carte suit la seule description.");
-    return "Carte de bataille fantastique vue de dessus, pour un jeu de rôle tactique, sans aucun texte, sans grille, sans personnage.";
+    return STYLE_CARTE_SECOURS;
 }
 window.lireStyleCarteCombat = lireStyleCarte;
 window.promptCarteCombat = (style, lieu) => `${style}\n\n--- LE LIEU DU COMBAT (décrit par le MJ IA) ---\n${lieu && lieu.Titre ? lieu.Titre + " : " : ""}${(lieu && lieu.Description) || ""}`;
@@ -586,7 +590,8 @@ window.promptCarteCombat = (style, lieu) => `${style}\n\n--- LE LIEU DU COMBAT (
 // (v566) Le service des images (images_service.js) : lève si le dépôt échoue.
 const deposerSurCloudinary = async (source, dossier) => (await globalThis.IMAGES.deposer(source, { dossier })).url;
 
-async function genererImageCarte(prompt) {
+// (v689) `essai` : l'appel vient de Test IA. Hors dépenses de la partie, sans nouvelle tentative, et l'échec est expliqué.
+async function genererImageCarte(prompt, essai) {
     const cle = (localStorage.getItem("ivalis_OPENAI_API_KEY") || "").trim();
     if (!cle) throw new Error("Aucune clé OpenAI");
     const delais = [5000, 15000, 30000];
@@ -596,17 +601,23 @@ async function genererImageCarte(prompt) {
             let statut = 0, texte = "";
             try {
                 const rep = await fetch("https://api.openai.com/v1/images/generations", {
-                    ivalisAgent: "image-carte",
+                    ivalisAgent: "image-carte", ...(essai && { ivalisUsage: "test-images" }),
                     method: "POST",
                     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cle },
                     body: JSON.stringify({ model, prompt, n: 1, size: R.tailleCarte, quality, output_format: "png", moderation: "low" })
                 });
                 statut = rep.status; texte = await rep.text();
             } catch (e) { texte = "error code: 1015"; }
+            if (essai && statut !== 200) {
+                const raison = statut ? window.AGENTS_IA.raisonRefus(texte) : "OpenAI ne répond pas";
+                essai.refus = `Image non générée (${statut || "réseau"}).${raison ? ` Raison : ${raison}.` : ""}`;
+                if (statut !== 403 && statut !== 404) throw new Error(essai.refus);
+            }
             if (statut === 429 || texte.includes("error code: 1015") || texte.includes("Rate Limited")) { await attendre(delais[tentative]); continue; }
             if (statut === 403 || statut === 404 || texte.includes("model_not_found")) break;
             let j = null;
             try { j = JSON.parse(texte); } catch (e) {}
+            if (essai && j) Object.assign(essai, { model, quality, prix: window.coutImageUSD(quality, R.tailleCarte, model, j.usage) });
             if (j && j.data && j.data.length) return j.data[0].url || ("data:image/png;base64," + j.data[0].b64_json);
             console.error(`🗺️ [Carte de combat] ${model} → HTTP ${statut}`, texte.slice(0, 300));
             break;
@@ -614,6 +625,29 @@ async function genererImageCarte(prompt) {
     }
     return null;
 }
+
+// (v689) Nico : « dans Test IA, un onglet pour tester la génération de la map en récit », avec la scène et le style
+// modifiables ; « changer le style le change aussi dans le jeu ». Même style, même prompt, même modèle que le vrai combat.
+window.ESSAI_CARTE = {
+    taille: R.tailleCarte,
+    // Lève si la base ne répond pas : un style de secours ne doit pas remplacer le vrai.
+    async lireStyle() {
+        const trouve = await trouverStyleCarte();
+        return { id: trouve ? trouve.id : "", texte: String((trouve && trouve.Contenu_Direct) || STYLE_CARTE_SECOURS) };
+    },
+    async enregistrerStyle(id, texte) {
+        if (id) { await updateDoc(doc(db, "Cerveau_IA", id), { Contenu_Direct: texte }); return id; }
+        const nouveau = "INST_" + Date.now();
+        await setDoc(doc(db, "Cerveau_IA", nouveau), { ID_Instruction: nouveau, Titre_Menu: "Style map crea", Contenu_Direct: texte, Statut_Actif: "on" });
+        return nouveau;
+    },
+    async dessiner(style, scene) {
+        const essai = {};
+        const url = await genererImageCarte(window.promptCarteCombat(style, { Description: scene }), essai);
+        if (!url) throw new Error(essai.refus || "OpenAI n’a rendu aucune image.");
+        return { ...essai, url };
+    }
+};
 
 async function dessinerLaCarte() {
     const c = etat();

@@ -56,7 +56,7 @@ await testerEnPartie(async ({ p, wait }) => {
 
     // Le comparateur.
     await p.evaluate(() => window.ouvrirTestIA()); await wait(800);
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("#essai-ia > nav [data-tab]")].filter(b => !b.hidden).map(b => b.dataset.tab)), ["reglages", "flare", "sunburst", "gpt", "fast", "quality"]);
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("#essai-ia > nav [data-tab]")].filter(b => !b.hidden).map(b => b.dataset.tab)), ["reglages", "flare", "sunburst", "gpt", "fast", "quality", "carte"]);
     assert.match(await p.locator("#ia-prix-scene").innerText(), /Flare ≈ .*Sunburst ≈ .*GPT Image 2 ≈/);
     if (process.env.CAPTURES) await p.screenshot({ path: process.env.CAPTURES + "/comparateur.png" });
     ok("Test IA : Flare, Sunburst et GPT Image 2 côte à côte, avec leur prix");

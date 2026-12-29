@@ -42,9 +42,9 @@
   background: radial-gradient(ellipse at 47% 25%,#fff5dc,#efdab2 80%,#ca9c64);
   box-shadow: inset 0 0 40px #73461c45; scrollbar-color: #94612e #ebd1a5;
 }
-#essai-ia .ia-config { display: grid; grid-template-columns: 1.22fr 1fr; gap: 3%; }
+#essai-ia :is(.ia-config,.ia-carte) { display: grid; grid-template-columns: 1.22fr 1fr; gap: 3%; }
 #essai-ia section { min-width: 0; }
-#essai-ia .ia-config section + section { border-left: 1px solid var(--trait); padding-left: 7%; }
+#essai-ia :is(.ia-config,.ia-carte) section + section { border-left: 1px solid var(--trait); padding-left: 7%; }
 #essai-ia h3 { font-size: clamp(24px,2.2vw,34px); line-height: 1.12; color: #492412; }
 #essai-ia h3::before { content: "◆"; margin-right: .55em; color: #995323; font-size: 58%; vertical-align: 16%; }
 #essai-ia p { font: 15px/1.38 Georgia,serif; margin: 8px 0 15px; color: #654529; }
@@ -87,8 +87,8 @@
 @keyframes ia-attente { to { opacity: 1; color: #832717; transform: translateY(-4px); } }
 @media (max-width: 850px) {
   #essai-ia { width: 97vw; height: 96dvh; }
-  #essai-ia .ia-config { display: block; }
-  #essai-ia .ia-config section + section { margin-top: 20px; border-top: 1px solid var(--trait); border-left: none; padding: 16px 0 0; }
+  #essai-ia :is(.ia-config,.ia-carte) { display: block; }
+  #essai-ia :is(.ia-config,.ia-carte) section + section { margin-top: 20px; border-top: 1px solid var(--trait); border-left: none; padding: 16px 0 0; }
   #essai-ia .ia-grille { grid-template-columns: repeat(2,minmax(0,1fr)); }
   #essai-ia :is(header,footer) { gap: 8px; padding: 8px 12px; }
   #essai-ia footer { flex-wrap: wrap; }
@@ -130,3 +130,9 @@
 #essai-ia [data-ia="image"] { display: block; margin: 8px auto 0; padding: 8px 14px; font-size: 15px; color: #602f18; background: #fae9c4; }
 #essai-ia [data-ia="image"]:enabled:hover { background: #752c17; color: #fff0cf; }
 #essai-ia #ia-prix-scene { display: block; margin-top: 6px; color: #654529; font-size: 14px; }
+/* (v689) L'onglet « Carte de combat ». */
+#essai-ia .ia-carte .ia-image { height: auto; min-height: 220px; aspect-ratio: 3/2; margin-top: 12px; border: 1px solid #996a3e; border-radius: 6px; overflow: hidden; }
+#essai-ia .ia-carte .ia-image button { height: 100%; }
+#essai-ia .ia-carte .ia-cout { text-align: center; }
+#essai-ia .ia-carte textarea + h3 { margin-top: 22px; }
+#essai-ia #ia-etat-style { min-height: 1.4em; margin: 6px 0; font-weight: bold; color: #752c17; }

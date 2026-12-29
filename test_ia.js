@@ -25,6 +25,8 @@ const fractions = ["I", "II", "III", "IV", "V"];
 // Une clé FLUX enregistrée chez un prestataire ne doit jamais partir chez l’autre.
 let stockageEnCours = false, profil, clesSauvees;
 let lectureRaces, habitModifie = false;
+// (v689) L'onglet « Carte de combat » : le style lu dans Instructions IA (null : pas encore lu) et la dernière carte dessinée.
+const carte = { id: "", style: null, enCours: false, etat: "", image: null, sauvegarde: Promise.resolve() };
 
 function remplirRaces(nom = valeur("ia-race") || "Humain") {
     const noms = racesTest().map(r => r.nom);
@@ -121,6 +123,7 @@ function monter() {
     <nav aria-label="Comparateur d’images">
       <button data-tab="reglages">Paramètres</button>
       ${ids.map(id => `<button data-tab="${id}">${MODELES[id].nom} <small></small></button>`).join("")}
+      <button data-tab="carte">Carte de combat</button>
     </nav>
     <main>
     <div class="ia-config">
@@ -176,6 +179,22 @@ function monter() {
       </section>
     </div>
     <section class="ia-galerie" hidden></section>
+    <div class="ia-carte" hidden>
+      <section>
+        <h3>La scène</h3>
+        <p>Dans une partie, le jeu écrit cette description d’après le récit. Ici, décris le lieu que tu veux essayer.</p>
+        <textarea id="ia-scene-carte" rows="6" maxlength="6000" aria-label="Description de la scène">Une clairière au cœur d’une forêt ancienne, au crépuscule. Au centre, un petit temple de marbre en ruine : quatre colonnes encore debout et des blocs effondrés. Au nord, un ruisseau peu profond coule d’ouest en est, franchi par un pont de pierre étroit. À l’est, des rochers moussus et des troncs couchés. Au sud, un sentier de terre entre dans la clairière. À l’ouest, des broussailles épaisses.</textarea>
+        <h3>Le style</h3>
+        <p>C’est le vrai style du jeu. Si tu le changes, il s’enregistre aussitôt et sert aux prochains combats de toutes les parties.</p>
+        <p id="ia-etat-style" role="status"></p>
+        <textarea id="ia-style-carte" rows="12" aria-label="Style des cartes de combat" disabled></textarea>
+      </section>
+      <section>
+        <h3>La carte</h3>
+        <div class="ia-image"></div>
+        <div class="ia-cout"></div>
+      </section>
+    </div>
     </main>
     <footer><div role="status" aria-live="polite"></div><button data-ia="vider">Nouvel essai</button>
     <button class="ia-lancer" data-ia="lancer"></button></footer>
@@ -186,6 +205,7 @@ function monter() {
         if (e.target === fenetre) { e.preventDefault(); fermer(); }
     });
     fenetre.addEventListener("keydown", e => e.stopPropagation());
+    fenetre.addEventListener("change", e => { if (e.target.id === "ia-style-carte") enregistrerStyleCarte(); });
     fenetre.addEventListener("input", e => {
         if (e.target.id === "ia-race") apercuRace();
         if (e.target.id === "ia-flux") {
@@ -205,6 +225,7 @@ function monter() {
 
 function fermer() {
     if (stockageEnCours) return;
+    enregistrerStyleCarte();
     if (occupe) {
         arret = true;
         message = "Arrêt après la requête en cours.";
@@ -236,7 +257,9 @@ function changer(id) {
     const bouton = $('[data-tab="'+id+'"]');
     bouton.closest("nav").scrollLeft = bouton.offsetLeft - (bouton.closest("nav").clientWidth - bouton.offsetWidth)/2;
     $(".ia-config").hidden = id !== "reglages";
-    $(".ia-galerie").hidden = id === "reglages";
+    $(".ia-galerie").hidden = id === "reglages" || id === "carte";
+    $(".ia-carte").hidden = id !== "carte";
+    if (id === "carte") chargerStyleCarte();
     $("main").scrollTop = 0;
     afficher();
 }
@@ -337,7 +360,80 @@ function afficherImage(img, r) {
 function nombreImages(liste) {
     return modifie() ? liste.length * etapes.length : liste.reduce((n,id) => n + etapes.length - fait(id), 0);
 }
+const texteCarte = () => valeur("ia-scene-carte") && valeur("ia-style-carte");
+function etatStyle(texte) { $("#ia-etat-style").textContent = texte; }
+async function chargerStyleCarte() {
+    const champ = $("#ia-style-carte");
+    // Un texte que l'enregistrement a refusé reste à l'écran.
+    if (carte.style !== null && champ.value !== carte.style) return;
+    champ.disabled = true;
+    etatStyle("Lecture du style…");
+    try {
+        await carte.sauvegarde;
+        const lu = await window.ESSAI_CARTE.lireStyle();
+        carte.id = lu.id;
+        champ.value = lu.texte;
+        carte.style = champ.value;
+        champ.disabled = false;
+        etatStyle("");
+    } catch { etatStyle("Style du jeu illisible. Vérifie ta connexion, puis rouvre cet onglet."); }
+    pied();
+}
+function enregistrerStyleCarte() {
+    return carte.sauvegarde = carte.sauvegarde.then(async () => {
+        const texte = $("#ia-style-carte").value;
+        if (carte.style === null || texte === carte.style) return;
+        if (!texte.trim()) { etatStyle("Le style est vide : le jeu garde l’ancien."); return; }
+        etatStyle("Enregistrement…");
+        try {
+            carte.id = await window.ESSAI_CARTE.enregistrerStyle(carte.id, texte);
+            carte.style = texte;
+            etatStyle("Enregistré. Les prochains combats utilisent ce style.");
+        } catch { etatStyle("Enregistrement impossible : le jeu garde l’ancien style."); }
+    });
+}
+async function dessinerCarte() {
+    if (carte.enCours || !texteCarte()) return;
+    const style = valeur("ia-style-carte"), scene = valeur("ia-scene-carte");
+    carte.enCours = true;
+    carte.etat = "";
+    afficher();
+    $(".ia-carte .ia-image").scrollIntoView({ block: "nearest" });
+    try {
+        await enregistrerStyleCarte();
+        carte.image = await window.ESSAI_CARTE.dessiner(style, scene);
+    } catch (e) { carte.etat = e.message; }
+    carte.enCours = false;
+    afficher();
+}
+const nomReglage = (modele, qualite) => window.AGENTS_IA.MODELES.image[modele] + " · qualité " + window.AGENTS_IA.EFFORTS.image[qualite].toLowerCase();
+function afficherCarte() {
+    const cadre = $(".ia-carte .ia-image"), legende = $(".ia-carte .ia-cout"), im = carte.image;
+    cadre.classList.toggle("ia-attente", carte.enCours);
+    legende.classList.toggle("ia-echec", !!carte.etat);
+    if (im && !carte.enCours) {
+        cadre.innerHTML = '<button data-ia="zoom-carte"><img alt="Carte de combat"></button>';
+        cadre.querySelector("img").src = im.url;
+    } else cadre.innerHTML = ico(4);
+    legende.textContent = carte.etat || (carte.enCours ? "Dessin en cours…" : im ? nomReglage(im.model, im.quality) + " · " + dollars(im.prix) : "En attente");
+    if (im && !carte.enCours) {
+        const lien = document.createElement("a");
+        lien.href = im.url; lien.download = "carte-de-combat.png"; lien.textContent = "Télécharger";
+        legende.append(" ", lien);
+    }
+}
+function piedCarte() {
+    const { modele, effort } = window.AGENTS_IA.lire("image-carte"), cle = window.clesApiIvalis().openai;
+    const bouton = $('[data-ia="lancer"]');
+    bouton.hidden = false;
+    bouton.disabled = carte.enCours || !cle || !texteCarte();
+    bouton.textContent = carte.enCours ? "Dessin en cours…" : "Générer la carte";
+    $('[data-ia="vider"]').hidden = true;
+    $('footer [role="status"]').textContent = occupe ? message : !cle ? "Renseigne la clé OpenAI du jeu dans Paramètres > Clés API."
+        : nomReglage(modele, effort) + " (Réglages des IA) · ≈ " + dollars(window.coutImageUSD(effort, window.ESSAI_CARTE.taille, modele));
+}
 function pied() {
+    if (onglet === "carte") return piedCarte();
     if (window.coutImageUSD) {
         const prix = ids.filter(id => MODELES[id].cle === "openai").map(id =>
             MODELES[id].nom + " " + montant(tarif(id, { prix: prixGPT(MODELES[id].modele, null, sceneGPT, 1) })));
@@ -388,7 +484,8 @@ function afficher() {
     }
     for (const b of fenetre.querySelectorAll(".ia-cles button")) b.disabled = occupe || stockageEnCours;
     $('[data-ia="fermer"]').disabled = stockageEnCours;
-    if (onglet !== "reglages") galerie();
+    if (onglet === "carte") afficherCarte();
+    else if (onglet !== "reglages") galerie();
     pied();
 }
 
@@ -620,7 +717,15 @@ function agir(e) {
     if (b.dataset.ia === "fermer") fermer();
     if (["sauver", "oublier", "verifier-flux"].includes(b.dataset.ia)) gererCles(b.dataset.ia);
     if (b.dataset.ia === "vider") vider();
-    if (b.dataset.ia === "lancer") lancer();
+    if (b.dataset.ia === "lancer") onglet === "carte" ? dessinerCarte() : lancer();
+    if (b.dataset.ia === "zoom-carte") {
+        const visuel = $(".ia-zoom img");
+        visuel.onerror = null;
+        visuel.src = carte.image.url;
+        visuel.alt = "Carte de combat";
+        $(".ia-zoom nav").replaceChildren();
+        $(".ia-zoom").showModal();
+    }
     if (b.dataset.ia === "image") lancer(Number(b.dataset.index));
 }
 
