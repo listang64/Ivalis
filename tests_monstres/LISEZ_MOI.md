@@ -13152,6 +13152,12 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v693 — Combat : la grille d'hexagones apparaît et disparaît en fondu
+Nico : « quand la grille hexagone de combat apparaît et disparaît, fais-le de façon fluide en fondu ».
+- `combat.js` : `actualiserGrilleCombat` décide comme avant ; `fondreGrilleCombat` anime l'opacité du calque (0,45 s) sans repeindre la carte
+  à chaque image. Rappelée en plein fondu, la grille repart d'où elle en est ; pas de fondu pendant l'appui sur l'œil d'or.
+- Bancs : `corrections_v693.mjs` (nouveau), `reveler_terrain.mjs` (sans fondu pour contrôler quand la grille se montre).
+
 ## v692 — Papier léger et écoute des sons du livre
 Nico trouvait les feuilles trop lourdes et voulait pouvoir identifier chaque bruitage dans les paramètres.
 - `audio/livre-692.mp3` et `fabrique_sons.js` réunissent 21 nouvelles prises de papier fin montées à partir de bruitages créés avec Sound et deux ouvertures de cuir rééquilibrées. Le tirage en jeu reste indépendant des écoutes.

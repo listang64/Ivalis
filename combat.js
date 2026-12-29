@@ -3103,7 +3103,7 @@ window.auraLeader = function() {
 // La grille est une aide locale : son affichage ne modifie ni les cases ni l’opacité choisie par le MJ.
 function actualiserGrilleCombat(tokens, file, phase, attente) {
     const plateau = window.PLATEAU_VTT;
-    if (!plateau || typeof plateau.renderMap !== "function") return;
+    if (!plateau?.canvas || typeof plateau.renderMap !== "function") return;
     const id = window.TOKEN_SELECTIONNE;
     const partie = window.PARTIE_DATA || {};
     const queue = file ?? partie.File_Attente_Combat ?? [];
@@ -3124,9 +3124,35 @@ function actualiserGrilleCombat(tokens, file, phase, attente) {
                 && !window.competenceDejaJouee(actif);
         }
     }
-    if (plateau.grilleMasquee === !visible) return;
-    plateau.grilleMasquee = !visible;
-    plateau.renderMap();
+    if (!!plateau.grilleVoulue === visible) return;
+    plateau.grilleVoulue = visible;
+    fondreGrilleCombat(plateau, visible);
+}
+
+// (v693) Nico : « quand la grille apparaît et disparaît, fais-le de façon fluide, en fondu ». Elle reste dessinée
+// pendant tout le fondu : c'est l'opacité de son calque qui bouge, la carte n'est pas repeinte à chaque image.
+let fonduGrille = null;
+function fondreGrilleCombat(plateau, visible) {
+    const depart = fonduGrille ? getComputedStyle(plateau.canvas).opacity : (plateau.grilleMasquee ? 0 : 1);
+    if (fonduGrille) fonduGrille.cancel();
+    const poser = () => {
+        fonduGrille = null;
+        plateau.grilleMasquee = !visible;
+        plateau.renderMap();
+    };
+    // L'œil d'or montre le terrain sur ce même calque : pas de fondu pendant l'appui.
+    if (window.VTT_REVELER_TERRAIN || matchMedia("(prefers-reduced-motion: reduce)").matches) return poser();
+    if (plateau.grilleMasquee) {
+        plateau.grilleMasquee = false;
+        plateau.renderMap();
+    }
+    const fondu = fonduGrille = plateau.canvas.animate([{ opacity: depart }, { opacity: visible ? 1 : 0 }],
+        { duration: 450, easing: "ease-in-out", fill: "forwards" });
+    fondu.onfinish = () => {
+        if (!visible) poser();
+        fonduGrille = null;
+        fondu.cancel();
+    };
 }
 
 window.appliquerTokensVTT = function(tokensMap) {

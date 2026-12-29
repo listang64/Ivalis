@@ -336,6 +336,8 @@ console.log("=========================================================");
 }
 // v579 : vérifier les traits réellement dessinés, y compris au changement de tour sans nouveau clic.
 {
+  // (v693) Sans fondu ici : on contrôle QUAND la grille se montre. Le fondu a son banc, corrections_v693.mjs.
+  await p.emulateMedia({ reducedMotion: "reduce" });
   const resultats = await p.evaluate(() => {
     const controles = {};
     const { ctx, canvas } = window.PLATEAU_VTT;
