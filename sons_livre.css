@@ -1,0 +1,154 @@
+/* Le son du grimoire, dans le cuivre et le cuir sombre du bandeau. */
+#sons-livre {
+    --or: #e7bf78;
+    --ligne: #ad804685;
+    --espace: clamp(6px, 1.1vh, 12px);
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(96vw, 1060px);
+    max-width: none;
+    max-height: 96vh;
+    max-height: 96dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #936a39 #1d1714;
+    padding: clamp(16px, 3vh, 32px) clamp(14px, 3vw, 42px);
+    border: 2px solid #c39350;
+    border-radius: 12px;
+    color: #faebcd;
+    background: radial-gradient(ellipse at 50% 0, #5c392842, transparent 63%),
+        linear-gradient(115deg,#191917, #211915 50%, #171614);
+    box-shadow: inset 0 0 0 4px #1a110c, inset 0 0 0 5px #92673d, inset 0 0 35px #0f0906, 0 20px 70px #000b;
+    font: clamp(15px,1.56vw,18px)/1.22 'IM Fell English', Georgia, serif;
+    text-align: center;
+}
+#sons-livre::backdrop { background: #0e0907b8; backdrop-filter: blur(5px); }
+#sons-livre h2, #sons-livre h3 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .6em;
+    margin: 0;
+    color: var(--or);
+    font: 600 1.1em/1.2 'Almendra', Georgia, serif;
+    text-shadow: 0 2px 3px #000;
+}
+#sons-livre h2 { font: 600 clamp(21px, 4vh, 34px)/1.15 'Cinzel', Georgia, serif; color: #ffe4ab; }
+#sons-livre h2::before, #sons-livre h2::after { content: "✧"; color: #ce9958; font-size: .73em; }
+#sons-livre h3 { margin-bottom: var(--espace); }
+#sons-livre h3::before, #sons-livre h3::after {
+    content: "";
+    flex: 1;
+    height: 7px;
+    background: linear-gradient(45deg, transparent 25%, #c28e49 26% 74%, transparent 75%) right center / 6px 6px no-repeat,
+        linear-gradient(90deg, transparent, var(--ligne)) left center / calc(100% - 5px) 1px no-repeat;
+}
+#sons-livre h3::after { transform: scaleX(-1); }
+#sons-livre p { margin: 6px 0 calc(1.7 * var(--espace)); color: #d3bfa2; font-style: italic; }
+#sons-livre button {
+    display: flex;
+    align-items: center;
+    gap: .55em;
+    padding: 5px .72em;
+    min-height: clamp(40px, 5.85vh, 52px);
+    margin: 0;
+    border: 1px solid var(--ligne);
+    border-radius: 5px;
+    background: linear-gradient(100deg,#8c603a30,#b2875810);
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    box-shadow: inset 0 1px 0 #f6d6960d;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color .16s, color .16s, border-color .16s;
+}
+#sons-livre button:disabled { opacity: .6; cursor: wait; }
+#sons-livre button:focus-visible { outline: solid 2px #ffdc84; outline-offset: 1px; }
+#sons-livre button[aria-pressed=true] {
+    color: #ffe6ad;
+    background-color: #59321d;
+    border-color: #e6b665;
+    box-shadow: inset 3px 0 #f1bd61;
+}
+#sons-livre .sl-num { font: 600 .74em Georgia, serif; color: #d6a86a; font-variant-numeric: tabular-nums; }
+#sons-livre .sl-onde { width: 23%; margin-left: auto; stroke: #ce9c62; stroke-width: 1.6; stroke-linecap: round; opacity: .74; }
+#sons-livre .sl-lecture {
+    width: 1.42em;
+    height: 1.42em;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid #d6ac6b9c;
+    color: #f7ce86;
+}
+#sons-livre .sl-lecture::before {
+    content: "";
+    border-block: .32em solid transparent;
+    border-left: .48em solid currentColor;
+    margin-left: .13em;
+}
+#sons-livre .sl-composition, #sons-livre .sl-supplements, #sons-livre .sl-pistes {
+    display: grid;
+    gap: var(--espace);
+}
+#sons-livre .sl-composition { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15em; }
+#sons-livre .sl-supplements { grid-template-columns: 3fr 2fr; gap: 1.15em; }
+#sons-livre .sl-autre .sl-pistes { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+#sons-livre .sl-autre .sl-onde { display: none; }
+#sons-livre .sl-essai {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1em;
+    margin: calc(var(--espace) * 1.7) 0;
+    color: #dcc3a2;
+}
+#sons-livre [data-page-entiere], #sons-livre [data-fermer-sons] {
+    border-color: #ecbd71;
+    background: linear-gradient(#812d21, #491411);
+    color: #ffebc4;
+    box-shadow: 0 2px 5px #0006, inset 0 0 0 2px #471713, inset 0 0 0 3px #b27744;
+    padding-inline: 1.5em;
+    justify-content: center;
+    font-weight: bold;
+}
+#sons-livre [data-fermer-sons] {
+    position: absolute;
+    top: 13px;
+    right: 14px;
+    width: 38px;
+    min-height: 38px;
+    border-radius: 50%;
+    padding: 0;
+    font: 25px/1 Georgia, serif;
+}
+@media (hover: hover) {
+    #sons-livre button:enabled:hover { background-color: #795129; border-color: #f2cf89; filter: brightness(1.15); }
+}
+#sons-livre button.sl-en-cours { box-shadow: 0 0 13px #d487324a, inset 0 0 13px #e4923947; border-color: #ffe5ad; }
+#sons-livre .sl-en-cours .sl-lecture { background: var(--or); color: #491411; }
+#sons-livre .sl-en-cours .sl-onde { stroke: #ffedc5; opacity: 1; }
+@media (max-width: 940px) {
+    #sons-livre .sl-onde { display: none; }
+    #sons-livre .sl-composition, #sons-livre .sl-supplements { gap: .65em; }
+    #sons-livre button { padding-inline: .5em; gap: .4em; }
+}
+@media (max-width: 800px) {
+    #sons-livre .sl-supplements { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+    #sons-livre .sl-composition { grid-template-columns: 1fr; }
+    #sons-livre .sl-pistes, #sons-livre .sl-autre .sl-pistes { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #sons-livre .sl-essai { flex-direction: column; gap: .5em; }
+    #sons-livre h2 { font-size: 19px; padding: 4px 30px; }
+    #sons-livre h2::before, #sons-livre h2::after { display: none; }
+    #sons-livre button { min-height: 44px; }
+}
+@media (max-width: 425px) {
+    #sons-livre .sl-pistes, #sons-livre .sl-autre .sl-pistes { grid-template-columns: 1fr; }
+    #sons-livre .sl-page .sl-onde { display: block; }
+}

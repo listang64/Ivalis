@@ -48,6 +48,7 @@
   <link rel="stylesheet" href="menu_livre.css?v=14">
   <link rel="stylesheet" href="voyage_rp.css?v=4">
   <link rel="stylesheet" href="studio_marche.css?v=1">
+  <link rel="stylesheet" href="sons_livre.css?v=1">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
   <link rel="stylesheet" href="interface_combat.css?v=4">
 
@@ -1062,6 +1063,7 @@
       <button id="btn-ouvrir-marche" class="btn-parametres" style="width: 80%; padding: 15px;" onclick="window.ouvrirStudioMarche()">
         Animation marche
       </button>
+      <button id="btn-son" class="btn-parametres" style="width: 80%; padding: 15px;" onclick="window.ouvrirSonsLivre()">Son</button>
       <br><br>
       <button class="btn-parametres" onclick="jouerSonClic(); fermerParametres()">Fermer</button>
     </div>
@@ -1923,7 +1925,7 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=560"></script>
+<script src="trace_combat.js?v=561"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -1935,7 +1937,7 @@
 <script src="police_titres.js?v=2"></script>
 <script src="sous_menu.js?v=11"></script>
 <script src="grimoire.js?v=88"></script>
-<script src="grimoire_parametres.js?v=28"></script>
+<script src="grimoire_parametres.js?v=29"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=11"></script>
 <!-- LA CARTE DES IMPORTS : LE MÊME NUMÉRO DE VERSION POUR TOUT LE MONDE.
@@ -2069,7 +2071,8 @@
 <script src="poi_catalogue.js?v=1"></script>
 <script type="module" src="poi_creation.js?v=14"></script>
 <script src="jet_d20.js?v=4"></script>
-<script src="fabrique_sons.js?v=27"></script>
+<script src="fabrique_sons.js?v=28"></script>
+<script src="sons_livre.js?v=1"></script>
 <!-- Les animations de combat (le catalogue, script simple), puis leur studio. -->
 <script src="animations_combat.js?v=14"></script>
 <script src="animations_vfx.js?v=2"></script>

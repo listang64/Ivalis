@@ -66,6 +66,7 @@
               ["test-ia", "Test IA", () => window.ouvrirTestIA()],
               ["studio", "Studio d'animation", () => window.ouvrirStudioAnimation && window.ouvrirStudioAnimation()],
               ["marche", "Animation marche", () => window.ouvrirStudioMarche()],
+              ["son", "Son", () => window.ouvrirSonsLivre()],
               // (v654) Nico : « dans paramètres, un nouvel outil synthèse vocale » (synthese_vocale.js).
               ["synthese", "Synthèse vocale", () => ouvrirSynthese()],
               // (v540) Nico : « fais-moi cet export directement dans mon jeu, dans paramètres,
@@ -113,7 +114,8 @@
                <div class="titre-page-fiche titre-parametres">Paramètres</div>
                ${FLEURON}
                <p class="texte-parametres">Les rouages d'Ivalis : le Maître du Jeu, les règles du monde, l'atelier.</p>
-               <p class="texte-parametres discret">Le son se règle sur la première page du livre.</p>
+               ${bouton("grimoire-sons-livre", "Son", "param-sons-livre")}
+               <p class="texte-parametres discret">Écouter les bruitages du livre</p>
                <button type="button" class="lien-fiche revenir-parametres" data-action="revenir">← Revenir au journal</button>
              </div>`,
             `<div class="contenu-page page-parametres-d page-verrou-parametres">
@@ -478,7 +480,8 @@
     function agir(cible) {
         const a = cible.dataset.action;
         if (a === "param-deverrouiller") { son(); deverrouiller(); return; }
-        if (vue === "verrou") return;                     // rien ne s'ouvre sans le mot de passe
+        if (a === "param-sons-livre") { window.ouvrirSonsLivre(); return; }
+        if (vue === "verrou") return;                     // outils réservés
         if (a === "param-menu") { son(); montrer("menu"); return; }
         if (a === "param-verrouiller") { son(); montrer("verrou"); return; }
         if (a === "param-dev") {

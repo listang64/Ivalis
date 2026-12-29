@@ -291,20 +291,28 @@
     // Les prises de papier et de cuir partagent un seul MP3. Chaque case
     // inclut une marge silencieuse de part et d'autre pour la découpe.
     const prisesLivre = {
-        //                 départ (ms), pas (ms), nombre de prises
-        "page-prise":      [    0, 310, 6],
-        "page-pli":        [ 1860, 520, 6],
-        "page-tourne":     [ 4980, 510, 6],
-        "pages-defilent":  [ 8040, 670, 3],
-        "livre-ouverture": [10050,1450, 2]
+        "page-prise": { depart: 0, pas: 310, titre: "Prise du coin",
+            noms: ["Coin froissé", "Contact léger", "Bord soulevé", "Effleurement", "Doigt glissé", "Friction douce"] },
+        "page-pli": { depart: 1860, pas: 520, titre: "Pli de la feuille",
+            noms: ["Pli souple", "Papier de soie", "Arche légère", "Frémissement", "Pli discret", "Fibre tendue"] },
+        "page-tourne": { depart: 4980, pas: 510, titre: "Retombée",
+            noms: ["Bord flottant", "Pose feutrée", "Voile de papier", "Glissement", "Pose brève", "Dernier souffle"] },
+        "pages-defilent": { depart: 8040, pas: 670, titre: "Feuilletage rapide",
+            noms: ["Éventail", "Au pouce", "En cascade"] },
+        "livre-ouverture": { depart: 10050, pas: 1450, titre: "Ouverture de la couverture",
+            noms: ["Cuir souple", "Vieux cuir"] }
     };
+    function plageLivre(id, index) {
+        const { depart, pas } = prisesLivre[id];
+        return { debut: (depart + index * pas + 10) / 1000, duree: (pas - 20) / 1000 };
+    }
     const echantillons = {};
     window.ECHANTILLONS_FABRIQUE = echantillons;
     window.echantillonPret = id => !!echantillons[id];
 
     // Décoder pendant le chargement, sans démarrer le son avant le premier
     // toucher. Si le navigateur l'exige, terminer avec le contexte du jeu.
-    const fichierLivre = typeof fetch === "function" && fetch("audio/livre-690.mp3")
+    const fichierLivre = typeof fetch === "function" && fetch("audio/livre-692.mp3")
         .then(r => {
             if (!r.ok) throw new Error("HTTP " + r.status);
             return r.arrayBuffer();
@@ -359,8 +367,7 @@
             const retard = Math.max(0, ctx.currentTime - t);
             // Une connexion lente ne doit pas rejouer des gestes déjà passés.
             if (!b || retard > (id === "livre-ouverture" ? .32 : .075) || !volume()) return;
-            const [depart, pas, nombre] = prisesLivre[id];
-            const index = choisirPrise(id, nombre);
+            const index = choisirPrise(id, prisesLivre[id].noms.length);
             const src = ctx.createBufferSource(), gain = ctx.createGain();
             src.buffer = b;
             src.playbackRate.value = id === "livre-ouverture" ? 1 : .98 + Math.random() * .04;
@@ -379,12 +386,43 @@
                 pliEnCours = gain;
                 src.onended = () => { if (pliEnCours === gain) pliEnCours = null; };
             }
-            const debut = (depart + index * pas + 10) / 1000;
-            src.start(ctx.currentTime, debut + retard, (pas - 20) / 1000 - retard);
+            const { debut, duree } = plageLivre(id, index);
+            src.start(ctx.currentTime, debut + retard, duree - retard);
         }
         if (echantillons[id]) lire(echantillons[id]);
         else if (fichierLivre) preparerLivre(ctx).then(lire);
     }
+    // Paramètres → Son. Les écoutes fixes ne changent jamais la série aléatoire du jeu.
+    window.SONS_LIVRE = {
+        prises: prisesLivre, plage: plageLivre,
+        charger() {
+            const ctx = audio();
+            return ctx && preparerLivre(ctx);
+        },
+        ecouter(choix, fin) {
+            const ctx = audio();
+            if (!ctx || !volume()) return null;
+            const sortie = ctx.createGain();
+            sortie.gain.value = volume();
+            sortie.connect(ctx.destination);
+            const t = ctx.currentTime;
+            const sons = choix.map(({ id, index, decalage }) => {
+                const { debut, duree } = plageLivre(id, index);
+                const src = ctx.createBufferSource();
+                src.buffer = echantillons[id];
+                src.connect(sortie);
+                src.start(t + decalage, debut, duree);
+                return src;
+            });
+            const dernier = sons[sons.length - 1];
+            dernier.onended = () => { sortie.disconnect(); fin(); };
+            return () => {
+                dernier.onended = () => sortie.disconnect();
+                sortie.gain.setTargetAtTime(0, ctx.currentTime, .003);
+                sons.forEach(src => src.stop(ctx.currentTime + .016));
+            };
+        }
+    };
     function volume() {
         const r = window.PARAMETRES_AUDIO || { interface: 1, general: 1 };
         const v = (Number(r.interface) || 0) * (Number(r.general) || 0);

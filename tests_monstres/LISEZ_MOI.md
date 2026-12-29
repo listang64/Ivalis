@@ -13152,6 +13152,12 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v692 — Papier léger et écoute des sons du livre
+Nico trouvait les feuilles trop lourdes et voulait pouvoir identifier chaque bruitage dans les paramètres.
+- `audio/livre-692.mp3` et `fabrique_sons.js` réunissent 21 nouvelles prises de papier fin montées à partir de bruitages créés avec Sound et deux ouvertures de cuir rééquilibrées. Le tirage en jeu reste indépendant des écoutes.
+- `sons_livre.js`, `sons_livre.css`, `grimoire_parametres.js` et `index.html` ajoutent Son aux paramètres. Chaque prise a un nom et un numéro. Écouter la page combine les trois prises choisies sans changer le réglage de la partie.
+- Bancs `sons_parametres` (23 boutons, réécoute et page complète, écran tactile, portrait, fermeture et volume muet), `sons_livre`, `fabrique_sons`, `versions_modules`, `corrections_v691` et `corrections_v689`. Écoute du rendu Web Audio et comparaison du niveau des graves.
+
 ## v691 — Combat : voile noir sous les effets de la bannière, bouclier en fondu
 Nico : « un léger assombri noir sous les effets de la bannière à gauche » ; « quand le bouclier apparaît et disparaît, je veux que les jauges
 apparaissent et disparaissent en fondu fluide et que son encart jauge s'agrandisse et rapetisse en fluide animation ».
