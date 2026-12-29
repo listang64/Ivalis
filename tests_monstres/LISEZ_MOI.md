@@ -13152,6 +13152,12 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v690 — Le son des pages et de la reliure
+Nico veut entendre le coin saisi, le papier qui plie et la feuille qui se pose, avec un son différent pour la couverture et des variations à chaque geste.
+- `audio/livre-690.mp3` et `fabrique_sons.js` regroupent 23 extraits de bruitages créés avec Sound et montés pour le jeu. Six variantes par étape, trois liasses et deux ouvertures de couverture. Le tirage évite les reprises consécutives.
+- `grimoire.js` suit le pli réel de StPageFlip. Le cuir accompagne l'ouverture, un coin relâché ne déclenche pas la pose et les changements rapides d'onglet n'empilent pas les sons.
+- `sons_livre.mjs` utilise le son réel de la partie simulée sous Chromium. Gestes à la souris et au toucher, annulation, tours automatiques, feuilletage, signal mixé, deux volumes coupés séparément et vérification de trois séries de prises. Écoute du montage et de la sortie Web Audio. Bancs `fabrique_sons`, `corrections_v688`, `corrections_v689` et `versions_modules` vérifiés.
+
 ## v689 — Test IA : l'onglet « Carte de combat »
 Nico : « dans Test IA, un onglet pour tester la map génération en récit », avec la scène et le prompt de style visibles et modifiables,
 « et le changer la change aussi la génération dans le jeu », et un bouton pour générer l'image.

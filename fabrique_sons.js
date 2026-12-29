@@ -282,61 +282,109 @@
     function audio() {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) return null;
-        if (!contexte) { try { contexte = new Ctx(); } catch (e) { return null; } decoderEchantillons(); }
+        if (!contexte) { try { contexte = new Ctx(); } catch (e) { return null; } }
         if (contexte.state === "suspended") contexte.resume().catch(() => {});
         return contexte;
     }
 
-    // --- LES ÉCHANTILLONS (v299) ---------------------------------------------
-    //  Quelques sons enregistrés, joués par la Fabrique comme ses fabrications
-    //  (même volume, même contexte). Le fichier se télécharge dès la page
-    //  prête, il se décode quand le son s'ouvre (au premier geste) ; tant qu'il
-    //  n'est pas prêt (ou s'il ne vient pas), la fabrication de secours joue.
-    //  Nico : « pour le bruit de posage, tu peux récupérer mon vieux son de
-    //  bruit de parchemin ? » — la page du grimoire qui se pose.
-    const SOURCES_ECHANTILLONS = {
-        // (v389) Nico : « on change juste le son quand la page se tourne, mets celui-là partout ».
-        "page-tourne": globalThis.IMAGES.url("son:PAPRHndl_Pages_qu_on_tourne_7_ID_2214__LaSonotheque.fr_crk7oh.wav", "aucune")
+    // --- LE LIVRE (v690) ---------------------------------------------------
+    // Les prises de papier et de cuir partagent un seul MP3. Chaque case
+    // inclut une marge silencieuse de part et d'autre pour la découpe.
+    const prisesLivre = {
+        //                 départ (ms), pas (ms), nombre de prises
+        "page-prise":      [    0, 310, 6],
+        "page-pli":        [ 1860, 520, 6],
+        "page-tourne":     [ 4980, 510, 6],
+        "pages-defilent":  [ 8040, 670, 3],
+        "livre-ouverture": [10050,1450, 2]
     };
-    const ECHANTILLONS = {};          // id → AudioBuffer décodé
-    const BRUTS = {};                 // id → ArrayBuffer téléchargé, en attente du contexte
-    function decoderEchantillons() {
-        if (!contexte) return;
-        Object.keys(BRUTS).forEach(id => {
-            const brut = BRUTS[id];
-            delete BRUTS[id];
-            const fini = (b) => { if (b) ECHANTILLONS[id] = b; };
-            const rate = (e) => console.warn("La Fabrique : l'échantillon « " + id + " » ne se décode pas", e);
-            try {
-                const p = contexte.decodeAudioData(brut, fini, rate);    // la forme à rappels : le vieux Safari
-                if (p && typeof p.catch === "function") p.catch(() => {});
-            } catch (e) { rate(e); }
-        });
+    const echantillons = {};
+    window.ECHANTILLONS_FABRIQUE = echantillons;
+    window.echantillonPret = id => !!echantillons[id];
+
+    // Décoder pendant le chargement, sans démarrer le son avant le premier
+    // toucher. Si le navigateur l'exige, terminer avec le contexte du jeu.
+    const fichierLivre = typeof fetch === "function" && fetch("audio/livre-690.mp3")
+        .then(r => {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.arrayBuffer();
+        }).catch(e => { console.warn("Ivalis : bruitages du livre indisponibles", e); return null; });
+    let decodageLivre;
+    function preparerLivre(ctx) {
+        if (!decodageLivre && fichierLivre) {
+            decodageLivre = fichierLivre.then(octets => {
+                if (!octets) return null;
+                return new Promise((ok, echec) => ctx.decodeAudioData(octets.slice(0), ok, echec));
+            }).then(b => {
+                if (b) for (const id of Object.keys(prisesLivre)) echantillons[id] = b;
+                return b;
+            }).catch(e => {
+                if (ctx !== contexte) decodageLivre = null;
+                else console.warn("Ivalis : décodage du livre impossible", e);
+                return null;
+            });
+        }
+        return decodageLivre;
     }
-    function telechargerEchantillons() {
-        if (typeof fetch !== "function") return;
-        Object.entries(SOURCES_ECHANTILLONS).forEach(([id, url]) => {
-            fetch(url).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); })
-                .then(brut => { BRUTS[id] = brut; decoderEchantillons(); })
-                .catch(e => console.warn("La Fabrique : l'échantillon « " + id + " » n'arrive pas", e));
-        });
+    const HorsLigne = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (HorsLigne) {
+        try { preparerLivre(new HorsLigne(1, 1, 48000)); } catch (e) { /* premier geste */ }
     }
-    if (document.readyState === "complete") setTimeout(telechargerEchantillons, 0);
-    else window.addEventListener("load", telechargerEchantillons);
-    // Joue l'échantillon s'il est prêt ; sinon, rend la main à la fabrication.
-    function jouerEchantillon(ctx, sortie, id, gain) {
-        const b = ECHANTILLONS[id];
-        if (!b) return false;
-        const src = ctx.createBufferSource();
-        src.buffer = b;
-        const g = ctx.createGain();
-        g.gain.value = gain === undefined ? 1 : gain;
-        src.connect(g).connect(sortie);
-        src.start(ctx.currentTime);
-        return true;
+
+    // Un tirage sans remise par bruit, sans répétition à la jonction de
+    // deux séries. Le coin, le pli et la pose varient indépendamment.
+    const tirages = {};
+    function choisirPrise(id, nombre) {
+        const serie = tirages[id] || (tirages[id] = { reste: [], dernier: -1 });
+        if (!serie.reste.length) {
+            serie.reste = Array.from({ length: nombre }, (_, i) => i);
+            // On n'ouvre souvent la couverture qu'une fois par chargement.
+            if (id === "livre-ouverture") {
+                try { serie.dernier = Number(sessionStorage.getItem("ivalis_derniere_reliure") ?? -1); } catch (e) {}
+            }
+        }
+        const eviter = serie.reste.length === nombre && serie.dernier >= 0 && serie.dernier < nombre;
+        let i = Math.floor(Math.random() * (serie.reste.length - (eviter ? 1 : 0)));
+        if (eviter && i >= serie.dernier) i++;
+        serie.dernier = serie.reste.splice(i, 1)[0];
+        if (id === "livre-ouverture") {
+            try { sessionStorage.setItem("ivalis_derniere_reliure", String(serie.dernier)); } catch (e) {}
+        }
+        return serie.dernier;
     }
-    window.ECHANTILLONS_FABRIQUE = ECHANTILLONS;
-    window.echantillonPret = (id) => !!ECHANTILLONS[id];
+    let pliEnCours;
+    function jouerPapier(ctx, sortie, id) {
+        const t = ctx.currentTime;
+        function lire(b) {
+            const retard = Math.max(0, ctx.currentTime - t);
+            // Une connexion lente ne doit pas rejouer des gestes déjà passés.
+            if (!b || retard > (id === "livre-ouverture" ? .32 : .075) || !volume()) return;
+            const [depart, pas, nombre] = prisesLivre[id];
+            const index = choisirPrise(id, nombre);
+            const src = ctx.createBufferSource(), gain = ctx.createGain();
+            src.buffer = b;
+            src.playbackRate.value = id === "livre-ouverture" ? 1 : .98 + Math.random() * .04;
+            gain.gain.value = .92 + Math.random() * .08;
+            if (retard > .01) {
+                const niveau = gain.gain.value;
+                gain.gain.setValueAtTime(0, ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(niveau, ctx.currentTime + .008);
+            }
+            src.connect(gain).connect(sortie);
+            // Un geste très rapide peut déjà poser la feuille au milieu du pli.
+            if (id === "page-tourne" && pliEnCours && pliEnCours.context === ctx) {
+                pliEnCours.gain.setTargetAtTime(0, ctx.currentTime, .052);
+            }
+            if (id === "page-pli") {
+                pliEnCours = gain;
+                src.onended = () => { if (pliEnCours === gain) pliEnCours = null; };
+            }
+            const debut = (depart + index * pas + 10) / 1000;
+            src.start(ctx.currentTime, debut + retard, (pas - 20) / 1000 - retard);
+        }
+        if (echantillons[id]) lire(echantillons[id]);
+        else if (fichierLivre) preparerLivre(ctx).then(lire);
+    }
     function volume() {
         const r = window.PARAMETRES_AUDIO || { interface: 1, general: 1 };
         const v = (Number(r.interface) || 0) * (Number(r.general) || 0);
@@ -451,45 +499,12 @@
             // le frottement, plus sourd, du papier sous la main
             bruit(ctx, s, { duree, filtre: "lowpass", freq: 900, q: 0.7, gain: 0.07, forme: "cloche" });
         },
-        // LE GRIMOIRE (v298) : Nico, « des bruits de pages tournées, pour quand
-        // on commence à prendre un bout de page et quand la page se tourne
-        // complètement ». Deux bruits de papier, fabriqués ici.
-        // La prise : les doigts saisissent le coin — un froissement bref et
-        // sec, fait de petits craquements serrés.
-        "page-prise"(ctx, s) {
-            const t = ctx.currentTime, duree = 0.2;
-            const n = Math.floor(ctx.sampleRate * duree);
-            const tampon = ctx.createBuffer(1, n, ctx.sampleRate), d = tampon.getChannelData(0);
-            let craque = 0;
-            for (let i = 0; i < n; i++) {
-                const x = i / n;
-                if (Math.random() < 0.004) craque = 0.6 + 0.4 * Math.random();    // un craquement
-                craque *= 0.996;
-                const env = Math.min(1, x / 0.04) * Math.pow(1 - x, 1.6);
-                d[i] = (Math.random() * 2 - 1) * env * (0.25 + craque);
-            }
-            const src = ctx.createBufferSource();
-            src.buffer = tampon;
-            const f = ctx.createBiquadFilter();
-            f.type = "bandpass"; f.Q.value = 0.8; f.frequency.value = 3200;
-            const aigu = ctx.createBiquadFilter();
-            aigu.type = "highpass"; aigu.frequency.value = 1100;
-            const g = ctx.createGain();
-            g.gain.value = 0.55;
-            src.connect(f).connect(aigu).connect(g).connect(s);
-            src.start(t);
-        },
-        // La page qui se pose (v299) : elle joue quand la page a fini de
-        // tourner, et c'est le vieux bruit de parchemin de Nico
-        // (clik_bouton_aniy88.mp3, l'échantillon). En attendant qu'il arrive :
-        // un bref froissement, puis la page qui retombe à plat (un « flap »).
-        // (v389) Le nouveau son de Nico (« Pages qu'on tourne », La Sonothèque).
-        "page-tourne"(ctx, s) {
-            if (jouerEchantillon(ctx, s, "page-tourne", 1)) return;
-            bruit(ctx, s, { duree: 0.16, filtre: "bandpass", q: 0.8, balayage: [2600, 1200], gain: 0.22, forme: "cloche" });
-            bruit(ctx, s, { debut: 0.1, duree: 0.13, filtre: "lowpass", freq: 520, q: 0.9, gain: 0.55, forme: "chute" });
-            bruit(ctx, s, { debut: 0.1, duree: 0.07, filtre: "bandpass", freq: 1800, q: 1.2, gain: 0.12, forme: "chute" });
-        },
+        // Le cuir, la feuille et la liasse ont des timbres distincts.
+        "livre-ouverture"(ctx, s) { jouerPapier(ctx, s, "livre-ouverture"); },
+        "page-prise"(ctx, s) { jouerPapier(ctx, s, "page-prise"); },
+        "page-pli"(ctx, s) { jouerPapier(ctx, s, "page-pli"); },
+        "page-tourne"(ctx, s) { jouerPapier(ctx, s, "page-tourne"); },
+        "pages-defilent"(ctx, s) { jouerPapier(ctx, s, "pages-defilent"); },
         // LE RÉCIT DU LIVRE (v300). La plume qui écrit sur le parchemin : un
         // grattement bref (le livre en enchaîne pendant que le texte s'écrit,
         // grimoire_recit.js) — un frottement aigu, granuleux, qui accroche.
@@ -513,20 +528,6 @@
             g.gain.value = 0.16;
             src.connect(f).connect(g).connect(s);
             src.start(t);
-        },
-        // LES PAGES QUI DÉFILENT (v304) : une liasse de feuilles feuilletée
-        // très vite — une suite de petits claquements de papier, serrés, qui
-        // s'éclaircissent puis s'apaisent.
-        "pages-defilent"(ctx, s) {
-            // (v389) Nico : le son de la page qui tourne « partout » — aussi quand les pages défilent.
-            if (jouerEchantillon(ctx, s, "page-tourne", 1)) return;
-            const n = 11;
-            for (let k = 0; k < n; k++) {
-                const x = k / (n - 1);
-                bruit(ctx, s, { debut: k * 0.045 + Math.random() * 0.012, duree: 0.06 + Math.random() * 0.03, filtre: "bandpass", q: 0.9,
-                                balayage: [1400 + x * 900, 3200 + Math.random() * 900], gain: 0.2 * (1 - 0.45 * Math.abs(x - 0.4)), forme: "cloche" });
-            }
-            bruit(ctx, s, { duree: 0.6, filtre: "lowpass", freq: 900, q: 0.6, gain: 0.05, forme: "cloche" });
         },
         // Papier qui prend feu, grondement du foyer et fibres sèches qui éclatent.
         "feuillet-en-flammes"(ctx, s) {

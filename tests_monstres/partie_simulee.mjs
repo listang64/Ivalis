@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const RACINE = fileURLToPath(new URL('../', import.meta.url)).slice(0, -1);
-const TYPES = { '.svg': 'image/svg+xml', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
+const TYPES = { '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 const FAUX_APP = `export const initializeApp = () => ({}); export const getApp = () => ({});`;
 // Firestore en mémoire : window.__docs { "Col/id": data } ; les écritures et les effacements y sont notés.
 const FAUX_FIRESTORE = `
@@ -47,7 +47,7 @@ const FAUX_FIRESTORE = `
 `;
 
 const { chromium } = await import(process.env.PLAYWRIGHT || "playwright");
-export async function testerEnPartie(verifier) {
+export async function testerEnPartie(verifier, { avantOuverture, sons = false } = {}) {
 const b = await chromium.launch({executablePath: process.env.CHROMIUM});
 try {
     const p = await b.newPage({ hasTouch:true,viewport: { width: 1280, height: 920 } });
@@ -68,9 +68,10 @@ try {
              export const sendPasswordResetEmail = async () => {}; export const setPersistence = async () => {}; export const browserLocalPersistence = {};
              export const GoogleAuthProvider = class {}; export const signInWithPopup = async () => ({}); export const sendEmailVerification = async () => {};` }));
     const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
+    if (avantOuverture) await avantOuverture(p);
     await p.goto(base + '/index.html',{timeout:90000,waitUntil:'domcontentloaded'}); await p.waitForTimeout(1500);
-    await p.evaluate(() => {
-      window.jouerSonClic = () => {}; window.jouerSonEvenement = () => true; window.alert = () => {}; window.confirm = () => true;
+    await p.evaluate(sonActif => {
+      window.jouerSonClic = () => {}; if (!sonActif) window.jouerSonEvenement = () => true; window.alert = () => {}; window.confirm = () => true;
       localStorage.setItem("ID_JOUEUR_COURANT", "J1");
       window.COMPTE_JOUEUR = { nom: "Ben", email: "", admin: false };
       window.LISTE_PARTIES_CACHE = [{ id: "P1", nom: "Les Lames d'Héra" }];
@@ -81,7 +82,7 @@ try {
         entrerDansPartie: (id) => { window.ID_PARTIE_COURANTE = id; document.getElementById("ecran-jeu").style.display = "block"; } };
       document.querySelectorAll('body > div[id^="ecran-"]').forEach(e => { if (e.id !== "ecran-grimoire") e.style.display = "none"; });
       window.afficherGrimoire();
-    });
+    }, sons);
 
     const wait=ms=>p.waitForTimeout(ms)
     const play=async()=>{

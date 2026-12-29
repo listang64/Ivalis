@@ -742,6 +742,14 @@
             startPage: pageDepart || 0
         });
         pageFlip.loadFromHTML(livre.querySelectorAll(".page-grimoire"));
+        // Un pli suit le geste, même si le lecteur s'arrête sur le coin.
+        // Le feuilletage rapide a déjà son propre son de liasse.
+        let papier = null;
+        function plierFeuille() {
+            if (papier !== "coin") return;
+            papier = "pli";
+            bruitPage("page-pli");
+        }
         // v333 : UNE PAGE TOURNE EN ENTIER. StPageFlip date le début d'un geste à
         // la dernière image dessinée : lancé juste après une tâche lourde (l'entrée
         // en partie prépare une trentaine de pages), le geste semblait déjà fini et
@@ -751,7 +759,13 @@
             if (rendu && typeof rendu.startAnimation === "function" && typeof rendu.render === "function") {
                 const debuter = rendu.startAnimation.bind(rendu), dessiner = rendu.render.bind(rendu);
                 rendu.startAnimation = (...a) => { debuter(...a); if (rendu.animation) rendu.animation.startedAt = null; };
-                rendu.render = (t) => { if (rendu.animation && rendu.animation.startedAt === null) rendu.animation.startedAt = t; dessiner(t); };
+                rendu.render = (t) => {
+                    if (rendu.animation && rendu.animation.startedAt === null) rendu.animation.startedAt = t;
+                    dessiner(t);
+                    if (papier === "coin" && pageFlip.getFlipController().getCalculation()?.getFlippingProgress() >= 26) {
+                        plierFeuille();
+                    }
+                };
             }
         } catch (e) {}
         // (v386) LE LIVRE NE SE REDESSINE PLUS QUAND IL NE BOUGE PAS. StPageFlip redessinait toutes
@@ -785,18 +799,21 @@
             }
         } catch (e) {}
         pageFlip.on("flip", (e) => surTourne(Number(e.data)));
-        // LES BRUITS DE PAGES (fabrique_sons.js) : le doigt qui saisit une page
-        // (v298), puis la page qui se pose de l'autre côté — le vieux bruit de
-        // parchemin de Nico (v299 : « pour le bruit de posage, récupère mon vieux
-        // son de parchemin »). Une page relâchée qui retombe ne se pose pas.
-        let etatAvant = "read";
         pageFlip.on("changeState", (e) => {
             const etat = String(e.data);
-            if (etat === "user_fold" && etatAvant !== "user_fold" && etatAvant !== "flipping") bruitPage("page-prise");
-            etatAvant = etat;
+            if (etat === "read") papier = null;  // coin relâché sans changer de page
+            if (!papier && !muet && (etat === "user_fold" || etat === "flipping")) {
+                papier = "coin";
+                bruitPage("page-prise");
+            }
             if (window.GRIMOIRE_PARAMETRES) window.GRIMOIRE_PARAMETRES.surEtat(etat);
         });
-        pageFlip.on("flip", () => bruitPage("page-tourne"));
+        pageFlip.on("flip", () => {
+            if (!papier) return;    // repositionnement, ouverture ou relecture du livre
+            plierFeuille();         // balayage plus rapide qu'une image
+            papier = null;
+            bruitPage("page-tourne");
+        });
         pageFlip.on("flip", () => pageTourneeOnglet());   // (v546) l'onglet de la double page ouverte (v548 : sauf après un onglet touché)
         brancherPrise();
         window.GRIMOIRE_PAGEFLIP = pageFlip;
@@ -884,6 +901,7 @@
         // L'ouverture demandée par le joueur garde le même geste sur PC et tablette,
         // même si le système réduit les animations. Le journal reste sous les gardes.
         scene.classList.add("ouverture");
+        bruitPage("livre-ouverture");
         livre.inert = true;
         etatOuvert(true);
         pageFlip.turnToPage(1);
