@@ -212,6 +212,13 @@
 }
 .hud-barre:not([hidden]) { display: grid; }
 .hud-barre[hidden] { display: none; }
+/* (v691) Nico : le bouclier apparaît et disparaît « en fondu fluide », la plaque s'agrandit et rapetisse avec lui.
+   La ligne reste en place, sans hauteur : elle s'ouvre puis se montre, s'efface puis se referme. */
+.hud-barre.bouclier { transition: height .5s ease, opacity .35s ease .18s, visibility 0s; }
+.hud-barre.bouclier[hidden] {
+  display: grid; height: 0; opacity: 0; visibility: hidden;
+  transition: height .5s ease .12s, opacity .35s ease, visibility 0s .62s;
+}
 .hud-barre.fatigue { --reflet: #ffecad; --couleur: #e8a325; --ombre: #905108; }
 .hud-barre.bouclier { --reflet: #9de7ff; --couleur: #2e9bf1; --ombre: #0c427e; }
 /* Trois petits médaillons émaillés, en relief sur le même rail. */
@@ -487,7 +494,10 @@
   font: 700 1.3em/1.16 var(--titre-combat); font-variant: small-caps; overflow-wrap: anywhere; text-wrap: balance;
   border-bottom: 1px solid; border-image: linear-gradient(90deg,transparent,#e4b873,transparent) 1;
 }
-#voile-tour-effets { width: 100%; margin-block: auto; padding-block: .35em; overflow-wrap: anywhere; }
+/* (v691) Un léger voile noir aux bords fondus, pour lire les effets sur n'importe quel tissu. */
+.effets-tour { width: 100%; margin-block: auto; border-radius: .6em; background: #0a050475; box-shadow: 0 0 .75em .5em #0a050475; }
+.effets-tour:not(:has(#voile-tour-effets:not(:empty))) { background: none; box-shadow: none; }
+#voile-tour-effets { width: 100%; padding-block: .35em; overflow-wrap: anywhere; }
 #voile-tour-effets div { margin-left: 0 !important; font-size: inherit !important; }
 #voile-tour-effets .encart-montant { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3em; font-weight: 700; font-size: 1.3em !important; line-height: 1.2; }
 #voile-tour-effets .encart-symbole { width: 1.25em; height: 1.25em; flex: none; filter: drop-shadow(0 1px 2px #000); }
@@ -600,5 +610,5 @@
 @media (prefers-reduced-motion: reduce) {
   #fenetre-combat :is(.piste-scintillement,.valeur-initiative,.piste-choix,.piste-choix span,.etendard,
     #detail-competence-combat,.ruban-fatigue i,.piste-frise button[data-cle="choix-carte"]) { animation: none; }
-  #fenetre-combat :is(#volet-competences,.hud-barre i,#menu-dev-combat,#commandes-combat,.etendard) { transition: none; }
+  #fenetre-combat :is(#volet-competences,.hud-barre i,.hud-barre.bouclier,#menu-dev-combat,#commandes-combat,.etendard) { transition: none; }
 }

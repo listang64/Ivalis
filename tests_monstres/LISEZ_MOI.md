@@ -13152,6 +13152,14 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v691 — Combat : voile noir sous les effets de la bannière, bouclier en fondu
+Nico : « un léger assombri noir sous les effets de la bannière à gauche » ; « quand le bouclier apparaît et disparaît, je veux que les jauges
+apparaissent et disparaissent en fondu fluide et que son encart jauge s'agrandisse et rapetisse en fluide animation ».
+- `index.html`, `interface_combat.css` : `.effets-tour` réunit les effets et la portée, sur un voile noir aux bords fondus (rien sans effet).
+- `interface_combat.css` : la ligne du bouclier garde sa place sans hauteur (`[hidden]` n'est plus un `display: none` pour elle) ; hauteur et
+  opacité s'animent, la plaque et l'avatar suivent. `interface_combat.js` : tombé, il s'efface sur « 0 / son maximum ».
+- Bancs : `corrections_v691.mjs` (nouveau), `interface_combat.mjs` (attend la fin du fondu).
+
 ## v690 — Le son des pages et de la reliure
 Nico veut entendre le coin saisi, le papier qui plie et la feuille qui se pose, avec un son différent pour la couverture et des variations à chaque geste.
 - `audio/livre-690.mp3` et `fabrique_sons.js` regroupent 23 extraits de bruitages créés avec Sound et montés pour le jeu. Six variantes par étape, trois liasses et deux ouvertures de couverture. Le tirage évite les reprises consécutives.

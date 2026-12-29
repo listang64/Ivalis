@@ -95,6 +95,7 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
         window.rafraichirAffichageCombat()
     })
     assert.equal(await p.getAttribute('#token-H1 .arc-sang','stroke-dashoffset'),'70')
+    await wait(800) // (v691) La ligne du bouclier se referme en fondu.
     assert.equal(await p.locator('.hud-barre:visible').count(),2)
     assert.ok(await p.locator('#hud-cartouche').evaluate(e=>e.offsetHeight)<hauteurAvecBouclier,'La ligne vide du bouclier doit disparaître')
     assert.equal(await p.innerText('.hud-barre.vie b'),'24 / 80')

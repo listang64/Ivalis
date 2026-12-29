@@ -334,6 +334,8 @@
         function jauge(type, n, max) {
             const barre = hud.querySelector("." + type);
             if (type === "bouclier") barre.hidden = !(n > 0);
+            // Le bouclier tombé s'efface sur « 0 / son maximum » (interface_combat.css).
+            if (barre.hidden) max = Number(barre.getAttribute("aria-valuemax")) || max;
             const cle = n + " / " + max;
             if (barre.dataset.valeur === cle) return;
             barre.dataset.valeur = cle;

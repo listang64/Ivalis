@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="voyage_rp.css?v=4">
   <link rel="stylesheet" href="studio_marche.css?v=1">
   <link rel="stylesheet" href="fiches_monstres.css?v=1">
-  <link rel="stylesheet" href="interface_combat.css?v=3">
+  <link rel="stylesheet" href="interface_combat.css?v=4">
 
  
   <!-- ===================================================================== -->
@@ -826,8 +826,10 @@
                     <span class="filigrane-tour" aria-hidden="true"></span>
                     <span class="pion-tour"><img id="voile-tour-pion" alt=""></span>
                     <div id="voile-tour-carte"></div>
-                    <div id="voile-tour-effets"></div>
-                    <div class="visee-tour"><div id="voile-tour-zone"></div><div id="voile-tour-distance" style="display: none;"></div></div>
+                    <div class="effets-tour">
+                        <div id="voile-tour-effets"></div>
+                        <div class="visee-tour"><div id="voile-tour-zone"></div><div id="voile-tour-distance" style="display: none;"></div></div>
+                    </div>
                     <div id="voile-tour-attente"></div>
                     <span class="pointe-etendard" aria-hidden="true"></span>
                 </div>
@@ -1921,7 +1923,7 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=559"></script>
+<script src="trace_combat.js?v=560"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -1967,7 +1969,7 @@
      périmée, autant s'en apercevoir avant d'avoir chargé le jeu entier.
      Elle ne touche jamais au localStorage — les clés d'API restent en place. -->
 <script src="mise_a_jour.js?v=1"></script>
-<script src="interface_combat.js?v=3"></script>
+<script src="interface_combat.js?v=4"></script>
 <!-- LE NOYAU PUR DU COMBAT : la forme de l'état, les dés à graine et les
      invariants. Il ne connaît ni Firebase ni le navigateur, et c'est le socle
      de la nouvelle architecture. `voirEtat()` dans la console. -->
