@@ -2093,7 +2093,7 @@ function veiller() {
 }
 setTimeout(veiller, 300);
 
-window.GRIMOIRE_FICHES = { htmlFicheDroite, typesDeCompetence, aquarelleBanniere, teintesCaracs: TEINTES_CARACS, corpsDeCarte,   // (v508) le combat dessine ses bannières et son post-it comme la fiche
+window.GRIMOIRE_FICHES = { typesDeCompetence, aquarelleBanniere, teintesCaracs: TEINTES_CARACS, corpsDeCarte,   // (v508) le combat dessine ses bannières et son post-it comme la fiche
     agir, transitionForge,
     ouvrir: (id, onglet) => ouvrirHeros(id, onglet),
     // (v479) Plus de pages de clans : la page du Groupe, où est le menu « Mon héros principal ».

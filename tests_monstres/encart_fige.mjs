@@ -153,59 +153,7 @@ console.log("\n1. LE BOUTON OK : PETIT, CENTRÉ, JUSTE SOUS LA PISTE D'INITIATIV
   await p.waitForTimeout(600);
 }
 
-// =========================================================================
-console.log("\n2. LES NOMBRES DE NICO SONT DANS LE CODE");
-// =========================================================================
-const FIGES = {
-  encart:        { gauche: 52, bas: -8, largeur: 740 },
-  encartFond:    { x: -1.5, y: 16, echelle: 68 },
-  encartPion:    { x: -2.5, y: 34, taille: 41 },
-  encartAvatar:  { x: -8.5, bas: 0, hauteur: 62 },
-  encartEtats:   { x: -3.5, y: 78, largeur: 22, taille: 5, ecart: 1.4 },
-  encartNom:     { x: 2, y: 85, taille: 8 },   // v265 : un peu plus à droite
-  encartCarte:   { x: 33, y: 46, taille: 3.6 },
-  encartDetail:  { x: 40, y: 53, taille: 2.1, largeur: 74 },
-  encartAttente: { x: 39.5, y: 90, taille: 2.5 }
-};
-{
-  const r = await p.evaluate((g) => { const o = {}; g.forEach(k => o[k] = window.REGLAGES_HUD[k]); return o; }, Object.keys(FIGES));
-  for (const [cle, val] of Object.entries(FIGES))
-    verifier(`${cle} = ${JSON.stringify(val)}`, JSON.stringify(r[cle]) === JSON.stringify(val), JSON.stringify(r[cle]));
-}
-
-// =========================================================================
-console.log("\n3. ET L'ÉCRAN LES APPLIQUE (écran 1366×1024, plaque de 740 px)");
-// =========================================================================
-{
-  await p.setViewportSize({ width: 1366, height: 1024 });
-  const m = await p.evaluate(async () => {
-    window.CACHE_COMPETENCES_GLOBAL = { M1: { C_M1: { Nom: "Hurlement putride",
-      Composants: { actions: [{ zoneHexes: [{ q: 0, r: 0 }] }] },
-      Effets_Compiles: [{ nom: "Mot de pouvoir", desc: "9 dégâts", isMod: false }] } } };
-    window.PARTIE_DATA = { Phase_Combat: "Resolution", Tour_Combat: 1, Ordre_Initiative: ["H1", "M1"],
-      File_Attente_Combat: [{ idPersonnage: "M1", idCarte: "C_M1", initiative: 50 }] };
-    window.EVENEMENT_ATTENDU = { acteur: "M1", idCarte: "C_M1", manche: 1, v: 1 };
-    window.rafraichirVoileTour();
-    await new Promise(res => setTimeout(res, 700));
-    window.appliquerReglagesEncart();
-    const e = document.getElementById("voile-tour-encart").getBoundingClientRect();
-    const rel = (id) => { const b = document.getElementById(id).getBoundingClientRect();
-      return { x: (b.left - e.left) / e.width * 100, y: (b.top - e.top) / e.height * 100 }; };
-    return { gauche: e.left, largeur: e.width, nom: rel("voile-tour-nom"), carte: rel("voile-tour-carte"),
-             attente: rel("voile-tour-attente"), bas: rel("voile-tour-bas") };
-  });
-  const pres = (a, b) => Math.abs(a - b) <= 0.6;
-  verifier("la plaque fait 740 px, à 52 px du bord", pres(m.largeur, 740) && pres(m.gauche, 52),
-           `(${m.largeur.toFixed(1)} px, gauche ${m.gauche.toFixed(1)})`);
-  verifier("le nom du combattant est en bas à gauche (2 %, 85 % — v265)", pres(m.nom.x, 2) && pres(m.nom.y, 85),
-           `(${m.nom.x.toFixed(1)}, ${m.nom.y.toFixed(1)})`);
-  verifier("le nom de la technique au milieu (33 %, 46 %)", pres(m.carte.x, 33) && pres(m.carte.y, 46),
-           `(${m.carte.x.toFixed(1)}, ${m.carte.y.toFixed(1)})`);
-  verifier("le détail dessous (40 %, 53 %)", pres(m.bas.x, 40) && pres(m.bas.y, 53),
-           `(${m.bas.x.toFixed(1)}, ${m.bas.y.toFixed(1)})`);
-  verifier("la ligne d'attente en bas (39,5 %, 90 %)", pres(m.attente.x, 39.5) && pres(m.attente.y, 90),
-           `(${m.attente.x.toFixed(1)}, ${m.attente.y.toFixed(1)})`);
-}
+// (v688) L'encart noir est devenu la bannière du tour : voir corrections_v688.mjs.
 
 // =========================================================================
 console.log("\n4. LE BOUTON « ⚙ HUD » A DISPARU");
@@ -222,34 +170,6 @@ console.log("\n4. LE BOUTON « ⚙ HUD » A DISPARU");
   verifier("plus de fonction de réglage", r.fonction === "undefined", r.fonction);
   verifier("index.html ne charge plus l'outil", !/reglage_encart\.js/.test(fs.readFileSync(`${RACINE}/index.html`, "utf-8")));
   verifier("et le fichier est parti", !fs.existsSync(`${RACINE}/reglage_encart.js`));
-}
-
-// =========================================================================
-console.log("\n5. LES ÉTATS SOUS LE PORTRAIT SUIVENT LA FICHE, EN DIRECT");
-// =========================================================================
-//  Nico voyait son héros « en feu » sur l'encart alors qu'il n'avait plus
-//  aucun état : les icônes n'étaient redessinées qu'à l'ouverture du tour.
-{
-  const BRULE = "https://res.cloudinary.com/dlkjq4kvg/image/upload/q_auto,f_auto/v1788181101/IMG_2087_q6chof.png";
-  const icones = () => p.evaluate(() => document.querySelectorAll("#voile-tour-etats img").length);
-  await p.evaluate((icone) => {
-    const h = window.PERSOS_PARTIE.find(x => x.idPersonnage === "H1");
-    h.Etats_Alteres = [{ nom: "Brûlé", duree: 1, icone }, { nom: "Brûlé", duree: 1, icone }];
-    window.PARTIE_DATA = { Phase_Combat: "Resolution", Tour_Combat: 1, Ordre_Initiative: ["H1", "M1"],
-      File_Attente_Combat: [{ idPersonnage: "H1", idCarte: "C_H1", initiative: 60 }] };
-    window.EVENEMENT_ATTENDU = { acteur: "H1", idCarte: "C_H1", manche: 1, v: 2 };
-    window.rafraichirVoileTour();
-  }, BRULE);
-  await p.waitForTimeout(700);
-  verifier("héros brûlé : une seule icône de feu sous son portrait (pas deux)", (await icones()) === 1, String(await icones()));
-
-  // La brûlure tombe (fin de manche) : la fiche change, l'encart n'est PAS rouvert.
-  await p.evaluate(() => {
-    window.PERSOS_PARTIE.find(x => x.idPersonnage === "H1").Etats_Alteres = [];
-    window.rafraichirAffichageCombat();
-  });
-  await p.waitForTimeout(200);
-  verifier("la brûlure tombe : l'icône disparaît sans rouvrir le tour", (await icones()) === 0, String(await icones()));
 }
 
 verifier("aucune erreur dans la page", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));

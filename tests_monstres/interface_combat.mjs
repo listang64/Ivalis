@@ -54,7 +54,8 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
     assert.equal(await p.evaluate(()=>window.__hautBandeau),0,'Le bandeau doit rester en place à l’ouverture du combat')
     assert.equal(await p.locator('#fenetre-combat #menu-livre:visible').count(),1)
     assert.equal(await p.locator('.piste-tuile:visible').count(),6)
-    assert.equal(await p.locator('.arc-vie-pion:visible').count(),6)
+    const vies=()=>p.evaluate(()=>[...document.querySelectorAll('.arc-vie-pion')].filter(e=>getComputedStyle(e).opacity>.9).length)
+    assert.equal(await vies(),6,'À moi de choisir une compétence')
     assert.equal(await p.locator('.hud-barre:visible').count(),3)
     assert.equal(await p.locator('#hud-nom-heros').count(),0)
     assert.equal(await p.innerText('.hud-barre.bouclier b'),'12 / 15')
@@ -65,7 +66,9 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
             const cadre=document.getElementById('hud-cartouche').getBoundingClientRect()
             if (Math.abs(cadre.right-avatar.right)>6 || innerWidth-cadre.right>6 || innerHeight-cadre.bottom>6)
                 throw Error("Portrait et jauges mal alignés")
-            return [avatar.bottom,pv.top,pv.bottom]
+            // Un portrait en pied est baissé de moitié, ses jambes sont coupées à la même ligne (v688).
+            const rond=document.getElementById('hud-avatar-heros').classList.contains('portrait-rond')
+            return [avatar.bottom-(rond?0:avatar.height/2),pv.top,pv.bottom]
         })
         assert.ok(bas>=hautVie && bas<=basVie,'Bas du portrait en dehors de la ligne des PV '+[bas,hautVie,basVie])
     }
@@ -77,18 +80,11 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
     })
     await verifierBasAvatar()
     assert.equal(await p.locator('#token-H1 .arc-sang').evaluate(e=>getComputedStyle(e).strokeLinecap),'round')
-    await p.evaluate(()=>{
-        window.CARACS_PARTIE ||= {}
-        window.CARACS_PARTIE.H1={force:10,dex:12,con:10,int:16,sag:12,cha:8}
-        document.documentElement.style.setProperty('--image-page-droite','url("images/grimoire/page.webp")')
-    })
-    await p.tap('#hud-avatar-heros')
-    assert.equal(await p.locator('#fiche-porteur-combat .case-carac').count(),6)
-    assert.equal(await p.locator('#fiche-porteur-combat[open] .page-fiche-droite:visible').count(),1)
-    await wait(500)
+    // (v688) L'avatar n'ouvre plus rien, et laisse passer le doigt jusqu'au plateau.
+    assert.equal(await p.locator('#hud-avatar-heros').evaluate(e=>getComputedStyle(e).pointerEvents),'none')
+    assert.equal(await p.locator('#hud-avatar-heros[role], #fiche-porteur-combat').count(),0)
+    await wait(300)
     await capture('portrait')
-    await p.keyboard.press('Escape')
-    await p.evaluate(()=>{delete window.CARACS_PARTIE.H1})
     const hauteurAvecBouclier=await p.locator('#hud-cartouche').evaluate(e=>e.offsetHeight)
     const sousMenu='#sous-menu-livre .piste-frise '
     // Les jauges évoluent aussi sur réception d'une fiche, sans recréation du plateau.
@@ -160,9 +156,6 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
     await wait(430)
     await capture('detail')
     await verifierBasAvatar()
-    await p.tap('#hud-avatar-heros')
-    assert.equal(await p.locator('#fiche-porteur-combat[open]').count(),1)
-    await p.mouse.click(10,160)
     assert.equal(await p.locator('#volet-competences.detail-ouvert').count(),1)
     await p.tap('.detail-blason .gt-orbe')
     assert.equal(await p.locator('#info-orbe-combat:visible').count(),1)
@@ -318,15 +311,16 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
         window.PARTIE_DATA.File_Attente_Combat.shift()
         window.rafraichirAffichageCombat()
     })
-    assert.match(await p.getAttribute('#combat-hud-bas-droite','aria-label'),/Daphné/)
-    assert.doesNotMatch(await p.innerText('#combat-hud-bas-droite'),/Daphné/)
+    // (v688) Au tour d'un autre, mon avatar et mes jauges restent.
+    assert.match(await p.getAttribute('#combat-hud-bas-droite','aria-label'),/Léandros/)
     assert.equal(await p.locator(sousMenu+'button').count(),1)
-    assert.equal(await p.locator('.hud-barre:visible').count(),2)
+    assert.equal(await p.locator('.hud-barre:visible').count(),3)
     console.log('Déplacement, lancement, délai de fin de tour et changement de personnage validés')
     const lireCadre=()=>p.evaluate(()=>{
         const img=document.getElementById('image-map-vtt').getBoundingClientRect()
         const cont=document.getElementById('conteneur-plateau-vtt').getBoundingClientRect()
-        return [img.x,img.y,img.width,img.height,cont.width,cont.height].map(Math.round)
+        const haut=document.getElementById('menu-livre').getBoundingClientRect().bottom
+        return [img.x,img.y,img.width,img.height,cont.width,cont.height,haut].map(Math.round)
     })
     // Deux doigts sur le plateau, puis pincement très en dessous de la limite.
     const pincement=()=>p.evaluate(()=>{
@@ -353,9 +347,9 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
         await p.setViewportSize({width,height})
         await wait(410)
         await p.evaluate(()=>window.appliquerZoomVTT(.001,400,300))
-        let [x,y,w,h,W,H]=await lireCadre()
-        assert.equal(h,H)
-        assert.equal(y,0)
+        let [x,y,w,h,W,H,haut]=await lireCadre()
+        // La carte entière tient entre le bandeau et le bas de l'écran (v688).
+        assert.ok(haut>30 && Math.abs(h-(H-haut))<=1 && Math.abs(y-haut)<=1,[y,h,H,haut].join())
         assert.ok(x>=Math.min(0,W-w)-1&&x<=Math.max(0,W-w)+1)
         if (w>W) {
             assert.ok(x===0||Math.abs(x+w-W)<=1)
@@ -378,8 +372,9 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
                 window.VTT_POS_X=window.VTT_POS_Y=sens*100000
                 window.appliquerTransformPlateau()
             },sens)
-            const [x,y,w,h,W,H]=await lireCadre()
-            assert.ok(x<=0&&x+w>=W-1&&y<=0&&y+h>=H-1)
+            const [x,y,w,h,W,H,haut]=await lireCadre()
+            assert.ok(x<=0&&x+w>=W-1&&y+h>=H-1)
+            assert.ok(sens>0?Math.abs(y-haut)<=1:Math.abs(y+h-H)<=1,'Bords du haut et du bas '+[y,h,H,haut])
         }
         await p.tap(sousMenu+'[data-cle="competences"]')
         await wait(760)
@@ -429,13 +424,13 @@ await testerEnPartie(async ({p,wait,erreurs})=>{
     assert.ok(precedent<heros && heros<suivant)
     await p.click('#pilote-fleches .droite')
     assert.equal(await p.innerText('#arsenal-porteur'),'Daphné')
-    assert.equal(await p.locator('.etendard').count(),1)
+    assert.equal(await p.locator('#combat-liste-competences .etendard').count(),1)
     await p.evaluate(()=>{
         window.CACHE_COMPETENCES_GLOBAL.H2={C14:{Nom:'Garde',Effets_Compiles:[],Initiative:110,Fatigue:27}}
         window.PERSOS_PARTIE[1].deckEquipe=['C14']
         window.rafraichirAffichageCombat()
     })
-    assert.equal(await p.locator('.etendard').count(),2)
+    assert.equal(await p.locator('#combat-liste-competences .etendard').count(),2)
     await p.keyboard.press('Escape')
     await p.evaluate(()=>window.fermerToutesLesFenetres())
     await wait(350)

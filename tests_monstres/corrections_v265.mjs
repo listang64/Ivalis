@@ -229,41 +229,7 @@ titre("3. LA BULLE D'UN ÉTAT : SON NOM ET SES TOURS");
   verifier("un autre : « Glacé », « 1 Tour » — et la première bulle s'éteint", r.nom2 === "Glacé" && r.tours2 === "1 Tour" && r.premiereEteinte, JSON.stringify(r));
 }
 
-titre("4. LE NOM DANS L'ENCART : UN PEU PLUS À DROITE, JAMAIS SOUS UN ÉTAT");
-{
-  const r = await p.evaluate(async () => {
-    window.herosDuPoste = () => null;
-    const etats = ["Brûlé", "Glacé", "Électrifié", "Peur", "Étourdi", "Saignement"].map(n => ({ nom: n, duree: 2 }));
-    window.PERSOS_PARTIE[1].Etats_Alteres = etats;
-    window.CACHE_COMPETENCES_GLOBAL = { M1: { C1: { Nom: "Hurlement putride", Arme: "Magie", Fatigue: 40, Initiative: 50, Composants: { actions: [] },
-      Effets_Compiles: [{ nom: "Distorsion mentale", desc: "9 dégat brut", isMod: false }] } } };
-    window.PARTIE_DATA = { Phase_Combat: "Resolution", Tour_Combat: 1, Ordre_Initiative: ["H1", "M1"], File_Attente_Combat: [{ idPersonnage: "M1", idCarte: "C1", initiative: 50 }] };
-    window.EVENEMENT_ATTENDU = { acteur: "M1", idCarte: "C1", manche: 1, v: 1 };
-    window.__ou(() => window.rafraichirVoileTour(), null);
-    await new Promise(r2 => setTimeout(r2, 700));
-    window.__ou(() => window.appliquerReglagesEncart(), null);
-    window.__ou(() => window.rafraichirVoileTour(), null);
-    await new Promise(r2 => setTimeout(r2, 200));
-    const e = document.getElementById("voile-tour-encart").getBoundingClientRect();
-    const n = document.getElementById("voile-tour-nom").getBoundingClientRect();
-    const icones = [...document.getElementById("voile-tour-etats").children].map(x => x.getBoundingClientRect());
-    const touche = icones.filter(i => n.left < i.right - 1 && n.right > i.left + 1 && n.top < i.bottom - 1 && n.bottom > i.top + 1).length;
-    const boite = document.getElementById("voile-tour-etats").getBoundingClientRect();
-    const premiere = Math.max(...icones.map(i => i.bottom));
-    const res = { reglage: window.REGLAGES_HUD.encartNom.x, icones: icones.length, touche, nomX: +((n.left - e.left) / e.width * 100).toFixed(1),
-                  rangees: new Set(icones.map(i => Math.round(i.top))).size,
-                  basDesEtats: +((premiere - e.top) / e.height * 100).toFixed(1), hautReglé: window.REGLAGES_HUD.encartEtats.y,
-                  tailleIcone: +((icones[0] || { height: 0 }).height / e.height * 100).toFixed(1) };
-    window.EVENEMENT_ATTENDU = null;
-    window.PARTIE_DATA = { Phase_Combat: "Preparation", Tour_Combat: 1, File_Attente_Combat: [] };
-    window.__ou(() => window.rafraichirVoileTour(), null);
-    return res;
-  });
-  verifier("sa place réglée : un peu plus à droite (2 % au lieu de −5 %)", r.reglage === 2 && r.nomX >= 1.5, `${r.reglage} → ${r.nomX} %`);
-  verifier("six états, sur deux rangées : AUCUNE icône sous le nom", r.icones === 6 && r.rangees >= 2 && r.touche === 0, JSON.stringify(r));
-  verifier("les rangées en plus MONTENT : la plus basse reste à sa place réglée", Math.abs(r.basDesEtats - (r.hautReglé + r.tailleIcone)) <= 1.5,
-           `bas ${r.basDesEtats} % pour ${r.hautReglé} + ${r.tailleIcone}`);
-}
+// (v688) L'encart noir est devenu la bannière du tour : voir corrections_v688.mjs.
 
 titre("5. LA DISTORSION MENTALE : DES ONDES QUI DÉFORMENT, UNE CIBLE QUI SE TORD");
 {
@@ -313,9 +279,9 @@ titre("6. LES VERSIONS");
   verifier("version 265 ou plus (trace_combat.js, version.json)", vTrace >= 265 && vJson === vTrace, `${vTrace} / ${vJson}`);
   const v = (f) => [...html.matchAll(new RegExp('["/ ]' + f.replace(".", "\\.") + "\\?v=(\\d+)", "g"))].map(x => Number(x[1]));
   const ok = (f, min) => v(f).length > 0 && v(f).every(x => x >= min) && new Set(v(f)).size === 1;
-  verifier("combat.js v150+, animations_catalogue.js v21+, pont_combat.js v45+ (deux fois), hud_disposition.js v7+, style.css v96+",
-           ok("combat.js", 150) && ok("animations_catalogue.js", 21) && ok("pont_combat.js", 45) && ok("hud_disposition.js", 7) && ok("style.css", 96),
-           ["combat.js", "animations_catalogue.js", "pont_combat.js", "hud_disposition.js", "style.css"].map(f => v(f).join("/")).join(" · "));
+  verifier("combat.js v150+, animations_catalogue.js v21+, pont_combat.js v45+ (deux fois), style.css v96+",
+           ok("combat.js", 150) && ok("animations_catalogue.js", 21) && ok("pont_combat.js", 45) && ok("style.css", 96),
+           ["combat.js", "animations_catalogue.js", "pont_combat.js", "style.css"].map(f => v(f).join("/")).join(" · "));
 }
 
 verifier("aucune erreur dans la page", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));

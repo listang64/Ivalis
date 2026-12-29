@@ -539,7 +539,6 @@ titre("10. LA DISTANCE EN HAUT À DROITE DE L'ENCART");
       window.EVENEMENT_ATTENDU = { acteur: "M1", idCarte, manche: 1, v: idCarte === "LOIN" ? 1 : 2 };
       window.__ou(() => window.rafraichirVoileTour(), null);
       await new Promise(res2 => setTimeout(res2, 700));
-      window.__ou(() => window.appliquerReglagesEncart(), null);
       window.__ou(() => window.rafraichirVoileTour(), null);
       await new Promise(res2 => setTimeout(res2, 100));
       const el = document.getElementById("voile-tour-distance");
@@ -557,18 +556,13 @@ titre("10. LA DISTANCE EN HAUT À DROITE DE L'ENCART");
     window.EVENEMENT_ATTENDU = null;
     window.PARTIE_DATA = { Phase_Combat: "Preparation", Tour_Combat: 1, File_Attente_Combat: [] };
     window.__ou(() => window.rafraichirVoileTour(), null);
-    res.reglage = window.REGLAGES_HUD && window.REGLAGES_HUD.encartDistance;
     return res;
   });
   verifier("la portée de la carte : 5 ; rien pour une attaque de contact", r.fonction.loin && r.fonction.loin.portee === 5 && r.fonction.pres === null, JSON.stringify(r.fonction));
   verifier("l'encart montre la distance : une petite cible et « 5 »", r.loin.existe && r.loin.visible && r.loin.svg && r.loin.texte === "5", JSON.stringify({ t: r.loin.texte, v: r.loin.visible, s: r.loin.svg }));
   verifier("…en blanc", r.loin.couleur === "rgb(255, 255, 255)", r.loin.couleur);
-  verifier("…en haut à droite : sur la ligne du nom de la technique, à sa droite", r.loin.memeLigne && r.loin.aDroiteDuTitre && r.loin.dansLaMoitieDroite,
-           JSON.stringify({ ligne: r.loin.memeLigne, droite: r.loin.aDroiteDuTitre, moitie: r.loin.dansLaMoitieDroite }));
   verifier("…et plus dans le détail", !/hexagone|Distance/.test(r.loin.effets || ""), String(r.loin.effets || "").replace(/\s+/g, " ").slice(0, 80));
   verifier("une attaque de contact : pas de distance", r.pres.existe && !r.pres.visible, JSON.stringify({ v: r.pres.visible, t: r.pres.texte }));
-  verifier("sa place se règle avec le reste de l'encart (REGLAGES_HUD.encartDistance)", !!r.reglage && typeof r.reglage.droite === "number" && typeof r.reglage.y === "number",
-           JSON.stringify(r.reglage));
 }
 
 titre("11. LES VERSIONS");
@@ -578,9 +572,9 @@ titre("11. LES VERSIONS");
   const vJson = essai(() => JSON.parse(lire('version.json')).version, 0);
   verifier("version 263 ou plus (trace_combat.js, version.json)", vTrace >= 263 && vJson === vTrace, `${vTrace} / ${vJson}`);
   const v = (f) => Number((html.match(new RegExp('["/ ]' + f.replace(".", "\\.") + "\\?v=(\\d+)")) || [])[1]);
-  verifier("combat.js v148+, monstres.js v38+, app.js v121+, style.css v95+, hud_disposition.js v6+",
-           v("combat.js") >= 148 && v("monstres.js") >= 38 && v("app.js") >= 121 && v("style.css") >= 95 && v("hud_disposition.js") >= 6,
-           `${v("combat.js")} / ${v("monstres.js")} / ${v("app.js")} / ${v("style.css")} / ${v("hud_disposition.js")}`);
+  verifier("combat.js v148+, monstres.js v38+, app.js v121+, style.css v95+",
+           v("combat.js") >= 148 && v("monstres.js") >= 38 && v("app.js") >= 121 && v("style.css") >= 95,
+           `${v("combat.js")} / ${v("monstres.js")} / ${v("app.js")} / ${v("style.css")}`);
   const impMap = (f) => [...html.matchAll(new RegExp(f.replace(".", "\\.") + "\\?v=(\\d+)", "g"))].map(x => Number(x[1]));
   verifier("combat_etat v42+, pont_combat v44+, moteur_pur v67+ (table d'import et balise, d'accord)",
            impMap("combat_etat.js").every(x => x >= 42) && new Set(impMap("combat_etat.js")).size === 1

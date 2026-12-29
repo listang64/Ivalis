@@ -14,6 +14,8 @@
         const h = window.COMBAT_PERSOS_JOUEUR?.[window.COMBAT_INDEX_PERSO];
         return h && (perso(h.idPersonnage) || h);
     };
+    // Un combattant que ce poste commande (ses héros, un monstre possédé).
+    const estAMoi = id => !!id && !!window.COMBAT_PERSOS_JOUEUR?.some(h => h.idPersonnage === id);
     const nom = p => [p?.prenom, p?.nom].filter(Boolean).join(" ") || p?.idPersonnage || "";
     const echapper = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
     const anime = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -46,7 +48,6 @@
         if (!ouvert) return;
         ouvert = false; vies.clear();
         confirmation.close("non");
-        feuille.close();
         volet(false);
         relacherOeil();
         window.SOUS_MENU?.afficher("combat");
@@ -151,12 +152,9 @@
             && !jeu().Combattants_Hors_Jeu?.includes(id) && !window.tombesSelonLeCerveau?.(jeu())?.includes(id);
     }
     const confirmation = el("confirmation-combat");
-    const feuille = el("fiche-porteur-combat");
-    for (const dialogue of [confirmation, feuille]) {
-        dialogue.addEventListener("click", e => {
-            if (e.target === dialogue) dialogue.close("non");
-        });
-    }
+    confirmation.addEventListener("click", e => {
+        if (e.target === confirmation) confirmation.close("non");
+    });
     function contexteTour() {
         const j = jeu(), tete = j.File_Attente_Combat?.[0];
         return JSON.stringify([j.Tour_Combat, j.Phase_Combat, tete?.idPersonnage, tete?.idCarte,
@@ -218,6 +216,9 @@
                      attente = window.sequenceTourEnAttente?.()) {
         if (!ouvert) return;
         const choisir = peutChoisir(porteur(), file, phase, attente);
+        // (v688) Nico : « les points de vie à côté du token, seulement quand on doit sélectionner une compétence, que
+        // c'est à notre tour de jouer ou que l'on prend des dégâts » (ce dernier cas : montrerBlessure).
+        fenetre.classList.toggle("vies-visibles", choisir || (phase === "Resolution" && !attente && estAMoi(file[0]?.idPersonnage)));
         const mode = window.MODE_BOUTON_FINTOUR;
         const onglets = [{
             id: choisir ? "choix-carte" : "competences",
@@ -285,10 +286,18 @@
         if (!arc) return;
         arc.enAttente = pourcent(avant, max);
         arc.jusque = performance.now() + 1600;
+        if (avant !== apres) montrerBlessure(arc);
         mettreAJourArc(arc, pourcent(apres, max));
+    }
+    // La vie d'un pion qui vient de changer se montre un moment, même quand les autres sont cachées.
+    function montrerBlessure(arc) {
+        arc.boite.classList.add("vie-changee");
+        clearTimeout(arc.minuterie);
+        arc.minuterie = setTimeout(() => arc.boite.classList.remove("vie-changee"), 2400);
     }
     function mettreAJourArc(arc, pct) {
         if (pct === arc.pct) return;
+        if (arc.pct != null) montrerBlessure(arc);
         for (const trait of arc.traits) {
             trait.setAttribute("stroke-dashoffset", 100 - pct);
             if (arc.pct != null && anime()) {
@@ -303,29 +312,12 @@
         for (const p of window.PERSOS_PARTIE || []) arcVie(el("token-" + p.idPersonnage), p);
         for (const [id, arc] of vies) if (!arc.boite.isConnected) vies.delete(id);
     }
-    const boutonFiche = el("hud-avatar-heros");
-    feuille.querySelector("button").onclick = () => feuille.close();
-    boutonFiche.addEventListener("keydown", e => {
-        if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            boutonFiche.click();
-        }
-    });
-    boutonFiche.addEventListener("click", () => {
-        const h = perso(boutonFiche.dataset.id);
-        if (!h || !ouvert || feuille.open) return;
-        const page = feuille.querySelector(".page-fiches");
-        page.innerHTML = window.GRIMOIRE_FICHES.htmlFicheDroite(h);
-        // Fiche de consultation uniquement, sans lancer de jet ni dépenser de points.
-        page.querySelectorAll("button[data-action]").forEach(b => b.remove());
-        page.querySelectorAll(".jet-demande").forEach(c => c.classList.remove("jet-demande"));
-        feuille.setAttribute("aria-label", "Fiche de " + nom(h));
-        feuille.showModal();
-    });
-
     function portrait(file = jeu().File_Attente_Combat || [], phase = jeu().Phase_Combat || "Preparation") {
         if (!ouvert) return;
-        const h = phase === "Resolution" ? perso(file[0]?.idPersonnage) : porteur();
+        // (v688) Toujours un personnage de ce poste : au tour d'un monstre ou d'un autre joueur, le mien reste, avec ses
+        // jauges. On voit ainsi remonter sa fatigue après un repos long, au lieu de celle du combattant suivant.
+        const tete = phase === "Resolution" && file[0]?.idPersonnage;
+        const h = estAMoi(tete) ? perso(tete) : porteur();
         const hud = el("combat-hud-bas-droite");
         hud.hidden = !h;
         if (!h) return;
@@ -333,8 +325,6 @@
         const avatar = el("hud-avatar-heros");
         const url = h.urlCloudinary || h.urlToken || window.TOKENS_VTT_DATA?.[h.idPersonnage]?.url || (h.estMonstre && window.IMAGE_TOKEN_ENNEMI);
         avatar.hidden = !url;
-        avatar.dataset.id = h.idPersonnage;
-        avatar.setAttribute("aria-label", "Ouvrir la fiche de " + nom(h));
         avatar.classList.toggle("portrait-rond", !h.urlCloudinary);
         if (url && avatar.dataset.source !== url) {
             avatar.dataset.source = url;
@@ -399,6 +389,27 @@
             <path transform="translate(18 18)" stroke-width="2.4" d="${gravures[type]}"/>
         </svg>`;
     }
+    // LA BANNIÈRE DU TOUR, en bas à gauche (combat.js, rafraichirVoileTour, y écrit le texte). Beaucoup d'effets
+    // l'élargissent un peu, puis réduisent ses lettres : elle ne doit pas prendre trop de place à l'écran.
+    const tour = el("voile-tour-encart"), toile = tour.querySelector(".etendard");
+    let mesureTour;
+    function banniereTour(id, data) {
+        const type = blason(id, data || {});
+        if (toile.dataset.type !== type) {
+            toile.dataset.type = type;
+            toile.querySelector(".filigrane-tour").innerHTML = embleme(type);
+        }
+        const cle = [tour.textContent, fenetre.clientWidth, fenetre.clientHeight].join("|");
+        if (cle === mesureTour || !tour.offsetWidth) return;
+        mesureTour = cle;
+        const place = fenetre.clientHeight - (el("sous-menu-livre")?.getBoundingClientRect().bottom || 110) - 12;
+        for (const [ampleur, lettre] of [[1,1],[1.15,1],[1.3,.94],[1.3,.84],[1.3,.72]]) {
+            tour.style.setProperty("--ampleur", ampleur);
+            tour.style.setProperty("--lettre", lettre);
+            if (tour.offsetHeight <= Math.min(place, 2.3 * tour.offsetWidth)) break;
+        }
+    }
+    window.addEventListener("resize", () => { if (ouvert) window.rafraichirVoileTour?.(); });
     function bilan(h, carte) {
         const {id, data} = carte;
         const pause = id === repos;
@@ -652,10 +663,10 @@
         if (!e.target.closest(".etendard, .encart-maintien, #detail-competence-combat, [data-retour], .fleche-pilote")) volet(false);
     }, true);
     document.addEventListener("keydown", e => {
-        if (!ouvert || feuille.open || confirmation.open || e.key !== "Escape") return;
+        if (!ouvert || confirmation.open || e.key !== "Escape") return;
         if (el("menu-dev-combat").classList.contains("ouvert")) window.fermerMenusCoulissantsCombat();
         else if (apercu) retour();
         else if (window.VOLET_COMPETENCES_OUVERT) volet(false);
     });
-    window.INTERFACE_COMBAT = {ouvrir, fermer, actions, portrait, arcVie, impact, actualiserArcs, ajusterPiste, chargerJeu, synchroniserJeu, actualiserJeu, actualiserZone, volet};
+    window.INTERFACE_COMBAT = {ouvrir, fermer, actions, portrait, arcVie, impact, actualiserArcs, ajusterPiste, chargerJeu, synchroniserJeu, actualiserJeu, actualiserZone, volet, banniereTour};
 })();

@@ -147,7 +147,8 @@
 }
 
 /* Un arc sur le socle, sans étiquette sur les pions. */
-.arc-vie-pion { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.arc-vie-pion { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.vies-visibles .arc-vie-pion, .arc-vie-pion.vie-changee { opacity: 1; }
 .arc-vie-pion svg {
   display: block; width: 100%; height: 100%; overflow: visible;
   fill: none; stroke-linecap: round; filter: drop-shadow(0 1px 1px #000b);
@@ -161,7 +162,7 @@
 /* Le portrait et la plaque de bronze forment un seul ensemble au bord
    de l'arène. Sa hauteur dépend des jauges qui ont réellement une valeur. */
 #combat-hud-bas-droite {
-  position: absolute; z-index: 10; right: max(5px,env(safe-area-inset-right)); bottom: max(4px,env(safe-area-inset-bottom));
+  position: absolute; z-index: 10; right: max(5px,env(safe-area-inset-right)); bottom: 4px;
   pointer-events: none; user-select: none; width: clamp(222px,20vw,348px); height: min(45%,430px);
   font: 700 clamp(14px,1.08vw,18px)/1 Georgia,serif; color: #ffe2ae;
 }
@@ -171,9 +172,11 @@
 /* Les deux formats se posent dans la première ligne de la plaque.
    Son bord supérieur suit la présence du bouclier, sans rogner l'image. */
 #hud-avatar-heros {
-  position: relative; flex: none; width: auto; max-width: 100%; height: 100%; margin-bottom: -1.6em;
-  object-fit: contain; object-position: right bottom; cursor: pointer; pointer-events: auto; touch-action: manipulation;
+  position: relative; flex: none; max-width: 100%; max-height: 100%; margin-bottom: -1.6em;
 }
+/* (v688) Nico : « baisse-le de moitié, qu'il n'apparaisse qu'à partir de son ventre ». Les jambes
+   s'arrêtent derrière la première ligne de la plaque, au lieu de dépasser dessous. */
+#hud-avatar-heros:not(.portrait-rond) { translate: 0 50%; clip-path: inset(-20px -20px 50%); }
 #hud-avatar-heros.portrait-rond {
   height: auto; width: min(54%,20vh); margin-right: 5px; aspect-ratio: 1;
   object-fit: cover; border-radius: 50%;
@@ -254,8 +257,13 @@
   #hud-avatar-heros.portrait-rond { width: min(44%,21vh); }
 }
 
-/* Une feuille du livre et une confirmation modale, sans quitter le combat. */
-#fiche-porteur-combat, #confirmation-combat {
+/* Une confirmation modale, sans quitter le combat. */
+#confirmation-combat {
+  padding: 0; border: 0; margin: auto; color: #382110;
+  box-shadow: 0 15px 70px #000a; font-family: Georgia,serif;
+}
+#confirmation-combat::backdrop { background: #07040ab3; }
+#confirmation-combat {
   padding: 0; border: 0; margin: auto; color: #382110;
   box-shadow: 0 15px 70px #000a; font-family: Georgia,serif;
 }
@@ -302,10 +310,7 @@
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s, visibility 0s .25s;
 }
 #volet-competences.deplie { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
-#volet-competences.deplie ~ #combat-hud-bas-droite {
-  z-index: 60; width: clamp(184px,17vw,270px); height: min(15vh,170px); font-size: clamp(12px,.97vw,15px);
-}
-.deplie ~ #combat-hud-bas-droite #hud-avatar-heros.portrait-rond { width: min(44%,15vh); }
+#volet-competences.deplie ~ #combat-hud-bas-droite { z-index: 60; }
 #arsenal-combat {
   outline: none;
   --taille-texte: clamp(14px,1.1vw,20px);
@@ -354,17 +359,17 @@
 #combat-liste-competences .encart-maintien { flex-basis: 100%; max-width: 92%; margin: 0 0 .4em; }
 #combat-liste-competences .maintien-reserve { flex: auto; }
 
-#arsenal-combat [data-type] { --tissu: #814a23; --plis: #351c15; --nuit: #100e11; }
-#arsenal-combat [data-type="feu"] { --tissu: #b8341b; --plis: #671809; --nuit: #210907; }
-#arsenal-combat [data-type="glace"] { --tissu: #37859a; --plis: #134555; --nuit: #091525; }
-#arsenal-combat [data-type="foudre"] { --tissu: #4653a9; --plis: #292557; --nuit: #101021; }
-#arsenal-combat [data-type="arcane"] { --tissu: #853b77; --plis: #481b40; --nuit: #1d0a1a; }
-#arsenal-combat [data-type="esprit"] { --tissu: #694391; --plis: #392353; --nuit: #140c23; }
-#arsenal-combat [data-type="soin"] { --tissu: #30846c; --plis: #124934; --nuit: #071d19; }
-#arsenal-combat [data-type="arc"] { --tissu: #6b763c; --plis: #363e1f; --nuit: #101912; }
-#arsenal-combat [data-type="lame"] { --tissu: #9c3842; --plis: #4a171e; --nuit: #1e080d; }
-#arsenal-combat [data-type="garde"] { --tissu: #506b93; --plis: #263248; --nuit: #0e131d; }
-#arsenal-combat [data-type="repos"] { --tissu: #5e6272; --plis: #292a35; --nuit: #0f1115; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type] { --tissu: #814a23; --plis: #351c15; --nuit: #100e11; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="feu"] { --tissu: #b8341b; --plis: #671809; --nuit: #210907; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="glace"] { --tissu: #37859a; --plis: #134555; --nuit: #091525; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="foudre"] { --tissu: #4653a9; --plis: #292557; --nuit: #101021; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="arcane"] { --tissu: #853b77; --plis: #481b40; --nuit: #1d0a1a; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="esprit"] { --tissu: #694391; --plis: #392353; --nuit: #140c23; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="soin"] { --tissu: #30846c; --plis: #124934; --nuit: #071d19; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="arc"] { --tissu: #6b763c; --plis: #363e1f; --nuit: #101912; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="lame"] { --tissu: #9c3842; --plis: #4a171e; --nuit: #1e080d; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="garde"] { --tissu: #506b93; --plis: #263248; --nuit: #0e131d; }
+:is(#arsenal-combat,#voile-tour-encart) [data-type="repos"] { --tissu: #5e6272; --plis: #292a35; --nuit: #0f1115; }
 .etendard, .detail-blason {
   --brocart:
     repeating-linear-gradient(86deg,#ffffff06 0 1px,transparent 1px 3px),
@@ -451,6 +456,53 @@
 @media (hover: hover) {
   #arsenal-combat .etendard:hover { transform: translateY(-9px); filter: brightness(1.17) drop-shadow(0 8px 8px #000c); }
   #arsenal-combat button:not(.etendard):hover { filter: brightness(1.3); }
+}
+
+/* (v688) La bannière du combattant qui joue, en bas à gauche. Toutes ses mesures suivent
+   --largeur, donc l'écran ; le pion tient la place de l'initiative. */
+#voile-tour-encart {
+  --largeur: calc(var(--ampleur,1) * clamp(122px,min(13.5vw,24vh),210px));
+  position: absolute; left: max(16px,env(safe-area-inset-left)); bottom: 8px; width: var(--largeur); max-width: 47vw;
+  font: 500 calc(.081 * var(--largeur) / var(--ampleur,1) * var(--lettre,1))/1.3 Georgia,serif;
+  color: #ffefce; text-align: center; pointer-events: none;
+}
+#voile-tour-encart .etendard {
+  --bout: calc(.17 * var(--largeur) / var(--ampleur,1));
+  --forme: polygon(0 0,100% 0,100% calc(100% - var(--bout)),50% 100%,0 calc(100% - var(--bout)));
+  position: relative; isolation: isolate; box-sizing: border-box; min-height: calc(1.45 * var(--largeur) / var(--ampleur,1));
+  display: flex; flex-direction: column; align-items: center; padding: 0 .95em calc(var(--bout) + 1.1em);
+  text-shadow: 0 2px 3px #000; filter: drop-shadow(0 9px 6px #000a);
+}
+#voile-tour-encart .soie { top: 2.5em; }
+#voile-tour-encart .etendard::before { top: 2.32em; }
+.pion-tour {
+  position: relative; z-index: 1; width: 4.1em; height: 4.1em; padding: .2em; box-sizing: border-box; flex: none;
+  border-radius: 50%; background: var(--or-bruni); box-shadow: 0 0 0 2px #170c06,0 3px 7px #000c;
+}
+.pion-tour img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: center 24%; background: #1d1714; }
+.filigrane-tour { position: absolute; z-index: -1; inset: 4.6em 0 var(--bout); display: grid; place-items: center; opacity: .17; }
+.filigrane-tour .sceau-arsenal { width: 84%; max-height: 100%; }
+#voile-tour-carte {
+  margin-top: .45em; padding-bottom: .4em; width: 100%; color: #ffe2a4;
+  font: 700 1.3em/1.16 var(--titre-combat); font-variant: small-caps; overflow-wrap: anywhere; text-wrap: balance;
+  border-bottom: 1px solid; border-image: linear-gradient(90deg,transparent,#e4b873,transparent) 1;
+}
+#voile-tour-effets { width: 100%; margin-block: auto; padding-block: .35em; overflow-wrap: anywhere; }
+#voile-tour-effets div { margin-left: 0 !important; font-size: inherit !important; }
+#voile-tour-effets .encart-montant { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3em; font-weight: 700; font-size: 1.3em !important; line-height: 1.2; }
+#voile-tour-effets .encart-symbole { width: 1.25em; height: 1.25em; flex: none; filter: drop-shadow(0 1px 2px #000); }
+#voile-tour-effets .encart-surpuissance { font-size: .74em; text-shadow: 0 0 6px #f5c5428c,1px 1px 3px #000; }
+#voile-tour-effets .encart-etalement { font: italic .74em Georgia,serif; }
+#voile-tour-effets .soin-sur-soi { color: #d5ffd0 !important; opacity: 1 !important; }
+.visee-tour { display: flex; align-items: center; justify-content: center; gap: .9em; }
+#voile-tour-zone svg { display: block; width: auto; max-width: 7em; height: 3.6em; }
+#voile-tour-distance { display: flex; align-items: center; gap: .25em; color: #fff; font: 700 1.35em/1 var(--titre-combat); }
+#voile-tour-distance .encart-symbole { width: 1em; height: 1em; }
+#voile-tour-attente { font-style: italic; font-size: .86em; color: #e6d3ac; }
+#voile-tour-attente:empty { display: none; }
+#voile-tour-nom {
+  margin-top: .2em; color: #ffdf9b; font: 700 1.45em/1.15 var(--titre-combat); font-variant: small-caps; letter-spacing: .04em;
+  overflow-wrap: anywhere; text-shadow: 0 0 4px #000,0 2px 4px #000,0 0 12px #000;
 }
 
 /* Le détail conserve le blason et distingue la dépense du solde projeté. */

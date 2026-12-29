@@ -40,8 +40,7 @@ const FAUX_FIRESTORE = `
 `;
 
 console.log("\n1. LE TEXTE");
-const hud = lire("hud_disposition.js"), me = lire("moteur_effets.js"), vg = lire("voyage_groupe.js"), crp = lire("combat_rp.js"), gc = lire("grimoire_creation.js");
-verifier("le bandeau : seulement en combat, endormi en arrière-plan", /if \(document\.hidden \|\| !fenetre \|\| fenetre\.style\.display !== "block"\) return;\s*suivreLaLargeur\(\);/.test(hud));
+const me = lire("moteur_effets.js"), vg = lire("voyage_groupe.js"), crp = lire("combat_rp.js"), gc = lire("grimoire_creation.js");
 verifier("le brouillard : seulement en combat (ou pour s'effacer), endormi en arrière-plan", /if \(document\.hidden\) return;[\s\S]{0,200}!document\.getElementById\("svg-brouillard-aveugle"\)\) return;\s*window\.dessinerBrouillardAveuglement\(\);/.test(me));
 verifier("la nuit : seulement la nuit (ou pour s'éteindre), endormie en arrière-plan", /\(voyage && voyage\.Etat === "nuit"\) \|\| n\.classList\.contains\("visible"\)/.test(vg) && /if \(document\.hidden\) return;\s*const n = \$\("voile-nuit-voyage"\);/.test(vg));
 verifier("le bouton « Rejoindre » et les marque-pages de la création : endormis en arrière-plan", /if \(document\.hidden\) return; try \{ actualiserBoutonRejoindre\(\);/.test(crp) && /if \(!actif \|\| document\.hidden\) return;/.test(gc));
@@ -60,17 +59,16 @@ await p.route('**', r => {
   return r.abort();
 });
 await p.goto(base + '/index.html');
-await p.waitForFunction(() => typeof window.appliquerReglagesEncart === "function" && typeof window.dessinerBrouillardAveuglement === "function" && !!window.__brouillardAveugleVeille, null, { timeout: 15000 });
+await p.waitForFunction(() => typeof window.dessinerBrouillardAveuglement === "function" && !!window.__brouillardAveugleVeille, null, { timeout: 15000 });
 await p.waitForTimeout(800);
 const r = await p.evaluate(async () => {
   const attendre = (ms) => new Promise(res => setTimeout(res, ms));
   const fc = document.getElementById("fenetre-combat");
   const dedans = fc.contains(document.getElementById("voile-tour-encart")) && fc.contains(document.getElementById("combat-hud-bas-droite"));
-  let poses = 0, dessins = 0;
-  const vraiePose = window.appliquerReglagesEncart, vraiDessin = window.dessinerBrouillardAveuglement;
-  window.appliquerReglagesEncart = function () { poses++; return vraiePose.apply(this, arguments); };
+  let dessins = 0;
+  const vraiDessin = window.dessinerBrouillardAveuglement;
   window.dessinerBrouillardAveuglement = function () { dessins++; return vraiDessin.apply(this, arguments); };
-  const compter = async (ms) => { poses = 0; dessins = 0; await attendre(ms); return { poses, dessins }; };
+  const compter = async (ms) => { dessins = 0; await attendre(ms); return { dessins }; };
   // Hors combat : rien.
   const horsCombat = await compter(1500);
   // Un reste de brouillard hors combat : il s'efface au passage suivant.
@@ -92,14 +90,14 @@ const r = await p.evaluate(async () => {
   await attendre(700);
   const nuitEteinte = !voile.classList.contains("visible");
   if (cree) voile.remove();
-  window.appliquerReglagesEncart = vraiePose; window.dessinerBrouillardAveuglement = vraiDessin;
+  window.dessinerBrouillardAveuglement = vraiDessin;
   return { dedans, horsCombat, resteEfface, enCombat, cache, nuitEteinte };
 });
 verifier("la plaque et le bandeau vivent dans la fenêtre de combat", r.dedans);
-verifier("hors combat : ni pose de la plaque, ni brouillard en 1,5 s", r.horsCombat.poses === 0 && r.horsCombat.dessins === 0, JSON.stringify(r.horsCombat));
+verifier("hors combat : pas de brouillard en 1,5 s", r.horsCombat.dessins === 0, JSON.stringify(r.horsCombat));
 verifier("un reste de brouillard hors combat s'efface", r.resteEfface);
-verifier("en combat : la plaque se pose et le brouillard se revoit", r.enCombat.poses >= 1 && r.enCombat.dessins >= 2, JSON.stringify(r.enCombat));
-verifier("onglet caché : plus rien, même en combat", r.cache.poses === 0 && r.cache.dessins === 0, JSON.stringify(r.cache));
+verifier("en combat : le brouillard se revoit", r.enCombat.dessins >= 2, JSON.stringify(r.enCombat));
+verifier("onglet caché : plus rien, même en combat", r.cache.dessins === 0, JSON.stringify(r.cache));
 verifier("un voile de nuit resté allumé hors de la nuit s'éteint", r.nuitEteinte);
 verifier("aucune erreur dans la page", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));
 await b.close(); serveur.close();

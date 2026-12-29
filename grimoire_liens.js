@@ -31,7 +31,7 @@
 //  quitte (on ne l'atteint plus en tournant les pages depuis les Aventuriers).
 // =========================================================================
 
-import { ouvrirConstellation } from "./constellation.js?v=2";
+import { ouvrirConstellation } from "./constellation.js?v=3";
 
 const G = () => window.GRIMOIRE;
 const S = () => window.SOCIAL;
@@ -99,6 +99,26 @@ export function liensDuRegard(reseau, centre, regard, filtre, P) {
     });
     garde.sort((a, b) => (Math.abs(P.affinite(b.axes)) + 0.3 * P.nombre(b.axes.familiarite)) - (Math.abs(P.affinite(a.axes)) + 0.3 * P.nombre(a.axes.familiarite)));
     return { montres: garde.slice(0, MAX_PORTRAITS), caches: garde.slice(MAX_PORTRAITS), total: tous.length };
+}
+
+// (v688) Nico : « n'afficher que les PNJ qui sont dans le même lieu que le personnage dont on regarde les relations ».
+// Rend (idA, idB) => vrai si les deux sont au même endroit. Le clan est au camp, sauf ceux partis avec le groupe ; les
+// autres sont dans le lieu ou le bâtiment de leur fiche. Un endroit inconnu n'est le même que pour personne.
+export function memeEndroit(reseau, d, auCamp, route) {
+    const e = d.Expedition, partis = e && e.En_Cours ? [...(e.Membres || []), ...(e.Suiveurs || [])] : null;
+    const ici = String(d.Lieu_Actuel || route || ""), batiment = ici.startsWith("B") ? ici : "";
+    const endroit = id => {
+        const ame = reseau.ames[id] || {}, cle = ame.ref || id, fiche = (reseau.fiches || {})[cle] || {}, heros = ame.type === "heros";
+        if (heros || fiche.Membre_Du_Clan || ((d.Camp || {}).Membres || {})[cle])
+            return (partis ? partis.includes(cle) : heros && !auCamp) ? { groupe: true, batiment, lieu: batiment ? "" : ici } : { camp: true };
+        return { batiment: fiche.ID_Batiment || "", lieu: fiche.ID_Lieu || "" };
+    };
+    return (idA, idB) => {
+        const a = endroit(idA), b = endroit(idB);
+        if (a.camp || b.camp) return !!(a.camp && b.camp);
+        if (a.groupe && b.groupe) return true;
+        return a.batiment && b.batiment ? a.batiment === b.batiment : !!a.lieu && a.lieu === b.lieu;
+    };
 }
 
 // ---------------------------------------------------------------------
@@ -423,6 +443,7 @@ async function ouvrir(options = {}) {
     const partie = window.ID_PARTIE_COURANTE;
     return ouvrirConstellation(ecran, options, {
         modeDev, son, liensDuRegard,
+        memeEndroit: reseau => memeEndroit(reseau, window.PARTIE_DATA || {}, !!window.CAMP?.auCamp?.(), window.REGLES_REGIONS?.sceneRoute?.()),
         async lire() {
             const reseau = await S().lireReseau(partie);
             // Rattraper aussi les recrues dont le portrait existait avant leurs fils.

@@ -506,13 +506,23 @@
         personnages: [
             { id: "personnages", nom: "Personnages", icone: "compagnons", agir: () => { son(); window.GRIMOIRE_MEMBRES?.ouvrir(); } },
             { id: "entrainement", nom: "Entraînement", icone: "entrainement", agir: () => { son(); window.GRIMOIRE_COMBATS?.ouvrir(); } }
-        ]
+        ],
+        // (v688) Nico : « quand on ouvre une fiche de personnage, un accès rapide à compétences / inventaire / Talents ».
+        fiche: [
+            { id: "competences", nom: "Compétences", icone: "lecture" },
+            { id: "inventaire", nom: "Inventaire", icone: "sac" },
+            { id: "talents", nom: "Talents", icone: "expedition" }
+        ].map(o => ({ ...o, agir: () => { son(); const f = window.GRIMOIRE_FICHES; f?.ouvrir(f.herosAffiche(), "onglet-" + o.id); } }))
     };
+    const PAGES_FICHE = { competences: ["comp-g", "comp-d"], inventaire: ["inv-g", "inv-d"], talents: ["tal-g", "tal-d", "tal2-g", "tal2-d"] };
     function majSousOnglets(dans) {
         if (defileEnCours) return;      // les pages défilent : la frise attend la page d'arrivée
         const poser = (source, actif) => window.SOUS_MENU.afficher(source, actif ? SOUS_ONGLETS[source] : [], actif);
         poser("expedition", dans(pagesGroupe) ? "expedition" : dans(pagesMission) ? "quetes" : "");   // sur sa page, aucun n'est allumé
         poser("personnages", dans(pagesMembres) ? "personnages" : dans(pagesCombats) ? "entrainement" : "");
+        const fiche = dans(pagesFiches) && window.GRIMOIRE_FICHES?.herosAffiche();
+        const feuilles = fiche ? window.GRIMOIRE_FICHES.pages() : {};
+        poser("fiche", fiche ? Object.keys(PAGES_FICHE).find(cle => dans(PAGES_FICHE[cle].map(f => feuilles[f]))) || "fiche" : "");   // sur la première page, aucun n'est allumé
     }
     function majOngletActif() {
         const dans = pageDans();

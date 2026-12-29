@@ -1122,8 +1122,6 @@ window.rafraichirAffichageCombat = function() {
         sansCasser("bloc du héros", () => window.actualiserHudHeros());
     if (typeof window.afficherPisteInitiative === "function")
         sansCasser("piste", () => window.afficherPisteInitiative());
-    if (typeof window.actualiserEtatsEncart === "function")
-        sansCasser("états de l'encart", () => window.actualiserEtatsEncart());
     if (typeof window.actualiserCoupeButin === "function")
         sansCasser("coupe du butin", () => window.actualiserCoupeButin());
     if (typeof window.actualiserBoutonFinTour === "function")
@@ -1266,7 +1264,6 @@ window.etatsAffiches = function(liste) {
 
 window.actualiserHudHeros = function() {
     window.INTERFACE_COMBAT?.portrait();
-    window.actualiserEtatsEncart?.();
     window.actualiserFlechesPilote?.();
 };
 
@@ -1315,19 +1312,22 @@ function mesurerCameraVTT(conserver = false) {
     const hauteur = plateau.clientHeight || window.innerHeight;
     const w = carte.offsetWidth || parseFloat(carte.style.width) || 1800;
     const h = carte.offsetHeight || parseFloat(carte.style.height) || 1800;
+    // (v688) Nico : « mets la même limite en hauteur que l'on a sur les bords gauche et droite ». En haut, le bord
+    // visible est le bas du bandeau du livre, pas celui de l'écran : la carte s'y arrête, elle ne passe plus dessous.
+    const haut = Math.max(0, (document.querySelector("#fenetre-combat #menu-livre")?.getBoundingClientRect().bottom || 0) - plateau.getBoundingClientRect().top);
     const precedent = cadrageVTT;
-    cadrageVTT = { largeur, hauteur, w, h };
-    window.VTT_SCALE_MIN = hauteur / h;
+    cadrageVTT = { largeur, hauteur, w, h, haut };
+    window.VTT_SCALE_MIN = (hauteur - haut) / h;
     window.VTT_SCALE_MAX = window.VTT_SCALE_MIN * 8;
     if (conserver && precedent) {
-        const rapport = hauteur / precedent.hauteur;
+        const rapport = (hauteur - haut) / (precedent.hauteur - precedent.haut);
         window.VTT_SCALE *= rapport;
         window.VTT_POS_X = largeur / 2 - (precedent.largeur / 2 - window.VTT_POS_X) * rapport;
-        window.VTT_POS_Y *= rapport;
+        window.VTT_POS_Y = haut + (window.VTT_POS_Y - precedent.haut) * rapport;
     } else {
         window.VTT_SCALE = window.VTT_SCALE_MIN;
         window.VTT_POS_X = (largeur - w * window.VTT_SCALE) / 2;
-        window.VTT_POS_Y = 0;
+        window.VTT_POS_Y = haut;
     }
     alignerVueEnsemble();
     window.appliquerTransformPlateau();
@@ -1353,12 +1353,12 @@ function finirPanoramique() {
 
 function bornerCameraVTT() {
     if (!cadrageVTT) return;
-    const { largeur, hauteur, w, h } = cadrageVTT;
+    const { largeur, hauteur, w, h, haut } = cadrageVTT;
     // Si la carte est étroite, elle reste tout entière dans la fenêtre.
     // Si elle est large, le panoramique s'arrête sur chacun de ses bords.
     const dx = largeur - w * window.VTT_SCALE;
     window.VTT_POS_X = Math.max(Math.min(0, dx), Math.min(Math.max(0, dx), window.VTT_POS_X));
-    window.VTT_POS_Y = Math.min(0, Math.max(hauteur - h * window.VTT_SCALE, window.VTT_POS_Y));
+    window.VTT_POS_Y = Math.min(haut, Math.max(hauteur - h * window.VTT_SCALE, window.VTT_POS_Y));
 }
 
 window.appliquerZoomVTT = function(facteurDemande, ancreX, ancreY) {
@@ -2222,7 +2222,7 @@ window.centrerMapSurToken = function(idPersonnage) {
 
     // Calcul pour centrer le point exact au milieu de l'écran
     window.VTT_POS_X = (winW / 2) - (px.x * window.VTT_SCALE);
-    window.VTT_POS_Y = (winH / 2) - (px.y * window.VTT_SCALE);
+    window.VTT_POS_Y = ((winH + (cadrageVTT?.haut || 0)) / 2) - (px.y * window.VTT_SCALE);
     alignerVueEnsemble();
     window.appliquerTransformPlateau();
 };
@@ -2869,6 +2869,12 @@ window.imagePionCreature = function(perso, rappel) {
         window.imageZombie(source, id).then(url => { if (url && typeof rappel === "function") rappel(); });
     }
     return { url: source, provisoire: true };
+};
+// Le pion de n'importe quel combattant (la piste d'initiative et la bannière du tour).
+window.imagePionCombattant = function(perso, rappel) {
+    if (perso.estMonstre && !perso.estIllusion) return window.imagePionCreature(perso, rappel);
+    return { url: ((window.TOKENS_VTT_DATA || {})[perso.idPersonnage] || {}).url || perso.urlToken || perso.urlCloudinary
+        || globalThis.IMAGES.url("img:Les_humains_h0ubwh.png"), provisoire: false };
 };
 // Le filtre du pion zombie en attendant son dessin (le même que le plateau).
 window.FILTRE_ZOMBIE_PROVISOIRE = "grayscale(0.6) sepia(0.4) hue-rotate(50deg) brightness(0.85)";
@@ -5001,16 +5007,9 @@ function contenuTuilePiste(entree, cestSonTour, choix, choixNeuf) {
     // l'image de son pion (imagePionCreature). Tant que le pion zombie se
     // dessine, l'original passe sous le filtre cadavérique, puis la piste se
     // redessine d'elle-même.
-    const estEnnemi = !!perso.estMonstre && !perso.estIllusion;
-    const pion = estEnnemi && typeof window.imagePionCreature === "function"
-        ? window.imagePionCreature(perso, () => window.afficherPisteInitiative())
-        : null;
-    const imgUrl = estEnnemi
-        ? (pion ? pion.url : window.IMAGE_TOKEN_ENNEMI)
-        : (((window.TOKENS_VTT_DATA || {})[perso.idPersonnage] || {}).url
-           || perso.urlToken || perso.urlCloudinary
-           || globalThis.IMAGES.url("img:Les_humains_h0ubwh.png"));
-    const filtrePion = pion && pion.provisoire ? ` filter: ${window.FILTRE_ZOMBIE_PROVISOIRE};` : "";
+    const pion = window.imagePionCombattant(perso, () => window.afficherPisteInitiative());
+    const imgUrl = pion.url;
+    const filtrePion = pion.provisoire ? ` filter: ${window.FILTRE_ZOMBIE_PROVISOIRE};` : "";
 
     const etats = window.etatsAffiches(perso.Etats_Alteres);
     const initiative = entree.initiative == null ? "–" : Number(entree.initiative);
@@ -5596,144 +5595,16 @@ window.dessinZoneCarte = function(dataCarte, couleur, rayonHex) {
                  style="filter: drop-shadow(0 5px 10px rgba(0,0,0,0.9));">${polygones}</svg>`;
 };
 
-// Une seule ligne, donc : plutôt que de couper le texte, on rétrécit la police
-// jusqu'à ce qu'il tienne — même parti pris que les titres des bannières.
-function ajusterSurUneLigne(element, tailleMax, tailleMin) {
-    if (!element) return;
-    let taille = tailleMax;
-    element.style.fontSize = taille + "px";
-    while (taille > tailleMin && element.scrollWidth > element.clientWidth) {
-        taille -= 1;
-        element.style.fontSize = taille + "px";
-    }
-}
-
 // =========================================================================
 //  LA FENÊTRE DE TOUR (« le voile ») — L'AFFICHAGE
 // =========================================================================
 //  Le protocole (qui a fini de calculer, qui a fini de rejouer, quand la file
 //  avance) vit dans sequence_tour.js. Ici on ne fait que peindre ce que ce
 //  protocole raconte : qui joue, dans quel état, avec quelle technique, et pour
-//  quel effet. Le tout est ici plutôt que là-bas parce que la mise à la bonne
-//  taille (ajusterSurUneLigne) et la lecture des cartes appartiennent à ce
-//  fichier depuis toujours.
-// LES ÉTATS SOUS LE PORTRAIT DE L'ENCART, TOUJOURS À JOUR. Ils n'étaient
-// redessinés qu'à l'ouverture du tour : un état qui tombait ensuite (brûlure
-// arrivée à son terme, purification) restait sous le portrait — Nico voyait
-// son héros « en feu » alors qu'il n'avait plus rien. Ils se relisent donc à
-// chaque redessin de l'écran de combat (rafraichirAffichageCombat), sur la
-// même fiche que la piste des états du héros, et un même état ne compte
-// qu'une fois, comme là-bas.
-// LE NOM NE PASSE JAMAIS SOUS LES ÉTATS (v265, Nico : « déplace un peu vers la
-// droite le nom du personnage pour qu'il n'empiète pas sur les états »). Il
-// part de sa place réglée (REGLAGES_HUD.encartNom, déjà un peu plus à droite) ;
-// si une icône d'état le touche encore — l'image de la plaque décide des
-// hauteurs —, il glisse juste à droite de la dernière.
-window.eviterEtatsNomEncart = function() {
-    const nom = document.getElementById("voile-tour-nom");
-    const elEtats = document.getElementById("voile-tour-etats");
-    const encart = document.getElementById("voile-tour-encart");
-    const base = window.REGLAGES_HUD && window.REGLAGES_HUD.encartNom;
-    if (!nom || !elEtats || !encart || !base) return;
-    nom.style.left = base.x + "%";
-    const L = encart.getBoundingClientRect().width;
-    if (L <= 0 || elEtats.children.length === 0) return;
-    const n = nom.getBoundingClientRect();
-    let droite = -Infinity;
-    [...elEtats.children].forEach(icone => {
-        const r = icone.getBoundingClientRect();
-        if (r.width > 0 && n.top < r.bottom - 1 && n.bottom > r.top + 1 && n.left < r.right) droite = Math.max(droite, r.right);
-    });
-    if (droite === -Infinity) return;
-    const ecart = 0.012 * L;
-    nom.style.left = (((droite + ecart) - encart.getBoundingClientRect().left) / L * 100) + "%";
-};
-
-window.actualiserEtatsEncart = function() {
-    const elEtats = document.getElementById("voile-tour-etats");
-    if (!elEtats || !elEtats.dataset.acteur) return;
-    try { actualiserIconesEtatsEncart(elEtats); } finally { window.eviterEtatsNomEncart(); }
-};
-function actualiserIconesEtatsEncart(elEtats) {
-    const perso = (window.PERSOS_PARTIE || []).find(p => p.idPersonnage === elEtats.dataset.acteur) || {};
-    const vus = new Set();
-    const etats = (window.etatsAffiches || ((l) => l || []))(perso.Etats_Alteres).filter(e => {
-        if (!e || !e.nom || vus.has(e.nom)) return false;
-        vus.add(e.nom);
-        return true;
-    });
-    // LES RÉSISTANCES D'UNE CRÉATURE (app.js) : un petit rond par état, à la
-    // suite de ses états — on voit à quoi elle résiste quand elle joue. Depuis
-    // la v260, tout état peut y figurer (−25 % de chance de l'attraper).
-    const resistances = typeof window.atoutCreature === "function"
-        ? (window.atoutCreature(perso).resistances || []) : [];
-    const signature = elEtats.dataset.acteur + "#" + etats.map(e => e.nom + ":" + e.duree).join("|")
-        + "#" + resistances.join(",");
-    if (elEtats.dataset.signature === signature) return;
-    elEtats.dataset.signature = signature;
-    // Les icônes seules, sous le pion : leur nom tiendrait mal dans une
-    // colonne aussi étroite, et il est déjà dans l'infobulle.
-    // La taille des icônes est posée par hud_disposition.js, en pourcentage
-    // de la plaque : une image se dimensionne à la construction, elle ne
-    // peut pas se contenter d'un pourcentage CSS ici.
-    const tailleEtat = parseInt(elEtats.dataset.taille) || 32;
-    const attr = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-    const tours = (n) => `${n} tour${Number(n) > 1 ? "s" : ""}`;
-    elEtats.innerHTML = etats.map(etat =>
-        `<div class="icone-etat-encart" title="${attr(etat.nom)} (${etat.duree})" data-nom-encart="${attr(`${etat.nom} — ${tours(etat.duree)}`)}" style="line-height: 0;">${window.imageEtat(etat, tailleEtat)}</div>`
-    ).join("") + resistances.map(nomEtat => {
-        const el = (window.ELEMENTS_MAGIQUES || []).find(e => e.etat === nomEtat);
-        const pct = window.RESISTANCE_ETAT_PCT || 25;
-        const titre = el ? `Résiste : ${el.etat} (−${pct} % de chance, −${window.REDUCTION_SORT_RESISTE || 15} % des sorts de ${el.nom})`
-                         : `Résiste : ${nomEtat} (−${pct} % de chance)`;
-        const couleur = el ? el.couleur : ((window.COULEUR_ETAT || {})[nomEtat] || "#9e9e9e");
-        const fond = el ? el.fond : "#2a1a0f";
-        const symbole = el ? el.icone : ((window.SYMBOLES_ETATS || {})[nomEtat] || nomEtat.trim()[0] || "?");
-        return `<div class="pastille-resistance" title="${titre}" data-nom-encart="${attr(`Résiste : ${nomEtat}`)}"
-                     style="--el-couleur: ${couleur}; --el-fond: ${fond}; width: ${tailleEtat}px; height: ${tailleEtat}px; font-size: ${Math.round(tailleEtat * 0.55)}px;">${symbole}</div>`;
-    }).join("");
-    brancherBullesEncart(elEtats);
-}
-
-// TOUCHER UNE RÉSISTANCE (OU UN ÉTAT) DE L'ENCART DIT SON NOM (v267, Nico :
-// « cliquer sur les bulles de résistance des ennemis ne fait pas passer le
-// tour, mais affiche le nom de la résistance ») : le toucher s'arrête à
-// l'icône — la fenêtre, dessous, lançait le tour au moindre toucher — et une
-// bulle dit le nom, deux secondes.
-function brancherBullesEncart(elEtats) {
-    if (!elEtats || elEtats.dataset.bulles === "1") return;
-    elEtats.dataset.bulles = "1";
-    const arreter = (ev) => {
-        const icone = ev.target && ev.target.closest ? ev.target.closest("[data-nom-encart]") : null;
-        if (!icone || !elEtats.contains(icone)) return null;
-        ev.stopPropagation();
-        return icone;
-    };
-    elEtats.addEventListener("pointerdown", arreter);
-    elEtats.addEventListener("click", (ev) => {
-        const icone = arreter(ev);
-        if (!icone) return;
-        ev.preventDefault();
-        if (typeof window.jouerSonClic === "function") window.jouerSonClic();
-        window.montrerBulleEncart(icone, icone.dataset.nomEncart || "");
-    });
-}
-window.montrerBulleEncart = function(icone, texte) {
-    const encart = document.getElementById("voile-tour-encart");
-    if (!encart || !icone || !texte) return null;
-    encart.querySelectorAll(".bulle-nom-encart").forEach(b => b.remove());
-    const bulle = document.createElement("div");
-    bulle.className = "bulle-nom-encart";
-    bulle.textContent = texte;
-    const e = encart.getBoundingClientRect(), r = icone.getBoundingClientRect();
-    bulle.style.left = ((r.left + r.width / 2 - e.left) / (e.width || 1) * 100) + "%";
-    bulle.style.top = ((r.top - e.top) / (e.height || 1) * 100) + "%";
-    encart.appendChild(bulle);
-    clearTimeout(window.montrerBulleEncart._minuteur);
-    window.montrerBulleEncart._minuteur = setTimeout(() => bulle.remove(), 2200);
-    return bulle;
-};
-
+//  quel effet. (v688) Nico : « récupère la bannière de compétence et affiche-la
+//  en bas à gauche » : le pion à la place de l'initiative, le nom de la
+//  technique, son effet, et le nom du combattant sous la pointe. Sa couleur et
+//  sa taille : INTERFACE_COMBAT.banniereTour.
 window.rafraichirVoileTour = function(queueParam, phaseParam) {
     const voile = document.getElementById("voile-tour-combat");
     if (!voile) return;
@@ -5795,105 +5666,25 @@ window.rafraichirVoileTour = function(queueParam, phaseParam) {
 
     const perso = (window.PERSOS_PARTIE || []).find(p => p.idPersonnage === tete.idPersonnage) || {};
 
-    // LA PLAQUE DOIT ÊTRE MESURABLE AVANT QU'ON POSE QUOI QUE CE SOIT DESSUS.
-    //
-    // Tout ce qui se pose sur l'encart — la taille du portrait, celle du nom,
-    // celle des icônes d'état — est un POURCENTAGE de la largeur réellement
-    // rendue de la plaque. Or cette fonction ne rendait la fenêtre visible qu'à
-    // sa toute fin : entre deux tours, la fenêtre se retire complètement
-    // (display:none au bout de 460 ms), et le tour suivant trouvait donc une
-    // plaque de largeur nulle. appliquerReglagesEncart renonce dans ce cas — et
-    // le portrait gardait les mesures de la forme PRÉCÉDENTE.
-    //
-    // Deux défauts signalés en partie, une seule cause : le médaillon d'une
-    // créature qui héritait de la hauteur d'un avatar en pied et sortait deux
-    // fois trop gros, et l'avatar d'un héros qui, privé de sa hauteur, se
-    // dessinait à la taille brute de son image et n'était plus lisible.
-    //
-    // On rend donc la fenêtre présente MAINTENANT. Elle reste transparente :
-    // l'opacité ne monte qu'à la fin, après le reflow, et le fondu d'entrée est
-    // intact. Le retrait en attente est annulé, sinon il la reprendrait au
-    // milieu du tour.
+    // Présente avant de poser quoi que ce soit : la bannière se mesure pour tenir dans l'écran.
     if (voile.style.display !== "block") {
         clearTimeout(voile._minuteurRetrait);
         voile.style.display = "block";
     }
 
-    // LE GROS PION DU COMBATTANT. Une créature porte l'image commune des
-    // ennemis, celle-là même qu'elle a sur le plateau et dans la piste : on
-    // reconnaît qui frappe sans avoir à lire.
     const elPion = document.getElementById("voile-tour-pion");
     if (elPion) {
-        const estCreature = !!perso.estMonstre
-            || (typeof window.estMonstre === "function" && window.estMonstre(tete.idPersonnage));
-
-        // DEUX FORMES, ET C'EST LE PORTRAIT QUI DÉCIDE.
-        //
-        // Le médaillon taille l'image au carré : parfait pour un pion de
-        // plateau, désastreux pour un portrait en pied — il lui coupait la tête.
-        // Un héros qui a un vrai portrait l'a donc ENTIER, plus grand, monté du
-        // bas de l'écran ; une créature, ou un héros qui n'en a pas, garde son
-        // médaillon. La bascule tient dans cette seule classe, et hud_disposition.js
-        // la lit pour savoir laquelle des deux géométries poser.
-        //
-        // LE COMPAGNON DU PISTEUR montre son image de personnage, en entier,
-        // comme un héros — pas son pion rond (Nico). Elle est en paysage : la
-        // disposition la pose un peu plus bas (hud_disposition.js).
-        const estCompagnon = !!perso.compagnonDe && !!perso.urlCloudinary;
-        // UN PNJ NOMMÉ DU RÉCIT qu'on affronte (v278) montre son avatar, comme
-        // un héros (Nico : « il faudra utiliser cet avatar dans le récap de la
-        // compétence qui va être jouée dans le bandeau »).
-        const pnjEnPied = estCreature && !estCompagnon && !!perso.pnjNomme && !!perso.urlCloudinary;
-        const enPied = ((!estCreature || estCompagnon) && !!perso.urlCloudinary) || pnjEnPied;
-        const boitePion = document.getElementById("voile-tour-pion-boite");
-        if (boitePion && (boitePion.dataset.compagnon === "1") !== estCompagnon) {
-            boitePion.dataset.compagnon = estCompagnon ? "1" : "";
-            if (typeof window.appliquerReglagesEncart === "function") window.appliquerReglagesEncart();
-        }
-        if (boitePion && boitePion.classList.contains("pion-avatar-entier") !== enPied) {
-            boitePion.classList.toggle("pion-avatar-entier", enPied);
-            // La forme vient de changer : ses mesures ne sont plus les bonnes.
-            if (typeof window.appliquerReglagesEncart === "function") window.appliquerReglagesEncart();
-        }
-        // LES DEUX REPLIS NE SONT PAS DÉCORATIFS. Une fiche sans portrait, ça
-        // arrive ; et IMAGE_TOKEN_ENNEMI vit plus haut dans ce même fichier,
-        // donc à portée en vraie page — mais pas forcément dans un banc qui
-        // n'en charge qu'un morceau. Sans repli, `url` valait `undefined`, la
-        // garde « a-t-elle changé ? » comparait undefined à undefined, l'image
-        // n'était jamais posée, et le pion restait vide sans un mot.
-        // Une créature : l'image de SON pion — un zombie y est un zombie.
-        const pionCreature = estCreature && !estCompagnon && !pnjEnPied && typeof window.imagePionCreature === "function"
-            ? window.imagePionCreature(perso, () => window.rafraichirVoileTour(queueParam, phaseParam))
-            : null;
-        const url = (estCreature && !estCompagnon && !pnjEnPied
-            ? (pionCreature ? pionCreature.url : window.IMAGE_TOKEN_ENNEMI)
-            : perso.urlCloudinary)
-            || globalThis.IMAGES.url("img:Les_humains_h0ubwh.png");
-        // Réécrire `src` à chaque battement relancerait le chargement de
-        // l'image, et le pion clignoterait pendant tout le tour.
-        if (elPion.dataset.url !== url) { elPion.dataset.url = url; elPion.src = globalThis.IMAGES.url(url); }
-        const filtre = pionCreature && pionCreature.provisoire ? window.FILTRE_ZOMBIE_PROVISOIRE : "";
-        if (elPion.style.filter !== filtre) elPion.style.filter = filtre;
+        const pion = window.imagePionCombattant(perso, () => window.rafraichirVoileTour(queueParam, phaseParam));
+        // Réécrire `src` à chaque battement relancerait le chargement de l'image.
+        if (elPion.dataset.url !== pion.url) { elPion.dataset.url = pion.url; elPion.src = globalThis.IMAGES.url(pion.url, "pion"); }
+        elPion.style.filter = pion.provisoire ? window.FILTRE_ZOMBIE_PROVISOIRE : "";
     }
 
     const elNom = document.getElementById("voile-tour-nom");
     const nom = ((perso.prenom || "") + " " + (perso.nom || "")).trim() || "Combattant";
-    if (elNom && elNom.dataset.nom !== nom) {
-        elNom.dataset.nom = nom;
-        elNom.textContent = nom;
-        // LA TAILLE DE DÉPART VIENT DE L'ÉLÉMENT, pas d'un chiffre écrit ici.
-        // Elle est posée en pourcentage de la plaque (hud_disposition.js) pour que
-        // le texte rétrécisse avec elle sur un écran étroit. Un 42 en dur aurait
-        // écrasé ce réglage à chaque rafraîchissement.
-        const baseNom = parseFloat(elNom.dataset.base) || 42;
-        ajusterSurUneLigne(elNom, baseNom, baseNom * 0.5);
-    }
+    if (elNom && elNom.textContent !== nom) elNom.textContent = nom;
 
-    // Les états qu'il porte, dans les mêmes icônes que le panneau latéral.
-    const elEtats = document.getElementById("voile-tour-etats");
-    if (elEtats) elEtats.dataset.acteur = tete.idPersonnage;
-    window.actualiserEtatsEncart();
-
+    let dataCarte = null;
     let titre = "";
     let ligne = "";
     let dessinZone = "";
@@ -5903,11 +5694,12 @@ window.rafraichirVoileTour = function(queueParam, phaseParam) {
     const couleur = window.couleurCombattant(perso);
     if (tete.idCarte === "REPOS_LONG") {
         titre = "Repos Long";
-        ligne = `<div style="color: #e8d5a5;">• Concentration et souffle</div>`;
+        ligne = `<div class="encart-montant" style="color: #ffd98a;">+${window.gainReposLong(perso)} Fatigue</div>`;
     } else {
-        const dataCarte = window.donneesCarteCombattant(tete.idPersonnage, tete.idCarte);
+        dataCarte = window.donneesCarteCombattant(tete.idPersonnage, tete.idCarte);
         titre = dataCarte ? (dataCarte.Nom || "Technique") : "Technique";
-        ligne = dataCarte ? window.ligneEffetsCarte(dataCarte, perso)
+        // Nico : « ne mets pas de phrase pour expliquer le détail des effets » : le résumé de la Forge.
+        ligne = dataCarte ? window.ligneEffetsCarte(dataCarte, perso, { resumeForge: true })
                           : `<span style="color: #a89f91; font-style: italic;">Technique inconnue de ce poste</span>`;
         if (dataCarte) dessinZone = window.dessinZoneCarte(dataCarte, couleur, 16);
         if (dataCarte) distance = window.distanceEncartCarte(dataCarte, perso);
@@ -5916,23 +5708,12 @@ window.rafraichirVoileTour = function(queueParam, phaseParam) {
     const elCarte = document.getElementById("voile-tour-carte");
     const elEffets = document.getElementById("voile-tour-effets");
     const elZone = document.getElementById("voile-tour-zone");
-    // Réajusté quand le titre change, MAIS AUSSI quand la place qu'on lui
-    // laisse change (v266 : la distance, plus grosse, borne sa largeur ; la
-    // mise en page de l'encart peut se poser après le premier titre).
-    // Et tant qu'il déborde encore (un premier ajustement fait pendant que
-    // l'encart n'avait pas de taille ne mesurait rien).
-    const cleCarte = `${titre}|${elCarte ? elCarte.style.maxWidth : ""}|${elCarte ? elCarte.dataset.base : ""}`;
-    if (elCarte && (elCarte.dataset.cle !== cleCarte || elCarte.scrollWidth > elCarte.clientWidth + 1)) {
-        if (elCarte.textContent !== titre) elCarte.textContent = titre;
-        const baseCarte = parseFloat(elCarte.dataset.base) || 26;
-        ajusterSurUneLigne(elCarte, baseCarte, baseCarte * 0.5);
-        elCarte.dataset.cle = elCarte.clientWidth > 0 ? cleCarte : "";
-    }
+    if (elCarte && elCarte.textContent !== titre) elCarte.textContent = titre;
     // Comparé à ce qu'on a écrit, pas à ce que le navigateur relit : un SVG ne
     // se relit pas mot pour mot, et l'encart se réécrirait à chaque battement.
     if (elEffets && elEffets.dataset.ecrit !== ligne) { elEffets.dataset.ecrit = ligne; elEffets.innerHTML = ligne; }
     if (elZone && elZone.innerHTML !== dessinZone) elZone.innerHTML = dessinZone;
-    // LA DISTANCE, EN HAUT À DROITE (v263) : une petite cible et le nombre, en
+    // LA DISTANCE (v263) : une petite cible et le nombre, en
     // blanc. Rien pour une technique de contact.
     const elDistance = document.getElementById("voile-tour-distance");
     const cleDistance = distance ? `${distance.portee}|${distance.apportArme}` : "";
@@ -5943,6 +5724,7 @@ window.rafraichirVoileTour = function(queueParam, phaseParam) {
             + (distance.apportArme > 0 ? ` (dont ${distance.apportArme} de l'arme)` : "") : "";
         elDistance.style.display = distance ? "" : "none";
     }
+    window.INTERFACE_COMBAT?.banniereTour(tete.idCarte, dataCarte);
 
     // L'état de la barrière : ce que ce poste attend, et de qui.
     const elAttente = document.getElementById("voile-tour-attente");

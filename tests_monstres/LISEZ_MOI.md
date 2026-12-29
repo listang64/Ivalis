@@ -13152,6 +13152,25 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v688 — Fiche à sous-onglets, relations du même endroit, bannière du tour en combat
+
+Demande de Nico : accès rapide aux Compétences / Inventaire / Talents depuis une fiche ; dans les Relations, seulement ceux du même
+lieu, un bouton pour toutes les voir, des boutons aux bords propres et une petite roue DEV rouge ; en combat, vie des pions affichée
+seulement au bon moment, limite de caméra en haut, avatar fixe, sans clic et baissé de moitié, la bannière de la compétence à la place
+de l'encart noir, jauges jusqu'en bas sur iPad, et vérifier la fatigue rendue par un repos long.
+
+- `grimoire.js`, `sous_menu.js` : sous-onglets « fiche » ; aucun n'est allumé sur la première page.
+- `grimoire_liens.js` : `memeEndroit` (camp, groupe en expédition, bâtiment ou lieu de la fiche). `constellation.js` : `placesSerrees`
+  range toutes les relations sans pagination ; `constellation.css` : une découpe par bouton.
+- `interface_combat.js` : le portrait et les jauges restent ceux d'un héros du poste, même au tour d'un monstre. C'était aussi la cause
+  du repos long « invisible » : le calcul était bon (35 % de la fatigue max), mais la jauge passait au combattant suivant. La vie des
+  pions (`vies-visibles`, `vie-changee`) ; `banniereTour` ajuste la bannière du tour, petite et sans phrase (« ne mets pas de phrase pour
+  expliquer le détail des effets », « pas trop grosse ») : le résumé de la Forge, chiffres et noms d'effets.
+- `combat.js` : en haut, la carte s'arrête sous le bandeau (`cadrageVTT.haut`) ; `imagePionCombattant` commun à la piste et à la
+  bannière. Retirés avec l'encart noir : `hud_disposition.js`, ses états et résistances (les états restent dans la piste d'initiative,
+  les résistances dans la fiche du monstre), et la fiche ouverte par l'avatar.
+- Bancs : `corrections_v688.mjs` (nouveau), `interface_combat.mjs`, et ceux de l'ancien encart mis à jour.
+
 ## v687 — Combat, bannières des compétences et choix de fin de tour
 
 Nico souhaite garder les jauges en vue, consulter la fiche du combattant et connaître le manque de fatigue avant de marcher.

@@ -8,6 +8,21 @@ const HUB = [909, 392];
 const PLACES = [[635, 202], [1073, 189], [1280, 415], [1016, 603], [628, 532]];
 const ORDRE = [[], [0], [0, 2], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4]];
 const parGroupe = PLACES.length;
+// Toutes les relations à la fois : la plus grande taille où chaque portrait a sa case autour du
+// centre, une rangée sur deux décalée. Les plus proches du centre vont aux liens les plus forts.
+export function placesSerrees(nombre) {
+    for (let taille = .9; ; taille -= .03) {
+        const l = 196 * taille, h = 186 * taille, cases = [];
+        for (let y = 100 + 62 * taille, r = 0; y + h * .62 <= 745; y += h, r++) {
+            for (let x = 520 + l * (r % 2 ? 1 : .5); x + l / 2 <= 1430; x += l) {
+                if (Math.abs(x - HUB[0]) > 108 + l / 2 || Math.abs(y - HUB[1]) > 122 + h / 2) cases.push([x, y]);
+            }
+        }
+        if (cases.length < nombre && taille > .16) continue;
+        const loin = ([x, y]) => Math.hypot((x - HUB[0]) / 1.35, y - HUB[1]);
+        return { taille, places: cases.sort((a, b) => loin(a) - loin(b)).slice(0, nombre) };
+    }
+}
 
 export function sentiment({ lien, axes }, social) {
     const fort = social.TYPES_LIENS_FORTS?.[lien.fort?.type];
@@ -45,6 +60,7 @@ function laurels() {
 const palme = laurels();
 const lauriers = `<span class="fi-palmes">${palme}${palme}</span>`;
 const ligne = '<span class="fi-ligne" aria-hidden="true">✦</span>';
+const ROUE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 1h4l.5 3 1.5.6 2.5-1.7 2.6 2.6L19.4 8l.6 1.5 3 .5v4l-3 .5-.6 1.5 1.7 2.5-2.6 2.6-2.5-1.7-1.5.6-.5 3h-4l-.5-3-1.5-.6-2.5 1.7-2.6-2.6L4.6 16 4 14.5 1 14v-4l3-.5.6-1.5-1.7-2.5 2.6-2.6L8 4.6 9.5 4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0Z"/></svg>';
 const initiales = nom => String(nom || "?").trim().split(/\s+/).slice(0, 2).map(s => s[0]).join("").toUpperCase();
 let fermerActive;
 
@@ -70,6 +86,7 @@ export async function ouvrirConstellation(ecran, options, api) {
         <div class="fi-regard" hidden>
           <button>Ses sentiments</button><button>Le regard des autres</button>
         </div>
+        <button class="fi-toutes" hidden></button>
         <div class="fi-suite" hidden>
           <button aria-label="Liens précédents">‹</button><span></span><button aria-label="Liens suivants">›</button>
         </div>
@@ -77,10 +94,10 @@ export async function ouvrirConstellation(ecran, options, api) {
       <button class="fi-fermer" aria-label="Fermer les relations">×</button>`;
     const el = s => voile.querySelector(s);
     const scene = el(".fi-scene"), carte = el(".fi-reseau"), etat = el(".fi-etat");
-    const regard = el(".fi-regard"), suite = el(".fi-suite"), voir = el(".fi-voir");
+    const regard = el(".fi-regard"), suite = el(".fi-suite"), voir = el(".fi-voir"), bascule = el(".fi-toutes");
     const reduit = matchMedia("(prefers-reduced-motion: reduce)");
     const vie = new AbortController(), opt = { signal: vie.signal };
-    let reseau, centre, selection, sens = "out", page = 0, arreter, dev;
+    let reseau, centre, selection, sens = "out", page = 0, arreter, dev, ensemble, toutes = false;
     const nom = id => reseau.ames[id]?.nom || reseau.fiches?.[reseau.ames[id]?.ref || id]?.Nom_PNJ || options.nom || "Inconnu";
     const image = id => {
         const ame = reseau.ames[id];
@@ -118,7 +135,9 @@ export async function ouvrirConstellation(ecran, options, api) {
         if (dev) return;
         dev = document.createElement("button");
         dev.className = "fi-dev";
-        dev.textContent = "DEV · Ancienne page";
+        dev.title = "DEV · Ancienne page";
+        dev.setAttribute("aria-label", dev.title);
+        dev.innerHTML = ROUE;
         dev.onclick = () => {
             if (!api.modeDev()) return;
             fermer();
@@ -188,8 +207,9 @@ export async function ouvrirConstellation(ecran, options, api) {
         arreter?.();
         carte.replaceChildren();
         const { montres, caches } = api.liensDuRegard(reseau, centre, sens, "tous", window.SOCIAL);
-        const tous = montres.concat(caches).filter(l => l.id !== centre);
-        const nb = Math.ceil(tous.length / parGroupe);
+        const connus = montres.concat(caches).filter(l => l.id !== centre);
+        const tous = toutes ? connus : connus.filter(l => ensemble(centre, l.id));
+        const nb = toutes ? 1 : Math.ceil(tous.length / parGroupe);
         suite.hidden = nb <= 1;
         suite.querySelector("span").textContent = (page + 1) + " / " + nb;
         suite.firstElementChild.onclick = () => { page = (page + nb - 1) % nb; tracer(); };
@@ -202,13 +222,20 @@ export async function ouvrirConstellation(ecran, options, api) {
                 if (sens !== direction) { sens = direction; page = 0; tracer(); }
             };
         });
+        bascule.hidden = false;
+        bascule.textContent = toutes ? "Au même endroit" : "Toutes les relations";
+        bascule.onclick = () => { toutes = !toutes; page = 0; tracer(); };
         etat.hidden = !!tous.length;
-        etat.textContent = "Aucun lien connu dans ce sens.";
+        etat.textContent = connus.length ? "Aucune de ses relations n’est au même endroit." : "Aucun lien connu dans ce sens.";
         const principal = portrait(centre, true);
-        const liens = tous.slice(page * parGroupe, (page + 1) * parGroupe);
+        const liens = toutes ? tous : tous.slice(page * parGroupe, (page + 1) * parGroupe);
+        const serre = liens.length > parGroupe && placesSerrees(liens.length);
+        carte.classList.toggle("fi-serre", !!serre);
         liens.forEach((l, i) => {
             [l.titre, l.couleur] = sentiment(l, window.SOCIAL);
-            l.place = ORDRE[liens.length][i];
+            l.place = serre ? i : ORDRE[liens.length][i];
+            l.ou = serre ? serre.places[i] : PLACES[l.place];
+            l.taille = serre ? serre.taille : 1;
             const b = l.bouton = portrait(l.id, false);
             b.style.setProperty("--fil", l.couleur);
             b.querySelector(".fi-nom").textContent = nom(l.id);
@@ -262,6 +289,7 @@ export async function ouvrirConstellation(ecran, options, api) {
         etat.textContent = "Les relations se dessinent…";
         try {
             reseau = await api.lire();
+            ensemble = api.memeEndroit(reseau);
             if (vie.signal.aborted || partie !== window.ID_PARTIE_COURANTE) return;
             const id = api.identifier(reseau);
             if (id) centrer(id);
@@ -287,10 +315,11 @@ function animer(canvas, principal, liens, sens, reduit) {
     const debut = performance.now();
     const courbes = [84, -68, 77, -60, -84];
     let frame;
-    function position(b, [x, y], i, t) {
-        const u = x + Math.sin(t * (.68 + i * .046) + 2*i) * (i ? 4.7 : 2);
-        const v = y + Math.cos(t * (.82 + i * .034) + 1.4*i) * (i ? 6.6 : 3);
-        b.style.transform = `translate3d(${u}px,${v}px,0) translate(-50%,-50%)`;
+    function position(b, [x, y], i, t, taille = 1) {
+        const n = i % 7;
+        const u = x + Math.sin(t * (.68 + n * .046) + 2*i) * (i ? 4.7 * taille : 2);
+        const v = y + Math.cos(t * (.82 + n * .034) + 1.4*i) * (i ? 6.6 * taille : 3);
+        b.style.transform = `translate3d(${u}px,${v}px,0) translate(-50%,-50%) scale(${taille})`;
         return [u, v];
     }
     function dessiner(ms) {
@@ -299,12 +328,12 @@ function animer(canvas, principal, liens, sens, reduit) {
         g.setTransform(1, 0, 0, 1, -510, -70);
         g.clearRect(510, 70, 930, 680);
         const choix = principal.parentElement.classList.contains("fi-choix");
-        liens.forEach(({ bouton, place, couleur }, i) => {
-            const [u, v] = position(bouton, PLACES[place], place + 1, t);
-            const age = reduit.matches ? 2 : t - i * .05;
+        liens.forEach(({ bouton, place, ou, taille, couleur }, i) => {
+            const [u, v] = position(bouton, ou, place + 1, t, taille);
+            const age = reduit.matches ? 2 : t - Math.min(i, 12) * .05;
             const f = Math.max(0, Math.min(1, (age - .12) / .64));
             if (age < 1 || bouton.style.opacity !== "1") bouton.style.opacity = Math.max(0, Math.min(1, (age - .47) * 3.5));
-            const dx = u-x, dy = v-y, h = courbes[place] / Math.hypot(dx, dy);
+            const dx = u-x, dy = v-y, h = courbes[place % 5] * taille / Math.hypot(dx, dy);
             const cx = (x+u)/2-h*dy, cy = (y+v)/2+h*dx;
             // Une courbe de Bézier quadratique partielle puis les étincelles.
             function point(a) {
@@ -333,8 +362,8 @@ function animer(canvas, principal, liens, sens, reduit) {
                     g.stroke();
                 }
             }
-            for (let j = 0; j < 3; j++) {
-                let a = (t*(.16+.013*place)+.33*j+.067*place)%1;
+            for (let j = 0; j < (liens.length > parGroupe ? 1 : 3); j++) {
+                let a = (t*(.16+.013*(place%7))+.33*j+.067*place)%1;
                 if (sens === "in") a = 1-a;
                 if (a > f) continue;
                 const [px, py] = point(a), r = j ? 9 : 19;

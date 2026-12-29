@@ -98,69 +98,7 @@ await p.evaluate(() => {
     Fatigue_Max: 100, fatigueActuelle: 100, Etats_Alteres: [], statut: "Vivant", ...(extra || {}) }));
 });
 
-titre("1. LA DISTANCE DE L'ENCART : 1,5× PLUS GROSSE, LE NOM S'ARRÊTE AVANT ELLE");
-{
-  const r = await p.evaluate(async () => {
-    const res = {};
-    const reglage = window.REGLAGES_HUD && window.REGLAGES_HUD.encartDistance;
-    res.reglage = reglage ? { ...reglage } : null;
-    const carte = (nom) => ({ Nom: nom, Arme: "Magie", Fatigue: 30, Initiative: 40, Composants: { actions: [] },
-      Effets_Compiles: [{ nom: "Attaque Magique", desc: "9 dégâts magique", isMod: false }, { nom: "Distance", desc: "5 hexagone", isMod: true }] });
-    window.PERSOS_PARTIE = [{ idPersonnage: "H1", prenom: "Aldric", camp: "Allié", PV_Max: 40, PV_Actuels: 40, Fatigue_Max: 100, fatigueActuelle: 80, Etats_Alteres: [], statut: "Vivant" },
-                            { idPersonnage: "M1", prenom: "Goule", camp: "Ennemi", estMonstre: true, PV_Max: 40, PV_Actuels: 40, Fatigue_Max: 100, fatigueActuelle: 80, Etats_Alteres: [], statut: "Vivant" }];
-    window.CACHE_COMPETENCES_GLOBAL = { M1: { LONG: carte("Hurlement putride"), COURT: carte("Trait") } };
-    const montrer = async (idCarte, v) => {
-      window.PARTIE_DATA = { Phase_Combat: "Resolution", Tour_Combat: 1, Ordre_Initiative: ["H1", "M1"],
-                             File_Attente_Combat: [{ idPersonnage: "M1", idCarte, initiative: 50 }] };
-      window.EVENEMENT_ATTENDU = { acteur: "M1", idCarte, manche: 1, v };
-      window.__ou(() => window.rafraichirVoileTour(), null);
-      await new Promise(r2 => setTimeout(r2, 700));
-      window.__ou(() => window.appliquerReglagesEncart(), null);
-      window.__ou(() => window.rafraichirVoileTour(), null);
-      await new Promise(r2 => setTimeout(r2, 150));
-      const d = document.getElementById("voile-tour-distance"), c = document.getElementById("voile-tour-carte");
-      const e = document.getElementById("voile-tour-encart").getBoundingClientRect();
-      const bd = d.getBoundingClientRect(), bc = c.getBoundingClientRect();
-      const svg = d.querySelector("svg"), bs = svg ? svg.getBoundingClientRect() : { height: 0 };
-      return { visible: getComputedStyle(d).display !== "none" && bd.width > 0, texte: d.innerText.trim(),
-               policeDistance: +(parseFloat(getComputedStyle(d).fontSize) / e.width * 100).toFixed(2),
-               symbole: +(bs.height / e.width * 100).toFixed(2),
-               chevauche: bc.right > bd.left + 1 && bc.left < bd.right - 1,
-               uneLigne: c.scrollWidth <= c.clientWidth + 1, policeTitre: parseFloat(c.style.fontSize), base: parseFloat(c.dataset.base) || 26,
-               largeur: e.width };
-    };
-    res.court = await montrer("COURT", 1);
-    res.long = await montrer("LONG", 2);
-    // On rétrécit la place laissée au titre (ce que fait la distance plus grosse,
-    // ou un réglage de l'encart) : au battement suivant, il se réajuste.
-    const c = document.getElementById("voile-tour-carte");
-    const avant = parseFloat(c.style.fontSize);
-    c.style.maxWidth = Math.round(c.clientWidth * 0.75) + "px";
-    window.__ou(() => window.rafraichirVoileTour(), null);
-    await new Promise(r2 => setTimeout(r2, 100));
-    const d = document.getElementById("voile-tour-distance").getBoundingClientRect(), bc = c.getBoundingClientRect();
-    res.retreci = { avant, apres: parseFloat(c.style.fontSize), uneLigne: c.scrollWidth <= c.clientWidth + 1 };
-    // Et la place rendue : il regrandit.
-    window.__ou(() => window.appliquerReglagesEncart(), null);
-    window.__ou(() => window.rafraichirVoileTour(), null);
-    await new Promise(r2 => setTimeout(r2, 100));
-    res.rendu = { police: parseFloat(c.style.fontSize), uneLigne: c.scrollWidth <= c.clientWidth + 1 };
-    window.EVENEMENT_ATTENDU = null;
-    window.PARTIE_DATA = { Phase_Combat: "Preparation", Tour_Combat: 1, File_Attente_Combat: [] };
-    window.__ou(() => window.rafraichirVoileTour(), null);
-    return res;
-  });
-  verifier("le réglage : 1,5× l'ancienne taille (3,2 % → 4,8 % de la plaque)", !!r.reglage && Math.abs(r.reglage.taille - 3.2 * 1.5) < 0.01, JSON.stringify(r.reglage));
-  verifier("à l'écran, le chiffre fait bien 4,8 % de la plaque", r.court.visible && r.court.texte === "5" && Math.abs(r.court.policeDistance - 4.8) <= 0.15,
-           `${r.court.texte} · ${r.court.policeDistance} % de ${Math.round(r.court.largeur)} px`);
-  verifier("…et l'icône grandit avec lui (≈ 0,95 em)", Math.abs(r.court.symbole - 4.8 * 0.95) <= 0.3, `${r.court.symbole} %`);
-  verifier("un titre court : à sa taille pleine, sans toucher la distance", !r.court.chevauche && r.court.uneLigne && Math.abs(r.court.policeTitre - r.court.base) < 0.5,
-           JSON.stringify({ c: r.court.chevauche, l: r.court.uneLigne, p: r.court.policeTitre, b: r.court.base }));
-  verifier("UN TITRE LONG : il rétrécit et s'arrête AVANT la distance, sur une ligne", r.long.visible && !r.long.chevauche && r.long.uneLigne && r.long.policeTitre < r.long.base,
-           JSON.stringify({ c: r.long.chevauche, l: r.long.uneLigne, p: r.long.policeTitre, b: r.long.base }));
-  verifier("LA PLACE DU TITRE RÉTRÉCIT : il se réajuste (même titre)", r.retreci.uneLigne && r.retreci.apres < r.retreci.avant, JSON.stringify(r.retreci));
-  verifier("…la place rendue, il regrandit", r.rendu.uneLigne && r.rendu.police > r.retreci.apres, JSON.stringify(r.rendu));
-}
+// (v688) L'encart noir est devenu la bannière du tour : voir corrections_v688.mjs.
 
 titre("2. PARAMÈTRES > MONSTRES TIENT DANS L'ÉCRAN (iPad paysage et portrait)");
 {
@@ -219,9 +157,9 @@ titre("3. LES VERSIONS");
   verifier("version 266 ou plus (trace_combat.js, version.json)", vTrace >= 266 && vJson === vTrace, `${vTrace} / ${vJson}`);
   const v = (f) => [...html.matchAll(new RegExp('["/ ]' + f.replace(".", "\\.") + "\\?v=(\\d+)", "g"))].map(x => Number(x[1]));
   const ok = (f, min) => v(f).length > 0 && v(f).every(x => x >= min) && new Set(v(f)).size === 1;
-  verifier("combat.js v151+, hud_disposition.js v8+, style.css v97+, monstres.js v39+, trace_combat.js v177+",
-           ok("combat.js", 151) && ok("hud_disposition.js", 8) && ok("style.css", 97) && ok("monstres.js", 39) && ok("trace_combat.js", 177),
-           ["combat.js", "hud_disposition.js", "style.css", "monstres.js", "trace_combat.js"].map(f => v(f).join("/")).join(" · "));
+  verifier("combat.js v151+, style.css v97+, monstres.js v39+, trace_combat.js v177+",
+           ok("combat.js", 151) && ok("style.css", 97) && ok("monstres.js", 39) && ok("trace_combat.js", 177),
+           ["combat.js", "style.css", "monstres.js", "trace_combat.js"].map(f => v(f).join("/")).join(" · "));
 }
 
 verifier("aucune erreur dans la page", erreurs.length === 0, erreurs.slice(0, 3).join(" | "));

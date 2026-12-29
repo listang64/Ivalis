@@ -463,7 +463,6 @@ titre("9. LA CONSIGNE « TOUCHEZ L'ÉCRAN POUR VOIR CE TOUR » EN HAUT, AU-DESSU
     window.__lances = 0; window.jouerSequenceTour = () => { window.__lances++; };
     window.__ou(() => window.rafraichirVoileTour(), null);
     await new Promise(r2 => setTimeout(r2, 700));
-    window.__ou(() => window.appliquerReglagesEncart(), null);
     window.__ou(() => window.rafraichirVoileTour(), null);
     await new Promise(r2 => setTimeout(r2, 200));
     const consigne = document.getElementById("voile-tour-consigne");
@@ -480,29 +479,8 @@ titre("9. LA CONSIGNE « TOUCHEZ L'ÉCRAN POUR VOIR CE TOUR » EN HAUT, AU-DESSU
   verifier("…et le bas de la plaque ne la répète plus", r.attente === "", `« ${r.attente} »`);
 }
 
-titre("10. TOUCHER UNE RÉSISTANCE D'UN ENNEMI DIT SON NOM, SANS LANCER LE TOUR");
+// (v688) L'encart noir est devenu la bannière du tour : voir corrections_v688.mjs.
 {
-  const r = await p.evaluate(async () => {
-    const pastilles = [...document.querySelectorAll("#voile-tour-etats .pastille-resistance")];
-    const etat = document.querySelector("#voile-tour-etats .icone-etat-encart");
-    if (!pastilles.length) return { pastilles: 0 };
-    window.__lances = 0;
-    pastilles[0].click();
-    await new Promise(r2 => setTimeout(r2, 100));
-    const bulle = document.querySelector("#voile-tour-encart .bulle-nom-encart");
-    const texte1 = bulle ? bulle.textContent : null;
-    if (etat) etat.click();
-    await new Promise(r2 => setTimeout(r2, 100));
-    const bulle2 = document.querySelector("#voile-tour-encart .bulle-nom-encart");
-    const lancesApres = window.__lances;
-    document.getElementById("voile-tour-combat").click();
-    return { pastilles: pastilles.length, texte1, texte2: bulle2 ? bulle2.textContent : null, lancesApres, lancesAilleurs: window.__lances,
-             cliquable: getComputedStyle(pastilles[0]).pointerEvents };
-  });
-  verifier("ses deux résistances sont là, touchables", r.pastilles === 2 && r.cliquable === "auto", JSON.stringify(r));
-  verifier("TOUCHÉE : « Résiste : Glacé » dans une bulle", r.texte1 === "Résiste : Glacé", r.texte1);
-  verifier("un état touché dit son nom et ses tours", /^Brûlé — 2 tours$/.test(r.texte2 || ""), r.texte2);
-  verifier("LE TOUR NE SE LANCE PAS ; ailleurs sur l'écran, si", r.lancesApres === 0 && r.lancesAilleurs === 1, `${r.lancesApres} / ${r.lancesAilleurs}`);
   await p.evaluate(() => { window.EVENEMENT_ATTENDU = null; window.etatSequenceTour = () => ({ message: "", okVisible: false, masquee: true });
     window.PARTIE_DATA = { Phase_Combat: "Preparation", Tour_Combat: 1, File_Attente_Combat: [] }; window.__ou(() => window.rafraichirVoileTour(), null); });
 }

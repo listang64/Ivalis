@@ -100,6 +100,9 @@
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 2px 4px #000,0 0 9px #050708,0 0 15px #050708; }
 .fi-nom { top:calc(100% + 11px); font-size:31px; font-weight:700; color:#fff2d6; }
 .fi-type { top:calc(100% + 43px); color:var(--fil); font-size:23px; }
+/* Toutes les relations : chaque nom reste dans la case de son portrait (placesSerrees). */
+.fi-serre .fi-nom { width:190px; font-size:27px; }
+.fi-serre .fi-type { top:calc(100% + 39px); width:190px; }
 .fi-choix button[aria-pressed=false] { filter:brightness(.58); }
 .fi-reseau button:is(:hover,[aria-pressed=true]) {
     box-shadow:0 0 0 4px #170f09,0 0 0 5px #edc984,0 0 0 10px #0e1618b3,0 0 0 11px var(--fil),0 0 44px var(--fil);
@@ -107,19 +110,30 @@
 .fi-voile .fi-fermer,.fi-suite button { color:#eabc71; border-radius:50%; border:1px solid #eabc71; background:#0d1010b0;
     box-shadow:inset 0 0 0 3px #151007,inset 0 0 0 4px #986d3a; font:normal 30px/1 Georgia,serif; }
 .fi-voile .fi-fermer { position:absolute; top:4%; right:3%; width:clamp(38px,3.3vw,54px); aspect-ratio:1; }
-.fi-voile .fi-dev { position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); right:1.8%; padding:.68em .9em;
-    background:linear-gradient(#ba352a,#750d0c); color:#fff4d1; font-size:clamp(14px,1.3vw,22px); border:1px solid #f6c575; border-radius:6px; }
-.fi-regard,.fi-info .fi-voir { display:flex; background:#bc9556; clip-path:polygon(0 50%,16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%); }
-.fi-regard { background:linear-gradient(#c89b56 2%,#091115 2% 98%,#c89b56 98%); position:absolute; left:628px; bottom:28px; width:568px; height:54px; }
-.fi-regard button,.fi-info .fi-voir { font-size:23px; }
-.fi-regard button { background:#091115; flex:1; clip-path:inherit; margin:1px -7px; color:#dac093; }
-.fi-regard button:first-child { margin-left:1px; }
-.fi-regard button:last-child { margin-right:1px; }
-.fi-regard button[aria-pressed=true],.fi-info .fi-voir {
-    color:#fff0d0; background:linear-gradient(#763723,#5c1911,#381215); box-shadow:inset 0 0 0 2px #c29352,inset 0 0 0 5px #42160d,inset 0 0 0 6px #92643a;
+.fi-voile .fi-dev { position:absolute; top:calc(4% + clamp(38px,3.3vw,54px) + 14px); right:calc(3% + clamp(38px,3.3vw,54px)/2 - 15px);
+    width:30px; height:30px; display:grid; place-items:center; }
+.fi-dev svg { width:22px; fill:none; stroke:#ff4a3a; stroke-width:1.9; stroke-linejoin:round; filter:drop-shadow(0 1px 2px #000); }
+/* Une plaque à deux pointes : le métal dessous, le fond en retrait, un filet qui se perd vers les
+   bouts. Chaque plaque a sa propre découpe, rien ne passe par-dessus sa voisine. */
+.fi-regard { position:absolute; left:548px; bottom:26px; width:560px; height:54px; display:flex; gap:10px; }
+.fi-voile :is(.fi-regard button,.fi-toutes,.fi-voir) {
+    --pointe:polygon(0 50%,20px 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,20px 100%);
+    position:relative; isolation:isolate; clip-path:var(--pointe); font-size:23px; color:#dac093;
+    background:linear-gradient(105deg,#8d6032,#ffe2a1 22%,#a9763c 48%,#ffdf9a 74%,#8d6032);
 }
-.fi-info .fi-voir { display:block; padding:10px 32px; min-width:246px; margin-top:auto; }
-.fi-regard button:is(:hover,:focus-visible),.fi-voile button:not(.fi-noeud):hover { filter:brightness(1.35); }
+.fi-voile :is(.fi-regard button,.fi-toutes,.fi-voir)::before {
+    content:""; position:absolute; inset:2px 3px; z-index:-1; clip-path:var(--pointe); background:linear-gradient(#17252b,#091115 45%,#060b0e);
+}
+.fi-voile :is(.fi-regard button,.fi-toutes,.fi-voir)::after {
+    content:""; position:absolute; inset:6px 26px; z-index:-1;
+    border:solid; border-width:1px 0; border-image:linear-gradient(90deg,transparent,#c2935299 20% 80%,transparent) 1;
+}
+.fi-regard button { flex:1; }
+.fi-voile .fi-scene .fi-toutes { position:absolute; left:1130px; bottom:26px; width:284px; height:54px; }
+.fi-voile .fi-voir { display:block; padding:12px 34px; min-width:246px; margin-top:auto; }
+.fi-voile :is(.fi-regard button[aria-pressed=true],.fi-voir) { color:#fff0d0; }
+.fi-voile :is(.fi-regard button[aria-pressed=true],.fi-voir)::before { background:linear-gradient(#823b26,#5c1911 55%,#381215); }
+.fi-voile button:not(.fi-noeud):is(:hover,:focus-visible) { filter:brightness(1.35); }
 .fi-suite { position:absolute; top:57px; right:135px; display:flex; align-items:center; gap:12px; }
 .fi-suite button { width:49px; height:49px; }
 .fi-etat { position:absolute; top:550px; left:590px; width:640px; }
@@ -136,8 +150,4 @@
 .fi-voile .fi-texte,.fi-voile .fi-fermer { font-family:Georgia,serif !important; }
 /* Le raccourci de la carte occupe le même coin que l’accès historique. */
 body:has(.fi-voile) #conteneur-regions-dev { display:none !important; }
-.fi-regard button[aria-pressed=true] { z-index:1; }
 .fi-voile:has(.fi-suite:not([hidden])) h2::after { width:104px; }
-@media (max-width:950px) {
-    .fi-voile .fi-dev { font-size:clamp(10px,1.56vw,15px); }
-}
