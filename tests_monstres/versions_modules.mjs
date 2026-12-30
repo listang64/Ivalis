@@ -88,7 +88,7 @@ console.log("\n1. LA CARTE, DANS LE TEXTE");
 
     const ecarts = [];
     Object.entries(carte).forEach(([cle, val]) => {
-        const fichier = cle.replace("./", "");
+        const fichier = cle.startsWith("./") ? cle.replace("./", "") : val.replace(/^\.\/|\?.*$/g, "");   // (une adresse du web renvoyée vers un fichier du jeu)
         const balise = html.match(new RegExp(`<script[^>]*src="${fichier.replace(/\./g, "\\.")}\\?v=(\\d+)"`));
         const vCarte = (val.match(/\?v=(\d+)$/) || [])[1];
         if (!vCarte) ecarts.push(`${cle} sans ?v=`);

@@ -42,6 +42,9 @@ await p.route('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js',
   `
 }));
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
+// (v694) En file://, un module du jeu ne se charge pas : sans la carte des imports, le faux Firestore répond directement.
+await p.route('file:///home/user/Ivalis/index.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8',
+  body: fs.readFileSync('/home/user/Ivalis/index.html', 'utf-8').replace(/<script type="importmap">[\s\S]*?<\/script>/, '') }));
 await p.goto('file:///home/user/Ivalis/index.html');
 await p.waitForTimeout(200);
 // Les lectures de stats mutualisées vivent dans app.js, chargé avant tout le

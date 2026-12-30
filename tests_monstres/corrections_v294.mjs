@@ -289,7 +289,7 @@ await section(async () => {
     const avant = detail ? getComputedStyle(detail).display : "";
     if (lignes[0]) lignes[0].click();
     const apres = detail ? getComputedStyle(detail).display : "";
-    return { visible: fen.style.display === "block", cartes: Array.from(document.querySelectorAll(".depenses-carte")).map(c => c.textContent), nbLignes: lignes.length, cellules,
+    return { visible: fen.style.display === "block", cartes: Array.from(document.querySelectorAll(".depenses-carte:not(#depenses-requetes)")).map(c => c.textContent), nbLignes: lignes.length, cellules,
              detail: detail ? detail.textContent : "", avant, apres, note: (document.querySelector(".depenses-note") || {}).textContent || "" };
   });
   verifier("la fenêtre s'ouvre", r.visible);

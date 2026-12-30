@@ -364,13 +364,22 @@
             + `<td>${image ? (a.effort ? `qualité ${nomEffort("image", a.effort)}<br>` : "") + `<small>${echapper(a.taille)}</small>` : echapper(nomEffort("texte", a.effort)) || "—"}</td>${tokens}<td class="depenses-cout">${cout}</td></tr>`;
     }
 
+    // (v694) Les requêtes Firebase de toute la table (firestore_compte.js) ; null : compteur illisible.
+    function carteRequetes(r) {
+        const un = (n, mot) => `${nb(n)} ${mot}${n > 1 ? "s" : ""}`;
+        return `<div class="depenses-carte" id="depenses-requetes"><div class="depenses-carte-titre">Requêtes Firebase</div>`
+            + `<div class="depenses-carte-euros">${r ? nb(r.lectures + r.ecritures + r.suppressions) : "—"}</div>`
+            + `<div class="depenses-carte-detail">${r ? `${un(r.lectures, "lecture")} · ${un(r.ecritures, "écriture")} · ${un(r.suppressions, "suppression")}` : "compteur illisible"}</div></div>`;
+    }
+
     let affichage = 0;
     window.afficherDepensesMJ = async function () {
         const zone = document.getElementById("depenses-mj-contenu");
         if (!zone) return;
         const numero = ++affichage;
         if (!zone.innerHTML) zone.innerHTML = `<p class="depenses-vide">Lecture du compteur commun…</p>`;
-        const { lignes, compteur, commun } = await window.lireDepensesMJ();
+        const [requetes, { lignes, compteur, commun }] = await Promise.all([
+            Promise.resolve().then(() => window.COMPTEUR_FIREBASE.lire()).catch(() => null), window.lireDepensesMJ()]);
         if (numero !== affichage) return;   // un affichage plus récent est parti
         const liste = lignes.slice().reverse();
         const maintenant = Date.now();
@@ -388,6 +397,7 @@
             + carte("Aujourd'hui", cumul(l => jour(l.date) === aujourdhui))
             + carte("30 derniers jours", cumul(l => maintenant - new Date(l.date).getTime() < 30 * 86400000))
             + carte("Depuis le début", compteur ? { eur: compteur.totalEUR || 0, tokens: compteur.tokensEnvoyes || 0, tours: compteur.tours || 0, images: compteur.images || 0 } : cumul(() => true))
+            + carteRequetes(requetes)
             + `</div>`
             + `<label class="depenses-tva"><input type="checkbox" id="depenses-tva" ${tva ? "checked" : ""} onchange="basculerTvaDepenses(this.checked)"> Compter la TVA (20 %) : les prix affichés sont ${tva ? "TTC" : "hors taxes"}</label>`
             + `<button type="button" class="btn-parametres btn-supprimer depenses-vider" onclick="jouerSonClic(); window.effacerDepensesMJ()">Vider le journal et remettre à zéro</button>`;
@@ -422,7 +432,7 @@
 
     window.effacerDepensesMJ = async function () {
         if (!window.confirm("Vider le journal des dépenses POUR TOUT LE MONDE et remettre les compteurs à zéro ?")) return;
-        try { if (depot()) await depot().effacer(); }
+        try { if (depot()) await depot().effacer(); await window.COMPTEUR_FIREBASE?.effacer(); }
         catch (e) { console.error("[Dépenses] Effacement :", e); alert("Le journal n'a pas pu être vidé : " + (e.message || e)); return; }
         // Ce qui attendait ici, et les appels déjà faits des relevés encore ouverts, ne reviennent pas après coup.
         ecrireAttente([]);

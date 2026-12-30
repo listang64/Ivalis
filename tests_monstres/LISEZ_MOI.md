@@ -13152,6 +13152,18 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v694 — Dépenses du MJ : le compteur des requêtes Firebase
+Nico : « dans dépense MJ, un compteur pour compter les requêtes Firebase, juste un compteur global, pas dans le tableau, qui se réinitialise si on appuie sur le bouton ».
+- `firestore_compte.js` (nouveau) : la carte des imports d'`index.html` le donne à tous les modules à la place du SDK Firestore ; lui seul (`scopes`)
+  reçoit le vrai. Mêmes fonctions, comptées comme Firebase facture : une lecture par fiche reçue (une pour une question sans réponse), une écriture
+  ou une suppression par fiche, écoutes, lots et transactions compris. Un module qui importe le SDK à la même adresse est compté sans rien faire.
+- Le total est commun à la table (`Depenses_MJ_Compteur/firebase`, aucune règle Firestore à changer). Chaque appareil y ajoute son compte toutes les
+  cinq minutes ; page fermée ou envoi refusé : le compte attend sur l'appareil. Les requêtes de l'Atelier (autre projet) n'y sont pas.
+- `depenses_ia.js` : la carte « Requêtes Firebase » à côté des dépenses ; « Vider le journal et remettre à zéro » la remet à zéro.
+- Bancs : `corrections_v694.mjs` (nouveau), `versions_modules.mjs` (une adresse du web dans la carte des imports), `reinit_plateau.mjs`, `regeneration_fin_de_tour.mjs`
+  et `corrections_v294.mjs` adaptés. Comptes vérifiés aussi avec le vrai
+  SDK 9.23.0 sur l'émulateur Firestore.
+
 ## v693 — Combat : la grille d'hexagones apparaît et disparaît en fondu
 Nico : « quand la grille hexagone de combat apparaît et disparaît, fais-le de façon fluide en fondu ».
 - `combat.js` : `actualiserGrilleCombat` décide comme avant ; `fondreGrilleCombat` anime l'opacité du calque (0,45 s) sans repeindre la carte

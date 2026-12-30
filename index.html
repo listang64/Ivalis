@@ -1925,7 +1925,7 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=562"></script>
+<script src="trace_combat.js?v=563"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -1939,7 +1939,7 @@
 <script src="grimoire.js?v=88"></script>
 <script src="grimoire_parametres.js?v=29"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
-<script src="depenses_ia.js?v=11"></script>
+<script src="depenses_ia.js?v=12"></script>
 <!-- LA CARTE DES IMPORTS : LE MÊME NUMÉRO DE VERSION POUR TOUT LE MONDE.
      Les modules s'importent entre eux sans numéro (`from './moteur_pur.js'`).
      Sans cette carte, le navigateur les chargeait à part, à une adresse SANS
@@ -1949,7 +1949,9 @@
      vide ». La carte renvoie chaque import interne vers la MÊME adresse que
      sa balise <script> ci-dessous : un seul module, toujours le bon.
      À monter AVEC les ?v= des balises : le banc versions_modules.mjs
-     vérifie qu'ils sont identiques. Elle doit précéder tout module. -->
+     vérifie qu'ils sont identiques. Elle doit précéder tout module.
+     (v694) Firestore passe par firestore_compte.js, qui compte les requêtes ;
+     lui seul (scopes) reçoit le vrai SDK. -->
 <script type="importmap">
 { "imports": {
     "./combat_etat.js": "./combat_etat.js?v=66",
@@ -1963,7 +1965,10 @@
     "./totems_pur.js": "./totems_pur.js?v=2",
     "./playlist.js": "./playlist.js?v=3",
     "./images_service.js": "./images_service.js?v=2",
-    "./images_cloudinary.js": "./images_cloudinary.js?v=5"
+    "./images_cloudinary.js": "./images_cloudinary.js?v=5",
+    "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js": "./firestore_compte.js?v=1"
+}, "scopes": {
+    "./firestore_compte.js?v=1": { "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js": "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js" }
 } }
 </script>
 <!-- LA MISE À JOUR AUTOMATIQUE. Juste après la trace, parce qu'elle a besoin du

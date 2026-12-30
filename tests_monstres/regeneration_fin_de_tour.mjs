@@ -48,6 +48,9 @@ await p.route('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js',
 }));
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
 p.on('console', m => { if (m.type() === 'error' && !m.text().includes("Failed to load resource") && !m.text().includes("blocked by CORS")) erreurs.push("console: " + m.text()); });
+// (v694) En file://, un module du jeu ne se charge pas : sans la carte des imports, le faux Firestore répond directement.
+await p.route('file:///home/user/Ivalis/index.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8',
+  body: fs.readFileSync('/home/user/Ivalis/index.html', 'utf-8').replace(/<script type="importmap">[\s\S]*?<\/script>/, '') }));
 await p.goto('file:///home/user/Ivalis/index.html');
 await p.waitForTimeout(200);
 await p.evaluate(src => eval(src), SRC_STATS_COMMUNES);
