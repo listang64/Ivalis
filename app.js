@@ -6833,8 +6833,9 @@ function ouvrirDescriptifRace(fiche) {
         <h2 id="titre-descriptif-race"></h2>
         <label for="race-descriptif">Descriptif de race</label>
         <textarea id="race-descriptif" placeholder="Son corps, son visage, sa peau ou son pelage, sa taille…"></textarea>
-        <label for="race-place">Leur place dans le monde <small>(lu par les IA qui créent les ennemis)</small></label>
+        <label for="race-place">Leur place dans le monde</label>
         <textarea id="race-place" placeholder="Son peuple, ses terres, ses rapports avec les autres…"></textarea>
+        <small>Utilisé directement en jeu par trois IA : la création des ennemis en combat, leurs noms et allures, et le bestiaire.</small>
         <p role="status"></p>
         <div class="boutons-descriptif-race">
             <button type="button" class="btn-parametres" data-geste="retour">Retour</button>

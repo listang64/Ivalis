@@ -685,7 +685,7 @@ body {
 #descriptif-race form { display: flex; flex-direction: column; gap: 8px; height: 100%; }
 #descriptif-race h2 { margin: 0 0 4px; text-align: center; font-size: 30px; }
 #descriptif-race label { font-size: 19px; font-weight: bold; text-align: left; }
-#descriptif-race label small { font-weight: normal; font-style: italic; }
+#descriptif-race small { font-size: 14px; font-style: italic; text-align: left; }
 #descriptif-race textarea { width: 100%; box-sizing: border-box; resize: none; min-height: 90px; padding: 12px; font: 17px/1.5 sans-serif !important;
   color: #2c1e16; background: rgba(255, 255, 255, 0.55); border: 1px solid #8c6a45; border-radius: 6px; }
 #descriptif-race textarea:focus { background: #fff; outline: 2px solid #5c3a21; }

@@ -41,6 +41,7 @@ await testerEnPartie(async ({ p, wait, erreurs }) => {
 
     await p.locator("#boutons-races .bouton-race", { hasText: "Vargens" }).click(); await wait(300);
     assert.deepEqual(await popup(), { ouvert: true, titre: "Vargens", descriptif: "ancien texte", place: "ancienne place", champs: 2, supprimer: false, message: "" });
+    assert.match(await p.locator("#race-place + small").textContent(), /en jeu par trois IA : la création des ennemis en combat, leurs noms et allures, et le bestiaire/);   // (v696)
     await p.fill("#race-descriptif", LONG); await cap("popup");
     for (const [nom, width, height] of [["ipad", 820, 1180], ["telephone", 844, 390]]) {
         await p.setViewportSize({ width, height }); await wait(200); await cap(nom);
@@ -71,10 +72,12 @@ await testerEnPartie(async ({ p, wait, erreurs }) => {
 
     const prompts = await p.evaluate(async () => {
         localStorage.setItem("ivalis_OPENAI_API_KEY", "x"); globalThis.IMAGES.pret = () => true;
-        const vrai = window.fetch, recus = [];
-        window.fetch = async (u, o) => { if (String(u).includes("api.openai.com")) recus.push(JSON.parse(o.body).prompt); throw new Error("arrêt du banc"); };
-        for (const race of ["Humain", "Vargen"]) await Promise.resolve(window.genererPortraitHeros({ race, genre: "Femme", age: "30 ans" })).catch(() => {});
-        window.fetch = vrai; return [...new Set(recus)];   // (le jeu réessaie quand l'IA échoue)
+        // Seul le texte envoyé compte : le jeu attendrait 50 s entre ses essais, le banc n'attend pas.
+        const envoye = race => new Promise(r => {
+            window.fetch = async (u, o) => { if (String(u).includes("api.openai.com")) r(JSON.parse(o.body).prompt); throw new Error("arrêt du banc"); };
+            window.genererPortraitHeros({ race, genre: "Femme", age: "30 ans" }).catch(() => {});
+        });
+        return [await envoye("Humain"), await envoye("Vargen")];
     });
     assert.equal(prompts.length, 2);
     assert.ok(prompts[0].includes("Humains au nez droit.") && prompts[1].includes("Deux crocs en sabre."));
