@@ -1,7 +1,7 @@
 import { consignePionFlux, referencePionFlux } from "./pion_flux.js?v=1";
 import { lireGalerie, sauverCase, publierCase } from "./galerie_test_ia.js?v=1";
 import { lireCles, sauverCles, oublierCles } from "./cles_test_ia.js?v=1";
-import { MODELES, plan, generer, verifierCleFlux, racesTest, traitsRace, sceneGPT, prixGPT } from "./test_ia_api.js?v=12";
+import { MODELES, plan, generer, verifierCleFlux, racesTest, traitsRace, sceneGPT, prixGPT } from "./test_ia_api.js?v=13";
 
 const ids = Object.keys(MODELES);
 const etapes = ["Portrait", "Pion de combat", "Au camp", "Nouvelle tenue", "Scène du récit"];
@@ -580,13 +580,19 @@ async function illustrer(id, lot, i) {
     const refs = [];
     // Adapter aussi les essais déjà enregistrés avec l’ancienne consigne.
     const pionFlux = i === 1 && MODELES[id].cle === "flux";
-    const etape = pionFlux ? { ...serie.etapes[i], prompt: consignePionFlux + (serie.etapes[i].traitsPion || "") } : serie.etapes[i];
+    let etape = pionFlux ? { ...serie.etapes[i], prompt: consignePionFlux + (serie.etapes[i].traitsPion || "") } : serie.etapes[i];
     if (i && !lot[i].tache.id) {
         const png = pionFlux ? await referencePionFlux(lot[0].url)
             : await window.imageVersBlobPng(lot[0].url, i === 4 ? "#FFFFFF" : "#FF00FF");
         if (!png) throw new Error("Portrait illisible.");
         refs.push(png);
         if (i === 3 && serie.habit) refs.push(serie.habit);
+    }
+    // (v697) L'image de référence de la race part avec son descriptif, comme en jeu.
+    const imageRace = !lot[i].tache.id && await window.imageDeRace?.(serie.race);
+    if (imageRace) {
+        refs.push(imageRace);
+        etape = { ...etape, prompt: etape.prompt + "\n\n" + window.consigneImageRace(serie.race, refs.length) };
     }
     const { blob, prix } = await generer(id, cleDe(id), { ...serie,
         commandeCreee: () => garder(id, i) }, etape, refs, lot[i].tache);

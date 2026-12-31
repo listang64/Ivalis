@@ -103,7 +103,7 @@ async function openai(cle, modele, etape, refs, signal) {
     else {
         const form = new FormData();
         for (const [k,v] of Object.entries(options)) form.append(k, v);
-        refs.forEach((blob, i) => form.append(etape.nom === "Pion de combat" ? "image" : "image[]", blob, "ref" + i + ".png"));
+        refs.forEach((blob, i) => form.append(etape.nom === "Pion de combat" && refs.length === 1 ? "image" : "image[]", blob, "ref" + i + ".png"));
         d = await (await requete(base + "edits", signal, headers, form)).json();
     }
     return { blob: image64(d.data?.[0]?.b64_json), prix: prixGPT(modele, d.usage, etape, refs.length) };

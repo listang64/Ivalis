@@ -110,8 +110,15 @@
     // ici ; un peuple que le Grimoire n'a pas encore garde ce texte.
     const sansAccent = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
     // « Vargens » et « Vargen », « Éthérés » et « Ethere » : le même peuple.
-    const racine = (t) => sansAccent(t).replace(/[sx]$/, "");
+    // (v697) « Les Vargens » aussi : dans le Grimoire, les noms ont leur article.
+    const sansArticle = (t) => String(t || "").trim().replace(/^(?:(?:les?|la)\s+|l['’])/i, "");
+    const racine = (t) => sansAccent(sansArticle(t)).replace(/[sx]$/, "");
     window.cleDeRace = racine;
+    // La fiche du Grimoire d'une race (celle qui a un descriptif, s'il y en a deux) ; null sinon.
+    window.raceDuMonde = function (nom) {
+        const fiches = (window.RACES_MONDE || []).filter(r => racine(r.Nom) === racine(nom));
+        return fiches.find(r => String(r.Descriptif_Physique || "").trim()) || fiches[0] || null;
+    };
     window.peuplesDuMonde = function () {
         const fiches = (Array.isArray(window.RACES_MONDE) ? window.RACES_MONDE : []).filter(r => r && String(r.Nom || "").trim());
         const liste = [];
@@ -127,7 +134,7 @@
             const morceaux = [];
             if (physique) morceaux.push("APPARENCE : " + physique);
             if (place) morceaux.push("PLACE DANS LE MONDE : " + place);
-            liste.push({ nom: String(r.Nom).trim(), physique, texte: morceaux.join(" — ") || (ecrit ? ecrit[1] : "") });
+            liste.push({ nom: sansArticle(r.Nom), physique, texte: morceaux.join(" — ") || (ecrit ? ecrit[1] : "") });
         });
         Object.entries(PEUPLES).forEach(([n, d]) => { if (!vus.has(racine(n))) liste.push({ nom: n, physique: "", texte: d }); });
         return liste;

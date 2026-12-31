@@ -18,7 +18,7 @@
        favicon.ico qui n'existe pas et salit la console d'un 404 à chaque ouverture. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1512'/%3E%3Cpath d='M16 5l9 4v7c0 6-4 9.5-9 11-5-1.5-9-5-9-11V9z' fill='none' stroke='%23c2a878' stroke-width='2'/%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=Cinzel:wght@400;700&family=IM+Fell+English:ital@0;1&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=175">
+  <link rel="stylesheet" href="style.css?v=176">
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
   <link rel="stylesheet" href="grimoire.css?v=63">
@@ -1887,7 +1887,7 @@
      « img:… » indépendants du fournisseur, règles de compression et de recadrage, dépôts et suppressions).
      L'adaptateur Cloudinary s'y branche ; demain, R2 + Sharp prendront sa place sans toucher au reste. -->
 <script src="images_service.js?v=2"></script>
-<script src="images_cloudinary.js?v=5"></script>
+<script src="images_cloudinary.js?v=6"></script>
 <script>
   // Les images de la page (data-image) et les fonds des feuilles de style (--image-…, style.css et grimoire.css).
   IMAGES.remplirPage();
@@ -1907,7 +1907,7 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=565"></script>
+<script src="trace_combat.js?v=566"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -1947,7 +1947,7 @@
     "./totems_pur.js": "./totems_pur.js?v=2",
     "./playlist.js": "./playlist.js?v=3",
     "./images_service.js": "./images_service.js?v=2",
-    "./images_cloudinary.js": "./images_cloudinary.js?v=5",
+    "./images_cloudinary.js": "./images_cloudinary.js?v=6",
     "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js": "./firestore_compte.js?v=1"
 }, "scopes": {
     "./firestore_compte.js?v=1": { "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js": "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js" }
@@ -1988,9 +1988,9 @@
 <!-- LES RENCONTRES RÉCENTES (v421) : les types de rencontre des derniers chapitres, pour que le Narrateur varie. -->
 <script type="module" src="rencontres_recit.js?v=3"></script>
 <script type="module" src="regles_regions.js?v=1"></script>
-<script type="module" src="ia_master.js?v=85"></script>
+<script type="module" src="ia_master.js?v=86"></script>
 <script type="module" src="illustrations_recit.js?v=31"></script>
-<script type="module" src="app.js?v=239"></script>
+<script type="module" src="app.js?v=240"></script>
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=7"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
@@ -2001,7 +2001,7 @@
 <script type="module" src="grimoire_carte.js?v=27"></script>
 <script src="grimoire_regions.js?v=32"></script>
 <script src="loupe_cartes.js?v=14"></script>
-<script type="module" src="grimoire_fiches.js?v=53"></script>
+<script type="module" src="grimoire_fiches.js?v=54"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->
 <script type="module" src="grimoire_membres.js?v=20"></script>
@@ -2032,7 +2032,7 @@
 <script src="nuages_realistes.js?v=3"></script>
 <script type="module" src="cartes_regionales.js?v=32"></script>
 <!-- Le lore du monde, par région (v273), puis les villages des cartes régionales et MIA_VILLAGE. -->
-<script src="lore_ivalis.js?v=8"></script>
+<script src="lore_ivalis.js?v=9"></script>
 <script type="module" src="villages_regionaux.js?v=25"></script>
 <!-- Les descriptifs RP des régions (v274) : le mode DEV et sa fenêtre pleine page. -->
 <script type="module" src="descriptifs_regions.js?v=5"></script>
@@ -2082,7 +2082,7 @@
 <script src="zones_procedurales.js?v=7"></script>
 <script type="module" src="studio_animation.js?v=15"></script>
 <script type="module" src="studio_marche.js?v=5"></script>
-<script type="module" src="test_ia.js?v=16"></script>
+<script type="module" src="test_ia.js?v=17"></script>
 <!-- (v541) Le Grimoire des techniques : Paramètres et Forge -->
 <script type="module" src="grimoire_techniques.js?v=20"></script>
 <!-- Le plateau porte désormais son ?v= comme les autres : sans lui, un iPad
@@ -2110,7 +2110,7 @@
 <script type="module" src="objets_ia.js?v=28"></script>
 <script type="module" src="loot.js?v=41"></script>
 <!-- LES COMBATS DU RÉCIT (v278) : la détection, la préparation, le retour au récit. -->
-<script type="module" src="combat_rp.js?v=42"></script>
+<script type="module" src="combat_rp.js?v=43"></script>
 
 <!-- ============================================================= -->
 <!--  GÉNÉRATION D'UNE RENCONTRE (bouton 💀 des options de combat)  -->

@@ -3122,6 +3122,22 @@ window.detourerFondMagenta = (...a) => detourerFondMagenta(...a);
 window.televerserImageDetoureeIvalis = (...a) => televerserImageDetouree(...a);
 window.urlCloudinaryEnPng = (...a) => urlCloudinaryEnPng(...a);
 window.imageVersBlobPng = (...a) => portraitVersBlobPng(...a);
+// (v697) L'IMAGE DE RÉFÉRENCE D'UNE RACE (Paramètres > Races), jointe aux dessins avec son descriptif : un JPEG
+// léger, ou null (pas d'image, ou image illisible : le dessin se fait avec le texte seul).
+window.imageDeRace = async (nom) => {
+    const url = window.raceDuMonde(nom)?.Image_Reference;
+    if (!url) return null;
+    try {
+        const image = await createImageBitmap(await portraitVersBlobPng(url, "#FFFFFF"));
+        const c = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+        c.getContext("2d").drawImage(image, 0, 0);
+        return await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    } catch (e) { console.warn(`[Races] L'image de référence de « ${nom} » est illisible :`, e); return null; }
+};
+window.consigneImageRace = (nom, rang) => `IMAGE DE RÉFÉRENCE DE LA RACE : l'image jointe n°${rang} montre l'anatomie de la race ${nom} dans ce monde. `
+    + "Reprends-en fidèlement la tête, le visage, la peau, le pelage ou les écailles, la silhouette et les proportions. "
+    + "Ce n'est ni une armure, ni un personnage à recopier : n'en reprends ni l'identité, ni la pose, ni les vêtements, ni le cadrage, ni le fond, ni le style de dessin. "
+    + "Les détails écrits du personnage (sexe, âge, couleurs, corpulence) passent avant cette image.";
 window.clesApiIvalis = () => lireClesApi();
 // Le style artistique du jeu (Cerveau_IA), que l'illustration des compétences
 // reprend pour ressembler aux portraits.
@@ -3175,9 +3191,10 @@ async function portraitVersBlobPng(urlPortrait, fond = "#FF00FF") {
 // LE MÉDAILLON DE BOIS DES PIONS. `description` (v278, les ennemis des combats
 // du récit) : sans image de référence, la tête est celle d'une créature
 // DÉCRITE — le reste du médaillon est exactement celui des héros.
-function promptPionMedaillon(sujet, description) {
+// `imagesDeRace` (v697) : l'image de sa race est jointe ; ce n'est pas son portrait.
+function promptPionMedaillon(sujet, description, imagesDeRace) {
     const decrit = !!String(description || "").trim();
-    const source = decrit ? "described below (there is no reference" : "from the provided reference";
+    const source = decrit ? (imagesDeRace ? "described below (the attached reference only shows what this people looks like, it is not this individual's" : "described below (there is no reference") : "from the provided reference";
     const reference = decrit ? "described " : "reference ";
     return "A detailed photograph of a circular hand-carved high-relief wooden plaque medallion, featuring only the head of the " + sujet + " " + source + " " +
                        (decrit ? "image): " + String(description).trim().replace(/\s+/g, " ") + " —" : "image —") +
@@ -3210,11 +3227,14 @@ window.fabriquerTokenIA = async function(options) {
     if (!cles.openai || !globalThis.IMAGES.pret()) return "";
     const blobPortrait = o.portrait ? await portraitVersBlobPng(o.portrait).catch(() => null) : null;
     const sujet = o.sujet || (blobPortrait ? "character" : "creature");
+    // Le portrait montre déjà sa race ; sans lui, l'image de la race part avec son descriptif.
+    const races = blobPortrait ? [] : (await Promise.all((o.races || []).map(async nom => ({ nom, blob: await window.imageDeRace(nom) })))).filter(r => r.blob);
     const prompt = blobPortrait ? promptPionMedaillon(sujet)
         : "Universe: Mythic Ancient Fantasy (Greco-Roman antiquity with magic — bronze, leather and linen; crested helmets; never medieval plate armour, never a crossbow or any firearm). "
           // v307 : les peuples de ce monde seulement (Nico : « elle m'a créé un orc »).
           + "Only this world's peoples or creatures of Greek mythology and real fauna: never draw an orc, elf, dwarf, goblin, troll or ogre from other fantasy settings. "
-          + promptPionMedaillon(sujet, o.description || "a fearsome creature");
+          + promptPionMedaillon(sujet, o.description || "a fearsome creature", races.length > 0)
+          + races.map((r, i) => "\n\n" + window.consigneImageRace(r.nom, i + 1)).join("");
     const modeles = window.AGENTS_IA.modelesImage("image-pion-ennemi"), qualite = window.AGENTS_IA.lire("image-pion-ennemi").effort;
     const delais = [5000, 15000, 30000];
     let json = null;
@@ -3223,11 +3243,12 @@ window.fabriquerTokenIA = async function(options) {
             let statut = 0, texte = "";
             try {
                 let rep;
-                if (blobPortrait) {
+                if (blobPortrait || races.length) {
                     const form = new FormData();
                     form.append("model", candidat.model);
                     form.append("prompt", prompt);
-                    form.append("image", blobPortrait, "portrait.png");
+                    if (blobPortrait) form.append("image", blobPortrait, "portrait.png");
+                    races.forEach(r => form.append("image[]", r.blob, "race.jpg"));
                     form.append("n", "1");
                     form.append("size", "1024x1024");
                     form.append("quality", qualite);
@@ -3628,24 +3649,8 @@ async function genererEtStockerPortrait(donnees) {
   const instructionSupplementaire = await recupererInstructionStyle();
 
   // 2.bis Récupération du descriptif physique de la race depuis le Grimoire (Firestore)
-  let loreRace = "";
-  try {
-      const qRace = query(collection(db, "Monde_Races"));
-      const snapRace = await getDocs(qRace);
-      
-      // Fonction pour ignorer les majuscules et les accents lors de la recherche
-      const normaliser = (str) => str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      const nomCherche = normaliser(donnees.race);
-
-      snapRace.forEach(doc => {
-          const dataRace = doc.data();
-          if (dataRace.Nom && normaliser(dataRace.Nom).includes(nomCherche)) {
-              loreRace = dataRace.Descriptif_Physique || "";
-          }
-      });
-  } catch (e) {
-      console.error("Erreur récupération du lore de la race :", e);
-  }
+  await window.chargerRacesDuMonde();
+  const loreRace = window.raceDuMonde(donnees.race)?.Descriptif_Physique || "";
 
   // 3. Construction des spécificités uniques du Héros
   let descriptionHero = `Il s'agit d'un héros de race ${donnees.race} et de genre ${donnees.genre}, d'âge apparent : ${donnees.age}. `;
@@ -3687,7 +3692,7 @@ async function genererEtStockerPortrait(donnees) {
   if (donnees.masque) descriptionHero += `Il porte un masque : ${donnees.masque}. `;
   if (donnees.colonne) descriptionHero += `Taille des os apparents de sa colonne vertébrale : ${donnees.colonne}. `;
 
-  const promptOpenAI = promptPortraitIvalis(descriptionHero, instructionSupplementaire, loreRace);
+  let promptOpenAI = promptPortraitIvalis(descriptionHero, instructionSupplementaire, loreRace);
 
   // 4. APPEL À L'API — DEUX CHEMINS.
   //  Avec l'image de la tenue de départ sous la main, on passe par l'ÉDITION et
@@ -3701,7 +3706,15 @@ async function genererEtStockerPortrait(donnees) {
       ? await window.imageVersBlobPng(donnees.imageArmureReference).catch(() => null)
       : null;
 
-  const urlOpenAI = blobTenue
+  // (v697) L'image de référence de sa race, après celle de la tenue.
+  const blobRace = await window.imageDeRace(donnees.race);
+  const jointes = [[blobTenue, "tenue.png"], [blobRace, "race.jpg"]].filter(([blob]) => blob);
+  if (blobRace) {
+      if (blobTenue) promptOpenAI = promptOpenAI.replace("l'image de référence jointe", "l'image jointe n°1");
+      promptOpenAI += "\n\n" + window.consigneImageRace(donnees.race, jointes.length);
+  }
+
+  const urlOpenAI = jointes.length
       ? "https://api.openai.com/v1/images/edits"
       : "https://api.openai.com/v1/images/generations";
 
@@ -3713,11 +3726,11 @@ async function genererEtStockerPortrait(donnees) {
   const { modele, effort } = window.AGENTS_IA.lire("image-heros");
   let taillePortrait = window.TAILLE_PORTRAIT_IVALIS || "1024x1792";
   let optionsOpenAI;
-  if (blobTenue) {
+  if (jointes.length) {
     const form = new FormData();
     form.append("model", modele);
     form.append("prompt", promptOpenAI);
-    form.append("image[]", blobTenue, "tenue.png");
+    jointes.forEach(([blob, nom]) => form.append("image[]", blob, nom));
     form.append("n", "1");
     form.append("size", taillePortrait);
     form.append("quality", effort);
@@ -3748,7 +3761,7 @@ async function genererEtStockerPortrait(donnees) {
   // Rejouer la construction des options avec la taille courante : c'est ce qui
   // permet de réessayer dans un autre format sans dupliquer le payload.
   const reconstruireOptions = () => {
-    if (!blobTenue) {
+    if (!jointes.length) {
       const p = JSON.parse(optionsOpenAI.body);
       p.size = taillePortrait;
       return { ...optionsOpenAI, body: JSON.stringify(p) };
@@ -3756,7 +3769,7 @@ async function genererEtStockerPortrait(donnees) {
     const form = new FormData();
     form.append("model", modele);
     form.append("prompt", promptOpenAI);
-    form.append("image[]", blobTenue, "tenue.png");
+    jointes.forEach(([blob, nom]) => form.append("image[]", blob, nom));
     form.append("n", "1");
     form.append("size", taillePortrait);
     form.append("quality", effort);
@@ -6804,6 +6817,8 @@ window.chargerBoutonsRaces = async function() {
     try {
         const fiches = [];
         (await getDocs(query(collection(db, "Monde_Races")))).forEach(d => fiches.push({ id: d.id, ...d.data() }));
+        // Deux fiches pour la même race : les IA n'en liraient qu'une ; celle en trop peut être supprimée.
+        fiches.forEach(f => { f.enDouble = fiches.filter(x => window.cleDeRace(x.Nom) === window.cleDeRace(f.Nom)).length > 1; });
         for (const { nom } of window.DONNEES_RACES || []) {
             const cle = window.cleDeRace(nom);
             if (!fiches.some(f => window.cleDeRace(f.Nom) === cle)) fiches.push({ id: "RACE_" + cle, Nom: nom });
@@ -6814,7 +6829,8 @@ window.chargerBoutonsRaces = async function() {
             b.type = "button";
             b.className = "btn-parametres bouton-race";
             b.textContent = f.Nom || "Race sans nom";
-            if (!String(f.Descriptif_Physique || "").trim()) b.append(Object.assign(document.createElement("small"), { textContent: "à compléter" }));
+            const note = f.enDouble ? "en double" : String(f.Descriptif_Physique || "").trim() ? "" : "à compléter";
+            if (note) b.append(Object.assign(document.createElement("small"), { textContent: note }));
             b.onclick = () => { jouerSonClic(); ouvrirDescriptifRace(f); };
             return b;
         }));
@@ -6833,6 +6849,14 @@ function ouvrirDescriptifRace(fiche) {
         <h2 id="titre-descriptif-race"></h2>
         <label for="race-descriptif">Descriptif de race</label>
         <textarea id="race-descriptif" placeholder="Son corps, son visage, sa peau ou son pelage, sa taille…"></textarea>
+        <div class="image-de-race">
+            <img alt="Image de référence" hidden>
+            <label class="btn-parametres"><span></span><input id="race-image" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <button type="button" class="btn-parametres" data-geste="retirer">Retirer l'image</button>
+            <small>Le descriptif et l'image sont utilisés directement en jeu.<br>
+                Pour dessiner (texte et image) : portraits des héros, portraits des PNJ, pions des ennemis, et Test IA.<br>
+                Pour écrire (texte seul) : ennemis, noms et allures, bestiaire, PNJ préparés, fiches des PNJ, nouvelle recrue.</small>
+        </div>
         <label for="race-place">Leur place dans le monde</label>
         <textarea id="race-place" placeholder="Son peuple, ses terres, ses rapports avec les autres…"></textarea>
         <small>Utilisé directement en jeu par trois IA : la création des ennemis en combat, leurs noms et allures, et le bestiaire.</small>
@@ -6852,8 +6876,29 @@ function ouvrirDescriptifRace(fiche) {
     descriptif.value = String(fiche.Descriptif_Physique || "").trim() || depart;
     place.value = String(fiche.Place_Monde || "").trim() || placeDepart;
     if (depart && !String(fiche.Descriptif_Physique || "").trim()) message.textContent = "Texte de départ du jeu : corrige-le puis enregistre, pour que toutes les IA le reçoivent.";
+    // (v697) L'IMAGE DE RÉFÉRENCE : choisie ici, déposée à l'enregistrement ; l'ancienne est alors effacée de Cloudinary.
+    const ancienne = fiche.Image_Reference || "", vue = d.querySelector(".image-de-race img"), choix = d.querySelector("#race-image");
+    let image = ancienne;   // l'adresse gardée, ou le fichier choisi
+    const montrer = () => {
+        if (vue.src) URL.revokeObjectURL(vue.src);
+        if (image) vue.src = typeof image === "string" ? globalThis.IMAGES.url(image, 400) : URL.createObjectURL(image);
+        else vue.removeAttribute("src");
+        vue.hidden = bouton("retirer").hidden = !image;
+        d.querySelector(".image-de-race span").textContent = image ? "Changer l'image" : "Ajouter une image de référence";
+    };
+    choix.onchange = () => {
+        if (!choix.files[0]) return;
+        if (!globalThis.IMAGES.pret()) message.textContent = "Il manque les clés Cloudinary sur cet appareil (Paramètres > Clés API).";
+        else { image = choix.files[0]; message.textContent = ""; montrer(); }
+        choix.value = "";
+    };
+    bouton("retirer").onclick = () => { jouerSonClic(); image = ""; montrer(); };
+    montrer();
+    const effacer = async (adresse) => {
+        if (adresse && !(await globalThis.IMAGES.supprimer(adresse))) alert("L'ancienne image n'a pas pu être supprimée de Cloudinary.");
+    };
     const avant = [descriptif.value, place.value];
-    const quitter = () => { if ((descriptif.value === avant[0] && place.value === avant[1]) || confirm("Quitter sans enregistrer ?")) d.close(); };
+    const quitter = () => { if ((descriptif.value === avant[0] && place.value === avant[1] && image === ancienne) || confirm("Quitter sans enregistrer ?")) d.close(); };
     // Enregistrée ou supprimée : les IA de cet appareil s'en servent aussitôt.
     const agir = async (ecrire, echec) => {
         const boutons = d.querySelectorAll("button");
@@ -6872,13 +6917,19 @@ function ouvrirDescriptifRace(fiche) {
     d.querySelector("form").onsubmit = (e) => {
         e.preventDefault();
         jouerSonClic();
-        agir(() => setDoc(doc(db, "Monde_Races", fiche.id), { Nom: fiche.Nom || "", Descriptif_Physique: descriptif.value.trim(), Place_Monde: place.value.trim() }, { merge: true }),
+        agir(async () => {
+            const nouvelle = typeof image === "string" ? "" : (await globalThis.IMAGES.deposer(image, { dossier: "Races" })).url;
+            const adresse = nouvelle || (image && ancienne);
+            try { await setDoc(doc(db, "Monde_Races", fiche.id), { Nom: fiche.Nom || "", Descriptif_Physique: descriptif.value.trim(), Place_Monde: place.value.trim(), Image_Reference: adresse }, { merge: true }); }
+            catch (e) { if (nouvelle) globalThis.IMAGES.supprimer(nouvelle); throw e; }
+            if (ancienne !== adresse) await effacer(ancienne);
+        },
             "L'enregistrement a échoué. Ton texte est toujours là : réessaie.");
     };
     bouton("retour").onclick = () => { jouerSonClic(); quitter(); };
-    bouton("supprimer").hidden = raceJouable(fiche.Nom);
+    bouton("supprimer").hidden = raceJouable(fiche.Nom) && !fiche.enDouble;
     bouton("supprimer").onclick = () => {
-        if (confirm("Détruire définitivement cette race de l'univers d'Ivalis ?")) agir(() => deleteDoc(doc(db, "Monde_Races", fiche.id)), "La suppression a échoué.");
+        if (confirm("Détruire définitivement cette race de l'univers d'Ivalis ?")) agir(async () => { await deleteDoc(doc(db, "Monde_Races", fiche.id)); await effacer(ancienne); }, "La suppression a échoué.");
     };
     d.oncancel = (e) => { e.preventDefault(); quitter(); };
     d.onclose = () => d.remove();

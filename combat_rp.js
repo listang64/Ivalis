@@ -98,7 +98,7 @@ window.chargerRacesDuMonde = function () {
         try {
             const snap = await getDocs(query(collection(db, "Monde_Races")));
             const races = [];
-            snap.forEach(d => { const x = d.data() || {}; if (String(x.Nom || "").trim()) races.push({ Nom: x.Nom, Descriptif_Physique: x.Descriptif_Physique || "", Place_Monde: x.Place_Monde || "" }); });
+            snap.forEach(d => { const x = d.data() || {}; if (String(x.Nom || "").trim()) races.push({ Nom: x.Nom, Descriptif_Physique: x.Descriptif_Physique || "", Place_Monde: x.Place_Monde || "", Image_Reference: x.Image_Reference || "" }); });
             if (races.length) window.RACES_MONDE = races;
             console.log(`📖 [Races] ${races.length} race(s) du Grimoire : ${races.map(r => r.Nom).join(", ")}.`);
         } catch (e) { console.warn("📖 [Races] Grimoire des Races illisible :", e); }
@@ -146,6 +146,11 @@ function descriptionDuPion(v) {
     return descriptionAvecRace(d);
 }
 window.descriptionDuPionCombatRP = descriptionDuPion;
+// (v697) Les peuples que cette description montre : l'image de référence de chacun part avec elle.
+function racesDuPion(v) {
+    const r = v && v.Peuple ? window.peuplesDuMonde().find(x => x.nom === v.Peuple && x.physique) : null;
+    return r ? [r.nom] : window.racesNommeesDans((v && v.Description) || "").slice(0, 2).map(x => x.nom);
+}
 
 // (v367, Nico : « pour la génération des images dans le RP, quand il y a des ennemis
 // dans l'image, qu'elle prenne en compte le descriptif qu'on envoie à l'IA pour leurs
@@ -885,7 +890,7 @@ async function dessinerLesPions() {
             let url = "";
             try {
                 url = typeof window.fabriquerTokenIA === "function"
-                    ? await window.fabriquerTokenIA({ portrait: v.Portrait || "", description: descriptionDuPion(v), sujet: v.PNJ ? "character" : "creature" })
+                    ? await window.fabriquerTokenIA({ portrait: v.Portrait || "", description: descriptionDuPion(v), races: racesDuPion(v), sujet: v.PNJ ? "character" : "creature" })
                     : "";
             } catch (e) { console.error(`⚔️ [Pion ennemi] ${cle} :`, e); }
             // "" : le pion commun des ennemis le remplacera.

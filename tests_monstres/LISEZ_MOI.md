@@ -13152,6 +13152,23 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v697 — Races : une image de référence, jointe aux dessins avec le descriptif
+
+Nico : « rajoute la possibilité de rajouter une image de référence pour la race, elle sera envoyée toujours avec la
+description physique. Si on change l'image, l'ancienne sera supprimée de Cloudinary. Rappelle-moi qui utilise la
+description physique, et note-les en dessous de sa fenêtre. »
+
+- Le pop-up d'une race (`app.js`, `ouvrirDescriptifRace`) : ajouter, changer ou retirer l'image. Elle est déposée
+  à l'enregistrement (dossier « Races », champ `Image_Reference` de `Monde_Races`), et l'ancienne effacée ensuite.
+  Un refus de Cloudinary est annoncé (`images_cloudinary.js` lit enfin la réponse d'une suppression).
+- `window.imageDeRace` et `window.consigneImageRace` (`app.js`) : l'image part avec le descriptif pour le portrait
+  des héros (après la tenue), celui des PNJ (`ia_master.js`), les pions des ennemis sans portrait (`combat_rp.js`)
+  et Test IA. Les IA qui écrivent ne lisent que le texte. Sans image, rien ne change.
+- Dans le Grimoire, les noms ont leur article (« Les Vargens ») : `cleDeRace` ne le retirait pas. La page montrait
+  donc aussi un bouton « Vargen », et le combat, la bulle de race de la fiche et les pions ne reconnaissaient pas
+  toujours le peuple. Corrigé dans `lore_ivalis.js` (`raceDuMonde`). Une fiche « en double » peut être supprimée.
+- Bancs : `corrections_v697.mjs` (nouveau), `corrections_v695.mjs`, `pions_flux.mjs`.
+
 ## v696 — Races : quelles IA lisent la place dans le monde
 
 Nico : « pour leur place dans le monde, affiche en texte petit en dessous quelles IA les utilisent directement en

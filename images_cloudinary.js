@@ -143,7 +143,8 @@
         const form = new FormData();
         form.append("public_id", cle); form.append("api_key", s.cle_api);
         form.append("timestamp", s.timestamp); form.append("signature", s.signature);
-        await fetch(envoi(s, espace, "destroy"), { method: "POST", body: form });
+        const rep = await fetch(envoi(s, espace, "destroy"), { method: "POST", body: form });
+        if (!rep.ok) throw new Error(`Cloudinary : suppression refusée (HTTP ${rep.status})`);
     }
 
     G.IMAGES.enregistrerFournisseur("cloudinary", {

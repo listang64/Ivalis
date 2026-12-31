@@ -22,7 +22,7 @@ await testerEnPartie(async ({ p, wait, erreurs }) => {
     const boutons = () => p.$$eval("#boutons-races .bouton-race", l => l.map(b => b.firstChild.textContent));
     const ouvrir = nom => p.evaluate(n => [...document.querySelectorAll("#boutons-races .bouton-race")].find(b => b.firstChild.textContent === n).click(), nom);
     const popup = () => p.evaluate(() => { const d = document.querySelector("#descriptif-race"); return d && { ouvert: d.open, titre: d.querySelector("h2").textContent,
-        descriptif: d.querySelector("#race-descriptif").value, place: d.querySelector("#race-place").value, champs: d.querySelectorAll("input,textarea,select").length,
+        descriptif: d.querySelector("#race-descriptif").value, place: d.querySelector("#race-place").value, champs: d.querySelectorAll("textarea").length,
         supprimer: !d.querySelector("[data-geste=supprimer]").hidden, message: d.querySelector("p").textContent }; });
 
     await p.evaluate(() => {
@@ -56,7 +56,7 @@ await testerEnPartie(async ({ p, wait, erreurs }) => {
 
     await p.evaluate(() => { window.confirm = () => true; window.__ecrits = []; });
     await clic("#descriptif-race [type=submit]"); await wait(400);
-    assert.deepEqual(await p.evaluate(() => window.__ecrits), [{ chemin: "Monde_Races/V", data: { Nom: "Vargens", Descriptif_Physique: LONG, Place_Monde: "ancienne place" } }]);
+    assert.deepEqual(await p.evaluate(() => window.__ecrits), [{ chemin: "Monde_Races/V", data: { Nom: "Vargens", Descriptif_Physique: LONG, Place_Monde: "ancienne place", Image_Reference: "" } }]);
     assert.equal(await popup(), null);
     const combat = await p.evaluate(() => window.contexteEnnemisIvalis(1));
     assert.ok(combat.includes("Deux crocs en sabre.") && combat.includes("PLACE DANS LE MONDE : ancienne place"));

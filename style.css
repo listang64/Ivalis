@@ -689,6 +689,13 @@ body {
 #descriptif-race textarea { width: 100%; box-sizing: border-box; resize: none; min-height: 90px; padding: 12px; font: 17px/1.5 sans-serif !important;
   color: #2c1e16; background: rgba(255, 255, 255, 0.55); border: 1px solid #8c6a45; border-radius: 6px; }
 #descriptif-race textarea:focus { background: #fff; outline: 2px solid #5c3a21; }
+.image-de-race { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.image-de-race img { width: 96px; height: 96px; object-fit: contain; background: #fff; border: 1px solid #8c6a45; border-radius: 6px; }
+.image-de-race img[hidden] { display: none; }
+#descriptif-race .image-de-race label { margin: 0; font-size: 16px; font-weight: normal; }
+#race-image { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#descriptif-race label:focus-within { outline: 2px solid #00ffff; }
+.image-de-race small { flex: 1 1 320px; }
 #race-descriptif { flex: 3; }
 #race-place { flex: 1; }
 #descriptif-race p { margin: 0; min-height: 1.3em; text-align: center; }

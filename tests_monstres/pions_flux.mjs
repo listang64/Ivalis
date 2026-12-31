@@ -91,7 +91,16 @@ try {
             await attendre();
             changements.push(images().map((src,j) => src !== avant[j]));
         }
-        return { envois, modifications, gpt, changements };
+        // (v697) L'image de référence de la race part avec son descriptif, à son rang après le portrait.
+        const race = [];
+        window.imageDeRace = async nom => new File([blob], nom + ".jpg");
+        window.consigneImageRace = (nom, rang) => `Image ${rang} : ${nom}`;
+        window.fetch = async (url, { body }) => {
+            race.push([url.split("/").pop(), body.getAll("image[]").length, body.getAll("image").length, body.get("prompt").split("\n").at(-1)]);
+            return Response.json({ data: [{ b64_json }] });
+        };
+        for (const i of [0,1]) { $('[data-ia="image"][data-index="'+i+'"]').click(); await attendre(); }
+        return { envois, modifications, gpt, changements, race };
     });
     assert.deepEqual(resultat.envois.map(d=>d.mode),["fast","quality"]);
     for (const d of resultat.envois) {
@@ -107,5 +116,6 @@ try {
     const indices = [0,1,2,3,4];
     assert.deepEqual(resultat.gpt, indices.map(i => ["low",1,i !== 0]));
     assert.deepEqual(resultat.changements, indices.map(i => indices.map(j => i === j)));
+    assert.deepEqual(resultat.race, [["edits",1,0,"Image 1 : Humain"],["edits",2,0,"Image 2 : Humain"]]);
     console.log("OK · Pions FLUX centrés et régénération individuelle des cinq images GPT en Low");
 } finally { await navigateur.close(); }

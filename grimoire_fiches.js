@@ -477,8 +477,7 @@ function htmlAvatar(h) {
 const aide = (titre, texte) => `data-aide="${echapper(JSON.stringify({ t: titre, x: texte }))}"`;
 
 function descriptionRace(h) {
-    const nom = String(h.race || "").trim();
-    const r = (window.RACES_MONDE || []).find(x => String(x.Nom || "").trim().toLowerCase() === nom.toLowerCase());
+    const r = window.raceDuMonde(h.race);
     const d = typeof window.detailBonusRaceClasse === "function" ? window.detailBonusRaceClasse(h) : null;
     const morceaux = [];
     if (r && r.Descriptif_Physique) morceaux.push(r.Descriptif_Physique);

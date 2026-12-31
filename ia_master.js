@@ -543,6 +543,9 @@ async function genererEtStockerImagePNJ(descriptionPhysique, racePNJ = "Humain",
     // (v455) La race du Grimoire, retrouvée sans accents ni casse (un pluriel, un singulier) — avant, un nom
     // « contenu » dans un autre suffisait, et le dernier trouvé gagnait ; son allure part toujours, Humain compris.
     const loreRace = anatomie ?? await window.descriptifRacePNJ(racePNJ);
+    // (v697) L'image de référence de sa race part avec le descriptif.
+    await window.chargerRacesDuMonde?.();
+    const imageRace = await window.imageDeRace?.(racePNJ);
     let promptOpenAI = `Antiquité fantastique. Un seul personnage, exclusivement de la race ${racePNJ}.
 ANATOMIE OBLIGATOIRE — ${racePNJ}
 ${loreRace}
@@ -571,20 +574,33 @@ Respecte exactement cette morphologie, les proportions, le visage, la peau et le
 
     // LE PAYLOAD (PNG)
     const { modele: model, effort: quality } = window.AGENTS_IA.lire("image-pnj");
-    const payloadOpenAI = { model, prompt: promptOpenAI, output_format: "png", n: 1, size: "1024x1792", quality, moderation: "low" };
+    const envoi = { model, prompt: promptOpenAI, output_format: "png", n: 1, size: "1024x1792", quality };
+    const entetes = { "Authorization": "Bearer " + cles.openai };
+    let corps;
+    if (imageRace) {
+        corps = new FormData();
+        envoi.prompt += "\n\n" + window.consigneImageRace(racePNJ, 1);
+        for (const [cle, v] of Object.entries(envoi)) corps.append(cle, v);
+        corps.append("image[]", imageRace, "race.jpg");
+    } else {
+        entetes["Content-Type"] = "application/json";
+        corps = JSON.stringify({ ...envoi, moderation: "low" });
+    }
 
     let tentative = 0, succes = false, texteReponseOpenAI = "";
     const delais = [5000, 15000, 30000];
 
     while (tentative < 3 && !succes) {
         try {
-            const res = await window.AGENTS_IA.fetchImage("https://api.openai.com/v1/images/generations", {
-                ivalisAgent: "image-pnj", method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cles.openai }, body: JSON.stringify(payloadOpenAI)
+            const res = await window.AGENTS_IA.fetchImage("https://api.openai.com/v1/images/" + (imageRace ? "edits" : "generations"), {
+                ivalisAgent: "image-pnj", method: "POST", headers: entetes, body: corps
             });
             texteReponseOpenAI = await res.text();
         } catch (e) { texteReponseOpenAI = "error code: 1015"; }
         if (texteReponseOpenAI.includes("error code: 1015") || texteReponseOpenAI.includes("Rate Limited")) {
             await new Promise(r => setTimeout(r, delais[tentative])); tentative++;
+        } else if (imageRace && corps.get("size") !== "1024x1536" && /"error"/.test(texteReponseOpenAI) && /size/i.test(texteReponseOpenAI)) {
+            corps.set("size", "1024x1536");   // format refusé avec une image jointe : comme pour les héros (app.js)
         } else { succes = true; }
     }
 
