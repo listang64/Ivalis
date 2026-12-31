@@ -675,6 +675,26 @@ body {
   box-shadow: inset 0 0 5px rgba(0,255,255,0.3);
 }
 
+/* (v695) LES RACES : un bouton par race, son descriptif en grand. */
+#boutons-races { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 10px 4px; }
+#boutons-races .bouton-race { margin: 0; min-height: 84px; font-size: 22px; text-transform: none; }
+.bouton-race small { display: block; font-size: 14px; font-style: italic; opacity: 0.8; }
+#descriptif-race { width: min(1100px, 94vw); height: min(860px, 92dvh); max-width: none; max-height: none; box-sizing: border-box; padding: 22px 26px;
+  background: #e8d5a5; color: #2c1e16; border: 3px solid #1a1a1a; border-radius: 12px; box-shadow: 0 15px 30px rgba(0, 0, 0, 0.8); }
+#descriptif-race::backdrop { background: #0e0906bc; }
+#descriptif-race form { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+#descriptif-race h2 { margin: 0 0 4px; text-align: center; font-size: 30px; }
+#descriptif-race label { font-size: 19px; font-weight: bold; text-align: left; }
+#descriptif-race label small { font-weight: normal; font-style: italic; }
+#descriptif-race textarea { width: 100%; box-sizing: border-box; resize: none; min-height: 90px; padding: 12px; font: 17px/1.5 sans-serif !important;
+  color: #2c1e16; background: rgba(255, 255, 255, 0.55); border: 1px solid #8c6a45; border-radius: 6px; }
+#descriptif-race textarea:focus { background: #fff; outline: 2px solid #5c3a21; }
+#race-descriptif { flex: 3; }
+#race-place { flex: 1; }
+#descriptif-race p { margin: 0; min-height: 1.3em; text-align: center; }
+.boutons-descriptif-race { display: flex; justify-content: space-between; flex-wrap: wrap; }
+.boutons-descriptif-race [type="submit"] { background: #1b6e3a; border-color: #0f4021; }
+
 .btn-sauver-ligne {
   background-color: #1b6e3a;
   color: white;

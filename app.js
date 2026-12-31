@@ -3629,24 +3629,22 @@ async function genererEtStockerPortrait(donnees) {
 
   // 2.bis Récupération du descriptif physique de la race depuis le Grimoire (Firestore)
   let loreRace = "";
-  if (donnees.race !== "Humain") {
-      try {
-          const qRace = query(collection(db, "Monde_Races"));
-          const snapRace = await getDocs(qRace);
-          
-          // Fonction pour ignorer les majuscules et les accents lors de la recherche
-          const normaliser = (str) => str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-          const nomCherche = normaliser(donnees.race);
+  try {
+      const qRace = query(collection(db, "Monde_Races"));
+      const snapRace = await getDocs(qRace);
+      
+      // Fonction pour ignorer les majuscules et les accents lors de la recherche
+      const normaliser = (str) => str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const nomCherche = normaliser(donnees.race);
 
-          snapRace.forEach(doc => {
-              const dataRace = doc.data();
-              if (dataRace.Nom && normaliser(dataRace.Nom).includes(nomCherche)) {
-                  loreRace = dataRace.Descriptif_Physique || "";
-              }
-          });
-      } catch (e) {
-          console.error("Erreur récupération du lore de la race :", e);
-      }
+      snapRace.forEach(doc => {
+          const dataRace = doc.data();
+          if (dataRace.Nom && normaliser(dataRace.Nom).includes(nomCherche)) {
+              loreRace = dataRace.Descriptif_Physique || "";
+          }
+      });
+  } catch (e) {
+      console.error("Erreur récupération du lore de la race :", e);
   }
 
   // 3. Construction des spécificités uniques du Héros
@@ -6786,110 +6784,110 @@ window.masquerTooltipLieu = function() {
 //  GESTION DES RACES DU MONDE
 // =========================================================================
 
+// (v695) Nico : « un bouton pour chaque race, et quand on clique ça ouvre en grand pop up
+// avec juste un champ : descriptif de race. C'est ce champ-là qui sera envoyé à toutes les
+// IA ». « Leur place dans le monde » reste dessous : les IA des ennemis la lisent
+// (lore_ivalis.js, peuplesDuMonde).
 window.ouvrirGestionRaces = async function() {
-
     naviguerFenetre('etape-menu-outils', 'etape-gestion-races');
-    document.getElementById("chargement-races").style.display = "block";
-    document.getElementById("conteneur-table-races").style.display = "none";
-    await window.chargerTableauRaces();
+    await window.chargerBoutonsRaces();
 };
 
-window.fermerGestionRaces = function() {
-    naviguerFenetre('etape-gestion-races', 'etape-menu-outils');
-};
+// Une race jouable est toujours là, même sans fiche ; elle ne se supprime pas.
+const raceJouable = (nom) => (window.DONNEES_RACES || []).some(r => window.cleDeRace(r.nom) === window.cleDeRace(nom));
 
-window.chargerTableauRaces = async function() {
-    const tbody = document.getElementById("tbody-races");
-    tbody.innerHTML = "";
-    
+window.chargerBoutonsRaces = async function() {
+    const zone = document.getElementById("boutons-races"), etat = document.getElementById("chargement-races");
+    etat.innerText = "Lecture des races…";
+    etat.style.display = "block";
+    zone.replaceChildren();
     try {
-        const q = query(collection(db, "Monde_Races"));
-        const snap = await getDocs(q);
-        
-        let racesList = [];
-        snap.forEach(docSnap => {
-            racesList.push({ id: docSnap.id, data: docSnap.data() });
-        });
-        
-        // Tri alphabétique sur le nom
-        racesList.sort((a, b) => {
-            let nomA = a.data.Nom || "";
-            let nomB = b.data.Nom || "";
-            return nomA.localeCompare(nomB);
-        });
-
-        racesList.forEach(item => {
-            window.ajouterLigneRaceHTML(item.id, item.data);
-        });
-
-        document.getElementById("chargement-races").style.display = "none";
-        document.getElementById("conteneur-table-races").style.display = "block";
-
+        const fiches = [];
+        (await getDocs(query(collection(db, "Monde_Races")))).forEach(d => fiches.push({ id: d.id, ...d.data() }));
+        for (const { nom } of window.DONNEES_RACES || []) {
+            const cle = window.cleDeRace(nom);
+            if (!fiches.some(f => window.cleDeRace(f.Nom) === cle)) fiches.push({ id: "RACE_" + cle, Nom: nom });
+        }
+        fiches.sort((a, b) => String(a.Nom || "").localeCompare(String(b.Nom || "")));
+        zone.replaceChildren(...fiches.map(f => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn-parametres bouton-race";
+            b.textContent = f.Nom || "Race sans nom";
+            if (!String(f.Descriptif_Physique || "").trim()) b.append(Object.assign(document.createElement("small"), { textContent: "à compléter" }));
+            b.onclick = () => { jouerSonClic(); ouvrirDescriptifRace(f); };
+            return b;
+        }));
+        etat.style.display = "none";
     } catch (e) {
         console.error("Erreur chargement races :", e);
-        document.getElementById("chargement-races").innerText = "Interférence magique lors de la lecture.";
+        etat.innerText = "Les races n'ont pas pu être lues. Ferme cette page et rouvre-la.";
     }
 };
 
-window.ajouterLigneRaceHTML = function(id, data = {}) {
-    const d = {
-        Nom: data.Nom || "",
-        Descriptif_Physique: data.Descriptif_Physique || "",
-        Place_Monde: data.Place_Monde || ""
-    };
-
-    const tbody = document.getElementById("tbody-races");
-    const tr = document.createElement("tr");
-    tr.id = `ligne-race-${id}`;
-
-    // Note : On utilise textarea pour permettre de rédiger du lore tranquillement
-    tr.innerHTML = `
-        <td><input type="text" id="race-nom-${id}" value="${d.Nom.replace(/"/g, '&quot;')}" placeholder="Nom de la race"></td>
-        <td><textarea id="race-phys-${id}" placeholder="Physiologie, durée de vie...">${d.Descriptif_Physique}</textarea></td>
-        <td><textarea id="race-place-${id}" placeholder="Culture, royaumes majeurs...">${d.Place_Monde}</textarea></td>
-        <td style="text-align: center; vertical-align: middle;">
-            <button class="btn-sauver-ligne" onclick="jouerSonClic(); window.sauvegarderRaceLigne('${id}')">💾</button>
-            <button class="btn-sauver-ligne" style="background-color: darkred; margin-top:5px; padding:2px;" onclick="jouerSonClic(); window.supprimerRaceLigne('${id}')">🗑️</button>
-        </td>
-    `;
-    tbody.appendChild(tr);
-};
-
-window.sauvegarderRaceLigne = async function(id) {
-    const btn = document.querySelector(`#ligne-race-${id} .btn-sauver-ligne`);
-    if (btn) btn.innerText = "⏳";
-
-    const newData = {
-        Nom: document.getElementById(`race-nom-${id}`).value.trim(),
-        Descriptif_Physique: document.getElementById(`race-phys-${id}`).value.trim(),
-        Place_Monde: document.getElementById(`race-place-${id}`).value.trim()
-    };
-
-    try {
-        await setDoc(doc(db, "Monde_Races", id), newData, { merge: true });
-        if (btn) {
-            btn.innerText = "✔️"; btn.style.backgroundColor = "#00ffff"; btn.style.color = "#000";
-            setTimeout(() => { btn.innerText = "💾"; btn.style.backgroundColor = "#1b6e3a"; btn.style.color = "white"; }, 1500);
+function ouvrirDescriptifRace(fiche) {
+    const d = document.createElement("dialog");
+    d.id = "descriptif-race";
+    d.setAttribute("aria-labelledby", "titre-descriptif-race");
+    d.innerHTML = `<form>
+        <h2 id="titre-descriptif-race"></h2>
+        <label for="race-descriptif">Descriptif de race</label>
+        <textarea id="race-descriptif" placeholder="Son corps, son visage, sa peau ou son pelage, sa taille…"></textarea>
+        <label for="race-place">Leur place dans le monde <small>(lu par les IA qui créent les ennemis)</small></label>
+        <textarea id="race-place" placeholder="Son peuple, ses terres, ses rapports avec les autres…"></textarea>
+        <p role="status"></p>
+        <div class="boutons-descriptif-race">
+            <button type="button" class="btn-parametres" data-geste="retour">Retour</button>
+            <button type="button" class="btn-parametres btn-supprimer" data-geste="supprimer">Supprimer cette race</button>
+            <button type="submit" class="btn-parametres">Enregistrer</button>
+        </div></form>`;
+    const descriptif = d.querySelector("#race-descriptif"), place = d.querySelector("#race-place"), message = d.querySelector("[role=status]");
+    const bouton = (geste) => d.querySelector(`[data-geste="${geste}"]`);
+    d.querySelector("h2").textContent = fiche.Nom || "Race sans nom";
+    // Un champ vide montre le texte de départ du jeu, celui que des IA recevaient sans qu'on le voie.
+    const cle = window.cleDeRace(fiche.Nom);
+    const depart = (window.DONNEES_RACES || []).find(r => window.cleDeRace(r.nom) === cle)?.description || "";
+    const placeDepart = Object.entries(window.LORE_IVALIS.peuples).find(([n]) => window.cleDeRace(n) === cle)?.[1] || "";
+    descriptif.value = String(fiche.Descriptif_Physique || "").trim() || depart;
+    place.value = String(fiche.Place_Monde || "").trim() || placeDepart;
+    if (depart && !String(fiche.Descriptif_Physique || "").trim()) message.textContent = "Texte de départ du jeu : corrige-le puis enregistre, pour que toutes les IA le reçoivent.";
+    const avant = [descriptif.value, place.value];
+    const quitter = () => { if ((descriptif.value === avant[0] && place.value === avant[1]) || confirm("Quitter sans enregistrer ?")) d.close(); };
+    // Enregistrée ou supprimée : les IA de cet appareil s'en servent aussitôt.
+    const agir = async (ecrire, echec) => {
+        const boutons = d.querySelectorAll("button");
+        boutons.forEach(b => { b.disabled = true; });
+        message.textContent = "Enregistrement…";
+        try {
+            await ecrire();
+            d.close();
+            await Promise.all([window.chargerBoutonsRaces(), window.chargerRacesDuMonde()]);
+        } catch (e) {
+            console.error("[Races]", e);
+            message.textContent = echec;
+            boutons.forEach(b => { b.disabled = false; });
         }
-    } catch (e) {
-        console.error("Erreur sauvegarde race :", e);
-        if (btn) btn.innerText = "✖️";
-    }
-};
+    };
+    d.querySelector("form").onsubmit = (e) => {
+        e.preventDefault();
+        jouerSonClic();
+        agir(() => setDoc(doc(db, "Monde_Races", fiche.id), { Nom: fiche.Nom || "", Descriptif_Physique: descriptif.value.trim(), Place_Monde: place.value.trim() }, { merge: true }),
+            "L'enregistrement a échoué. Ton texte est toujours là : réessaie.");
+    };
+    bouton("retour").onclick = () => { jouerSonClic(); quitter(); };
+    bouton("supprimer").hidden = raceJouable(fiche.Nom);
+    bouton("supprimer").onclick = () => {
+        if (confirm("Détruire définitivement cette race de l'univers d'Ivalis ?")) agir(() => deleteDoc(doc(db, "Monde_Races", fiche.id)), "La suppression a échoué.");
+    };
+    d.oncancel = (e) => { e.preventDefault(); quitter(); };
+    d.onclose = () => d.remove();
+    document.body.append(d);
+    d.showModal();
+}
 
-window.supprimerRaceLigne = async function(id) {
-    if(!confirm("Détruire définitivement cette race de l'univers d'Ivalis ?")) return;
-    try {
-        await deleteDoc(doc(db, "Monde_Races", id));
-        document.getElementById(`ligne-race-${id}`).remove();
-    } catch(e) { alert("Échec de la suppression."); }
-};
-
-window.ajouterLigneRaceVide = function() {
-    const nouvelId = "RACE_" + Math.random().toString(36).substring(2, 9);
-    window.ajouterLigneRaceHTML(nouvelId);
-    const conteneur = document.getElementById("conteneur-table-races");
-    conteneur.scrollTop = conteneur.scrollHeight;
+window.ajouterRace = function() {
+    const nom = (prompt("Nom de la nouvelle race :") || "").trim();
+    if (nom) ouvrirDescriptifRace({ id: "RACE_" + Math.random().toString(36).substring(2, 9), Nom: nom });
 };
 
 // =========================================================================
@@ -6935,12 +6933,6 @@ Object.assign(window, {
   supprimerEffetLigne: window.supprimerEffetLigne,
   // Gestion des Races
   ouvrirGestionRaces: window.ouvrirGestionRaces,
-  fermerGestionRaces: window.fermerGestionRaces,
-  chargerTableauRaces: window.chargerTableauRaces,
-  ajouterLigneRaceHTML: window.ajouterLigneRaceHTML,
-  sauvegarderRaceLigne: window.sauvegarderRaceLigne,
-  ajouterLigneRaceVide: window.ajouterLigneRaceVide,
-  supprimerRaceLigne: window.supprimerRaceLigne,
   // Gestion de la Date
   ouvrirGestionDate, fermerGestionDate, modifierJoursAAjouter, validerChangementDate, demarrerDefilementJours, arreterDefilementJours,
   // Le temps qui passe & le terrain de combat

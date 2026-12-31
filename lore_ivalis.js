@@ -110,7 +110,7 @@
     // ici ; un peuple que le Grimoire n'a pas encore garde ce texte.
     const sansAccent = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
     // « Vargens » et « Vargen », « Éthérés » et « Ethere » : le même peuple.
-    const racine = (t) => sansAccent(t).replace(/(es|s|x)$/, "");
+    const racine = (t) => sansAccent(t).replace(/[sx]$/, "");
     window.cleDeRace = racine;
     window.peuplesDuMonde = function () {
         const fiches = (Array.isArray(window.RACES_MONDE) ? window.RACES_MONDE : []).filter(r => r && String(r.Nom || "").trim());

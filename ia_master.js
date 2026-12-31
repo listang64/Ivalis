@@ -774,11 +774,11 @@ async function lireRacesDuGrimoire() {
 async function lireRacesConnues() {
     return (await lireRacesDuGrimoire()).map(r => r.Nom);
 }
-// Les races, telles que l'IA qui crée un PNJ les lit : le nom exact et l'allure (courte).
+// Les races, telles que l'IA qui crée un PNJ les lit : le nom exact et le descriptif entier (v695, il était coupé à 220 lettres).
 function texteRacesAvecAllure(races) {
     return (races || []).map(r => {
         const allure = String(r.Descriptif_Physique || "").replace(/\s+/g, " ").trim();
-        return `- ${r.Nom}${allure ? ` : ${allure.length > 220 ? allure.slice(0, 220) + "…" : allure}` : ""}`;
+        return `- ${r.Nom}${allure ? ` : ${allure}` : ""}`;
     }).join("\n");
 }
 // La race du Grimoire qui correspond à un nom (sans accents ni casse ; un pluriel, un singulier) ; rien sinon.

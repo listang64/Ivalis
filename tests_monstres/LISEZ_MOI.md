@@ -13152,6 +13152,23 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v695 — Races : un bouton par race, un seul descriptif pour toutes les IA
+
+Nico : « refondre la fenêtre pour quelque chose de plus lisible : un bouton pour chaque race, et quand on
+clique ça ouvre en grand pop-up avec juste un champ, descriptif de race. C'est ce champ-là qui sera envoyé à
+toutes les IA. Si des IA utilisent la place dans le monde, garde ce champ en dessous. »
+
+- Paramètres > Races de l'univers (`app.js`, `index.html`, `style.css`) : le tableau laisse la place à un
+  bouton par race (les fiches de `Monde_Races`, et les races jouables qui n'en ont pas encore). Le pop-up a le
+  descriptif et, dessous, la place dans le monde : les IA des ennemis en combat, de leur habillage et du
+  bestiaire la lisent (`lore_ivalis.js`). Un champ vide montre le texte de départ que des IA recevaient sans
+  qu'on le voie. Une race jouable ne se supprime pas.
+- Enregistrer recharge `window.RACES_MONDE` : les IA de l'appareil s'en servent aussitôt.
+- Le même texte partout : le descriptif n'est plus coupé à 220 lettres pour créer un PNJ (`ia_master.js`), et
+  le portrait d'un héros humain le reçoit aussi (`app.js`).
+- « Éthérés » et « Ethéré » sont enfin reconnus comme le même peuple (`cleDeRace`, `lore_ivalis.js`).
+- Banc : `corrections_v695.mjs`.
+
 ## v694 — Dépenses du MJ : le compteur des requêtes Firebase
 Nico : « dans dépense MJ, un compteur pour compter les requêtes Firebase, juste un compteur global, pas dans le tableau, qui se réinitialise si on appuie sur le bouton ».
 - `firestore_compte.js` (nouveau) : la carte des imports d'`index.html` le donne à tous les modules à la place du SDK Firestore ; lui seul (`scopes`)
