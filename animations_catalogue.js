@@ -1013,26 +1013,20 @@
             }
         },
         {
-            id: "attaque-foudre", nom: "Attaque magique Foudre", sens: "vers l'ennemi",
-            description: "Le héros crépite de bleu, un éclair déchire l'air jusqu'à l'ennemi, deux fois ; l'ennemi blanchit, des étincelles jaillissent.",
+            id: "attaque-foudre", nom: "Éclair — Chaîne ramifiée", sens: "vers l'ennemi",
+            description: "Un éclair blanc bordé de bleu se ramifie en arcs violets entre les deux pions et éclate en étoile au contact.",
             async jouer(sc, o) {
-                const { a, b, v } = lieux(sc);
-                o.eclat(sc.lanceur, "brightness(1.4) drop-shadow(0 0 8px #9fd8ff)", 500);
-                for (let k = 0; k < 3; k++) o.eclair(sc.calque, a, { x: a.x + hasard(-1, 1) * a.t * 0.6, y: a.y + hasard(-1, 1) * a.t * 0.6, t: a.t }, { largeur: 0.3, duree: 260, retard: k * 90, segments: 4 });
-                await o.attendre(320);
-                // Le seul son de l'électricité (Nico : « garde juste le son de
-                // l'électricité, pas de son quand la cible reçoit les dégâts »).
+                const charge = 220, trajet = 160;
+                chaineRamifiee(sc, o, charge, trajet);
+                await o.attendre(charge);
+                if (o.annulee()) return;
                 o.son("foudre");
-                o.eclair(sc.calque, a, b, { duree: 480 });
-                o.eclair(sc.calque, a, b, { duree: 420, retard: 200 });
-                o.vfx?.dessin(b, "arcs", "foudre", 620, 7);
-                o.jauge(sc.calque, sc.cible, 40, 29, 40, "-11", COULEURS.degats, COULEURS.degats);
-                o.attendre(500).then(() => etat(o, sc.calque, sc.cible, "Électrifié !"));
-                await Promise.all([o.onde(sc.calque, b, { couleur: "#9fd8ff", taille: 0.9, duree: 500, echelle: 1.8 }),
-                    o.teinter(sc.cible, [{ filter: "none" }, { filter: ELEC, offset: 0.15 }, { filter: "none", offset: 0.3 }, { filter: ELEC, offset: 0.45 }, { filter: "none" }], { duration: 700 }),
-                    o.gerbe(sc.calque, b.x, b.y, { nombre: 12, dist: b.t * 0.9, couleurs: ["#ffffff", "#9fd8ff", "#5aa0ff"], taille: 4, duree: 500 }),
-                    o.secouer(sc.cible, b.t * 0.06, 500)]);
-                await o.attendre(300);
+                await o.attendre(trajet);
+                if (o.annulee()) return;
+                o.jauge(sc.calque, sc.cible, 40, 29, 40, "-11", COULEURS.degats, COULEURS.degats, { sansEclat: true });
+                await o.attendre(500);
+                if (!o.annulee()) etat(o, sc.calque, sc.cible, "Électrifié !");
+                await o.attendre(500);
             }
         },
         {
@@ -3988,6 +3982,150 @@
             }
         }
     ]);
+
+    // Éclair 02, dans le Studio uniquement. L'axe va d'un bord de pion à l'autre.
+    // Les abscisses sont des pourcentages du trajet, les hauteurs des centièmes de pion.
+    function chaineRamifiee(sc, o, charge, trajet) {
+        const toile = document.createElement("canvas");
+        toile.className = "anim-vfx anim-effet";
+        toile.dataset.motif = "chaine-ramifiee";
+        toile.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;z-index:${Z.haut}`;
+        const c = toile.getContext("2d");
+        if (!c) return;
+        sc.calque.appendChild(o.suivre(toile));
+
+        const impact = charge + trajet, fin = impact + 720;
+        const vitesse = Math.max(0.05, Number(window.VITESSE_ANIMATIONS) || 1);
+        const debut = performance.now();
+
+        // Un trait effilé, avec un liseré coloré et deux épaisseurs de lumière.
+        function arc(points, largeur, couleur) {
+            const ruban = new Path2D();
+            for (const sens of [-1, 1]) {
+                for (let i = 0; i < points.length; i++) {
+                    const j = sens < 0 ? i : points.length - 1 - i;
+                    const [x, y] = points[j];
+                    const r = Math.sin(Math.PI * j / (points.length - 1));
+                    ruban.lineTo(x, y + sens * largeur * (0.12 + 0.88 * r));
+                }
+            }
+            ruban.closePath();
+            c.lineJoin = "round";
+            c.strokeStyle = couleur;
+            for (const [epaisseur, alpha] of [[5, 0.18], [2, 0.55], [0.85, 1]]) {
+                c.lineWidth = largeur * epaisseur;
+                c.globalAlpha = alpha;
+                c.stroke(ruban);
+            }
+            c.fillStyle = "#fffcff";
+            c.fill(ruban);
+        }
+
+        function etoile(x, y, taille, rayons = 4) {
+            c.save();
+            c.translate(x, y);
+            c.rotate(0.17);
+            c.scale(taille, taille);
+            const halo = c.createRadialGradient(0, 0, 0, 0, 0, 1.3);
+            halo.addColorStop(0, "#ffffff");
+            halo.addColorStop(0.28, "#e690ffcc");
+            halo.addColorStop(0.6, "#9325ff88");
+            halo.addColorStop(1, "#6800ff00");
+            c.fillStyle = halo;
+            c.fillRect(-1.3, -1.3, 2.6, 2.6);
+            c.beginPath();
+            for (let i = 0; i < rayons * 2; i++) {
+                const angle = Math.PI * i / rayons;
+                const r = i % 2 ? 0.17 : i % 4 ? 0.65 : 1;
+                c.lineTo(r * Math.cos(angle), r * Math.sin(angle));
+            }
+            c.closePath();
+            c.lineWidth = 0.09;
+            c.strokeStyle = "#c145ff";
+            c.stroke();
+            c.fillStyle = "white";
+            c.fill();
+            c.restore();
+        }
+
+        function tracer(maintenant) {
+            if (o.annulee() || !toile.isConnected) return;
+            const ms = Math.max(0, maintenant - debut) * vitesse;
+            if (ms >= fin) { toile.remove(); return; }
+            const { a, b, v } = lieux(sc);
+            const unite = Math.min(a.t, b.t) / 100;
+            const depart = Math.min(a.t * 0.47, v.d * 0.35);
+            const arrivee = Math.min(b.t * 0.47, v.d * 0.35);
+            const longueur = (v.d - depart - arrivee) / unite;
+            const largeur = longueur + 120;
+            const resolution = Math.min(2.5, 3072 / largeur, Math.max(1.5, unite * (window.devicePixelRatio || 1)));
+            const w = Math.ceil(largeur * resolution), h = Math.ceil(240 * resolution);
+            if (toile.width !== w || toile.height !== h) {
+                toile.width = w;
+                toile.height = h;
+            }
+            toile.style.width = largeur + "px";
+            toile.style.height = "240px";
+            toile.style.transform = `translate(${a.x}px,${a.y}px) rotate(${v.angle}rad) translateX(${depart}px) scale(${unite}) translate(-60px,-120px)`;
+            c.setTransform(w / largeur, 0, 0, h / 240, 0, 0);
+            c.clearRect(0, 0, largeur, 240);
+            c.translate(60, 120);
+
+            // Poses tenues comme en animation japonaise. Deux impulsions, puis
+            // les ramifications se détachent et les dernières étoiles s'éteignent.
+            const pose = Math.floor(ms / 75);
+            const front = Math.max(0, Math.min(1, (ms - charge) / trajet));
+            const eclat = Math.max(0, 1 - Math.min(Math.abs(ms - impact), Math.abs(ms - impact - 275)) / 155);
+            const reste = Math.min(1, (fin - ms) / 250);
+            toile.style.opacity = reste;
+            const court = longueur < 215;
+            const amplitude = Math.min(1, 0.37 + longueur / 635);
+            const point = ([x, y]) => [x * longueur / 100,
+                amplitude * (y + (x === 0 || x === 100 ? 0 : 7 * Math.sin(x * 0.7 + pose * 2)))];
+            const tronc = court
+                ? [[0,0],[18,-8],[31,22],[51,-12],[65,24],[81,-5],[100,0]]
+                : [[0,0],[6,6],[9,16],[16,7],[22,13],[25,28],[35,3],[45,25],[52,12],
+                    [57,40],[63,41],[70,16],[76,14],[82,39],[86,35],[91,15],[100,0]];
+            const branches = court ? [
+                [[0,0],[17,-40],[30,-32],[39,-50],[51,-12]],
+                [[65,24],[57,57],[42,43],[26,61]],
+                [[100,0],[83,-42],[76,-34],[66,-59]]
+            ] : [
+                [[0,0],[7,-8],[8,-18],[12,-28],[19,-26],[22,-11],[27,-10],[32,-20],[37,-18],[42,-33],[48,-23],[52,-16],[57,40]],
+                [[35,3],[30,22],[27,60],[22,60],[19,43],[14,40]],
+                [[27,60],[31,54],[33,64],[37,62]],
+                [[70,16],[66,53],[66,68],[62,77],[57,66],[51,59]],
+                [[100,0],[94,-9],[89,-25],[80,-11],[73,-34],[64,-21],[66,-12],[60,1]],
+                [[91,15],[84,6],[80,-3],[74,-4]],
+                [[96,6],[92,36],[89,31],[84,55]]
+            ];
+            if (front > 0) {
+                c.save();
+                if (front < 1) {
+                    c.beginPath();
+                    c.rect(-60, -120, 60 + longueur * front, 240);
+                    c.clip();
+                }
+                branches.forEach((branche, i) => {
+                    const largeur = (1.9 + 0.42 * Math.sin(pose + i * 2)) * reste;
+                    arc(branche.map(point), largeur, i % 2 ? "#b52aff" : "#822aff");
+                });
+                arc(tronc.map(point), (5.2 + 2.8 * eclat) * Math.sqrt(amplitude) * reste, "#6353ff");
+                c.restore();
+            }
+            etoile(0, 0, 1 + 21 * Math.min(1, ms / charge) + 4 * Math.sin(ms / 38), 8);
+            if (front === 1) {
+                etoile(longueur, 0, (25 + 21 * eclat) * reste, 12);
+                const etincelles = [[25,-39],[52,-54],[58,92],[79,-52],[97,-52],[95,52]];
+                etincelles.forEach(([x, y], i) => {
+                    const r = 10 + 5 * Math.sin(ms / 64 + i * 2);
+                    etoile(x * longueur / 100, y * amplitude * (1.14 - reste * 0.14), r * Math.sqrt(amplitude));
+                });
+            }
+            requestAnimationFrame(tracer);
+        }
+        tracer(debut);
+    }
 
     // Studio uniquement, variante 05. L'origine suit le cœur du projectile.
     // 100 unités = un diamètre de pion. Le canevas ne couvre que la flamme,

@@ -13152,6 +13152,19 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v710 — Éclair — Chaîne ramifiée dans le Studio d’animation
+
+Nico a choisi Éclair 02 pour la liaison entre les pions. Dans Paramètres → Studio d’animation → Attaques,
+la ligne `attaque-foudre` garde son numéro, sa case, le son électrique et ses messages.
+
+- `animations_catalogue.js` dessine le zigzag blanc et bleu, les branches violettes et l’impact étoilé.
+  La ligne suit les bords des deux pions et le zoom à chaque image. Elle se simplifie entre cases voisines.
+- `animations_vfx.js` évite l’ancien départ sur cette seule ligne. La foudre descendante et la lecture
+  de combat `jeu-attaque-foudre` restent intactes.
+- Bancs concernés – `studio_chaine_ramifiee` (roue des Paramètres, souris, tactile, ralenti et fermeture),
+  `studio_attaques`, `studio_animation`, `studio_vfx`, `studio_catalogue_1`, `animations_en_jeu_3`,
+  `animations_en_jeu_4` et `versions_modules`.
+
 ## v709 — Distorsion mentale · Ondes psychiques dans le Studio
 
 Nico a choisi la variante 01. Dans Paramètres → Studio d’animation → Attaques, la ligne `mots-de-pouvoir` garde son identifiant, ses sons et ses messages de dégâts.
