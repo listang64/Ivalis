@@ -13152,6 +13152,17 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v703 — DEV du récit : forcer les dés en attente à 20
+
+Demande de Nico : dans le bouton DEV du récit, un bouton pour forcer et fermer les jets de dés en demande pour tous les
+personnages, avec un 20 pour résultat.
+
+- `grimoire_recit.js` : « Forcer les dés en attente à 20 (n) », seulement quand des dés sont attendus. Le dé fait 20, le bonus
+  du personnage s'ajoute. Pas de scène du dé : les jets s'écrivent aussitôt, puis le Narrateur reprend.
+- `app.js` : `lancerJetPourHeros(id, carac, deForce)` ; le message porte `Force_Par` (le joueur qui a forcé), pour que seul
+  son poste relance le Narrateur.
+- Banc : `corrections_v703`.
+
 ## v702 — Studio d’animation · Boule de feu — Flamme dansante
 
 Nico a choisi la variante 05 pour remplacer la boule de feu du Studio. Dans Paramètres → Studio d’animation →

@@ -6643,7 +6643,8 @@ window.lancerJetDeCaracteristique = async function(idCarac, nomCarac, valeurCara
 // LE DÉ DEPUIS LE LIVRE (v300, grimoire_recit.js) : la note de l'Arbitre qui
 // sort du livre lance le jet demandé, sans ouvrir la fiche. Le même jet que le
 // d20 de la fiche (la valeur et ses bonus, le +2 du talent), la même scène.
-window.lancerJetPourHeros = async function(idPerso, nomCarac) {
+// (v703) `deForce` (bouton DEV du récit) : ce dé-là, écrit aussitôt, sans la scène.
+window.lancerJetPourHeros = async function(idPerso, nomCarac, deForce) {
     if (!window.ID_PARTIE_COURANTE) return false;
     const sansAcc = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
     const carac = NOMS_CARACS.find(c => sansAcc(c.nom) === sansAcc(nomCarac));
@@ -6652,18 +6653,18 @@ window.lancerJetPourHeros = async function(idPerso, nomCarac) {
     if (!(idPerso in (window.CARACS_PARTIE || {})) || !window.CARACS_PARTIE[idPerso]) await chargerCaracsPartie([idPerso]);
     const stats = (window.CARACS_PARTIE || {})[idPerso] || {};
     const val = window.caracAvecBonus(perso, carac.id, stats[carac.id] || 8);
-    const resultatD20 = Math.floor(Math.random() * 20) + 1;
+    const resultatD20 = deForce || Math.floor(Math.random() * 20) + 1;
     const atout = (typeof window.atoutRace === "function" ? window.atoutRace(perso) : null) || {};
     const bonusTalent = parseInt((atout.testsCarac || {})[carac.id]) || 0;
     const mod = getModificateur(val) + bonusTalent;
     window.ID_MON_LANCER = Math.random().toString(36).substring(2, 10);
-    await updateDoc(doc(db, COL.PARTIES, window.ID_PARTIE_COURANTE), {
-        Action_Des: {
-            idLancer: window.ID_MON_LANCER, idPerso, nomPerso: `${perso.prenom} ${perso.nom}`.trim() || perso.prenom,
-            caract: carac.nom, resultatBrut: resultatD20, modificateur: mod, totalFinal: resultatD20 + mod,
-            timestamp: new Date().getTime()
-        }
-    });
+    const Action_Des = {
+        idLancer: window.ID_MON_LANCER, idPerso, nomPerso: `${perso.prenom} ${perso.nom}`.trim() || perso.prenom,
+        caract: carac.nom, resultatBrut: resultatD20, modificateur: mod, totalFinal: resultatD20 + mod,
+        timestamp: new Date().getTime()
+    };
+    if (deForce) window.posterJetDansLeChat(Action_Des, { Force_Par: localStorage.getItem("ID_JOUEUR_COURANT") || "" });
+    else await updateDoc(doc(db, COL.PARTIES, window.ID_PARTIE_COURANTE), { Action_Des });
     return true;
 };
 
@@ -6672,7 +6673,7 @@ window.lancerJetPourHeros = async function(idPerso, nomCarac) {
 // modificateur égrené, les lueurs. Ce qui reste ici, c'est ce qui parle à la
 // base : le message du jet dans le chat, posté par le SEUL poste qui a lancé,
 // au moment où le résultat final s'affiche.
-window.posterJetDansLeChat = function(donnees) {
+window.posterJetDansLeChat = function(donnees, enPlus) {
     if (!donnees || donnees.idLancer !== window.ID_MON_LANCER) return;
     const modTexte = donnees.modificateur >= 0 ? `+${donnees.modificateur}` : donnees.modificateur;
     const texteFormatte = `🎲 Jet de **${donnees.caract}** pour **${donnees.nomPerso}** : Résultat : ${donnees.resultatBrut} ${modTexte} = **${donnees.totalFinal}**`;
@@ -6700,7 +6701,8 @@ window.posterJetDansLeChat = function(donnees) {
             Texte: texteFormatte,
             Date_Jour: jourEnJeu,
             Date_An: anEnJeu,
-            Timestamp: new Date().getTime()
+            Timestamp: new Date().getTime(),
+            ...enPlus
         });
     } catch (e) {
         console.error("Erreur lors de l'envoi automatique du dé :", e);

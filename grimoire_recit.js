@@ -1466,6 +1466,7 @@ function majActionsRecit(visible, attente) {
                 aide: d.action, inactif, agir: () => lancerLeDe(d) });
         }
     }
+    window.MENU_DEV?.poser("forcer-des", attente.manquants.length && { texte: `Forcer les dés en attente à 20 (${attente.manquants.length})`, pages: ["recit"], agir: forcerLesDes });
     window.SOUS_MENU.afficher("recit", actions);
 }
 
@@ -1546,6 +1547,18 @@ async function lancerLeDe(d) {
     } catch (e) { console.error("Le livre : le dé", e); }
     etat.lances.delete(cle);
     majInterface();
+}
+
+// (v703) DEV. Nico : « un bouton pour forcer et fermer les jets de dés en demande pour tous les personnages, et que le
+// résultat soit un 20 ». Le dé fait 20, le bonus du personnage s'ajoute ; le Narrateur reprend comme après le dernier dé.
+let forcageDes = false;
+async function forcerLesDes() {
+    if (!modeDevRecit() || forcageDes) return;
+    forcageDes = true;
+    try {
+        for (const d of jetsEnAttente(etat.messages).manquants) await window.lancerJetPourHeros(d.idPerso, d.caracteristique, 20);
+    } catch (e) { console.error("Le livre : les dés forcés", e); }
+    forcageDes = false;
 }
 
 // LE POST-IT : le Narrateur écrit la suite (l'Arbitre des dés d'abord).
@@ -2124,7 +2137,8 @@ window.livreRecitMessages = function (messages, options) {
     if (initial) return;
     const attente = jetsEnAttente(etat.messages);
     const mesIds = new Set(mesHeros().map(h => h.idPersonnage));
-    const nouveauJet = etat.messages.find(m => !avant.has(idDe(m)) && estJet(m) && mesIds.has(m.Auteur_ID));
+    // (v703) Des dés forcés : c'est le poste qui les a forcés qui relance le Narrateur, pas celui du héros.
+    const nouveauJet = etat.messages.find(m => !avant.has(idDe(m)) && estJet(m) && (m.Force_Par ? m.Force_Par === moi() : mesIds.has(m.Auteur_ID)));
     if (nouveauJet && attente.demandes.length && !attente.manquants.length && !etat.autoLances.has(idDe(nouveauJet))) {
         etat.autoLances.add(idDe(nouveauJet));
         setTimeout(() => { if (typeof window.declencherTourIA === "function") Promise.resolve(window.declencherTourIA({ auto: true })).catch(e => console.error("Le Narrateur :", e)); }, 700);
