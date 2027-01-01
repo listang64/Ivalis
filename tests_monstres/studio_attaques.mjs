@@ -115,14 +115,14 @@ console.log("\n2. LA FLÈCHE");
 
 console.log("\n3. LE FEU, LA FOUDRE");
 {
-  const r = await observer("boule-de-feu", { boule: "#studio-pions .anim-boule-feu" });
+  const r = await observer("boule-de-feu", { boule: "#studio-pions canvas[data-motif=flamme-dansante]" });
   verifier("la flamme gronde tout le chemin, l'explosion de flammes — sans métal",
            ids(r).includes("feu-vol") && ids(r).includes("feu-explosion") && !ids(r).includes("feu-lancer"), JSON.stringify(ids(r)));
   const pts = r.mesures.boule.filter(l => l.length).map(l => l[0]);
   const a = pts[0], z = pts[pts.length - 1];
   const ecart = Math.max(...pts.map(q => Math.abs((z.y - a.y) * q.x - (z.x - a.x) * q.y + z.x * a.y - z.y * a.x) / Math.hypot(z.x - a.x, z.y - a.y)));
-  verifier("une boule plus réaliste (cœur, halo, langues, queue), en ligne droite", pts.length > 5 && ecart < 3
-           && r.poses.some(x => /bf-coeur/.test(x.html) && /bf-queue/.test(x.html) && /bf-halo/.test(x.html)), `${pts.length} images, écart ${ecart.toFixed(1)} px`);
+  verifier("Flamme dansante en ligne droite, sans superposer l'ancien projectile", pts.length > 5 && ecart < 3
+           && !r.poses.some(x => /anim-boule-feu/.test(x.html)), `${pts.length} images, écart ${ecart.toFixed(1)} px`);
   verifier("à l'impact, une gerbe de feu sur la cible (des langues de flamme tout autour)",
            r.poses.filter(x => /anim-langue-feu/.test(x.classe)).length >= 6 && r.textes.some(x => x.t === "-14" && x.envol));
 }

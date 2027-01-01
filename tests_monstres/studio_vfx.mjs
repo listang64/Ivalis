@@ -14,7 +14,7 @@ const bilan = await p.evaluate(async () => {
                 motifs.push(el.dataset.motif);
                 if (["espadon", "glaive", "dague", "arc"].includes(el.dataset.motif)) armes.push(el.dataset.motif);
             }
-            if (el.matches?.("canvas[class^=vol-]")) sillages.add(el.className);
+            if (el.matches?.("canvas[class^=vol-]")) sillages.add(el.classList[0]);
             if (el.matches?.(".anim-fleche-plantee, .fleche-fut")) armes.push(el.className);
         }
     });

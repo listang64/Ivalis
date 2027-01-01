@@ -3871,14 +3871,128 @@
         }
     ]);
 
+    // Studio uniquement, variante 05. L'origine suit le cœur du projectile.
+    // 100 unités = un diamètre de pion. Le canevas ne couvre que la flamme,
+    // quelle que soit la distance entre les deux pions.
+    async function flammeDansante(sc, o) {
+        const depart = lieux(sc);
+        const vol = Math.min(1150, 500 + 88 * depart.v.d / depart.a.t);
+        const extinction = 300;
+        const toile = document.createElement("canvas");
+        toile.className = "vol-feu anim-vfx anim-effet";
+        toile.dataset.motif = "flamme-dansante";
+        toile.style.cssText = `position:absolute;left:0;top:0;width:500px;height:180px;transform-origin:0 0;pointer-events:none;z-index:${Z.haut}`;
+        const resolution = Math.min(2.5, Math.max(1, depart.a.t * (window.devicePixelRatio || 1) / 100));
+        toile.width = Math.ceil(500 * resolution);
+        toile.height = Math.ceil(180 * resolution);
+        const c = toile.getContext("2d");
+        if (!c) return;
+        sc.calque.appendChild(o.suivre(toile));
+        c.scale(toile.width / 500, toile.height / 180);
+        c.translate(420, 90);
+        const halo = c.createRadialGradient(0, 0, 12, 0, 0, 72);
+        halo.addColorStop(0, "#ffb319cc");
+        halo.addColorStop(0.55, "#ff590043");
+        halo.addColorStop(1, "#ff440000");
+
+        // Deux crêtes en opposition. Le bord de retour se resserre en
+        // pointes, avec un filet jaune qui suit la courbe intérieure.
+        function ruban(longueur, amplitude, phase, couleur) {
+            const haut = 47 + 15 * Math.sin(phase), bas = 37 + 19 * Math.sin(phase - 1.8);
+            const pointe = 36 * Math.sin(phase - 3.2);
+            c.save();
+            c.scale(longueur / 300, amplitude);
+            c.beginPath();
+            c.moveTo(0, -21);
+            c.bezierCurveTo(-68, -haut - 38, -90, bas + 34, -167, 1);
+            c.bezierCurveTo(-222, -haut, -247, -haut, -300, pointe);
+            c.bezierCurveTo(-237, -haut + 16, -227, -haut + 32, -185, 7);
+            c.quadraticCurveTo(-206, 3, -222, -4);
+            c.bezierCurveTo(-133, bas + 42, -101, -haut + 36, -53, 5);
+            c.quadraticCurveTo(-81, 3, -101, 28);
+            c.bezierCurveTo(-58, 1, -35, 38, 0, 22);
+            c.fillStyle = couleur;
+            c.fill();
+            c.restore();
+        }
+        // Les aplats de la tête se prolongent en langues de feu.
+        function langue(taille, pointe, couleur) {
+            c.save();
+            c.scale(taille, taille);
+            c.beginPath();
+            c.moveTo(39, 0);
+            c.bezierCurveTo(37, -33, -9, -38, -48, -22);
+            c.quadraticCurveTo(-40, -22, -30, -16);
+            c.bezierCurveTo(-60, -21, -71, pointe - 10, -108, pointe);
+            c.bezierCurveTo(-76, pointe + 2, -69, 7, -47, 10);
+            c.quadraticCurveTo(-63, 18, -80, 14 - pointe);
+            c.bezierCurveTo(-45, 54 - pointe, 35, 42, 39, 0);
+            c.fillStyle = couleur;
+            c.fill();
+            c.restore();
+        }
+
+        const vitesse = Math.max(0.05, Number(window.VITESSE_ANIMATIONS) || 1);
+        const debut = performance.now();
+        function tracer(maintenant) {
+            if (o.annulee() || !toile.isConnected) return;
+            const ms = Math.max(0, maintenant - debut) * vitesse;
+            const t = Math.min(1, ms / vol), fin = Math.max(0, (ms - vol) / extinction);
+            if (fin >= 1) { toile.remove(); return; }
+            const { a, b, v } = lieux(sc);
+            const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+            const unite = a.t / 100;
+            toile.style.transform = `translate(${x}px,${y}px) rotate(${v.angle}rad) scale(${unite}) translate(-420px,-90px)`;
+            c.clearRect(-420, -90, 500, 180);
+            if (ms === 0) return requestAnimationFrame(tracer);
+            const phase = ms / 93;
+            const longueur = Math.min(380, v.d * t / unite) * (1 - fin * fin);
+            const taille = Math.min(1, ms / 125) * (1 - fin) * (1 + 0.32 * Math.sin(fin * Math.PI * 2));
+            c.globalAlpha = Math.min(1, ms / 80) * (1 - fin * fin);
+            c.fillStyle = halo;
+            c.fillRect(-72, -72, 144, 144);
+            const ampleur = Math.min(1, longueur / 165) * (1 - fin);
+            ruban(longueur * 0.81, -ampleur * 0.91, phase + 1.1, "#ef3215");
+            ruban(longueur * 0.79, -ampleur * 0.68, phase + 1.1, "#ff8912");
+            ruban(longueur, ampleur, phase, "#e82a0e");
+            ruban(longueur * 0.97, ampleur * 0.86, phase, "#ff7007");
+            ruban(longueur * 0.91, ampleur * 0.6, phase, "#ffd734");
+
+            // Quelques éclats fuselés, emportés vers l'arrière.
+            for (let i = 0; i < 10; i++) {
+                const u = (ms / 560 + i * 0.618) % 1;
+                const r = Math.sin(Math.PI * u) * ampleur;
+                c.beginPath();
+                c.ellipse(-u * longueur, (i % 2 ? 1 : -1) * (29 + u * 31 + 10 * Math.sin(i + phase * 0.5)),
+                    r * (4 + i % 5), r * 1.9, 0.4 * Math.sin(i), 0, 2 * Math.PI);
+                c.fillStyle = i % 3 ? "#ffac18" : "#ffef86";
+                c.fill();
+            }
+            c.save();
+            c.scale(taille, taille);
+            const danse = Math.sin(phase * 1.6) * 13;
+            langue(1.09, danse, "#e82a0e");
+            langue(1, danse - 6, "#ff7107");
+            langue(0.84, -danse, "#ffda21");
+            langue(0.66, danse, "#fff68a");
+            c.beginPath();
+            c.ellipse(-1, 0, 24, 15 + Math.sin(phase), 0, 0, 2 * Math.PI);
+            c.fillStyle = "#ffffef";
+            c.fill();
+            c.restore();
+            requestAnimationFrame(tracer);
+        }
+        o.son("feu-vol");
+        tracer(debut);
+        await o.attendre(vol);
+    }
+
     // L'ORDRE DE LA LISTE DE NICO (les dix premières y prennent leur place).
     // LES PREMIÈRES ANIMATIONS, RETOUCHÉES (animations_combat.js garde leur
     // version d'origine ; celles-ci les remplacent, à la même place).
     //   • Coup d'épée : l'entaille effilée, la chair, le sang (le coup reçu).
-    //   • Boule de feu (Nico : « le bruit d'une flamme tout le long du chemin,
-    //     à l'arrivée une explosion de flamme sans bruit de métal ; une boule
-    //     de feu plus réaliste, qui part en ligne droite ; à l'impact une
-    //     gerbe de feu sur la cible »).
+    //   • Boule de feu : Flamme dansante dans le Studio. Le combat garde
+    //     son projectile d'origine (jeu-boule-de-feu).
     //   • Coup critique (« juste l'animation du message coup critique, ensuite
     //     c'est l'animation normale de l'attaque »).
     ajouter(2, null, [
@@ -3890,20 +4004,15 @@
             }
         },
         {
-            id: "boule-de-feu", nom: "Attaque magique Feu (Boule de feu)", categorie: "Sort", sens: "vers l'ennemi",
-            description: "Le héros s'embrase ; une boule de feu rugissante file droit sur l'ennemi en semant des braises et explose sur lui en une gerbe de flammes.",
+            id: "boule-de-feu", nom: "Boule de feu — Flamme dansante", categorie: "Sort", sens: "vers l'ennemi",
+            description: "Une boule de feu au cœur blanc file vers l’ennemi. Ses rubans de flamme ondulent en S et se dissipent au contact.",
             async jouer(sc, o) {
-                const { a, b, v } = lieux(sc);
-                await o.eclat(sc.lanceur, "brightness(1.3) drop-shadow(0 0 10px #ff8c1a)", 260);
-                // La flamme qui gronde, tout le long du chemin.
-                o.son("feu-vol");
-                await o.projectile(sc.calque, a, b, { taille: 0.55, arc: 0, oriente: true, duree: Math.min(900, 380 + v.d * 0.9), easing: "cubic-bezier(.4,0,.8,1)",
-                    traine: ["#ffcf5a", "#ff7a1a", "#e8420c"], contenu: DESSIN_BOULE_DE_FEU, style: "background:none; overflow:visible;" });
-                // L'explosion de flammes (sans métal), la gerbe de feu sur la cible.
+                await flammeDansante(sc, o);
+                if (o.annulee()) return;
                 o.son("feu-explosion");
-                o.jauge(sc.calque, sc.cible, 40, 26, 40, "-14", COULEURS.degats, COULEURS.degats);
+                o.jauge(sc.calque, sc.cible, 40, 26, 40, "-14", COULEURS.degats, COULEURS.degats, { sansEclat: true });
                 o.attendre(500).then(() => etat(o, sc.calque, sc.cible, "Brûlé !"));
-                await Promise.all([gerbeDeFeu(o, sc.calque, b), o.secouer(sc.cible, b.t * 0.12, 320, v), o.eclat(sc.cible, ORANGE, 600)]);
+                await gerbeDeFeu(o, sc.calque, centre(sc.cible, sc.calque));
             }
         },
         {

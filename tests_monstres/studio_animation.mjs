@@ -397,7 +397,7 @@ console.log("\n9. TOUJOURS SUR LE PION DU JOUEUR, EN DIRECTION DE L'ENNEMI");
   await p.click("#studio-btn-deplacer");   // désarmé (une animation le désarme aussi)
   const ouest = { epee: await suivre("coup-epee"), feu: await suivre("boule-de-feu"), gel: await suivre("gel"), recu: await suivre("coup-recu"), chute: await suivre("mise-a-terre") };
   verifier("ennemi à l'ouest : l'épée part vers lui (le héros avance vers l'ouest)", ouest.epee.avanceMax > 10 && ouest.epee.ennemiTouche, JSON.stringify(ouest.epee));
-  verifier("la boule de feu file jusqu'à lui et l'embrase", ouest.feu.effetsVersEnnemi > 5 && ouest.feu.ennemiTouche, JSON.stringify(ouest.feu));
+  verifier("la boule de feu atteint sa case sans animer son pion", ouest.feu.effetsVersEnnemi > 5 && !ouest.feu.ennemiTouche, JSON.stringify(ouest.feu));
   verifier("le gel aussi part du héros vers l'ennemi", ouest.gel.effetsVersEnnemi > 5 && ouest.gel.ennemiTouche, JSON.stringify(ouest.gel));
   verifier("un coup reçu le fait reculer, À L'OPPOSÉ de l'ennemi", ouest.recu.avanceMin < -5 && ouest.recu.avanceMin < -ouest.recu.avanceMax
            && !ouest.recu.ennemiTouche, JSON.stringify(ouest.recu));

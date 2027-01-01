@@ -943,6 +943,8 @@
     };
 
     window.creerVfxCombat = (nom, sc, o) => {
+        // La Flamme dansante du Studio dessine son propre départ, sans déplacer le pion.
+        const flammeDansante = nom === "boule-de-feu";
         const jeu = nom.startsWith("jeu-");
         const cle = jeu ? nom.slice(4) : nom;
         const id = correspondances[cle] || cle;
@@ -955,7 +957,7 @@
         function dessin(pos, ...args) { direction(pos, angle, ...args); }
         function sur(pion, ...args) { dessin(centre(pion, sc.calque), ...args); }
         if (id === "mots-de-pouvoir") incantationMentale(o, sc, a);
-        if (profil.depart) dessin(cible ? b : a, ...profil.depart);
+        if (profil.depart && !flammeDansante) dessin(cible ? b : a, ...profil.depart);
         if (profil.suite) dessin(cible ? b : a, ...profil.suite);
         if (id === "soin-etale") {
             (sc.cibles?.length ? sc.cibles : [sc.lanceur]).forEach(el => sur(el, "laurier", "soin", 1250, 10));
@@ -982,7 +984,7 @@
                 { transform: neutre }
             ], { duration: duree });
         }
-        if (magie[id] && id !== "attaque-zone") incanter(axe(a, b), ...magie[id]);
+        if (magie[id] && !flammeDansante && id !== "attaque-zone") incanter(axe(a, b), ...magie[id]);
         if (id === "attaque-distance") dessin(a, "tir", "or", 425, 1);
         if (id === "attaque-lourde") dessin(a, "puissant", "or", 510, 1, 485);
         let numeroElan = 0;
