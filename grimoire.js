@@ -34,8 +34,8 @@
         // (v543) Les textures des pages, une par côté (grimoire.css, .page-papier) : préchargées avec le reste.
         pageGauche: globalThis.IMAGES.url("img:v1797002681/3A860DB7-C59A-466C-96F3-89BA5A8939C4_latm2f.png"),
         pageDroite: globalThis.IMAGES.url("img:v1797002685/page_droite_v2_qvgmzt.png"),
-        recitGauche: globalThis.IMAGES.url("img:8BECB4B0-AFDF-40B7-BCAD-C0A5BD055870_z4xi0m.png"),   // (v568)
-        recitDroite: globalThis.IMAGES.url("img:31ECBF7F-6D3B-43EF-90F7-94E9DB4F1D8F_t92sst.png"),
+        recitGauche: globalThis.IMAGES.url("img:Ivalis-Page-Gauche_msyovs.png"),   // (v699) les nouvelles pages de Nico, le récit seulement
+        recitDroite: globalThis.IMAGES.url("img:Ivalis-Page-Droite_pz94hi.png"),
         table: globalThis.IMAGES.url("img:v1797245768/Ivalis/Interface/salle_marbre-598.webp"),
         // v312 : le fond du sommaire (l'image de Nico), à 20 %, étiré sur la double page.
         // (v397) Nico : « la nouvelle image à mettre en fond de page du sommaire, un peu plus opaque ».

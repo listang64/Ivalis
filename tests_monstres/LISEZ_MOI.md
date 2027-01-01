@@ -13152,6 +13152,16 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v699 — Récit : les nouvelles pages du livre
+
+Demande de Nico : « remplace les deux pages droite et gauche du livre, que pour le récit » (deux images fournies).
+
+- `index.html` (`--image-recit-gauche`, `--image-recit-droite`) et `grimoire.js` (préchargement `recitGauche`,
+  `recitDroite`) : les deux nouvelles images. Les autres pages du livre gardent les leurs. Le cadre des nouvelles pages
+  est plus large : le texte, resté à sa place, ne touche plus les coins.
+- Bancs : `corrections_v566.mjs`, `corrections_v568.mjs`, `recit_sous_menu.mjs`, `versions_modules.mjs`. Attention :
+  `partie_simulee.mjs` bloque Cloudinary et montre le livre de secours ; pour juger les pages, servir les vraies images.
+
 ## v698 — Récit : Faire, Dire, et un bouton Actions (Narrateur, Partir, Achat/Vente)
 
 Demande de Nico : « le bouton actuel Actions, tu le renommes Faire et le bouton Paroles : Dire ; le bouton Partir à
