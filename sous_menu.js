@@ -18,6 +18,7 @@
         etendard: "M2 21 9 11l4 5 3-3 6 8ZM9 11V2l8 3-8 3",
         quetes: "M7 3h12a2 2 0 0 1 2 2v3h-4M7 3a2 2 0 0 0-2 2v13a3 3 0 0 0 3 3h9a2 2 0 0 0 2-2V5M5 18H2a3 3 0 0 0 3 3h3M9 8h6m-6 4h6m-6 4h4",
         sac: "M8 7V5a4 4 0 0 1 8 0v2M5 9q0-2 2-2h10q2 0 2 2l1 11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM5 12q7 5 14 0M10 13v4h4v-4",
+        bourse: "M10 7 7.5 2.5 10 3.5 12 2 14 3.5 16.5 2.5 14 7M8.5 7H15.5M10 7C5 10 3 13.5 3 17a4 4 0 0 0 4 4H17a4 4 0 0 0 4-4C21 13.5 19 10 14 7M15 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
         de: "M12 2 21 7v10l-9 5-9-5V7ZM3 7l9-1 9 1-4 9-5 6-5-6ZM7 16h10L12 6Z",
         sablier: "M5 2h14M5 22h14M7 2v3c0 3 2 5 5 7-3 2-5 4-5 7v3m10-20v3c0 3-2 5-5 7 3 2 5 4 5 7v3",
         lancer: "M5 20 20 5m-4-1h5v5M5 7l12 12M4 4h5M4 4v5m10 11 6-6M4 14l6 6",
@@ -25,6 +26,7 @@
         annuler: "M5 5l14 14m0-14L5 19",
         combat: "M5 22V2m1 2c5-5 7 4 15 0l-3 5 3 4c-8 4-10-5-15 0"
     };
+    const dessin = icone => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icones[icone]}"/></svg>`;
     let nav, piste, gauche, droite, signature, choix = [];
     function ajuster() {
         const fin = piste.scrollWidth - piste.clientWidth;
@@ -83,20 +85,22 @@
         const { elements, actif } = groupes.get(source);
         choix = elements;
         const cle = JSON.stringify([source, elements]);
-        const changement = cle !== signature;
+        // Un élément peut apporter son propre bouton (noeud) : il garde ses gestes et son état.
+        const changement = cle !== signature || elements.some((c, i) => c.noeud && piste.children[i] !== c.noeud);
         if (!changement && nav.dataset.actif === (actif || "") && !nav.inert) return;
         if (changement) {
             signature = cle;
             nav.dataset.section = source;
             nav.setAttribute("aria-label", titres[source]);
-            piste.replaceChildren(...choix.map(({ id, nom, icone, aide, inactif }, i) => {
+            piste.replaceChildren(...choix.map(({ id, nom, icone, aide, inactif, noeud }, i) => {
+                if (noeud) return noeud;
                 const b = document.createElement("button");
                 b.type = "button";
                 b.dataset.sousOnglet = i;
                 b.dataset.cle = id;
                 if (aide) { b.title = aide; if (nom.length <= 1) b.setAttribute("aria-label", aide); }
                 b.disabled = !!inactif;
-                if (icones[icone]) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icones[icone]}"/></svg>`;
+                if (icones[icone]) b.innerHTML = dessin(icone);
                 b.append(document.createTextNode(nom));
                 return b;
             }));
@@ -117,5 +121,5 @@
         else if (!groupes.delete(source)) return;
         rendre();
     }
-    window.SOUS_MENU = { installer, afficher, actualiser: rendre };
+    window.SOUS_MENU = { installer, afficher, actualiser: rendre, dessin };
 })();

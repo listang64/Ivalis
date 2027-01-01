@@ -13152,6 +13152,22 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v698 — Récit : Faire, Dire, et un bouton Actions (Narrateur, Partir, Achat/Vente)
+
+Demande de Nico : « le bouton actuel Actions, tu le renommes Faire et le bouton Paroles : Dire ; le bouton Partir à
+gauche on l'enlève, et à la place un bouton Actions, à droite de Dire, qui ouvre une popup dans le même style que les
+autres, avec le Narrateur tout en haut, Partir, et Achat/Vente qui pour l'instant ne fera rien ; le bouton poussoir Mode
+oral dans le sous-bandeau de gauche, à droite de la localisation ». Puis : « pour le symbole Achat/Vente, une bourse ».
+
+- `grimoire_recit.js` : bande de droite Faire, Dire, Actions ; popup `#recit-actions` (`majPopupActions` tient le compte
+  des appels, les boutons grisés et qui l'on attend). Le compte « 1/2 » se lit aussi sur le bouton Actions dès qu'un
+  joueur a appelé le Narrateur. Le vote de départ en cours (Partir vers… / Rester) reste dans la bande de gauche.
+- `sous_menu.js` : un élément peut apporter son propre bouton (`noeud`) : le mode écrit / oral, juste après le lieu.
+  Icône `bourse`, et `SOUS_MENU.dessin` pour reprendre une icône ailleurs.
+- `grimoire_recit.css` : le feuillet de l'écriture sert aussi à la popup.
+- Bancs : `recit_sous_menu.mjs` (complété), `voix_recit.mjs`, `corrections_v677.mjs`, `corrections_v672.mjs`,
+  `interface_combat.mjs`, `versions_modules.mjs`.
+
 ## v697 — Races : une image de référence, jointe aux dessins avec le descriptif
 
 Nico : « rajoute la possibilité de rajouter une image de référence pour la race, elle sera envoyée toujours avec la

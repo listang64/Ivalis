@@ -839,11 +839,17 @@ function creerElements() {
     barre.hidden = true;
     const niveaux = '<span class="niveau-rp" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
     barre.innerHTML = `<select aria-label="Personnage" hidden></select>
-      <button type="button" class="mode-rp" role="switch" aria-label="Mode oral">
-        <i aria-hidden="true"></i><span></span></button>
-      <button type="button" data-type="Dire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17Q2 15 2 11a10 8 0 1 1 10 8l-3-.4L4 21Z M7 10h10m-10 4h6"/></svg>${niveaux}Paroles</button>
-      <button type="button" data-type="Faire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5ZM4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>${niveaux}Actions</button>
+      <button type="button" data-type="Faire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5ZM4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>${niveaux}Faire</button>
+      <button type="button" data-type="Dire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17Q2 15 2 11a10 8 0 1 1 10 8l-3-.4L4 21Z M7 10h10m-10 4h6"/></svg>${niveaux}Dire</button>
+      <button type="button" class="actions-rp">${window.SOUS_MENU.dessin("quetes")}<span>Actions</span></button>
       <div class="sablier-rp" hidden></div>`;
+    // (v698) Le mode écrit / oral se range dans la bande de gauche, à droite du lieu.
+    const mode = document.createElement("button");
+    mode.type = "button";
+    mode.className = "mode-rp";
+    mode.setAttribute("role", "switch");
+    mode.setAttribute("aria-label", "Mode oral");
+    mode.innerHTML = '<i aria-hidden="true"></i><span></span>';
     const suivi = document.createElement("div");
     suivi.className = "suivi-rp";
     suivi.hidden = true;
@@ -865,7 +871,19 @@ function creerElements() {
       <div role="status" class="etat-plume"></div>
       <button type="submit" id="recit-envoyer">Inscrire dans le livre</button>
     </form></div>`;
-    document.body.append(ecriture);
+    // (v698) Nico : « le bouton Actions : une popup dans le même style que les autres, avec le Narrateur tout en haut,
+    // Partir, et Achat/Vente, qui pour l'instant ne fera rien ».
+    const actions = document.createElement("dialog");
+    actions.id = "recit-actions";
+    actions.setAttribute("aria-labelledby", "titre-actions");
+    actions.innerHTML = `<div class="feuillet-recit"><div class="choix-recit">
+      <button type="button" class="fermer-plume" aria-label="Fermer">×</button>
+      <h2 id="titre-actions">Actions</h2>
+      ${[["narrateur", "narrateur", "Narrateur"], ["depart", "expedition", "Partir"], ["commerce", "bourse", "Achat/Vente"]].map(([cle, icone, nom]) =>
+          `<button type="button" data-cle="${cle}">${window.SOUS_MENU.dessin(icone)}<span>${nom}</span></button>`).join("")}
+      <div role="status" class="etat-plume"></div>
+    </div></div>`;
+    document.body.append(ecriture, actions);
     // (v556) Nico : « le bouton sur les pages RP pour tourner la page : à la place, au milieu du livre, tout en bas de
     // l'écran, en tout petit, deux petites flèches blanches » : sur le bas de la couverture, sous le dos du livre.
     const fleches = document.createElement("div");
@@ -875,7 +893,7 @@ function creerElements() {
         + `<button type="button" class="fleche-recit" data-sens="suiv" aria-label="Page suivante" title="Page suivante"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2.5 2 L7.5 8 L2.5 14"/></svg></button>`;
     scene.appendChild(fleches);
     toucherVite(fleches, (cible) => { const b = cible.closest && cible.closest(".fleche-recit"); if (!b) return false; tournerLaPageDuRecit(b.dataset.sens === "suiv"); return true; }, true);
-    elts = { portrait, avatar, avatars, notes, ecriture, fleches, marge,
+    elts = { portrait, avatar, avatars, notes, ecriture, actions, mode, fleches, marge,
         reflexion: marge.querySelector(".attente-narrateur"), avis: marge.querySelector(".avis-depart"), reste,
         fil: ecriture.querySelector(".fil-plume"), statut: ecriture.querySelector(".etat-plume"),
         envoyer: ecriture.querySelector("#recit-envoyer"), brouillons: new Map(), barre, suivi, lignes: [], vie: new AbortController() };
@@ -1260,20 +1278,10 @@ function majInterface() {
     etat.peutPartir = !compose && !departRefuse && participe && !narrateurOccupe && !enRoute && !etat.envoi && !etat.departEnCours && !vote;
     etat.peutAppeler = !compose && participe && !narrateurOccupe && !etat.envoi && !vote;
     etat.peutEcrire = participe && !!heros && !narrateurOccupe && !autre && !texteEnCours && !etat.envoi;
-    etat.commandes = [];
-    if (!narrateurOccupe && participe) {
-        const dejaVote = appels.qui.includes(moi()) && appels.manquants.length > 0;
-        const compte = appels.attendus.length > 1 ? ` · ${appels.qui.length}/${appels.attendus.length}` : "";
-        etat.commandes.push(
-            { id: "narrateur", nom: "Narrateur" + compte, icone: "narrateur", agir: lancerNarrateur,
-                inactif: !etat.peutAppeler || (dejaVote && !modeDevRecit()),
-                aide: dejaVote ? "En attente de " + appels.manquants.map(nomJoueurLecture).join(", ") : "Appeler le narrateur" }
-        );
-        if (!vote && !enRoute) etat.commandes.push({ id: "depart", nom: "Partir", icone: "expedition", agir: demanderDepart, inactif: !etat.peutPartir,
-            aide: departRefuse ? "Attendez le prochain tour du narrateur." : "" });
-    }
+    majPopupActions(appels, departRefuse);
     const perte = !heros || !participe || narrateurOccupe || (!fige && !recit) || (elts.auteur && elts.auteur !== heros?.idPersonnage);
     if (perte && elts.ecriture.open) fermerEcriture();
+    if (perte) elts.actions.close();
     if (elts.voix && (perte || !etat.peutEcrire)) elts.voix.micro?.annuler();
     if (!fige) elts.barre.hidden = !recit || narrateurOccupe || !participe || !heros;
     actualiserPlume();
@@ -1291,6 +1299,18 @@ function majInterface() {
     // (l'événement de StPageFlip peut arriver avant son état « read »).
     clearTimeout(etat.revoir);
     if (etat.actif && pf && fige) etat.revoir = setTimeout(majInterface, 120);
+}
+// (v698) La popup des Actions. Le compte des appels au Narrateur se lit aussi sur le bouton du sous-bandeau.
+function majPopupActions(appels, departRefuse) {
+    const dejaVote = appels.qui.includes(moi()) && appels.manquants.length > 0;
+    const compte = ` · ${appels.qui.length}/${appels.attendus.length}`;
+    const narrateur = elts.actions.querySelector('[data-cle="narrateur"]');
+    narrateur.querySelector("span").textContent = "Narrateur" + (appels.attendus.length > 1 ? compte : "");
+    narrateur.disabled = !etat.peutAppeler || (dejaVote && !modeDevRecit());
+    elts.actions.querySelector('[data-cle="depart"]').disabled = !etat.peutPartir;
+    elts.actions.querySelector(".etat-plume").textContent = dejaVote ? "En attente de " + appels.manquants.map(nomJoueurLecture).join(", ")
+        : departRefuse ? "Pour partir, attendez le prochain tour du narrateur." : "";
+    elts.barre.querySelector(".actions-rp span").textContent = "Actions" + (dejaVote || (appels.qui.length && appels.manquants.length) ? compte : "");
 }
 // =====================================================================
 //  « LECTURE TERMINÉE » (v369)
@@ -1422,12 +1442,12 @@ function majActionsRecit(visible, attente) {
             window.rejoindreCombatRP?.();
         } } : destinationRecit());
     const actions = position ? [position] : [];
+    if (visible && !elts.barre.hidden) actions.push({ id: "mode", noeud: elts.mode });
     if (visible && window.CAMP?.resteAuCamp?.()) {
         actions.push({ id: "au-camp", nom: "Parler à ceux du camp", icone: "compagnons", agir: () => window.GRIMOIRE_MEMBRES?.ouvrir() });
     }
     if (visible) {
         actionsLecture(actions);
-        actions.push(...(etat.commandes || []));
         const v = window.VOYAGE_RP?.voteDepart?.();
         if (v) {
             const titre = titreDepart(v);
@@ -1649,7 +1669,7 @@ function inscrire(blocs) {
 }
 function choisirMode(oral) {
     elts.oral = oral;
-    const mode = elts.barre.querySelector(".mode-rp");
+    const mode = elts.mode;
     mode.setAttribute("aria-checked", String(oral));
     mode.querySelector("span").textContent = oral ? "Mode oral" : "Mode écrit";
     mode.title = oral ? "Passer au mode écrit" : "Passer au mode oral";
@@ -1658,9 +1678,9 @@ function choisirMode(oral) {
     elts.barre.classList.toggle("oral", oral);
 }
 function installerPlume(vue) {
-    const { barre, ecriture, suivi } = vue;
+    const { barre, ecriture, actions, mode, suivi } = vue;
     choisirMode(localStorage.getItem("ivalis_mode_rp") === "oral");
-    barre.querySelector(".mode-rp").onclick = () => {
+    mode.onclick = () => {
         if (vue.voix) return;
         choisirMode(!vue.oral);
         localStorage.setItem("ivalis_mode_rp", vue.oral ? "oral" : "ecrit");
@@ -1702,6 +1722,17 @@ function installerPlume(vue) {
         vue.scene = derniereNarration()?.Timestamp;
         vue.erreur = "";
         envoyer();
+    };
+    barre.querySelector(".actions-rp").onclick = () => { if (!actions.open) actions.showModal(); };
+    actions.onclick = e => {
+        const cle = e.target.closest("button")?.dataset.cle;
+        if (e.target === actions || e.target.closest(".fermer-plume")) actions.close();
+        else if (cle === "depart") { actions.close(); demanderDepart(); }
+        else if (cle === "narrateur") {
+            // Déjà appelé (DEV) : la popup reste ouverte pour les touchers qui forcent le tour.
+            if (!appelsNarrateur().qui.includes(moi())) actions.close();
+            lancerNarrateur();
+        }
     };
     ecriture.oncancel = e => { e.preventDefault(); fermerEcriture(); };
     ecriture.querySelector(".fermer-plume").onclick = fermerEcriture;
@@ -1768,7 +1799,7 @@ function ouvrirEcriture(type) {
     vue.auteur = monHeros().idPersonnage;
     vue.correction = !type;
     vue.cle = vue.auteur + "/" + type;
-    vue.ecriture.querySelector("h2").textContent = !type ? "Modifier" : type === "Dire" ? "Paroles" : "Actions";
+    vue.ecriture.querySelector("h2").textContent = type || "Modifier";
     const blocs = type ? [{ type, texte: vue.brouillons.get(vue.cle) || "" }] : vue.lignes;
     vue.fil.replaceChildren(...blocs.map(b => {
         const bloc = document.createElement("div");
@@ -1805,7 +1836,8 @@ function actualiserPlume() {
     select.hidden = heros.length < 2;
     select.value = monHeros()?.idPersonnage || "";
     select.disabled = !!vue.voix || !!vue.lignes.length || etat.envoi;
-    vue.barre.querySelector(".mode-rp").disabled = !!vue.voix || etat.envoi;
+    vue.mode.disabled = !!vue.voix || etat.envoi;
+    vue.barre.querySelector(".actions-rp").disabled = !!vue.voix;
     for (const b of vue.barre.querySelectorAll("[data-type]")) b.disabled = !etat.peutEcrire;
     if (vue.ecriture.open) {
         vue.ecriture.querySelector("fieldset").disabled = !etat.peutEcrire;
@@ -2279,7 +2311,7 @@ function sortir() {
     etat.envoi = false;
     clearTimeout(elts?.finAvis);
     etat.voteDepartSuivi = null;
-    if (elts) ["avatars", "notes", "ecriture", "marge", "fleches", "barre", "suivi", "reste"].forEach(k => { if (elts[k]) elts[k].remove(); });
+    if (elts) ["avatars", "notes", "ecriture", "actions", "marge", "fleches", "barre", "suivi", "reste"].forEach(k => { if (elts[k]) elts[k].remove(); });
     elts = null;
     if (mesureur) { mesureur.remove(); mesureur = null; }
     etat.elements = []; etat.htmlPages = []; etat.pagesRecit = 0;
