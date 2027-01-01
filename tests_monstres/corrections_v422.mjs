@@ -440,7 +440,7 @@ await section(async () => {
   await attendreQue(async () => (await docsDe("Systeme_Parties/P1/Discussions/"))[0].analysee === true, 4000);
   const apres = { pnj: await lien("PNJ_DOROS", "H1"), pj: await lien("H1", "PNJ_DOROS") };
   verifier("le lien de Doros envers Thorin change (le compliment)", apres.pnj.axes.attachement > liensAvant.pnj.axes.attachement, `${liensAvant.pnj.axes.attachement} → ${apres.pnj.axes.attachement}`);
-  verifier("…et celui de Thorin envers Doros aussi (le secret confié)", apres.pj.axes.confiance > liensAvant.pj.axes.confiance, `${liensAvant.pj.axes.confiance} → ${apres.pj.axes.confiance}`);
+  verifier("(v700) …ce que pense Thorin n'est pas noté (le secret confié)", JSON.stringify(apres.pj) === JSON.stringify(liensAvant.pj));
   const sv = await docsDe("Systeme_Parties/P1/Souvenirs/");
   verifier("le secret avoué entre dans les souvenirs de Doros", sv.some(x => x.ame === "PNJ_DOROS" && /je vole la recette/.test(x.texte)), JSON.stringify(sv.map(x => x.texte)));
   const dd = (await docsDe("Systeme_Parties/P1/Discussions/"))[0];

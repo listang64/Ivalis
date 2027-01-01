@@ -230,7 +230,8 @@ titre("5. LES FILS INVISIBLES PAR-DESSUS LE LIVRE (v615)");
 await section(async () => {
   const etat = await p.evaluate(async () => {
     const lire = SOCIAL.lireReseau, partie = GRIMOIRE.enPartie;
-    const ames = { H1: { id: "H1", nom: "Thorin", type: "heros", humeur: { emotion: "joie", jusquA: 3 } } };
+    const ames = { H1: { id: "H1", nom: "Thorin", type: "pnj",   // (v700) un héros n'a plus qu'un regard : voir corrections_v688
+      humeur: { emotion: "joie", jusquA: 3 } } };
     const liens = {};
     for (let i = 0; i < 7; i++) {
       const id = "P" + i;

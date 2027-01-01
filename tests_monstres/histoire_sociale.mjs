@@ -49,7 +49,7 @@ let tour = 0;
 const historique = [];
 const scene = (presents, evenements) => {
     tour++;
-    const r = appliquerEvenements(etat, evenements, { presents, tour, historique: historique.slice(-30), sansLienEntreHeros: true });
+    const r = appliquerEvenements(etat, evenements, { presents, tour, historique: historique.slice(-30), herosSansAvis: true });
     etat = r.etat;
     r.evenements.forEach(e => historique.push({ acteur: e.acteur, cible: e.cible, type: e.type }));
     return r;
@@ -89,7 +89,7 @@ titre("2. DES RELATIONS NUANCÉES (le premier indicateur du plan)");
     const eb = s5.changements.filter(c => c.de === "elwen" && c.vers === "brann").reduce((t, c) => t + (c.axe === "attachement" ? 0.35 : c.axe === "confiance" ? 0.4 : c.axe === "respect" ? 0.25 : 0) * (c.apres - c.avant), 0);
     verifier("Elwen → Brann : témoin de l'humiliation de Maël, puis soins et présent la rapprochent", eb > 0 && affinite(ax("elwen", "brann")) < affinite(ax("lys", "kaya")) + 100, eb.toFixed(2));
     const asym = Object.values(etat.liens).filter(l => etat.liens[cleLien(l.vers, l.de)]).filter(l => Math.abs(affinite(l.axes) - affinite(etat.liens[cleLien(l.vers, l.de)].axes)) > 3).length;
-    verifier("la plupart des liens réciproques sont asymétriques", asym >= 8, `${asym} liens`);
+    verifier("la plupart des liens réciproques sont asymétriques ((v700) entre PNJ : un héros n'a plus d'avis)", asym >= 6, `${asym} liens`);
 }
 
 titre("3. UNE RÉCONCILIATION LENTE");

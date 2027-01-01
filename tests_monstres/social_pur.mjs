@@ -179,8 +179,11 @@ section(() => {
     const e2 = initiatives(m, ["kaya", "varos", "doros", "garrik"], { tour: 2, dernieres: ["doros"] });
     verifier("…Doros, qui a eu son initiative au tour d'avant, laisse la place", !e2.some(x => x.ame === "doros"));
     verifier("…personne de présent, aucune envie", initiatives(m, ["varos"], {}).length === 0);
-    const hh = appliquerEvenements(monde(), [{ type: "menacer", acteur: "kaya", cible: "varos", gravite: 2 }], { presents: ["kaya", "brann", "varos"], sansLienEntreHeros: true });
+    const hh = appliquerEvenements(monde(), [{ type: "menacer", acteur: "kaya", cible: "varos", gravite: 2 }], { presents: ["kaya", "brann", "varos"], herosSansAvis: true });
     verifier("(v412) un héros témoin d'un autre héros ne lui fait pas de lien chiffré", !hh.changements.some(c => c.de === "brann" && c.vers === "kaya") && hh.changements.some(c => c.de === "varos"));
+    const sa = appliquerEvenements(monde(), [{ type: "menacer", acteur: "varos", cible: "kaya", gravite: 2 }, { type: "aider", acteur: "kaya", cible: "myrto", gravite: 2 }], { presents: ["kaya", "varos", "myrto"], herosSansAvis: true });
+    verifier("(v700) ce que pense un héros ne bouge jamais, qu'il agisse ou qu'il subisse, ni son humeur", !sa.changements.some(c => c.de === "kaya") && !sa.humeurs.some(h => h.ame === "kaya"));
+    verifier("(v700) …ce que les PNJ pensent de lui, si", sa.changements.some(c => c.de === "myrto" && c.vers === "kaya" && c.axe === "attachement") && sa.changements.some(c => c.de === "varos" && c.vers === "kaya"));
     verifier("l'humeur s'efface au bout de 3 réponses du MJ", !!humeurActive({ humeur: { emotion: "peur", jusquA: 3 } }, 3) && !humeurActive({ humeur: { emotion: "peur", jusquA: 3 } }, 4));
 });
 

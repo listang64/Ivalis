@@ -235,38 +235,25 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("3. PARLER EN PRIVÉ AU HÉROS D'UN JOUEUR ABSENT : LES FILS INVISIBLES S'Y ÉCRIVENT");
-// Nico : « à la fin du rp privée, rien ne s'est ajouté dans les fils invisibles du personnage. Je parlais au personnage
-// d'un joueur qui n'était pas là. »
+titre("3. (v700) LES HÉROS : NI SOUVENIR, NI AVIS");
+// Nico : « pas de souvenirs pour les héros » ; « garder ce que les PNJ et compagnons pensent d'eux ».
 await section(async () => {
   const r = await p.evaluate(async () => {
     const P1 = "Systeme_Parties/P1";
     window.__docs[`${P1}/Ames/H1`] = { id: "H1", type: "heros", nom: "Lyra", psyche: {}, statut: "vivant" };
-    window.__docs[`${P1}/Ames/H2`] = { id: "H2", type: "heros", nom: "Ita", psyche: {}, statut: "vivant" };
-    window.__social = [];
-    window.fetchGemini = async (role, corps) => {
-      window.__social.push(role);
-      const args = { evenements: [], souvenirs: [{ nom: "Ita", texte: "Lyra est venue me parler, seule à seule.", a_propos_de: ["Lyra"], importance: 1 }] };
+    window.__docs[`${P1}/Ames/A9`] = { id: "A9", type: "pnj", nom: "Ita", psyche: {}, statut: "vivant" };
+    window.fetchMistral = async () => {
+      const args = { evenements: [{ type: "aider", acteur: "Ita", cible: "Lyra", gravite: 2, resume: "Ita aide Lyra.", temoins: [] }, { type: "aider", acteur: "Lyra", cible: "Ita", gravite: 2, resume: "Lyra aide Ita.", temoins: [] }],
+                     souvenirs: [{ nom: "Ita", texte: "Lyra est venue me parler, seule à seule.", a_propos_de: ["Lyra"], importance: 1 }, { nom: "Lyra", texte: "Ita m'a tout dit.", a_propos_de: ["Ita"], importance: 3 }] };
       return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ functionCall: { name: "noterScene", args } }] } }] }) };
     };
-    const souvenirsDe = (id) => Object.entries(window.__docs).filter(([k, v]) => k.startsWith(`${P1}/Souvenirs/`) && v && v.ame === id).map(([, v]) => v.texte);
-    const heros = window.PERSOS_JOUEURS_PARTIE[0];
-    const base = { idPartie: "P1", pnjs: [{ id: "H2", fiche: { Nom_PNJ: "Ita" } }], heros: [heros], texteJoueurs: "(Une discussion EN PRIVÉ.)", texteMJ: "Lyra : Bonjour.\nIta : Bonjour, Lyra." };
-    // Sans la marque (comme avant) : deux héros, aucun PNJ — la scène n'était pas lue.
-    await window.SOCIAL.tourSocial(base);
-    const avant = { appels: window.__social.length, souvenirs: souvenirsDe("H2").length };
-    const lienH2H1 = () => JSON.stringify(Object.entries(window.__docs).filter(([k, v]) => k.startsWith(`${P1}/Liens/`) && v && v.de === "H2" && v.vers === "H1").map(([, v]) => v.axes));
-    // La discussion privée la marque : l'interlocuteur est joué par l'IA.
-    const lienAvant = lienH2H1();
-    await window.SOCIAL.tourSocial({ ...base, joueParIA: ["H2"] });
-    const liensChiffres = lienH2H1() === lienAvant ? 0 : 1;
-    return { avant, apres: { appels: window.__social.length, souvenirs: souvenirsDe("H2") }, liensChiffres,
-             analyserPasse: /joueParIA:\s*\[x\.idPnj\]/.test(window.DISCUSSION.analyser.toString()) || null };
+    await window.SOCIAL.tourSocial({ idPartie: "P1", pnjs: [{ id: "A9", fiche: { Nom_PNJ: "Ita" } }], heros: [window.PERSOS_JOUEURS_PARTIE[0]], texteJoueurs: "(Une discussion EN PRIVÉ.)", texteMJ: "Lyra : Bonjour.\nIta : Bonjour, Lyra." });
+    const docs = (c) => Object.entries(window.__docs).filter(([k, v]) => v && k.startsWith(`${P1}/${c}/`)).map(([, v]) => v);
+    return { souvenirs: docs("Souvenirs").filter(s => ["H1", "A9"].includes(s.ame)).map(s => s.ame), deLuiAElle: docs("Liens").find(l => l.de === "A9" && l.vers === "H1"), duHeros: docs("Liens").filter(l => l.de === "H1").length, humeur: window.__docs[`${P1}/Ames/H1`].humeur || null };
   });
-  verifier("sans la marque, comme avant : rien n'est lu (deux héros, aucun PNJ)", r.avant.appels === 0 && r.avant.souvenirs === 0, JSON.stringify(r.avant));
-  verifier("joué par l'IA : la scène est lue, le héros absent en garde un souvenir (ses fils invisibles)",
-           r.apres.appels === 1 && r.apres.souvenirs.length === 1 && /seule à seule/.test(r.apres.souvenirs[0]), JSON.stringify(r.apres));
-  verifier("le lien d'un héros à l'autre ne bouge pas (pas de relation chiffrée entre héros)", r.liensChiffres === 0, String(r.liensChiffres));
+  verifier("le compagnon garde son souvenir, le héros n'en a pas (même si l'IA en rend un)", r.souvenirs.join() === "A9", JSON.stringify(r.souvenirs));
+  verifier("ce que le compagnon pense du héros bouge", !!r.deLuiAElle && r.deLuiAElle.axes.attachement > 0, JSON.stringify(r.deLuiAElle));
+  verifier("rien de ce que pense le héros n'est noté : ni lien, ni humeur", r.duHeros === 0 && !r.humeur, JSON.stringify(r));
 });
 // =========================================================================
 titre("4. RECRUTER UN PNJ (DEV) : SON PORTRAIT DE PNJ, AVANT SES IMAGES DU CAMP");
@@ -295,7 +282,6 @@ await section(async () => {
   verifier("sa fiche de PNJ et sa fiche d'aventurier portent ce portrait (la référence de ses images du camp)",
            r.fiche === "https://exemple.invalid/portrait_recrue.png" && r.perso === "https://exemple.invalid/portrait_recrue.png" && r.membre, JSON.stringify(r));
 });
-verifier("discussion_privee.js passe l'interlocuteur comme joué par l'IA (joueParIA)", /joueParIA: \[x\.idPnj\]/.test(lire("discussion_privee.js")));
 verifier("aucune erreur JavaScript", !erreurs.length, erreurs.slice(0, 3).join(" | "));
 
 await b.close(); serveur.close();

@@ -25,7 +25,7 @@
 // =========================================================================
 import { db } from "./firebase-config.js?v=2";
 import { collection, query, where, getDocs, doc, getDoc, setDoc, updateDoc, writeBatch, deleteDoc, deleteField } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-import * as P from "./social_pur.js?v=8";
+import * as P from "./social_pur.js?v=9";
 
 const PARTIES = "Systeme_Parties";
 const refAme = (p, id) => doc(db, PARTIES, p, "Ames", id);
@@ -236,8 +236,11 @@ export async function assurerAmes(o) {
     // base ». Deux héros de la partie sans lien : un lien neutre (aucun axe, une
     // familiarité de compagnons), étiqueté « compagnon ». Le moteur ne le fait pas
     // bouger (pas de relation chiffrée entre héros : les joueurs décident).
+    // (v700) Nico : ce que pense un héros appartient à son joueur. Plus aucun lien ne naît d'un héros ; il en reste pour un
+    // compagnon (une âme de PNJ) joué par un joueur.
+    const pense = (h) => (ames[h.idPersonnage] || {}).type !== "heros";
     heros.forEach(a => heros.forEach(b => {
-        if (a.idPersonnage === b.idPersonnage) return;
+        if (a.idPersonnage === b.idPersonnage || !pense(a)) return;
         const k = P.cleLien(a.idPersonnage, b.idPersonnage);
         if (liens[k]) return;
         liens[k] = { de: a.idPersonnage, vers: b.idPersonnage, axes: { ...P.axesVides(), familiarite: FAMILIARITE_COMPAGNONS }, origine: "groupe", etiquette: "compagnon", histoire: "", majLe: Date.now(), derniers: [] };
@@ -249,7 +252,7 @@ export async function assurerAmes(o) {
         if (!a || a.statut === "mort") return;
         const kp = P.cleLien(x.id, h.idPersonnage), kh = P.cleLien(h.idPersonnage, x.id);
         if (!liens[kp]) { liens[kp] = { de: x.id, vers: h.idPersonnage, axes: P.premiereImpression(a.psyche, o.reputation, a.disposition), origine: "rencontre", etiquette: "", histoire: "", majLe: Date.now(), derniers: [] }; lot.set(refLien(p, x.id, h.idPersonnage), liens[kp]); ecrits++; }
-        if (!liens[kh]) { liens[kh] = { de: h.idPersonnage, vers: x.id, axes: P.impressionHeros(), origine: "rencontre", etiquette: "", histoire: "", majLe: Date.now(), derniers: [] }; lot.set(refLien(p, h.idPersonnage, x.id), liens[kh]); ecrits++; }
+        if (!liens[kh] && pense(h)) { liens[kh] = { de: h.idPersonnage, vers: x.id, axes: P.impressionHeros(), origine: "rencontre", etiquette: "", histoire: "", majLe: Date.now(), derniers: [] }; lot.set(refLien(p, h.idPersonnage, x.id), liens[kh]); ecrits++; }
     }));
     if (ecrits) await lot.commit();
     return { ames, liens };
@@ -337,7 +340,7 @@ RÈGLES :
 - « extrait » : quatre à huit mots EXACTS du texte où cela se passe (celui du Maître du Jeu de préférence).
 - L'attirance : un geste tendre, un regard troublé, une main gardée un peu trop longtemps → « geste_tendre » ; un flirt, des avances (un compliment appuyé sur sa beauté ou son charme, une œillade, une taquinerie charmeuse, une invitation à passer du temps seul à seul) → « courtiser », y compris quand un joueur fait flirter son héros avec un PNJ, même s'il ne fait que le dire ; des avances repoussées → « repousser » (acteur = celui qui repousse). Ne les invente jamais : seulement quand le texte le montre (la politesse ou l'amitié ne sont pas un flirt).
 - Six événements au plus ; s'il ne s'est rien passé entre eux, une liste vide.
-- Souvenirs : pour chaque PNJ marqué par la scène, UNE phrase à la première personne (ce qu'il en retiendra), et de qui elle parle. « nom » est celui qui SE SOUVIENT, celui qui dit « je » dans la phrase — jamais celui dont elle parle : si Héra avoue ses sentiments à Euphrène et qu'Euphrène la repousse, « Héra m'a avoué ses sentiments… » est le souvenir d'Euphrène (nom = Euphrène, a_propos_de = Héra).
+- Souvenirs : pour chaque PNJ marqué par la scène (jamais pour un héros : ce qu'il pense et retient appartient à son joueur), UNE phrase à la première personne (ce qu'il en retiendra), et de qui elle parle. « nom » est celui qui SE SOUVIENT, celui qui dit « je » dans la phrase — jamais celui dont elle parle : si Héra avoue ses sentiments à Euphrène et qu'Euphrène la repousse, « Héra m'a avoué ses sentiments… » est le souvenir d'Euphrène (nom = Euphrène, a_propos_de = Héra).
 - Ne donne JAMAIS de chiffre de relation.
 Utilise l'outil 'noterScene'.`;
 }
@@ -410,11 +413,7 @@ export async function tourSocial(o) {
     if (o.idMessage && (etatSocial.messages || []).includes(o.idMessage)) { journal("Ce message a déjà été lu : rien de plus."); return { deja: true }; }
     const { ames, liens } = await assurerAmes(o);
     const tour = P.nombre(etatSocial.tour) + 1;
-    // (v559) Le héros d'un joueur absent, joué par l'IA dans une discussion privée (joueParIA) : pour cette scène, il compte
-    // comme un PNJ (la scène est lue, il en garde des souvenirs). Ses liens envers les autres héros, eux, restent sans
-    // chiffre (sansLienEntreHeros : les joueurs décident).
-    const parIA = new Set((o.joueParIA || []).filter(Boolean));
-    const presents = Object.values(ames).filter(a => a && a.statut !== "mort").map(a => ({ id: a.id, nom: a.nom, type: parIA.has(a.id) ? "pnj" : a.type }));
+    const presents = Object.values(ames).filter(a => a && a.statut !== "mort").map(a => ({ id: a.id, nom: a.nom, type: a.type }));
     const resultat = { tour, evenements: [], changements: [], souvenirs: [], marge: [] };
     const fin = { tour, historique: (etatSocial.historique || []).slice(-30), messages: [...(etatSocial.messages || []), o.idMessage].filter(Boolean).slice(-30),
                   compteur: P.nombre(etatSocial.compteur), dernieresInitiatives: etatSocial.dernieresInitiatives || [] };
@@ -432,7 +431,7 @@ export async function tourSocial(o) {
             temoins: (Array.isArray(e.temoins) ? e.temoins : []).map(idDuNom).filter(Boolean),
             rapporte: e.rapporte ? { type: e.rapporte.type, acteur: idDuNomTous(e.rapporte.acteur), cible: idDuNomTous(e.rapporte.cible) } : undefined }))
         .filter(e => !(typeDe(e.acteur) === "heros" && typeDe(e.cible) === "heros"));   // pas de relation chiffrée entre héros
-    const calcul = P.appliquerEvenements({ ames, liens }, proposes, { presents: presents.map(x => x.id), tour, historique: fin.historique, sansLienEntreHeros: true });
+    const calcul = P.appliquerEvenements({ ames, liens }, proposes, { presents: presents.map(x => x.id), tour, historique: fin.historique, herosSansAvis: true });
     calcul.rejets.forEach(r => console.warn("[MIA_SOCIAL] Écarté :", r.raison, r.evenement && r.evenement.resume));
 
     const lot = writeBatch(db);
@@ -450,7 +449,7 @@ export async function tourSocial(o) {
             ecarts: Object.fromEntries(ici.filter(c => c.evenement === n && Math.abs(c.apres - c.avant) >= 0.5).map(c => [c.axe, Math.round((c.apres - c.avant) * 100) / 100])) }));
         lot.set(refLien(p, l.de, l.vers), { ...l, majLe: Date.now(), derniers: [...((liens[k] && liens[k].derniers) || []), ...parEv].slice(-5) });
     });
-    // Les âmes : l'humeur de la cible, la personnalité d'un héros qui glisse.
+    // Les âmes : l'humeur de la cible (un PNJ), la personnalité d'un héros qui glisse.
     new Set([...calcul.humeurs.map(h => h.ame), ...calcul.derives.map(d => d.ame)]).forEach(id => {
         const a = calcul.etat.ames[id];
         lot.set(refAme(p, id), { humeur: a.humeur || null, psyche: a.psyche }, { merge: true });
@@ -486,7 +485,7 @@ export async function tourSocial(o) {
     };
     ((rendu && rendu.souvenirs) || []).forEach(sv => {
         const donne = idDuNom(sv && sv.nom), id = proprietaire(donne, (sv && sv.texte) || "");
-        if (!id || !sv.texte) return;
+        if (!id || !sv.texte || typeDe(id) === "heros") return;   // (v700) pas de souvenir pour un héros
         const sujets = [...new Set([...(sv.a_propos_de || []).map(idDuNom), donne])].filter(x => x && x !== id);
         souvenirs.push({ ame: id, texte: String(sv.texte).slice(0, 300), sujets, importance: Math.max(1, Math.min(3, Math.round(P.nombre(sv.importance, 1)))) });
     });

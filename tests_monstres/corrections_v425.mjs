@@ -317,12 +317,12 @@ await section(async () => {
   await toucher('#grimoire-liens-d .roue-liens[data-axe="crainte"]');
   verifier("…retouchée, elle se referme", await G(() => !document.querySelector("#grimoire-liens-d .curseur-liens")));
   await toucher('#grimoire-liens-d .regard-liens[data-regard="in"]'); await p.waitForTimeout(600);
-  await toucher('#grimoire-liens-d .noeud-liens[data-id="H1"]');
-  await attendreQue(() => G(() => /Thorin → Doros/.test((document.querySelector("#grimoire-liens-d .titre-encart-liens") || {}).textContent || "")), 3000);
+  await toucher('#grimoire-liens-d .noeud-liens[data-id="PNJ_KORE"]');
+  await attendreQue(() => G(() => /Koré → Doros/.test((document.querySelector("#grimoire-liens-d .titre-encart-liens") || {}).textContent || "")), 3000);
   await toucher('#grimoire-liens-d .roue-liens[data-axe="attachement"]');
   await attendreQue(() => G(() => !!document.querySelector("#grimoire-liens-d .curseur-liens")), 3000);
   await G(() => { const c = document.querySelector("#grimoire-liens-d .curseur-liens"); c.value = "-15"; c.dispatchEvent(new Event("change", { bubbles: true })); });
-  verifier("« Ce qu'on ressent pour lui » : la réglette règle le lien de Thorin envers Doros", await attendreQue(() => G(() => (window.__docs["Systeme_Parties/P1/Liens/H1~PNJ_DOROS"] || {}).axes && window.__docs["Systeme_Parties/P1/Liens/H1~PNJ_DOROS"].axes.attachement === -15), 4000));
+  verifier("« Ce qu'on ressent pour lui » : la réglette règle le lien de Koré envers Doros", await attendreQue(() => G(() => (window.__docs["Systeme_Parties/P1/Liens/PNJ_KORE~PNJ_DOROS"] || {}).axes && window.__docs["Systeme_Parties/P1/Liens/PNJ_KORE~PNJ_DOROS"].axes.attachement === -15), 4000));
   await G(() => localStorage.setItem("ivalis_DEV_MODE", "off"));
 });
 // =========================================================================

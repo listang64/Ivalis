@@ -46,8 +46,12 @@ await testerEnPartie(async ({ p, wait }) => {
             const id = 'P' + i
             ames[id] = { id, type: 'pnj', nom: 'Compagnon ' + i, statut: 'vivant' }
             fiches[id] = { Membre_Du_Clan: i < 3, ID_Lieu: 'L9' }
-            liens[id] = { de: 'H1', vers: id, axes: { confiance: 70 - i * 5 }, derniers: [] }
+            liens[id] = { de: id, vers: 'H1', axes: { confiance: 70 - i * 5 }, derniers: [] }
         }
+        // (v700) Ce que Thorin pense, encore dans la base : jamais montré.
+        ames.H2 = { id: 'H2', nom: 'Lyra', type: 'heros', statut: 'vivant' }
+        ames.H1.humeur = { emotion: 'peur', jusquA: 9, cause: 'Une peur à lui' }; ames.H1.memoire = 'Sa vieille mémoire'
+        for (const [de, vers] of [['H1', 'P0'], ['H2', 'H1'], ['P0', 'P1']]) liens[de + vers] = { de, vers, axes: { confiance: 60 }, derniers: [] }
         window.__reseau = { ames, liens, fiches, etat: { tour: 2 } }
         SOCIAL.lireReseau = async () => window.__reseau
         window.PARTIE_DATA = { ...window.PARTIE_DATA, Expedition: null, Lieu_Actuel: '' }; window.CAMP.auCamp = () => true
@@ -57,6 +61,16 @@ await testerEnPartie(async ({ p, wait }) => {
     const portraits = () => p.locator('.fi-reseau button').count()
     assert.equal(await portraits(), 3, 'ceux du camp seulement')
     await capture('relations')
+    // (v700) Un héros : seulement ce que les autres pensent de lui (ni ses avis, ni ceux d'un autre héros, ni son humeur).
+    assert.equal(await p.locator('.fi-regard').isVisible(), false, 'un seul regard pour un héros')
+    assert.equal(await p.locator('.fi-humeur').isVisible(), false)
+    assert(!/Lyra|Une peur à lui/.test(await p.locator('.fi-voile').innerText()))
+    await p.evaluate(() => { document.querySelector('.fi-reseau [data-ame=P0]').click(); document.querySelector('.fi-voir').click() }); await wait(300)
+    assert.equal(await p.locator('.fi-regard').isVisible(), true, 'un compagnon garde ses deux regards')
+    assert.deepEqual(await p.locator('.fi-reseau button .fi-nom').allTextContents(), ['Thorin', 'Compagnon 1'], 'ses sentiments')
+    await p.evaluate(() => document.querySelector('.fi-regard button:last-child').click())
+    assert.equal(await portraits(), 0, 'l’avis d’un héros sur lui ne se montre pas')
+    await p.evaluate(() => { document.querySelector('#menu-livre').click(); return GRIMOIRE_LIENS.ouvrir({ id: 'H1', exact: true }) })
     const roue = await p.locator('.fi-dev').evaluate(e => [e.getBoundingClientRect().width, e.innerText.trim(), !!e.querySelector('svg'), e.getAttribute('aria-label')])
     assert(roue[0] < 45 && roue[1] === '' && roue[2] && /DEV/.test(roue[3]), 'la petite roue ' + roue)
     await p.tap('.fi-toutes'); await wait(1600)

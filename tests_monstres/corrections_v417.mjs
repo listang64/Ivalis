@@ -291,13 +291,12 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("3. LES HÉROS SE CONNAISSENT : DES LIENS NEUTRES ENTRE COMPAGNONS");
+titre("3. (v700) CE QUE PENSE UN HÉROS APPARTIENT À SON JOUEUR : AUCUN LIEN NE PART DE LUI");
 // =========================================================================
 await section(async () => {
-  const ok = await attendreQue(() => p.evaluate(() => !!window.__docs["Systeme_Parties/P1/Liens/H1~H2"]), 12000);
-  const l = await p.evaluate(() => [window.__docs["Systeme_Parties/P1/Liens/H1~H2"], window.__docs["Systeme_Parties/P1/Liens/H2~H1"]]);
-  verifier("Thorin → Lyra et Lyra → Thorin : « compagnon », familiarité 40, aucun avis chiffré", ok && l.every(x => x && x.etiquette === "compagnon" && x.origine === "groupe" && x.axes.familiarite === 40 && x.axes.confiance === 0 && x.axes.attachement === 0),
-           JSON.stringify(l[0] && l[0].axes));
+  const ok = await attendreQue(() => p.evaluate(() => Object.keys(window.__docs).some(k => /^Systeme_Parties\/P1\/Liens\/.+~H1$/.test(k))), 12000);
+  const partis = await p.evaluate(() => Object.keys(window.__docs).filter(k => /^Systeme_Parties\/P1\/Liens\/H[12]~/.test(k)));
+  verifier("les PNJ ont un avis sur Thorin ; Thorin et Lyra n'en ont sur personne", ok && !partis.length, partis.join(", "));
 });
 
 // =========================================================================

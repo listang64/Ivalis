@@ -224,20 +224,15 @@ function maj(force) {
 // parler) ; créer un personnage.
 let recrutementEnCours = false;
 const moi = () => { try { return localStorage.getItem("ID_JOUEUR_COURANT") || ""; } catch (e) { return ""; } };
-// Pourquoi on ne peut pas lui parler maintenant (""  : on peut). Le héros d'un joueur connecté ne se joue pas à sa place (v480).
-async function refusDeParler(id) {
-    const refus = window.DISCUSSION ? window.DISCUSSION.peutParler(id) : "La discussion n'est pas prête.", i = infos[id] || {};
-    if (refus || !i.heros) return refus;
-    const connectes = await C()?.joueursConnectes?.();
-    return connectes?.has(i.joueur) ? `${nomJoueur(i.joueur)} est en ligne et joue ce personnage.` : "";
-}
+// Pourquoi on ne peut pas lui parler maintenant (""  : on peut).
+const refusDeParler = (id) => window.DISCUSSION ? window.DISCUSSION.peutParler(id) : "La discussion n'est pas prête.";
 function choisir(cible) {
     const { id, nom } = cible.dataset, i = infos[id] || {};
     document.getElementById("choix-membre")?.close();
     const choix = [
         !R()?.estThemes(id, C()?.lire?.()?.Membres?.[id]) && ["fiche", "Fiche personnage"],   // (Thémès n'a pas de fiche d'aventurier)
         ["liens", "Relations"],
-        !(i.heros && i.joueur === moi()) && ["parler", "Parler en privé"]
+        !i.heros && ["parler", "Parler en privé"]   // (v700) un héros parle par son joueur : seulement les PNJ et les compagnons
     ].filter(Boolean);
     const d = document.createElement("dialog");
     d.id = "choix-membre";
@@ -249,13 +244,12 @@ function choisir(cible) {
     // Le livre agit dès que le doigt se lève : le « clic » de ce même toucher tombe ici, et ne compte pas.
     let touche = false;
     d.onpointerdown = () => { touche = true; };
-    d.onclick = async (e) => {
+    d.onclick = (e) => {
         if (e.detail && !touche) return;
         if (e.target === d) return d.close();
         const b = e.target.closest("button");
         if (!b) return;
-        const refus = b.dataset.mb === "parler" ? await refusDeParler(id) : "";
-        if (!d.isConnected) return;
+        const refus = b.dataset.mb === "parler" ? refusDeParler(id) : "";
         if (refus) { d.querySelector("p").textContent = refus; return; }
         d.close();
         agir(b);

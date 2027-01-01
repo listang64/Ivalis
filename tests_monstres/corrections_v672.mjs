@@ -81,7 +81,7 @@ await testerEnPartie(async ({ p, wait }) => {
         await p.touchscreen.tap(12, 400)
         await choix.waitFor({ state: 'detached' })
     }
-    await toucher('Daphné'); assert.deepEqual(await propositions(), ['Fiche personnage', 'Relations', 'Parler en privé']); await p.keyboard.press('Escape')
+    await toucher('Daphné'); assert.deepEqual(await propositions(), ['Fiche personnage', 'Relations'], '(v700) le héros d’un autre joueur ne se joue pas à sa place'); await p.keyboard.press('Escape')
     await toucher('Léandros'); assert.deepEqual(await propositions(), ['Fiche personnage', 'Relations'], 'son propre héros'); await p.keyboard.press('Escape')
     await toucher('Thémès'); assert.deepEqual(await propositions(), ['Relations', 'Parler en privé'], 'le narrateur n’a pas de fiche'); await p.keyboard.press('Escape')
     // Chaque choix fait ce qu'il dit.
@@ -94,17 +94,6 @@ await testerEnPartie(async ({ p, wait }) => {
     await toucher('Daphné'); await choix.getByText('Fiche personnage').tap()
     assert.deepEqual(await p.evaluate(() => __gestes), [['liens', 'H2'], ['fiche', 'H2']])
     assert.equal(await choix.count(), 0)
-    // Le héros d'un joueur en ligne ne répond que par lui.
-    await p.evaluate(() => { window.__connectes = CAMP.joueursConnectes; CAMP.joueursConnectes = async () => new Set(['J1', 'J2']) })
-    await toucher('Daphné'); await choix.getByText('Parler en privé').tap()
-    await p.waitForFunction(() => /Camille est en ligne/.test(document.querySelector('#choix-membre p').textContent))
-    await p.keyboard.press('Escape')
-    await p.evaluate(() => { CAMP.joueursConnectes = async () => new Set(['J1']) })
-    await toucher('Daphné'); await choix.getByText('Parler en privé').tap()
-    await p.locator('#discussion-privee').waitFor()
-    await p.locator('.quitter-dp').tap()
-    await p.locator('#discussion-privee').waitFor({ state: 'detached' })
-
     // L'EXPÉDITION PARTIE SANS SON PERSONNAGE : écrit dans le récit, et l'on parle à ceux du camp, pas aux partis.
     await p.evaluate(() => {
         const d = __docs['Systeme_Parties/P1']

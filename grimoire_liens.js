@@ -31,7 +31,7 @@
 //  quitte (on ne l'atteint plus en tournant les pages depuis les Aventuriers).
 // =========================================================================
 
-import { ouvrirConstellation } from "./constellation.js?v=3";
+import { ouvrirConstellation } from "./constellation.js?v=4";
 
 const G = () => window.GRIMOIRE;
 const S = () => window.SOCIAL;
@@ -84,9 +84,11 @@ export function disposerRadar(liens, options) {
     return pts;
 }
 // Les liens d'une âme dans un regard, filtrés, les plus forts d'abord (douze au plus).
+// (v700) Nico : « dans les fils invisibles des héros, enlève ce qu'eux ils pensent, juste ce que les autres pensent de
+// lui » : un fil qui part d'un héros ne se montre nulle part.
 export function liensDuRegard(reseau, centre, regard, filtre, P) {
     const ames = reseau.ames || {};
-    const tous = Object.values(reseau.liens || {}).filter(l => regard === "in" ? l.vers === centre : l.de === centre)
+    const tous = Object.values(reseau.liens || {}).filter(l => (regard === "in" ? l.vers === centre : l.de === centre) && (ames[l.de] || {}).type !== "heros")
         .map(l => ({ id: regard === "in" ? l.de : l.vers, axes: l.axes || {}, lien: l,
                      reciproque: P.reciproque ? P.reciproque(l, (reseau.liens || {})[P.cleLien(l.vers, l.de)]) : false })).filter(x => ames[x.id]);
     const garde = tous.filter(x => {
@@ -152,6 +154,7 @@ function portraitDe(id) {
     return (f && f.URL_Cloudinary && !String(f.URL_Cloudinary).startsWith("data:")) ? f.URL_Cloudinary : "";
 }
 const initiales = (nom) => String(nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(m => m[0]).join("").toUpperCase();
+const estHeros = (id) => (ames()[id] || {}).type === "heros";
 const estMort = (id) => (ames()[id] || {}).statut === "mort";
 function medaillon(id, classe) {
     const url = portraitDe(id), nom = nomDe(id);
@@ -188,7 +191,7 @@ function htmlGauche() {
     const qui = a.type === "heros" ? [h && h.race, h && h.classe].filter(Boolean).join(", ") || "Héros"
         : [f.Occupation, f.Race].filter(Boolean).join(", ") || "PNJ";
     const tour = Number((vue.reseau.etat || {}).tour || 0) + 1;
-    const hum = P.humeurActive(a, tour);
+    const hum = estHeros(id) ? null : P.humeurActive(a, tour);
     const traits = P.TRAITS.map(t => `<div class="trait-liens"><span>${P.NOMS_TRAITS[t]}</span><span class="jauge-liens"><i style="width:${ps.traits[t]}%"></i></span><b>${Math.round(ps.traits[t])}</b></div>`).join("");
     // (v417) Nico : « il va y en avoir plein ; mettre toujours le plus récent en haut de la liste ».
     const souvenirs = (vue.souvenirs || []).slice().sort((x, y) => (Number(y.tour) || 0) - (Number(x.tour) || 0) || (Number(y.Le) || 0) - (Number(x.Le) || 0))
@@ -209,9 +212,9 @@ function htmlGauche() {
         ${ps.style ? `<p class="ligne-liens"><b>Parole :</b> ${echapper(ps.style)}</p>` : ""}
         ${a.type === "pnj" && f.Secret_Mental ? `<p class="ligne-liens"><b>Secret :</b> ${echapper(f.Secret_Mental)}</p>` : ""}
         ${a.type === "heros" && h && h.secret ? `<p class="ligne-liens"><b>Secret :</b> ${echapper(h.secret)}</p>` : ""}
-        ${a.memoire ? `<div class="sous-titre-liens">Sa mémoire à long terme</div><p class="memoire-liens">${echapper(a.memoire)}</p>` : ""}
+        ${estHeros(id) ? "" : `${a.memoire ? `<div class="sous-titre-liens">Sa mémoire à long terme</div><p class="memoire-liens">${echapper(a.memoire)}</p>` : ""}
         <div class="sous-titre-liens">Ses souvenirs</div>
-        ${souvenirs ? `<ul class="souvenirs-liens">${souvenirs}</ul>` : `<p class="fiche-attente">Pas encore de souvenir.</p>`}
+        ${souvenirs ? `<ul class="souvenirs-liens">${souvenirs}</ul>` : `<p class="fiche-attente">Pas encore de souvenir.</p>`}`}
         ${a.type === "pnj" && modeDev() && window.RECRUTEMENT && window.RECRUTEMENT.avecCamp() && !(((window.CAMP.lire() || {}).Membres || {})[id]) ? `<button type="button" class="supprimer-pnj-liens recruter-pnj-liens" data-action="liens" data-cb="recruter-dev" data-id="${echapper(id)}" title="Le faire entrer dans le camp, comme s'il avait été recruté (DEV)">Forcer son recrutement dans le camp</button>` : ""}
         ${a.type === "pnj" && modeDev() ? `<button type="button" class="supprimer-pnj-liens" data-action="liens" data-cb="supprimer-pnj" data-id="${echapper(id)}" title="Supprimer ce PNJ de la partie (DEV)">Supprimer ce PNJ</button>` : ""}
       </div>${(window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.FLECHE_DEFILE) || ""}`;
@@ -267,9 +270,9 @@ function htmlEncart(choix) {
 }
 function htmlDroite() {
     const P = S(), id = vue.centre;
-    const outils = `<div class="outils-liens">
+    const outils = `<div class="outils-liens">${estHeros(id) ? "" : `
         <button type="button" class="regard-liens${vue.regard === "out" ? " actif" : ""}" data-action="liens" data-cb="regard" data-regard="out">Ce qu'il ressent</button>
-        <button type="button" class="regard-liens${vue.regard === "in" ? " actif" : ""}" data-action="liens" data-cb="regard" data-regard="in">Ce qu'on ressent pour lui</button>
+        <button type="button" class="regard-liens${vue.regard === "in" ? " actif" : ""}" data-action="liens" data-cb="regard" data-regard="in">Ce qu'on ressent pour lui</button>`}
         <select class="filtre-liens">${[["tous", "Tous les liens"], ["allies", "Alliés"], ["rivaux", "Rivaux"], ["heros", "Héros"], ["pnj", "PNJ"]].map(([v, t]) => `<option value="${v}"${vue.filtre === v ? " selected" : ""}>${t}</option>`).join("")}</select>
         <input class="recherche-liens" type="search" placeholder="Chercher un nom…" value="${echapper(vue.recherche)}" list="liste-ames-liens">
         <datalist id="liste-ames-liens">${Object.values(ames()).map(a => `<option value="${echapper(a.nom)}"></option>`).join("")}</datalist>
@@ -301,6 +304,7 @@ function htmlDroite() {
 // ---------------------------------------------------------------------
 function rendre() {
     if (!pages) return;
+    if (estHeros(vue.centre)) vue.regard = "in";   // (v700) d'un héros, seulement ce que les autres pensent de lui
     pages.g.innerHTML = htmlGauche();
     pages.d.innerHTML = htmlDroite();
     const champ = pages.d.querySelector(".recherche-liens");
@@ -355,7 +359,7 @@ async function charger(garderSelection) {
         vue.reseau = reseau;
         if (!vue.centre || !reseau.ames[vue.centre]) vue.centre = Object.values(reseau.ames).find(a => a.type === "pnj" && a.statut !== "mort")?.id || Object.keys(reseau.ames)[0] || "";
         if (!garderSelection) vue.selection = "";
-        vue.souvenirs = vue.centre ? await P.lireSouvenirsDe(p, vue.centre) : [];
+        vue.souvenirs = vue.centre && !estHeros(vue.centre) ? await P.lireSouvenirsDe(p, vue.centre) : [];
     } catch (e) { console.error("[Fils invisibles] Le livre :", e); }
     vue.charge = 2;
     rendre();
@@ -371,7 +375,7 @@ async function reglerJauge(axe, valeur) {
 async function centrer(id) {
     if (!id || !ames()[id]) return;
     vue.centre = id; vue.selection = ""; vue.regle = "";
-    vue.souvenirs = await S().lireSouvenirsDe(window.ID_PARTIE_COURANTE, id).catch(() => []);
+    vue.souvenirs = estHeros(id) ? [] : await S().lireSouvenirsDe(window.ID_PARTIE_COURANTE, id).catch(() => []);
     rendre();
 }
 function chercher(texte) {

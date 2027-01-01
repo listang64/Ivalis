@@ -98,6 +98,7 @@ export async function ouvrirConstellation(ecran, options, api) {
     const reduit = matchMedia("(prefers-reduced-motion: reduce)");
     const vie = new AbortController(), opt = { signal: vie.signal };
     let reseau, centre, selection, sens = "out", page = 0, arreter, dev, ensemble, toutes = false;
+    const estHeros = id => reseau.ames[id]?.type === "heros";   // (v700) d'un héros, seulement ce que les autres pensent de lui
     const nom = id => reseau.ames[id]?.nom || reseau.fiches?.[reseau.ames[id]?.ref || id]?.Nom_PNJ || options.nom || "Inconnu";
     const image = id => {
         const ame = reseau.ames[id];
@@ -173,11 +174,12 @@ export async function ouvrirConstellation(ecran, options, api) {
         for (const b of carte.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.ame === id);
         carte.classList.toggle("fi-choix", !!l);
         const a = reseau.ames[centre];
-        const humeur = window.SOCIAL.humeurActive(a, Number(reseau.etat?.tour || 0) + 1);
+        const humeur = estHeros(centre) ? null : window.SOCIAL.humeurActive(a, Number(reseau.etat?.tour || 0) + 1);
         const emotion = humeur?.emotion || "calme";
         const mot = ({ joie: "Joie", peur: "Peur", honte: "Honte", gratitude: "Gratitude",
             mefiance: "Méfiance", tristesse: "Tristesse", colere: "Colère" })[emotion]
             || window.SOCIAL.NOMS_EMOTIONS[emotion] || emotion;
+        el(".fi-humeur").hidden = estHeros(centre);
         el(".fi-humeur").textContent = "Humeur · " + mot.charAt(0).toUpperCase() + mot.slice(1);
         const etiquette = el(".fi-lien");
         etiquette.hidden = !l;
@@ -214,7 +216,7 @@ export async function ouvrirConstellation(ecran, options, api) {
         suite.querySelector("span").textContent = (page + 1) + " / " + nb;
         suite.firstElementChild.onclick = () => { page = (page + nb - 1) % nb; tracer(); };
         suite.lastElementChild.onclick = () => { page = (page + 1) % nb; tracer(); };
-        regard.hidden = false;
+        regard.hidden = estHeros(centre);
         Array.from(regard.children).forEach((bouton, i) => {
             const direction = i ? "in" : "out";
             bouton.setAttribute("aria-pressed", sens === direction);
@@ -226,7 +228,7 @@ export async function ouvrirConstellation(ecran, options, api) {
         bascule.textContent = toutes ? "Au même endroit" : "Toutes les relations";
         bascule.onclick = () => { toutes = !toutes; page = 0; tracer(); };
         etat.hidden = !!tous.length;
-        etat.textContent = connus.length ? "Aucune de ses relations n’est au même endroit." : "Aucun lien connu dans ce sens.";
+        etat.textContent = connus.length ? "Aucune de ses relations n’est au même endroit." : estHeros(centre) ? "Personne n’a encore d’avis sur ce personnage." : "Aucun lien connu dans ce sens.";
         const principal = portrait(centre, true);
         const liens = toutes ? tous : tous.slice(page * parGroupe, (page + 1) * parGroupe);
         const serre = liens.length > parGroupe && placesSerrees(liens.length);
@@ -249,7 +251,7 @@ export async function ouvrirConstellation(ecran, options, api) {
     function centrer(id) {
         centre = id;
         page = 0;
-        sens = "out";
+        sens = estHeros(id) ? "in" : "out";
         const titre = el("h3");
         titre.textContent = nom(id);
         titre.style.fontSize = Math.max(28, Math.min(56, 490 / nom(id).length)) + "px";

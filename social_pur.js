@@ -266,7 +266,7 @@ export function validerEvenement(ev, presents, ames) {
 //            liens: { "a~b": { de, vers, axes, origine, etiquette } } }.
 // `evenements` : ce que l'IA a proposé (validés ici). `ctx` : { presents, tour,
 // historique: [{ acteur, cible, type }] (les événements récents, pour la lassitude),
-// sansLienEntreHeros (v412 : jamais de lien chiffré d'un héros à un autre) }.
+// herosSansAvis (v700 : ce que pense un héros, et son humeur, ne bougent pas : son joueur en décide) }.
 // Rend { etat, evenements (validés), changements, humeurs, derives, rejets }.
 export function appliquerEvenements(etatAvant, evenements, ctx) {
     const etat = cloner(etatAvant || { ames: {}, liens: {} });
@@ -294,7 +294,7 @@ export function appliquerEvenements(etatAvant, evenements, ctx) {
     const changer = (n, de, vers, axe, brut, gravite) => {
         const ame = etat.ames[de];
         if (!ame || ame.statut === "mort" || !brut) return;
-        if (c.sansLienEntreHeros && ame.type === "heros" && (etat.ames[vers] || {}).type === "heros") return;
+        if (c.herosSansAvis && ame.type === "heros") return;
         if (axe === "attirance" && (estNarrateur(de, ame) || estNarrateur(vers, etat.ames[vers]))) return;   // (v497) Thémès : jamais d'amour
         const l = lien(de, vers), avant = nombre(l.axes[axe]);
         let d = brut * sensibilite(ame.psyche, valides[n].type, axe, brut) * saturation(axe, avant, brut);
@@ -363,7 +363,7 @@ export function appliquerEvenements(etatAvant, evenements, ctx) {
         changer(n, ev.cible, ev.acteur, "familiarite", 2, ev.gravite);
         changer(n, ev.acteur, ev.cible, "familiarite", 2, ev.gravite);
         // 5. L'humeur de la cible.
-        if (act.emotion && etat.ames[ev.cible] && etat.ames[ev.cible].statut !== "mort") {
+        if (act.emotion && etat.ames[ev.cible] && etat.ames[ev.cible].statut !== "mort" && !(c.herosSansAvis && etat.ames[ev.cible].type === "heros")) {
             const t = psycheValide(etat.ames[ev.cible].psyche).traits;
             const intensite = Math.min(3, ev.gravite + (t.impulsivite >= 65 ? 1 : 0));
             const h = { emotion: act.emotion, intensite, cause: ev.resume || `${act.nom} ${ev.acteur}`, jusquA: nombre(c.tour) + DUREE_HUMEUR };

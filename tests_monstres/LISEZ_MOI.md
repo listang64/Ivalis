@@ -13152,6 +13152,24 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v700 — Héros : ni avis, ni souvenirs, ni discussion à la place de leur joueur
+
+Demande de Nico : dans Personnages, ne plus parler en privé au héros d'un autre joueur ; dans les relations d'un héros,
+seulement ce que les autres pensent de lui ; l'IA ne note plus ce que pense un héros (« c'est par les joueurs ») ; pas de
+souvenirs pour les héros. Ce que les PNJ et les compagnons pensent d'eux ne change pas.
+
+- `grimoire_membres.js` : « Parler en privé » seulement pour un PNJ ou un compagnon (`!i.heros`). `discussion_privee.js`
+  et `social.js` : `joueParIA` (v559, le héros absent joué par l'IA) est retiré.
+- `social.js`, `social_pur.js` : `herosSansAvis` (remplace `sansLienEntreHeros`) : aucun lien ne part d'un héros, son
+  humeur ne bouge pas ; les souvenirs rendus par l'IA pour un héros sont refusés, et la consigne le dit. Plus de lien
+  neutre créé au départ d'un héros. Un héros = une âme de type « heros » : un compagnon joué par un joueur garde son avis.
+- `grimoire_liens.js` (`liensDuRegard`), `constellation.js` : un fil qui part d'un héros ne se montre nulle part, même chez
+  un PNJ ; pour un héros, un seul regard, sans humeur, souvenirs ni mémoire.
+- Inchangé : les liens forts choisis par le joueur (post-it, « Liens chers »), et le caractère du héros. Rien n'est
+  effacé de la base : les anciens avis et souvenirs des héros y restent, sans servir.
+- Bancs : `social_pur.mjs`, `histoire_sociale.mjs`, `corrections_v559.mjs` (souvenirs, avis, humeur), `corrections_v672.mjs`
+  (le choix), `corrections_v688.mjs` (la fenêtre) ; v411, v412, v414, v417, v422, v425, v536 mis à la nouvelle règle.
+
 ## v699 — Récit : les nouvelles pages du livre
 
 Demande de Nico : « remplace les deux pages droite et gauche du livre, que pour le récit » (deux images fournies).

@@ -177,7 +177,7 @@ async function sauver(d, extra) {
     } catch (e) { console.warn("[Discussion] Sauvegarde :", e); }
 }
 const analysees = new Set();
-// Toute la discussion passe une fois dans MIA_SOCIAL : les liens des deux côtés, l'humeur, les souvenirs.
+// Toute la discussion passe une fois dans MIA_SOCIAL : les liens, l'humeur et les souvenirs du PNJ.
 export async function analyser(p, id, x) {
     if (!p || !id || !x || analysees.has(id)) return null;
     analysees.add(id);
@@ -186,10 +186,7 @@ export async function analyser(p, id, x) {
     const heros = [resteAuCamp(), ...(window.GROUPE && window.GROUPE.herosDeLaPartie ? window.GROUPE.herosDeLaPartie() : [])].find(h => h && h.idPersonnage === x.idHeros)
         || { idPersonnage: x.idHeros, prenom: x.nomHeros };
     try {
-        // (v559) Nico : « à la fin du rp privée, rien ne s'est ajouté dans les fils invisibles du personnage. Je parlais au
-        // personnage d'un joueur qui n'était pas là ». L'interlocuteur est toujours joué par l'IA, comme un PNJ, même le
-        // héros d'un joueur absent : MIA_SOCIAL le lit comme tel (joueParIA, social.js tourSocial).
-        const res = await S().tourSocial({ idPartie: p, pnjs: [{ id: x.idPnj, fiche: x.fiche || { Nom_PNJ: x.nomPnj } }], heros: [heros], dateJeu: x.dateJeu || dateJeu(), joueParIA: [x.idPnj],
+        const res = await S().tourSocial({ idPartie: p, pnjs: [{ id: x.idPnj, fiche: x.fiche || { Nom_PNJ: x.nomPnj } }], heros: [heros], dateJeu: x.dateJeu || dateJeu(),
             texteJoueurs: x.public ? `(Une discussion sur la route entre ${x.nomHeros} et ${x.nomPnj}, engagée par ${x.nomPnj}, devant le reste de la compagnie. Les répliques de ${x.nomHeros} sont ses actions ; le dialogue complet est ci-dessous.)`
                 : `(Une discussion EN PRIVÉ entre ${x.nomHeros} et ${x.nomPnj}, sans aucun témoin. Les répliques de ${x.nomHeros} sont ses actions ; le dialogue complet est ci-dessous.)`,
             texteMJ: transcription(lignes, x.nomHeros, x.nomPnj) });

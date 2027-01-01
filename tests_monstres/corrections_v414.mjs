@@ -318,7 +318,6 @@ await section(async () => {
   const fils = await G(() => Object.fromEntries([...document.querySelectorAll("#grimoire-liens-d line[data-fil]")].map(l => [l.dataset.fil, { c: l.getAttribute("stroke"), d: l.getAttribute("stroke-dasharray") || "", o: Number(l.getAttribute("stroke-opacity")) }])));
   verifier("le fil vers Thorin est rouge, en pointillés (ils se connaissent peu) ; vers Lyra, vert et plein", fils.H1 && fils.H1.c === "#ab514d" && fils.H1.d && fils.H2 && fils.H2.c === "#5e7f59" && !fils.H2.d, JSON.stringify({ H1: fils.H1, H2: fils.H2 }));
   verifier("aucun chiffre sous les portraits (seulement dans l'encart)", !(await G(() => /[+−-]\d/.test([...document.querySelectorAll("#grimoire-liens-d .noeud-liens")].map(x => x.innerText).join(" ")))));
-  const a1 = (await noeuds()).find(q => q.id === "H1");
   await toucher('#grimoire-liens-d .noeud-liens[data-id="H1"]');
   await p.waitForTimeout(200);
   const enc = await G(() => (document.querySelector("#grimoire-liens-d .encart-liens") || {}).innerText || "");
@@ -332,7 +331,7 @@ await section(async () => {
   await toucher('#grimoire-liens-d .regard-liens[data-regard="in"]');
   await p.waitForTimeout(200);
   const n2 = await noeuds();
-  verifier("« Ce qu'on ressent pour lui » : Thorin, Lyra et Koré, à d'autres places", n2.length === 3 && ["H1", "H2", "PNJ_KORE"].every(id => n2.some(q => q.id === id)) && Math.abs(n2.find(q => q.id === "H1").x - a1.x) + Math.abs(n2.find(q => q.id === "H1").y - a1.y) > 1,
+  verifier("« Ce qu'on ressent pour lui » : Koré seule ((v700) ce que pense un héros ne se montre pas)", n2.length === 1 && n2[0].id === "PNJ_KORE",
            n2.map(q => q.id).join(", "));
   await toucher('#grimoire-liens-d .regard-liens[data-regard="out"]');
   await G(() => { const s = document.querySelector("#grimoire-liens-d .filtre-liens"); s.value = "heros"; s.dispatchEvent(new Event("change")); });

@@ -277,7 +277,7 @@ await section(async () => {
   verifier("MIA_AME, un seul appel : Thorin, Lyra, Koré, Doros — pas Myrto, qui a déjà la sienne", ames.length === 1 && ["Thorin", "Lyra", "Dame Koré", "Doros"].every(n => ames[0].includes(n)) && !ames[0].includes("Myrto"), JSON.stringify(ames));
   const kt = await lien("PNJ_KORE", "H1"), tk = await lien("H1", "PNJ_KORE"), mt = await lien(idMyrto, "H2");
   verifier("Koré → Thorin : une première impression (familiarité 5)", !!kt && kt.origine === "rencontre" && kt.axes.familiarite === 5, JSON.stringify(kt && kt.axes));
-  verifier("Thorin → Koré : il l'a vue, sans avis encore", !!tk && tk.axes.familiarite === 5 && tk.axes.confiance === 0);
+  verifier("(v700) aucun lien de Thorin vers Koré : ce qu'il pense appartient à son joueur", !tk);
   verifier("Myrto → Lyra aussi", !!mt);
   verifier("aucun lien entre PNJ inventé à la rencontre (Koré → Doros : inconnu)", !(await lien("PNJ_KORE", "PNJ_DOROS")));
 });
@@ -304,7 +304,7 @@ await section(async () => {
   // (v416) Nico : « Tu peux supprimer du code le bouton pour supprimer les
   // anciens PNJ, c'est bon. » La purge n'existe plus : Koré, d'avant la refonte, garde tout.
   verifier("la purge des anciens PNJ n'existe plus", await p.evaluate(() => typeof window.purgerAnciensPnj === "undefined" && !("PURGE_PNJ_FAITE" in window)));
-  verifier("…Koré (d'avant la refonte) garde son âme et ses liens", !!(await ame("PNJ_KORE")) && !!(await lien(idMyrto, "PNJ_KORE")) && !!(await lien("H1", "PNJ_KORE")));
+  verifier("…Koré (d'avant la refonte) garde son âme et ses liens", !!(await ame("PNJ_KORE")) && !!(await lien(idMyrto, "PNJ_KORE")));
   verifier("…Myrto (née avec la refonte) aussi", !!(await ame(idMyrto)));
 });
 
