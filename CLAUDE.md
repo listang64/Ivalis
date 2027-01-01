@@ -88,6 +88,10 @@ Codex (`codex exec`) sait créer des images avec le compte ChatGPT de Nico, sans
 4. **Regarder l'image** avant de l'envoyer à Nico, et la refaire seulement si elle a un vrai défaut.
 5. **La mettre dans le jeu** : Nico la dépose sur Cloudinary et donne le lien ; l'intégrer ensuite selon « Images du jeu » (`AGENTS.md`).
 
+## Écrans visés : PC et iPad (règle de Nico)
+
+Le jeu s'optimise pour deux formats seulement : le PC et l'iPad (couché et debout). Les captures et les vérifications d'affichage se font sur ces deux-là. Pour le moment, ne pas créer, adapter ni tester de version mobile (téléphone).
+
 ## Pièges connus
 
 ### Règles du jeu / calculs de combat
