@@ -3770,8 +3770,7 @@ textarea.input-texte-parchemin {
 .studio-scene { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 10px; cursor: grab; touch-action: none;
   background: #1a120b; border: 2px solid #5c3a21; box-shadow: inset 0 0 30px rgba(0,0,0,0.8); }
 .studio-scene:active { cursor: grabbing; }
-.studio-plateau { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
-.studio-plateau.sans-carte { background: radial-gradient(ellipse at center, #4a3a28, #2a1d12 70%); }
+.studio-plateau { position: absolute; top: 0; left: 0; transform-origin: 0 0; background: radial-gradient(ellipse at center, #4a3a28, #2a1d12 70%); }
 .studio-image-carte { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 .studio-canvas { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; }
 .studio-pions { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }

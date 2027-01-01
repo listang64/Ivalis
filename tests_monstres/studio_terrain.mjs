@@ -8,8 +8,8 @@
 //     Studio dessine exactement le même (seuls les identifiants de ses <defs>
 //     portent un suffixe) ;
 //   • une animation qui se cible ouvre un bandeau ; on touche les cases sur la
-//     carte (la zone se teinte de rouge comme au combat), on en rend une, une
-//     case gommée est refusée ; « Lancer » la joue sur ces cases-là ;
+//     carte (la zone se teinte de rouge comme au combat), on en rend une ;
+//     « Lancer » la joue sur ces cases-là ;
 //   • la zone de feu posée est la nappe du jeu, sur les cases touchées, et elle
 //     reste sur la carte ;
 //   • les murs de terre : la roche de murs_terre.js, reliée entre voisins, qui
@@ -111,9 +111,6 @@ const cases = await p.evaluate(() => {
   const deux = await bandeau();
   await toucher(cases.zone[2].q, cases.zone[2].r);
   verifier("toucher une case prise la rend, la retoucher la reprend", /^2 cases touchées/.test(deux.compte), deux.compte);
-  await toucher(0, 0);
-  const refus = await bandeau();
-  verifier("une case gommée de la carte est refusée (et dit pourquoi)", refus.compte === "Case gommée de la carte", refus.compte);
   await p.waitForTimeout(1400);
   await p.evaluate(() => { window.VITESSE_ANIMATIONS = 2; document.querySelector("#studio-ciblage .studio-ciblage-lancer").click(); });
   await p.waitForTimeout(100);
@@ -148,7 +145,7 @@ const cases = await p.evaluate(() => {
 }
 
 console.log("\n3. LES MURS DE TERRE : LA ROCHE DU JEU, RELIÉE, QUI RESTE ET QUI BLOQUE");
-// Trois cases en ligne au nord du héros (loin de l'ennemi et de la case gommée).
+// Trois cases en ligne au nord du héros (loin de l'ennemi).
 const ligne = await p.evaluate(() => {
   window.replacerPionsStudio();
   const h = window.__case("studio-pion-heros");

@@ -8,10 +8,10 @@
 //  chaque animation, une petite case à cocher pour me rappeler si elle est
 //  intégrée ou non. »
 //
-//  LA RÉPLIQUE, PAS LE PLATEAU. Le studio redessine la carte du combat (image,
-//  taille des hexagones, opacité de la grille, cases gommées) avec la même
-//  classe Plateau, dans son propre canvas : il ne touche jamais au plateau de
-//  combat ni à ses pions, et peut s'ouvrir pendant une partie.
+//  SA CARTE À LUI (v705), toujours la même, donnée par Nico : les ruines de la
+//  clairière. Le studio y dessine la grille du combat (taille des hexagones,
+//  opacité) avec la même classe Plateau, dans son propre canvas : il ne touche
+//  jamais au plateau de combat ni à ses pions, et peut s'ouvrir pendant une partie.
 //
 //  Les animations vivent dans animations_combat.js (le moteur et les dix
 //  premières) et animations_catalogue.js (tout le reste) ; les cases
@@ -32,11 +32,14 @@ const echapper = (t) => String(t === undefined || t === null ? "" : t)
 const CLE_LOCALE = "ivalis_studio_animations_integrees";
 const CLE_SUPPRIMEES = "ivalis_studio_animations_supprimees";
 const CHEMIN_ETAT = ["Studio_Animations", "etat"];
+const CARTE = { image: "img:IMG_2365_sz7hsj.png", largeur: 1536, hauteur: 1024,
+    // Les pions partent sur la terre dégagée, à droite des ruines.
+    heros: { q: 3, r: -1 }, ennemi: { q: 4, r: -2 } };
 const VOISINS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
 const studio = {
     plateau: null,
-    largeur: 1800, hauteur: 1800,
+    largeur: CARTE.largeur, hauteur: CARTE.hauteur,
     echelle: 1, x: 0, y: 0,
     caseHeros: { q: 0, r: 0 }, caseEnnemi: { q: 1, r: 0 },
     // Les cases de départ (« Replacer les pions » y ramène).
@@ -167,23 +170,13 @@ function imageEnnemi() {
     return globalThis.IMAGES.url(url, "pion");
 }
 
-// La case libre la plus proche du centre de la carte (ni gommée, ni mur), qui
-// a au moins un voisin libre pour l'ennemi.
+// Une case où un pion peut se poser (ni gommée, ni mur).
 function caseLibre(q, r) {
     const e = studio.plateau ? studio.plateau.getCaseState(q, r) : {};
     return !e.isDeleted && !e.isBlocked && !studio.terrain.murs.has(cleCase(q, r));
 }
 function choisirCases() {
-    for (let rayon = 0; rayon < 12; rayon++) {
-        const cases = rayon === 0 ? [{ q: 0, r: 0 }] : studio.plateau.getHexesInRadius(0, 0, rayon)
-            .filter(h => Math.max(Math.abs(h.q), Math.abs(h.r), Math.abs(-h.q - h.r)) === rayon);
-        for (const c of cases) {
-            if (!caseLibre(c.q, c.r)) continue;
-            const v = VOISINS.map(([dq, dr]) => ({ q: c.q + dq, r: c.r + dr })).find(n => caseLibre(n.q, n.r));
-            if (v) { studio.caseHeros = c; studio.caseEnnemi = v; memoriserDepart(); return; }
-        }
-    }
-    studio.caseHeros = { q: 0, r: 0 }; studio.caseEnnemi = { q: 1, r: 0 };
+    studio.caseHeros = { ...CARTE.heros }; studio.caseEnnemi = { ...CARTE.ennemi };
     memoriserDepart();
 }
 function memoriserDepart() {
@@ -302,19 +295,13 @@ window.fermerStudioAnimation = function () {
     f.style.display = "none";
 };
 
-// --- LA CARTE : la même image, la même grille, les mêmes cases gommées ---
+// --- LA CARTE : l'image du studio, la grille du combat ---
 function construireCarte() {
     const source = window.PLATEAU_VTT;
-    const imgJeu = document.getElementById("image-map-vtt");
-    const url = imgJeu && imgJeu.getAttribute("src") && imgJeu.style.display !== "none" ? imgJeu.src : "";
-    studio.largeur = (source && source.largeurLogique) || 1800;
-    studio.hauteur = (source && source.hauteurLogique) || 1800;
     const conteneur = document.getElementById("studio-plateau");
     conteneur.style.width = studio.largeur + "px";
     conteneur.style.height = studio.hauteur + "px";
-    const img = document.getElementById("studio-image-carte");
-    if (url) { img.src = url; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
-    conteneur.classList.toggle("sans-carte", !url);
+    document.getElementById("studio-image-carte").src = globalThis.IMAGES.url(CARTE.image);
 
     if (typeof Plateau !== "function") return;
     studio.plateau = new Plateau("studio-canvas");
@@ -323,7 +310,6 @@ function construireCarte() {
         studio.plateau.hexWidth = 2 * source.hexSize;
         studio.plateau.hexHeight = Math.sqrt(3) * source.hexSize;
         studio.plateau.gridOpacity = source.gridOpacity;
-        studio.plateau.gridState = JSON.parse(JSON.stringify(source.gridState || {}));
     }
     studio.plateau.resize(studio.largeur, studio.hauteur);
     studio.plateau.renderMap();

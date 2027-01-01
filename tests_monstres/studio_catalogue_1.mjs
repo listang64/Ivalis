@@ -120,7 +120,7 @@ console.log("\n4. VU DE DESSUS, SUR LA GRILLE");
     await window.jouerAnimationStudio("zone-feu");
     const hexagones = window.terrainStudio().zones.filter(z => z.type === "feu").length;
     window.VITESSE_ANIMATIONS = 1;
-    // Les cases qui existent autour de l'ennemi (la carte a une case gommée).
+    // Les cases qui existent autour de l'ennemi.
     const en = document.getElementById("studio-pion-ennemi");
     const q0 = +en.dataset.q, r0 = +en.dataset.r;
     let attendues = 0;

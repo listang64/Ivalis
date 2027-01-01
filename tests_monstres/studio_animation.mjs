@@ -150,7 +150,7 @@ console.log("\n2. LA RÉPLIQUE DE LA CARTE ET LES DEUX PIONS");
     const ctx = canvas.getContext("2d");
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     let traits = 0; for (let i = 3; i < data.length; i += 4 * 97) if (data[i] > 0) traits++;
-    return { carte: img.src, carteJeu: document.getElementById("image-map-vtt").src, imgVisible: getComputedStyle(img).display !== "none",
+    return { carte: img.src, imgVisible: getComputedStyle(img).display !== "none",
              taille: [document.getElementById("studio-plateau").style.width, document.getElementById("studio-plateau").style.height],
              traits, hq, eq, distance, dansScene: dans(rh) && dans(re),
              imageHeros: h.querySelector("img").src, imageEnnemi: e.querySelector("img").src,
@@ -158,11 +158,11 @@ console.log("\n2. LA RÉPLIQUE DE LA CARTE ET LES DEUX PIONS");
              options: [...document.querySelectorAll("#studio-heros option")].map(o => o.textContent),
              grilleJeuIntacte: window.PLATEAU_VTT.getCaseState(0, 0).isDeleted === true && !document.querySelector("#conteneur-tokens-vtt #studio-pion-heros") };
   });
-  verifier("la carte du combat : la même image, à la même taille (1600 × 1200)", r.carte === r.carteJeu && r.imgVisible
-           && JSON.stringify(r.taille) === '["1600px","1200px"]', JSON.stringify(r.taille));
+  // (v705) Le studio a sa carte à lui, avec la grille du combat.
+  verifier("la carte du studio (les ruines de la clairière), à sa taille (1536 × 1024)", /q_auto,f_auto\/IMG_2365_sz7hsj\.png$/.test(r.carte) && r.imgVisible
+           && JSON.stringify(r.taille) === '["1536px","1024px"]', r.carte + " " + JSON.stringify(r.taille));
   verifier("la grille est redessinée par-dessus", r.traits > 50, String(r.traits));
-  verifier("la case centrale est gommée : le héros se pose sur la plus proche", !(r.hq.q === 0 && r.hq.r === 0)
-           && Math.max(Math.abs(r.hq.q), Math.abs(r.hq.r), Math.abs(r.hq.q + r.hq.r)) === 1, JSON.stringify(r.hq));
+  verifier("le héros part sur la terre dégagée, à droite des ruines", r.hq.q === 3 && r.hq.r === -1, JSON.stringify(r.hq));
   verifier("l'ennemi inerte juste à côté (une case)", r.distance === 1, JSON.stringify(r.eq));
   verifier("les deux pions se voient dans la scène", r.dansScene && r.largeurPion > 40, `${r.largeurPion} px`);
   verifier("le pion du héros de CE joueur (Aldric), l'ennemi au pion commun", r.heros === "H1" && /heros-test/.test(r.imageHeros)
@@ -310,7 +310,7 @@ const centreCase = (q, r) => p.evaluate(([q, r]) => {
   const scene = document.getElementById("studio-scene").getBoundingClientRect();
   const t = document.getElementById("studio-plateau").style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/);
   const x = +t[1], y = +t[2], e = +t[3];
-  const pl = { hexSize: window.PLATEAU_VTT.hexSize, w: 1600, h: 1200 };
+  const pl = { hexSize: window.PLATEAU_VTT.hexSize, w: 1536, h: 1024 };
   const px = pl.hexSize * 1.5 * q + pl.w / 2, py = pl.hexSize * (Math.sqrt(3) / 2 * q + Math.sqrt(3) * r) + pl.h / 2;
   return { x: scene.left + x + px * e, y: scene.top + y + py * e };
 }, [q, r]);
@@ -332,7 +332,7 @@ const glisser = async (id, vers) => {
     bouton: document.getElementById("studio-btn-deplacer").classList.contains("actif"),
     aide: getComputedStyle(document.getElementById("studio-aide-deplacer")).display !== "none" }));
   verifier("un bouton « Déplacer les pions » : il s'allume et dit quoi faire", arme.scene && arme.bouton && arme.aide);
-  verifier("sans lui, glisser sur un pion ne le déplace pas", sansBouton.q === 0 && sansBouton.r === -1, JSON.stringify(sansBouton));
+  verifier("sans lui, glisser sur un pion ne le déplace pas", sansBouton.q === 4 && sansBouton.r === -2, JSON.stringify(sansBouton));
   // L'ennemi à l'ouest du héros, à deux cases.
   const heros = await centrePion("studio-pion-heros");
   await glisser("studio-pion-ennemi", await centreCase(heros.q - 2, heros.r + 1));
@@ -340,18 +340,14 @@ const glisser = async (id, vers) => {
   const attendu = await centreCase(heros.q - 2, heros.r + 1);
   verifier("l'ennemi se pose sur la case visée, à son centre", ennemi.q === heros.q - 2 && ennemi.r === heros.r + 1
            && Math.hypot(ennemi.x - attendu.x, ennemi.y - attendu.y) < 3, JSON.stringify(ennemi) + " / " + JSON.stringify(attendu));
-  // Le héros aussi se déplace (d'une case vers le nord-ouest : la case
-  // centrale, gommée, est à l'est).
+  // Le héros aussi se déplace, d'une case.
   await glisser("studio-pion-heros", await centreCase(heros.q, heros.r - 1));
   const herosApres = await centrePion("studio-pion-heros");
   verifier("le héros aussi", herosApres.q === heros.q && herosApres.r === heros.r - 1, JSON.stringify(herosApres));
-  // Une case gommée (0,0) ou celle de l'autre pion : il revient.
-  await glisser("studio-pion-heros", await centreCase(0, 0));
-  const refuse1 = await centrePion("studio-pion-heros");
+  // La case de l'autre pion : il revient.
   await glisser("studio-pion-heros", await centreCase(ennemi.q, ennemi.r));
-  const refuse2 = await centrePion("studio-pion-heros");
-  verifier("sur une case gommée, ou sur l'autre pion : il revient à sa place", refuse1.q === herosApres.q && refuse1.r === herosApres.r
-           && refuse2.q === herosApres.q && refuse2.r === herosApres.r);
+  const refuse = await centrePion("studio-pion-heros");
+  verifier("sur l'autre pion : il revient à sa place", refuse.q === herosApres.q && refuse.r === herosApres.r);
   await p.screenshot({ path: "/tmp/claude-0/studio_deplacement.png" });
 }
 

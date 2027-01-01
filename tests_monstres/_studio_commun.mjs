@@ -80,10 +80,9 @@ export async function ouvrirStudio() {
     const img = document.getElementById("image-map-vtt");
     await new Promise(r => { img.onload = r; img.src = "https://res.cloudinary.com/x/carte-test.svg"; });
     img.style.display = "block";
-    window.PLATEAU_VTT.resize(1600, 1200);
+    window.PLATEAU_VTT.resize(1536, 1024);   // la taille de la carte du studio (v705) : les bancs mesurent les cases avec ce plateau
     window.PLATEAU_VTT.hexSize = 50; window.PLATEAU_VTT.hexWidth = 100; window.PLATEAU_VTT.hexHeight = Math.sqrt(3) * 50;
     window.PLATEAU_VTT.gridOpacity = 0.6;
-    window.PLATEAU_VTT.setCaseState(0, 0, { isDeleted: true });
     window.PERSOS_JOUEURS_PARTIE = [{ idPersonnage: "H1", prenom: "Aldric", idJoueur: "J1", urlToken: "https://res.cloudinary.com/x/heros-test.svg" }];
     window.PERSOS_PARTIE = window.PERSOS_JOUEURS_PARTIE;
     window.TOKENS_VTT_DATA = { H1: { q: 3, r: 2, url: "https://res.cloudinary.com/x/heros-test.svg", taille: 48 } };

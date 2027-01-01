@@ -27,7 +27,7 @@ await testerEnPartie(async ({ p }) => {
         await p.evaluate(w => {
             window.replacerPionsStudio();
             if (w !== 834) {
-                window.deplacerPionStudio("ennemi", w === 1600 ? 2 : -2, w === 1600 ? -1 : 0);
+                window.deplacerPionStudio("ennemi", w === 1600 ? 5 : 1, w === 1600 ? -2 : -1);
                 window.recentrerStudio();
             }
         }, width);

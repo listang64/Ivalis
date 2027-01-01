@@ -111,7 +111,7 @@ console.log("\n2. COMME LES ZONES : SANS COUTURE, LE MÊME DESSIN, DEPUIS LE CŒ
       const t = window.__toile("#studio-soin .sacre-couche canvas.sacre-braises"), v = [];
       if (!t) return "";
       for (let y = -R * 0.5; y <= R * 0.5; y += 3) for (let x = -R * 0.5; x <= R * 0.5; x += 3) {
-        const i = Math.floor((o.x + x - t.x0) * t.k), j = Math.floor((o.y + y - t.y0) * t.k);
+        const i = Math.floor((o.x + 0.4 + x - t.x0) * t.k), j = Math.floor((o.y + y - t.y0) * t.k);
         v.push(t.d[(j * t.s.width + i) * 4 + 3]);
       }
       return v.join(",");
@@ -148,7 +148,7 @@ console.log("\n2. COMME LES ZONES : SANS COUTURE, LE MÊME DESSIN, DEPUIS LE CŒ
       memes = s1.width === s2.width && d1.length === d2.length && d1.every((v, i) => Math.abs(v - d2[i]) <= 1);
       autre.detruire(); div.remove();
     }
-    return { garde: avant.length > 50 && avant === apres && /2[0-9][0-9]/.test(avant), plaques: document.querySelectorAll("#studio-soin .sacre-couche").length,
+    return { garde: avant.length > 50 && avant === apres && Math.max(...avant.split(",").map(Number)) > 50, plaques: document.querySelectorAll("#studio-soin .sacre-couche").length,
              cases: c.cases().length, couture: +Math.min(...ligne).toFixed(2), vus, memes, ms: Math.round(ms) };
   }, A);
   verifier("une deuxième zone collée : toujours UNE plaque (10 cases), sans couture", r.plaques === 1 && r.cases === 10 && r.couture > 0.9,

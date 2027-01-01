@@ -159,8 +159,9 @@ console.log("\n5. PROCÉDURAL : LE MÊME DESSIN POUR LES MÊMES CASES");
     c1.poser(A); c2.poser(A); c3.poser(A);
     const res = { memes: somme(c1) === somme(c2), autre: somme(c1) !== somme(c3) };
     // Une case garde son givre quand la plaque s'agrandit (bruit en coordonnées de la carte).
+    // (+ 0,4 : jamais pile à la frontière de deux pixels.)
     const P = window.PLATEAU_VTT.hexToPixel(A[0].q, A[0].r);
-    const zone = () => { let s = 0; for (let dx = -6; dx <= 6; dx += 2) for (let dy = -6; dy <= 6; dy += 2) s += c1.opaciteEn(P.x + 7 + dx, P.y - 5 + dy); return s; };
+    const zone = () => { let s = 0; for (let dx = -6; dx <= 6; dx += 2) for (let dy = -6; dy <= 6; dy += 2) s += c1.opaciteEn(P.x + 7.4 + dx, P.y - 5 + dy); return s; };
     const avant = zone();
     c1.poser([{ q: A[0].q - 3, r: A[0].r + 1 }]);
     res.garde = Math.abs(zone() - avant) < 0.05;
