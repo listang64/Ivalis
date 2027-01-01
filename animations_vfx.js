@@ -943,6 +943,8 @@
     };
 
     window.creerVfxCombat = (nom, sc, o) => {
+        // Ondes psychiques dessine les deux cercles du Studio. Le jeu garde son incantation.
+        if (nom === "mots-de-pouvoir") return;
         // La Flamme dansante du Studio dessine son propre départ, sans déplacer le pion.
         const flammeDansante = nom === "boule-de-feu";
         const jeu = nom.startsWith("jeu-");

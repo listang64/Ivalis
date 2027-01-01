@@ -13152,6 +13152,14 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v709 — Distorsion mentale · Ondes psychiques dans le Studio
+
+Nico a choisi la variante 01. Dans Paramètres → Studio d’animation → Attaques, la ligne `mots-de-pouvoir` garde son identifiant, ses sons et ses messages de dégâts.
+
+- `animations_catalogue.js` dessine un cercle discret autour du lanceur et quatre anneaux ondulés sous la cible, avec des pointes et des traits roses par paires.
+- `animations_vfx.js` laisse cette lecture du Studio dessiner son propre départ. Le combat (`jeu-mots-de-pouvoir`) conserve son lien et sa torsion.
+- Bancs : `studio_ondes_psychiques` (PC et iPad dans les deux orientations, ralenti et fermeture), `studio_vfx`, `studio_attaques`, `studio_catalogue_1`, `animations_en_jeu_4`, `versions_modules`.
+
 ## v708 — Studio d'animation : « En cours de travail » défile avec les autres
 
 Nico : « La zone de travail dans studio animation doit pas être en fixe mais glisser avec les autres aussi. »

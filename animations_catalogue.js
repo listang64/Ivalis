@@ -227,6 +227,127 @@
             { transform: "scale(1.05, 0.96) skewX(3deg)", offset: 0.74 },
             { transform: "scale(1, 1) skewX(0deg)" }], { duration: duree, easing: "ease-in-out" });
     };
+    // Studio uniquement — Ondes psychiques. Deux dessins locaux, sous les portraits.
+    // Les distances sont en centièmes de diamètre du pion correspondant.
+    function ondesDuStudio(sc, o) {
+        const { PI, sin, cos } = Math, tour = 2 * PI;
+        const borne = x => Math.max(0, Math.min(1, x));
+        function dessin(pion, motif, cote) {
+            const toile = document.createElement("canvas");
+            toile.className = "anim-effet anim-vfx";
+            toile.dataset.motif = motif;
+            toile.style.cssText = `position:absolute;left:0;top:0;width:${cote}px;height:${cote}px;pointer-events:none;z-index:${Z.bas};transform-origin:0 0`;
+            const resolution = Math.min(2.5, Math.max(1, centre(pion, sc.calque).t * (window.devicePixelRatio || 1) / 100));
+            toile.width = toile.height = Math.ceil(cote * resolution);
+            const c = toile.getContext("2d");
+            c.translate(toile.width / 2, toile.height / 2);
+            c.scale(toile.width / cote, toile.height / cote);
+            c.lineJoin = "round";
+            sc.calque.appendChild(o.suivre(toile));
+            return () => {
+                const { x, y, t } = centre(pion, sc.calque);
+                toile.style.transform = `translate(${x}px,${y}px) scale(${t / 100}) translate(-50%,-50%)`;
+                c.clearRect(-cote / 2, -cote / 2, cote, cote);
+                return c;
+            };
+        }
+        const lanceur = dessin(sc.lanceur, "cercle-psychique", 140);
+        const cible = dessin(sc.cible, "ondes-psychiques", 440);
+        const nuances = ["#ffa4e5", "#e38bfa", "#b66bec", "#9746d1"];
+        // Chaque ruban a deux bords distincts. Les plis se déplacent à contre-sens
+        // d'une couronne à l'autre et se resserrent en pointes sur les deux dernières.
+        function ruban(c, i, r, temps) {
+            const phase = (i % 2 ? -1 : 1) * temps + i * 2.4;
+            const bord = new Path2D(), bande = new Path2D();
+            const n = 192;
+            for (let j = 0; j <= n; j++) {
+                const angle = j * tour / n;
+                const pli = (9 - i) * angle + phase;
+                const pointe = pli + 0.6 * sin(3 * angle);
+                const crete = Math.max(0, 1 - 2.4 * Math.abs(sin(pointe / 2)));
+                const rayon = r + (1.3 + i) * (sin(pli) + 0.6 * sin(13 * angle - phase) + 0.8 * sin(4 * angle + phase))
+                    + i * 3.6 * crete;
+                const epaisseur = 0.8 + (1 + sin(5 * angle - phase)) * 1.3 + (1 + i * 3.4) * crete;
+                const x = cos(angle), y = sin(angle) * (1 - 0.036 * i);
+                bord.lineTo(x * rayon, y * rayon);
+                bande.lineTo(x * (rayon - epaisseur), y * (rayon - epaisseur));
+            }
+            bord.closePath();
+            bande.closePath();
+            bande.addPath(bord);
+            const teinte = c.createLinearGradient(-r, -r, r, r);
+            for (const [k, couleur] of [[0, nuances[i]], [0.19, "#fff0ff"], [0.34, nuances[i]],
+                    [0.58, "#ffc5f9"], [0.76, nuances[i]], [0.9, "#ffe4ff"], [1, nuances[i]]]) teinte.addColorStop(k, couleur);
+            c.strokeStyle = "#66138596";
+            c.lineWidth = 2.4;
+            c.shadowColor = "#dc56ff";
+            c.shadowBlur = 10 * c.canvas.width / 440;
+            c.stroke(bande);
+            c.fillStyle = teinte;
+            c.fill(bande, "evenodd");
+            c.shadowBlur = 0;
+            c.strokeStyle = i < 2 ? "#fff0fc" : "#ffd3fb";
+            c.lineWidth = i < 2 ? 1.6 : 1;
+            c.stroke(bord);
+        }
+        function accents(c, t) {
+            // Les six paires de traits jaillissent juste au-delà du dernier pli.
+            for (const angle of [-1.17, -0.18, 0.52, 1.37, 2.47, 3.64]) {
+                const u = borne((t - 550 - 90 * cos(3 * angle)) / 800);
+                c.save();
+                c.globalAlpha *= borne(u * 5) * borne((1 - u) * 3);
+                c.rotate(angle);
+                c.translate(165 + 17 * u + 8 * cos(2 * angle), 0);
+                for (const signe of [-1, 1]) {
+                    const longueur = (25 + signe * 4) * sin(PI * u);
+                    c.beginPath();
+                    c.moveTo(0, signe * 3);
+                    c.lineTo(longueur, signe * 5);
+                    c.lineTo(longueur, signe * 9);
+                    c.closePath();
+                    c.strokeStyle = "#aa459f";
+                    c.lineWidth = 2;
+                    c.stroke();
+                    c.fillStyle = "#ffddfa";
+                    c.fill();
+                }
+                c.restore();
+            }
+        }
+        const vitesse = Math.max(0.05, Number(window.VITESSE_ANIMATIONS) || 1);
+        const debut = performance.now();
+        function tracer(maintenant) {
+            if (o.annulee() || !sc.calque.isConnected) return;
+            const t = Math.max(0, maintenant - debut) * vitesse;
+            const a = lanceur(), b = cible();
+            if (t >= 1700) return;
+            a.globalAlpha = borne(t / 145) * borne((1320 - t) / 480);
+            a.beginPath();
+            a.arc(0, 0, 53 + sin(t / 85), 0, tour);
+            a.shadowColor = "#d558ff";
+            a.shadowBlur = 6 * a.canvas.width / 140;
+            a.strokeStyle = "#c46bf8a8";
+            a.lineWidth = 4;
+            a.stroke();
+            a.strokeStyle = "#ffdeff";
+            a.lineWidth = 1.25;
+            a.stroke();
+            for (let i = 3; i >= 0; i--) {
+                const age = t - 170 - (3 - i) * 115;
+                if (age <= 0) continue;
+                const expansion = 1 - (1 - borne(age / 580)) ** 3;
+                const sortie = borne((t - 1130 - i * 65) / 375);
+                const r = 55 + ([60, 80, 116, 161][i] - 55) * expansion + 24 * sortie + 2 * sin(age / 87);
+                b.globalAlpha = borne(age / 95) * (1 - sortie);
+                ruban(b, i, r, t / 192);
+            }
+            b.globalAlpha = 1;
+            accents(b, t);
+            requestAnimationFrame(tracer);
+        }
+        requestAnimationFrame(tracer);
+    }
+
     // Tenir une teinte sur un pion le temps de l'animation (elle s'en va au nettoyage).
     const teinte = (o, el, filtre, duree) => o.teinter(el, [{ filter: "none" }, { filter: filtre }], { duration: duree || 300, fill: "forwards" });
     const deteindre = (o, el, filtre, duree) => o.teinter(el, [{ filter: filtre }, { filter: "none" }], { duration: duree || 400, fill: "forwards" });
@@ -1000,18 +1121,15 @@
         {
             // Renommée Distorsion mentale (v240) ; l'identifiant reste, pour
             // garder la case « intégrée » que le MJ a cochée.
-            id: "mots-de-pouvoir", nom: "Distorsion mentale", sens: "vers l'ennemi",
-            description: "Un sceau s’illumine autour du lanceur. Un lien violet rejoint la cible, qui se tord sous les ondes irisées. Dégâts bruts.",
+            id: "mots-de-pouvoir", nom: "Distorsion mentale — Ondes psychiques", sens: "vers l'ennemi",
+            description: "Un fin cercle mauve entoure le lanceur. Quatre ondes roses et violettes se déforment autour de la cible. Dégâts bruts.",
             async jouer(sc, o) {
-                const { a, b } = lieux(sc);
                 voixPsychique(o);
-                o.eclat(sc.lanceur, `brightness(1.15) drop-shadow(0 0 9px ${VIOLET_DISTORSION})`, 700);
-                const ondes = ondesPsychiques(o, sc, a, b);
-                await o.attendre(ondes.arrivee);
+                ondesDuStudio(sc, o);
+                await o.attendre(1150);
                 o.son("distorsion-contact");
-                o.vfx?.rompreEsprit(b);
-                o.jauge(sc.calque, sc.cible, 40, 30, 40, "-10", VIOLET_DISTORSION, "#e6e6e6");
-                await Promise.all([ondes.fin, tordreCible(o, sc.cible), o.eclat(sc.cible, `drop-shadow(0 0 8px ${VIOLET_DISTORSION})`, 600)]);
+                o.jauge(sc.calque, sc.cible, 40, 30, 40, "-10", VIOLET_DISTORSION, "#e6e6e6", { sansEclat: true });
+                await o.attendre(550);
                 o.texte(sc.calque, sc.cible, "Dégâts bruts", COULEURS.neutre);
                 await o.attendre(300);
             }
