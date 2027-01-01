@@ -194,5 +194,3 @@
 .bouton-aquarelle-camp:hover, .bouton-aquarelle-camp:focus-visible { transform: rotate(-0.6deg) scale(1.03); outline: none; }
 
 /* (v671) Les outils DEV de l'expédition (les drachmes, le retour au camp). */
-.outils-dev-expedition { display: flex; flex-direction: column; align-items: flex-start; }
-.outils-dev-expedition .lien-dev { align-self: flex-start; margin: 0; }

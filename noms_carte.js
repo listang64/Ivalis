@@ -117,7 +117,7 @@ export function creerNomsCarte({ largeur, hauteur, el, estDev, pointDepuisEcran,
         bouton.onclick = () => {
             const livre = window.GRIMOIRE;
             if (!estDev() || !livre?.enPartie()) return;
-            window.basculerPopupRegions(false);
+            window.MENU_DEV.fermer();
             if (edition) return fermer();
             livre.ecran().appendChild(barre);
             edition = true;

@@ -79,15 +79,6 @@
     .calque-groupe-livre { --periode-groupe: 3.6s; --portee: 3; --intensite: .5; }
 }
 
-/* (v339) Le descriptif RP de la région pour le MJ : un bouton à l'encre sous le titre, en DEV seulement. */
-.bouton-descriptif-region { display: none; margin-top: calc(var(--u) * 2.4); padding: calc(var(--u) * 0.9) calc(var(--u) * 2.6);
-    font-family: 'IM Fell English', 'Almendra', serif; font-style: italic; font-size: calc(var(--u) * 3.2); color: #7a1d12;
-    background: rgba(255, 246, 225, 0.55); border: 1px dashed rgba(122, 29, 18, 0.7); border-radius: 6px; cursor: pointer;
-    pointer-events: auto; touch-action: manipulation; }
-.bouton-descriptif-region:hover { background: rgba(255, 238, 205, 0.85); }
-body.dev-descriptifs-regions .bouton-descriptif-region { display: inline-block; }
-/* (v503) En haut de la page de gauche, à part du titre (un outil DEV). */
-.page-region > .bouton-descriptif-region { position: absolute; top: 2.6%; right: 6%; z-index: 4; margin: 0; font-size: calc(var(--u) * 2.6); padding: calc(var(--u) * 0.6) calc(var(--u) * 1.8); }
 
 /* =========================================================================
    v373 — LES FENÊTRES DU VOYAGE DANS LE LIVRE (grimoire_regions.js, rangerFenetresVoyage).

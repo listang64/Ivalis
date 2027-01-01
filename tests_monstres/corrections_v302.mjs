@@ -182,29 +182,17 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("3. LE BOUTON DEV ROUGE : DEUX ONGLETS, ANCIEN ET NOUVEAU");
+titre("3. LES OUTILS DEV DE LA CARTE, DANS LE BOUTON DEV DU BANDEAU (v701 : plus d'onglet « Ancien »)");
 // =========================================================================
 await section(async () => {
-  await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); localStorage.removeItem("ivalis_DEV_ONGLET"); window.actualiserRegionsDev(); window.confirm = () => true; });
-  const bouton = await centre("#btn-regions-dev");
-  await p.mouse.click(bouton.x, bouton.y);
+  await p.evaluate(() => { window.confirm = () => true; window.basculerDevMode(true); window.MENU_DEV.ouvrir(); });
   await p.waitForTimeout(300);
   const r = await p.evaluate(() => {
-    const pop = document.getElementById("popup-regions-dev"), rp = pop.getBoundingClientRect(), rb = document.getElementById("btn-regions-dev").getBoundingClientRect();
-    const vu = (id) => { const el = document.getElementById(id); return !!el && !el.closest("[hidden]") && el.getBoundingClientRect().height > 0; };
-    return { ouverte: getComputedStyle(pop).display === "block", onglets: [...document.querySelectorAll("#dev-onglets .dev-onglet")].map(b => b.textContent.trim() + (b.classList.contains("choisi") ? "*" : "")),
-             nouveau: vu("btn-zones-livre-nouvelle"), ancien: vu("btn-regions-nouvelle"), dessous: rp.bottom < rb.top /* (v520) les boutons en bas : au-dessus */, dansEcran: rp.top >= 0 && rp.bottom <= innerHeight + 1 };
+    const rp = document.getElementById("panneau-dev").getBoundingClientRect();
+    return { nouveau: document.getElementById("btn-zones-livre-nouvelle").getBoundingClientRect().height > 0, ancien: !!document.getElementById("btn-regions-nouvelle"),
+             dansEcran: rp.top >= 0 && rp.bottom <= innerHeight + 1 };
   });
-  verifier("le bouton rouge ouvre sa popup, (v520) vers le haut (les boutons sont en bas)", r.ouverte && r.dessous && r.dansEcran, JSON.stringify(r));
-  verifier("deux onglets : Ancien, Nouveau (Nouveau d'abord)", r.onglets.join(",") === "Ancien,Nouveau*", r.onglets.join(","));
-  verifier("dans Nouveau : l'outil des boîtes de la carte du livre", r.nouveau && !r.ancien);
-  await cliquer("#btn-dev-ancien");
-  await p.waitForTimeout(150);
-  const a = await p.evaluate(() => ({ ancien: !document.getElementById("dev-onglet-ancien").hidden, vieux: !!document.querySelector("#dev-onglet-ancien #btn-regions-nouvelle") && !!document.querySelector("#dev-onglet-ancien #regions-dev-monde"), nouveau: document.getElementById("dev-onglet-nouveau").hidden }));
-  verifier("dans Ancien : tous les anciens outils, tels quels", a.ancien && a.vieux && a.nouveau, JSON.stringify(a));
-  await cliquer("#btn-dev-nouveau");
-  await p.waitForTimeout(150);
-  verifier("l'onglet choisi est retenu", (await p.evaluate(() => localStorage.getItem("ivalis_DEV_ONGLET"))) === "nouveau");
+  verifier("l'outil des boîtes, sans les anciens outils", r.nouveau && !r.ancien && r.dansEcran, JSON.stringify(r));
 });
 
 // =========================================================================

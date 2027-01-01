@@ -26,8 +26,6 @@
 .appel-encart-combats { margin-top: calc(var(--u) * 1.4); text-align: right; font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive !important;
   font-size: calc(var(--u) * 3.8 * var(--echelle-titres, 1)); color: #6b1a10; }
 .note-encart-combats { margin-top: calc(var(--u) * 1.2); font-style: italic; font-size: calc(var(--u) * 3); color: #6b1a10; }
-.dev-combats { margin-top: auto; display: flex; justify-content: center; }
-.dev-combat { color: #8b1a10 !important; font-size: calc(var(--u) * 2.9) !important; }
 
 /* LA PAGE DE DROITE */
 .entete-champ { justify-content: center !important; text-align: center; }

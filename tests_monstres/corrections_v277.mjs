@@ -571,12 +571,11 @@ await section(async () => {
 titre("11. LE DEV : LA CHANCE D'UN POI PAR JOURNÉE");
 // =========================================================================
 await section(async () => {
-  await p.evaluate(() => { window.basculerPopupRegions(true); window.__ecrits = []; });
+  await p.evaluate(() => { window.__ecrits = []; });
   // (v564) Nico : « vire tout ce qui était en rapport avec les map régionales » : le curseur DEV de la carte régionale
   // est parti ; la chance enregistrée (Carte_Monde/Groupe.Chance_POI) reste lue par le voyage.
   const r = await p.evaluate(() => ({ curseur: !!document.getElementById("chance-poi"), etat: window.etatVoyageGroupe().reglages.chancePoi }));
   verifier("(v564) plus de curseur sur la carte régionale ; la chance reste un réglage du voyage", r && !r.curseur && Number.isFinite(r.etat), JSON.stringify(r));
-  await p.evaluate(() => window.basculerPopupRegions(false));
 });
 
 // =========================================================================

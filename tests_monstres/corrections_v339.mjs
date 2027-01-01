@@ -196,21 +196,17 @@ titre("4. LE DESCRIPTIF DES RÉGIONS POUR LE MJ, DEPUIS LA PAGE DE LA RÉGION (D
 // =========================================================================
 await section(async () => {
   await attendreQue(() => p.evaluate(() => !!document.querySelector("#grimoire-region-1-gauche .bouton-descriptif-region")), 8000);
-  const avant = await dessus2("#grimoire-region-1-gauche .bouton-descriptif-region");
   verifier("chaque page de gauche d'une région a son bouton « Descriptif pour le MJ »",
            await p.evaluate(() => [...document.querySelectorAll(".page-region.gauche")].length > 0
              && [...document.querySelectorAll(".page-region.gauche")].every(g => g.querySelector(".bouton-descriptif-region"))));
-  verifier("…caché hors DEV", !!avant && !avant.visible, JSON.stringify(avant));
   await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); window.actualiserDevMode(); });
-  const apres = await dessus2("#grimoire-region-1-gauche .bouton-descriptif-region");
-  verifier("…visible en DEV", !!apres && apres.visible, JSON.stringify(apres));
+  verifier("…repris par le bouton DEV du bandeau (v701)", await p.evaluate(() => /Descriptif pour le MJ/.test(document.querySelector("#grimoire-region-1-gauche .bouton-descriptif-region").dataset.dev)));
   await p.evaluate(() => { window.__sets = []; window.CARTES_REGIONALES[1].description = window.CARTES_REGIONALES[1].description || ""; });
   await p.evaluate(() => document.querySelector("#grimoire-region-1-gauche .bouton-descriptif-region").click());
   await p.waitForTimeout(200);
   const f = await p.evaluate(() => { const el = document.getElementById("fenetre-descriptif-region"); return el && { display: getComputedStyle(el).display, titre: document.getElementById("descriptif-region-titre").textContent,
     nom: (window.CARTES_REGIONALES[1] || {}).nom, z: Number(getComputedStyle(el).zIndex) }; });
   verifier("un toucher ouvre la fenêtre du descriptif, au nom de la région, par-dessus le livre", !!f && f.display === "flex" && f.titre === f.nom && f.z > 1000, JSON.stringify(f));
-  verifier("…sans passer par le mode de la carte du monde", await p.evaluate(() => !window.modeDescriptifRegions()));
   await p.fill("#descriptif-region-texte", "Une forêt où murmurent les Ondari ; les bûcherons vargens y sont mal vus.");
   await p.waitForTimeout(1400);
   const ecrit = await p.evaluate(() => (window.__sets || []).concat(window.__majs || []).filter(e => /Cartes_Regionales\/1$/.test(e.chemin)).map(e => JSON.stringify(e.data)));

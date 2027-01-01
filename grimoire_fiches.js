@@ -102,11 +102,10 @@ function caracsDe(id) {
 // ---------------------------------------------------------------------
 //  LES PAGES
 // ---------------------------------------------------------------------
-const pagesFiche = {};          // fiche-g, fiche-d, tal-g, tal-d, tal2-g, tal2-d, comp-g, comp-d, forge-g, forge-d, inv-g, inv-d, dev-g, dev-d
+const pagesFiche = {};          // fiche-g, fiche-d, tal-g, tal-d, tal2-g, tal2-d, comp-g, comp-d, forge-g, forge-d, inv-g, inv-d
 // v318 — Nico : « l'image et les caracs en premier, ensuite les compétences,
-// l'inventaire, les talents, la Forge, puis le panneau DEV ».
+// l'inventaire, les talents, la Forge ». (v701) Le panneau DEV est dans le bouton DEV du bandeau.
 const ORDRE_FICHE = ["fiche-g", "fiche-d", "comp-g", "comp-d", "inv-g", "inv-d", "tal-g", "tal-d", "tal2-g", "tal2-d", "forge-g", "forge-d"];
-const ORDRE_DEV = ["dev-g", "dev-d"];
 let heros = null;               // l'identifiant du héros affiché
 let carteOuverte = null;        // la compétence montrée sur la page de droite
 let signatures = {};
@@ -119,18 +118,18 @@ function page(cle, cote, classe) {
 }
 function creerPagesFiche() {
     if (pagesFiche["fiche-g"]) return;
-    ORDRE_FICHE.concat(ORDRE_DEV).forEach((cle, i) => {
+    ORDRE_FICHE.forEach((cle, i) => {
         pagesFiche[cle] = page(cle, i % 2 === 0 ? "gauche" : "droite", "page-" + cle.split("-")[0].replace(/\d+$/, ""));
     });
 }
-// Les pages dans le livre : la fiche, et le DEV en mode développeur. (v479) Plus de pages de clans.
+// Les pages dans le livre : la fiche. (v479) Plus de pages de clans.
 function poserLesPages() {
     const g = G();
     if (!g || typeof g.definirFiches !== "function") return;
     creerPagesFiche();
     // (v319) Pendant une création, ses pages (éphémères) viennent devant la fiche.
     const creation = window.GRIMOIRE_CREATION && typeof window.GRIMOIRE_CREATION.pages === "function" ? window.GRIMOIRE_CREATION.pages() : [];
-    const els = [...creation, ...ORDRE_FICHE.map(c => pagesFiche[c]), ...(modeDev() ? ORDRE_DEV.map(c => pagesFiche[c]) : [])];
+    const els = [...creation, ...ORDRE_FICHE.map(c => pagesFiche[c])];
     const avant = g.pagesFiches();
     if (avant.length === els.length && avant.every((el, i) => el === els[i])) return;
     g.definirFiches(els);
@@ -846,7 +845,7 @@ function banniere(id, titre, initiative, options) {
           <span class="init-banniere">${echapper(initiative)}</span>
           <span class="titre-banniere">${echapper(titre)}</span>
         </button>
-        ${o.effacer ? `<button type="button" class="effacer-banniere" data-action="fiches" data-fa="effacer" data-id="${echapper(id)}" title="Effacer définitivement (DEV)">✕</button>` : ""}
+        ${o.effacer ? `<button type="button" data-dev-place class="effacer-banniere" data-action="fiches" data-fa="effacer" data-id="${echapper(id)}" title="Effacer définitivement (DEV)">✕</button>` : ""}
       </div>`;
 }
 function htmlCompetencesGauche(h) {
@@ -1626,7 +1625,6 @@ function htmlInventaireDroite(h) {
         ${htmlObjet(h, "droite", "Main droite", h.equipMainDroite, mains("droite", "Equip_Main_Droite", h.equipMainDroite))}
         ${htmlObjet(h, "gauche", "Main gauche", h.equipMainGauche && h.equipMainGauche.deuxMains && h.equipMainDroite === h.equipMainGauche ? null : h.equipMainGauche, mains("gauche", "Equip_Main_Gauche", h.equipMainGauche))}
         ${htmlObjet(h, "stock", "Stockage", stock, actionsStock)}
-        ${modeDev() ? `<button type="button" class="lien-dev" data-action="fiches" data-fa="dev">Dev</button>` : ""}
       </div>`;
 }
 async function ecrire(h, maj) {
@@ -1714,27 +1712,21 @@ async function changerPieces(valeur) {
 }
 
 // ---------------------------------------------------------------------
-//  LE PANNEAU DEV (double page à part)
+//  LES OUTILS DEV DU HÉROS (v701 : dans le bouton DEV du bandeau, menu_dev.js)
 // ---------------------------------------------------------------------
+const blocDev = document.createElement("div");
+blocDev.className = "fiche-dev";
+window.MENU_DEV.section("fiche", blocDev, page => page === "fiche" && !!heros && window.GRIMOIRE.pagesOuvertes().some(p => Object.values(pagesFiche).includes(p)));
 let devDansLeLivre = false;
 function rangerDev() {
     const onglet = document.getElementById("onglet-dev");
-    const g = pagesFiche["dev-g"], d = pagesFiche["dev-d"];
-    if (!onglet || !g || !d) return;
-    if (!g.querySelector(".contenu-dev")) {
-        g.innerHTML = `<div class="contenu-page page-dev defile-fiche"><div class="entete-fiche"><span class="titre-page-fiche">Dev</span>
-            <button type="button" class="lien-fiche" data-action="fiches" data-fa="retour-inventaire">← Inventaire</button></div><div class="contenu-dev" id="dev-livre-gauche"></div></div>`;
-        d.innerHTML = `<div class="contenu-page page-dev defile-fiche"><div class="contenu-dev" id="dev-livre-droite"></div></div>`;
-    }
-    if (devDansLeLivre) return;
-    const blocs = [...onglet.children];
-    const moitie = Math.ceil(blocs.length / 2);
-    blocs.forEach((el, i) => ranger(el, (i < moitie ? g : d).querySelector(i < moitie ? "#dev-livre-gauche" : "#dev-livre-droite")));
+    if (!onglet || devDansLeLivre) return;
+    [...onglet.children].forEach(el => ranger(el, blocDev));
     devDansLeLivre = true;
 }
 function remettreDev() {
     if (!devDansLeLivre) return;
-    [...ranges.keys()].filter(el => el.closest && el.closest(".page-dev")).forEach(remettre);
+    [...ranges.keys()].filter(el => el.parentNode === blocDev).forEach(remettre);
     devDansLeLivre = false;
 }
 
@@ -1767,7 +1759,7 @@ function rentrerLesModales() {
         if (el && el.classList.contains("hors-fiche")) { el.classList.remove("hors-fiche"); remettre(el); }
     });
 }
-const PAGE_ONGLET = { "onglet-talents": "tal-g", "onglet-inventaire": "inv-g", "onglet-competences": "comp-g", "onglet-dev": "dev-g", "onglet-stats": "fiche-g" };
+const PAGE_ONGLET = { "onglet-talents": "tal-g", "onglet-inventaire": "inv-g", "onglet-competences": "comp-g", "onglet-stats": "fiche-g" };
 function ouvrirHeros(id, onglet, sansAller) {
     const h = herosParId(id);
     if (!h) return false;
@@ -1786,8 +1778,7 @@ function ouvrirHeros(id, onglet, sansAller) {
     signatures.fiche = "";
     majPlus(true);
     if (!sansAller) {
-        const cle = PAGE_ONGLET[onglet] || "fiche-g";
-        aller(pagesFiche[cle === "dev-g" && !modeDev() ? "fiche-g" : cle]);
+        aller(pagesFiche[PAGE_ONGLET[onglet] || "fiche-g"]);
     }
     return true;
 }
@@ -1965,8 +1956,6 @@ function agir(cible) {
         ecrire(h, { Equip_Stock: null }).then(ok => { if (ok && img && typeof window.oublierImages === "function") window.oublierImages([img], "objet lâché"); });
         return;
     }
-    if (fa === "dev") { son(); poserLesPages(); rangerDev(); aller(pagesFiche["dev-g"]); return; }
-    if (fa === "retour-inventaire") { son(); aller(pagesFiche["inv-g"]); return; }
 }
 async function basculerMemoire(id) {
     const h = herosParId(heros);

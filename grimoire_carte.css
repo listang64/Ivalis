@@ -15,16 +15,6 @@
 #calque-zones-livre.edition .region-bord { pointer-events: stroke; }
 #calque-zones-livre .region-numero { font-size: 22px; }
 
-/* Les onglets du bouton rouge. */
-.dev-onglets { display: flex; gap: 6px; margin: -2px 0 10px; }
-.dev-onglet { flex: 1; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-family: 'Cinzel', serif; font-weight: bold; font-size: 13px;
-  color: #7a0d0d; background: transparent; border: 1px solid #a01212; }
-.dev-onglet.choisi { color: #fff; background: #a01212; border-color: #6d0808; }
-#dev-onglet-ancien[hidden], #dev-onglet-nouveau[hidden] { display: none; }
-/* (v520) Les petits boutons sont en bas à droite : la popup s'ouvre vers le haut (style.css), sans passer sous la bande du haut. */
-#menu-navigation-bas.nav-livre .popup-regions-dev {
-  /* (v311) elle s'arrête avant le bord de l'écran, et défile */
-  max-height: calc(var(--app-h, 100vh) - 120px - var(--marge-haute)); }
 /* (v564) Les régions de la carte du monde : le nom de la région sous le numéro de la boîte ; dans la fenêtre du
    descriptif, le numéro de la boîte et le choix de sa région. */
 #calque-zones-livre .region-nom-zone { font-size: 13px; font-weight: normal; }
@@ -205,7 +195,7 @@ body:has(#calque-zones-livre.visible.edition-noms) .note-lieu { pointer-events: 
 }
 
 /* Le mode gestion consulte les polygones, le mode tracé reste indépendant. */
-#ecran-grimoire:has(#barre-regions:not([hidden])) #sous-menu-livre { visibility:hidden; pointer-events:none; }
+#ecran-grimoire:has(#barre-regions:not([hidden])) :is(#sous-menu-livre, .barre-dev) { visibility:hidden; pointer-events:none; }
 #calque-zones-livre.gestion-fixe .region-forme { cursor:pointer; touch-action:none; fill:#34231233; stroke:#ffe5a1; }
 #calque-zones-livre.gestion-fixe .region-forme:hover { fill:#e6ab3759; }
 #calque-zones-livre.gestion-fixe .region-numero { pointer-events:none; }

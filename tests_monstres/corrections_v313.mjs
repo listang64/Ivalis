@@ -320,11 +320,10 @@ await section(async () => {
   // Le mode DEV : le lien souligné, et les pages du panneau DEV.
   await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); window.GRIMOIRE_FICHES.majPlus(); });
   await p.waitForTimeout(1500);
-  const lien = await p.evaluate(() => { const l = document.querySelector("#grimoire-fiches-inv-d .lien-dev"); return l ? { t: l.textContent, s: getComputedStyle(l).textDecorationLine } : null; });
-  verifier("en mode DEV, un petit « Dev » souligné en bas", !!lien && lien.t === "Dev" && /underline/.test(lien.s), JSON.stringify(lien));
-  await cliquer("#grimoire-fiches-inv-d .lien-dev"); await p.waitForTimeout(2500); await pose();
-  const dev = await p.evaluate(() => ({ alter: !!document.querySelector("#grimoire-fiches-dev-g #dev-mod-pv, #grimoire-fiches-dev-d #dev-mod-pv"), nom: !!document.querySelector(".page-dev #dev-nom-perso") }));
-  verifier("il mène aux pages du panneau DEV (les mêmes outils que l'onglet DEV)", (await ici()) === "dev-g" && dev.alter && dev.nom, JSON.stringify(dev));
+  // (v701) Plus de double page DEV : les outils de la fiche sont dans le bouton DEV du bandeau.
+  await p.evaluate(() => { window.MENU_DEV.actualiser(); window.MENU_DEV.ouvrir(); }); await p.waitForTimeout(300);
+  const dev = await p.evaluate(() => ({ alter: !!document.querySelector("#panneau-dev #dev-mod-pv"), nom: !!document.querySelector("#panneau-dev #dev-nom-perso"), lien: !!document.querySelector(".lien-dev") }));
+  verifier("les outils DEV de la fiche sont dans le bouton DEV", dev.alter && dev.nom && !dev.lien, JSON.stringify(dev));
   await cap("v313_dev");
   await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); });
 });

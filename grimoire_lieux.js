@@ -318,7 +318,7 @@ function htmlActions(e) {
         ? `<button type="button" class="cartel-atlas bouton-lieux" data-action="lieux" data-li="aller" data-id="${echapper(e.id)}"${occupe || departBloque() ? " disabled" : ""}>Y aller${j ? ` <small>(≈ ${j} jour${j > 1 ? "s" : ""})</small>` : ""}</button>`
         : `<button type="button" class="cartel-atlas bouton-lieux" data-action="lieux" data-li="chercher" data-id="${echapper(e.id)}"${occupe || departBloque() ? " disabled" : ""} title="Le groupe sait seulement qu'il existe : trois jours de recherche au plus, une fois sur place">Chercher ce lieu</button>`;
     const dev = estDev() && (r || e.Position)
-        ? `<button type="button" class="bouton-dev-clan" data-action="lieux" data-li="teleporter" data-id="${echapper(e.id)}">Téléporter ici (DEV)</button>` : "";
+        ? `<button type="button" data-dev="Téléporter le groupe ici" data-action="lieux" data-li="teleporter" data-id="${echapper(e.id)}"></button>` : "";
     return `<div class="actions-lieux">${bouton}${occupe ? `<small class="note-lieux">Un voyage est déjà en cours.</small>` : ""}${dev}</div>`;
 }
 // Les deux planches sont téléchargées une fois pour toutes les fiches du livre.

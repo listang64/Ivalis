@@ -272,8 +272,8 @@ await section(async () => {
   verifier("plus aucune fonction des outils régionaux (villages, pastilles, titre, terrains, cascade de suppression)", restes.length === 0, restes.join(", "));
   verifier("plus de bloc DEV de la carte régionale dans la page", await p.evaluate(() => !document.getElementById("regions-dev-carte") && !document.getElementById("btn-generer-villages")));
   verifier("…mais les terrains se lisent encore (le voyage s'en sert)", await p.evaluate(() => typeof window.pointSurTerrainRegion === "function" && typeof window.terrainsRegion === "function"));
-  const dev = await p.evaluate(() => (document.getElementById("dev-onglet-nouveau") || {}).textContent || "");
-  verifier("le popup DEV, onglet « Nouveau » : « Les régions de la carte du monde »", /Les régions de la carte du monde/.test(dev) && /ouvre sa région/.test(dev), dev.slice(0, 80));
+  const dev = await p.evaluate(() => (document.getElementById("outils-dev-carte") || {}).textContent || "");
+  verifier("le bouton DEV (v701), sur la carte du monde : « Les régions »", /Les régions/.test(dev) && /ouvre sa région/.test(dev), dev.slice(0, 80));
 });
 
 // =========================================================================
@@ -603,7 +603,7 @@ await section(async () => {
     await cliquer(barre + " [type=submit]");
   };
   const zones = JSON.stringify(await docs("Carte_Livre/Zones"));
-  await p.evaluate(() => { window.basculerDevMode(true); window.basculerPopupRegions(true); });
+  await p.evaluate(() => { window.basculerDevMode(true); window.MENU_DEV.ouvrir(); });
   await cliquer("#btn-noms-carte");
   const { NOMS_MONDE } = await import(path.join(RACINE, "noms_monde.js"));
   verifier("les 14 légendes sont disponibles sans données distantes",
@@ -713,11 +713,11 @@ await section(async () => {
     ctx.drawImage(image, 0, 0);
     const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
     window.basculerDevMode(true);
-    window.basculerPopupRegions(true);
+    window.MENU_DEV.ouvrir();
     const stable = masques().every(m => m === gauche);
     const menu = !!document.querySelector("#btn-noms-carte") &&
       !document.querySelector("#btn-pinceau-carte, #pinceau-carte, .surface-pinceau");
-    window.basculerPopupRegions(false);
+    window.MENU_DEV.fermer();
     window.basculerDevMode(false);
     return {
       partage: gauche === droite && gauche.includes(image.src) && stable && masques().every(m => m === gauche),
@@ -742,8 +742,7 @@ await section(async () => {
   const chemin = "Carte_Livre/Zones_Monde_581";
   await p.evaluate(() => {
     window.basculerDevMode(true);
-    window.GRIMOIRE_CARTE.choisirOnglet("nouveau");
-    window.basculerPopupRegions(true);
+    window.MENU_DEV.ouvrir();
     // Fiche créée entre-temps par un autre poste, absente de la liste locale.
     window.__docs["Cartes_Regionales/14"] = { Numero: 14, Nom: "Les collines", Description: "À préserver" };
   });
@@ -757,7 +756,7 @@ await section(async () => {
     await p.evaluate(() => window.__docs["Cartes_Regionales/14"].Description === "À préserver" &&
       window.CARTES_REGIONALES[15].nom === "Îles du nord") &&
     JSON.stringify(avant) === JSON.stringify(await p.evaluate(c => window.__docs[c], chemin)));
-  await p.evaluate(() => { window.basculerPopupRegions(false); window.GRIMOIRE_CARTE.ouvrirRegionDeZone(12); });
+  await p.evaluate(() => { window.MENU_DEV.fermer(); window.GRIMOIRE_CARTE.ouvrirRegionDeZone(12); });
   await p.fill("#descriptif-region-texte", "Le volcan est éteint.");
   await cliquer("#region-renommer");
   await envoyer("Volcanisse & les brumes");
@@ -784,7 +783,7 @@ await section(async () => {
   await p.evaluate(async () => {
     await window.fermerDescriptifRegion();
     await window.GRIMOIRE_CARTE.lierRegion(9, 0);
-    window.basculerPopupRegions(true);
+    window.MENU_DEV.ouvrir();
   });
   await cliquer("#btn-exporter-zones");
   const code = await p.inputValue(".export-noms-carte textarea", {timeout: 3000});
@@ -801,7 +800,7 @@ await section(async () => {
   const [fichier] = await Promise.all([p.waitForEvent("download", {timeout: 4000}), cliquer(".export-noms-carte a")]);
   verifier("le JSON téléchargé et le code affiché sont identiques", fs.readFileSync(await fichier.path(), "utf8") === code);
   await cliquer(".nom-fermer");
-  await p.evaluate(() => { window.basculerPopupRegions(false); window.basculerDevMode(false); });
+  await p.evaluate(() => { window.MENU_DEV.fermer(); window.basculerDevMode(false); });
   await cliquer("#btn-gerer-regions");
   verifier("gestion indisponible hors DEV", !await p.isVisible("#gestion-regions"));
 });

@@ -109,10 +109,7 @@
 }
 .fi-voile .fi-fermer,.fi-suite button { color:#eabc71; border-radius:50%; border:1px solid #eabc71; background:#0d1010b0;
     box-shadow:inset 0 0 0 3px #151007,inset 0 0 0 4px #986d3a; font:normal 30px/1 Georgia,serif; }
-.fi-voile .fi-fermer { position:absolute; top:4%; right:3%; width:clamp(38px,3.3vw,54px); aspect-ratio:1; }
-.fi-voile .fi-dev { position:absolute; top:calc(4% + clamp(38px,3.3vw,54px) + 14px); right:calc(3% + clamp(38px,3.3vw,54px)/2 - 15px);
-    width:30px; height:30px; display:grid; place-items:center; }
-.fi-dev svg { width:22px; fill:none; stroke:#ff4a3a; stroke-width:1.9; stroke-linejoin:round; filter:drop-shadow(0 1px 2px #000); }
+.fi-voile .fi-fermer { position:absolute; top:calc(var(--haut-frise) + 14px); right:3%; width:clamp(38px,3.3vw,54px); aspect-ratio:1; }
 /* Une plaque à deux pointes : le métal dessous, le fond en retrait, un filet qui se perd vers les
    bouts. Chaque plaque a sa propre découpe, rien ne passe par-dessus sa voisine. */
 .fi-regard { position:absolute; left:548px; bottom:26px; width:560px; height:54px; display:flex; gap:10px; }
@@ -149,5 +146,4 @@
 .fi-voile h2,.fi-voile h3 { font-family:Cinzel,Georgia,serif !important; }
 .fi-voile .fi-texte,.fi-voile .fi-fermer { font-family:Georgia,serif !important; }
 /* Le raccourci de la carte occupe le même coin que l’accès historique. */
-body:has(.fi-voile) #conteneur-regions-dev { display:none !important; }
 .fi-voile:has(.fi-suite:not([hidden])) h2::after { width:104px; }

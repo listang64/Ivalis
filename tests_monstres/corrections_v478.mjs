@@ -177,7 +177,7 @@ await p.evaluate(() => {
 
 titre("4. LE BOUTON DEV : THÉMÈS ET LE CAMP, EN FORÊT DES MURMURES");
 await section(async () => {
-  const bouton = await p.evaluate(() => { const b = document.getElementById("btn-camp-dev"), r = document.getElementById("btn-regions-dev");
+  const bouton = await p.evaluate(() => { const b = document.getElementById("btn-camp-dev"), r = document.getElementById("btn-dev");
     return { existe: !!b, voisin: !!(b && r && b.parentNode === r.parentNode), visible: !!(b && b.getBoundingClientRect().width > 0) }; });
   // (v494) Nico : « virer le bouton provisoire DEV » — le camp naît avec la partie (v490).
   verifier("plus de bouton DEV provisoire du camp", !bouton.existe, JSON.stringify(bouton));

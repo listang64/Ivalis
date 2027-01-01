@@ -31,7 +31,7 @@
 //  quitte (on ne l'atteint plus en tournant les pages depuis les Aventuriers).
 // =========================================================================
 
-import { ouvrirConstellation } from "./constellation.js?v=4";
+import { ouvrirConstellation } from "./constellation.js?v=5";
 
 const G = () => window.GRIMOIRE;
 const S = () => window.SOCIAL;
@@ -215,8 +215,8 @@ function htmlGauche() {
         ${estHeros(id) ? "" : `${a.memoire ? `<div class="sous-titre-liens">Sa mémoire à long terme</div><p class="memoire-liens">${echapper(a.memoire)}</p>` : ""}
         <div class="sous-titre-liens">Ses souvenirs</div>
         ${souvenirs ? `<ul class="souvenirs-liens">${souvenirs}</ul>` : `<p class="fiche-attente">Pas encore de souvenir.</p>`}`}
-        ${a.type === "pnj" && modeDev() && window.RECRUTEMENT && window.RECRUTEMENT.avecCamp() && !(((window.CAMP.lire() || {}).Membres || {})[id]) ? `<button type="button" class="supprimer-pnj-liens recruter-pnj-liens" data-action="liens" data-cb="recruter-dev" data-id="${echapper(id)}" title="Le faire entrer dans le camp, comme s'il avait été recruté (DEV)">Forcer son recrutement dans le camp</button>` : ""}
-        ${a.type === "pnj" && modeDev() ? `<button type="button" class="supprimer-pnj-liens" data-action="liens" data-cb="supprimer-pnj" data-id="${echapper(id)}" title="Supprimer ce PNJ de la partie (DEV)">Supprimer ce PNJ</button>` : ""}
+        ${a.type === "pnj" && modeDev() && window.RECRUTEMENT && window.RECRUTEMENT.avecCamp() && !(((window.CAMP.lire() || {}).Membres || {})[id]) ? `<button type="button" data-dev="Forcer le recrutement de ${echapper(nomDe(id))} dans le camp" data-action="liens" data-cb="recruter-dev" data-id="${echapper(id)}"></button>` : ""}
+        ${a.type === "pnj" && modeDev() ? `<button type="button" data-dev="Supprimer ${echapper(nomDe(id))} de la partie" data-action="liens" data-cb="supprimer-pnj" data-id="${echapper(id)}"></button>` : ""}
       </div>${(window.GRIMOIRE_FICHES && window.GRIMOIRE_FICHES.FLECHE_DEFILE) || ""}`;
 }
 
@@ -245,8 +245,8 @@ function htmlEncart(choix) {
         const [min, max] = P.BORNES[axe], v = P.nombre(a[axe]);
         const regle = dev && vue.regle === axe;
         return `<div class="axe-liens${dev ? " avec-roue" : ""}"><span>${P.NOMS_AXES[axe]}</span><b>${signe(v)}</b><span class="barre-liens"><i class="${v < 0 ? "neg" : ""}" style="width:${((v - min) / (max - min) * 100).toFixed(1)}%"></i></span>
-          ${dev ? `<button type="button" class="roue-liens${regle ? " ouverte" : ""}" data-action="liens" data-cb="roue" data-axe="${axe}" title="Régler ${echapper(P.NOMS_AXES[axe])} (DEV)" aria-label="Régler ${echapper(P.NOMS_AXES[axe])}">${ROUE}</button>` : ""}</div>
-          ${regle ? `<div class="reglette-liens"><input type="range" class="curseur-liens" min="${min}" max="${max}" step="1" value="${Math.round(v)}" data-axe="${axe}"><output>${signe(v)}</output></div>` : ""}`;
+          ${dev ? `<button type="button" data-dev-place class="roue-liens${regle ? " ouverte" : ""}" data-action="liens" data-cb="roue" data-axe="${axe}" title="Régler ${echapper(P.NOMS_AXES[axe])} (DEV)" aria-label="Régler ${echapper(P.NOMS_AXES[axe])}">${ROUE}</button>` : ""}</div>
+          ${regle ? `<div class="reglette-liens" data-dev-place><input type="range" class="curseur-liens" min="${min}" max="${max}" step="1" value="${Math.round(v)}" data-axe="${axe}"><output>${signe(v)}</output></div>` : ""}`;
     }).join("");
     // (v417) Nico : « les derniers changements, oui, mais en rapport avec le personnage en
     // question » : seulement ce qui s'est passé ENTRE les deux (l'un a agi envers l'autre) ;

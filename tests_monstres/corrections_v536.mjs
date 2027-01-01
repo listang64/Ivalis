@@ -247,7 +247,7 @@ await section(async () => {
       await GRIMOIRE_LIENS.ouvrir({ id: "H1", exact: true });
       const vue = document.querySelector(".fi-voile"), el = s => vue.querySelector(s);
       const resultat = { pages: GRIMOIRE_LIENS.pages().length, humeur: el(".fi-humeur").textContent,
-        nombre: vue.querySelectorAll(".fi-reseau button").length, dev: !!el(".fi-dev") };
+        nombre: vue.querySelectorAll(".fi-reseau button").length, dev: !!el("[data-dev]") };
       el(".fi-suite button:last-child").click();
       resultat.suite = vue.querySelectorAll(".fi-reseau button").length;
       el(".fi-suite button:first-child").click();
@@ -260,7 +260,7 @@ await section(async () => {
       resultat.centre = el("h3").textContent;
       localStorage.setItem("ivalis_DEV_MODE", "on");
       window.dispatchEvent(new Event("ivalis-mode-dev"));
-      resultat.ancien = !!el(".fi-dev");
+      resultat.ancien = !!el("[data-dev]");
       document.querySelector("#menu-livre").click();
       resultat.ferme = !vue.isConnected;
       return resultat;

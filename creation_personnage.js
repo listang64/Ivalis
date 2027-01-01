@@ -625,7 +625,7 @@ window.appliquerModificateursDev = async function() {
         return;
     }
 
-    const btn = document.querySelector("#onglet-dev button[onclick*='appliquerModificateursDev']");
+    const btn = document.querySelector("button[onclick*='appliquerModificateursDev']");
     const txtOriginal = btn.innerText;
     btn.innerText = "Altération en cours...";
     btn.style.pointerEvents = "none";

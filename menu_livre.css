@@ -3,9 +3,10 @@
 :is(#ecran-grimoire, #fenetre-combat) {
   --haut-menu-livre: clamp(44px, 4.4vw, 72px);
   --bas-menu-livre: calc(var(--marge-haute, 0px) + var(--haut-menu-livre));
+  --haut-frise: clamp(40px, calc(.85 * var(--haut-menu-livre)), 60px);
 }
 #ecran-grimoire:not(.visible) .menu-livre,
-#ecran-grimoire:not(.en-partie) :is(#menu-livre, #sous-menu-livre, .bandeau-son) { display: none; }
+#ecran-grimoire:not(.en-partie) :is(#menu-livre, #sous-menu-livre, .barre-dev, .panneau-dev, .bandeau-son) { display: none; }
 .menu-livre {
   --h: var(--haut-menu-livre);
   position: absolute; inset: 0 0 auto; z-index: 75; box-sizing: border-box;
@@ -19,7 +20,7 @@
 }
 /* (v668) Nico : « quand le bandeau menu apparaît, fais-le apparaître en glissant du haut ». La frise
    (#sous-menu-livre) descend avec lui. `translate` et non `transform`, que la frise utilise déjà. */
-#menu-livre, #sous-menu-livre { animation: descente-menu .6s cubic-bezier(.2,.72,.24,1); }
+#menu-livre, #sous-menu-livre, .barre-dev { animation: descente-menu .6s cubic-bezier(.2,.72,.24,1); }
 @keyframes descente-menu { from { translate: 0 calc(-2.2 * var(--bas-menu-livre)); } }
 .menu-livre button {
   margin: 0; border: 0; border-radius: 0; background: none;
@@ -175,23 +176,27 @@
   .onglet-livre { gap: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #menu-livre, #sous-menu-livre { animation: none; }
+  #menu-livre, #sous-menu-livre, .barre-dev { animation: none; }
   .menu-livre *, .menu-livre *::before, .menu-livre *::after { animation: none !important; transition: none !important; }
 }
 #ecran-grimoire .bandeau-son { top: var(--bas-menu-livre); padding-top: 1.1vw; }
 
 /* Le métal biseauté de la frise passe derrière la corniche du menu. */
-#sous-menu-livre {
+#sous-menu-livre, .barre-dev {
   --biseau: clamp(14px, 1.6vw, 29px);
+  position: absolute; z-index: 68; top: calc(var(--bas-menu-livre) - 2px);
+  height: var(--haut-frise); width: max-content; filter: drop-shadow(0 4px 5px #090503b8);
+}
+/* La frise reste au milieu, sauf si elle toucherait la barre DEV (--place-dev : sa largeur, posée par menu_dev.js). */
+#sous-menu-livre {
   --decoupe: polygon(0 0, 100% 0, calc(100% - var(--biseau)) 100%, var(--biseau) 100%);
-  position: absolute; z-index: 68; top: calc(var(--bas-menu-livre) - 2px); left: 50%;
-  height: clamp(40px, calc(.85 * var(--haut-menu-livre)), 60px);
-  width: max-content; max-width: 97%; filter: drop-shadow(0 4px 5px #090503b8);
-  transform: translate(-50%, calc(-100% - 12px)); visibility: hidden; pointer-events: none;
+  --milieu: min(50vw - 50%, 100vw - var(--place-dev, 0px) - 100%);
+  left: 0; max-width: min(97%, calc(100% - var(--place-dev, 0px)));
+  transform: translate(var(--milieu), calc(-100% - 12px)); visibility: hidden; pointer-events: none;
   transition: transform .28s cubic-bezier(.45,0,.7,1), visibility 0s .28s;
 }
 #sous-menu-livre.sorti {
-  transform: translate(-50%, 0); visibility: visible; pointer-events: auto;
+  transform: translate(var(--milieu), 0); visibility: visible; pointer-events: auto;
   transition: transform .4s cubic-bezier(.2,.72,.24,1);
 }
 .frise-livre {
@@ -254,10 +259,22 @@
   color: #ffe9ab; text-shadow: 0 1px 3px #190c02;
   box-shadow: inset 0 -2px 0 #dbac57;
 }
-.piste-frise button:is([data-cle="forcer-lecture"], [data-cle="forcer-poi"]) {
-  width: 32px; padding: 0; justify-content: center;
-}
-.piste-frise button:is([data-cle="forcer-lecture"], [data-cle="forcer-poi"]) svg {
-  width: 14px; fill: #ff5454; fill-rule: evenodd; stroke: none;
-  filter: drop-shadow(0 0 3px #960800);
-}
+
+/* (v701) LA BARRE DEV, collée au bord droit sous le bandeau : le mot DEV en rouge (mode DEV), et la roue des
+   Paramètres. Le panneau s'ouvre dessous ; son parchemin : style.css, .panneau-dev. */
+.barre-dev { --decoupe: polygon(0 0, 100% 0, 100% 100%, var(--biseau) 100%); right: 0; }
+body:has(.fi-voile) .barre-dev { z-index: 74; }
+.barre-dev .frise-livre { padding-right: calc(6px + env(safe-area-inset-right, 0px)); }
+.barre-dev .frise-livre::before, .barre-dev .frise-livre::after { right: 0; }
+#btn-dev { padding: 0 .8em; color: #ff5a45; text-shadow: 0 1px 3px #190400, 0 0 9px #c01c08; }
+#btn-dev:is(:hover, [aria-expanded="true"]) { color: #ff8d7b; }
+.barre-dev .roue-parametres { inset: auto; width: 42px; padding: 0; transition: none; }
+.barre-dev .roue-parametres::before { content: none; }
+.barre-dev .roue-parametres svg { width: 21px; height: 21px; stroke: none; fill: #c9bfb2; }
+.panneau-dev { position: absolute; z-index: 77; right: calc(8px + env(safe-area-inset-right, 0px)); width: min(320px, 92vw);
+  top: calc(var(--bas-menu-livre) + var(--haut-frise) + 6px); max-height: calc(100% - var(--bas-menu-livre) - var(--haut-frise) - 20px); }
+#btn-dev[hidden], .panneau-dev[hidden], .interrupteur-dev[hidden], [data-dev], body:not(.outils-dev-visibles) [data-dev-place] { display: none !important; }
+.interrupteur-dev { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid #8a6a2a80; }
+/* (v701) Nico : « quitte à ce que la popup DEV prenne plus de place » : la fiche a tous ses outils sous les yeux. */
+.panneau-dev:has(.fiche-dev:not([hidden])) { width: min(780px, 96vw); }
+.fiche-dev { margin-bottom: 8px; }

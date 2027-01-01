@@ -199,17 +199,13 @@ await section(async () => {
   const r = await p.evaluate(() => {
     const nav = document.getElementById("menu-navigation-bas"), rc = nav.getBoundingClientRect();
     return { parent: nav.parentNode.id, vue: getComputedStyle(nav).display !== "none" && rc.width > 0 && rc.bottom <= innerHeight && rc.right <= innerWidth,
-             dev: !!nav.querySelector("#conteneur-regions-dev"), icones: [...nav.querySelectorAll(".icone-nav")].map(i => i.alt) };
+             icones: [...nav.querySelectorAll(".icone-nav")].map(i => i.alt) };
   });
   // v312 — Nico : « vire tous les boutons en haut à droite de l'écran (sauf le bouton
   // DEV) » ; le son passe dans les Paramètres, la maison devient le marque-page ≡,
   // la porte le bouton « Quitter » du menu principal.
   const icones = await p.evaluate(() => [...document.querySelectorAll("#menu-navigation-bas .icone-nav")].map(i => i.getBoundingClientRect().width));
   verifier("hors partie, les petits boutons vivent dans le grimoire ; v312 : le volume, la maison et la porte n'y sont plus", r.parent === "ecran-grimoire" && icones.every(w => w === 0), JSON.stringify({ ...r, icones }));
-  verifier("… le DEV rouge reste avec eux", r.dev);
-  await p.evaluate(() => { document.getElementById("conteneur-regions-dev").style.display = "flex"; });
-  const dev = await centre("#btn-regions-dev");
-  verifier("le DEV rouge s'y montre aussi (en mode DEV), au-dessus du livre", await dans(dev.x, dev.y, "#btn-regions-dev"));
   // Sur un chapitre : le marque-page ≡ ramène au journal, sans fenêtre de confirmation.
   await cliquer("#grimoire-btn-compte");
   await p.waitForTimeout(800);
@@ -246,7 +242,6 @@ await section(async () => {
   verifier("v395 : « Quitter le jeu » (menu principal) : un papier sort à droite du livre, sans popup", q.vue && q.dessus && q.texte === "Quitter le jeu ?" && q.modale === "none", JSON.stringify(q));
   await cliquer("#grimoire-quitter-non");
   await p.waitForTimeout(600);
-  await p.evaluate(() => { document.getElementById("conteneur-regions-dev").style.display = "none"; });
 });
 
 // =========================================================================

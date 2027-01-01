@@ -176,7 +176,8 @@ await testerEnPartie(async ({p, wait, select})=>{
     // Retour au groupe entier, vote du narrateur et vote de départ.
     await p.evaluate(()=>{delete PARTIE_DATA.Expedition;PERSOS_JOUEURS_PARTIE.splice(2);livreRecitPartie(PARTIE_DATA);GRIMOIRE_RECIT.rendre()})
     await wait(500)
-    if(await p.locator('[data-cle="forcer-lecture"]').count())await p.click('[data-cle="forcer-lecture"]')
+    assert.equal(await p.locator('[data-cle="forcer-lecture"]').count(),0)   // (v701) dans le bouton DEV
+    if(await p.locator('#btn-dev').isVisible()){await p.click('#btn-dev');const f=p.locator('#boutons-dev button',{hasText:'Terminer la lecture'});if(await f.count())await f.click();await p.click('.popup-regions-fermer')}
     await wait(300)
     const choisir=async cle=>{await p.click('.actions-rp');await p.click(`#recit-actions [data-cle=${cle}]`);assert.equal(await p.locator('#recit-actions').isVisible(),false)}
     const changer=async id=>p.evaluate(id=>{localStorage.setItem('ID_JOUEUR_COURANT',id);livreRecitPartie(PARTIE_DATA);GRIMOIRE_RECIT.rendre()},id)

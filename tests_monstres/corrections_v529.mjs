@@ -205,10 +205,11 @@ await section(async () => {
     window.GRIMOIRE_RECIT.allerAuSommaireDuRecit();
   });
   await p.waitForTimeout(2500);
-  const avant = await p.evaluate(() => !!document.querySelector("[data-reset-chapitre]"));
-  await p.click(".roue-sommaire"); await p.waitForTimeout(500);
+  const avant = await p.evaluate(() => getComputedStyle(document.querySelector("[data-reset-chapitre]")).display !== "none");
+  await p.evaluate(() => document.body.classList.add("outils-dev-visibles"));   // (v701) l'interrupteur du bouton DEV
+  await p.waitForTimeout(500);
   const bouton = await p.evaluate(() => { const b = document.querySelector("[data-reset-chapitre]"); return b && { texte: b.textContent, ligne: !!b.closest(".ligne-sommaire-dev") && !!b.closest(".ligne-sommaire-dev").querySelector(".ligne-sommaire.courant") }; });
-  verifier("la roue rouge ouverte : un « ↺ » sur la ligne du chapitre en cours (et pas avant)", !avant && bouton && bouton.texte === "↺" && bouton.ligne, JSON.stringify(bouton));
+  verifier("l'interrupteur DEV allumé : un « ↺ » sur la ligne du chapitre en cours (et pas avant)", !avant && bouton && bouton.texte === "↺" && bouton.ligne, JSON.stringify(bouton));
   await cap("v529-reset");
   await p.click("[data-reset-chapitre]"); await p.waitForTimeout(800);
   const r = await p.evaluate(() => Object.entries(window.__docs).filter(([k]) => k.startsWith("Messages_Chat/")).map(([k, v]) => [k.split("/")[1], v.ID_Partie, v.Texte, !!v.Est_Narration_IA]));

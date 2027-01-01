@@ -185,7 +185,7 @@ function htmlGauche(camp, gr, mien) {
         <ul class="liste-clan defile-fiche">${joueurs.map(id => ligne(id, camp, mien)).join("")}${gr.narrateur ? ligne(gr.narrateur, camp, mien, true) : ""}</ul>
         ${joueurs.length ? "" : '<p class="vide-clan">Aucun héros pour le moment.</p>'}
         ${frise}
-        ${estDev() ? `<div class="outils-dev-clan"><button type="button" class="lien-fiche creer-clan bouton-dev-clan" data-action="membres" data-mb="creer" title="Créer un nouveau personnage : l'ancien est effacé une fois le nouveau créé">Remplacer son personnage (DEV)</button><button type="button" class="lien-fiche recruter-clan bouton-dev-clan" data-action="membres" data-mb="recruter-dev" title="Une recrue au peuple tiré au hasard ; sa fiche s'ouvre sur son installation">+ Recruter un PNJ (DEV)</button></div>
+        ${estDev() ? `<button type="button" data-dev="Remplacer son personnage" data-action="membres" data-mb="creer"></button><button type="button" data-dev="+ Recruter un PNJ" data-action="membres" data-mb="recruter-dev"></button>
         <p class="note-membres" data-note-membres aria-live="polite"></p>` : ""}
       </div>`;
 }

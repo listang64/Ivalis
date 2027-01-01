@@ -243,16 +243,6 @@
 .objet-alerte { font-size: calc(var(--u) * 2.7); color: #6b1a10; }
 .objet-actions { display: flex; gap: calc(var(--u) * 4); justify-content: flex-end; }
 .objet-actions .lien-fiche { align-self: auto; font-size: calc(var(--u) * 3) !important; }
-.lien-dev { margin-top: auto; align-self: flex-end; font-size: calc(var(--u) * 2.8) !important; color: #8a1a10 !important; text-decoration: underline;
-  text-underline-offset: 0.18em; opacity: 0.8; }
-
-/* ---------------------------- LE DEV ---------------------------- */
-.page-dev { font-size: calc(var(--u) * 3); }
-.page-dev .contenu-dev > div { margin-bottom: calc(var(--u) * 2) !important; padding: calc(var(--u) * 2) !important; border-radius: 6px !important; }
-.page-dev h3, .page-dev h4 { font-family: var(--police-titres, 'Berkshire Swash'), 'Almendra', cursive !important; font-weight: var(--poids-titres, 400) !important; }
-.page-dev input, .page-dev select { max-width: 100%; box-sizing: border-box; }
-.page-dev .titre-page-fiche { color: #8a1a10; }
-
 /* L'APPUI LONG : la note à l'encre. */
 .bulle-aide-fiche { position: absolute; z-index: 90; max-width: min(340px, 80vw); padding: 10px 14px 12px; pointer-events: none;
   background: #efe0bd; color: #2b1a0e; border: 1px solid rgba(43, 26, 14, 0.55); border-radius: 3px 8px 4px 9px;

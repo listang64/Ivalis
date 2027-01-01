@@ -83,7 +83,7 @@ function htmlGauche(d) {
         : `<div class="vote-abandon"><p><b>${echapper((v.Initiateur || {}).nom || "Un joueur")}</b> propose d'abandonner la quête (${oui}/${liste(v.Votants).length}).</p>
             <div class="boutons-abandon">${(v.Votes || {})[moi] === "oui" ? `<p class="discret">En attente des autres joueurs.</p>` : boutonLivre("abandon-oui", "J'accepte", TEINTE_ABANDON, "abandon-accepte-" + m.Id)}
             ${boutonLivre("abandon-non", "Non, on continue", TEINTE_CONTINUER, "abandon-continue-" + m.Id)}</div>
-            ${estDevMission() ? `<button type="button" class="lien-dev forcer-abandon" data-mi="abandon-forcer">Annuler (DEV : forcer le vote)</button>` : ""}</div>`;
+            ${estDevMission() ? `<button type="button" data-dev="Abandonner la quête (forcer le vote)" data-mi="abandon-forcer"></button>` : ""}</div>`;
     return `<div class="contenu-page page-mission-infos defile-fiche">
         <div class="titre-mission-en-cours">${echapper(m.Titre)}</div>
         ${estAccomplie(d) && M() && M().sceauCire ? `<div class="sceau-quete-page" title="Quête accomplie">${M().sceauCire("QUÊTE", "ACCOMPLIE", "quete-page")}</div>` : ""}

@@ -253,8 +253,7 @@ await section(async () => {
 titre("5. DEV : PASSER UN COMBAT LANCÉ, COMME S'IL ÉTAIT GAGNÉ");
 // =========================================================================
 await section(async () => {
-  const b = await p.evaluate(() => { const el = document.getElementById("btn-passer-combat-rp"); return el ? { dansNouveau: !!el.closest("#dev-onglet-nouveau"), texte: el.textContent } : null; });
-  verifier("dans le bouton DEV rouge, onglet Nouveau : « Passer le combat »", b && b.dansNouveau && /Passer le combat/.test(b.texte), JSON.stringify(b));
+  // (v701) Le bouton est dans le bouton DEV du bandeau (récit et entraînement) : corrections_v701.
   const r = await p.evaluate(async () => {
     window.__tourArgs = []; window.__ajouts = []; window.__reinit = 0;
     window.declencherTourIA = async (o) => { window.__tourArgs.push(o || null); };

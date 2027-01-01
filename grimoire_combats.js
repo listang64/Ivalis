@@ -71,9 +71,9 @@ function htmlGauche() {
         : e.prepare ? `Le champ de bataille se prépare…${c.Adversaires ? `<br><em>${echapper(c.Adversaires)}</em>` : ""}`
         : e.enCours ? `La bataille fait rage${c.Lieu && c.Lieu.Titre ? ` — ${echapper(c.Lieu.Titre)}` : ""}.`
         : "Le combat s'achève : le récit reprend…";
-    const dev = modeDev() ? `<div class="dev-combats">${e.actif
-        ? `<button type="button" class="lien-fiche dev-combat" data-action="combats" data-cb="abandonner">[DEV] Abandonner le combat du récit</button>`
-        : `<button type="button" class="lien-fiche dev-combat" data-action="combats" data-cb="forcer">[DEV] Lancer un combat du récit</button>`}</div>` : "";
+    const dev = modeDev() ? e.actif
+        ? `<button type="button" data-dev="Abandonner le combat du récit" data-action="combats" data-cb="abandonner"></button>`
+        : `<button type="button" data-dev="Lancer un combat du récit" data-action="combats" data-cb="forcer"></button>` : "";
     return `<div class="contenu-page page-combats-gauche">
         <div class="entete-combats">${LAMES}<span class="titre-page-fiche">Les combats</span></div>
         ${FLEURON}

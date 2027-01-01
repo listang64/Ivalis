@@ -136,7 +136,7 @@ await p.route('**res.cloudinary.com**', r => {
 const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
 await p.goto(base + '/index.html'); await p.waitForTimeout(1500);
 // v302 : la popup du bouton rouge a deux onglets ; ce banc travaille dans « Ancien ».
-await p.evaluate(() => { if (window.GRIMOIRE_CARTE) window.GRIMOIRE_CARTE.choisirOnglet("ancien"); });
+await p.evaluate(() => {  });
 
 // La table : une partie, deux joueurs (Thorin, Lyra), le groupe dans la
 // région 1. Trois boîtes sur la carte du monde (1 à l'ouest, 2 à l'est, 4 au
@@ -400,7 +400,7 @@ await section(async () => {
 titre("9. LES TERRAINS PRATICABLES (DEV) : LES BOÎTES RÉGIONALES");
 // =========================================================================
 await section(async () => {
-  await p.evaluate(async () => { await window.ouvrirCarteRegionale(2, { sansTransition: true }); window.basculerPopupRegions(true); });
+  await p.evaluate(async () => { await window.ouvrirCarteRegionale(2, { sansTransition: true }); window.MENU_DEV.ouvrir(); });
   await p.waitForTimeout(300);
   const r0 = await p.evaluate(() => ({ section: !!document.querySelector("#regions-dev-carte #regions-dev-terrains #case-terrains-visibles"),
     svg: getComputedStyle(document.getElementById("carte-region-terrains")).display, total: document.getElementById("terrains-dev-total").textContent }));
@@ -445,7 +445,7 @@ await section(async () => {
   await p.evaluate(() => window.choisirOutilRegion("pinceau"));
   const r3 = await p.evaluate(() => ({ e: window.editionTerrainsRegion(), svg: getComputedStyle(document.getElementById("carte-region-terrains")).display }));
   verifier("prendre le pinceau range les terrains (un seul outil à la fois)", !r3.e && r3.svg === "none");
-  await p.evaluate(() => { window.choisirOutilRegion("pinceau"); window.basculerPopupRegions(false); });
+  await p.evaluate(() => { window.choisirOutilRegion("pinceau"); window.MENU_DEV.fermer(); });
 });
 
 // =========================================================================
@@ -697,7 +697,7 @@ await section(async () => {
 titre("15. LE BOUTON DEV ROUGE : LES TAILLES DU GROUPE ET LE TÉLÉPORT");
 // =========================================================================
 await section(async () => {
-  await p.evaluate(() => { window.basculerPopupRegions(true); window.__ecrits = []; });
+  await p.evaluate(() => { window.MENU_DEV.ouvrir(); window.__ecrits = []; });
   const r0 = await p.evaluate(() => ({ monde: !!document.querySelector("#regions-dev-monde #taille-groupe-monde") && !!document.querySelector("#regions-dev-monde #btn-groupe-teleport-monde"),
                                       region: !!document.querySelector("#regions-dev-carte #taille-groupe-region") && !!document.querySelector("#regions-dev-carte #btn-groupe-teleport-region") }));
   verifier("une taille et un téléport, sur le monde comme sur la carte régionale", r0.monde && r0.region);
@@ -722,7 +722,7 @@ await section(async () => {
   const pion = await centre("pion-groupe-monde");
   verifier("un clic sur une région : le groupe y est, en base", d.Position_Groupe.Region === 4 && d.Lieu_Actuel === "" && Math.abs(pion.x - c4.x) < 1.5, JSON.stringify(d.Position_Groupe));
   // Le téléport sur une carte régionale : un village.
-  await p.evaluate(async () => { await window.ouvrirCarteRegionale(2, { sansTransition: true }); window.basculerPopupRegions(true); });
+  await p.evaluate(async () => { await window.ouvrirCarteRegionale(2, { sansTransition: true }); window.MENU_DEV.ouvrir(); });
   await p.waitForTimeout(200);
   await p.click("#btn-groupe-teleport-region");
   const v = await ecranRegion(0.7, 0.66);
@@ -742,7 +742,7 @@ await section(async () => {
   await p.evaluate(() => { localStorage.removeItem("ivalis_DEV_MODE"); window.actualiserRegionsDev(); });
   const refus = await p.evaluate(() => ({ t: window.basculerTeleportGroupe(true), s: window.reglerTailleGroupe("monde", 500) }));
   verifier("hors DEV : ni téléport, ni taille", refus.t === false && refus.s === null);
-  await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); window.actualiserRegionsDev(); window.basculerPopupRegions(false); });
+  await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); window.actualiserRegionsDev(); window.MENU_DEV.fermer(); });
 });
 
 // =========================================================================

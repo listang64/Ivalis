@@ -60,7 +60,6 @@ function laurels() {
 const palme = laurels();
 const lauriers = `<span class="fi-palmes">${palme}${palme}</span>`;
 const ligne = '<span class="fi-ligne" aria-hidden="true">✦</span>';
-const ROUE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 1h4l.5 3 1.5.6 2.5-1.7 2.6 2.6L19.4 8l.6 1.5 3 .5v4l-3 .5-.6 1.5 1.7 2.5-2.6 2.6-2.5-1.7-1.5.6-.5 3h-4l-.5-3-1.5-.6-2.5 1.7-2.6-2.6L4.6 16 4 14.5 1 14v-4l3-.5.6-1.5-1.7-2.5 2.6-2.6L8 4.6 9.5 4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0Z"/></svg>';
 const initiales = nom => String(nom || "?").trim().split(/\s+/).slice(0, 2).map(s => s[0]).join("").toUpperCase();
 let fermerActive;
 
@@ -135,10 +134,7 @@ export async function ouvrirConstellation(ecran, options, api) {
         if (!api.modeDev()) { dev?.remove(); dev = null; return; }
         if (dev) return;
         dev = document.createElement("button");
-        dev.className = "fi-dev";
-        dev.title = "DEV · Ancienne page";
-        dev.setAttribute("aria-label", dev.title);
-        dev.innerHTML = ROUE;
+        dev.dataset.dev = "Ouvrir l’ancienne page";   // (v701) repris par le bouton DEV du bandeau
         dev.onclick = () => {
             if (!api.modeDev()) return;
             fermer();

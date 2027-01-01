@@ -225,8 +225,7 @@ await section(async () => {
 titre("5. LA TÂCHE : ANNULER EN FORÇANT LE VOTE (DEV)");
 await section(async () => {
   const gm = lire("grimoire_mission.js"), mg = lire("missions_guilde.js");
-  verifier("pendant un vote d'abandon, en mode DEV : « Annuler (DEV : forcer le vote) », en rouge", /estDevMission\(\) \? `<button type="button" class="lien-dev forcer-abandon" data-mi="abandon-forcer">Annuler \(DEV : forcer le vote\)<\/button>`/.test(gm)
-    && /\.forcer-abandon \{[^}]*color: #a3201a/.test(lire("grimoire_mission.css")));
+  verifier("pendant un vote d'abandon, en mode DEV : forcer le vote, dans le bouton DEV (v701)", /estDevMission\(\) \? `<button type="button" data-dev="[^"]*forcer le vote[^"]*" data-mi="abandon-forcer">/.test(gm));
   verifier("…il termine la tâche (abandonnée) sans attendre les votes, en mode DEV seulement", /export async function forcerAbandon\(\)[\s\S]{0,200}ivalis_DEV_MODE[\s\S]{0,200}terminerMission\("abandonnee"/.test(mg) && /voterAbandon, forcerAbandon,/.test(mg));
 });
 

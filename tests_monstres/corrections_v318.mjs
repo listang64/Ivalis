@@ -288,10 +288,6 @@ await section(async () => {
   const o = await p.evaluate(() => { const pg = window.GRIMOIRE_FICHES.pages(), i = (c) => window.GRIMOIRE.indexDe(pg[c]);
     return ["fiche-g", "fiche-d", "comp-g", "comp-d", "inv-g", "inv-d", "tal-g", "tal-d", "tal2-g", "tal2-d", "forge-g", "forge-d"].map(i); });
   verifier("l'avatar et les caracs, puis les compétences, l'inventaire, les talents, la Forge", o.every((x, k) => !k || x === o[k - 1] + 1) && o[0] % 2 === 1, JSON.stringify(o));
-  await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); window.GRIMOIRE_FICHES.majPlus(); }); await p.waitForTimeout(1500);
-  const dev = await p.evaluate(() => { const pg = window.GRIMOIRE_FICHES.pages(); return [window.GRIMOIRE.indexDe(pg["forge-d"]), window.GRIMOIRE.indexDe(pg["dev-g"])]; });
-  verifier("… et le panneau DEV tout au bout", dev[1] === dev[0] + 1, JSON.stringify(dev));
-  await p.evaluate(() => { localStorage.removeItem("ivalis_DEV_MODE"); window.GRIMOIRE_FICHES.majPlus(); }); await p.waitForTimeout(800);
 });
 
 // =========================================================================

@@ -198,17 +198,16 @@ await section(async () => {
   const js = lire("grimoire_regions.js"), css = lire("grimoire_regions.css");
   verifier("le titre ne remonte plus quand une fenêtre du voyage s'écrit", !/\.page-region\.avec-voyage \.region-titre-page \{ top: 6%/.test(css));
   verifier("…la fenêtre s'écrit juste sous le titre et la jauge de réputation", /ici\.style\.top = `\$\{Math\.round\(titre\.offsetTop \+ titre\.offsetHeight \+ 10\)\}px`/.test(js));
-  verifier("le descriptif pour le MJ (DEV) : en haut de la page, hors du titre", /\$\{reputation\}<\/div>\$\{boutonDescriptif\(r\)\}`/.test(js) && /\.page-region > \.bouton-descriptif-region \{ position: absolute; top: 2\.6%/.test(css));
   const m = await p.evaluate(async () => {
     const page = document.createElement("div"); page.className = "page-region page-grimoire"; page.style.cssText = "position:relative;width:600px;height:800px;--u:6px";
-    page.innerHTML = `<div class="region-titre-page"><span class="region-nom">Forêt</span><div class="reputation-region"><span class="groupe-reputation-region">Les Lames</span></div></div><button class="bouton-descriptif-region">✎</button>`;
+    page.innerHTML = `<div class="region-titre-page"><span class="region-nom">Forêt</span><div class="reputation-region"><span class="groupe-reputation-region">Les Lames</span></div></div>`;
     document.body.appendChild(page);
-    const t = page.querySelector(".region-titre-page"), b = page.querySelector(".bouton-descriptif-region");
-    const r = { titreHaut: t.offsetTop, boutonHaut: b.getBoundingClientRect().top - page.getBoundingClientRect().top };
+    const t = page.querySelector(".region-titre-page");
+    const r = { titreHaut: t.offsetTop };
     page.classList.add("avec-voyage"); r.titreApres = t.offsetTop;
     page.remove(); return r;
   });
-  verifier("…vérifié : le titre ne bouge pas, le bouton est en haut", m.titreApres === m.titreHaut && m.boutonHaut < 40, JSON.stringify(m));
+  verifier("…vérifié : le titre ne bouge pas", m.titreApres === m.titreHaut, JSON.stringify(m));
 });
 
 titre("4. « L'INVITER EN PRIVÉ » : UN MOMENT À PART, DANS LE LIVRE");

@@ -524,6 +524,17 @@
         const feuilles = fiche ? window.GRIMOIRE_FICHES.pages() : {};
         poser("fiche", fiche ? Object.keys(PAGES_FICHE).find(cle => dans(PAGES_FICHE[cle].map(f => feuilles[f]))) || "fiche" : "");   // sur la première page, aucun n'est allumé
     }
+    // (v701) L'onglet et la page ouverts, pour le bouton DEV (menu_dev.js) ; « hors » : le sommaire et les Paramètres.
+    function section() {
+        const dans = pageDans();
+        return Object.entries({ carte: pagesCarte, regions: pagesRegions, lieux: pagesLieux, expedition: pagesGroupe, quetes: pagesMission,
+            personnages: pagesMembres, entrainement: pagesCombats, fiche: pagesFiches, liens: pagesLiens, prive: pagesPrive, recit: suite,
+            hors: [0, 1, 2, 3, 4].map(i => pages[i]) }).find(([, l]) => dans(l))?.[0] || "";
+    }
+    function pagesOuvertes() {
+        const i = pageFlip ? pageFlip.getCurrentPageIndex() : 0, g = i % 2 === 1 ? i : i - 1;
+        return [listeActuelle[g], listeActuelle[g + 1]].filter(Boolean);
+    }
     function majOngletActif() {
         const dans = pageDans();
         majSousOnglets(dans);
@@ -626,8 +637,10 @@
               <div class="piste-frise"></div>
               <button type="button" class="fleche-frise" aria-label="Défiler vers la droite"></button>
             </div>
-          </nav>`;
+          </nav>
+          ${window.MENU_DEV.HTML}`;
         window.SOUS_MENU.installer(document.getElementById("sous-menu-livre"));
+        window.MENU_DEV.installer();
         // Recaler sans glissement après une rotation ou le chargement de la police.
         const menu = document.getElementById("menu-livre");
         const recaler = () => placerCurseur(menu, true);
@@ -1148,6 +1161,11 @@
         if (!nav || !ecran) return;
         nav.classList.add("nav-livre");
         if (nav.parentNode !== ecran) ecran.appendChild(nav);
+        // (v701) Nico : « la petite roue grise en bas à gauche, à côté du bouton DEV dans le bandeau ». Hors d'une partie,
+        // il n'y a pas de bandeau : elle reste en bas à gauche.
+        const roue = document.getElementById("grimoire-btn-parametres");
+        if (roue) (enPartie ? document.querySelector("#barre-dev .frise-livre") : ecran).append(roue);
+        window.MENU_DEV.actualiser();
     }
 
     // LA SUITE DU LIVRE (v300) : les pages après l'index (un nombre pair),
@@ -1481,7 +1499,7 @@
         preparerTextures,
         ecran: () => ecran, scene: () => scene, livre: () => livre, pageFlip: () => pageFlip,
         majMenuLivre, enPartie: () => enPartie, ouvert: () => ouvert, nbPages: () => nbPages, defileEnCours: () => defileEnCours,
-        premiereDeLaSuite, PAGE_CARTE,
+        premiereDeLaSuite, PAGE_CARTE, section, pagesOuvertes,
         // (v308) les cartes régionales : leurs pages, la prise du doigt à rendre (un pincement sur la carte)
         definirRegions: (els) => { pagesRegions = (els || []).slice(); if (enPartie) definirSuite(suite); },
         // (v313) les pages des Aventuriers, et la place d'une page dans le livre

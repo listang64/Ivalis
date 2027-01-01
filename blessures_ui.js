@@ -397,7 +397,7 @@ window.actualiserBlessuresApercu = function (perso) {
     // L'onglet DEV : TOUTES les blessures (v254) — « Soigner » pour celles qui
     // attendent les soins en ville, « Retirer » pour chacune, et tout d'un coup.
     if (dev) {
-        const bouton = (classe, appel, texte) => `<button class="btn-parametres ${classe}" style="background-color: #5c1e16; border-color: #ff4c4c;"
+        const bouton = (classe, appel, texte) => `<button class="btn-parametres ${classe}"
                 onclick="jouerSonClic(); ${appel}">${texte}</button>`;
         const lignes = liste.map(inst => {
             const uid = echapper(inst.uid);

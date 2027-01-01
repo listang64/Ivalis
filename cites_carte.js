@@ -174,7 +174,7 @@ export function creerCitesCarte({ largeur, hauteur, el, estDev, pointDepuisEcran
         barre.querySelector(".fin-cites").onclick = fermer;
         bouton.onclick = () => {
             if (!estDev() || !window.GRIMOIRE?.enPartie()) return;
-            window.basculerPopupRegions(false);
+            window.MENU_DEV.fermer();
             if (edition) return fermer();
             fermerAutres();
             window.GRIMOIRE.ecran().appendChild(barre);

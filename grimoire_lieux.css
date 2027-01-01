@@ -191,7 +191,6 @@
 .pied-fiche-lieu, .actions-lieux { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5em; }
 .pied-fiche-lieu { margin: .38em 0 .55em; gap: 1em; }
 .pied-fiche-lieu button:disabled { opacity: .55; cursor: default; }
-.pied-fiche-lieu .bouton-dev-clan { color: #861f11; }
 .pied-fiche-lieu button:enabled:hover { filter: drop-shadow(0 1px 3px #ab681b); }
 .pied-fiche-lieu small { margin-left: .35em; }
 .note-lieux { font-style: italic; font-size: .93em; color: var(--terre); }

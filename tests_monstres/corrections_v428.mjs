@@ -503,13 +503,13 @@ await section(async () => {
   const txt = await G((id) => window.__docs["Recits_Textes/" + id], ids[1]);
   verifier("trois chapitres rangés ; leurs croquis, portraits et l'image du lieu gardent leur image", ids.every(Boolean) && !!txt && txt.Entrees.filter(e => e.image && e.image.Url).map(e => e.type).join() === "illustration,portrait,illustration", JSON.stringify(txt && txt.Entrees.map(e => [e.type, !!e.image])));
   await G(() => window.GRIMOIRE_RECIT.allerAuSommaireDuRecit()); await pose(); await p.waitForTimeout(800);
-  verifier("hors mode DEV : pas de roue crantée à côté du « Récit »", !(await G(() => document.querySelector(".titre-sommaire .roue-sommaire"))));
+  // (v701) Plus de roue : l'interrupteur « Afficher les outils sur la page » du bouton DEV.
+  verifier("hors mode DEV : pas de « − »", !(await G(() => document.querySelector(".moins-sommaire"))));
   await G(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); window.GRIMOIRE_RECIT.rendre(); }); await p.waitForTimeout(300);
-  const roue = await G(() => { const r = document.querySelector(".titre-sommaire .roue-sommaire"); if (!r) return null; const svg = r.querySelector("svg"); return { fill: getComputedStyle(svg).fill, w: r.getBoundingClientRect().width, t: document.querySelector(".titre-sommaire").getBoundingClientRect().height }; });
-  verifier("en mode DEV : une petite roue crantée rouge à côté du « Récit », pas encore de « − »", !!roue && /rgb\(179, 38, 30\)/.test(roue.fill) && roue.w < roue.t && !(await G(() => document.querySelector(".moins-sommaire"))), JSON.stringify(roue));
-  await cliquer(".roue-sommaire"); await p.waitForTimeout(300);
+  verifier("en mode DEV, l'interrupteur éteint : les « − » restent cachés", await G(() => getComputedStyle(document.querySelector(".moins-sommaire")).display === "none"));
+  await G(() => document.body.classList.add("outils-dev-visibles")); await p.waitForTimeout(300);
   const moins = await G(() => [...document.querySelectorAll(".moins-sommaire")].map(b => b.closest(".ligne-sommaire-dev").querySelector(".ligne-sommaire").dataset.recit));
-  verifier("un toucher : un petit « − » rouge à côté de chaque chapitre fini (pas le chapitre en cours)", moins.length === 3 && moins.every(x => x.startsWith("chap:")), JSON.stringify(moins));
+  verifier("allumé : un petit « − » rouge à côté de chaque chapitre fini (pas le chapitre en cours)", moins.length === 3 && moins.every(x => x.startsWith("chap:")), JSON.stringify(moins));
   await cap("v428_sommaire_dev");
   await G(() => { window.__effacees = []; window.IMAGES.supprimer = async (u) => { window.__effacees.push(u); return true; }; /* (v566) le service des images */ window.confirm = () => true; });
   await cliquer(`.moins-sommaire[data-supprimer="${ids[1]}"]`);
@@ -535,7 +535,7 @@ await section(async () => {
   const attendu = "Chapitre IV — Le port\n\nVaros vous toise.\n\nIl crache par terre.\n\n[🧠 Relations : Varos → Kaya : confiance −7]\n\n[🎲 Jet de Charisme : 17 +2 = 19] Kaya tente de l'apaiser.\n\nElle sourit.";
   verifier("(v463) les jets de dés au début de l'action du joueur, les fils invisibles après le paragraphe qu'ils ont fait bouger", t === attendu, JSON.stringify(t));
   await G(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); window.GRIMOIRE_RECIT.rendre(); }); await p.waitForTimeout(300);
-  verifier("le mode DEV éteint : plus de roue, plus de « − »", !(await G(() => document.querySelector(".roue-sommaire, .moins-sommaire, .copie-sommaire"))));
+  verifier("le mode DEV éteint : plus de « − »", !(await G(() => document.querySelector(".moins-sommaire, .copie-sommaire"))));
 });
 
 // =========================================================================

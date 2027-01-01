@@ -62,8 +62,7 @@ const etat = {
     heros: null,                       // le héros pour qui j'écris
     lances: new Set(), autoLances: new Set(), reecritures: new Set(),
     pnjImages: {}, notes: {}, ecouteFlip: false, minuteur: null, sonPlume: 0,
-    lu: null,                          // (v311) le dernier mot lu, sur ce poste : { e, i }
-    suppression: false                 // (v428) mode DEV : les « − » rouges du sommaire
+    lu: null                           // (v311) le dernier mot lu, sur ce poste : { e, i }
 };
 
 // ---------------------------------------------------------------------
@@ -314,6 +313,7 @@ const SVG_CERVEAU = `<svg class="cerveau-marge-svg" viewBox="0 0 40 40" aria-hid
     + `<g class="engrenage"><path d="M20 15.2 L21.3 15.4 L21.7 16.9 L23.1 17.5 L24.4 16.7 L25.3 17.6 L24.5 18.9 L25.1 20.3 L26.6 20.7 L26.6 22 L25.1 22.4 L24.5 23.8 L25.3 25.1 L24.4 26 L23.1 25.2 L21.7 25.8 L21.3 27.3 L20 27.3 L18.7 27.3 L18.3 25.8 L16.9 25.2 L15.6 26 L14.7 25.1 L15.5 23.8 L14.9 22.4 L13.4 22 L13.4 20.7 L14.9 20.3 L15.5 18.9 L14.7 17.6 L15.6 16.7 L16.9 17.5 L18.3 16.9 L18.7 15.4 Z"/>`
     + `<circle cx="20" cy="21.3" r="2.2"/></g></svg>`;
 const modeDevRecit = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
+window.addEventListener("ivalis-mode-dev", () => { if (etat.actif) rendre(); });   // (v701) les outils DEV du sommaire
 function cerveauDeMarge(cerveaux, id) {
     const lignes = cerveaux.flatMap(c => c.lignes || []);
     return `<span class="cerveau-marge" data-e="${echapper(id || "")}" data-social="${echapper(JSON.stringify(lignes))}" title="${echapper(lignes.join(" — "))}">${SVG_CERVEAU}</span>`;
@@ -601,19 +601,17 @@ function paginer(entrees) {
 // seulement ; un clic affiche des petits − rouges à côté des chapitres ; un clic sur un − 
 // supprime le chapitre du livre et de la base, avec les images qui sont dedans (sauf les
 // PNJ) ». Les chapitres finis seulement (le chapitre en cours vit dans le chat).
-const ROUE_SOMMAIRE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6c.7.2 1.3.5 1.9.9l2.3-1.3 2.4 2.4-1.3 2.3c.4.6.7 1.2.9 1.9l2.6.5v3.4l-2.6.5c-.2.7-.5 1.3-.9 1.9l1.3 2.3-2.4 2.4-2.3-1.3c-.6.4-1.2.7-1.9.9l-.5 2.6h-3.4l-.5-2.6c-.7-.2-1.3-.5-1.9-.9l-2.3 1.3-2.4-2.4 1.3-2.3c-.4-.6-.7-1.2-.9-1.9L2 13.7v-3.4l2.6-.5c.2-.7.5-1.3.9-1.9L4.2 5.6l2.4-2.4 2.3 1.3c.6-.4 1.2-.7 1.9-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg>`;
 const SVG_COPIE = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16V5a2 2 0 0 1 2-2h9"/></svg>`;
 function sommaireHtml() {
     const dev = modeDevRecit();
-    if (!dev) etat.suppression = false;
     // (v463) Nico : « quand on appuie sur la roue crantée rouge, fais aussi apparaître un petit bouton pour copier dans
     // le presse-papier tout le texte du chapitre, lancers de dés et fils invisibles compris, au bon endroit ».
-    const copier = (id, numero) => dev && etat.suppression ? `<button type="button" class="copie-sommaire" data-copier="${echapper(id)}" title="Copier le texte du chapitre (DEV)" aria-label="Copier le texte du chapitre ${echapper(romain(numero))}">${SVG_COPIE}</button>` : "";
+    const copier = (id, numero) => dev ? `<button type="button" class="copie-sommaire" data-dev-place data-copier="${echapper(id)}" title="Copier le texte du chapitre (DEV)" aria-label="Copier le texte du chapitre ${echapper(romain(numero))}">${SVG_COPIE}</button>` : "";
     // (v529) Nico : « un bouton DEV pour remettre à zéro le chapitre en cours : ça efface le chat / le livre et met juste
     // "Vous êtes au camp." » Sur la ligne du chapitre en cours, avec la roue.
-    const remettre = (id) => dev && etat.suppression && id === "courant" ? `<button type="button" class="reset-sommaire" data-reset-chapitre="1" title="Remettre le chapitre en cours à zéro (DEV)" aria-label="Remettre le chapitre en cours à zéro">↺</button>` : "";
+    const remettre = (id) => dev && id === "courant" ? `<button type="button" class="reset-sommaire" data-dev-place data-reset-chapitre="1" title="Remettre le chapitre en cours à zéro (DEV)" aria-label="Remettre le chapitre en cours à zéro">↺</button>` : "";
     const ligne = (id, numero, titre, classe, idChap) =>
-        `<div class="ligne-sommaire-dev">${dev && etat.suppression && idChap ? `<button type="button" class="moins-sommaire" data-supprimer="${echapper(idChap)}" title="Supprimer ce chapitre (DEV)" aria-label="Supprimer le chapitre ${echapper(romain(numero))}">−</button>` : ""}${remettre(id)}${copier(id, numero)}<a class="ligne-sommaire${classe ? " " + classe : ""}" data-recit="${echapper(id)}"><span class="num">${romain(numero)}</span><span class="tit">${echapper(titre)}</span></a></div>`;
+        `<div class="ligne-sommaire-dev">${dev && idChap ? `<button type="button" class="moins-sommaire" data-dev-place data-supprimer="${echapper(idChap)}" title="Supprimer ce chapitre (DEV)" aria-label="Supprimer le chapitre ${echapper(romain(numero))}">−</button>` : ""}${remettre(id)}${copier(id, numero)}<a class="ligne-sommaire${classe ? " " + classe : ""}" data-recit="${echapper(id)}"><span class="num">${romain(numero)}</span><span class="tit">${echapper(titre)}</span></a></div>`;
     const finis = etat.chapitres.map(c => ligne("chap:" + c.id, c.Numero, c.Titre || "Sans titre", "", c.id));
     // (v483) Avec un camp : l'expédition en cours, ou le camp entre deux expéditions.
     const campRecit = window.CAMP && window.CAMP.lire ? window.CAMP.lire() : null, expRecit = (window.PARTIE_DATA || {}).Expedition;
@@ -623,7 +621,7 @@ function sommaireHtml() {
     const gauche = toutes.slice(0, 8), droite = toutes.slice(8);
     return [
         `<div class="contenu-page page-sommaire">
-           <h2 class="titre-sommaire">Le récit${dev ? `<button type="button" class="roue-sommaire${etat.suppression ? " ouverte" : ""}" title="Supprimer des chapitres (DEV)" aria-label="Supprimer des chapitres">${ROUE_SOMMAIRE}</button>` : ""}</h2>
+           <h2 class="titre-sommaire">Le récit</h2>
            <svg class="fleuron" viewBox="0 0 200 24" aria-hidden="true"><path d="M 8 12 C 40 4 70 4 92 12 M 108 12 C 130 4 160 4 192 12 M 92 12 C 96 6 104 6 108 12 C 104 18 96 18 92 12 Z"/><circle cx="100" cy="12" r="2.2"/></svg>
            <div class="liste-sommaire">${gauche.join("")}</div>
          </div>`,
@@ -913,8 +911,7 @@ function creerElements() {
         if (cible.closest(".sceau-quete-recit")) { son("page-prise", 0.4); if (window.GRIMOIRE_MISSION) window.GRIMOIRE_MISSION.ouvrir(); return true; }
         const cerveau = cible.closest(".cerveau-marge");
         if (cerveau) { montrerSocial(cerveau); return true; }
-        // (v428) le mode DEV du sommaire : la roue, puis les « − » d'un chapitre
-        if (cible.closest(".roue-sommaire")) { if (modeDevRecit()) { etat.suppression = !etat.suppression; son("page-prise", 0.4); rendre(); } return true; }
+        // (v428) le mode DEV du sommaire ; (v701) montré par l'interrupteur du bouton DEV (menu_dev.js)
         const copie = cible.closest("[data-copier]");
         if (copie) { copierLeChapitre(copie.dataset.copier, copie); return true; }
         const moins = cible.closest("[data-supprimer]");
@@ -1093,7 +1090,7 @@ async function copierLeChapitre(cle, bouton) {
 // (v428) SUPPRIMER UN CHAPITRE FINI (mode DEV) : sa fiche, ses pages, ses croquis (les
 // portraits des PNJ restent : ce sont les leurs) ; les chapitres suivants reprennent les numéros.
 async function supprimerChapitre(id) {
-    if (!modeDevRecit() || !etat.suppression) return false;
+    if (!modeDevRecit()) return false;
     const fiche = etat.chapitres.find(c => c.id === id);
     if (!fiche) return false;
     if (!confirm(`Supprimer le chapitre ${romain(fiche.Numero)} « ${fiche.Titre || "Sans titre"} » du livre et de la base, avec ses images (sauf les PNJ) ?`)) return false;
@@ -1121,7 +1118,7 @@ async function supprimerChapitre(id) {
 const TEXTE_CHAPITRE_REMIS = "Vous êtes au camp.";
 async function reinitialiserChapitre() {
     const idPartie = window.ID_PARTIE_COURANTE;
-    if (!modeDevRecit() || !etat.suppression || !idPartie) return false;
+    if (!modeDevRecit() || !idPartie) return false;
     if (!confirm("Remettre le chapitre en cours à zéro ? Le chat et les pages du chapitre s'effacent ; il ne reste que « " + TEXTE_CHAPITRE_REMIS + " »")) return false;
     son("page-prise", 0.5);
     try {
@@ -1135,7 +1132,6 @@ async function reinitialiserChapitre() {
             Date_Jour: date.jour || "", Date_An: date.annee || "", Timestamp: Date.now()
         });
         console.log(`↺ [Le livre] Chapitre en cours remis à zéro (DEV) : ${ids.length} message(s) effacé(s).`);
-        etat.suppression = false;
         rendre();
         return true;
     } catch (e) { console.error("Le livre : remettre le chapitre à zéro", e); alert("Le chapitre n'a pas pu être remis à zéro : " + (e.message || e)); return false; }
@@ -1368,13 +1364,13 @@ function annoncerLecture(active) {
     try { window.dispatchEvent(new CustomEvent("ivalis-lecture", { detail: { active } })); } catch (e) {}
 }
 function actionsLecture(actions) {
-    const lecture = etatLecture();
-    if (!etat.lectureDisponible || !lecture.enAttente) return;
+    const lecture = etatLecture(), attend = etat.lectureDisponible && lecture.enAttente;
+    window.MENU_DEV?.poser("forcer-lecture", attend && { texte: "Terminer la lecture pour tous", pages: ["recit"], agir: forcerLecturePourTous });
+    if (!attend) return;
     const fini = !lecture.attenduMoi || lecture.luMoi;
     const noms = lecture.manquants.map(nomJoueurLecture).join(", ");
     actions.push({ id: "lecture", nom: fini ? "Lecture terminée · En attente de " + noms : "Terminer la lecture",
         icone: "lecture", aide: "En attente de " + noms, agir: terminerLecture, inactif: fini });
-    if (modeDevRecit()) actions.push({ id: "forcer-lecture", nom: "", icone: "engrenage", aide: "Terminer la lecture pour tous (DEV)", agir: forcerLecturePourTous });
 }
 function terminerLecture() {
     const lecture = etatLecture();

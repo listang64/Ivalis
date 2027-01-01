@@ -71,8 +71,11 @@ await testerEnPartie(async ({ p, wait }) => {
     await p.evaluate(() => document.querySelector('.fi-regard button:last-child').click())
     assert.equal(await portraits(), 0, 'l’avis d’un héros sur lui ne se montre pas')
     await p.evaluate(() => { document.querySelector('#menu-livre').click(); return GRIMOIRE_LIENS.ouvrir({ id: 'H1', exact: true }) })
-    const roue = await p.locator('.fi-dev').evaluate(e => [e.getBoundingClientRect().width, e.innerText.trim(), !!e.querySelector('svg'), e.getAttribute('aria-label')])
-    assert(roue[0] < 45 && roue[1] === '' && roue[2] && /DEV/.test(roue[3]), 'la petite roue ' + roue)
+    // (v701) « Ancienne page » : dans le bouton DEV du bandeau, par-dessus la constellation.
+    await p.tap('#btn-dev')
+    assert.deepEqual(await p.locator('#boutons-dev button').allInnerTexts(), ['Ouvrir l’ancienne page'])
+    await capture('relations-dev')
+    await p.tap('.popup-regions-fermer')
     await p.tap('.fi-toutes'); await wait(1600)
     assert.equal(await portraits(), 24, 'toutes les relations d’un coup')
     assert.equal(await p.innerText('.fi-toutes'), 'Au même endroit')

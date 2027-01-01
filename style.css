@@ -2768,13 +2768,22 @@ textarea.input-texte-parchemin {
 }
 .xp-prochain { font-size: 11.5px; color: #c2a878; margin-top: 4px; font-style: italic; }
 
-/* L'onglet DEV : les deux flèches de niveau. */
-.dev-niveau { display: flex; align-items: center; justify-content: center; gap: 18px; }
-.btn-fleche-niveau {
-    width: 52px; height: 52px; padding: 0; margin: 0; font-size: 22px; line-height: 1;
-    background-color: #5c1e16; border-color: #ff4c4c;
-}
-.dev-niveau-actuel { font-family: 'Cinzel', serif; font-size: 22px; font-weight: bold; color: #5c1e16; min-width: 120px; }
+/* L'onglet DEV de la fiche (v701) : des cartes compactes, sur une grille. Dans le livre, ses cartes sont dans le
+   panneau du bouton DEV (.fiche-dev, grimoire_fiches.js). */
+.fiche-dev:not([hidden]), #onglet-dev.actif { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-content: start; }
+.carte-dev { grid-column: span 2; padding: 8px 10px 10px; border-radius: 8px; border: 1px solid #a0121266; background: #a0121212; text-align: center; }
+.carte-dev-stats { grid-column: 1 / -1; }
+.carte-dev-moitie { grid-column: span 3; }
+.carte-dev h4 { margin: 0 0 6px; font: bold 14px 'Cinzel', serif; color: #7a0d0d; }
+.carte-dev small { font: italic 12px Georgia, serif; color: #7d5f40; }
+.carte-dev .btn-parametres { margin: 0; padding: 7px 12px; font-size: 14px; background-color: #a01212; border-color: #6d0808; box-shadow: none; }
+.carte-dev .btn-supprimer:hover { color: #ffe1d8; }
+.carte-dev .input-perso { box-sizing: border-box; min-width: 0; padding: 5px 8px; }
+.stats-dev { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; margin-bottom: 8px; }
+.stats-dev label { font: bold 13px Georgia, serif; color: #5c1e16; text-align: left; }
+.stats-dev .input-perso { width: 100%; margin-top: 2px; }
+.dev-niveau { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.dev-niveau-actuel { font-family: 'Cinzel', serif; font-size: 16px; font-weight: bold; color: #5c1e16; white-space: nowrap; }
 
 /* Le butin rappelle l'expérience gagnée. */
 .butin-xp {
@@ -3267,8 +3276,8 @@ textarea.input-texte-parchemin {
 .pose-murs-annuler { background: #3a2614; color: #f3d27a; }
 
 /* L'onglet DEV de la fiche : renommer le héros. */
-.dev-renommer { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
-.dev-renommer .input-perso { flex: 1 1 200px; max-width: 320px; margin: 0; }
+.dev-renommer { display: flex; gap: 8px; align-items: center; }
+.dev-renommer .input-perso { flex: 1; margin: 0; }
 
 /* Paramètres : un interrupteur à glissière (images des cartes de compétence). */
 .interrupteur-parametre {
@@ -4054,48 +4063,34 @@ textarea.input-texte-parchemin {
 /* =========================================
    LES RÉGIONS DE LA CARTE (v257, regions_carte.js) : des polygones en
    coordonnées de la carte (le calque suit son glissement). En jeu, invisibles,
-   et transparents au doigt sauf ceux qui ont une action ; en édition (DEV +
-   « Afficher les boîtes »), rouges, numérotés, avec leurs poignées.
+   et transparents au doigt sauf ceux qui ont une action. (v701) Les poignées
+   et les numéros servent aux boîtes de la carte du livre (grimoire_carte.css).
    ========================================= */
 #calque-regions { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; overflow: visible; }
-#calque-regions.edition { z-index: 60; }
 .region-forme { fill: transparent; stroke: none; pointer-events: none; }
 .region.active .region-forme { pointer-events: fill; cursor: pointer; }
-#calque-regions.edition .region-forme { fill: rgba(196, 28, 28, 0.2); stroke: #c41c1c; stroke-width: 2px; vector-effect: non-scaling-stroke;
-  pointer-events: fill; cursor: move; }
-#calque-regions.edition .region.selectionnee .region-forme { fill: rgba(232, 180, 40, 0.24); stroke: #f3d27a; stroke-width: 3px; }
 .region-bord { stroke: transparent; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: copy; }
 .region-bord:hover { stroke: rgba(255, 255, 255, 0.35); }
 .region-poignee { fill: #fff; stroke: #c41c1c; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: all; cursor: crosshair; }
 .region.selectionnee .region-poignee { stroke: #a8741e; }
 .region-numero { fill: #fff; stroke: #3a0d08; paint-order: stroke; font-family: 'Cinzel', serif; font-weight: bold; pointer-events: none; }
 
-/* Le bouton rouge (DEV), avec les boutons du bas à droite, et sa popup. */
-.conteneur-regions-dev { display: flex; align-items: center; }
-.btn-regions-dev { width: 40px; height: 40px; padding: 7px; border-radius: 50%; cursor: pointer; border: 2px solid #f3d27a;
-  background: radial-gradient(circle at 35% 30%, #e0473c, #a01212 60%, #6d0808); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.6);
-  transition: transform 0.15s ease, filter 0.15s ease; }
-.btn-regions-dev:hover { transform: scale(1.06); filter: brightness(1.12); }
-.btn-regions-dev:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.btn-regions-dev svg { display: block; width: 100%; height: 100%; }
-.btn-regions-dev svg path { fill: rgba(255, 255, 255, 0.18); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
-.btn-regions-dev svg rect { fill: #fff; }
-.popup-regions-dev { position: absolute; right: 0; bottom: calc(100% + 12px); width: 270px; box-sizing: border-box; padding: 12px 14px 12px;
-  max-height: calc(var(--app-h, 100vh) - 90px); overflow-y: auto; -webkit-overflow-scrolling: touch;
+/* Le panneau du bouton DEV (menu_dev.js ; sa place : menu_livre.css). */
+.panneau-dev { box-sizing: border-box; padding: 12px 14px 12px; overflow-y: auto; -webkit-overflow-scrolling: touch;
   border-radius: 10px; color: #2a1a0f; background: #f3e2b8; border: 2px solid #8a6a2a; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
-  font-family: Georgia, serif; font-size: 14px; z-index: 10; }
+  font-family: Georgia, serif; font-size: 14px; }
 /* v311 — Nico : « sur iPad, l'onglet Paramètres s'ouvre beaucoup trop grand ; dans
    Outils, la liste est trop grande, mets une barre de défilement ; fais pareil pour
    la popup DEV rouge ». Les fenêtres des Paramètres tiennent dans l'écran et
    défilent au doigt ; une barre de défilement se voit à droite (sur un écran
    tactile, Safari montre la sienne pendant qu'on glisse). */
 #conteneur-parametres > .fenetre-volante-parchemin { max-height: calc(var(--app-h, 100vh) - 110px); overflow-y: auto; }
-#conteneur-parametres > .fenetre-volante-parchemin, .popup-regions-dev {
+#conteneur-parametres > .fenetre-volante-parchemin, .panneau-dev {
   -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
   scrollbar-width: thin; scrollbar-color: #8a5a2a rgba(92, 58, 33, 0.15); scrollbar-gutter: stable; }
-#conteneur-parametres > .fenetre-volante-parchemin::-webkit-scrollbar, .popup-regions-dev::-webkit-scrollbar { width: 9px; }
-#conteneur-parametres > .fenetre-volante-parchemin::-webkit-scrollbar-track, .popup-regions-dev::-webkit-scrollbar-track { background: rgba(92, 58, 33, 0.15); border-radius: 5px; }
-#conteneur-parametres > .fenetre-volante-parchemin::-webkit-scrollbar-thumb, .popup-regions-dev::-webkit-scrollbar-thumb { background: #8a5a2a; border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+#conteneur-parametres > .fenetre-volante-parchemin::-webkit-scrollbar, .panneau-dev::-webkit-scrollbar { width: 9px; }
+#conteneur-parametres > .fenetre-volante-parchemin::-webkit-scrollbar-track, .panneau-dev::-webkit-scrollbar-track { background: rgba(92, 58, 33, 0.15); border-radius: 5px; }
+#conteneur-parametres > .fenetre-volante-parchemin::-webkit-scrollbar-thumb, .panneau-dev::-webkit-scrollbar-thumb { background: #8a5a2a; border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
 .popup-regions-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;
   font-family: 'Cinzel', serif; font-weight: bold; font-size: 15px; color: #7a0d0d; }
 .popup-regions-fermer { border: none; background: transparent; font-size: 16px; color: #5c3a21; cursor: pointer; padding: 2px 6px; }
@@ -4229,15 +4224,6 @@ textarea.input-texte-parchemin {
 /* =========================================================================
    LES DESCRIPTIFS RP DES RÉGIONS (v274, descriptifs_regions.js)
    ========================================================================= */
-/* Le mode : un contour rouge tout autour de l'écran (il ne prend aucun doigt). */
-.cadre-mode-descriptifs { position: fixed; inset: 0; z-index: 29000; display: none; pointer-events: none;
-  border: 5px solid #e01b1b; box-shadow: inset 0 0 18px rgba(224, 27, 27, 0.55); }
-.cadre-mode-descriptifs-etiquette { position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 3px 14px 5px;
-  border-radius: 0 0 8px 8px; background: #e01b1b; color: #fff; font-weight: bold; font-size: 13px; letter-spacing: 0.05em; }
-/* Dans ce mode, toutes les régions prennent le clic, et se montrent au survol. */
-#calque-regions.descriptif .region-forme { pointer-events: fill; cursor: pointer; }
-#calque-regions.descriptif .region:hover .region-forme { fill: rgba(224, 27, 27, 0.2); stroke: #e01b1b; stroke-width: 3px; vector-effect: non-scaling-stroke; }
-.popup-regions-bouton.bouton-descriptifs.actif { background: #fff; color: #a01212; border: 2px solid #e01b1b; }
 /* La fenêtre pleine page : le titre de la région, la grande zone de texte. */
 .fenetre-descriptif-region { position: fixed; inset: 0; z-index: 20500; display: none; flex-direction: column; gap: 12px;
   padding: calc(var(--marge-haute) + 36px) calc(env(safe-area-inset-right, 0px) + 28px) calc(env(safe-area-inset-bottom, 0px) + 22px) calc(env(safe-area-inset-left, 0px) + 28px);
@@ -4279,13 +4265,6 @@ textarea.input-texte-parchemin {
 .pion-groupe { position: absolute; display: none; height: auto; transform: translate(-50%, -50%); pointer-events: none;
   user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.6)); }
 .pion-groupe-monde { z-index: 7; }
-/* Le réglage de l'image du groupe (v281, DEV) : on la glisse ; la croix rouge
-   marque la place exacte du groupe. */
-.pion-groupe.reglable { pointer-events: auto; cursor: move; touch-action: none; outline: calc(2px / var(--zoom-region, 1)) dashed rgba(224, 27, 27, 0.7); }
-.croix-groupe { position: absolute; display: none; transform: translate(-50%, -50%); pointer-events: none; overflow: visible; z-index: 8; }
-.croix-groupe-region { width: calc(26px / var(--zoom-region, 1)); height: calc(26px / var(--zoom-region, 1)); }
-.croix-groupe-fond { stroke: #fff; stroke-width: 5; stroke-linecap: round; fill: none; }
-.croix-groupe-trait { stroke: #e01b1b; stroke-width: 2.6; stroke-linecap: round; fill: none; }
 .pion-groupe.en-marche { animation: pion-groupe-marche 0.9s ease-in-out infinite; }
 @keyframes pion-groupe-marche { 0%, 100% { transform: translate(-50%, -50%); } 50% { transform: translate(-50%, -56%); } }
 /* Le campement : un feu qui palpite sous le groupe. */

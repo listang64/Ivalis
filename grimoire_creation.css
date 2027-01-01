@@ -127,7 +127,6 @@ body.creation-livre #overlay-jeu-modale { display: none !important; }
 .page-creation select.input-perso:disabled { cursor: default; color: #5c3a21 !important; background-image: none !important; font-style: italic; }
 .page-creation input[type="color"].input-perso { width: calc(var(--u) * 12) !important; height: calc(var(--u) * 6) !important; border: 1px solid #2b1a0e !important; border-radius: 4px !important; padding: 2px !important; cursor: pointer; }
 .actions-creation { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.4); margin-top: calc(var(--u) * 2); }
-.dev-creation { color: #8b1a10 !important; font-size: calc(var(--u) * 2.8) !important; }
 
 /* LA NAISSANCE : le portrait qui se dessine, puis la répartition */
 .page-naissance .contenu-page { gap: calc(var(--u) * 1.6) !important; }

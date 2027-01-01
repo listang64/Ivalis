@@ -87,13 +87,9 @@
 .ligne-sommaire .tit { font-family: 'Almendra', serif; font-style: italic; border-bottom: 1px dotted rgba(43, 26, 14, 0.4); flex: 1; }
 .ligne-sommaire.courant .tit { font-weight: 700; }
 .ligne-sommaire:hover .tit { color: #000; border-bottom-style: solid; }
-/* (v428) Le mode DEV du sommaire : la roue crantée rouge à côté du titre ; les « − » rouges des chapitres. */
+/* (v428) Le mode DEV du sommaire : les « − » rouges des chapitres. */
 .ligne-sommaire-dev { display: flex; align-items: baseline; gap: calc(var(--u) * 1); }
 .ligne-sommaire-dev > .ligne-sommaire { flex: 1; min-width: 0; }
-.roue-sommaire { display: inline-grid; place-items: center; vertical-align: super; margin-left: calc(var(--u) * 1.4); width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6);
-  padding: 0 !important; background: none !important; border: none !important; cursor: pointer; transition: transform 0.3s ease; }
-.roue-sommaire svg { width: 100%; height: 100%; fill: #b3261e; fill-rule: evenodd; }
-.roue-sommaire.ouverte { transform: rotate(60deg); }
 .moins-sommaire { flex: none; align-self: center; width: calc(var(--u) * 4); height: calc(var(--u) * 4); padding: 0 !important; display: grid; place-items: center;
   background: none !important; border: 1.5px solid #b3261e !important; border-radius: 50%; color: #b3261e !important; font-size: calc(var(--u) * 3.6); line-height: 1; cursor: pointer; }
 .moins-sommaire:hover { background: rgba(179, 38, 30, 0.12) !important; }

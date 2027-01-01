@@ -169,7 +169,6 @@ const erreurs = []; p.on('pageerror', e => erreurs.push(e.message));
 const consoles = []; p.on('console', m => consoles.push(m.text()));
 await p.goto(base + '/index.html'); await p.waitForTimeout(1500);
 // v302 : la popup du bouton rouge a deux onglets ; ce banc travaille dans « Ancien ».
-await p.evaluate(() => { if (window.GRIMOIRE_CARTE) window.GRIMOIRE_CARTE.choisirOnglet("ancien"); });
 
 // La table : une partie, deux joueurs (Thorin, Lyra), le groupe dans la
 // région 1. Trois boîtes sur la carte du monde (1 à l'ouest, 2 à l'est, 4 au
@@ -419,7 +418,7 @@ await section(async () => {
 titre("4. LE PINCEAU DE LA CARTE DU MONDE");
 // =========================================================================
 await section(async () => {
-  await p.evaluate(async () => { await window.fermerCarteRegionale({ sansTransition: true }); window.basculerPopupRegions(true); });
+  await p.evaluate(async () => { await window.fermerCarteRegionale({ sansTransition: true }); window.MENU_DEV.ouvrir(); });
   await p.waitForTimeout(200);
   const masqueMonde = () => p.evaluate(() => { const el = document.getElementById("carte-fond-jeu"); return el.style.webkitMaskImage || el.style.maskImage || ""; });
   await attendreQue(async () => /^url/.test(await masqueMonde()), 10000);

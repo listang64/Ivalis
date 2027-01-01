@@ -250,7 +250,7 @@ await section(async () => {
   await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); window.__docs = window.__docs || {}; window.__docs["Caracteristiques/H1"] = { force: 10, dex: 15, con: 12, int: 13, sag: 10, cha: 8 };
     // L'ancienne fiche cachée n'a pas (encore) le héros : c'était le bug.
     const c = document.getElementById("champ-id-personnage"); if (c) c.value = ""; });
-  await p.evaluate(() => window.GRIMOIRE_FICHES.ouvrir("H1", "onglet-dev")); await p.waitForTimeout(3000); await pose();
+  await p.evaluate(() => window.GRIMOIRE_FICHES.ouvrir("H1", "onglet-dev")); await p.waitForTimeout(3000); await pose(); await p.evaluate(() => { window.MENU_DEV.actualiser(); window.MENU_DEV.ouvrir(); });
   await p.evaluate(() => { const c = document.getElementById("champ-id-personnage"); if (c) c.value = ""; document.getElementById("btn-dev-reinit-caracs").scrollIntoView({ block: "center" }); });
   await p.waitForTimeout(400);
   const c = await centre("#btn-dev-reinit-caracs");

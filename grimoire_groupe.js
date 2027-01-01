@@ -290,10 +290,9 @@ function htmlDrachmes(camp, e) {
         <p class="ligne-expedition">Ta bourse : <b data-exp="bourse">${maBourse()}</b> · La caisse du groupe : <b data-exp="caisse">${Number(camp.Caisse) || 0}</b></p>
         ${camp.Recrutement_Vote ? `<button type="button" class="lien-fiche" data-action="groupe" data-gp="recruter-groupe"${P.peutRecruterPourLeGroupe(camp) ? " disabled" : ""}>Créer la recrue votée au conseil (${P.PRIX_PERSONNAGE} drachmes)</button>` : ""}
         ${camp.Recrutement_En_Cours ? `<p class="ligne-expedition petite">Une recrue du clan est en train d'être créée.</p>` : ""}
-        ${estDev() ? `<div class="outils-dev-expedition">
-          <button type="button" class="lien-dev" data-action="groupe" data-gp="caisse-dev">+100 drachmes dans la caisse (DEV)</button>
-          <button type="button" class="lien-dev" data-action="groupe" data-gp="bourse-dev">+${P.PRIX_PERSONNAGE} drachmes dans ma bourse (DEV)</button>
-          ${e && e.En_Cours ? `<button type="button" class="lien-dev" data-action="groupe" data-gp="retour-dev">Forcer le retour au camp (DEV)</button>` : ""}</div>` : ""}`;
+        ${estDev() ? `<button type="button" data-dev="+100 drachmes dans la caisse" data-action="groupe" data-gp="caisse-dev"></button>
+          <button type="button" data-dev="+${P.PRIX_PERSONNAGE} drachmes dans ma bourse" data-action="groupe" data-gp="bourse-dev"></button>
+          ${e && e.En_Cours ? `<button type="button" data-dev="Forcer le retour au camp" data-action="groupe" data-gp="retour-dev"></button>` : ""}` : ""}`;
 }
 function htmlDroiteExpedition() {
     const camp = CAMP_(), e = EXP_().expedition(), P = EXP_().regles;

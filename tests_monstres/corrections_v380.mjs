@@ -86,7 +86,7 @@ const r = await p.evaluate(() => ({
   partis: ["libererVerrousAnimation", "programmerAnimationTour", "resisteAEtat", "jeJoueCeTour", "valeurAvantRejeu", "changerEspacementBannieres", "degradeBrosse", "assombrirCouleur",
            "barreCiblageResolution", "casesAccessiblesMonstre", "etatCombatRP", "texteDictee", "etatLectureRecit", "creationVillagesEnCours", "sousLesNuagesVoyage",
            "placeEnVoyageGroupe", "reglagePionGroupeActif", "voisinesDe", "annulerAnimationsJeu", "apparitionsEnCours", "creerCouchePoison", "creerCoucheElectrique", "ETAT_AVANT_REJEU"].filter(n => typeof window[n] !== "undefined"),
-  restent: ["acteurCourantCombat", "monHerosJoue", "jouerAnimationJeu", "creerCoucheGivre", "creerCouchePieges", "regionsVoisines", "reglerDecalageGroupe", "poserBoutonsCibleUnique", "voirEtat"].filter(n => typeof window[n] !== "function")
+  restent: ["acteurCourantCombat", "monHerosJoue", "jouerAnimationJeu", "creerCoucheGivre", "creerCouchePieges", "regionsVoisines", "poserBoutonsCibleUnique", "voirEtat"].filter(n => typeof window[n] !== "function")
 }));
 verifier("les fonctions mortes n'existent plus dans la page", r.partis.length === 0, r.partis.join(", "));
 verifier("leurs voisines sont toujours là", r.restent.length === 0, r.restent.join(", "));

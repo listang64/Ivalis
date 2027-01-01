@@ -116,7 +116,6 @@ const annulationsVues = new Set();
 const reglages = { tailleMonde: TAILLE_MONDE_DEFAUT, tailleRegion: TAILLE_REGION_DEFAUT, chancePoi: 0.5,
                    decalageMonde: { x: 0, y: 0 }, decalageRegion: { x: 0, y: 0 } };
 const BORNES_DECALAGE = [-1.5, 1.5];
-let reglagePion = false;       // DEV : la croix rouge et l'image qu'on glisse
 
 // --- LA POSITION DU GROUPE -------------------------------------------------
 // Ce que dit la base ; à défaut, le village où se trouve le groupe (un
@@ -1352,7 +1351,6 @@ function placerPions() {
             pm.style.marginLeft = (reglages.decalageMonde.x * reglages.tailleMonde) + "px";
             pm.style.marginTop = (reglages.decalageMonde.y * reglages.tailleMonde) + "px";
         }
-        placerCroix("monde", ici, reglages.tailleMonde);
         pm.classList.toggle("en-marche", !!(voyage && voyage.Type === "monde" && voyage.Etat === "marche"));
     }
     // (v478) Le logo du camp du clan nomade, au centre de la boîte de sa région (camp.js).
@@ -1380,7 +1378,6 @@ function placerPions() {
             pion.style.marginLeft = (reglages.decalageRegion.x * cote) + "px";
             pion.style.marginTop = (reglages.decalageRegion.y * cote) + "px";
         }
-        placerCroix("region", ici && { x: ici.x * c.largeur, y: ici.y * c.hauteur }, reglages.tailleRegion * ((c && c.hauteur) || 0));
         const campe = !!(voyage && voyage.Etat === "nuit");
         pion.classList.toggle("campement", campe);
         pion.classList.toggle("en-marche", !!(voyage && voyage.Type === "region" && ["marche", "detour", "retour"].includes(voyage.Etat)));
@@ -1388,84 +1385,6 @@ function placerPions() {
     if (nuit) nuit.classList.toggle("visible", nuitVisible());
     placerPoi();
 }
-
-// LE RÉGLAGE DE L'IMAGE DU GROUPE (v281, DEV). Nico : « un outil pour
-// modifier la taille et la position de l'image du groupe sur la map, pour
-// qu'elle pointe exactement à l'endroit où il se trouve. Bouton d'édition
-// activé : une croix rouge précisément là où est le groupe. » La croix marque
-// la place exacte ; on glisse l'image (ou les curseurs) jusqu'à ce que sa
-// pointe tombe dessus. Le décalage vaut pour toutes les parties
-// (Carte_Monde/Groupe), en parts de la largeur de l'image : il suit sa taille.
-function placerCroix(vue, ici, largeurPion) {
-    const parent = vue === "monde" ? $("carte-fond-jeu") : $("carte-region");
-    const pion = vue === "monde" ? $("pion-groupe-monde") : $("pion-groupe-region");
-    if (!parent) return;
-    const id = vue === "monde" ? "croix-groupe-monde" : "croix-groupe-region";
-    let croix = $(id);
-    const visible = !!(reglagePion && estDev() && ici);
-    if (!croix) {
-        if (!visible) return;
-        croix = document.createElementNS(SVG_NS, "svg");
-        croix.id = id;
-        croix.setAttribute("class", "croix-groupe croix-groupe-" + vue);
-        croix.setAttribute("viewBox", "-10 -10 20 20");
-        croix.innerHTML = `<path d="M-8 -8 L8 8 M-8 8 L8 -8" class="croix-groupe-fond"/><path d="M-8 -8 L8 8 M-8 8 L8 -8" class="croix-groupe-trait"/>`;
-        parent.appendChild(croix);
-    }
-    croix.style.display = visible ? "block" : "none";
-    if (pion) {
-        pion.classList.toggle("reglable", visible);
-        brancherGlisserPion(pion, vue);
-    }
-    if (!visible) return;
-    croix.style.left = ici.x + "px";
-    croix.style.top = ici.y + "px";
-    // Sur le monde, la croix suit la taille de l'image (la carte du monde n'a
-    // pas de variable de zoom) ; sur la région, une taille d'écran fixe (CSS).
-    if (vue === "monde") { croix.style.width = croix.style.height = Math.max(14, largeurPion * 0.22) + "px"; }
-}
-let glissePion = null;
-function brancherGlisserPion(img, vue) {
-    if (img.__glissePion) return;
-    img.__glissePion = true;
-    img.addEventListener("pointerdown", (e) => {
-        if (!reglagePion || !estDev()) return;
-        e.stopPropagation(); e.preventDefault();
-        const c = cadrageRegion();
-        const zoom = vue === "monde" ? ((typeof window.cadrageCarteMonde === "function" && window.cadrageCarteMonde().zoom) || 1) : ((c && c.zoom) || 1);
-        const largeur = vue === "monde" ? reglages.tailleMonde : reglages.tailleRegion * ((c && c.hauteur) || 1);
-        const d = vue === "monde" ? reglages.decalageMonde : reglages.decalageRegion;
-        glissePion = { vue, x: e.clientX, y: e.clientY, zoom, largeur, depart: { ...d } };
-        try { img.setPointerCapture(e.pointerId); } catch (er) { /* vieux navigateur */ }
-    });
-    img.addEventListener("pointermove", (e) => {
-        if (!glissePion || glissePion.vue !== vue) return;
-        e.stopPropagation();
-        const g = glissePion;
-        window.reglerDecalageGroupe(vue, "x", g.depart.x + (e.clientX - g.x) / g.zoom / g.largeur);
-        window.reglerDecalageGroupe(vue, "y", g.depart.y + (e.clientY - g.y) / g.zoom / g.largeur);
-    });
-    const finir = () => { if (!glissePion || glissePion.vue !== vue) return; glissePion = null; ecrireReglages(true); };
-    img.addEventListener("pointerup", finir);
-    img.addEventListener("pointercancel", finir);
-}
-window.basculerReglagePionGroupe = function(actif) {
-    if (!estDev()) return false;
-    reglagePion = actif === undefined ? !reglagePion : !!actif;
-    placerPions();
-    actualiserDev();
-    return reglagePion;
-};
-window.reglerDecalageGroupe = function(vue, axe, valeur, enregistrer) {
-    if (!estDev()) return null;
-    const d = vue === "monde" ? reglages.decalageMonde : reglages.decalageRegion;
-    const k = axe === "y" ? "y" : "x";
-    d[k] = arrondi(borne(Number(valeur) || 0, ...BORNES_DECALAGE), 1000);
-    placerPions();
-    actualiserDev();
-    ecrireReglages(!!enregistrer);
-    return d[k];
-};
 
 // LE POINT D'EXCLAMATION DORÉ (v277) : là où le groupe a aperçu quelque
 // chose — jusqu'à ce que le lieu soit dessiné sur la carte. v281 (Nico : « je
@@ -2050,9 +1969,9 @@ function actualiserBoite() {
         actions.push({ id: "poi", nom: "Lieu aperçu · Aller voir (" + oui + "/" + joueurs.length + ")", icone: "lieu",
             inactif: spectateur || votes[idJoueur()] === "oui", agir: () => window.voterPoiGroupe("oui") },
             { id: "passer", nom: "Passer son chemin", inactif: spectateur, agir: () => window.voterPoiGroupe("non") });
-        if (estDev()) actions.push({ id: "forcer-poi", nom: "", icone: "engrenage", aide: "Forcer le détour (DEV)", agir: () => window.forcerVoyageGroupe() });
     }
     window.SOUS_MENU?.afficher("voyage", actions);
+    window.MENU_DEV?.poser("forcer-poi", actions.length && { texte: "Forcer le détour", agir: () => window.forcerVoyageGroupe() });
     const el = boite();
     if (!el) return;
     if (!voyage || !window.ID_PARTIE_COURANTE || voyage.Etat === "poi") { el.style.display = "none"; el.innerHTML = ""; el.__html = ""; return; }
@@ -2082,7 +2001,7 @@ function actualiserBoite() {
                     <button type="button" data-action="oui"${monVote === "oui" ? " disabled" : ""}>${monVote === "oui" ? "✔ D'accord" : "Partir"}</button>
                     <button type="button" data-action="non" class="secondaire">${voyage.Initiateur && voyage.Initiateur.id === moi ? "Annuler" : "Refuser"}</button></div>`
                          : `<div class="boite-voyage-etat">Les joueurs votent…</div>`}
-                ${dev ? `<button type="button" data-action="forcer" class="boite-voyage-dev">Forcer le départ (DEV)</button>` : ""}`;
+                ${dev ? `<button type="button" data-action="forcer" class="boite-voyage-dev" data-dev-place>Forcer le départ (DEV)</button>` : ""}`;
     } else if (voyage.Etat === "nuit") {
         const k = Number(voyage.Jour) || 1;
         const lignes = votants.map(x => {
@@ -2100,8 +2019,8 @@ function actualiserBoite() {
                     <button type="button" data-action="rester" class="secondaire${mien === "rester" ? " choisi" : ""}">Rester ici</button></div>` : ""}
                 <button type="button" data-action="feu-de-camp" class="boite-voyage-feu">🔥 Discuter autour du feu de camp</button>
                 <div class="boite-voyage-etat">${desaccord ? "Pas d'accord : rien ne bouge tant que tous ne choisissent pas la même chose." : "Rien ne se passe tant que tous ne sont pas d'accord."}</div>
-                ${dev ? `<div class="boite-voyage-boutons"><button type="button" data-action="forcer" class="boite-voyage-dev">Forcer : repartir à l'aube</button>
-                    <button type="button" data-action="forcer-rester" class="boite-voyage-dev">Forcer : rester</button></div>` : ""}`;
+                ${dev ? `<div class="boite-voyage-boutons"><button type="button" data-action="forcer" class="boite-voyage-dev" data-dev-place>Forcer : repartir à l'aube</button>
+                    <button type="button" data-action="forcer-rester" class="boite-voyage-dev" data-dev-place>Forcer : rester</button></div>` : ""}`;
     } else {
         const k = Number(voyage.Jour) || 1;
         if (voyage.Etat === "detour") {
@@ -2123,8 +2042,8 @@ function actualiserBoite() {
                     <button type="button" data-action="halte-rester" class="secondaire${mien === "rester" ? " choisi" : ""}">Rester ici</button></div>` : ""}
                 ${window.peutCreerPoi && window.peutCreerPoi() ? `<div class="boite-voyage-boutons"><button type="button" data-action="halte-reessayer" class="secondaire">Réessayer de révéler le lieu</button></div>` : ""}
                 <div class="boite-voyage-etat">Rien ne bouge tant que tous ne sont pas d'accord.</div>
-                ${dev ? `<div class="boite-voyage-boutons"><button type="button" data-action="forcer" class="boite-voyage-dev">Forcer : reprendre</button>
-                    <button type="button" data-action="forcer-halte-rester" class="boite-voyage-dev">Forcer : rester</button></div>` : ""}`
+                ${dev ? `<div class="boite-voyage-boutons"><button type="button" data-action="forcer" class="boite-voyage-dev" data-dev-place>Forcer : reprendre</button>
+                    <button type="button" data-action="forcer-halte-rester" class="boite-voyage-dev" data-dev-place>Forcer : rester</button></div>` : ""}`
                 : `<div class="boite-voyage-tete compacte">📍 Vous approchez… le lieu se révèle peu à peu.</div>`;
         } else if (voyage.Etat === "retour") {
             html = `<div class="boite-voyage-tete compacte">🧭 Retour sur la route de <b>${vers}</b></div>`;
@@ -2392,57 +2311,14 @@ window.appliquerReglagesGroupeDeLaBase = function(data) {
     if (Number(d.Taille_Monde) > 0) reglages.tailleMonde = borne(Number(d.Taille_Monde), ...BORNES_MONDE);
     if (Number(d.Taille_Region) > 0) reglages.tailleRegion = borne(Number(d.Taille_Region), ...BORNES_REGION);
     if (d.Chance_POI !== undefined && Number.isFinite(Number(d.Chance_POI))) reglages.chancePoi = borne(Number(d.Chance_POI), 0, 1);
-    // Pendant qu'on glisse l'image, ce poste a la main sur le décalage.
-    const lireDecalage = (src, dst) => { if (!src || glissePion) return;
+    const lireDecalage = (src, dst) => { if (!src) return;
         ["x", "y"].forEach(k => { if (Number.isFinite(Number(src[k]))) dst[k] = borne(Number(src[k]), ...BORNES_DECALAGE); }); };
     lireDecalage(d.Decalage_Monde, reglages.decalageMonde);
     lireDecalage(d.Decalage_Region, reglages.decalageRegion);
     placerPions();
     actualiserDev();
 };
-let minuteurReglages = null;
-window.reglerTailleGroupe = function(vue, valeur, enregistrer) {
-    if (!estDev()) return null;
-    if (vue === "monde") reglages.tailleMonde = borne(Number(valeur) || TAILLE_MONDE_DEFAUT, ...BORNES_MONDE);
-    else if (vue === "poi") reglages.chancePoi = borne(Number(valeur), 0, 1);
-    else reglages.tailleRegion = borne(Number(valeur) || TAILLE_REGION_DEFAUT, ...BORNES_REGION);
-    placerPions();
-    actualiserDev();
-    ecrireReglages(!!enregistrer);
-    return vue === "monde" ? reglages.tailleMonde : vue === "poi" ? reglages.chancePoi : reglages.tailleRegion;
-};
-// Tout de suite, ou une demi-seconde après le dernier geste.
-function ecrireReglages(maintenant) {
-    clearTimeout(minuteurReglages);
-    const ecrire = () => setDoc(refReglages(), {
-        Taille_Monde: reglages.tailleMonde, Taille_Region: arrondi(reglages.tailleRegion), Chance_POI: arrondi(reglages.chancePoi, 100),
-        Decalage_Monde: { x: arrondi(reglages.decalageMonde.x, 1000), y: arrondi(reglages.decalageMonde.y, 1000) },
-        Decalage_Region: { x: arrondi(reglages.decalageRegion.x, 1000), y: arrondi(reglages.decalageRegion.y, 1000) }
-    }, { merge: true }).catch(e => console.error("Réglages du groupe :", e));
-    if (maintenant) ecrire(); else minuteurReglages = setTimeout(ecrire, 500);
-}
 function actualiserDev() {
-    const tm = $("taille-groupe-monde"), tr = $("taille-groupe-region"), cp = $("chance-poi");
-    if (tm && document.activeElement !== tm) tm.value = String(reglages.tailleMonde);
-    if (tr && document.activeElement !== tr) tr.value = String(reglages.tailleRegion);
-    if (cp && document.activeElement !== cp) cp.value = String(reglages.chancePoi);
-    const vp = $("chance-poi-valeur");
-    if (vp) vp.textContent = `${Math.round(reglages.chancePoi * 100)} %`;
-    const vm = $("taille-groupe-monde-valeur"), vr = $("taille-groupe-region-valeur");
-    if (vm) vm.textContent = `${Math.round(reglages.tailleMonde)} px`;
-    if (vr) vr.textContent = `${Math.round(reglages.tailleRegion * 1000) / 10} %`;
-    // Le réglage de l'image (v281) : le bouton, les curseurs du décalage.
-    ["monde", "region"].forEach(vue => {
-        const b = $("btn-reglage-pion-" + vue), bloc = $("reglage-pion-" + vue);
-        if (b) { b.classList.toggle("actif", reglagePion); b.textContent = reglagePion ? "✓ Terminer le réglage de l'image" : "✛ Régler l'image du groupe"; }
-        if (bloc) bloc.style.display = reglagePion ? "block" : "none";
-        const d = vue === "monde" ? reglages.decalageMonde : reglages.decalageRegion;
-        ["x", "y"].forEach(k => {
-            const curseur = $(`decalage-pion-${vue}-${k}`), valeur = $(`decalage-pion-${vue}-${k}-valeur`);
-            if (curseur && document.activeElement !== curseur) curseur.value = String(d[k]);
-            if (valeur) valeur.textContent = `${d[k] > 0 ? "+" : ""}${Math.round(d[k] * 100)} %`;
-        });
-    });
     const tele = choix && choix.type === "teleport";
     ["btn-groupe-teleport-monde", "btn-groupe-teleport-region"].forEach(id => {
         const b = $(id);

@@ -135,18 +135,9 @@ await p.evaluate(() => window.ouvrirGrimoire());
 await p.waitForTimeout(1500);
 
 
-titre("1. LE BOUTON DEV ROUGE EN BAS À DROITE ; LE POST-IT DU SON PLUS PETIT");
+titre("1. LE POST-IT DU SON PLUS PETIT (v701 : le bouton DEV est dans le bandeau, corrections_v701)");
 await section(async () => {
-  const r = await p.evaluate(() => {
-    const m = document.querySelector("#menu-navigation-bas.nav-livre"), b = document.getElementById("btn-regions-dev"), rb = b.getBoundingClientRect();
-    b.click();
-    const pop = document.getElementById("popup-regions-dev"), rp = pop.getBoundingClientRect(), vu = getComputedStyle(pop).display !== "none";
-    b.click();
-    const l = document.querySelector(".languette-son").getBoundingClientRect();
-    return { bas: innerHeight - rb.bottom, droite: innerWidth - rb.right, haut: rb.top, vu, popBas: rp.bottom, popHaut: rp.top, boutonHaut: rb.top, son: [Math.round(l.width), Math.round(l.height)] };
-  });
-  verifier("le bouton DEV rouge (régions) en bas à droite de l'écran", Math.abs(r.bas - 15) < 2 && Math.abs(r.droite - 15) < 2, JSON.stringify(r));
-  verifier("…sa fenêtre s'ouvre vers le haut, dans l'écran", r.vu && r.popBas <= r.boutonHaut && r.popHaut >= 0, JSON.stringify(r));
+  const r = await p.evaluate(() => { const l = document.querySelector(".languette-son").getBoundingClientRect(); return { son: [Math.round(l.width), Math.round(l.height)] }; });
   verifier("le bout de papier du haut-parleur plus petit (44 × 48 au lieu de 52 × 58)", r.son[0] <= 46 && r.son[1] <= 50, JSON.stringify(r.son));
 });
 

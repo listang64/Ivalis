@@ -18,26 +18,26 @@
        favicon.ico qui n'existe pas et salit la console d'un 404 à chaque ouverture. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1512'/%3E%3Cpath d='M16 5l9 4v7c0 6-4 9.5-9 11-5-1.5-9-5-9-11V9z' fill='none' stroke='%23c2a878' stroke-width='2'/%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=Cinzel:wght@400;700&family=IM+Fell+English:ital@0;1&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=176">
+  <link rel="stylesheet" href="style.css?v=177">
   <!-- LE GRIMOIRE (v297) : l'accueil en vieux livre, StPageFlip pour tourner les pages -->
   <link rel="stylesheet" href="vendor/page-flip/page-flip.css?v=2.0.7">
-  <link rel="stylesheet" href="grimoire.css?v=63">
-  <link rel="stylesheet" href="grimoire_recit.css?v=48">
-  <link rel="stylesheet" href="grimoire_carte.css?v=15">
-  <link rel="stylesheet" href="grimoire_regions.css?v=23">
+  <link rel="stylesheet" href="grimoire.css?v=64">
+  <link rel="stylesheet" href="grimoire_recit.css?v=49">
+  <link rel="stylesheet" href="grimoire_carte.css?v=16">
+  <link rel="stylesheet" href="grimoire_regions.css?v=24">
   <link rel="stylesheet" href="loupe_cartes.css?v=11">
-  <link rel="stylesheet" href="grimoire_fiches.css?v=38">
-  <link rel="stylesheet" href="grimoire_lieux.css?v=11">
-  <link rel="stylesheet" href="grimoire_creation.css?v=14">
-  <link rel="stylesheet" href="grimoire_combats.css?v=3">
-  <link rel="stylesheet" href="grimoire_liens.css?v=8">
-  <link rel="stylesheet" href="constellation.css?v=2">
+  <link rel="stylesheet" href="grimoire_fiches.css?v=39">
+  <link rel="stylesheet" href="grimoire_lieux.css?v=12">
+  <link rel="stylesheet" href="grimoire_creation.css?v=15">
+  <link rel="stylesheet" href="grimoire_combats.css?v=4">
+  <link rel="stylesheet" href="grimoire_liens.css?v=9">
+  <link rel="stylesheet" href="constellation.css?v=3">
   <link rel="stylesheet" href="liens_forts.css?v=1">
   <link rel="stylesheet" href="rp_prive.css?v=4">
-  <link rel="stylesheet" href="grimoire_groupe.css?v=16">
+  <link rel="stylesheet" href="grimoire_groupe.css?v=17">
   <link rel="stylesheet" href="conseil.css?v=6">
 <link rel="stylesheet" href="missions_guilde.css?v=8">
-<link rel="stylesheet" href="grimoire_mission.css?v=9">
+<link rel="stylesheet" href="grimoire_mission.css?v=10">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&family=Homemade+Apple&family=Indie+Flower&family=Kalam:wght@400;700&family=Satisfy&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="discussion_privee.css?v=9">
   <link rel="stylesheet" href="grimoire_parametres.css?v=6">
@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="grimoire_techniques.css?v=11">
   <link rel="stylesheet" href="vocal.css?v=11">
   <link rel="stylesheet" href="son_postit.css?v=8">
-  <link rel="stylesheet" href="menu_livre.css?v=14">
+  <link rel="stylesheet" href="menu_livre.css?v=15">
   <link rel="stylesheet" href="voyage_rp.css?v=4">
   <link rel="stylesheet" href="studio_marche.css?v=1">
   <link rel="stylesheet" href="sons_livre.css?v=1">
@@ -906,64 +906,6 @@
     </div>
 
     <div id="menu-navigation-bas">
-      <!-- LES RÉGIONS DE LA CARTE (v257, DEV seulement) : le bouton rouge ouvre
-           la popup d'édition des boîtes cliquables (regions_carte.js). -->
-      <div id="conteneur-regions-dev" class="conteneur-regions-dev" style="display: none;">
-        <button type="button" id="btn-regions-dev" class="btn-regions-dev" title="Régions de la carte (DEV)"
-                aria-label="Régions de la carte (DEV)" onclick="window.basculerPopupRegions()">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7 L13.5 4 L19.5 10.5 L15 19.5 L5 17 Z"/>
-            <rect x="2.6" y="5.1" width="3.8" height="3.8"/><rect x="11.6" y="2.1" width="3.8" height="3.8"/>
-            <rect x="17.6" y="8.6" width="3.8" height="3.8"/><rect x="13.1" y="17.6" width="3.8" height="3.8"/><rect x="3.1" y="15.1" width="3.8" height="3.8"/></svg>
-        </button>
-        <div id="popup-regions-dev" class="popup-regions-dev" style="display: none;">
-          <div class="popup-regions-tete">
-            <span id="regions-dev-titre">Régions de la carte</span>
-            <button type="button" class="popup-regions-fermer" title="Fermer" aria-label="Fermer" onclick="window.basculerPopupRegions(false)">✕</button>
-          </div>
-          <!-- Sur la carte du monde : ses boîtes cliquables (regions_carte.js). -->
-          <div id="regions-dev-monde">
-          <label class="popup-regions-case"><input type="checkbox" id="case-regions-visibles" onchange="window.afficherRegionsDev(this.checked)"> Afficher les boîtes</label>
-          <button type="button" id="btn-regions-nouvelle" class="popup-regions-bouton" onclick="jouerSonClic(); window.creerRegion()">+ Nouvelle boîte</button>
-          <!-- LES DESCRIPTIFS RP DES RÉGIONS (v274, descriptifs_regions.js) : un clic
-               sur une région ouvre son descriptif au lieu de sa carte. -->
-          <button type="button" id="btn-mode-descriptifs" class="popup-regions-bouton bouton-descriptifs" aria-pressed="false"
-                  onclick="jouerSonClic(); window.basculerModeDescriptifRegions()">✎ Éditer les descriptifs de région</button>
-          <div id="regions-dev-selection" class="popup-regions-info">Aucune boîte sélectionnée</div>
-          <button type="button" id="btn-regions-supprimer" class="popup-regions-bouton secondaire" onclick="jouerSonClic(); window.supprimerRegion()" disabled>Supprimer cette boîte</button>
-          <div id="regions-dev-total" class="popup-regions-total"></div>
-          <!-- (v332, Nico : « retire toute trace des brûlures de parchemin et du découpage de
-               carte, sur les maps et dans les menus » : plus d'usure du parchemin ici.) -->
-          <!-- LE GROUPE (v275, voyage_groupe.js) : la taille de son image sur la
-               carte du monde (pour toutes les parties), et le téléport. -->
-          <div id="regions-dev-groupe-monde" class="popup-regions-villages">
-            <div class="popup-regions-sous-titre">Le groupe</div>
-            <label class="popup-regions-curseur">Taille sur la carte du monde
-              <span class="popup-regions-ligne"><input type="range" id="taille-groupe-monde" min="40" max="600" step="5" value="150"
-                     oninput="window.reglerTailleGroupe('monde', this.value)" onchange="window.reglerTailleGroupe('monde', this.value, true)">
-              <span id="taille-groupe-monde-valeur" class="popup-regions-valeur"></span></span></label>
-            <!-- Le réglage de l'image du groupe (v281) : la croix rouge marque sa place exacte. -->
-            <button type="button" id="btn-reglage-pion-monde" class="popup-regions-bouton secondaire btn-reglage-pion" onclick="jouerSonClic(); window.basculerReglagePionGroupe()">✛ Régler l'image du groupe</button>
-            <div id="reglage-pion-monde" class="reglage-pion-groupe" style="display: none;">
-              <label class="popup-regions-curseur">Décalage horizontal
-                <span class="popup-regions-ligne"><input type="range" id="decalage-pion-monde-x" min="-1.5" max="1.5" step="0.01" value="0"
-                       oninput="window.reglerDecalageGroupe('monde', 'x', this.value)" onchange="window.reglerDecalageGroupe('monde', 'x', this.value, true)">
-                <span id="decalage-pion-monde-x-valeur" class="popup-regions-valeur"></span></span></label>
-              <label class="popup-regions-curseur">Décalage vertical
-                <span class="popup-regions-ligne"><input type="range" id="decalage-pion-monde-y" min="-1.5" max="1.5" step="0.01" value="0"
-                       oninput="window.reglerDecalageGroupe('monde', 'y', this.value)" onchange="window.reglerDecalageGroupe('monde', 'y', this.value, true)">
-                <span id="decalage-pion-monde-y-valeur" class="popup-regions-valeur"></span></span></label>
-              <p class="popup-regions-aide">La croix rouge marque la place exacte du groupe : glisse l'image (ou les curseurs) pour que sa pointe tombe dessus. La taille se règle juste au-dessus.</p>
-            </div>
-            <button type="button" id="btn-groupe-teleport-monde" class="popup-regions-bouton" onclick="jouerSonClic(); window.basculerTeleportGroupe()">⤳ Déplacer le groupe (téléport)</button>
-            <button type="button" class="popup-regions-bouton secondaire btn-tester-environnement" onclick="jouerSonClic(); window.testerEnvironnementMJ()" title="Analyse le terrain autour du groupe et écrit dans la console ce que le maître du jeu recevrait">🔍 Ce que le MJ voit (console)</button>
-            <div id="groupe-dev-monde-etat" class="popup-regions-total"></div>
-          </div>
-          <p class="popup-regions-aide">Boîtes affichées, un clic ne déclenche rien : on édite. Clic maintenu sur une boîte : la déplacer. Carré d'un coin : l'étirer. Clic sur un bord : un nouveau point, à étirer. Double-clic sur un point : le retirer.</p>
-          </div>
-          <!-- (v564) Nico : « vire tout ce qui était en rapport avec les map régionales » : plus d'outils DEV
-               de la carte régionale (titre, villages et lieux, terrains praticables, groupe, téléport régional). -->
-        </div>
-      </div>
       <div class="conteneur-volume-nav">
         <img data-image="img:volume_c53qqq.png" class="icone-nav" alt="Volume" onclick="jouerSonClic(); toggleBulleVolume(event)">
         <div id="bulle-volume">
@@ -1710,86 +1652,67 @@
     </div>
 
     <div id="onglet-dev" class="contenu-onglet">
-      <h3 style="margin-top: 0; border-bottom: 2px solid #5c1e16; padding-bottom: 5px; color: #ff4c4c;">Zone Développeur</h3>
-      <p style="color: #4a2e1b; margin-bottom: 20px;">Ces actions agissent directement sur la base de données. Prudence.</p>
-      
-      <!-- ======================================================= -->
-      <!-- NOUVEAU : ALTÉRATION DES STATISTIQUES (MODE ADDITIF)    -->
-      <!-- ======================================================= -->
-      <div style="background-color: rgba(92, 30, 22, 0.1); border: 2px dashed #ff4c4c; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: left;">
-          <h4 style="margin-top: 0; color: #5c1e16;">Altération des Statistiques</h4>
-          <p style="font-size: 14px; margin-bottom: 15px; color: #4a2e1b;">Saisissez des valeurs pour <b>ajouter</b> ou <b>soustraire</b> (avec un "-") aux stats actuelles du héros.</p>
-          
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-              <div class="champ-formulaire"><label style="color: #5c1e16;">❤️ PV Max</label><input type="number" id="dev-mod-pv" class="input-perso" placeholder="Ex: 10 ou -5"></div>
-              <div class="champ-formulaire"><label style="color: #5c1e16;">⚡ Fatigue Max</label><input type="number" id="dev-mod-fatigue" class="input-perso" placeholder="Ex: 20 ou -10"></div>
-              <div class="champ-formulaire"><label style="color: #5c1e16;">🌿 Régénération (%)</label><input type="number" id="dev-mod-regen" class="input-perso" placeholder="Ex: 5 ou -2"></div>
-              <div class="champ-formulaire"><label style="color: #5c1e16;">💨 Esquive (%)</label><input type="number" id="dev-mod-esquive" class="input-perso" placeholder="Ex: 2 ou -2"></div>
-              <div class="champ-formulaire"><label style="color: #5c1e16;">🛡️ Parade (%)</label><input type="number" id="dev-mod-parade" class="input-perso" placeholder="Ex: 5"></div>
-              <div class="champ-formulaire"><label style="color: #5c1e16;">🎯 Critique (%)</label><input type="number" id="dev-mod-critique" class="input-perso" placeholder="Ex: 3"></div>
-              <div class="champ-formulaire"><label style="color: #5c1e16;">🪨 Déf. Physique (%)</label><input type="number" id="dev-mod-defphys" class="input-perso" placeholder="Ex: 10"></div>
-              <div class="champ-formulaire"><label style="color: #5c1e16;">✨ Déf. Magique (%)</label><input type="number" id="dev-mod-defmag" class="input-perso" placeholder="Ex: 15"></div>
+      <!-- (v701) Un tableau de bord compact : tout se voit d'un coup dans le panneau du bouton DEV (menu_dev.js). -->
+      <div class="carte-dev carte-dev-stats">
+          <h4>Statistiques <small>(bonus du héros ; vide = aucun)</small></h4>
+          <div class="stats-dev">
+              <label>❤️ PV max<input type="number" id="dev-mod-pv" class="input-perso" placeholder="+ ou −"></label>
+              <label>⚡ Fatigue max<input type="number" id="dev-mod-fatigue" class="input-perso" placeholder="+ ou −"></label>
+              <label>🌿 Régénération %<input type="number" id="dev-mod-regen" class="input-perso" placeholder="+ ou −"></label>
+              <label>💨 Esquive %<input type="number" id="dev-mod-esquive" class="input-perso" placeholder="+ ou −"></label>
+              <label>🛡️ Parade %<input type="number" id="dev-mod-parade" class="input-perso" placeholder="+ ou −"></label>
+              <label>🎯 Critique %<input type="number" id="dev-mod-critique" class="input-perso" placeholder="+ ou −"></label>
+              <label>🪨 Déf. physique %<input type="number" id="dev-mod-defphys" class="input-perso" placeholder="+ ou −"></label>
+              <label>✨ Déf. magique %<input type="number" id="dev-mod-defmag" class="input-perso" placeholder="+ ou −"></label>
           </div>
-          
-          <div style="text-align: center; margin-top: 20px;">
-              <button class="btn-parametres" style="background-color: #5c1e16; border-color: #ff4c4c;" onclick="jouerSonClic(); window.appliquerModificateursDev()">Appliquer les Altérations</button>
+          <button class="btn-parametres" onclick="jouerSonClic(); window.appliquerModificateursDev()">Appliquer les statistiques</button>
+      </div>
+      <!-- Le niveau, en triche : l'XP est posée au seuil du niveau visé. -->
+      <div class="carte-dev">
+          <h4>Niveau</h4>
+          <div class="dev-niveau">
+              <button id="btn-dev-niveau-moins" class="btn-parametres" title="Baisser d'un niveau" onclick="jouerSonClic(); window.changerNiveauDev(-1)">▼</button>
+              <span id="dev-niveau-actuel" class="dev-niveau-actuel">Niveau 1</span>
+              <button id="btn-dev-niveau-plus" class="btn-parametres" title="Monter d'un niveau" onclick="jouerSonClic(); window.changerNiveauDev(1)">▲</button>
           </div>
       </div>
-      <!-- ======================================================= -->
-
-      <!-- Réinitialiser les caractéristiques : le héros repart de sa
-           répartition de points, comme à sa création. -->
-      <div style="background-color: rgba(92, 30, 22, 0.1); border: 2px dashed #ff4c4c; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: center;">
-          <h4 style="margin-top: 0; color: #5c1e16;">Caractéristiques</h4>
-          <p style="font-size: 14px; margin-bottom: 15px; color: #4a2e1b;">Efface la répartition des caractéristiques : il faudra les répartir à nouveau depuis l'onglet des caractéristiques.</p>
-          <button id="btn-dev-reinit-caracs" class="btn-parametres" style="background-color: #5c1e16; border-color: #ff4c4c;" onclick="jouerSonClic(); window.reinitialiserCaracsDev()">Réinitialiser les caractéristiques</button>
+      <!-- Le héros repart de sa répartition de points, comme à sa création. -->
+      <div class="carte-dev">
+          <h4>Caractéristiques</h4>
+          <button id="btn-dev-reinit-caracs" class="btn-parametres" title="Il faudra les répartir à nouveau" onclick="jouerSonClic(); window.reinitialiserCaracsDev()">Réinitialiser</button>
       </div>
-
+      <!-- Les talents, en triche : tout retirer (un joueur ne le peut pas). -->
+      <div class="carte-dev">
+          <h4>Talents</h4>
+          <button id="btn-dev-talents" class="btn-parametres" onclick="jouerSonClic(); window.reinitialiserTalentsDev()">Remettre à zéro</button>
+      </div>
       <!-- Le nom du héros, à changer (Prenom_Personnage). -->
-      <div style="background-color: rgba(92, 30, 22, 0.1); border: 2px dashed #ff4c4c; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: center;">
-          <h4 style="margin-top: 0; color: #5c1e16;">Nom du héros</h4>
+      <div class="carte-dev carte-dev-moitie">
+          <h4>Nom du héros</h4>
           <div class="dev-renommer">
               <input type="text" id="dev-nom-perso" class="input-perso" maxlength="40" placeholder="Nouveau nom"
                      onkeydown="if (event.key === 'Enter') { jouerSonClic(); window.renommerPersoDev(); }">
-              <button id="btn-dev-renommer" class="btn-parametres" style="background-color: #5c1e16; border-color: #ff4c4c;" onclick="jouerSonClic(); window.renommerPersoDev()">Renommer</button>
+              <button id="btn-dev-renommer" class="btn-parametres" onclick="jouerSonClic(); window.renommerPersoDev()">Renommer</button>
           </div>
       </div>
-
       <!-- Le joueur à qui appartient le héros (ID_Joueur de sa fiche). -->
-      <div style="background-color: rgba(92, 30, 22, 0.1); border: 2px dashed #ff4c4c; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: center;">
-          <h4 style="margin-top: 0; color: #5c1e16;">Joueur du héros</h4>
-          <p style="font-size: 14px; margin-bottom: 15px; color: #4a2e1b;">Confie ce héros à un autre joueur : il quitte la liste de l'un pour celle de l'autre.</p>
+      <div class="carte-dev carte-dev-moitie">
+          <h4>Joueur du héros</h4>
           <div class="dev-renommer">
               <select id="dev-proprio-perso" class="input-perso"><option value="">Chargement des joueurs…</option></select>
-              <button id="btn-dev-proprio" class="btn-parametres" style="background-color: #5c1e16; border-color: #ff4c4c;" onclick="jouerSonClic(); window.reattribuerPersoDev()">Confier</button>
+              <button id="btn-dev-proprio" class="btn-parametres" onclick="jouerSonClic(); window.reattribuerPersoDev()">Confier</button>
           </div>
       </div>
-
-      <!-- Les talents, en triche : tout retirer (un joueur ne le peut pas). -->
-      <div style="background-color: rgba(92, 30, 22, 0.1); border: 2px dashed #ff4c4c; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: center;">
-          <h4 style="margin-top: 0; color: #5c1e16;">Talents</h4>
-          <button id="btn-dev-talents" class="btn-parametres" style="background-color: #5c1e16; border-color: #ff4c4c;" onclick="jouerSonClic(); window.reinitialiserTalentsDev()">Remettre les talents à zéro</button>
-      </div>
-
       <!-- Les blessures (blessures_ui.js) : soigner celles qui attendent les
            soins en ville, retirer n'importe laquelle, ou toutes (v254). -->
-      <div style="background-color: rgba(92, 30, 22, 0.1); border: 2px dashed #ff4c4c; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: center;">
-          <h4 style="margin-top: 0; color: #5c1e16;">Blessures</h4>
+      <div class="carte-dev carte-dev-moitie">
+          <h4>Blessures</h4>
           <div id="dev-blessures-liste" class="dev-blessures-liste"></div>
       </div>
-
-      <!-- Le niveau, en triche : l'XP est posée au seuil du niveau visé. -->
-      <div style="background-color: rgba(92, 30, 22, 0.1); border: 2px dashed #ff4c4c; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: center;">
-          <h4 style="margin-top: 0; color: #5c1e16;">Niveau (triche)</h4>
-          <p style="font-size: 14px; margin-bottom: 15px; color: #4a2e1b;">Monte ou descend d'un niveau : l'expérience du héros est posée au seuil du niveau choisi.</p>
-          <div class="dev-niveau">
-              <button id="btn-dev-niveau-moins" class="btn-parametres btn-fleche-niveau" title="Baisser d'un niveau" onclick="jouerSonClic(); window.changerNiveauDev(-1)">▼</button>
-              <span id="dev-niveau-actuel" class="dev-niveau-actuel">Niveau 1</span>
-              <button id="btn-dev-niveau-plus" class="btn-parametres btn-fleche-niveau" title="Monter d'un niveau" onclick="jouerSonClic(); window.changerNiveauDev(1)">▲</button>
-          </div>
+      <div class="carte-dev carte-dev-moitie">
+          <h4>Supprimer</h4>
+          <button id="btn-supprimer-perso" class="btn-parametres btn-supprimer" onclick="jouerSonClic(); ouvrirConfirmationSuppressionPerso()">Détruire le héros</button>
       </div>
-
-      <button id="btn-supprimer-perso" class="btn-parametres btn-supprimer" style="padding: 15px 30px; font-size: 18px;" onclick="jouerSonClic(); ouvrirConfirmationSuppressionPerso()">Détruire le Héros</button>
     </div>
   </div>
 
@@ -1907,7 +1830,7 @@
   });
 </script>
 <script src="style_gravure.js?v=2"></script>
-<script src="trace_combat.js?v=569"></script>
+<script src="trace_combat.js?v=570"></script>
 <!-- La porte du joueur (v259) : ce qui lit la base attend qu'un compte validé
      soit reconnu. Un script simple, avant tout module, pour que chacun puisse
      s'y inscrire dès sa première ligne. -->
@@ -1918,7 +1841,8 @@
 <script src="vendor/page-flip/page-flip.browser.js?v=2.0.7"></script>
 <script src="police_titres.js?v=2"></script>
 <script src="sous_menu.js?v=12"></script>
-<script src="grimoire.js?v=89"></script>
+<script src="menu_dev.js?v=1"></script>
+<script src="grimoire.js?v=90"></script>
 <script src="grimoire_parametres.js?v=29"></script>
 <!-- LES DÉPENSES DU MJ (v293) : tokens et coût en euros de chaque réponse -->
 <script src="depenses_ia.js?v=12"></script>
@@ -1994,39 +1918,39 @@
 <!-- Les comptes des joueurs (v259) : connexion, inscription, validation. -->
 <script type="module" src="comptes.js?v=7"></script>
 <!-- LE RÉCIT DANS LE GRIMOIRE (v300) : après app.js et les comptes. -->
-<script type="module" src="grimoire_recit.js?v=73"></script>
+<script type="module" src="grimoire_recit.js?v=74"></script>
 <!-- v396 : le chat vocal de la table (WebRTC, signalé par Firestore). -->
 <script type="module" src="vocal.js?v=11"></script>
 <!-- LA CARTE DU MONDE DANS LE GRIMOIRE (v302) : sa double page, ses zones (DEV). -->
-<script type="module" src="grimoire_carte.js?v=27"></script>
-<script src="grimoire_regions.js?v=32"></script>
+<script type="module" src="grimoire_carte.js?v=28"></script>
+<script src="grimoire_regions.js?v=33"></script>
 <script src="loupe_cartes.js?v=14"></script>
-<script type="module" src="grimoire_fiches.js?v=54"></script>
+<script type="module" src="grimoire_fiches.js?v=55"></script>
 <!-- (v511) Le marque-page violet : les bulles de mes personnages. -->
 <!-- (v515) Les membres du clan (le marque-page violet) ; le post-it du son. -->
-<script type="module" src="grimoire_membres.js?v=21"></script>
-<script type="module" src="grimoire_lieux.js?v=21"></script>
+<script type="module" src="grimoire_membres.js?v=22"></script>
+<script type="module" src="grimoire_lieux.js?v=22"></script>
 <script type="module" src="son_postit.js?v=3"></script>
 <!-- (v517) Les fiches des monstres en combat ; le style gravure des images (avatars du camp, lieux). -->
 <script type="module" src="fiches_monstres.js?v=3"></script>
-<script type="module" src="grimoire_creation.js?v=21"></script>
+<script type="module" src="grimoire_creation.js?v=22"></script>
 <!-- Les combats dans le livre (v388) : la double page du menu Combat. -->
-<script type="module" src="grimoire_combats.js?v=5"></script>
+<script type="module" src="grimoire_combats.js?v=6"></script>
 <!-- LES FILS INVISIBLES DANS LE LIVRE (v414) : la fiche et le radar des âmes de la partie. -->
-<script type="module" src="grimoire_liens.js?v=23"></script>
+<script type="module" src="grimoire_liens.js?v=24"></script>
 <!-- (v497) Les liens forts : l'amitié profonde et l'amour (post-its du joueur, marques des listes). -->
 <script type="module" src="liens_forts.js?v=2"></script>
 <script type="module" src="dictee_plume.js?v=1"></script>
 <script type="module" src="rp_prive.js?v=10"></script>
 <!-- LE GROUPE (v418) : la double page de la compagnie ; les Aventuriers en sont les sous-pages. -->
-<script type="module" src="grimoire_groupe.js?v=24"></script>
+<script type="module" src="grimoire_groupe.js?v=25"></script>
 <!-- LES MISSIONS (v442) : (v477) le créateur d'une mission et la mission en cours ; sa double page. -->
 <script type="module" src="missions_guilde.js?v=19"></script>
-<script type="module" src="grimoire_mission.js?v=8"></script>
+<script type="module" src="grimoire_mission.js?v=9"></script>
 <!-- LA DISCUSSION PRIVÉE (v422) : parler en tête-à-tête avec un suiveur, depuis la page du Groupe. -->
 <script type="module" src="discussion_privee.js?v=16"></script>
 <!-- Les régions de la carte du monde (v257) : les boîtes cliquables et leur éditeur DEV. -->
-<script type="module" src="regions_carte.js?v=4"></script>
+<script type="module" src="regions_carte.js?v=5"></script>
 <!-- Les cartes régionales (v272) : la traversée des nuages, la carte de chaque région et son titre (plus de nuages dessus, v286). -->
 <!-- Les nuages réalistes (v279) : la carte graphique les calcule (la traversée entre les cartes). -->
 <script src="nuages_realistes.js?v=3"></script>
@@ -2035,11 +1959,11 @@
 <script src="lore_ivalis.js?v=9"></script>
 <script type="module" src="villages_regionaux.js?v=25"></script>
 <!-- Les descriptifs RP des régions (v274) : le mode DEV et sa fenêtre pleine page. -->
-<script type="module" src="descriptifs_regions.js?v=5"></script>
+<script type="module" src="descriptifs_regions.js?v=6"></script>
 <!-- Le déplacement des PJ (v275) : les terrains praticables des cartes régionales,
      puis le groupe, son bouton voyage, les tracés, les votes, la marche et les nuits. -->
 <script type="module" src="terrains_regionaux.js?v=4"></script>
-<script type="module" src="voyage_groupe.js?v=42"></script>
+<script type="module" src="voyage_groupe.js?v=43"></script>
 <script type="module" src="decouvertes.js?v=8"></script>
 <script type="module" src="voyage_rp.js?v=16"></script>
 <!-- Où sont les héros (v276) : MIA_TERRAIN lit la carte autour du groupe, et le MJ reçoit le décor et la région. -->
@@ -2073,11 +1997,11 @@
 <script src="talents.js?v=10"></script>
 <!-- Les blessures : la table et ses règles (script simple), puis l'écran. -->
 <script src="blessures.js?v=7"></script>
-<script type="module" src="creation_personnage.js?v=35"></script>
+<script type="module" src="creation_personnage.js?v=36"></script>
 <script type="module" src="classes.js?v=53"></script>
 <script type="module" src="competences.js?v=106"></script>
 <script type="module" src="talents_ui.js?v=2"></script>
-<script type="module" src="blessures_ui.js?v=9"></script>
+<script type="module" src="blessures_ui.js?v=10"></script>
 <!-- Les zones procédurales : le givre (v243), le brasier (v244), le poison et la foudre (v245), au Studio puis en jeu (v246) ; les gravats (v247) et les chausse-trappes (v248), au Studio puis en jeu (v249) ; la lumière du soin (v250), au Studio. -->
 <script src="zones_procedurales.js?v=7"></script>
 <script type="module" src="studio_animation.js?v=15"></script>

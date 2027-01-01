@@ -27,17 +27,15 @@ await testerEnPartie(async ({ p, wait }) => {
         const page = document.querySelector(g), r = s => page.querySelector(s).getBoundingClientRect(), z = document.querySelector(g + ' .joueur-clan')
         const membres = [...page.querySelectorAll('.membre-clan')].map(e => e.getBoundingClientRect()), liste = r('.liste-clan'), h2 = r('h2'), im = r('header .gravure-clan')
         const avatars = [...page.querySelectorAll('.portrait-clan')].map(e => e.getBoundingClientRect()), li = z.parentNode.getBoundingClientRect(), j = z.getBoundingClientRect()
-        const dev = [...page.querySelectorAll('.bouton-dev-clan')].map(e => e.getBoundingClientRect()), frise = [...page.querySelectorAll('.grecque-lieu')].at(-1).getBoundingClientRect(), p = page.getBoundingClientRect()
+        const p = page.getBoundingClientRect()
         return { hauteurs: membres.map(m => m.height), haut: membres[0].top - liste.top, bas: liste.bottom - membres.at(-1).bottom, deborde: page.querySelector('.liste-clan').scrollHeight - page.querySelector('.liste-clan').clientHeight,
             avatars: avatars.map(a => a.height), titre: [h2.top >= im.top - 1, h2.bottom <= im.bottom + 1, getComputedStyle(page.querySelector('h2')).color], image: (im.top - p.top) / p.height,
-            joueur: [li.right - j.right < li.width * .06, li.bottom - j.bottom < li.height * .15, getComputedStyle(z).color, j.height < r('.identite-clan b').height],
-            dev: [dev[0].top === dev[1].top, dev[0].right < dev[1].left, dev[0].top >= frise.bottom - 1, dev[1].bottom < p.bottom, dev[0].left > p.left] }
+            joueur: [li.right - j.right < li.width * .06, li.bottom - j.bottom < li.height * .15, getComputedStyle(z).color, j.height < r('.identite-clan b').height] }
     }, G)
     const m3 = await mesure()
     assert.deepEqual(m3.titre, [true, true, 'rgb(255, 255, 255)'], 'le titre blanc sur l’image')
     assert(m3.image < .03, 'l’image en haut de la page')
     assert.deepEqual(m3.joueur, [true, true, 'rgb(0, 0, 0)', true], 'le joueur en bas à droite, en noir, plus petit')
-    assert.deepEqual(m3.dev, [true, true, true, true, true], 'les boutons DEV sur une ligne, sous la frise')
     await capture('personnages')
 
     // LES ENCARTS prennent la place et restent centrés, quel que soit le nombre ; l'avatar suit.

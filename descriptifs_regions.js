@@ -7,47 +7,7 @@ const $ = (id) => document.getElementById(id);
 const estDev = () => { try { return localStorage.getItem("ivalis_DEV_MODE") === "on"; } catch (e) { return false; } };
 const clic = () => { if (typeof window.jouerSonClic === "function") window.jouerSonClic(); };
 
-let actif = false;
 const fenetre = { numero: null, zone: null, modifie: false };
-
-window.modeDescriptifRegions = () => actif && estDev();
-
-// --- LE MODE ET SON CADRE ROUGE ------------------------------------------------
-function cadre() {
-    let el = $("cadre-mode-descriptifs");
-    if (!el) {
-        el = document.createElement("div");
-        el.id = "cadre-mode-descriptifs";
-        el.className = "cadre-mode-descriptifs";
-        el.innerHTML = `<span class="cadre-mode-descriptifs-etiquette">Descriptifs des régions</span>`;
-        document.body.appendChild(el);
-    }
-    return el;
-}
-function actualiser() {
-    const on = window.modeDescriptifRegions();
-    // (v339) Le bouton des pages des régions dans le livre (grimoire_regions.js) : DEV seulement.
-    if (document.body) document.body.classList.toggle("dev-descriptifs-regions", estDev());
-    cadre().style.display = on ? "block" : "none";
-    const bouton = $("btn-mode-descriptifs");
-    if (bouton) {
-        bouton.classList.toggle("actif", on);
-        bouton.setAttribute("aria-pressed", on ? "true" : "false");
-        bouton.textContent = on ? "✎ Quitter les descriptifs" : "✎ Éditer les descriptifs de région";
-    }
-    if (typeof window.dessinerRegions === "function") window.dessinerRegions();
-    if (typeof window.actualiserPopupRegions === "function") window.actualiserPopupRegions();
-}
-window.basculerModeDescriptifRegions = function(oui) {
-    const voulu = (typeof oui === "boolean" ? oui : !actif) && estDev();
-    if (voulu === actif) { actualiser(); return actif; }
-    actif = voulu;
-    // Un seul mode DEV à la fois : les boîtes repassent en jeu.
-    if (actif && typeof window.afficherRegionsDev === "function") window.afficherRegionsDev(false);
-    if (!actif && fenetre.numero !== null) window.fermerDescriptifRegion();
-    actualiser();
-    return actif;
-};
 
 // --- LA FENÊTRE PLEINE PAGE ------------------------------------------------------
 function construire() {
@@ -304,10 +264,7 @@ async function changerRegionDeLaZone(n) {
     }
 }
 window.ouvrirDescriptifRegion = function(numero, options) {
-    // (v339) Depuis la page d'une région du livre (`direct`), le DEV suffit : plus
-    // besoin du mode de la carte du monde.
-    const direct = !!(options && options.direct) && estDev();
-    if (!window.modeDescriptifRegions() && !direct) return false;
+    if (!estDev()) return false;
     const n = Number(numero) || 0;
     // (v564) Depuis une boîte de la carte du monde : la boîte, même sans région.
     const zone = Number(options && options.zone) || null;
@@ -340,7 +297,7 @@ window.fermerDescriptifRegion = async function() {
 };
 window.descriptifRegionOuvert = () => fenetre.numero;
 // (v339) Le bouton « ✎ Descriptif pour le MJ » des pages des régions (grimoire_regions.js).
-window.editerDescriptifRegion = (numero) => window.ouvrirDescriptifRegion(numero, { direct: true });
+window.editerDescriptifRegion = (numero) => window.ouvrirDescriptifRegion(numero);
 
 // --- AU CHARGEMENT ---------------------------------------------------------------
 (function demarrer() {
@@ -354,21 +311,4 @@ window.editerDescriptifRegion = (numero) => window.ouvrirDescriptifRegion(numero
         if ((c.regles?.revision || 0)!==revision || c.description!==initial) remplir(fenetre.numero,actifOnglet);
         $("descriptif-region-titre").textContent=c.nom;
     });
-    // Le DEV s'éteint : le mode s'arrête avec lui.
-    const lancer = () => {
-        const avant = window.actualiserRegionsDev;
-        if (typeof avant === "function" && !avant.__descriptifs) {
-            const enveloppe = function() {
-                const r = avant.apply(this, arguments);
-                if (actif && !estDev()) window.basculerModeDescriptifRegions(false);
-                else actualiser();
-                return r;
-            };
-            enveloppe.__descriptifs = true;
-            window.actualiserRegionsDev = enveloppe;
-        }
-        actualiser();
-    };
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", lancer);
-    else lancer();
 })();

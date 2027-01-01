@@ -141,7 +141,7 @@ await section(async () => {
   const r = await p.evaluate(() => ({
     boutons: [...document.querySelectorAll(".page-journal .bouton-grimoire")].map(b => b.innerText.trim()),
     icones: [...document.querySelectorAll("#menu-navigation-bas .icone-nav")].map(i => i.getBoundingClientRect().width),
-    dev: !!document.getElementById("conteneur-regions-dev"),
+    dev: !!document.getElementById("btn-dev"),
     son: (() => { const v = document.getElementById("vol-general"); return !!(v && v.closest("#grimoire-page-1 .place-son")); })()
   }));
   verifier("le menu principal : Nouvelle partie, Charger partie, Paramètres, Compte, Quitter le jeu", r.boutons.join(" | ") === "Nouvelle partie | Charger partie | Paramètres | Compte | Quitter le jeu", r.boutons.join(" | "));

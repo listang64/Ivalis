@@ -631,8 +631,4 @@ body > #conteneur-parametres { z-index: 95; }
 
 .ligne-clan { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-family: 'Almendra', serif; font-size: calc(var(--u) * 3.4); color: #24150a; }
 .ligne-clan b { font-family: 'Cinzel', serif; font-size: calc(var(--u) * 3.6); text-decoration: underline; text-decoration-thickness: 1px; }
-/* (v522) « Créer un personnage » en rouge, en mode DEV seulement, et « Recruter un PNJ » ; (v672) plus petits, sur une ligne, sous la frise. */
-.outils-dev-clan { position: absolute; left: 0; right: 0; bottom: calc(1.6 * var(--u)); display: flex; justify-content: center; gap: calc(4 * var(--u)); }
-.registre-clan .outils-dev-clan .lien-fiche { font-size: calc(2.5 * var(--u)) !important; padding: calc(.6 * var(--u)) 0; margin: 0; white-space: nowrap; }
-.lien-fiche.bouton-dev-clan, .lien-fiche.bouton-dev-clan:hover { color: #a01212 !important; }
 .note-membres { position: absolute; left: 0; right: 0; bottom: calc(8 * var(--u)); margin: 0; font-style: italic; font-size: calc(var(--u) * 2.6); color: #5c3a21; text-align: center; }

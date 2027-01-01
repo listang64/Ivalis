@@ -257,11 +257,9 @@ await section(async () => {
   await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); if (window.basculerDevMode) window.basculerDevMode(true); });
   await p.evaluate(() => window.GRIMOIRE_REGIONS.ouvrir(5)); await monteeSur(5); await pose(); await p.waitForTimeout(500);
   const d = await p.evaluate(async () => {
-    const bouton = document.getElementById("btn-regions-dev"), popup = document.getElementById("popup-regions-dev");
+    const bouton = document.getElementById("btn-dev"), popup = document.getElementById("panneau-dev");
     if (!bouton || !popup) return null;
     if (popup.hidden || getComputedStyle(popup).display === "none") bouton.click();
-    await new Promise(res => setTimeout(res, 300));
-    const n = document.getElementById("btn-dev-nouveau"); if (n) n.click();
     await new Promise(res => setTimeout(res, 300));
     const b = popup.getBoundingClientRect(), st = getComputedStyle(popup);
     const avant = popup.scrollTop; popup.scrollTop = 99999;

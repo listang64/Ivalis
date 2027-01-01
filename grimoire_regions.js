@@ -88,11 +88,9 @@
     const carteImg = (url, boite, alt) => `<div class="region-moitie"><div class="region-carte-cadre" style="${style(boite)}"><img class="region-carte-img" src="${url}" alt="${alt}" draggable="false"></div></div>`;
     // (v339) LE DESCRIPTIF POUR LE MJ. Nico : « je n'ai plus accès, avec cette
     // nouvelle interface, au descriptif des régions que l'on envoie au MJ ». En DEV,
-    // la page de gauche de chaque région l'ouvre (descriptifs_regions.js) ; le bouton
-    // ne se voit qu'en DEV (body.dev-descriptifs-regions).
-    const boutonDescriptif = (r) => `<button type="button" class="bouton-descriptif-region" data-region="${Number(r.numero)}"
-        title="Le descriptif RP de la région, lu par le maître du jeu"
-        onclick="event.stopPropagation(); if (window.jouerSonClic) window.jouerSonClic(); window.editerDescriptifRegion && window.editerDescriptifRegion(${Number(r.numero)})">✎ Descriptif pour le MJ</button>`;
+    // le bouton DEV du bandeau l'ouvre depuis la page de chaque région (v701, menu_dev.js).
+    const boutonDescriptif = (r) => `<button type="button" class="bouton-descriptif-region" data-dev="✎ Descriptif pour le MJ : ${echapper(r.nom)}" data-region="${Number(r.numero)}"
+        onclick="event.stopPropagation(); if (window.jouerSonClic) window.jouerSonClic(); window.editerDescriptifRegion && window.editerDescriptifRegion(${Number(r.numero)})"></button>`;
     function remplir(r) {
         const [g, d] = r.pages;
         const nom = echapper(r.nom), url = echapper(r.url);

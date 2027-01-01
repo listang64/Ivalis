@@ -272,7 +272,7 @@ function pageFormulaire(cle, titre) {
         ${cle === "form2-g" ? htmlBlocVoix() : ""}
         ${cle === "form2-d" ? `<div class="actions-creation">
             <button type="button" class="bouton-encre grand" data-action="creation" data-ca="creer">${cadre("creer", 1.2)}<span>Donner vie à ce héros</span></button>
-            ${modeDev() ? `<button type="button" class="lien-fiche dev-creation" data-action="creation" data-ca="creer-vite">[DEV] Création rapide (sans IA)</button>` : ""}
+            ${modeDev() ? `<button type="button" data-dev="Création rapide (sans IA)" data-action="creation" data-ca="creer-vite"></button>` : ""}
           </div>` : ""}
       </div>${cle === "form1-d" ? TOURNER : ""}`;
 }

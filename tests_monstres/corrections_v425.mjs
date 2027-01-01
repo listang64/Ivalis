@@ -334,14 +334,14 @@ await section(async () => {
   await G(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); window.__docs["Systeme_Parties/P1"] = window.__docs["Systeme_Parties/P1"] || {}; window.__docs["Systeme_Parties/P1"].Suiveurs = [{ id: "PNJ_DOROS", nom: "Doros", etat: "avec" }, { id: "PNJ_KORE", nom: "Dame Koré", etat: "avec" }];
     window.__docs["Monde_PNJ/PNJ_DOROS"].URL_Token = "https://res.cloudinary.com/x/image/upload/v1/Tokens/doros_pion.png"; });
   await G(() => window.GRIMOIRE_LIENS.ouvrir({ id: "PNJ_DOROS" })); await attendreQue(surLaDoublePage, 8000); await p.waitForTimeout(600);
-  verifier("(v464) hors mode DEV : pas de bouton pour supprimer", await G(() => !document.querySelector("#grimoire-liens-g .supprimer-pnj-liens")));
+  verifier("(v464) hors mode DEV : pas de bouton pour supprimer", await G(() => !document.querySelector("#grimoire-liens-g [data-cb=supprimer-pnj]")));
   await G(() => { localStorage.setItem("ivalis_DEV_MODE", "on"); return window.GRIMOIRE_LIENS.ouvrir({ id: "H1" }); }); await p.waitForTimeout(600);
-  verifier("(v464) un héros : jamais de bouton pour le supprimer", await G(() => !document.querySelector("#grimoire-liens-g .supprimer-pnj-liens")));
+  verifier("(v464) un héros : jamais de bouton pour le supprimer", await G(() => !document.querySelector("#grimoire-liens-g [data-cb=supprimer-pnj]")));
   await G(() => window.GRIMOIRE_LIENS.ouvrir({ id: "PNJ_DOROS" })); await p.waitForTimeout(600);
-  verifier("(v464) en mode DEV, sur la fiche de Doros : « Supprimer ce PNJ »", await G(() => /Supprimer ce PNJ/.test((document.querySelector("#grimoire-liens-g .supprimer-pnj-liens") || {}).textContent || "")));
+  verifier("(v464) en mode DEV, sur la fiche de Doros : « Supprimer Doros » (v701 : dans le bouton DEV)", await G(() => /Supprimer .*Doros/.test((document.querySelector("#grimoire-liens-g [data-cb=supprimer-pnj]") || { dataset: {} }).dataset.dev || "")));
   await cap("v464-supprimer");
   await G(() => { window.__effacees = []; window.IMAGES.supprimer = async (u) => { window.__effacees.push(u); return true; }; /* (v566) le service des images */ window.__confirme = ""; window.confirm = (t) => { window.__confirme = t; return true; }; });
-  await toucher("#grimoire-liens-g .supprimer-pnj-liens");
+  await G(() => document.querySelector("#grimoire-liens-g [data-cb=supprimer-pnj]").click());
   await attendreQue(() => G(() => !window.__docs["Monde_PNJ/PNJ_DOROS"]), 5000); await p.waitForTimeout(400);
   const r = await G(() => { const d = window.__docs, k = Object.keys(d);
     return { confirme: window.__confirme, fiche: !!d["Monde_PNJ/PNJ_DOROS"], ame: !!d["Systeme_Parties/P1/Ames/PNJ_DOROS"],

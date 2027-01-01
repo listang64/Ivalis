@@ -461,61 +461,6 @@ await section(async () => {
 });
 
 // =========================================================================
-titre("8. L'IMAGE DU GROUPE, RÉGLABLE EN DEV : LA CROIX ROUGE À SA PLACE EXACTE");
-// =========================================================================
-await section(async () => {
-  await ecrirePartie({ Voyage_Groupe: null, Position_Groupe: { Region: 2, x: 0.4, y: 0.5 }, Lieu_Actuel: "" });
-  await p.evaluate(() => { window.basculerPopupRegions && window.basculerPopupRegions(true); window.basculerReglagePionGroupe(true); });
-  await p.waitForTimeout(150);
-  const r = await p.evaluate(() => {
-    const c = window.cadrageCarteRegion(), croix = document.getElementById("croix-groupe-region"), pion = document.getElementById("pion-groupe-region");
-    const b = croix.getBoundingClientRect(), e = document.getElementById("carte-region").getBoundingClientRect();
-    return { visible: getComputedStyle(croix).display, gauche: parseFloat(croix.style.left) / c.largeur, haut: parseFloat(croix.style.top) / c.hauteur,
-             largeurEcran: b.width, reglable: pion.classList.contains("reglable"),
-             // (v564) Le panneau DEV de la carte régionale est parti (Nico : « vire tout ce qui était en rapport avec les map régionales »).
-             bouton: !!document.getElementById("btn-reglage-pion-region"), bloc: !!document.getElementById("reglage-pion-region"),
-             curseurs: !!document.getElementById("decalage-pion-region-x") || !!document.getElementById("decalage-pion-region-y") };
-  });
-  verifier("bouton activé : une croix rouge, précisément à la place du groupe", r.visible === "block" && Math.abs(r.gauche - 0.4) < 1e-6 && Math.abs(r.haut - 0.5) < 1e-6, JSON.stringify(r));
-  verifier("…d'une taille fixe à l'écran (lisible à tout zoom)", Math.abs(r.largeurEcran - 26) < 2, r.largeurEcran);
-  verifier("(v564) plus de panneau DEV régional (ni bouton, ni curseurs du décalage)", !r.bouton && !r.bloc && !r.curseurs, JSON.stringify([r.bouton, r.bloc, r.curseurs]));
-  // Les curseurs : l'image se décale, la croix reste ; c'est enregistré pour toutes les parties.
-  const s = await p.evaluate(() => {
-    window.reglerDecalageGroupe("region", "y", -0.45, true); window.reglerDecalageGroupe("region", "x", 0.1, true);
-    const c = window.cadrageCarteRegion(), pion = document.getElementById("pion-groupe-region"), cote = window.etatVoyageGroupe().reglages.tailleRegion * c.hauteur;
-    return { mt: parseFloat(pion.style.marginTop) / cote, ml: parseFloat(pion.style.marginLeft) / cote, croix: parseFloat(document.getElementById("croix-groupe-region").style.left) / c.largeur,
-             base: window.__docs["Carte_Monde/Groupe"] };
-  });
-  verifier("un curseur : l'image se décale (en parts de sa largeur), la croix reste", Math.abs(s.mt + 0.45) < 1e-6 && Math.abs(s.ml - 0.1) < 1e-6 && Math.abs(s.croix - 0.4) < 1e-6, JSON.stringify(s));
-  verifier("…enregistré pour toutes les parties (Carte_Monde/Groupe)", s.base && s.base.Decalage_Region && s.base.Decalage_Region.y === -0.45 && s.base.Decalage_Region.x === 0.1, JSON.stringify(s.base && s.base.Decalage_Region));
-  // Glisser l'image du doigt.
-  const avant = await p.evaluate(() => { const b = document.getElementById("pion-groupe-region").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, d: { ...window.etatVoyageGroupe().reglages.decalageRegion }, panX: window.cadrageCarteRegion().panX }; });
-  await p.mouse.move(avant.x, avant.y); await p.mouse.down(); await p.mouse.move(avant.x + 24, avant.y + 12, { steps: 4 }); await p.mouse.up();
-  await p.waitForTimeout(150);
-  const apres = await p.evaluate(() => { const c = window.cadrageCarteRegion(); return { d: { ...window.etatVoyageGroupe().reglages.decalageRegion }, panX: c.panX, cote: window.etatVoyageGroupe().reglages.tailleRegion * c.hauteur * c.zoom, base: window.__docs["Carte_Monde/Groupe"].Decalage_Region }; });
-  verifier("glissée du doigt, l'image suit (la carte, elle, ne bouge pas) ; enregistré au lâcher", Math.abs((apres.d.x - avant.d.x) * apres.cote - 24) < 1.5 && Math.abs((apres.d.y - avant.d.y) * apres.cote - 12) < 1.5
-           && apres.panX === avant.panX && Math.abs(apres.base.x - apres.d.x) < 1e-3, JSON.stringify([avant.d, apres.d]));
-  // Le réglage venu de la base (un autre poste) ; la fin du réglage.
-  const fin = await p.evaluate(() => {
-    window.appliquerReglagesGroupeDeLaBase({ Decalage_Region: { x: 0, y: -0.5 } });
-    const d = { ...window.etatVoyageGroupe().reglages.decalageRegion };
-    window.basculerReglagePionGroupe(false);
-    return { d, croix: getComputedStyle(document.getElementById("croix-groupe-region")).display, reglable: document.getElementById("pion-groupe-region").classList.contains("reglable"),
-             mt: parseFloat(document.getElementById("pion-groupe-region").style.marginTop) };
-  });
-  verifier("le décalage venu de la base s'applique", fin.d.x === 0 && fin.d.y === -0.5, JSON.stringify(fin.d));
-  verifier("bouton relâché : plus de croix, l'image ne se glisse plus, le décalage reste", fin.croix === "none" && !fin.reglable && fin.mt < 0, JSON.stringify(fin));
-  // Sur la carte du monde aussi.
-  const monde = await p.evaluate(() => { window.basculerReglagePionGroupe(true); const x = document.getElementById("croix-groupe-monde"), pm = document.getElementById("pion-groupe-monde");
-    const r = { croix: x && getComputedStyle(x).display, memePlace: x && pm && x.style.left === pm.style.left && x.style.top === pm.style.top, boutonMonde: !!document.getElementById("btn-reglage-pion-monde") };
-    window.basculerReglagePionGroupe(false); return r; });
-  verifier("sur la carte du monde aussi : la croix au centre de la région du groupe", monde.croix === "block" && monde.memePlace && monde.boutonMonde, JSON.stringify(monde));
-  await p.evaluate(() => { window.basculerReglagePionGroupe(true); });
-  await p.screenshot({ path: S + "/v281_reglage_pion.png" });
-  await p.evaluate(() => { window.basculerReglagePionGroupe(false); window.basculerPopupRegions && window.basculerPopupRegions(false); });
-});
-
-// =========================================================================
 titre("9. LA CONNEXION AUTOMATIQUE (v379 : sur la page Compte du grimoire ; l'ancien menu du compte est parti)");
 // =========================================================================
 await section(async () => {
