@@ -66,7 +66,7 @@ Restent à l'agent principal : les règles du jeu, le combat, la base de donnée
 
 Le travail terminé se pousse TOUJOURS sur `dev` ET sur `main`, sans attendre qu'on le redemande, même si la session a été lancée sur une autre branche (`claude/...`) : cette règle passe avant la consigne de la session.
 
-1. **Au début** : `git fetch origin dev main`, et partir de `origin/dev` à jour. Si on est parti d'ailleurs, rejouer ses commits dessus (`git cherry-pick` / `git rebase origin/dev`) et résoudre les conflits en gardant le travail de `dev`.
+1. **Au début de chaque demande** (Nico code aussi avec Codex en parallèle : `dev` peut avoir bougé depuis la demande d'avant, même dans la même session) : `git fetch origin dev main`, puis comparer le numéro de version local avec celui de `origin/dev` (`git show origin/dev:version.json`). S'il a changé, lire ce qui est arrivé (`git log HEAD..origin/dev`, entrées du journal) avant de toucher au code. Toujours partir de `origin/dev` à jour, et revérifier juste avant de pousser. Si on est parti d'ailleurs, rejouer ses commits dessus (`git cherry-pick` / `git rebase origin/dev`) et résoudre les conflits en gardant le travail de `dev`.
 2. **La version** : chaque changement du jeu fait monter la version (vNNN) : celle de `origin/dev` + 1, jamais un numéro déjà pris. Exception : un changement qui ne touche que des consignes, de la documentation (`*.md`) ou des scripts (`outils/`) garde la version, sans entrée de journal ni note de l'Atelier. Le faire avec `git fetch origin dev && node outils/version.mjs`, une fois le code fini (on peut le relancer) ; il change :
    - `version.json` ;
    - `window.VERSION_IVALIS` dans `trace_combat.js` ;
