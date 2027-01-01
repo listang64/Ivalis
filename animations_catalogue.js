@@ -3876,59 +3876,196 @@
     // quelle que soit la distance entre les deux pions.
     async function flammeDansante(sc, o) {
         const depart = lieux(sc);
-        const vol = Math.min(1150, 500 + 88 * depart.v.d / depart.a.t);
-        const extinction = 300;
+        const vol = Math.min(980, 425 + 75 * depart.v.d / depart.a.t);
+        const extinction = 260, dureeImpact = 580;
         const toile = document.createElement("canvas");
         toile.className = "vol-feu anim-vfx anim-effet";
         toile.dataset.motif = "flamme-dansante";
-        toile.style.cssText = `position:absolute;left:0;top:0;width:500px;height:180px;transform-origin:0 0;pointer-events:none;z-index:${Z.haut}`;
+        toile.style.cssText = `position:absolute;left:0;top:0;width:640px;height:280px;transform-origin:0 0;pointer-events:none;z-index:${Z.haut}`;
         const resolution = Math.min(2.5, Math.max(1, depart.a.t * (window.devicePixelRatio || 1) / 100));
-        toile.width = Math.ceil(500 * resolution);
-        toile.height = Math.ceil(180 * resolution);
+        toile.width = Math.ceil(640 * resolution);
+        toile.height = Math.ceil(280 * resolution);
         const c = toile.getContext("2d");
         if (!c) return;
         sc.calque.appendChild(o.suivre(toile));
-        c.scale(toile.width / 500, toile.height / 180);
-        c.translate(420, 90);
+        c.scale(toile.width / 640, toile.height / 280);
+        c.translate(500, 140);
         const halo = c.createRadialGradient(0, 0, 12, 0, 0, 72);
         halo.addColorStop(0, "#ffb319cc");
         halo.addColorStop(0.55, "#ff590043");
         halo.addColorStop(1, "#ff440000");
 
-        // Deux crêtes en opposition. Le bord de retour se resserre en
-        // pointes, avec un filet jaune qui suit la courbe intérieure.
-        function ruban(longueur, amplitude, phase, couleur) {
-            const haut = 47 + 15 * Math.sin(phase), bas = 37 + 19 * Math.sin(phase - 1.8);
-            const pointe = 36 * Math.sin(phase - 3.2);
-            c.save();
-            c.scale(longueur / 300, amplitude);
+        // Une seule silhouette sinueuse. Les crêtes oscillent avec un décalage
+        // de phase et les aplats suivent les mêmes crêtes jusqu'à la pointe.
+        function flamme(longueur, phase) {
+            const etirement = (longueur - 54) / 400;
+            const ampleur = Math.min(1, (longueur - 120) / 225);
+            const x = n => -54 + (n + 54) * etirement;
+            // La houle part du cœur vers la queue. Les pointes plus rapides
+            // se décalent pour éviter un battement régulier de toute la forme.
+            const onde = retard => (17 * Math.sin(phase - retard)
+                + 5 * Math.sin(phase * 1.73 - retard * 1.45)) * ampleur;
+            const d = 12 * ampleur + onde(0);
+            const b = -38 * ampleur + onde(1.8);
+            const a = -19 * ampleur + onde(3.6);
+            const pointe = -12 * ampleur + 1.55 * onde(5);
+            const creux = a + onde(4.5);
+            const souffle = Math.sin(phase * 1.83);
+            const langue = Math.sin(phase * 2.4 + 1);
+            const l = 22 * ampleur;
             c.beginPath();
-            c.moveTo(0, -21);
-            c.bezierCurveTo(-68, -haut - 38, -90, bas + 34, -167, 1);
-            c.bezierCurveTo(-222, -haut, -247, -haut, -300, pointe);
-            c.bezierCurveTo(-237, -haut + 16, -227, -haut + 32, -185, 7);
-            c.quadraticCurveTo(-206, 3, -222, -4);
-            c.bezierCurveTo(-133, bas + 42, -101, -haut + 36, -53, 5);
-            c.quadraticCurveTo(-81, 3, -101, 28);
-            c.bezierCurveTo(-58, 1, -35, 38, 0, 22);
-            c.fillStyle = couleur;
+            c.moveTo(x(-454), pointe);
+            c.bezierCurveTo(x(-396), creux - l * 2, x(-379), a + l, x(-332), a - 6);
+            c.bezierCurveTo(x(-297), b - 18, x(-286), b + 6, x(-242), b - 13);
+            c.bezierCurveTo(x(-187), b - 36, x(-176), d - 8, x(-114), d - 27);
+            c.bezierCurveTo(-69, d - 38, -63, -53, -4, -42);
+            c.bezierCurveTo(60, -37, 61, 31, 2, 41);
+            c.bezierCurveTo(-34, 50, -57, 18, x(-95), d + 14);
+            c.bezierCurveTo(x(-166), d + 43, x(-171), d + 32, x(-216), b + 30);
+            c.bezierCurveTo(x(-285), b - 7, x(-299), a + 9, x(-346), a + l);
+            c.bezierCurveTo(x(-383), a + l * 1.5, x(-396), creux - l * 0.45, x(-454), pointe);
+            c.fillStyle = "#e32d18";
             c.fill();
+            c.lineWidth = 1.8;
+            c.strokeStyle = "#a82113";
+            c.stroke();
+
+            c.beginPath();
+            c.moveTo(x(-452), pointe);
+            c.bezierCurveTo(x(-396), creux - l * 1.6, x(-382), a + l * 1.2, x(-330), a);
+            c.bezierCurveTo(x(-281), b - 24, x(-275), b + 16, x(-216), b - 13);
+            c.quadraticCurveTo(x(-229), b - 4, x(-243), b);
+            c.bezierCurveTo(x(-195), b - 22, x(-172), d + 4, x(-117), d - 17);
+            c.bezierCurveTo(-66, d - 33, -62, -40, -9, -34);
+            c.lineTo(-24, -39);
+            c.bezierCurveTo(51, -36, 55, 29, -10, 34);
+            c.lineTo(0, 27);
+            c.quadraticCurveTo(-18, 35, -53, 17);
+            c.lineTo(-32, 29);
+            c.bezierCurveTo(-76, 9, x(-82), d + 9, x(-128), d + 24);
+            c.quadraticCurveTo(x(-158), d + 33, x(-182), d + 9);
+            c.lineTo(x(-157), d + 18);
+            c.bezierCurveTo(x(-192), d + 1, x(-212), b + 7, x(-260), b + 5);
+            c.bezierCurveTo(x(-308), b, x(-314), a + l * 1.5, x(-372), a + 13);
+            c.bezierCurveTo(x(-384), a + 13, x(-396), creux - l * 0.6, x(-452), pointe);
+            c.fillStyle = "#ff8610";
+            c.fill();
+
+            c.beginPath();
+            c.moveTo(x(-450), pointe);
+            c.bezierCurveTo(x(-396), creux - l * 1.2, x(-373), a + l * 1.4, x(-332), a + 5);
+            c.bezierCurveTo(x(-266), b - 24, x(-237), b + 31, x(-198), b + 5);
+            c.lineTo(x(-213), b + 11);
+            c.bezierCurveTo(x(-159), d - 3, x(-154), d + 9, x(-104), d - 16);
+            c.quadraticCurveTo(-68, -20, -37, -22);
+            c.lineTo(-57 + 14 * souffle, -24);
+            c.bezierCurveTo(-7, -49, 47, -18, 22, 16);
+            c.quadraticCurveTo(17, 24, -4, 29);
+            c.lineTo(6, 20);
+            c.quadraticCurveTo(-20, 27, -55, 10);
+            c.lineTo(-39 + 13 * langue, 21);
+            c.bezierCurveTo(-78, 1, x(-121), d + 11, x(-158), d + 14);
+            c.bezierCurveTo(x(-204), d + 10, x(-209), b - 11, x(-280), b + 3);
+            c.bezierCurveTo(x(-321), b + 8, x(-312), a + l, x(-370), a + 9);
+            c.bezierCurveTo(x(-384), a + 9, x(-396), creux - l * 0.8, x(-450), pointe);
+            c.fillStyle = "#ffdb36";
+            c.fill();
+
+            // La pointe du cœur blanc se prolonge en un filet dans le ruban.
+            c.beginPath();
+            c.moveTo(x(-191), d - 10);
+            c.bezierCurveTo(x(-149), d + 25, -97, -9, -40, -12);
+            c.lineTo(-55 + 13 * langue, -16);
+            c.bezierCurveTo(-9, -26 - 5 * souffle, 31, -20, 26 + 2 * souffle, 3);
+            c.quadraticCurveTo(24, 21 + 4 * souffle, -13 + 7 * langue, 19);
+            c.lineTo(-3, 14);
+            c.lineTo(-46 + 14 * souffle, 8);
+            c.lineTo(-29, 5);
+            c.quadraticCurveTo(-57, -1, -80 - 16 * langue, 6 + 4 * souffle);
+            c.lineTo(-62, -3);
+            c.bezierCurveTo(-120, 6, x(-141), d + 22, x(-191), d - 10);
+            c.fillStyle = "#fffff6";
+            c.fill();
+        }
+
+        // Langues détachées et éclats à quatre branches, comme sur le dessin 05.
+        function meche(x, y, angle, taille, courbe) {
+            c.save();
+            c.translate(x, y);
+            c.rotate(angle);
+            c.scale(taille, taille);
+            for (const couleur of ["#c62516", "#ff7413", "#ffe35a"]) {
+                c.beginPath();
+                c.moveTo(0, 0);
+                c.bezierCurveTo(-28, 4, -44, courbe - 26, -89, courbe + 4);
+                c.bezierCurveTo(-51, courbe - 8, -34, 20, 0, 0);
+                c.fillStyle = couleur;
+                c.fill();
+                c.scale(0.96, 0.66);
+            }
             c.restore();
         }
-        // Les aplats de la tête se prolongent en langues de feu.
-        function langue(taille, pointe, couleur) {
+        function etincelle(x, y, r) {
             c.save();
-            c.scale(taille, taille);
-            c.beginPath();
-            c.moveTo(39, 0);
-            c.bezierCurveTo(37, -33, -9, -38, -48, -22);
-            c.quadraticCurveTo(-40, -22, -30, -16);
-            c.bezierCurveTo(-60, -21, -71, pointe - 10, -108, pointe);
-            c.bezierCurveTo(-76, pointe + 2, -69, 7, -47, 10);
-            c.quadraticCurveTo(-63, 18, -80, 14 - pointe);
-            c.bezierCurveTo(-45, 54 - pointe, 35, 42, 39, 0);
-            c.fillStyle = couleur;
-            c.fill();
+            c.translate(x, y);
+            c.scale(r, r);
+            for (const couleur of ["#ef4213", "#ffd733", "#ffffff"]) {
+                c.beginPath();
+                c.moveTo(1.35, 0);
+                for (let i = 0; i < 4; i++) {
+                    c.quadraticCurveTo(0.1, 0.1, 0, 1.35);
+                    c.rotate(Math.PI / 2);
+                }
+                c.fillStyle = couleur;
+                c.fill();
+                c.scale(0.74, 0.74);
+            }
+            c.restore();
+        }
+
+        // Le cœur s'ouvre sur la cible, puis les langues poursuivent leur
+        // course en se détachant. Laisser le portrait réapparaître au centre.
+        function impact(t) {
+            const expansion = 1 - (1 - t) ** 4;
+            const ouverture = Math.min(1, t * 6);
+            c.save();
+            c.globalAlpha = Math.min(1, (1 - t) * 3) * ouverture;
+            for (let i = 0; i < 7; i++) {
+                c.save();
+                c.rotate(i * 2 * Math.PI / 7 + 0.18 * Math.sin(i * 13) + 0.48 * expansion);
+                const rayon = (47 + 8 * Math.cos(i * 5)) * expansion + 20 * t;
+                const taille = (0.9 + 0.19 * Math.cos(i * 8)) * (1 - t);
+                c.translate(rayon, 0);
+                c.rotate(t * (0.65 + 0.42 * Math.sin(i * 7)));
+                c.scale(taille, taille);
+                const vrille = 10 * Math.sin(t * 14 - i);
+                for (const couleur of ["#e82a0e", "#ff7107", "#ffda21", "#ffffcd"]) {
+                    c.beginPath();
+                    c.moveTo(-24, -10);
+                    c.bezierCurveTo(11, -32, 29, 2, 65 + vrille, -24 + vrille);
+                    c.quadraticCurveTo(53, -1, 22, -2);
+                    c.quadraticCurveTo(30, 7, 47, 3);
+                    c.bezierCurveTo(24, 25, 4, 6, -21, 22);
+                    c.quadraticCurveTo(-15, 11, -9, 6);
+                    c.quadraticCurveTo(-27, 6, -24, -10);
+                    c.fillStyle = couleur;
+                    c.fill();
+                    c.scale(0.78, 0.68);
+                }
+                c.restore();
+            }
+            // Une poignée de braises fuselées au-delà des pointes.
+            for (let i = 0; i < 13; i++) {
+                const angle = i * 2.4, d = (101 + 22 * Math.sin(i * 5)) * (1 - (1 - t) ** 2);
+                if (i % 3 === 0) {
+                    etincelle(d * Math.cos(angle), d * Math.sin(angle), 8 * Math.sin(t * Math.PI));
+                    continue;
+                }
+                c.beginPath();
+                c.ellipse(d * Math.cos(angle), d * Math.sin(angle), 9 * (1 - t), 2 * (1 - t), angle - 0.2, 0, Math.PI * 2);
+                c.fillStyle = "#ffb51c";
+                c.fill();
+            }
             c.restore();
         }
 
@@ -3937,48 +4074,59 @@
         function tracer(maintenant) {
             if (o.annulee() || !toile.isConnected) return;
             const ms = Math.max(0, maintenant - debut) * vitesse;
-            const t = Math.min(1, ms / vol), fin = Math.max(0, (ms - vol) / extinction);
-            if (fin >= 1) { toile.remove(); return; }
+            const t = Math.min(1, ms / vol), contact = Math.max(0, ms - vol);
+            const fin = Math.min(1, contact / extinction);
+            if (contact >= dureeImpact) { toile.remove(); return; }
             const { a, b, v } = lieux(sc);
             const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-            const unite = a.t / 100;
-            toile.style.transform = `translate(${x}px,${y}px) rotate(${v.angle}rad) scale(${unite}) translate(-420px,-90px)`;
-            c.clearRect(-420, -90, 500, 180);
+            const unite = Math.max(a.t, b.t) / 100;
+            toile.style.transform = `translate(${x}px,${y}px) rotate(${v.angle}rad) scale(${unite}) translate(-500px,-140px)`;
+            c.clearRect(-500, -140, 640, 280);
             if (ms === 0) return requestAnimationFrame(tracer);
-            const phase = ms / 93;
-            const longueur = Math.min(380, v.d * t / unite) * (1 - fin * fin);
-            const taille = Math.min(1, ms / 125) * (1 - fin) * (1 + 0.32 * Math.sin(fin * Math.PI * 2));
-            c.globalAlpha = Math.min(1, ms / 80) * (1 - fin * fin);
+            if (contact > 0) {
+                c.save();
+                c.scale(b.t / (100 * unite), b.t / (100 * unite));
+                impact(contact / dureeImpact);
+                c.restore();
+            }
+            if (fin === 1) return requestAnimationFrame(tracer);
+            const phase = ms / 67;
+            // En tir rapproché, réduire la silhouette entière avant que les
+            // courbes de la traînée ne se replient sur le cœur.
+            const trajet = Math.min(454, v.d * t / (a.t / 100));
+            const longueur = Math.max(220, trajet) * (1 + 0.029 * Math.sin(phase * 1.5));
+            // La queue naît sur le pion, même quand la cible est juste à côté.
+            const naissance = Math.min(1, ms / 105, (trajet + 25) / 125);
+            const taille = naissance * (1 - fin) * (1 + 0.27 * Math.sin(fin * Math.PI * 2));
+            c.save();
+            const k = a.t / (100 * unite);
+            c.scale(k, k);
+            c.globalAlpha = Math.min(1, ms / 70) * (1 - fin * fin);
             c.fillStyle = halo;
             c.fillRect(-72, -72, 144, 144);
-            const ampleur = Math.min(1, longueur / 165) * (1 - fin);
-            ruban(longueur * 0.81, -ampleur * 0.91, phase + 1.1, "#ef3215");
-            ruban(longueur * 0.79, -ampleur * 0.68, phase + 1.1, "#ff8912");
-            ruban(longueur, ampleur, phase, "#e82a0e");
-            ruban(longueur * 0.97, ampleur * 0.86, phase, "#ff7007");
-            ruban(longueur * 0.91, ampleur * 0.6, phase, "#ffd734");
-
-            // Quelques éclats fuselés, emportés vers l'arrière.
-            for (let i = 0; i < 10; i++) {
-                const u = (ms / 560 + i * 0.618) % 1;
-                const r = Math.sin(Math.PI * u) * ampleur;
-                c.beginPath();
-                c.ellipse(-u * longueur, (i % 2 ? 1 : -1) * (29 + u * 31 + 10 * Math.sin(i + phase * 0.5)),
-                    r * (4 + i % 5), r * 1.9, 0.4 * Math.sin(i), 0, 2 * Math.PI);
-                c.fillStyle = i % 3 ? "#ffac18" : "#ffef86";
-                c.fill();
+            c.scale(taille * Math.min(1, Math.max(0.55, trajet / 220)), taille * (1 + 0.046 * Math.sin(phase * 1.83)));
+            flamme(longueur, phase);
+            // Les mèches naissent au bord du ruban, se décollent et
+            // s’effilent en reculant, chacune à sa propre cadence.
+            const largeur = Math.min(1, trajet / 250);
+            function detacher(x, y, angle, taille, periode, decalage) {
+                const u = (ms / periode + decalage) % 1;
+                const vie = Math.sin(Math.PI * u);
+                const courbe = 13 * Math.sin(phase * 1.3 + decalage * 9);
+                meche(x - 39 * u, y + Math.sign(y) * 18 * u, angle + courbe / 85,
+                    taille * vie, courbe);
             }
-            c.save();
-            c.scale(taille, taille);
-            const danse = Math.sin(phase * 1.6) * 13;
-            langue(1.09, danse, "#e82a0e");
-            langue(1, danse - 6, "#ff7107");
-            langue(0.84, -danse, "#ffda21");
-            langue(0.66, danse, "#fff68a");
-            c.beginPath();
-            c.ellipse(-1, 0, 24, 15 + Math.sin(phase), 0, 0, 2 * Math.PI);
-            c.fillStyle = "#ffffef";
-            c.fill();
+            detacher(8, -32, 0.42, 0.93, 330, 0.4);
+            detacher(56, -5, 1.09, 0.47, 245, 0.7);
+            detacher(-longueur * 0.18, -23, 0.49, 1.2 * largeur, 420, 0.15);
+            detacher(-longueur * 0.31, 40, -0.16, largeur, 385, 0.8);
+            detacher(-longueur * 0.5, -38, 0.12, 1.2 * largeur, 480, 0.05);
+            for (let i = 0; i < 9; i++) {
+                const u = (ms / 790 + i * 0.618) % 1;
+                const y = (i % 2 ? 1 : -1) * (48 + 11 * Math.sin(i + phase * 0.5) + 16 * u);
+                const r = (i % 3 ? 4 : 10) * Math.sin(Math.PI * u);
+                etincelle(52 - u * (longueur + 40), y, r);
+            }
             c.restore();
             requestAnimationFrame(tracer);
         }
@@ -4005,14 +4153,15 @@
         },
         {
             id: "boule-de-feu", nom: "Boule de feu — Flamme dansante", categorie: "Sort", sens: "vers l'ennemi",
-            description: "Une boule de feu au cœur blanc file vers l’ennemi. Ses rubans de flamme ondulent en S et se dissipent au contact.",
+            description: "Une boule de feu au cœur blanc file vers l’ennemi. Sa traînée ondule en S. À l’impact, des langues de feu s’ouvrent autour de la cible.",
             async jouer(sc, o) {
                 await flammeDansante(sc, o);
                 if (o.annulee()) return;
                 o.son("feu-explosion");
                 o.jauge(sc.calque, sc.cible, 40, 26, 40, "-14", COULEURS.degats, COULEURS.degats, { sansEclat: true });
-                o.attendre(500).then(() => etat(o, sc.calque, sc.cible, "Brûlé !"));
-                await gerbeDeFeu(o, sc.calque, centre(sc.cible, sc.calque));
+                await o.attendre(340);
+                etat(o, sc.calque, sc.cible, "Brûlé !");
+                await o.attendre(530);
             }
         },
         {

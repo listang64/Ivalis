@@ -123,8 +123,8 @@ console.log("\n3. LE FEU, LA FOUDRE");
   const ecart = Math.max(...pts.map(q => Math.abs((z.y - a.y) * q.x - (z.x - a.x) * q.y + z.x * a.y - z.y * a.x) / Math.hypot(z.x - a.x, z.y - a.y)));
   verifier("Flamme dansante en ligne droite, sans superposer l'ancien projectile", pts.length > 5 && ecart < 3
            && !r.poses.some(x => /anim-boule-feu/.test(x.html)), `${pts.length} images, écart ${ecart.toFixed(1)} px`);
-  verifier("à l'impact, une gerbe de feu sur la cible (des langues de flamme tout autour)",
-           r.poses.filter(x => /anim-langue-feu/.test(x.classe)).length >= 6 && r.textes.some(x => x.t === "-14" && x.envol));
+  verifier("à l'impact, les dégâts sans superposer l'ancienne gerbe de feu",
+           !r.poses.some(x => /anim-langue-feu/.test(x.classe)) && r.textes.some(x => x.t === "-14" && x.envol));
 }
 {
   const r = await observer("attaque-foudre");
