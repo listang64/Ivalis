@@ -1186,7 +1186,7 @@ function rendreCompteur() {
 }
 // LA LISTE EN SECTIONS (la liste de Nico) : un titre par section, un
 // sous-titre par classe ; une liste déroulante (v706) pour aller à une section ;
-// tout en haut, toujours affichée, la rubrique « En cours de travail » (v706).
+// en premier, la rubrique « En cours de travail » (v706), de numéro 0.
 function titreSection(n) {
     const s = (window.SECTIONS_ANIMATIONS || []).find(x => x.n === n);
     return s ? `${s.n}. ${s.titre}` : "";
@@ -1195,16 +1195,14 @@ function rendreSections() {
     const zone = document.getElementById("studio-sections");
     if (!zone) return;
     const rangees = animationsVisibles().filter(a => !studio.travail[a.id]);
-    zone.innerHTML = `<option value="" disabled selected>Aller à une rubrique…</option>` + (window.SECTIONS_ANIMATIONS || [])
+    zone.innerHTML = `<option value="" disabled selected>Aller à une rubrique…</option><option value="0">En cours de travail (${animationsVisibles().length - rangees.length})</option>` + (window.SECTIONS_ANIMATIONS || [])
         .map(s => ({ ...s, nombre: rangees.filter(a => a.section === s.n).length })).filter(s => s.nombre)
         .map(s => `<option value="${s.n}">${echapper(titreSection(s.n))} (${s.nombre})</option>`).join("");
 }
 window.allerSectionStudio = function (n) {
     const titre = document.querySelector(`#studio-liste .studio-section-titre[data-section="${n}"]`);
     const liste = document.getElementById("studio-liste");
-    // Sous la rubrique « En cours de travail », qui reste en haut de la liste.
-    const travail = document.getElementById("studio-travail");
-    if (titre && liste) liste.scrollTo({ top: titre.offsetTop - liste.offsetTop - travail.offsetHeight - 4, behavior: "smooth" });
+    if (titre && liste) liste.scrollTo({ top: titre.offsetTop - liste.offsetTop - 4, behavior: "smooth" });
 };
 function rendreListe() {
     const liste = document.getElementById("studio-liste");
@@ -1250,7 +1248,7 @@ function rendreListe() {
     liste.innerHTML = anims.length === 0
         ? `<p class="studio-vide">Aucune animation pour l'instant.</p>`
         : `<section id="studio-travail" class="studio-travail" aria-label="En cours de travail">
-            <h3 class="studio-section-titre">En cours de travail (${travail.length})</h3>
+            <h3 class="studio-section-titre" data-section="0">En cours de travail (${travail.length})</h3>
             ${travail.join("") || `<p class="studio-vide">Touche « ↑ Travail » à côté d'un effet pour le mettre ici.</p>`}
           </section>` + rubriques.join("");
     rendreCompteur();

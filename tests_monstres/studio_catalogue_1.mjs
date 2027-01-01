@@ -46,14 +46,14 @@ console.log("\n2. LA LISTE DU STUDIO : SECTIONS, SOUS-SECTIONS, PUCES");
 {
   const r = await p.evaluate(async () => {
     const liste = document.getElementById("studio-liste");
-    const titres = [...liste.querySelectorAll(".studio-section-titre[data-section]")].map(t => t.textContent.trim());
+    const titres = [...liste.querySelectorAll(".studio-section-titre:not([data-section='0'])")].map(t => t.textContent.trim());
     const sous = [...liste.querySelectorAll(".studio-sous-section")].map(t => t.textContent.trim());
-    const puces = [...document.querySelectorAll("#studio-sections option:not([disabled])")].map(b => b.value);
+    const puces = [...document.querySelectorAll("#studio-sections option:not([disabled]):not([value='0'])")].map(b => b.value);
     const lignes = liste.querySelectorAll(".studio-anim").length;
     const avant = liste.scrollTop;
     window.allerSectionStudio(8);
     const titre8 = liste.querySelector('.studio-section-titre[data-section="8"]');
-    const mesurer = () => Math.abs(titre8.getBoundingClientRect().top - document.getElementById("studio-travail").getBoundingClientRect().bottom);
+    const mesurer = () => Math.abs(titre8.getBoundingClientRect().top - liste.getBoundingClientRect().top);
     const limite = performance.now() + 2400;
     while (mesurer() >= 20 && performance.now() < limite) await new Promise(requestAnimationFrame);
     const ecart = mesurer();

@@ -3821,13 +3821,10 @@ textarea.input-texte-parchemin {
    classe, et la liste déroulante pour aller à une section. */
 .studio-sections { margin: 8px 8px 0; padding: 8px 10px; font-family: 'Cinzel', serif; font-size: 15px; font-weight: bold; cursor: pointer;
   border-radius: 8px; border: 1px solid #8a6a2a; background: #f6ead0; color: #2a1a0f; }
-/* (v706) « En cours de travail » : reste en haut pendant que la liste défile. */
-.studio-travail { position: sticky; top: -8px; z-index: 5; flex-shrink: 0; max-height: min(340px, 38vh); overflow-y: auto; box-sizing: border-box;
-  display: flex; flex-direction: column; gap: 6px; margin: -8px -8px 2px; padding: 8px;
-  background: #ecdcb2; border-bottom: 2px solid #8a6a2a; box-shadow: 0 6px 10px -4px rgba(0,0,0,0.45); }
-.studio-travail > * { flex-shrink: 0; }
+/* « En cours de travail » : la première rubrique, qui défile avec les autres (v708). */
+.studio-travail { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; margin: -8px -8px 2px; padding: 8px;
+  background: #ecdcb2; border-bottom: 2px solid #8a6a2a; }
 .studio-travail .studio-section-titre { background: linear-gradient(90deg, #6e2a18, rgba(110,42,24,0.25)); }
-.studio-travail .studio-anim-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .studio-travail .studio-vide { margin: 4px 0; font-size: 13px; }
 .studio-anim-actions { flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 5px;
   border-left: 1px dashed rgba(92,58,33,0.35); }
