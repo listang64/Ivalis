@@ -263,7 +263,7 @@
 /* (v701) LA BARRE DEV, collée au bord droit sous le bandeau : le mot DEV en rouge (mode DEV), et la roue des
    Paramètres. Le panneau s'ouvre dessous ; son parchemin : style.css, .panneau-dev. */
 .barre-dev { --decoupe: polygon(0 0, 100% 0, 100% 100%, var(--biseau) 100%); right: 0; }
-body:has(.fi-voile) .barre-dev { z-index: 74; }
+body:has(.fi-voile) .barre-dev { z-index: 75; }
 .barre-dev .frise-livre { padding-right: calc(6px + env(safe-area-inset-right, 0px)); }
 .barre-dev .frise-livre::before, .barre-dev .frise-livre::after { right: 0; }
 #btn-dev { padding: 0 .8em; color: #ff5a45; text-shadow: 0 1px 3px #190400, 0 0 9px #c01c08; }

@@ -13170,6 +13170,8 @@ La fenêtre de combat ne change pas.
   la base sert toujours). `regions_carte.js`, `voyage_groupe.js`, `descriptifs_regions.js`.
 - Fiche : un grand panneau (780 px) en petites cartes, sans rien à faire défiler. « Appliquer les statistiques » cherchait son
   bouton dans `#onglet-dev`, d'où il était sorti : réparé (`creation_personnage.js`).
+- `grimoire.js` : les Paramètres ouverts dans la seconde et demie qui suit l'entrée en partie ne sont plus effacés par le
+  minuteur qui vide l'ancien chapitre (le banc `corrections_v416_alea_monstres` l'a montré).
 - Bancs : `corrections_v701` (nouveau) ; `corrections_v257` et `v274` (l'onglet « Ancien ») retirés ; les bancs qui
   cherchaient le bouton rouge, la roue du sommaire ou la double page DEV adaptés.
 

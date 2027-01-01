@@ -298,6 +298,7 @@ await section(async () => {
   await G(() => localStorage.setItem("ivalis_DEV_MODE", "on"));
   await toucher('#grimoire-liens-d .encart-liens [data-cb="fermer"]');
   await ouvrirThorin();
+  await G(() => document.body.classList.add("outils-dev-visibles"));   // (v701) l'interrupteur du bouton DEV
   const roues = await G(() => [...document.querySelectorAll("#grimoire-liens-d .encart-liens .axe-liens")].map(r => { const b = r.querySelector(".roue-liens"), barre = r.querySelector(".barre-liens"); if (!b) return null;
     const q = b.getBoundingClientRect(), z = barre.getBoundingClientRect(); return { axe: b.dataset.axe, rouge: getComputedStyle(b.querySelector("svg")).fill, petite: q.width < 30 && q.width > 6, aCote: q.left >= z.right - 1 && Math.abs((q.top + q.bottom) / 2 - (z.top + z.bottom) / 2) < 12 }; }));
   verifier("une roue à côté de chacune des sept barres (Confiance… Attirance)", roues.length === 7 && roues.every(r => r && r.aCote) && roues.map(r => r.axe).join() === "confiance,respect,attachement,dette,crainte,familiarite,attirance", JSON.stringify(roues.map(r => r && [r.axe, r.aCote])));

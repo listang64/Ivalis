@@ -1112,7 +1112,8 @@
             const voulue = PAGE_CARTE;
             const p = pageFlip.getCurrentPageIndex();
             const pret = pageFlip.getState() === "read" && !defileEnCours;
-            if (chapitre !== "index") setTimeout(() => { if (enPartie && pageFlip && ![3, 4].includes(pageFlip.getCurrentPageIndex())) remplirChapitre("index"); }, 1600);
+            const quitte = chapitre;   // (v701) un autre chapitre ouvert entre-temps (la roue des Paramètres) reste
+            if (chapitre !== "index") setTimeout(() => { if (chapitre === quitte && enPartie && pageFlip && ![3, 4].includes(pageFlip.getCurrentPageIndex())) remplirChapitre("index"); }, 1600);
             if (p === voulue || p === voulue + 1) return;
             if (!pret && ++essais < 25) { setTimeout(versLaCarte, 120); return; }
             if (Math.abs(planche(voulue) - planche(p)) > 1 && pageFlip.getState() === "read") { allerALaPage(voulue, true); return; }

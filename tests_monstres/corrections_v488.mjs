@@ -230,7 +230,7 @@ await section(async () => {
   const g = lire("grimoire_groupe.js"), l = lire("grimoire_liens.js");
   // (v524) Nico : « vire Recruter un mercenaire » (l'achat d'un personnage) : la classe des recrues et la recrue votée restent.
   verifier("la page Expédition : recrue votée ; (v524) plus d'achat", !/acheter/.test(g) && /Créer la recrue votée au conseil/.test(g));
-  verifier("les fils invisibles d'un PNJ : un bouton DEV rouge pour forcer son recrutement", /Forcer son recrutement dans le camp/.test(l) && /cb === "recruter-dev"/.test(l) && /modeDev\(\)/.test(l));
+  verifier("les fils invisibles d'un PNJ : un outil du bouton DEV (v701) pour forcer son recrutement", /data-dev="Forcer le recrutement de /.test(l) && /cb === "recruter-dev"/.test(l) && /modeDev\(\)/.test(l));
   const dev = await p.evaluate(async () => window.RECRUTEMENT.rejoindreLeCamp("PNJ_KORE", { type: "invite", par: "le mode DEV" }));
   const d = await partie();
   verifier("…le PNJ entre dans l'effectif comme s'il avait été recruté (niveau 1, ses caracs)", dev === "" && !!d.Camp.Membres.PNJ_KORE && (await p.evaluate(() => window.__docs["Monde_PNJ/PNJ_KORE"].Niveau)) === 1);

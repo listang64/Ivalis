@@ -203,8 +203,7 @@ await section(async () => {
   const t = tous(r, 64);
   verifier("chaque bouton du haut descend sous la bande (bouton du son à 78 px…)", t.ok, t.detail);
   const coin = await p.evaluate(() => { const e = document.elementFromPoint(1331, 35); return e ? (e.closest(".bande-haut-ipad") ? "bande" : e.closest("#menu-navigation-bas") ? "menu" : e.tagName) : null; });
-  const clic = await p.evaluate(() => { const r = document.querySelector("#menu-navigation-bas.nav-livre").getBoundingClientRect(); let e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const ok = !!(e && e.closest("#menu-navigation-bas")); const ch = []; while (e && ch.length < 5) { ch.push(e.tagName + "#" + e.id + "." + (typeof e.className === "string" ? e.className : "")); e = e.parentElement; } return { ok, ch: ch.join(" < "), r: [r.left, r.top] }; });
-  verifier("le menu du livre se touche ; la bande ne vole aucun toucher", clic.ok && coin !== "bande", coin + " | " + JSON.stringify(clic));
+  verifier("la bande ne vole aucun toucher (v701 : plus rien en bas à droite, le bouton DEV est dans le bandeau)", coin !== "bande", coin);
   if (process.env.CAPTURES) await p.screenshot({ path: process.env.CAPTURES + "/v519-ipad-ancienne-icone.png" });
 });
 

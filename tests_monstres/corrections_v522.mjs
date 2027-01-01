@@ -176,11 +176,11 @@ await section(async () => {
     const g = document.getElementById("grimoire-membres-g"), d = document.getElementById("grimoire-membres-d");
     const creer = g.querySelector('[data-mb="creer"]'), recruter = g.querySelector('[data-mb="recruter-dev"]');
     return { gauche: liste(g), droite: liste(d.querySelector(".page-membres-droite > .liste-clan").parentNode).filter(x => x !== "Thémès"),
-      creer: creer && { rouge: getComputedStyle(creer).color, texte: creer.textContent.trim() }, recruter: recruter && { rouge: getComputedStyle(recruter).color, apres: !!(creer && creer.compareDocumentPosition(recruter) & Node.DOCUMENT_POSITION_FOLLOWING) } };
+      dev: [creer, recruter].map(b => b && b.dataset.dev) };
   });
   verifier("Le héros du joueur en premier, puis les autres héros", m.gauche.join("|") === "Thorin|Aldo|Lyra|Thémès", JSON.stringify(m.gauche));
   verifier("les PNJ : par ordre alphabétique, sans tâche ni « au repos » (v671)", m.droite.join("|") === "Ara|Bob|Kai|Zoé", JSON.stringify(m.droite));
-  verifier("« Créer un personnage » en rouge (DEV) ; dessous, « Recruter un PNJ » (DEV), en rouge", m.creer && m.creer.rouge === "rgb(160, 18, 18)" && /DEV/.test(m.creer.texte) && m.recruter && m.recruter.rouge === "rgb(160, 18, 18)" && m.recruter.apres, JSON.stringify(m));
+  verifier("remplacer son personnage, recruter un PNJ : dans le bouton DEV (v701)", /personnage/.test(m.dev[0]) && /Recruter un PNJ/.test(m.dev[1]), JSON.stringify(m));
   const sansDev = await p.evaluate(() => { localStorage.setItem("ivalis_DEV_MODE", "off"); window.GRIMOIRE_MEMBRES.maj(); const g = document.getElementById("grimoire-membres-g"); const r = { creer: !!g.querySelector('[data-mb="creer"]'), recruter: !!g.querySelector('[data-mb="recruter-dev"]') }; localStorage.setItem("ivalis_DEV_MODE", "on"); window.GRIMOIRE_MEMBRES.maj(); return r; });
   verifier("hors mode DEV : ni l'un ni l'autre", !sansDev.creer && !sansDev.recruter, JSON.stringify(sansDev));
   const portraits = await p.evaluate(() => {

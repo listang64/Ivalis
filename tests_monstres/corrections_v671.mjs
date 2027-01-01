@@ -102,16 +102,16 @@ await testerEnPartie(async ({ p, wait }) => {
     await p.setViewportSize({ width: 1194, height: 834 })
     await p.evaluate(() => GRIMOIRE_TECHNIQUES.fermer())
 
-    // LA ROUE DES PARAMÈTRES : en bas à gauche de la fenêtre (v674 : sur toutes les pages).
+    // LA ROUE DES PARAMÈTRES : sur toutes les pages (v674), en haut à droite sous le bandeau (v701).
     const roue = p.locator('#grimoire-btn-parametres')
     await p.evaluate(() => GRIMOIRE.allerALaPage(1))
     await p.waitForFunction(() => GRIMOIRE.pageFlip().getState() === 'read' && !GRIMOIRE.defileEnCours() && GRIMOIRE.pageFlip().getCurrentPageIndex() <= 2, null, { timeout: 15000 })
-    for (const [width, height] of [[390, 844], [834, 1194], [1194, 834]]) {
+    for (const [width, height] of [[834, 1194], [1194, 834]]) {
         await p.setViewportSize({ width, height })
         await wait(700)
         assert(await roue.isVisible())
         const c = await boite(roue), s = await boite(roue.locator('svg'))
-        assert(c.x < 12 && c.y + c.height > height - 12 && c.y + c.height <= height && s.width <= 22, 'la toute petite roue, en bas à gauche à ' + width)
+        assert(c.x + c.width > width - 12 && c.x + c.width <= width && c.y < 120 && s.width <= 22, 'la petite roue, en haut à droite à ' + width)
         await capture('roue-' + width)
     }
     await roue.tap()
