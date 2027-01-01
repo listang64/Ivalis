@@ -31,6 +31,7 @@ const echapper = (t) => String(t === undefined || t === null ? "" : t)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const CLE_LOCALE = "ivalis_studio_animations_integrees";
 const CLE_SUPPRIMEES = "ivalis_studio_animations_supprimees";
+const CLE_TRAVAIL = "ivalis_studio_animations_travail";
 const CHEMIN_ETAT = ["Studio_Animations", "etat"];
 const CARTE = { image: "img:IMG_2365_sz7hsj.png", largeur: 1536, hauteur: 1024,
     // Les pions partent sur la terre dégagée, à droite des ruines.
@@ -48,6 +49,8 @@ const studio = {
     integrees: {},
     // (v704) Les lignes supprimées de la liste (bouton DEV du studio).
     supprimees: {},
+    // (v706) Les animations rangées dans « En cours de travail ».
+    travail: {},
     enCours: null,
     // Le terrain posé par les animations : nappes, murs, gravats (clé « q_r »).
     terrain: { zones: new Map(), murs: new Map(), gravats: new Set() },
@@ -75,14 +78,17 @@ function ecrireLocal(etat, cle = CLE_LOCALE) {
 async function chargerIntegrees() {
     studio.integrees = lireLocal();
     studio.supprimees = lireLocal(CLE_SUPPRIMEES);
+    studio.travail = lireLocal(CLE_TRAVAIL);
     try {
         const snap = await getDoc(doc(db, ...CHEMIN_ETAT));
         if (snap.exists()) {
-            const { Integrees = {}, Supprimees = {} } = snap.data() || {};
+            const { Integrees = {}, Supprimees = {}, Travail = {} } = snap.data() || {};
             studio.integrees = { ...studio.integrees, ...Integrees };
             studio.supprimees = { ...studio.supprimees, ...Supprimees };
+            studio.travail = { ...studio.travail, ...Travail };
             ecrireLocal(studio.integrees);
             ecrireLocal(studio.supprimees, CLE_SUPPRIMEES);
+            ecrireLocal(studio.travail, CLE_TRAVAIL);
         }
     } catch (e) { console.error("Studio : lecture des cases intégrées", e); }
 }
@@ -102,11 +108,12 @@ window.marquerAnimationIntegree = async function (id, integree) {
 // « dans le bouton DEV ». Le studio couvre le bandeau du livre : il a le sien.
 // Une ligne supprimée quitte la liste ; l'animation reste dans le jeu.
 const coches = (etat) => Object.keys(etat).filter(id => etat[id]);
+const LISTES_STUDIO = { Integrees: ["integrees", CLE_LOCALE], Supprimees: ["supprimees", CLE_SUPPRIMEES], Travail: ["travail", CLE_TRAVAIL] };
 async function changerLignes(champ, ids, valeur) {
-    const cle = champ === "Integrees" ? "integrees" : "supprimees";
+    const [cle, cleLocale] = LISTES_STUDIO[champ];
     const change = Object.fromEntries(ids.map(id => [id, valeur]));
     studio[cle] = { ...studio[cle], ...change };
-    ecrireLocal(studio[cle], champ === "Integrees" ? CLE_LOCALE : CLE_SUPPRIMEES);
+    ecrireLocal(studio[cle], cleLocale);
     rendreListe();
     try { await setDoc(doc(db, ...CHEMIN_ETAT), { [champ]: change, Mis_A_Jour: Date.now() }, { merge: true }); }
     catch (e) { console.error("Studio : enregistrement des lignes", e); }
@@ -141,6 +148,9 @@ function ouvrirDev(ouvert) {
 }
 window.basculerDevStudio = () => { window.jouerSonClic?.(); ouvrirDev(document.getElementById("studio-dev").hidden); };
 window.supprimerLigneStudio = (id) => { window.jouerSonClic?.(); return changerLignes("Supprimees", [id], true); };
+// (v706) Nico : « un bouton à côté de l'effet pour le transférer dans la zone de
+// travail » ; l'effet quitte sa rubrique pour celle du haut, et y revient.
+window.basculerTravailStudio = (id) => { window.jouerSonClic?.(); return changerLignes("Travail", [id], !studio.travail[id]); };
 
 // =========================================================================
 //  QUI POSER SUR LA CARTE
@@ -198,7 +208,7 @@ function fenetre() {
         <div class="studio-entete">
           <div>
             <h2 class="studio-titre">Studio d'animation</h2>
-            <p class="studio-sous-titre">La carte du combat, ton pion au centre, un ennemi inerte à côté. Touche une animation : elle part de ton pion, vers l'ennemi, avec son son.</p>
+            <p class="studio-sous-titre">Ton pion, et un ennemi inerte à côté. Touche une animation : elle part de ton pion, vers l'ennemi, avec son son.</p>
           </div>
           <div class="studio-entete-droite">
             <button type="button" id="studio-btn-dev" title="Les outils DEV du studio" aria-expanded="false" aria-controls="studio-dev" onclick="window.basculerDevStudio()">DEV</button>
@@ -255,7 +265,7 @@ function fenetre() {
               <span class="studio-liste-titre">Animations de combat</span>
               <span id="studio-compteur" class="studio-compteur"></span>
             </div>
-            <div id="studio-sections" class="studio-sections"></div>
+            <select id="studio-sections" class="studio-sections" aria-label="Aller à une rubrique" onchange="window.allerSectionStudio(Number(this.value)); this.selectedIndex = 0"></select>
             <div id="studio-liste" class="studio-liste"></div>
           </div>
         </div>
@@ -1175,8 +1185,8 @@ function rendreCompteur() {
     rendreDev();
 }
 // LA LISTE EN SECTIONS (la liste de Nico) : un titre par section, un
-// sous-titre par classe ; des puces en haut pour sauter d'une section à
-// l'autre.
+// sous-titre par classe ; une liste déroulante (v706) pour aller à une section ;
+// tout en haut, toujours affichée, la rubrique « En cours de travail » (v706).
 function titreSection(n) {
     const s = (window.SECTIONS_ANIMATIONS || []).find(x => x.n === n);
     return s ? `${s.n}. ${s.titre}` : "";
@@ -1184,14 +1194,17 @@ function titreSection(n) {
 function rendreSections() {
     const zone = document.getElementById("studio-sections");
     if (!zone) return;
-    const presentes = new Set(animationsVisibles().map(a => a.section));
-    zone.innerHTML = (window.SECTIONS_ANIMATIONS || []).filter(s => presentes.has(s.n)).map(s =>
-        `<button type="button" class="studio-puce-section" title="${echapper(s.titre)}" onclick="window.allerSectionStudio(${s.n})">${s.n}</button>`).join("");
+    const rangees = animationsVisibles().filter(a => !studio.travail[a.id]);
+    zone.innerHTML = `<option value="" disabled selected>Aller à une rubrique…</option>` + (window.SECTIONS_ANIMATIONS || [])
+        .map(s => ({ ...s, nombre: rangees.filter(a => a.section === s.n).length })).filter(s => s.nombre)
+        .map(s => `<option value="${s.n}">${echapper(titreSection(s.n))} (${s.nombre})</option>`).join("");
 }
 window.allerSectionStudio = function (n) {
     const titre = document.querySelector(`#studio-liste .studio-section-titre[data-section="${n}"]`);
     const liste = document.getElementById("studio-liste");
-    if (titre && liste) liste.scrollTo({ top: titre.offsetTop - liste.offsetTop - 4, behavior: "smooth" });
+    // Sous la rubrique « En cours de travail », qui reste en haut de la liste.
+    const travail = document.getElementById("studio-travail");
+    if (titre && liste) liste.scrollTo({ top: titre.offsetTop - liste.offsetTop - travail.offsetHeight - 4, behavior: "smooth" });
 };
 function rendreListe() {
     const liste = document.getElementById("studio-liste");
@@ -1211,9 +1224,7 @@ function rendreListe() {
         }
         return h;
     };
-    liste.innerHTML = anims.length === 0
-        ? `<p class="studio-vide">Aucune animation pour l'instant.</p>`
-        : anims.map((a, i) => `${entetes(a)}
+    const ligne = (a, i) => `
           <div class="studio-anim${studio.integrees[a.id] ? " integree" : ""}" data-anim="${echapper(a.id)}">
             <button type="button" class="studio-anim-jouer" onclick="window.choisirAnimationStudio('${echapper(a.id)}')">
               <span class="studio-anim-numero">${i + 1}</span>
@@ -1223,13 +1234,25 @@ function rendreListe() {
               </span>
               <span class="studio-anim-lecture">▶</span>
             </button>
+            <div class="studio-anim-actions">
             <label class="studio-anim-case" title="Intégrée au combat ?">
               <input type="checkbox"${studio.integrees[a.id] ? " checked" : ""}
                      onchange="window.marquerAnimationIntegree('${echapper(a.id)}', this.checked); this.closest('.studio-anim').classList.toggle('integree', this.checked)">
               <span>Intégrée</span>
             </label>
+            <button type="button" class="studio-anim-travail" title="${studio.travail[a.id] ? "Ranger dans sa rubrique" : "Mettre dans « En cours de travail »"}" onclick="window.basculerTravailStudio('${echapper(a.id)}')">${studio.travail[a.id] ? "↓ Ranger" : "↑ Travail"}</button>
+            </div>
             <button type="button" class="studio-anim-supprimer" title="Supprimer cette ligne du studio" aria-label="Supprimer ${echapper(a.nom)}" onclick="window.supprimerLigneStudio('${echapper(a.id)}')">✕</button>
-          </div>`).join("");
+          </div>`;
+    // Chaque animation garde son numéro, rangée en haut ou dans sa rubrique.
+    const travail = [], rubriques = [];
+    anims.forEach((a, i) => studio.travail[a.id] ? travail.push(ligne(a, i)) : rubriques.push(entetes(a) + ligne(a, i)));
+    liste.innerHTML = anims.length === 0
+        ? `<p class="studio-vide">Aucune animation pour l'instant.</p>`
+        : `<section id="studio-travail" class="studio-travail" aria-label="En cours de travail">
+            <h3 class="studio-section-titre">En cours de travail (${travail.length})</h3>
+            ${travail.join("") || `<p class="studio-vide">Touche « ↑ Travail » à côté d'un effet pour le mettre ici.</p>`}
+          </section>` + rubriques.join("");
     rendreCompteur();
 }
 

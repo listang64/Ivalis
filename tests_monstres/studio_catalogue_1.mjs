@@ -7,7 +7,7 @@
 // l'animation et le son qui vont bien. » Suivait sa liste, en neuf sections.
 //   • les 143 animations (145 depuis v250), dans l'ordre de sa liste, rangées en sections (et
 //     les classes en sous-sections), chacune avec son nom et sa description ;
-//   • des puces pour sauter d'une section à l'autre, un bouton Ralenti ;
+//   • une liste déroulante pour aller à une section (v706), un bouton Ralenti ;
 //   • vu de dessus, sur la grille : la marche va de centre d'hexagone en
 //     centre d'hexagone, une zone couvre sept hexagones entiers ;
 //   • chacune se joue jusqu'au bout, fait quelque chose, joue au moins un son
@@ -46,14 +46,14 @@ console.log("\n2. LA LISTE DU STUDIO : SECTIONS, SOUS-SECTIONS, PUCES");
 {
   const r = await p.evaluate(async () => {
     const liste = document.getElementById("studio-liste");
-    const titres = [...liste.querySelectorAll(".studio-section-titre")].map(t => t.textContent.trim());
+    const titres = [...liste.querySelectorAll(".studio-section-titre[data-section]")].map(t => t.textContent.trim());
     const sous = [...liste.querySelectorAll(".studio-sous-section")].map(t => t.textContent.trim());
-    const puces = [...document.querySelectorAll("#studio-sections .studio-puce-section")].map(b => b.textContent.trim());
+    const puces = [...document.querySelectorAll("#studio-sections option:not([disabled])")].map(b => b.value);
     const lignes = liste.querySelectorAll(".studio-anim").length;
     const avant = liste.scrollTop;
     window.allerSectionStudio(8);
     const titre8 = liste.querySelector('.studio-section-titre[data-section="8"]');
-    const mesurer = () => Math.abs(titre8.getBoundingClientRect().top - liste.getBoundingClientRect().top);
+    const mesurer = () => Math.abs(titre8.getBoundingClientRect().top - document.getElementById("studio-travail").getBoundingClientRect().bottom);
     const limite = performance.now() + 2400;
     while (mesurer() >= 20 && performance.now() < limite) await new Promise(requestAnimationFrame);
     const ecart = mesurer();
@@ -64,7 +64,7 @@ console.log("\n2. LA LISTE DU STUDIO : SECTIONS, SOUS-SECTIONS, PUCES");
            "4. Soins, protections, énergie", "5. Contrôle et déplacements forcés", "6. États altérés", "7. Zones et terrain", "8. Classes", "9. Talents"]), JSON.stringify(r.titres));
   verifier("seize sous-titres de classe (v368)", r.sous.length === 16, JSON.stringify(r.sous));
   verifier("157 lignes jouables après retrait des 14 anciennes démonstrations", r.lignes === 157, String(r.lignes));
-  verifier("neuf puces ; la puce 8 amène la liste aux Classes", JSON.stringify(r.puces) === '["1","2","3","4","5","6","7","8","9"]'
+  verifier("neuf rubriques dans la liste déroulante ; la 8 amène aux Classes", JSON.stringify(r.puces) === '["1","2","3","4","5","6","7","8","9"]'
            && r.apres > r.avant + 200 && r.ecart < 20, JSON.stringify({ avant: r.avant, apres: r.apres, ecart: r.ecart }));
 }
 
