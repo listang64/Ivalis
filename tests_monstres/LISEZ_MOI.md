@@ -13152,6 +13152,14 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v711 — Studio d’animation · Extinction de Flamme dansante
+
+Nico souhaite que la traînée de la boule de feu disparaisse naturellement à l’arrivée sur la cible.
+
+- Dans `animations_catalogue.js`, le cœur se fond dans la gerbe. La traînée reste sur son trajet et s’éteint depuis la pointe arrière. Ses ondulations ralentissent, les mèches s’effilent et les braises rougissent.
+- Vitesse, durée de l’impact et combats inchangés. Contrôle du tir court et du tir long jusqu’à extinction.
+- Bancs `studio_flamme_dansante` (dont les opacités de la queue et du milieu), `studio_attaques`, `animations_en_jeu_3` et `versions_modules`.
+
 ## v710 — Éclair — Chaîne ramifiée dans le Studio d’animation
 
 Nico a choisi Éclair 02 pour la liaison entre les pions. Dans Paramètres → Studio d’animation → Attaques,

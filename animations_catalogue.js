@@ -4133,7 +4133,7 @@
     async function flammeDansante(sc, o) {
         const depart = lieux(sc);
         const vol = Math.min(980, 425 + 75 * depart.v.d / depart.a.t);
-        const extinction = 260, dureeImpact = 580;
+        const dureeImpact = 580;
         const toile = document.createElement("canvas");
         toile.className = "vol-feu anim-vfx anim-effet";
         toile.dataset.motif = "flamme-dansante";
@@ -4151,9 +4151,14 @@
         halo.addColorStop(0.55, "#ff590043");
         halo.addColorStop(1, "#ff440000");
 
+        const eclat = c.createRadialGradient(0, 0, 5, 0, 0, 46);
+        eclat.addColorStop(0, "#ffffff");
+        eclat.addColorStop(0.5, "#fff6a8ec");
+        eclat.addColorStop(1, "#ff970000");
+
         // Une seule silhouette sinueuse. Les crêtes oscillent avec un décalage
         // de phase et les aplats suivent les mêmes crêtes jusqu'à la pointe.
-        function flamme(longueur, phase) {
+        function flamme(longueur, phase, contact) {
             const etirement = (longueur - 54) / 400;
             const ampleur = Math.min(1, (longueur - 120) / 225);
             const x = n => -54 + (n + 54) * etirement;
@@ -4242,6 +4247,12 @@
             c.bezierCurveTo(-120, 6, x(-141), d + 22, x(-191), d - 10);
             c.fillStyle = "#fffff6";
             c.fill();
+
+            if (contact > 0) return [
+                [x(-406), creux - l * 0.6], [x(-340), a + l * 0.4],
+                [x(-278), b + 2], [x(-224), b + 5],
+                [x(-174), d], [x(-115), d - 6]
+            ];
         }
 
         // Langues détachées et éclats à quatre branches, comme sur le dessin 05.
@@ -4277,6 +4288,56 @@
                 c.scale(0.74, 0.74);
             }
             c.restore();
+        }
+
+        // La traînée reste sur son trajet. À chaque endroit, le feu baisse
+        // doucement pendant 200 ms, d'abord à la pointe la plus ancienne.
+        function dissiper(contact, longueur, cretes) {
+            const fondu = t => {
+                const u = Math.min(1, Math.max(0, t));
+                return u * u * (3 - 2 * u);
+            };
+            const masque = c.createLinearGradient(-longueur, 0, 0, 0);
+            for (let i = 0; i <= 20; i++) {
+                const u = i / 20;
+                const queue = fondu((contact - 230 * u) / 200);
+                // Le cœur se fond dans la gerbe sans tirer la queue avec lui.
+                const coeur = fondu((contact - 65) / 135) * fondu((135 - (1 - u) * longueur) / 90);
+                masque.addColorStop(u, `rgba(0,0,0,${(1 - queue) * (1 - coeur)})`);
+            }
+            c.save();
+            c.globalCompositeOperation = "source-atop";
+            c.globalAlpha = 0.75 * fondu((contact - 85) / 265);
+            c.fillStyle = "#ff5912";
+            c.fillRect(-550, -180, 700, 360);
+            c.globalAlpha = 1;
+            c.globalCompositeOperation = "destination-in";
+            c.fillStyle = masque;
+            c.fillRect(-550, -180, 700, 360);
+            c.restore();
+
+            // Chaque crête libère une mèche qui s'effile et quelques braises
+            // de plus en plus rouges. Leurs instants de départ suivent le fondu.
+            cretes.forEach(([x, y], i) => {
+                const t = (contact - 230 * (1 + x / longueur)) / 355;
+                if (t <= 0 || t >= 1) return;
+                const sens = i % 2 ? 1 : -1;
+                const vie = fondu(t * 2.3) * (1 - fondu((t - 0.35) / 0.65));
+                c.save();
+                c.globalAlpha = vie;
+                c.translate(x + t * 30, y + sens * t * 36);
+                const taille = Math.max(0, 1 - t * 1.35);
+                if (taille > 0) meche(0, 0, sens * 0.3, taille * 0.85, sens * 14);
+                for (let j = 0; j < 3; j++) {
+                    const r = (4 + j) * (1 - t);
+                    c.beginPath();
+                    c.ellipse((j - 1) * (11 + 19 * t), Math.sin(i + 4 * j) * 32 * t,
+                        r * 1.6, r * 0.65, sens * 0.4 - j * 0.3, 0, 2 * Math.PI);
+                    c.fillStyle = `rgb(255,${Math.round(225 - 187 * t)},24)`;
+                    c.fill();
+                }
+                c.restore();
+            });
         }
 
         // Le cœur s'ouvre sur la cible, puis les langues poursuivent leur
@@ -4331,7 +4392,6 @@
             if (o.annulee() || !toile.isConnected) return;
             const ms = Math.max(0, maintenant - debut) * vitesse;
             const t = Math.min(1, ms / vol), contact = Math.max(0, ms - vol);
-            const fin = Math.min(1, contact / extinction);
             if (contact >= dureeImpact) { toile.remove(); return; }
             const { a, b, v } = lieux(sc);
             const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
@@ -4339,34 +4399,30 @@
             toile.style.transform = `translate(${x}px,${y}px) rotate(${v.angle}rad) scale(${unite}) translate(-500px,-140px)`;
             c.clearRect(-500, -140, 640, 280);
             if (ms === 0) return requestAnimationFrame(tracer);
-            if (contact > 0) {
-                c.save();
-                c.scale(b.t / (100 * unite), b.t / (100 * unite));
-                impact(contact / dureeImpact);
-                c.restore();
-            }
-            if (fin === 1) return requestAnimationFrame(tracer);
-            const phase = ms / 67;
+            // L'onde ralentit au contact, sans immobiliser le ruban.
+            const tempsFlamme = ms - contact + 150 * (1 - Math.exp(-contact / 150));
+            const phase = tempsFlamme / 67;
             // En tir rapproché, réduire la silhouette entière avant que les
             // courbes de la traînée ne se replient sur le cœur.
             const trajet = Math.min(454, v.d * t / (a.t / 100));
             const longueur = Math.max(220, trajet) * (1 + 0.029 * Math.sin(phase * 1.5));
             // La queue naît sur le pion, même quand la cible est juste à côté.
-            const naissance = Math.min(1, ms / 105, (trajet + 25) / 125);
-            const taille = naissance * (1 - fin) * (1 + 0.27 * Math.sin(fin * Math.PI * 2));
+            const taille = Math.min(1, ms / 105, (trajet + 25) / 125);
             c.save();
             const k = a.t / (100 * unite);
             c.scale(k, k);
-            c.globalAlpha = Math.min(1, ms / 70) * (1 - fin * fin);
+            c.globalAlpha = Math.min(1, ms / 70);
             c.fillStyle = halo;
             c.fillRect(-72, -72, 144, 144);
-            c.scale(taille * Math.min(1, Math.max(0.55, trajet / 220)), taille * (1 + 0.046 * Math.sin(phase * 1.83)));
-            flamme(longueur, phase);
+            const epaisseur = 1 - 0.55 * Math.min(1, contact / 400) ** 2;
+            c.scale(taille * Math.min(1, Math.max(0.55, trajet / 220)),
+                taille * epaisseur * (1 + 0.046 * Math.sin(phase * 1.83)));
+            const cretes = flamme(longueur, phase, contact);
             // Les mèches naissent au bord du ruban, se décollent et
             // s’effilent en reculant, chacune à sa propre cadence.
             const largeur = Math.min(1, trajet / 250);
             function detacher(x, y, angle, taille, periode, decalage) {
-                const u = (ms / periode + decalage) % 1;
+                const u = (tempsFlamme / periode + decalage) % 1;
                 const vie = Math.sin(Math.PI * u);
                 const courbe = 13 * Math.sin(phase * 1.3 + decalage * 9);
                 meche(x - 39 * u, y + Math.sign(y) * 18 * u, angle + courbe / 85,
@@ -4378,12 +4434,24 @@
             detacher(-longueur * 0.31, 40, -0.16, largeur, 385, 0.8);
             detacher(-longueur * 0.5, -38, 0.12, 1.2 * largeur, 480, 0.05);
             for (let i = 0; i < 9; i++) {
-                const u = (ms / 790 + i * 0.618) % 1;
+                const u = (tempsFlamme / 790 + i * 0.618) % 1;
                 const y = (i % 2 ? 1 : -1) * (48 + 11 * Math.sin(i + phase * 0.5) + 16 * u);
                 const r = (i % 3 ? 4 : 10) * Math.sin(Math.PI * u);
                 etincelle(52 - u * (longueur + 40), y, r);
             }
+            if (contact > 0) dissiper(contact, longueur, cretes);
             c.restore();
+            if (contact > 0) {
+                c.save();
+                c.scale(b.t / (100 * unite), b.t / (100 * unite));
+                impact(contact / dureeImpact);
+                if (contact < 160) {
+                    c.globalAlpha = Math.sin(Math.PI * contact / 160);
+                    c.fillStyle = eclat;
+                    c.fillRect(-46, -46, 92, 92);
+                }
+                c.restore();
+            }
             requestAnimationFrame(tracer);
         }
         o.son("feu-vol");
