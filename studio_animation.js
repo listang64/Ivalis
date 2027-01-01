@@ -30,6 +30,7 @@ import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/9.23.0/f
 const echapper = (t) => String(t === undefined || t === null ? "" : t)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const CLE_LOCALE = "ivalis_studio_animations_integrees";
+const CLE_SUPPRIMEES = "ivalis_studio_animations_supprimees";
 const CHEMIN_ETAT = ["Studio_Animations", "etat"];
 const VOISINS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
@@ -42,6 +43,8 @@ const studio = {
     departHeros: { q: 0, r: 0 }, departEnnemi: { q: 1, r: 0 },
     idHeros: null,
     integrees: {},
+    // (v704) Les lignes supprimées de la liste (bouton DEV du studio).
+    supprimees: {},
     enCours: null,
     // Le terrain posé par les animations : nappes, murs, gravats (clé « q_r »).
     terrain: { zones: new Map(), murs: new Map(), gravats: new Set() },
@@ -60,20 +63,23 @@ const cleCase = (q, r) => `${q}_${r}`;
 // =========================================================================
 //  LES CASES « INTÉGRÉE »
 // =========================================================================
-function lireLocal() {
-    try { return JSON.parse(localStorage.getItem(CLE_LOCALE) || "{}") || {}; } catch (e) { return {}; }
+function lireLocal(cle = CLE_LOCALE) {
+    try { return JSON.parse(localStorage.getItem(cle) || "{}") || {}; } catch (e) { return {}; }
 }
-function ecrireLocal(etat) {
-    try { localStorage.setItem(CLE_LOCALE, JSON.stringify(etat)); } catch (e) {}
+function ecrireLocal(etat, cle = CLE_LOCALE) {
+    try { localStorage.setItem(cle, JSON.stringify(etat)); } catch (e) {}
 }
 async function chargerIntegrees() {
     studio.integrees = lireLocal();
+    studio.supprimees = lireLocal(CLE_SUPPRIMEES);
     try {
         const snap = await getDoc(doc(db, ...CHEMIN_ETAT));
         if (snap.exists()) {
-            const enBase = (snap.data() || {}).Integrees || {};
-            studio.integrees = { ...studio.integrees, ...enBase };
+            const { Integrees = {}, Supprimees = {} } = snap.data() || {};
+            studio.integrees = { ...studio.integrees, ...Integrees };
+            studio.supprimees = { ...studio.supprimees, ...Supprimees };
             ecrireLocal(studio.integrees);
+            ecrireLocal(studio.supprimees, CLE_SUPPRIMEES);
         }
     } catch (e) { console.error("Studio : lecture des cases intégrées", e); }
 }
@@ -84,6 +90,54 @@ window.marquerAnimationIntegree = async function (id, integree) {
     try { await setDoc(doc(db, ...CHEMIN_ETAT), { Integrees: { [id]: !!integree }, Mis_A_Jour: Date.now() }, { merge: true }); }
     catch (e) { console.error("Studio : enregistrement de la case", e); }
 };
+
+// =========================================================================
+//  LE BOUTON DEV DU STUDIO (v704)
+// =========================================================================
+// Nico : « un bouton pour réinitialiser toutes les animations que j'ai marquées
+// comme validées, un bouton pour supprimer du studio une ligne de ses effets »,
+// « dans le bouton DEV ». Le studio couvre le bandeau du livre : il a le sien.
+// Une ligne supprimée quitte la liste ; l'animation reste dans le jeu.
+const coches = (etat) => Object.keys(etat).filter(id => etat[id]);
+async function changerLignes(champ, ids, valeur) {
+    const cle = champ === "Integrees" ? "integrees" : "supprimees";
+    const change = Object.fromEntries(ids.map(id => [id, valeur]));
+    studio[cle] = { ...studio[cle], ...change };
+    ecrireLocal(studio[cle], champ === "Integrees" ? CLE_LOCALE : CLE_SUPPRIMEES);
+    rendreListe();
+    try { await setDoc(doc(db, ...CHEMIN_ETAT), { [champ]: change, Mis_A_Jour: Date.now() }, { merge: true }); }
+    catch (e) { console.error("Studio : enregistrement des lignes", e); }
+}
+const listeStudio = () => document.getElementById("studio-liste");
+function modeSuppression(actif) {
+    listeStudio().classList.toggle("suppression", actif);
+    rendreDev();
+}
+function outilsDev() {
+    const validees = coches(studio.integrees), supprimees = coches(studio.supprimees), enCours = listeStudio().classList.contains("suppression");
+    return [
+        { texte: `Réinitialiser les animations validées (${validees.length})`, inactif: !validees.length, agir: () => {
+            if (confirm(`Décocher les ${validees.length} animations validées ?`)) changerLignes("Integrees", validees, false);
+        } },
+        { texte: enCours ? "Terminer la suppression" : "Supprimer des lignes", agir: () => { modeSuppression(!enCours); ouvrirDev(false); } },
+        { texte: `Remettre les lignes supprimées (${supprimees.length})`, inactif: !supprimees.length, agir: () => changerLignes("Supprimees", supprimees, false) }
+    ];
+}
+function rendreDev() {
+    document.getElementById("studio-dev-boutons").replaceChildren(...outilsDev().map(({ texte, inactif, agir }) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "popup-regions-bouton"; b.textContent = texte; b.disabled = !!inactif;
+        b.onclick = () => { window.jouerSonClic?.(); agir(); };
+        return b;
+    }));
+}
+function ouvrirDev(ouvert) {
+    document.getElementById("studio-dev").hidden = !ouvert;
+    document.getElementById("studio-btn-dev").setAttribute("aria-expanded", String(ouvert));
+    if (ouvert) rendreDev();
+}
+window.basculerDevStudio = () => { window.jouerSonClic?.(); ouvrirDev(document.getElementById("studio-dev").hidden); };
+window.supprimerLigneStudio = (id) => { window.jouerSonClic?.(); return changerLignes("Supprimees", [id], true); };
 
 // =========================================================================
 //  QUI POSER SUR LA CARTE
@@ -153,7 +207,14 @@ function fenetre() {
             <h2 class="studio-titre">Studio d'animation</h2>
             <p class="studio-sous-titre">La carte du combat, ton pion au centre, un ennemi inerte à côté. Touche une animation : elle part de ton pion, vers l'ennemi, avec son son.</p>
           </div>
-          <button type="button" class="studio-fermer" title="Fermer" onclick="window.fermerStudioAnimation()">✕</button>
+          <div class="studio-entete-droite">
+            <button type="button" id="studio-btn-dev" title="Les outils DEV du studio" aria-expanded="false" aria-controls="studio-dev" onclick="window.basculerDevStudio()">DEV</button>
+            <button type="button" class="studio-fermer" title="Fermer" onclick="window.fermerStudioAnimation()">✕</button>
+          </div>
+          <section id="studio-dev" class="studio-dev" aria-label="Outils DEV du studio" hidden>
+            <div class="popup-regions-tete">DEV · Studio d'animation</div>
+            <div id="studio-dev-boutons"></div>
+          </section>
         </div>
         <div class="studio-corps">
           <div class="studio-gauche">
@@ -214,6 +275,9 @@ function fenetre() {
 window.ouvrirStudioAnimation = async function () {
     const f = fenetre();
     f.style.display = "flex";
+    document.getElementById("studio-btn-dev").hidden = localStorage.getItem("ivalis_DEV_MODE") !== "on";
+    ouvrirDev(false);
+    modeSuppression(false);
     requestAnimationFrame(() => f.classList.add("ouvert"));
     construireCarte();
     remplirHeros();
@@ -1116,12 +1180,13 @@ const demonstrationsRetirees = new Set([
     "soin-reduit", "peur-presence", "provocation-presence", "saignement"
 ]);
 function animationsVisibles() {
-    return (window.ANIMATIONS_COMBAT || []).filter(a => !demonstrationsRetirees.has(a.id));
+    return (window.ANIMATIONS_COMBAT || []).filter(a => !demonstrationsRetirees.has(a.id) && !studio.supprimees[a.id]);
 }
 function rendreCompteur() {
     const el = document.getElementById("studio-compteur");
     const anims = animationsVisibles();
     if (el) el.textContent = `${anims.filter(a => studio.integrees[a.id]).length} / ${anims.length} intégrée${anims.length > 1 ? "s" : ""}`;
+    rendreDev();
 }
 // LA LISTE EN SECTIONS (la liste de Nico) : un titre par section, un
 // sous-titre par classe ; des puces en haut pour sauter d'une section à
@@ -1177,6 +1242,7 @@ function rendreListe() {
                      onchange="window.marquerAnimationIntegree('${echapper(a.id)}', this.checked); this.closest('.studio-anim').classList.toggle('integree', this.checked)">
               <span>Intégrée</span>
             </label>
+            <button type="button" class="studio-anim-supprimer" title="Supprimer cette ligne du studio" aria-label="Supprimer ${echapper(a.nom)}" onclick="window.supprimerLigneStudio('${echapper(a.id)}')">✕</button>
           </div>`).join("");
     rendreCompteur();
 }

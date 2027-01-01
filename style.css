@@ -3752,6 +3752,18 @@ textarea.input-texte-parchemin {
 .studio-sous-titre { margin: 4px 0 0; font-size: 14px; color: #4a3423; }
 .studio-fermer { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 18px; font-weight: bold;
   color: #f3dfa6; background: #5c1e16; border: 2px solid #c9a24a; }
+/* (v704) Le bouton DEV du studio et son panneau ; la croix des lignes, en mode suppression. */
+.studio-entete { position: relative; }
+.studio-entete-droite { display: flex; align-items: center; gap: 10px; }
+#studio-btn-dev { height: 40px; padding: 0 16px; border-radius: 20px; cursor: pointer; font-family: 'Cinzel', serif; font-weight: bold; font-size: 15px;
+  color: #ff5a45; background: #1a120b; border: 2px solid #c9a24a; }
+#studio-btn-dev[hidden] { display: none; }
+.studio-dev { position: absolute; z-index: 30; top: 60px; right: 20px; width: min(330px, 80vw); box-sizing: border-box; padding: 12px 14px 4px;
+  border-radius: 10px; background: #f3e2b8; border: 2px solid #8a6a2a; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55); }
+.studio-anim-supprimer { display: none; flex-shrink: 0; width: 52px; cursor: pointer; font-size: 18px; font-weight: bold;
+  color: #fff; background: #a01212; border: none; border-radius: 0 7px 7px 0; }
+.studio-liste.suppression .studio-anim-supprimer { display: block; }
+.studio-liste.suppression .studio-anim-case { display: none; }
 .studio-corps { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 14px; padding: 0 16px 16px; }
 
 .studio-gauche { display: flex; flex-direction: column; min-height: 0; gap: 8px; }

@@ -13152,6 +13152,19 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v704 — Studio d'animation : un bouton DEV (décocher tout, supprimer des lignes)
+
+Demande de Nico : dans le studio, réinitialiser toutes les animations marquées comme validées, et supprimer une ligne de
+ses effets ; « dans le bouton DEV ».
+
+- Le studio couvre le bandeau du livre : il a son propre bouton DEV, dans l'en-tête (mode DEV seulement).
+- « Réinitialiser les animations validées (n) » : décoche toutes les cases « Intégrée », après confirmation.
+- « Supprimer des lignes » : une croix rouge sur chaque ligne, jusqu'à « Terminer la suppression ». La ligne quitte la liste
+  et le compteur, l'animation reste dans le jeu. « Remettre les lignes supprimées (n) » annule.
+- `studio_animation.js`, `style.css` ; enregistré dans `Studio_Animations/etat` (`Integrees`, `Supprimees`), donc partagé
+  entre l'iPad et le PC.
+- Banc : `corrections_v704`.
+
 ## v703 — DEV du récit : forcer les dés en attente à 20
 
 Demande de Nico : dans le bouton DEV du récit, un bouton pour forcer et fermer les jets de dés en demande pour tous les
