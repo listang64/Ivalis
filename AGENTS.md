@@ -1,5 +1,7 @@
 # Livraison d’Ivalis
 
+**Au début de chaque demande**, avant de toucher au code : plusieurs agents (Codex et Claude) travaillent en parallèle sur ce dépôt. Faire `git fetch origin dev main` et comparer le numéro de version local avec celui de `origin/dev` (`git show origin/dev:version.json`). S’il a changé, lire ce qui est arrivé (`git log HEAD..origin/dev`, entrées du journal) et partir de `origin/dev` à jour. Revérifier juste avant de pousser, pour ne jamais prendre un numéro déjà utilisé ni écraser le travail de l’autre.
+
 Pendant le développement, chaque version terminée est testée, commitée et poussée automatiquement sur `dev` et `main`, sans nouvelle confirmation et sans jamais forcer. La marche à suivre (version, journal, tests, envoi) est dans `CLAUDE.md`, sections « Livraison » et « Tests » : la lire avant de livrer. Cette consigne reste en vigueur jusqu’à ce que le propriétaire la change.
 
 ## Patch note dans Ivalis Atelier
