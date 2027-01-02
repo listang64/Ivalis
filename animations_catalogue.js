@@ -1073,6 +1073,149 @@
         await Promise.all([elan, o.secouer(sc.cible, b.t * 0.045, 170, v), o.attendre(300)]);
     }
 
+    // Studio uniquement — Onde de choc (06). Repère de la planche : le héros
+    // en bas à gauche, la cible à l'origine, son diamètre vaut 100.
+    async function ondeDeChocStudio(sc, o) {
+        const { a, b, v } = lieux(sc);
+        const contact = 640, fin = 730;
+        const pas = (d, angle) => `translate(${v.ux * d}%,${v.uy * d}%) rotate(${angle}deg)`;
+        const avance = Math.min(36, 22 * v.d / a.t);
+        o.son("lourd-elan");
+        const elan = o.bouger(sc.lanceur, [
+            { transform: pas(0, 0), easing: "ease-out" },
+            { transform: pas(-23, -19), offset: 0.42 },
+            { transform: pas(-22, -20), offset: 0.47, easing: "cubic-bezier(.65,0,.93,.5)" },
+            { transform: pas(avance, 14), offset: contact / 1000 },
+            { transform: pas(avance, 14), offset: 0.71, easing: "ease-out" },
+            { transform: pas(-4, -2), offset: 0.91 },
+            { transform: pas(0, 0) }
+        ], { duration: 1000 });
+
+        const toile = document.createElement("canvas");
+        toile.className = "anim-vfx anim-effet";
+        toile.dataset.motif = "onde-de-choc";
+        toile.style.cssText = `position:absolute;left:0;top:0;width:400px;height:400px;transform-origin:0 0;pointer-events:none;z-index:${Z.haut}`;
+        const c = toile.getContext("2d");
+        sc.calque.appendChild(o.suivre(toile));
+        const encre = "#160f0c", ivoire = "#fff9ed";
+        const borne = t => Math.min(1, Math.max(0, t));
+        const amorti = t => 1 - (1 - borne(t)) ** 2;
+        function aplat(d, couleur, trait = 0, contour = encre) {
+            const p = new Path2D(d);
+            if (trait) {
+                c.strokeStyle = contour;
+                c.lineWidth = trait;
+                c.stroke(p);
+            }
+            c.fillStyle = couleur;
+            c.fill(p);
+        }
+
+        // Le front balaie la courbe, puis la queue effilochée le rattrape.
+        function croissant(age) {
+            const tete = borne((age + 155) / 155), queue = borne((age - 68) / 195);
+            if (!tete || queue === 1) return;
+            c.save();
+            // Pendant l'élan, le talon reste près du héros. Après la frappe,
+            // la pointe pivote au-delà de la cible tandis que le trait se resserre.
+            c.translate(-119, 94);
+            c.rotate(-0.85 * (1 - tete));
+            c.scale(tete, Math.sqrt(tete));
+            c.translate(119, -94);
+            c.translate(47, 88);
+            c.rotate(0.82 * queue);
+            c.scale(1 - queue * queue, 1 - queue);
+            c.translate(-47, -88);
+            c.globalAlpha = 1 - queue * queue;
+            aplat("M-166 54 Q-98 4 -13 17 Q-91 16 -166 54 M-133 74 Q-86 29 -38 30Z", encre);
+            aplat("M-156 50 Q-96 11 -15 19 Q-98 21 -156 50", ivoire, 2);
+            aplat("M-131 125 Q-101 76 -70 54 L-113 71 L-74 45 L-132 63 C-37 3 72 -6 47 97 C48 20 -60 50 -131 125Z", ivoire, 6);
+            aplat("M-129 123 Q-74 43 -9 41 L-33 49 Q32 28 47 79 C24 22 -67 65 -129 123", "#f0dec4");
+            aplat("M-104 56 Q-12 3 32 34 Q3 14 -104 56 M-103 85 L-66 56 L-82 64Z", encre);
+            aplat("M-75 69 Q-12 20 30 46 Q-9 27 -75 69", "#ffffff");
+            c.restore();
+        }
+
+        function choc(age) {
+            const t = amorti(age / 350);
+            // Des bourrelets de poussière à deux tons se détachent de l'onde.
+            for (const [x, y, retard, angle] of [[-120,-9,12,1], [95,-79,0,-0.7], [4,116,32,-0.6]]) {
+                const u = borne((age - retard) / 680);
+                if (!u) continue;
+                c.save();
+                const r = 0.62 + 0.39 * t + u * 0.34;
+                c.translate(x * r, y * r - 22 * u * u);
+                c.rotate(angle + u * 0.42);
+                const taille = amorti(u * 5) * (1.12 - 0.48 * u);
+                c.scale(taille, taille);
+                c.globalAlpha = 0.94 * (1 - amorti((u - 0.32) / 0.68));
+                aplat("M-26 7 Q-35 -6 -19 -11 C-16 -24 6 -26 10 -15 C32 -21 37 10 20 13 Q9 27 -6 14 Q-22 20 -26 7Z", "#ad8660", 3.4);
+                aplat("M-26 2 Q-28 -9 -18 -10 Q-9 -31 10 -13 Q27 -18 28 -2 Q15 -10 10 4 Q5 -6 -7 4 Q-13 -5 -26 2", "#e5c49b");
+                aplat("M-18 4 Q-12 -11 0 -3 Q-12 -8 -18 4 M6 11 Q5 -3 19 -1 Q8 -1 6 11", "#6b4932");
+                c.translate(-28 - u * 27, 9 + 10 * u);
+                aplat("M-9 0 Q-9 -9 0 -7 Q10 -8 7 2 Q-1 12 -9 0", "#d2ab80", 2.6);
+                c.restore();
+            }
+            // Arcs brisés, décalés et grignotés aux extrémités.
+            c.save();
+            const rayon = 0.61 + 0.91 * t;
+            c.scale(rayon, rayon);
+            c.globalAlpha = 1 - amorti((age - 165) / 290);
+            for (const angle of [-0.09, 3.29]) {
+                c.save();
+                c.rotate(angle + 0.18 * t);
+                aplat("M95 -20 Q123 -14 113 10 L116 7 L106 25 L108 19 Q98 49 71 72 L77 61 Q62 87 17 97 Q52 81 62 64 L61 75 Q91 53 98 27 L93 31 Q111 -2 95 -20", ivoire, 4);
+                c.restore();
+            }
+            aplat("M-9 -74 Q27 -93 44 -63 L35 -66 L37 -57 Q25 -79 -9 -74", ivoire, 3);
+            c.restore();
+            for (const angle of [-2.6, -1.39, -0.48, 0.77, 1.83]) {
+                c.save();
+                c.rotate(angle);
+                c.translate(83 + 84 * t, 0);
+                c.scale(1 - borne((age - 65) / 235), 1);
+                aplat("M-23 0 L13 -5 L18 2Z M-10 6 L6 5 L4 7Z", encre);
+                c.restore();
+            }
+            if (age >= 240) return;
+            c.save();
+            c.translate(45, 4);
+            const e = (0.52 + 0.48 * amorti(age / 45)) * (1 - amorti((age - 92) / 148));
+            c.scale(e * 0.81, e * 0.9);
+            const etoile = "M-10 -36 L5 -26 L13 -70 L15 -36 L48 -68 L21 -18 L47 -27 L21 -6 L61 1 L19 9 L36 23 L13 17 L23 48 L-6 20 Q5 -8 -10 -36Z";
+            aplat(etoile, "#ffe398", 5);
+            aplat(etoile, "#ffecaa", 2, "#c7801e");
+            c.scale(0.69, 0.7);
+            aplat(etoile, "#ffffef");
+            c.restore();
+        }
+
+        const debut = performance.now(), vitesse = Math.max(0.05, Number(window.VITESSE_ANIMATIONS) || 1);
+        function tracer(maintenant) {
+            if (o.annulee() || !toile.isConnected) return;
+            const age = (maintenant - debut) * vitesse - contact;
+            if (age >= fin) { toile.remove(); return; }
+            if (age < -155) { requestAnimationFrame(tracer); return; }
+            const { x, y, t } = centre(sc.cible, sc.calque);
+            const cote = Math.ceil(Math.min(1200, Math.max(480, t * 4 * (window.devicePixelRatio || 1))));
+            if (toile.width !== cote) toile.width = toile.height = cote;
+            toile.style.transform = `translate(${x}px,${y}px) rotate(${v.angle + 0.71}rad) scale(${t / 100}) translate(-50%,-50%)`;
+            c.setTransform(cote / 400, 0, 0, cote / 400, cote / 2, cote / 2);
+            c.clearRect(-200, -200, 400, 400);
+            c.lineJoin = "round";
+            if (age >= 0) choc(age);
+            croissant(age);
+            requestAnimationFrame(tracer);
+        }
+        requestAnimationFrame(tracer);
+        await o.attendre(contact);
+        if (o.annulee()) return;
+        o.son("lourd-impact");
+        o.jauge(sc.calque, sc.cible, 40, 22, 40, "-18", COULEURS.degats, COULEURS.degats, { sansEclat: true });
+        await Promise.all([elan, o.secouer(sc.cible, b.t * 0.14, 320, v), o.attendre(fin)]);
+        toile.remove();
+    }
+
     ajouter(2, null, [
         {
             id: "attaque-legere", nom: "Attaque légère (Dextérité) — Griffe lumineuse", sens: "vers l'ennemi",
@@ -1080,17 +1223,9 @@
             jouer: griffeLumineuse
         },
         {
-            id: "attaque-lourde", nom: "Attaque lourde (Force)", sens: "vers l'ennemi",
-            description: "Le héros arme longuement, recule et pivote, puis abat un coup ample : grande entaille, onde de choc au sol, éclats de pierre.",
-            async jouer(sc, o) {
-                const { a, b, v } = lieux(sc);
-                const { elan } = await armerFrappeLourde(o, sc, a, v);
-                // Le choc sourd du coup, puis la chair entaillée (plus de « ding »).
-                o.son("lourd-impact");
-                await Promise.all([elan, entaille(o, sc.calque, b, v.angle, { taille: 2.1, epaisseur: 11, duree: 460 }),
-                    o.onde(sc.calque, b, { couleur: "#c8a878", taille: 1.1, duree: 650, echelle: 2.1, bord: 5 }),
-                    coupRecu(o, sc.calque, sc.cible, a, { valeur: "-18", force: 0.22, n: 12 })]);
-            }
+            id: "attaque-lourde", nom: "Attaque lourde (Force) — Onde de choc", sens: "vers l'ennemi",
+            description: "Le héros prend appui et abat un large croissant ivoire. Un éclat d’or marque l’impact et une onde brisée soulève la poussière.",
+            jouer: ondeDeChocStudio
         },
         {
             id: "attaque-distance", nom: "Attaque à distance (tir)", sens: "vers l'ennemi",

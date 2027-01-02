@@ -943,6 +943,8 @@
     };
 
     window.creerVfxCombat = (nom, sc, o) => {
+        // Onde de choc remplace le souffle du Studio. Le jeu garde « puissant ».
+        if (nom === "attaque-lourde") return;
         // Ondes psychiques dessine les deux cercles du Studio. Le jeu garde son incantation.
         if (nom === "mots-de-pouvoir") return;
         // La chaîne ramifiée du Studio dessine déjà le départ et le contact.

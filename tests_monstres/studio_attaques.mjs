@@ -1,7 +1,7 @@
 // LES ATTAQUES DU STUDIO, RETOUCHÉES PAR NICO
 //
 //   • Attaque légère : Griffe lumineuse, une coupe sans sang.
-//     L'attaque lourde et les autres réceptions physiques gardent le sang.
+//   • Attaque lourde : Onde de choc, sans sang. Les autres réceptions restent intactes.
 //   • Attaque à distance : sillage en lumière, aucune arme affichée.
 //   • « Feu : le bruit d'une flamme tout le long du chemin, une explosion de
 //     flamme sans métal ; une boule plus réaliste, en ligne droite ; une gerbe
@@ -76,10 +76,13 @@ console.log("\n1. LE CORPS À CORPS");
   verifier("un seul souffle de lame", ids(r).join() === "dague", JSON.stringify(ids(r)));
 }
 {
-  const r = await observer("attaque-lourde");
-  verifier("l'attaque lourde : son trait effilé, le choc sourd, la chair, le sang, « -18 »",
-           r.poses.some(x => /class="entaille-lame"/.test(x.html)) && ids(r).includes("lourd-impact") && ids(r).includes("entaille-chair")
-           && !ids(r).includes("lame-impact") && sang(r) && r.textes.some(x => x.t === "-18" && x.envol), JSON.stringify(ids(r)));
+  const r = await observer("attaque-lourde", { onde: '#studio-pions canvas[data-motif="onde-de-choc"]' });
+  verifier("une seule Onde de choc, sans l'ancienne entaille ni sang",
+           Math.max(...r.mesures.onde.map(g => g.length)) === 1 && !sang(r) && !r.poses.some(x => /entaille-lame/.test(x.html)));
+  const degats = r.textes.filter(x => /^-\d/.test(x.t));
+  verifier("l'élan, le choc sourd et les dégâts une seule fois",
+           ids(r).join() === "lourd-elan,lourd-impact" && degats.length === 1 && degats[0].t === "-18" && degats[0].envol,
+           JSON.stringify({ sons: ids(r), degats }));
 }
 {
   const r = await observer("coup-recu-physique");

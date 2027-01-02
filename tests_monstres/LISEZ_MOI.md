@@ -13152,6 +13152,15 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v715 — Studio d’animation · Onde de choc
+
+Nico a choisi la proposition 06 pour remplacer l’attaque lourde à l’épée dans le Studio.
+
+- Dans `animations_catalogue.js`, la ligne 16 (`attaque-lourde`) garde son identifiant et sa case. Après la prise d’élan, un croissant ivoire bordé de noir balaie la cible. Un éclat or pâle et une onde brisée soulèvent la poussière. Le pion reste visible et « -18 » apparaît une seule fois, sans sang.
+- `animations_vfx.js` désactive l’ancien départ sur cette seule ligne. La Griffe lumineuse et `jeu-attaque-lourde` restent inchangées.
+- Bancs `studio_onde_de_choc` (Paramètres, souris et tactile, zoom, ralenti et fermeture), `studio_attaques`, `studio_griffe_lumineuse`, `animations_en_jeu_3`, `studio_vfx`, `studio_catalogue_1`, `studio_ondes_psychiques`, `studio_flamme_dansante`, `studio_chaine_ramifiee`, `corrections_v712`, `fabrique_sons` et `versions_modules`.
+- Le banc général `studio_animation` retrouve le seul échec de la v714 sur la trajectoire de la boule de feu. Le banc dédié `studio_flamme_dansante` passe.
+
 ## v714 — Studio d’animation · Griffe lumineuse
 
 Nico et Ben ont retenu la proposition 05 pour l’attaque légère à l’épée dans le Studio.
