@@ -1,10 +1,7 @@
 // LES ATTAQUES DU STUDIO, RETOUCHÉES PAR NICO
 //
-//   • « Attaque légère : le trait qui simule le coup, ses deux extrémités en
-//     pointes ; les dégâts une seule fois, au deuxième coup ; on garde le
-//     bruit de lame, mais pour le coup reçu un son d'entaille de chair (plus
-//     de ding), et la gerbe de sang de l'animation coup reçu » — de même pour
-//     l'attaque lourde, et le coup reçu pour toutes les réceptions physiques ;
+//   • Attaque légère : Griffe lumineuse, une coupe sans sang.
+//     L'attaque lourde et les autres réceptions physiques gardent le sang.
 //   • Attaque à distance : sillage en lumière, aucune arme affichée.
 //   • « Feu : le bruit d'une flamme tout le long du chemin, une explosion de
 //     flamme sans métal ; une boule plus réaliste, en ligne droite ; une gerbe
@@ -68,18 +65,15 @@ const ids = (r) => r.sons.map(s => s[0]);
 const sang = (r) => r.poses.some(x => /rgb\(196, 20, 28\)|#c4141c/i.test(x.style));
 const angle = (m) => { const v = (m || "").match(/matrix\(([^,]+), ([^,]+)/); return v ? Math.atan2(+v[2], +v[1]) * 180 / Math.PI : 0; };
 
-console.log("\n1. LE CORPS À CORPS : DES TRAITS EN POINTES, LA CHAIR, LE SANG, LES DÉGÂTS UNE FOIS");
+console.log("\n1. LE CORPS À CORPS");
 {
-  const r = await observer("attaque-legere", { lame: "#studio-pions .entaille-lame" });
-  const lames = r.poses.filter(x => /entaille-lame/.test(x.html));
-  verifier("le trait du coup est effilé aux deux bouts (un croissant plein, sans bout rond)",
-           lames.length === 2 && lames.every(x => /<path class="entaille-lame" d="M30 10 Q [\d.]+ 50 30 90 Q [\d.]+ 50 30 10 Z"/.test(x.html) && !/stroke-linecap="round" stroke-dasharray="120" stroke-dashoffset="120" style/.test(x.html)),
-           String(lames.length));
+  const r = await observer("attaque-legere", { griffe: '#studio-pions canvas[data-motif="griffe-lumineuse"]' });
+  verifier("une seule Griffe lumineuse, sans l'ancienne entaille ni sang",
+           r.mesures.griffe.some(g => g.length === 1) && r.mesures.griffe.every(g => g.length <= 1)
+           && !r.poses.some(x => /entaille-lame/.test(x.html)) && !sang(r));
   const degats = r.textes.filter(x => /^-\d/.test(x.t));
-  verifier("les dégâts une seule fois, au second coup, et ils s'envolent", degats.length === 1 && degats[0].t === "-8" && degats[0].envol, JSON.stringify(degats));
-  verifier("le bruit de lame à chaque coup, la chair entaillée au coup reçu — plus de « ding »",
-           ids(r).filter(s => s === "dague").length === 2 && ids(r).includes("entaille-chair") && !ids(r).includes("lame-impact"), JSON.stringify(ids(r)));
-  verifier("…et la gerbe de sang du coup reçu", sang(r));
+  verifier("les dégâts une seule fois, à l'impact", degats.length === 1 && degats[0].t === "-8" && degats[0].envol, JSON.stringify(degats));
+  verifier("un seul souffle de lame", ids(r).join() === "dague", JSON.stringify(ids(r)));
 }
 {
   const r = await observer("attaque-lourde");

@@ -971,18 +971,113 @@
     // =====================================================================
     //  2. ATTAQUES (côté lanceur)
     // =====================================================================
+    // Studio uniquement — Griffe lumineuse (05). Le trait et son filet suivent
+    // les pions, même si on zoome. Une unité vaut un centième de pion.
+    async function griffeLumineuse(sc, o) {
+        const toile = document.createElement("canvas");
+        toile.className = "anim-vfx anim-effet";
+        toile.dataset.motif = "griffe-lumineuse";
+        toile.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;z-index:${Z.haut}`;
+        const c = toile.getContext("2d");
+        sc.calque.appendChild(o.suivre(toile));
+
+        const contact = 160, debut = performance.now();
+        const vitesse = Math.max(0.05, Number(window.VITESSE_ANIMATIONS) || 1);
+        const borne = x => Math.max(0, Math.min(1, x));
+        function tracer(maintenant) {
+            if (o.annulee() || !toile.isConnected) return;
+            const ms = (maintenant - debut) * vitesse, age = ms - contact;
+            if (age >= 285) { toile.remove(); return; }
+            const { a, b, v } = lieux(sc);
+            const unite = Math.min(a.t, b.t) / 100;
+            const longueur = (v.d - Math.min(0.42 * b.t, 0.35 * v.d)) / unite;
+            const largeur = longueur + 60;
+            const resolution = Math.min(3, 3072 / largeur, Math.max(1.5, unite * (window.devicePixelRatio || 1)));
+            const w = Math.ceil(largeur * resolution), h = Math.ceil(116 * resolution);
+            if (toile.width !== w || toile.height !== h) {
+                toile.width = w;
+                toile.height = h;
+            }
+            toile.style.width = largeur + "px";
+            toile.style.height = "116px";
+            toile.style.transform = `translate(${a.x}px,${a.y}px) rotate(${v.angle}rad) scale(${unite}) translate(-8px,-44px)`;
+            c.setTransform(w / largeur, 0, 0, h / 116, 0, 0);
+            c.clearRect(0, 0, largeur, 116);
+            c.translate(8, 44);
+
+            // Deux bords de Bézier se rejoignent aux pointes. La queue suit
+            // la même courbe que la tête et la rattrape après le contact.
+            function coupe(de, ecart, epaisseur) {
+                const fin = borne((ms - 38) / (contact - 38));
+                const queue = de + (1 - de) * borne((age - 44) / 135);
+                if (fin <= queue) return;
+                const x = t => t * longueur;
+                const y = t => 6 + 10 * t + 75 * t * (1 - t) - ecart;
+                const milieu = (fin + queue) / 2;
+                const controle = 2 * y(milieu) - (y(queue) + y(fin)) / 2;
+                const e = epaisseur * Math.sqrt((fin - queue) / (1 - de));
+                c.beginPath();
+                c.moveTo(x(queue), y(queue));
+                c.quadraticCurveTo(x(milieu), controle + e, x(fin), y(fin));
+                c.quadraticCurveTo(x(milieu), controle - e, x(queue), y(queue));
+                c.fillStyle = "#fffdf1";
+                c.shadowColor = "#66360c";
+                c.shadowBlur = 3 * resolution;
+                c.globalAlpha = 1 - borne((age - 55) / 125);
+                c.fill();
+            }
+            coupe(0.09, 0, 6);
+            coupe(0.39, 9, 2.6);
+
+            // Au bord de la cible, deux éclats en amande, puis trois étincelles.
+            if (age >= 0) {
+                c.translate(longueur, 16);
+                c.shadowColor = "#ff8900";
+                c.shadowBlur = 5 * resolution;
+                function eclat(angle, taille, distance, duree) {
+                    const t = borne(age / duree);
+                    c.save();
+                    c.rotate(angle);
+                    c.translate(distance * (1 - (1 - t) ** 2), 0);
+                    c.scale(taille * (1 - t), taille * (1 - t));
+                    c.globalAlpha = 1 - t * t;
+                    c.fillStyle = "#fffbe1";
+                    c.strokeStyle = "#ffa31c";
+                    c.lineWidth = 0.09;
+                    c.beginPath();
+                    c.moveTo(0, 0);
+                    c.quadraticCurveTo(0.45, -0.39, 1, 0);
+                    c.quadraticCurveTo(0.45, 0.39, 0, 0);
+                    c.stroke();
+                    c.fill();
+                    c.restore();
+                }
+                eclat(-1.85, 15, 17, 162);
+                eclat(0.86, 21, 22, 185);
+                eclat(-0.4, 6, 25, 235);
+                eclat(1.58, 5, 33, 285);
+                eclat(-2.6, 4, 26, 210);
+            }
+            requestAnimationFrame(tracer);
+        }
+        requestAnimationFrame(tracer);
+
+        const { a, b, v } = lieux(sc);
+        const pas = d => `translate(${v.ux * a.t * d}px,${v.uy * a.t * d}px)`;
+        o.son("dague", 40);
+        const elan = o.bouger(sc.lanceur, [{ transform: pas(0) }, { transform: pas(-0.05), offset: 0.2 },
+            { transform: pas(0.12), offset: 0.5 }, { transform: pas(0) }], { duration: 320, easing: "ease-in-out" });
+        await o.attendre(contact);
+        if (o.annulee()) return;
+        o.jauge(sc.calque, sc.cible, 40, 32, 40, "-8", COULEURS.degats, COULEURS.degats, { sansEclat: true });
+        await Promise.all([elan, o.secouer(sc.cible, b.t * 0.045, 170, v), o.attendre(300)]);
+    }
+
     ajouter(2, null, [
         {
-            id: "attaque-legere", nom: "Attaque légère (Dextérité)", sens: "vers l'ennemi",
-            description: "Deux coups vifs, à peine le temps de les voir : deux entailles fines, effilées, qui se croisent ; la chair entaillée, le sang, et les dégâts au second coup.",
-            async jouer(sc, o) {
-                const elan = { portee: 0.45, duree: 300, prise: 0.25, frappe: 0.55 };
-                // Les dégâts une seule fois, au second coup (Nico).
-                await frapper(o, sc.calque, sc.lanceur, sc.cible, { elan, contact: 165, sonElan: "dague", retardSon: 40,
-                                                                   entaille: { taille: 1.1, epaisseur: 5, duree: 260 } });
-                await frapper(o, sc.calque, sc.lanceur, sc.cible, { valeur: "-8", elan, contact: 165, sonElan: "dague", retardSon: 40,
-                                                                   entaille: { taille: 1.1, epaisseur: 5, duree: 260, tourne: 180 } });
-            }
+            id: "attaque-legere", nom: "Attaque légère (Dextérité) — Griffe lumineuse", sens: "vers l'ennemi",
+            description: "Une fine courbe ivoire file vers l’ennemi. Deux pointes d’or et quelques étincelles marquent le contact.",
+            jouer: griffeLumineuse
         },
         {
             id: "attaque-lourde", nom: "Attaque lourde (Force)", sens: "vers l'ennemi",

@@ -13152,6 +13152,15 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v714 — Studio d’animation · Griffe lumineuse
+
+Nico et Ben ont retenu la proposition 05 pour l’attaque légère à l’épée dans le Studio.
+
+- Dans `animations_catalogue.js`, la ligne `attaque-legere` garde sa place et sa case. Une coupe ivoire et son filet atteignent le bord du pion voisin. Deux pointes dorées et trois étincelles s’éteignent sans gerbe de sang. Les dégâts s’affichent une fois.
+- Le combat garde les deux frappes de `jeu-attaque-legere`. Le coup d’épée de base et l’attaque lourde restent inchangés.
+- Bancs `studio_griffe_lumineuse` (Paramètres, souris et tactile, deux zooms, ralenti et fermeture), `studio_attaques`, `studio_vfx`, `animations_en_jeu_3`, `studio_ondes_psychiques`, `studio_chaine_ramifiee`, `studio_flamme_dansante`, `fabrique_sons` et `versions_modules`.
+- Le contrôle de trajectoire de la boule de feu dans `studio_animation` échoue aussi sur la v713.
+
 ## v713 — Studio d’animation · Le son de Distorsion mentale
 
 Nico souhaite un son plus réaliste pour Ondes psychiques.
