@@ -1178,6 +1178,32 @@ const demonstrationsRetirees = new Set([
 function animationsVisibles() {
     return (window.ANIMATIONS_COMBAT || []).filter(a => !demonstrationsRetirees.has(a.id) && !studio.supprimees[a.id]);
 }
+// (v712) Nico : « les effets de réception d'une attaque ou d'une compétence en
+// dessous, liés à la compétence principale concernée » (Brûlé sous la boule de
+// feu). Compétence → ce qu'elle fait à celui qui la reçoit, ou ce qui la suit.
+// Un effet lié suit sa compétence partout ; sans elle (ligne supprimée), il
+// reste à sa place. La liste du jeu (ORDRE_ANIMATIONS_COMBAT) ne change pas.
+const EFFETS_LIES = {
+    "repli": ["repli-etat"],
+    "coup-epee": ["coup-recu-physique"], "boule-de-feu": ["brule"], "attaque-foudre": ["electrifie"], "attaque-glace": ["gel"],
+    "attaque-multi": ["coup-recu-magique"], "mots-de-pouvoir": ["coup-recu-brut"], "lumiere-forge": ["aveugle"],
+    "bouclier": ["bouclier-encaisse", "bouclier-brise"],
+    "peur": ["fuite-peur"], "immobilisation": ["immobilisation-presence"], "etourdi": ["etourdi-presence"],
+    "charme-fratricide": ["charme-frappe", "charme-perdu"], "rempart": ["rempart-actif", "rempart-rompu"],
+    "bouclier-anti-magie": ["renvoi"], "sursis": ["sursis-soin-refuse", "sursis-fin"],
+    "mur-terre": ["mur-terre-repousse", "mur-effondre"], "nuee": ["esquive-nuee"]
+};
+// Les compétences de la liste, dans l'ordre, chacune avec ses effets liés.
+function famillesVisibles() {
+    const anims = animationsVisibles().map((a, i) => ({ ...a, numero: i + 1 }));
+    const parId = new Map(anims.map(a => [a.id, a]));
+    const liees = new Set(Object.keys(EFFETS_LIES).filter(id => parId.has(id)).flatMap(id => EFFETS_LIES[id]));
+    return anims.filter(a => !liees.has(a.id)).map(tete => {
+        const suites = (EFFETS_LIES[tete.id] || []).map(id => parId.get(id)).filter(Boolean);
+        // Au travail : la compétence avec tous ses effets, ou un effet seul.
+        return { tete, suites, travail: !!studio.travail[tete.id], seules: suites.filter(s => studio.travail[s.id]) };
+    });
+}
 function rendreCompteur() {
     const el = document.getElementById("studio-compteur");
     const anims = animationsVisibles();
@@ -1194,9 +1220,11 @@ function titreSection(n) {
 function rendreSections() {
     const zone = document.getElementById("studio-sections");
     if (!zone) return;
-    const rangees = animationsVisibles().filter(a => !studio.travail[a.id]);
-    zone.innerHTML = `<option value="" disabled selected>Aller à une rubrique…</option><option value="0">En cours de travail (${animationsVisibles().length - rangees.length})</option>` + (window.SECTIONS_ANIMATIONS || [])
-        .map(s => ({ ...s, nombre: rangees.filter(a => a.section === s.n).length })).filter(s => s.nombre)
+    const total = animationsVisibles().length, rangees = famillesVisibles().filter(f => !f.travail)
+        .map(f => ({ section: f.tete.section, lignes: 1 + f.suites.length - f.seules.length }));
+    const compter = (l) => l.reduce((n, f) => n + f.lignes, 0);
+    zone.innerHTML = `<option value="" disabled selected>Aller à une rubrique…</option><option value="0">En cours de travail (${total - compter(rangees)})</option>` + (window.SECTIONS_ANIMATIONS || [])
+        .map(s => ({ ...s, nombre: compter(rangees.filter(f => f.section === s.n)) })).filter(s => s.nombre)
         .map(s => `<option value="${s.n}">${echapper(titreSection(s.n))} (${s.nombre})</option>`).join("");
 }
 window.allerSectionStudio = function (n) {
@@ -1208,7 +1236,7 @@ function rendreListe() {
     const liste = document.getElementById("studio-liste");
     if (!liste) return;
     rendreSections();
-    const anims = animationsVisibles();
+    const familles = famillesVisibles();
     let section = null, sousSection = null;
     const entetes = (a) => {
         let h = "";
@@ -1222,11 +1250,13 @@ function rendreListe() {
         }
         return h;
     };
-    const ligne = (a, i) => `
-          <div class="studio-anim${studio.integrees[a.id] ? " integree" : ""}" data-anim="${echapper(a.id)}">
+    // `mere` : la compétence à laquelle cet effet est lié.
+    const ligne = (a, mere) => `
+          <div class="studio-anim${studio.integrees[a.id] ? " integree" : ""}${mere ? " liee" : ""}" data-anim="${echapper(a.id)}">
             <button type="button" class="studio-anim-jouer" onclick="window.choisirAnimationStudio('${echapper(a.id)}')">
-              <span class="studio-anim-numero">${i + 1}</span>
+              <span class="studio-anim-numero">${a.numero}</span>
               <span class="studio-anim-texte">
+                ${mere ? `<span class="studio-anim-lien">↳ Lié à « ${echapper(mere.nom.split(" — ")[0])} »</span>` : ""}
                 <span class="studio-anim-nom">${echapper(a.nom)}${a.ciblage ? ` <span class="studio-anim-cible" title="Se cible sur la carte : touche les cases, puis « Lancer »">🎯</span>` : ""} <span class="studio-anim-categorie">${echapper(a.categorie || "")}${a.sens ? " · " + echapper(a.sens) : ""}</span></span>
                 <span class="studio-anim-description">${echapper(a.description || "")}</span>
               </span>
@@ -1238,17 +1268,24 @@ function rendreListe() {
                      onchange="window.marquerAnimationIntegree('${echapper(a.id)}', this.checked); this.closest('.studio-anim').classList.toggle('integree', this.checked)">
               <span>Intégrée</span>
             </label>
-            <button type="button" class="studio-anim-travail" title="${studio.travail[a.id] ? "Ranger dans sa rubrique" : "Mettre dans « En cours de travail »"}" onclick="window.basculerTravailStudio('${echapper(a.id)}')">${studio.travail[a.id] ? "↓ Ranger" : "↑ Travail"}</button>
+            ${mere && studio.travail[mere.id] ? "" : `<button type="button" class="studio-anim-travail" title="${studio.travail[a.id] ? "Ranger dans sa rubrique" : "Mettre dans « En cours de travail »"}" onclick="window.basculerTravailStudio('${echapper(a.id)}')">${studio.travail[a.id] ? "↓ Ranger" : "↑ Travail"}</button>`}
             </div>
             <button type="button" class="studio-anim-supprimer" title="Supprimer cette ligne du studio" aria-label="Supprimer ${echapper(a.nom)}" onclick="window.supprimerLigneStudio('${echapper(a.id)}')">✕</button>
           </div>`;
     // Chaque animation garde son numéro, rangée en haut ou dans sa rubrique.
+    const famille = (tete, suites) => `<div class="studio-famille">${ligne(tete)}${suites.map(s => ligne(s, tete)).join("")}</div>`;
     const travail = [], rubriques = [];
-    anims.forEach((a, i) => studio.travail[a.id] ? travail.push(ligne(a, i)) : rubriques.push(entetes(a) + ligne(a, i)));
-    liste.innerHTML = anims.length === 0
+    let auTravail = 0;
+    familles.forEach(({ tete, suites, travail: enHaut, seules }) => {
+        auTravail += enHaut ? 1 + suites.length : seules.length;
+        if (enHaut) { travail.push(famille(tete, suites)); return; }
+        travail.push(...seules.map(s => ligne(s, tete)));
+        rubriques.push(entetes(tete) + famille(tete, suites.filter(s => !seules.includes(s))));
+    });
+    liste.innerHTML = familles.length === 0
         ? `<p class="studio-vide">Aucune animation pour l'instant.</p>`
         : `<section id="studio-travail" class="studio-travail" aria-label="En cours de travail">
-            <h3 class="studio-section-titre" data-section="0">En cours de travail (${travail.length})</h3>
+            <h3 class="studio-section-titre" data-section="0">En cours de travail (${auTravail})</h3>
             ${travail.join("") || `<p class="studio-vide">Touche « ↑ Travail » à côté d'un effet pour le mettre ici.</p>`}
           </section>` + rubriques.join("");
     rendreCompteur();

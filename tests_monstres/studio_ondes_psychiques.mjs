@@ -13,7 +13,7 @@ await testerEnPartie(async ({ p }) => {
     await p.click("#grimoire-param-studio");
     const jouer = p.locator('[data-anim="mots-de-pouvoir"] .studio-anim-jouer');
     await jouer.waitFor();
-    assert.equal(await p.locator(".studio-anim-jouer", { hasText: "Distorsion mentale" }).count(), 1);
+    assert.equal(await p.locator(".studio-anim-nom", { hasText: "Distorsion mentale" }).count(), 1);
     assert.deepEqual(await p.evaluate(() => ["jeu-mots-de-pouvoir", "jeu-ondes-psychiques"].map(window.animationJeuExiste)), [true, false]);
     const effets = p.locator("#studio-pions .anim-effet");
     const debut = Date.now();

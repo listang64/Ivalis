@@ -3793,7 +3793,15 @@ textarea.input-texte-parchemin {
   border-bottom: 2px solid #5c3a21; }
 .studio-liste-titre { font-family: 'Cinzel', serif; font-size: 18px; font-weight: bold; color: #2a1a0f; }
 .studio-compteur { font-size: 13px; font-weight: bold; color: #1b6e3a; }
-.studio-liste { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.studio-liste { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 14px; }
+/* (v712) Une compétence et, en dessous, ses effets liés (ce que reçoit la cible). */
+.studio-famille { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.studio-famille .studio-anim.liee { position: relative; margin-left: 26px; background: rgba(240,222,180,0.6); }
+.studio-famille .studio-anim.liee.integree { background: rgba(214,240,214,0.55); }
+.studio-famille .studio-anim.liee::before { content: ""; position: absolute; left: -15px; top: -6px; bottom: 50%; width: 13px;
+  border-left: 3px solid #a67c2e; border-bottom: 3px solid #a67c2e; border-bottom-left-radius: 8px; }
+.studio-famille .studio-anim.liee + .studio-anim.liee::before { top: calc(-50% - 6px); }
+.studio-anim-lien { font-size: 11.5px; font-weight: bold; color: #6e2a18; }
 .studio-vide { text-align: center; color: #6b5236; font-style: italic; }
 .studio-anim { display: flex; align-items: stretch; gap: 6px; border-radius: 8px; border: 1px solid rgba(92,58,33,0.3);
   background: rgba(255,255,255,0.55); transition: box-shadow .2s ease, border-color .2s ease; }
@@ -3822,7 +3830,7 @@ textarea.input-texte-parchemin {
 .studio-sections { margin: 8px 8px 0; padding: 8px 10px; font-family: 'Cinzel', serif; font-size: 15px; font-weight: bold; cursor: pointer;
   border-radius: 8px; border: 1px solid #8a6a2a; background: #f6ead0; color: #2a1a0f; }
 /* « En cours de travail » : la première rubrique, qui défile avec les autres (v708). */
-.studio-travail { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; margin: -8px -8px 2px; padding: 8px;
+.studio-travail { flex-shrink: 0; display: flex; flex-direction: column; gap: 14px; margin: -8px -8px 2px; padding: 8px;
   background: #ecdcb2; border-bottom: 2px solid #8a6a2a; }
 .studio-travail .studio-section-titre { background: linear-gradient(90deg, #6e2a18, rgba(110,42,24,0.25)); }
 .studio-travail .studio-vide { margin: 4px 0; font-size: 13px; }

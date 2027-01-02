@@ -11,11 +11,11 @@ const base = () => p.evaluate(() => (window.__ecrits || []).filter(e => e.chemin
 verifier('la rubrique « En cours de travail » est en haut, même vide', await p.evaluate(() => document.getElementById('studio-liste').firstElementChild.id === 'studio-travail') && (await enTravail()).length === 0);
 if (C) { await p.setViewportSize({ width: 1194, height: 834 }); await p.screenshot({ path: C + '/vide.png' }); }
 const n = await numero('zone-feu'), total = await p.locator('#studio-liste .studio-anim').count();
-await bouton('zone-feu').click(); await bouton('coup-epee').click(); await p.waitForTimeout(150);
-verifier('le bouton y déplace l’effet (une seule ligne, même numéro)', (await enTravail()).sort().join() === 'coup-epee,zone-feu' && await ligne('zone-feu').count() === 1
+await bouton('zone-feu').click(); await bouton('attaque-lourde').click(); await p.waitForTimeout(150);
+verifier('le bouton y déplace l’effet (une seule ligne, même numéro)', (await enTravail()).sort().join() === 'attaque-lourde,zone-feu' && await ligne('zone-feu').count() === 1
     && await numero('zone-feu') === n && await p.locator('#studio-liste .studio-anim').count() === total, JSON.stringify(await enTravail()));
 const e = await base();
-verifier('…et c’est gardé en base', e.options.merge && e.data.Travail['coup-epee'] === true, JSON.stringify(e));
+verifier('…et c’est gardé en base', e.options.merge && e.data.Travail['attaque-lourde'] === true, JSON.stringify(e));
 
 const options = await p.$$eval('#studio-sections option', l => l.map(o => o.textContent));
 verifier('la liste déroulante donne « En cours de travail » et les neuf rubriques par leur nom', options.length === 11 && options[1] === 'En cours de travail (2)' && /^1\. Déplacements \(\d+\)$/.test(options[2]) && /^8\. Classes/.test(options[9]), options.join(' | '));
@@ -31,8 +31,8 @@ for (const s of ['7', '2', '9', '0']) {
 }
 if (C) for (const [nom, width, height] of [['ipad', 1194, 834], ['debout', 834, 1194], ['pc', 1920, 1080]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(200); await p.screenshot({ path: `${C}/${nom}.png` }); }
 
-await p.evaluate(() => { const t = document.querySelector('#studio-travail [data-anim="coup-epee"] .studio-anim-jouer'); t.click(); });
-verifier('un effet se joue depuis la zone de travail', await ligne('coup-epee').evaluate(l => l.classList.contains('joue')));
+await p.evaluate(() => { const t = document.querySelector('#studio-travail [data-anim="attaque-lourde"] .studio-anim-jouer'); t.click(); });
+verifier('un effet se joue depuis la zone de travail', await ligne('attaque-lourde').evaluate(l => l.classList.contains('joue')));
 await p.evaluate(() => { localStorage.clear(); window.__docs = { 'Studio_Animations/etat': { Travail: { soin: true, 'zone-feu': false } } }; window.fermerStudioAnimation(); return window.ouvrirStudioAnimation(); });
 verifier('un effet mis au travail sur un autre appareil s’y retrouve', (await enTravail()).includes('soin') && !(await enTravail()).includes('zone-feu'), (await enTravail()).join());
 await bouton('soin').click(); await p.waitForTimeout(150);
