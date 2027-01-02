@@ -952,6 +952,48 @@
                                    eclat: 0.22, duree: 0.86, gain: 0.035, attaque: 0.043 });
             }
         },
+        // Ondes psychiques du Studio. Le combat conserve « mots » et ses deux échos.
+        "psychique-souffle"(ctx, s) {
+            // Inspiration proche, puis deux souffles plus étroits qui se croisent
+            // comme un chuchotement sans paroles. Le grave reste au centre.
+            souffle(ctx, s, { duree: 0.53, balayage: [260, 1000], q: 1.1, gain: 0.28 });
+            souffle(ctx, s, { debut: 0.16, duree: 0.93, balayage: [115, 265], q: 0.75, gain: 0.57 });
+            for (const sens of [-1, 1]) {
+                const air = ctx.createStereoPanner();
+                air.pan.setValueAtTime(sens * 0.7, ctx.currentTime);
+                air.pan.linearRampToValueAtTime(-sens * 0.5, ctx.currentTime + 1.15);
+                air.connect(s);
+                const debut = 0.4 + sens * 0.057;
+                souffle(ctx, air, { debut, duree: 0.72, balayage: [460 + sens * 65, 1070], q: 4, gain: 0.29 });
+                souffle(ctx, air, { debut, duree: 0.76, balayage: [2350, 1420 + sens * 110], q: 5, gain: 0.13 });
+                // Le battement des deux résonances s'accélère à l'approche du choc.
+                note(ctx, air, { debut: 0.27, freq: 182 + sens, glisse: 207 + sens * 9,
+                                  duree: 1.02, gain: 0.064, attaque: 0.76 });
+            }
+            souffle(ctx, s, { debut: 0.87, duree: 0.29, balayage: [410, 3200], q: 1.2, gain: 0.19 });
+        },
+        "psychique-onde"(ctx, s) {
+            const hauteur = au(0.87, 1.12);
+            souffle(ctx, s, { duree: au(0.16, 0.21), balayage: [1150 * hauteur, 215], q: 2, gain: 0.32 });
+            note(ctx, s, { freq: 139 * hauteur, glisse: 72, duree: 0.26, gain: 0.093, attaque: 0.045 });
+            souffle(ctx, s, { debut: 0.035, duree: 0.23, balayage: [340, 125], q: 0.9, gain: 0.4 });
+        },
+        "psychique-impact"(ctx, s) {
+            // Choc mat puis retour de la pression, plus diffus et plus lointain.
+            bruit(ctx, s, { duree: 0.055, filtre: "lowpass", balayage: [3400, 470], q: 0.65, gain: 0.45 });
+            note(ctx, s, { freq: 111, glisse: 47, duree: 0.55, gain: 0.246, attaque: 0.006 });
+            note(ctx, s, { freq: 212, glisse: 133, duree: 0.31, gain: 0.082, attaque: 0.009 });
+            bruit(ctx, s, { duree: 0.49, filtre: "lowpass", balayage: [950, 135], q: 0.78, gain: 0.5 });
+            for (const sens of [-1, 1]) {
+                const retour = ctx.createStereoPanner();
+                retour.pan.value = sens * 0.63;
+                retour.connect(s);
+                note(ctx, retour, { debut: 0.018, freq: 425 + sens * 5, glisse: 396 + sens * 2,
+                                     duree: 0.8, attaque: 0.055, gain: 0.032 });
+                souffle(ctx, retour, { debut: 0.066 + sens * 0.023, duree: 0.69, balayage: [870, 170], q: 3, gain: 0.24 });
+                bruit(ctx, retour, { debut: 0.09, duree: 0.75, balayage: [2200, 680], q: 2, gain: 0.09 });
+            }
+        },
         // Le murmure de l'Oracle reste propre à sa compétence de classe.
         "oracle-arcane"(ctx, s) {
             let t = 0;

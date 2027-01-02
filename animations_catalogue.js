@@ -229,6 +229,7 @@
     };
     // Studio uniquement — Ondes psychiques. Deux dessins locaux, sous les portraits.
     // Les distances sont en centièmes de diamètre du pion correspondant.
+    const departOndeStudio = i => 170 + (3 - i) * 115;
     function ondesDuStudio(sc, o) {
         const { PI, sin, cos } = Math, tour = 2 * PI;
         const borne = x => Math.max(0, Math.min(1, x));
@@ -333,7 +334,7 @@
             a.lineWidth = 1.25;
             a.stroke();
             for (let i = 3; i >= 0; i--) {
-                const age = t - 170 - (3 - i) * 115;
+                const age = t - departOndeStudio(i);
                 if (age <= 0) continue;
                 const expansion = 1 - (1 - borne(age / 580)) ** 3;
                 const sortie = borne((t - 1130 - i * 65) / 375);
@@ -1118,10 +1119,11 @@
             id: "mots-de-pouvoir", nom: "Distorsion mentale — Ondes psychiques", sens: "vers l'ennemi",
             description: "Un fin cercle mauve entoure le lanceur. Quatre ondes roses et violettes se déforment autour de la cible. Dégâts bruts.",
             async jouer(sc, o) {
-                voixPsychique(o);
+                o.son("psychique-souffle");
+                for (let i = 3; i >= 0; i--) o.son("psychique-onde", departOndeStudio(i));
                 ondesDuStudio(sc, o);
                 await o.attendre(1150);
-                o.son("distorsion-contact");
+                o.son("psychique-impact");
                 o.jauge(sc.calque, sc.cible, 40, 30, 40, "-10", VIOLET_DISTORSION, "#e6e6e6", { sansEclat: true });
                 await o.attendre(550);
                 o.texte(sc.calque, sc.cible, "Dégâts bruts", COULEURS.neutre);

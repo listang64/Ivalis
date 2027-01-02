@@ -13152,6 +13152,14 @@ Le document « Ivalis — Le clan nomade » fait foi ; son suivi est dans `CLAN_
 - **Le même code que l'outil Windows** : `lib/construction.mjs` porte maintenant l'enchaînement en mémoire, et `lib/export.mjs` se contente d'écrire sur le disque. `lib/navigateur.mjs` fournit une base « à la firebase-admin » au-dessus du SDK web et récupère les types exacts du serveur (`_document.data.value`, vérifié avec le SDK 9.23.0 du jeu hors réseau). `lib/zip.mjs` produit un ZIP stocké (CRC32). `lib/types.mjs` reconnaît aussi les références, GeoPoint et octets du SDK web, dont les classes sont renommées par la minification.
 - corrections_v540 le vérifie : le ZIP relu par un lecteur indépendant ; l'export complet et limité sur une fausse base « SDK web » (RP_Prives et Discussions jamais lus, rien de personnel dans le ZIP, références cohérentes, types) ; le code (aucune écriture, chargement à la demande, numéros de version) ; dans Chromium, la vraie page des Paramètres (refus hors admin, 0 refusé, téléchargement, « Télécharger le ZIP », retour). corrections_v539 reste vert.
 
+## v713 — Studio d’animation · Le son de Distorsion mentale
+
+Nico souhaite un son plus réaliste pour Ondes psychiques.
+
+- `fabrique_sons.js` crée un souffle stéréo, une pulsation qui varie à chaque lecture et un impact mat avec une courte résonance.
+- Dans `animations_catalogue.js`, chaque anneau et sa pulsation partent ensemble. Le choc accompagne les dégâts à 1,15 s. Le combat garde ses sons.
+- Bancs `studio_ondes_psychiques` (écoute hors ligne et lecture depuis les Paramètres), `studio_animation` (116 sons), `studio_attaques`, `fabrique_sons` et `versions_modules`.
+
 ## v712 — Studio d'animation : les effets de réception sous leur compétence
 
 Nico : « mets les effets de réception d'une attaque ou d'une compétence en dessous, liés à la compétence principale

@@ -15,6 +15,30 @@ await testerEnPartie(async ({ p }) => {
     await jouer.waitFor();
     assert.equal(await p.locator(".studio-anim-nom", { hasText: "Distorsion mentale" }).count(), 1);
     assert.deepEqual(await p.evaluate(() => ["jeu-mots-de-pouvoir", "jeu-ondes-psychiques"].map(window.animationJeuExiste)), [true, false]);
+    // Rendre le vrai mélange du Studio, y compris les quatre crêtes qui se chevauchent.
+    const son = await p.evaluate(async () => {
+        const ctx = new OfflineAudioContext(2, 44100 * 2, 44100);
+        const jouer = (id, ms) => {
+            const retard = ctx.createDelay(2);
+            retard.delayTime.value = ms / 1000;
+            retard.connect(ctx.destination);
+            window.SONS_COMBAT[id](ctx, retard);
+        };
+        jouer("psychique-souffle", 0);
+        for (const ms of [170, 285, 400, 515]) jouer("psychique-onde", ms);
+        jouer("psychique-impact", 1150);
+        const rendu = await ctx.startRendering();
+        const g = rendu.getChannelData(0), d = rendu.getChannelData(1);
+        let crete = 0, largeur = 0;
+        for (let i = 0; i < g.length; i++) {
+            crete = Math.max(crete, Math.abs(g[i]), Math.abs(d[i]));
+            largeur = Math.max(largeur, Math.abs(g[i] - d[i]));
+        }
+        const audible = (de, a) => g.subarray(de * 44100, a * 44100).some(x => Math.abs(x) > 0.01);
+        return { crete, largeur, souffle: audible(0, 0.16), montee: audible(0.9, 1.14),
+                 retour: audible(1.48, 1.78), silence: !audible(1.97, 2) };
+    });
+    assert(son.crete < 0.95 && son.largeur > 0.01 && son.souffle && son.montee && son.retour && son.silence, JSON.stringify(son));
     const effets = p.locator("#studio-pions .anim-effet");
     const debut = Date.now();
     await p.clock.install({ time: debut });
@@ -56,7 +80,8 @@ await testerEnPartie(async ({ p }) => {
         await avancer(570);
         await avancer(350);
         assert.equal(await effets.count(), 0);
-        assert.deepEqual(await p.evaluate(() => window.__sonsCombatDemandes), ["mots", "distorsion-onde", "distorsion-onde", "distorsion-contact"]);
+        assert.deepEqual(await p.evaluate(() => window.__sonsCombatDemandes), ["psychique-souffle",
+            ...Array(4).fill("psychique-onde"), "psychique-impact"]);
         if (ralenti) await p.tap("#studio-btn-ralenti");
         console.log(width, height, "cercles centrés, propagation, sons et nettoyage OK");
     }
